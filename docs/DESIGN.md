@@ -354,12 +354,23 @@ Derived per message, at render time:
 | mention of me | `body.mentions` contains my `user_id`. Never the text (§3.5.5). |
 
 `store.Trim(room, x)` is the one operation that forgets: it drops the room's
-messages whose winning snapshot has `log_id < x`, with their reaction sets, and
-cuts the segments below `x`. A message with an old `message_id` and a winning
-snapshot at or above `x` stays, as the fixture requires. After a trim, I1 still
-holds for what is left, so a page loaded again later brings back exactly what
-was dropped. `Trim` serves the floor (D§6.5), a room the user left, and the
-memory limit (D§4.6).
+messages whose winning snapshot has `log_id < x`, and the reaction sets below
+`x` that lie in the room's log, and cuts the segments below `x`. A message with
+an old `message_id` and a winning snapshot at or above `x` stays, as the
+fixture requires. Reaction sets at or above `x`, and sets in another room's
+log, stay even when their message goes (§4.7 keeps sets of messages that are
+not loaded), because they may lie in a segment that remains. After a trim, I1
+still holds for what is left, so a page loaded again later brings back exactly
+what was dropped. `Trim` serves the floor (D§6.5), a room the user left, and
+the memory limit (D§4.6).
+
+A message that moved away is trimmed by its new room only, and its earlier
+records may lie in a segment of the room it left. So that a later page of
+that room cannot bring it back there as a ghost, `Trim` remembers the
+dropped snapshot's `log_id` and room (above the floor only), and an older
+snapshot that would home the message in another room is ignored. An older
+snapshot in the same room installs and shows the old state until the newer
+record is loaded again, the same limit as above a gap row (D§6.4).
 
 ### 4.5 Read cursors and unread counts
 

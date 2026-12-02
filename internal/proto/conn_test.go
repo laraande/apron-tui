@@ -327,8 +327,6 @@ func TestRetrySameID(t *testing.T) {
 	}
 }
 
-const MethodReactions = "reactions"
-
 // A read that times out is forgotten; its late reply is dropped
 // (docs/DESIGN.md §5.3).
 func TestCallTimeoutForgets(t *testing.T) {

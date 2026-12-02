@@ -17,6 +17,9 @@ updated; N24–N26 added.
 
 Revised on 2026-12-01 with M0.1 (`internal/proto`): N27–N29 added.
 
+Revised on 2026-12-02 with M0.3 (`internal/store`): tests for N2, N5, N24,
+N25; N31 added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -33,10 +36,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
-| N2 | Room records without `log_id` | observe | M0 | — | open, interim |
+| N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | open, interim |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
-| N5 | Eviction when the lower bound advances | upstream | M2 | — | open, interim |
+| N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M3 | — | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
@@ -52,13 +55,14 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
 | N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
-| N24 | When a backward history page is invalid | upstream | M0 | — | open, interim |
-| N25 | `reply_to` snapshot as a pane message? | ours | M3 | — | open, interim |
+| N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid` | open, interim |
+| N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
 | N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar` | open, interim |
 | N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey` | open, interim |
+| N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -489,6 +493,22 @@ nearly the same.
   This is coarser than the spec asks; a false positive costs only a longer
   label. Design §4.3, §9.2.
 - Code: `internal/sanitize/key.go`.
+
+### N31. Which form of an emoji that differs only in U+FE0F is shown (§4.7)
+
+§4.7 says entries that differ only in U+FE0F are the same entry and are
+compared without it, and that servers SHOULD store the fully-qualified form.
+It does not say which form a client shows when sets hold both (`❤️` and `❤`),
+as they can from a server that does not normalize.
+
+- Question: should a client show the fully-qualified form, or the form a
+  set used?
+- Interim: the form of the earliest set in which the entry was seen (least
+  `log_id`, the same rule that orders the totals; at an equal `log_id`, the
+  smaller string; within one user's set, the first of the duplicates). So
+  every client shows the same form whatever the arrival order. Choosing the fully-qualified form would need the emoji
+  data tables.
+- Code: `internal/store/reactions.go`.
 
 ## Closed
 
