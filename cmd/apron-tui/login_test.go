@@ -21,7 +21,9 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+	"github.com/rivo/uniseg"
 )
 
 // fakeTerm is a terminal whose keys the test types.
@@ -689,7 +691,8 @@ func TestN53_TokenNotOfferedStoresNothing(t *testing.T) {
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", adaResult)
-	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server gave no token to sign back in with") {
+	// The cause is named: the token is there, the scheme is not.
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server does not offer token sign-in") || strings.Contains(r.stderr.String(), "gave no token") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
 	checkNothingStored(t, r, srv.URL)
@@ -1340,4 +1343,84 @@ func TestLoginShowsLabel(t *testing.T) {
 	waitFor(t, r.stderr, "Sign in with: Passkey of Example")
 	r.term.typeKeys(t, "\x03")
 	r.wait(t)
+}
+
+// After the code was sent, an error that leaves its fate unknown says to
+// run login again (N54).
+func TestFinishError(t *testing.T) {
+	for _, tt := range []struct {
+		err     error
+		retried bool
+		want    string
+	}{
+		{&proto.Error{Code: -32001, Message: "bad code"}, false, "the server refused the sign-in: bad code"},
+		{&proto.Error{Code: -32001, Message: "bad code"}, true, "the server refused the sign-in: bad code (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"},
+		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
+		{client.ErrNoReply, false, "no reply to sign-in from the server, and the server may have used the code; run apron-tui login again"},
+		{context.Canceled, false, "context canceled"},
+	} {
+		if got := finishError(tt.err, tt.retried).Error(); got != tt.want {
+			t.Errorf("%v, %v: %q", tt.err, tt.retried, got)
+		}
+	}
+}
+
+// N54: when the redial after a lost finish fails, the message still says
+// the code went out.
+func TestN54_RedialFailsAfterLostReply(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	expectAuth(t, c)
+	c.Close()
+	c2 := srv.Accept()
+	c2.Send(`{"error":{"code":-32002,"message":"Server at capacity","data":{"retry_after":30}}}`)
+	c2.Close()
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "Server at capacity") || !strings.Contains(r.stderr.String(), "run apron-tui login again") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// A signal while the account is saved (here: the token lock is held by
+// another process) is a cancel, not a storage error.
+func TestLoginCancelledWhileSaving(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd := filepath.Join(t.TempDir(), "state")
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitFor(t, r.stderr, "Signed in as")
+	time.Sleep(100 * time.Millisecond)
+	r.cancel()
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") || strings.Contains(r.stderr.String(), "could not be stored") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// The replace prompt is cut by terminal columns: wide characters count
+// two.
+func TestShortIdentWidth(t *testing.T) {
+	for _, tt := range []struct {
+		id   string
+		want string
+	}{
+		{"ada", "ada"},
+		{"abcdefghijklmn", "abcdefghijklmn"},
+		{"abcdefghijklmno", "abcdefghijklm…"},
+		{"漢字漢字漢字漢字漢字", "漢字漢字漢字…"},
+	} {
+		got := shortIdent(tt.id, 14)
+		if got != tt.want || uniseg.StringWidth(got) > 14 {
+			t.Errorf("%q: %q (%d columns)", tt.id, got, uniseg.StringWidth(got))
+		}
+	}
 }

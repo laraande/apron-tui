@@ -223,6 +223,20 @@ func TestTailStoredDeniedSignupOnlyPasskey(t *testing.T) {
 	}
 }
 
+// A server that does not offer token sign-in: login could store nothing
+// (N53), so the hint does not name it.
+func TestTailStoredDeniedNoTokenScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "apron-tui login") {
+		t.Errorf("stderr:\n%s", r.stderr.String())
+	}
+}
+
 func TestTailTokenFlagErrors(t *testing.T) {
 	for _, tt := range []struct {
 		opts tailOpts

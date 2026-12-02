@@ -1404,7 +1404,9 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    but dead; the code is then sent once, on the new connection. A finish
    whose connection ends before the reply is sent once more on a new bare
    connection (N54), but never a third time: a code that already went out
-   on a new connection is not sent again. **This connection is a bare one.** It is not a `client.Session`,
+   on a new connection is not sent again. Every error after the code went
+   out that leaves its fate unknown (a lost connection, a failed redial, no
+   reply within 30 s) says to run `login` again. **This connection is a bare one.** It is not a `client.Session`,
    and it never sends a token `auth` first: on a signed-in connection the
    finish would add the identity to whatever account the stored token belongs
    to (§4.12.4; S-L3). The one exception is the explicit `--register` above.
@@ -1983,7 +1985,10 @@ instead, and nothing is written (an ephemeral session, D§7.6); `--save`
 stores that account and adds the server to `servers.toml`, as `login` does,
 and `--replace` lets it replace a stored account of another user. Without
 any of them and with no stored account, `tail` exits 2 and says how to sign
-in. A stored account that the server denies ends with how to sign in again.
+in. A stored account that the server denies ends with how to sign in again:
+`apron-tui login <addr>` when `login` can sign the user back in there (a
+passkey in `server.auth` or an `external` page, and `token` offered so that
+something can be stored, N53), otherwise how to store a token.
 
 ```text
 14:02 #general <ada> text of the message [upload: report.pdf]

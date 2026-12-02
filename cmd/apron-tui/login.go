@@ -233,8 +233,12 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 	// N53: without a token, or with one from a server that does not offer
 	// the token scheme (N47), nothing can sign back in: nothing is stored
 	// and the server is not added.
-	if res.token == "" || !offers(res.server, "token") {
+	switch {
+	case res.token == "":
 		e.Printf("login: the server gave no token to sign back in with, so nothing was stored")
+		return 1
+	case !offers(res.server, "token"):
+		e.Printf("login: the server does not offer token sign-in, so its token cannot sign back in, and nothing was stored")
 		return 1
 	}
 	// S-M5: another user's account is replaced when the user says so, or
@@ -249,7 +253,8 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 	err := saveAccount(ctx, store, s.addr, auth.Account{Scheme: "token", Token: res.token, UserID: you.UserID}, ask)
 	var oe *auth.OtherUserError
 	switch {
-	case ctx.Err() != nil && errors.Is(err, errNotReplaced):
+	case err != nil && ctx.Err() != nil:
+		// A signal during the question or the wait for the lock.
 		e.Printf("sign-in cancelled")
 		return 1
 	case errors.As(err, &oe):

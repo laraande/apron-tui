@@ -17,6 +17,7 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/rivo/uniseg"
 )
 
 // errCancelled: Ctrl+C, Ctrl+D, or Esc at a prompt, or stdin ended
@@ -186,25 +187,14 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		b.Close()
 		nb, derr := s.dial(gctx)
 		if derr != nil {
-			return signInResult{}, derr
+			return signInResult{}, errors.New(derr.Error() + " (the connection was lost after the code was sent; run apron-tui login again)")
 		}
 		b = nb
 		srv = b.Server()
 		ar, err = b.Auth(gctx, req)
 	}
 	if err != nil {
-		var pe *proto.Error
-		if errors.As(err, &pe) {
-			msg := "the server refused the sign-in: " + pe.Message
-			if retried {
-				msg += " (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"
-			}
-			return signInResult{}, errors.New(msg)
-		}
-		if errors.Is(err, client.ErrLost) {
-			return signInResult{}, errors.New("the connection was lost after the code was sent; run apron-tui login again")
-		}
-		return signInResult{}, err
+		return signInResult{}, finishError(err, retried)
 	}
 	if ar.You == nil || ar.You.UserID == "" {
 		return signInResult{}, errors.New("the server's sign-in result has no identity")
@@ -328,6 +318,27 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 	return b, nil
 }
 
+// finishError says what a failed finish means. Once the code was sent,
+// an error that leaves its fate unknown says to run login again: the code
+// is single use (§4.12.3; N54).
+func finishError(err error, retried bool) error {
+	const again = "run apron-tui login again"
+	var pe *proto.Error
+	switch {
+	case errors.As(err, &pe):
+		msg := "the server refused the sign-in: " + pe.Message
+		if retried {
+			msg += " (the connection was lost after the code was sent, and the server may have used the code then; " + again + ")"
+		}
+		return errors.New(msg)
+	case errors.Is(err, client.ErrLost):
+		return errors.New("the connection was lost after the code was sent; " + again)
+	case errors.Is(err, client.ErrNoReply):
+		return errors.New(err.Error() + ", and the server may have used the code; " + again)
+	}
+	return err
+}
+
 // offered lists the schemes of server.auth and then server.signup, each
 // once (§3.2).
 func offered(srv proto.Server) []string {
@@ -341,10 +352,11 @@ func offered(srv proto.Server) []string {
 }
 
 // signsBackIn reports whether login can sign a stored user back in on
-// srv: a passkey login or an external page. A passkey only in
-// server.signup makes a new account instead (P-m6).
+// srv: a passkey login or an external page, and token sign-in to store
+// (N53). A passkey only in server.signup makes a new account instead
+// (P-m6).
 func signsBackIn(srv proto.Server) bool {
-	return slices.Contains(srv.Auth, "webauthn") || offers(srv, "external")
+	return (slices.Contains(srv.Auth, "webauthn") || offers(srv, "external")) && offers(srv, "token") // N53
 }
 
 func beginError(err error) error {
@@ -663,11 +675,22 @@ func isYes(b []byte) bool {
 	return (t == "y" || t == "Y") && len(b)-len(t) <= 2
 }
 
-// shortIdent is the sanitized id, cut to max runes with an ellipsis.
+// shortIdent is the sanitized id, cut to at most max terminal columns
+// with an ellipsis; a wide character counts two.
 func shortIdent(id string, max int) string {
-	r := []rune(sanitize.Ident(id).String())
-	if len(r) <= max {
-		return string(r)
+	t := sanitize.Ident(id).String()
+	if uniseg.StringWidth(t) <= max {
+		return t
 	}
-	return string(r[:max-1]) + "…"
+	var b strings.Builder
+	w := 0
+	g := uniseg.NewGraphemes(t)
+	for g.Next() {
+		if w+g.Width() > max-1 {
+			break
+		}
+		w += g.Width()
+		b.WriteString(g.Str())
+	}
+	return b.String() + "…"
 }
