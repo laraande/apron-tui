@@ -42,6 +42,20 @@ Distribution (Homebrew, apt) is also after M5; it is described in
 - **Done when:** alerts are on, Dependabot opens its first PR or reports
   none due, and README's Development section says how its PRs are handled.
 
+### Sign-in conformance in CI
+
+- **What:** `go test -tags conformance ./cmd/apron-conform-adapter` runs the
+  spec's `conform_client.py` against `apron-tui` (docs/DESIGN.md §11), but
+  only by hand: CI has no `uv`.
+- **Proposal:** a CI job on Linux that installs uv with
+  `astral-sh/setup-uv` (pinned by commit SHA, like the other Actions) and
+  runs the test, on PRs that touch `cmd/`, `internal/auth`, or
+  `internal/client`, and when the `protocol` submodule moves.
+- **Why later:** the run takes about 75 s and needs a new Action; sign-in
+  changes are rare after M1.3.
+- **Done when:** the job runs on a PR and fails when a conformance test
+  fails (checked once by breaking a check on a branch).
+
 ## After M5
 
 ### Quieter `tail`: no `(updated)` line that repeats the last one

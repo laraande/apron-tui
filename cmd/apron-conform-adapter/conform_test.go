@@ -26,32 +26,50 @@ func TestConformance(t *testing.T) {
 			t.Fatalf("go build %s: %v\n%s", pkg, err, b)
 		}
 	}
-	for _, mode := range []string{"", "--paste"} {
-		t.Run("listener"+mode, func(t *testing.T) {
+	for _, mode := range []struct{ name, flag string }{{"listener", ""}, {"paste", " --paste"}} {
+		t.Run(mode.name, func(t *testing.T) {
 			report := filepath.Join(t.TempDir(), "report.json")
 			cmd := exec.Command("uv", "run", "protocol/tests/conformance/conform_client.py",
-				"--adapter", strings.TrimSpace(adapter+" "+mode+" --bin "+bin), "--json", report)
+				"--adapter", adapter+mode.flag+" --bin "+bin, "--json", report)
 			cmd.Dir = "../.."
 			b, err := cmd.CombinedOutput()
 			t.Logf("%s", b)
 			if err != nil {
 				t.Fatalf("conform_client.py: %v", err)
 			}
-			// What DESIGN §11 expects: no failure or warning, and a skip
-			// only for email and the token endpoint check.
+			// What DESIGN §11 expects: every other test passes, and these
+			// alone skip or need a person.
+			want := map[string]string{
+				"external.A1.iss":         "SKIP",
+				"email.A1.link-server":    "SKIP",
+				"email.A1.link-no-server": "SKIP",
+				"external.A2.webview":     "MANUAL",
+			}
+			pass := 0
 			for _, l := range strings.Split(string(b), "\n") {
 				f := strings.Fields(l)
 				if len(f) < 2 {
 					continue
 				}
 				switch f[0] {
-				case "FAIL", "WARN":
-					t.Errorf("%s", l)
-				case "SKIP":
-					if !strings.HasPrefix(f[1], "email.") && f[1] != "external.A1.iss" {
-						t.Errorf("unexpected skip: %s", l)
+				case "PASS":
+					pass++
+					if want[f[1]] != "" {
+						t.Errorf("%s passed; DESIGN §11 says %s", f[1], want[f[1]])
+					}
+				case "FAIL", "WARN", "SKIP", "MANUAL":
+					if want[f[1]] != f[0] {
+						t.Errorf("%s", l)
 					}
 				}
+			}
+			if pass != 13 {
+				t.Errorf("%d tests passed, want 13", pass)
+			}
+			// token.A1.per-server: the session on A resumes with A's token,
+			// so the leak check saw a token to leak.
+			if !strings.Contains(string(b), "the client resumed its session on A with A's token") {
+				t.Error("the client did not resume its session on A with A's token")
 			}
 			if _, err := os.Stat(report); err != nil {
 				t.Errorf("no report: %v", err)

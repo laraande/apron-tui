@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -28,17 +29,22 @@ import (
 //   - reset: stop apron-tui, and empty its config and state directories.
 //   - connect: tail the server with the stored account, as a user does
 //     after login. With no account stored, tail cannot start, so the
-//     adapter opens a bare connection that sends nothing and holds it: it
-//     stands for the UI's welcome screen (docs/DESIGN.md §6), which shows
-//     the server's title before anyone signs in. Before M2.1 tail does not
-//     reconnect after a drop: the driver connects it again, and notes it.
+//     adapter opens a bare connection and holds it. It sends no auth (only
+//     pings, when the server frame asks for them): it stands for the UI's
+//     welcome screen (docs/DESIGN.md §7.1), which shows the server's title
+//     before anyone signs in. A login still running gets a moment to store
+//     its account first, as a user waits for login to end. Before M2.1 tail
+//     does not reconnect after a drop: the driver connects it again, and
+//     notes it.
 //   - sign_in: run login with --guest for guest, and with no scheme flag for
 //     external and webauthn: login then takes the server's first page
 //     sign-in (docs/DESIGN.md §7.2), the passkey page when both are offered.
 //   - the link that login prints on a line of its own is open_url.
 //   - redirect: load the URL in login's loopback listener, as the browser
-//     does on the same machine, or with --paste paste it on login's stdin,
-//     as a user does from a browser on another device.
+//     does on the same machine, or with --paste write it to login's stdin.
+//     That is login's paste path without a terminal: the same paste
+//     parser, without raw mode or bracketed paste.
+//   - done for redirect goes out before the handover (N58).
 //   - login ending with an error is stopped: the sign-in ended, and waits
 //     for the user.
 //
@@ -250,15 +256,18 @@ func (a *adapter) connect(ctx context.Context, raw *string) error {
 	if err != nil {
 		return err
 	}
+	a.settle()
 	a.stopAll()
 	a.mu.Lock()
 	a.addr = addr
 	a.mu.Unlock()
-	has, err := auth.NewStore(a.stateDir()).Has(addr)
+	// Load, not Has: a sign-in that ended early leaves the server's
+	// directory and lock file without an account.
+	_, stored, err := auth.NewStore(a.stateDir()).Load(addr)
 	if err != nil {
 		return err
 	}
-	if has {
+	if stored {
 		p, err := a.start("tail", "tail", addr)
 		if err != nil {
 			return err
@@ -426,19 +435,46 @@ func (a *adapter) watch(p *proc, stderr io.Reader) {
 	if stopped {
 		return
 	}
-	if p.name == "login" && err != nil {
-		reason := last
-		if reason == "" {
-			reason = err.Error()
-		}
+	if err == nil {
+		return
+	}
+	reason := last
+	if reason == "" {
+		reason = err.Error()
+	}
+	if p.name == "login" {
 		a.emit(event{"event": "stopped", "reason": reason})
+		return
+	}
+	// A tail that fails, such as on a refused token, is said at once: the
+	// driver would otherwise wait for a connection that never comes.
+	a.emit(event{"event": "error", "message": p.name + " ended: " + reason})
+}
+
+// loginGrace is how long connect lets a running login end by itself.
+const loginGrace = 3 * time.Second
+
+// settle waits a moment for a running login to end, such as one that has
+// its sign-in result and is storing it.
+func (a *adapter) settle() {
+	a.mu.Lock()
+	p := a.login
+	a.mu.Unlock()
+	if p == nil {
+		return
+	}
+	select {
+	case <-p.done:
+	case <-time.After(loginGrace):
 	}
 }
 
 // linkIn returns the sign-in link of a line of login's text: login prints
 // it alone on its line, from column 0 (docs/DESIGN.md §7.3 "The text").
+// Any URL scheme counts, so that a link that login should have refused,
+// such as javascript:, still reaches the driver and fails its check.
 func linkIn(line string) (string, bool) {
-	if !strings.HasPrefix(line, "https://") && !strings.HasPrefix(line, "http://") {
+	if !uriScheme.MatchString(line) {
 		return "", false
 	}
 	if strings.ContainsFunc(line, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
@@ -446,6 +482,9 @@ func linkIn(line string) (string, bool) {
 	}
 	return line, true
 }
+
+// uriScheme is a scheme and its colon at the start (RFC 3986 §3.1).
+var uriScheme = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:.`)
 
 // stop ends the process in *slot, if any, and waits for it.
 func (a *adapter) stop(slot **proc) {

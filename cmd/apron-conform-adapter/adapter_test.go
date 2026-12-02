@@ -38,6 +38,10 @@ func fakeApronTUI(args []string) int {
 	in := bufio.NewScanner(os.Stdin)
 	switch args[0] {
 	case "tail":
+		if os.Getenv("FAKE_MODE") == "tailfail" {
+			fmt.Fprintln(os.Stderr, "tail: the server refused the sign-in")
+			return 1
+		}
 		for in.Scan() {
 		}
 		return 0
@@ -185,7 +189,8 @@ func serverAt(srv *fakeserver.Server, params string) {
 	}()
 }
 
-func TestReady(t *testing.T) {
+// N58: rp_id is declared, though apron-tui runs no ceremony for any RP ID.
+func TestN58_ReadyDeclaresRPID(t *testing.T) {
 	var out strings.Builder
 	a, err := newAdapter(config{root: t.TempDir(), rpID: "localhost", out: &out, log: io.Discard})
 	if err != nil {
@@ -397,6 +402,12 @@ func TestLinkIn(t *testing.T) {
 		{"http://127.0.0.1/a b", false},
 		{"http://127.0.0.1/a\x1b[0m", false},
 		{"", false},
+		// Any scheme: a javascript: link login should have refused still
+		// reaches the driver, which fails it.
+		{"javascript:void(location.href='http://127.0.0.1/x')", true},
+		{"login: the sign-in was declined", false},
+		{"login:", false},
+		{"1:x", false},
 	} {
 		link, ok := linkIn(tc.line)
 		if ok != tc.ok || (ok && link != tc.line) {
@@ -447,11 +458,11 @@ func FuzzCommandLine(f *testing.F) {
 		f.Fatal(err)
 	}
 	f.Fuzz(func(t *testing.T, line string) {
-		// Commands that start processes or dial are not fuzzed.
-		for _, c := range []string{"connect", "reset", "quit"} {
-			if strings.Contains(line, c) {
-				return
-			}
+		// Commands that dial, wipe, or end are not fuzzed. The line is
+		// decoded first, so an escape such as \u0063onnect is caught.
+		var c command
+		if json.Unmarshal([]byte(line), &c) == nil && slices.Contains([]string{"connect", "reset", "quit"}, c.Cmd) {
+			return
 		}
 		a.handle(context.Background(), []byte(line))
 	})
@@ -467,5 +478,79 @@ func TestUsage(t *testing.T) {
 	}
 	if !slices.Contains(strings.Fields(errb.String()), "-paste") {
 		t.Errorf("usage lacks -paste: %s", errb.String())
+	}
+}
+
+// A sign-in that ended before it stored anything leaves the server's
+// directory and its lock file: connect still holds a bare connection, as
+// with no account, and does not run tail.
+func TestConnect_DirectoryWithoutAccountHoldsBare(t *testing.T) {
+	srv := fakeserver.Start(t)
+	h := newHarness(t, false)
+	addr, err := auth.Normalize(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := auth.NewStore(h.a.stateDir()).Lock(context.Background(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held.Unlock()
+	serverAt(srv, `{"apron":10,"auth":["external","token"]}`)
+	h.mustDo(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, srv.URL))
+	if h.a.held == nil || h.a.tail != nil {
+		t.Errorf("held %v, tail %v: want a bare connection and no tail", h.a.held != nil, h.a.tail != nil)
+	}
+}
+
+// A tail that fails on its own is reported as an error event.
+func TestTailFailureReported(t *testing.T) {
+	h := newHarness(t, false, "FAKE_MODE=tailfail")
+	addr := "ws://127.0.0.1:38765/ws"
+	held, err := auth.NewStore(h.a.stateDir()).Lock(context.Background(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := held.Save(auth.Account{Address: addr, Scheme: "token", Token: "t", UserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	held.Unlock()
+	_, others := h.do(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, addr))
+	var e map[string]any
+	if len(others) > 0 {
+		e = others[0]
+	} else {
+		e = h.next()
+	}
+	if e["event"] != "error" || e["message"] != "tail ended: tail: the server refused the sign-in" {
+		t.Errorf("event %v, want an error with tail's last line", e)
+	}
+}
+
+// N58: done for a redirect goes out before login is handed the URL: the
+// driver counts only what the client sends after done. The listener holds
+// the request until the test has read done; an adapter that loaded the URL
+// first would never send done, and the listener would time out.
+func TestN58_DoneBeforeHandover(t *testing.T) {
+	sawDone := make(chan struct{})
+	order := make(chan string, 1)
+	ls := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-sawDone:
+			order <- "done, then the request"
+		case <-time.After(3 * time.Second):
+			order <- "the request, and no done"
+		}
+	}))
+	defer ls.Close()
+	srv := fakeserver.Start(t)
+	h := newHarness(t, false, "FAKE_LINK=http://127.0.0.1:9/a")
+	serverAt(srv, `{"apron":10,"auth":["external","token"]}`)
+	h.mustDo(fmt.Sprintf(`{"cmd":"connect","id":"d1","url":%q}`, srv.URL))
+	h.mustDo(`{"cmd":"sign_in","id":"d2","scheme":"external"}`)
+	h.mustDo(fmt.Sprintf(`{"cmd":"redirect","id":"d3","url":%q}`, ls.URL+"/callback?code=c&state=s"))
+	close(sawDone)
+	if got := <-order; got != "done, then the request" {
+		t.Error(got)
 	}
 }
