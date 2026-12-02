@@ -1317,7 +1317,8 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    `auth {scheme:"webauthn", action, step:"begin"}` (or `{scheme:"external"}`).
 2. Take `result.external.url`. Reject it unless it parses as an absolute
    `https` URL, or `http` on a loopback host (§4.12.1; loopback as in D§9.5),
-   with no userinfo. Ignore `challenge_id` and `public_key`: a terminal cannot
+   with no userinfo and a valid host name (kept in its ASCII, lower-case
+   form). Ignore `challenge_id` and `public_key`: a terminal cannot
    run the ceremony.
 3. Create: `state` (32 random bytes, base64url), `code_verifier` (32 random
    bytes, base64url, 43 characters), `code_challenge = BASE64URL(SHA-256(
@@ -1361,7 +1362,9 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
      sign-in. No `auth` is sent in either case.
    - `iss`, when present, must be the same origin as `external.issuer`, or as
      the server's origin when `issuer` is absent (§4.12.1, §4.12.3; RFC 9207).
-     On a mismatch, refuse and redeem nothing (S-L2; N16).
+     An `issuer` with a path is compared as a string instead. On a mismatch,
+     refuse and redeem nothing (S-L2; N16, N50). A redirect without `iss` is
+     taken (N50).
 9. Send `auth {scheme:"webauthn", action, step:"finish", code, code_verifier,
    redirect_uri, client_id}` (for `external`: without `action` and `step`),
    with the action of the begin. If the connection dropped while the user was
@@ -1377,9 +1380,12 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
 
 - `GET /callback` with our `state` completes the wait, whether it carries
   `code` or `error`. A wrong or missing `state` gets 400, and the listener
-  keeps listening. Any other path gets 404.
-- The page is a fixed "you can close this tab" text with no server data, sent
-  with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  keeps listening. Any other path gets 404, and a method other than GET
+  gets 405. A parameter that does not parse does not hide the others.
+- The page is a fixed "go back to the terminal; you can close this tab" text
+  that does not claim a sign-in (the redirect may be a decline), with no
+  server data, sent with `Cache-Control: no-store` and `Referrer-Policy:
+  no-referrer`.
 - It closes when the wait ends.
 
 **The paste** (UX-2, V-UX-2):
@@ -1387,9 +1393,13 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
 - Read in raw mode, so that the 1024-byte line limit of canonical input does
   not cut the URL. Only printable ASCII is echoed. Strip bracketed-paste
   markers, and all whitespace and line breaks (`\r`, `\n`, `\r\n`) that a
-  multiplexer or a phone inserted. The paste is complete at the first line
-  break after text that holds `state=`, or at the end of a bracketed paste; a
-  `\n` right after a `\r` is not a second line.
+  multiplexer or a phone inserted. The paste is complete at the end of a
+  bracketed paste, or at a line break that ends a read when nothing more
+  arrives for about 100 ms: that line break was Enter. A line break that
+  more bytes follow (inside the same read, or in the next one) was inserted
+  to wrap the address, also in the middle of `state`. A `\n` right after a
+  `\r` is not a second line. A lone ESC is told from the start of a paste
+  marker the same way. (`auth.PasteReader`.)
 - **What is accepted.** The redirect proves itself by its `state`; nothing is
   fetched from the pasted address. So the client takes whatever part of the
   address the browser let the user copy, as long as `state` and `code` (or

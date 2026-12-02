@@ -1,6 +1,8 @@
 // Package auth holds what sign-in needs: server address normalization, the
-// loopback test, and the account and token store (docs/DESIGN.md §7.6,
-// §9.5). The OAuth sign-in flow arrives with M1.3.
+// loopback test, the account and token store (docs/DESIGN.md §7.6, §9.5),
+// and the pieces of a sign-in through a page (§4.10.1, §4.12; docs/DESIGN.md
+// §7.3): PKCE, the page URL, the redirect check, the paste, and the
+// loopback listener.
 package auth
 
 import (

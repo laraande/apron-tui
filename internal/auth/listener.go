@@ -1,0 +1,138 @@
+package auth
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// donePage is what the browser shows after the redirect: fixed text, with
+// no server data (docs/DESIGN.md §7.3, S-L1).
+// The redirect may carry a decline or an error, so it does not say
+// "signed in": the terminal tells the outcome.
+const donePage = "The sign-in answer reached apron-tui. Go back to the terminal to see the result; you can close this tab.\n"
+
+// Listener is the loopback listener that receives the redirect
+// (docs/DESIGN.md §7.3 step 4 and "The loopback listener", S-L1):
+//
+//   - GET /callback with the current attempt's state delivers the query,
+//     whether it carries code or error;
+//   - a wrong or missing state gets 400, and the listener keeps listening;
+//   - any other path gets 404.
+type Listener struct {
+	ln  net.Listener
+	srv *http.Server
+	got chan url.Values
+
+	mu      sync.Mutex
+	attempt *Attempt
+}
+
+// Listen binds 127.0.0.1:port; port 0 picks a free port. A port that is
+// taken is an error: the sign-in aborts and never continues on a port that
+// someone else holds (S-L1).
+func Listen(port int) (*Listener, error) {
+	if port < 0 || port > 65535 {
+		return nil, fmt.Errorf("callback port %d is not a port number", port)
+	}
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return nil, fmt.Errorf("cannot listen on 127.0.0.1:%d for the sign-in redirect: %w", port, err)
+	}
+	l := &Listener{ln: ln, got: make(chan url.Values, 1)}
+	l.srv = &http.Server{
+		Handler:           http.HandlerFunc(l.serve),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       30 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+		// Nothing goes to stderr except through cmd/apron-tui's out (V-S-5).
+		ErrorLog: log.New(io.Discard, "", 0),
+	}
+	go func() { _ = l.srv.Serve(ln) }()
+	return l, nil
+}
+
+// RedirectURI is http://127.0.0.1:<port>/callback.
+func (l *Listener) RedirectURI() string {
+	return "http://" + l.ln.Addr().String() + "/callback"
+}
+
+// Port is the port that the listener holds.
+func (l *Listener) Port() int { return l.ln.Addr().(*net.TCPAddr).Port }
+
+// Expect sets the attempt whose state completes the wait. A redirect of an
+// earlier attempt gets 400 from then on.
+func (l *Listener) Expect(a *Attempt) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.attempt = a
+	// A redirect of the earlier attempt that was not taken is dropped. serve
+	// sends under the same lock, so none can arrive after this.
+	select {
+	case <-l.got:
+	default:
+	}
+}
+
+// Redirects delivers the query of each redirect with the current state.
+// Check it with Attempt.Check.
+func (l *Listener) Redirects() <-chan url.Values { return l.got }
+
+// Close stops the listener. It is called when the wait ends.
+func (l *Listener) Close() error {
+	err := l.srv.Close()
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+func (l *Listener) serve(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "default-src 'none'")
+	if r.URL.Path != "/callback" {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if r.Method != http.MethodGet {
+		h.Set("Allow", http.MethodGet)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	q := lenientQuery(r.URL.RawQuery)
+	if !l.deliver(q) {
+		http.Error(w, "this is not the redirect of the sign-in that is waiting", http.StatusBadRequest)
+		return
+	}
+	_, _ = w.Write([]byte(donePage))
+}
+
+// deliver passes q on if it has the current attempt's state. It checks and
+// sends under the lock, so a redirect of an attempt that Expect replaced is
+// never delivered.
+func (l *Listener) deliver(q url.Values) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	a := l.attempt
+	if a == nil || len(q["state"]) != 1 || !a.HasState(q.Get("state")) {
+		return false
+	}
+	select {
+	case l.got <- q:
+	default: // one is waiting already, such as from a reload
+	}
+	return true
+}
