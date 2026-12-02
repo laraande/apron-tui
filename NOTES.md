@@ -69,7 +69,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
-| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every result, so it does not rotate, and the old token keeps working, 2026-12-02; the demo not observed |
+| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
@@ -305,9 +305,13 @@ time, and a long-running process may reconnect hours later.
 - Question: does a client that reads the newest token before each `auth` stay
   inside what servers expect, and does apron-go/10 rotate at all?
 - Observed on a local apron-go/10 (aprond at its last v10 commit),
-  2026-12-02: no rotation; every result carries the token it was given, and
-  the client no longer calls that a new token
-  (`TestN49_EphemeralSameTokenNoWarning`).
+  2026-12-02: a token sign-in does not rotate; its result carries the token
+  it was given, and the client no longer calls that a new token
+  (`TestN49_EphemeralSameTokenNoWarning`). A passkey sign-in on a
+  connection already signed in with a token does replace it: the old
+  token's session ends ("Session expired; sign in again" afterwards), and
+  the result carries a new token (N59). A client that does not store that
+  token at once can lose the account's only stored token.
 - Interim (owner's decision 5; security review M5): never keep a token in
   memory across connections. A separate lock file per address is held across
   the whole round trip: read the token, send `auth`, receive the result, save
@@ -1158,7 +1162,11 @@ client cannot ask beforehand whether the account has a passkey.
 - Question 2: what is a `login` finish as the same user on a connection
   that is already signed in? §3.2.2 defines a sign-in only as the first one
   or one as another user, and §4.10 leaves "who can authenticate again" to
-  policy. Does its `token` replace the connection's token?
+  policy. Does its `token` replace the connection's token? Observed on a
+  local apron-go/10, 2026-12-02: yes, and the old token stops working. A
+  hand run with a build that kept that token in memory, and stopped before
+  the end, was left with a dead stored token; hence the interim rule to
+  store it at once.
 - Not detected: a `reauthenticate` refusal at the begin instead of the
   finish (it is an ordinary refused begin). apron-go/10 refuses at the
   finish.
