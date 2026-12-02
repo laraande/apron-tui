@@ -935,7 +935,11 @@ with an invite. §3.3.2 makes `me` the way to rename.
 - Observed: the demo ignored `name` for a new guest (2026-12-01). A local
   apron-go/10 (aprond at its last v10 commit) ignores `name` on a token
   sign-in to an existing account and uses it for the account a passkey
-  registration makes (2026-12-02).
+  registration makes (2026-12-02). It is also the passkey's WebAuthn
+  user name, which a password manager shows: without `name`, a new
+  account's first passkey is named "Apron" (1Password showed the host),
+  and a passkey added later carries the account's name or user id
+  (apron-go's `passkey.go`, 2026-12-02).
 - Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
   (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
   `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
