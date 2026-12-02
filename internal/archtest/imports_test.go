@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -114,8 +115,18 @@ func TestImportRules(t *testing.T) {
 				}
 			}
 		}
+		// out writes only sanitize.Safe (docs/DESIGN.md §2: out ──> sanitize).
+		// config and persist are leaves too.
+		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto"}}
+		if allowed, ok := leafOf[name]; ok {
+			for _, imp := range p.Imports {
+				if strings.HasPrefix(imp, module+"/") && !slices.Contains(allowed, short(imp)) {
+					t.Errorf("%s imports %s; it may import only %v of this module (§2)", p.ImportPath, imp, allowed)
+				}
+			}
+		}
 	}
-	for _, want := range []string{"proto", "sanitize"} {
+	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog"} {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}
