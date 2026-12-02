@@ -41,12 +41,14 @@ go build -o apron-tui ./cmd/apron-tui
 ./apron-tui keys --record internal/ui/testdata/terminals/<terminal>.txt
 ```
 
+Before you start, copy two lines of any text: the paste step near the end
+pastes them (it waits 60 seconds, so you can still copy something then).
 It asks for one key at a time, about 40 in all, and takes 3 to 5 minutes.
 Press each key once and wait for the next prompt; for the two typing
 steps, take your time. Each step keeps only its own kind of input, so a
-stray click, scroll, or window switch does not end a key step. A key that does nothing
-counts as missing after 15 seconds, which is a result too: some terminals
-keep a key for themselves.
+stray click, scroll, or window switch does not end a key step. A key that
+does nothing counts as missing after 15 seconds, which is a result too:
+some terminals keep a key for themselves.
 
 - The terminal's name comes from `$TERM_PROGRAM` and `$TERM_PROGRAM_VERSION`,
   and the screen shows it. Inside a multiplexer (tmux, or rex started from

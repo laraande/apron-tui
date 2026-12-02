@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ const (
 	stepQuiet   = 1500 * time.Millisecond
 	stepGrace   = 150 * time.Millisecond
 	focusWait   = 30 * time.Second // switching away and back takes a while
+	pasteWait   = 60 * time.Second // time to find text to copy
 )
 
 // rawMsg is a read of the terminal input, from the tap.
@@ -132,8 +134,11 @@ func (m *recordModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *recordModel) firstWait() time.Duration {
-	if m.current().kind == stepFocus {
+	switch m.current().kind {
+	case stepFocus:
 		return focusWait
+	case stepPaste:
+		return pasteWait
 	}
 	return stepWait
 }
@@ -153,11 +158,16 @@ func (m *recordModel) raw(b []byte) tea.Cmd {
 		return nil
 	}
 	s := m.current()
+	repeats := s.kind == stepWheel || s.kind == stepFocus
+	if repeats && judge(s, recordedStep{bytes: m.buf}, true, m.rec.Term).state == stateOK {
+		// Wheel momentum and repeated focus reports: absorbed, not saved
+		// (a trackpad flick is hundreds of events); end once they stop.
+		return m.wait(waitQuiet, stepQuiet)
+	}
 	m.buf = append(m.buf, keep...)
 	ok := judge(s, recordedStep{bytes: m.buf}, true, m.rec.Term).state == stateOK
 	switch {
-	case ok && (s.kind == stepWheel || s.kind == stepFocus):
-		// Wheel momentum and repeated focus reports: end once they stop.
+	case ok && repeats:
 		return m.wait(waitQuiet, stepQuiet)
 	case ok:
 		return m.wait(waitGrace, stepGrace)
@@ -271,6 +281,9 @@ func (m *recordModel) View() tea.View {
 	// The name comes from $TERM_PROGRAM, which inside a multiplexer may name
 	// the outer terminal: show it, so a wrong one is caught before the end.
 	lines = append(lines, wrap("Saving as: "+m.rec.Terminal+" (--name changes it)", w)...)
+	if !m.skip["paste"] && m.step <= pasteStep {
+		lines = append(lines, wrap("Near the end you paste: copy two lines of any text now.", w)...)
+	}
 	switch {
 	case !m.started:
 		lines = append(lines, "Starting…")
@@ -346,3 +359,6 @@ func RunKeysRecord(ctx context.Context, in *os.File, out io.Writer, terminal, te
 	}
 	return &m.rec, nil
 }
+
+// pasteStep is the index of the paste step.
+var pasteStep = slices.IndexFunc(keySteps, func(s keyStep) bool { return s.kind == stepPaste })

@@ -87,7 +87,7 @@ var keySteps = []keyStep{
 	{"pgdown", "Press Page Down (fn+Down on a Mac laptop)", stepKey, []string{"pgdown"}, false},
 	{"home", "Press Home (fn+Left on a Mac laptop)", stepKey, []string{"home"}, false},
 	{"end", "Press End (fn+Right on a Mac laptop)", stepKey, []string{"end"}, false},
-	{"paste", "Paste two lines of any text (saved as x's, never the text)", stepPaste, nil, false},
+	{"paste", "Paste two lines of any text (saved as x's, never the text). Clipboard empty? Copy two lines from any window, then paste here", stepPaste, nil, false},
 	{"focus", "Switch to another window or app, then back", stepFocus, nil, false},
 	{"wheel", "Scroll with the mouse wheel or trackpad (or swipe)", stepWheel, nil, false},
 	{"click", "Click anywhere in this window", stepClick, nil, false},

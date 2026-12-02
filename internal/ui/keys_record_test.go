@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -341,4 +343,38 @@ func TestRecordViewDone(t *testing.T) {
 	r.start("")
 	r.press("\r")
 	golden.RequireEqual(t, r.m.View().Content)
+}
+
+// TestRecordPasteWaits: the paste step gives time to find something to copy
+// (the start screen asks to copy it before), and switching windows to copy
+// does not end it.
+func TestRecordPasteWaits(t *testing.T) {
+	r := newRecorder(t, slices.DeleteFunc(StepIDs(), func(id string) bool { return id == "paste" })...)
+	r.send(tea.WindowSizeMsg{Width: 80, Height: 10})
+	r.start("")
+	if got := r.m.firstWait(); got != pasteWait {
+		t.Errorf("paste waits %v, want %v", got, pasteWait)
+	}
+	if !strings.Contains(r.m.View().Content, "copy two lines") {
+		t.Error("the screen does not say to copy text first")
+	}
+	if r.send(rawMsg("\x1b[O")) != nil || r.send(rawMsg("\x1b[I")) != nil {
+		t.Error("switching away to copy armed a wait")
+	}
+}
+
+// TestRecordRepeatsNotSaved: wheel momentum after the first wheel event is
+// absorbed but not saved (a Ghostty trackpad sent 31 KB).
+func TestRecordRepeatsNotSaved(t *testing.T) {
+	r := newRecorder(t, slices.DeleteFunc(StepIDs(), func(id string) bool { return id == "wheel" })...)
+	r.start("")
+	ev := "\x1b[<65;47;36M"
+	r.send(rawMsg(ev))
+	if r.send(rawMsg(strings.Repeat(ev, 500))) == nil {
+		t.Error("momentum did not extend the wait")
+	}
+	r.fire(waitQuiet)
+	if got := string(r.m.rec.Steps["wheel"].bytes); got != ev {
+		t.Errorf("wheel saved %d bytes, want the first event only", len(got))
+	}
 }
