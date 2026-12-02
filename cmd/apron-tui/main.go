@@ -1,10 +1,11 @@
 // Command apron-tui is a terminal client for the Apron chat protocol.
 //
 // Subcommands arrive with the milestones of docs/DESIGN.md §12. M1.1 adds
-// tail; M1.2 adds logout; M1.3 adds login. Every byte this command writes
-// goes through internal/out, except the out-of-band sequences of
-// internal/notify (the OSC 52 copy of the sign-in link), which carry no
-// text of the server's but base64 (docs/DESIGN.md §2, V-S-5).
+// tail; M1.2 adds logout; M1.3 adds login and keys. Every byte this command
+// writes goes through internal/out, except the out-of-band sequences of
+// internal/notify (the OSC 52 copy of the sign-in link), which carry no text
+// of the server's but base64, and the screen of keys, which internal/ui draws
+// from sanitize.Safe (docs/DESIGN.md §2, V-S-5).
 package main
 
 import (
@@ -40,6 +41,7 @@ commands:
   login   sign in to a server with a passkey and store the account (apron-tui login --help)
   tail    print live messages of a server (apron-tui tail --help)
   logout  remove the stored account and state of a server (apron-tui logout --help)
+  keys    show what this terminal sends for keys, pastes, mouse, and focus (apron-tui keys --help)
 `
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -70,6 +72,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runLogin(ctx, rest[1:], o, e, stderr)
 	case "logout":
 		return runLogout(ctx, rest[1:], o, e)
+	case "keys":
+		return runKeys(ctx, rest[1:], o, e, stdout)
 	}
 	e.Printf("apron-tui: unknown command %s", sanitize.Line(rest[0]))
 	fs.Usage()

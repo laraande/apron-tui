@@ -143,6 +143,32 @@ the compatibility work has its own deadline, before M2.1.
 - **Done when:** the job runs on a PR and fails when a conformance test
   fails (checked once by breaking a check on a branch).
 
+## When the phone can reach the Pi
+
+Waits on the user's home network and Tailscale to the Pi; nothing in the
+milestones blocks on it, because every action has a binding from the
+legacy-safe set (docs/DESIGN.md §8.3).
+
+### Phone checks of `apron-tui keys`
+
+- **What:** the "by hand in rex" `keys` items of docs/DESIGN.md §12 M1
+  that need the phone (PR #23 built the tool). On the phone in rex, run
+  `apron-tui keys` and note:
+  - whether Return on the phone keyboard sends `CR` or `LF` (if `LF`, the
+    UI needs `return_key = "lf"` there);
+  - whether a composed or swiped word arrives with its Return in one
+    write (the summary's "text and its Return in one write");
+  - whether the keyboard capitalizes by itself (the `text "..."` line);
+  - whether a swipe arrives as `mouse wheelup`/`wheeldown`;
+  - whether `focus out`/`focus in` arrive when the app goes to the
+    background and comes back;
+  - whether a paste arrives as `paste N bytes` (bracketed paste).
+- **Why later:** the phone cannot reach the Pi yet (home network and
+  Tailscale first).
+- **Done when:** the results are in DESIGN §8.3 (and any decision they
+  change, such as the `return_key` default, is taken with the user), and
+  the phone recording of the record-and-replay PR is in its test data.
+
 ## After M5
 
 ### Quieter `tail`: no `(updated)` line that repeats the last one
