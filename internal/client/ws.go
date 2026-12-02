@@ -109,6 +109,9 @@ func dial(ctx context.Context, cfg *Config, onPong func()) (*websocket.Conn, err
 type DialError struct {
 	Reason string
 	Err    error
+	// RetryAfter is the server's retry_after (§1.1), clamped, when it sent
+	// one before the connection ended (N43); 0 otherwise.
+	RetryAfter time.Duration
 }
 
 func (e *DialError) Error() string { return e.Reason }

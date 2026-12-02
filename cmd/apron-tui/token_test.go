@@ -290,7 +290,7 @@ func TestN10_LogoutIsLocalOnly(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told. The token may still be valid there until it expires.\n"
+	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told: the token stays valid there. To end it, use what the server offers.\n"
 	if stdout != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
 	}

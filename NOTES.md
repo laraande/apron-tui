@@ -92,7 +92,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
-| N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
+| N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` (`tail --token-stdin --save`, 2026-12-01). apron-go/10 not checked yet |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
@@ -274,8 +274,9 @@ server. apron-server-go has its own `account.sign_out`, which is not in the
 spec or in an extension under `protocol/extensions/`.
 
 - Interim (owner's decision 10): `logout` deletes the local token and local
-  state only, and says that the server was not told and that the token may
-  still be valid there. Design §7.5.
+  state only, and says that the server was not told and that the token stays
+  valid there (an apron-go device token never expires; M1.3 corrected the
+  earlier "until it expires"). Design §7.5.
 - Code: `cmd/apron-tui/logout.go`. Test: `TestN10_LogoutIsLocalOnly`.
 
 ### N11. Token rotation with several processes of one client (§3.2.1, §5.2)
@@ -796,8 +797,12 @@ before closing. A server at capacity may send that error first, before any
 - Interim: yes. It is handled as at any other time (a notice; `denied`
   signs out), not as "not an Apron server". Its `retry_after`, clamped,
   reaches the caller when the connection then ends.
-- Code: `internal/client/session.go` (`connError`, `handle`). Test:
-  `TestN43_CapacityErrorThenClose`.
+- Code: `internal/client/session.go` (`connError`, `handle`), and the bare
+  connection of a page sign-in, `internal/client/bare.go` (`ConnError`,
+  `ended`): there the notice and the clamped `retry_after` are the error of
+  a dial or an auth whose connection ended. Tests:
+  `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`,
+  `TestN43_BareNoticeThenServer`.
 
 ### N44. What `#name` names when titles collide (§3.4, §4.2.4)
 

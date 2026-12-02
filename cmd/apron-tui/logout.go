@@ -23,8 +23,9 @@ Remove the stored account (with its token) and the local state of a server,
 and remove the server from servers.toml. Without <address>, the one server in
 servers.toml.
 
-This is local only: the server is not told, and the token may still be valid
-there until it expires.
+This is local only: the server is not told, and the token stays valid there.
+To end it, use what the server offers (on apron-go, a device token does not
+expire; sending /invite-device again with the same name replaces it).
 
 flags:
 `
@@ -138,7 +139,7 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 		// N10: the spec has no sign-out; say what was not done. Said also
 		// when servers.toml could not be changed: the token is gone.
 		o.Printf("Removed the local token and state for %s.", sanitize.Line(addr))
-		o.Printf("The server was not told. The token may still be valid there until it expires.")
+		o.Printf("The server was not told: the token stays valid there. To end it, use what the server offers.")
 	} else if listed {
 		o.Printf("Removed %s from the server list; no token or state was stored for it.", sanitize.Line(addr))
 	}

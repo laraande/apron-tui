@@ -15,8 +15,68 @@ import (
 
 // Printer writes lines to one stream. It is safe for concurrent use.
 type Printer struct {
-	mu sync.Mutex
-	w  io.Writer
+	mu  sync.Mutex
+	w   io.Writer
+	raw bool // the terminal is in raw mode: a line ends with \r\n
+}
+
+// SetRaw tells the printer whether the terminal is in raw mode, where a
+// line break does not return the cursor: lines then end with \r\n.
+func (p *Printer) SetRaw(raw bool) {
+	p.mu.Lock()
+	p.raw = raw
+	p.mu.Unlock()
+}
+
+// Prompt redraws the current line as s: a carriage return, s, and an erase
+// to the end of the line. No line break is written.
+func (p *Printer) Prompt(s sanitize.Safe) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	io.WriteString(p.w, "\r"+oneLine(s.String())+"\x1b[K")
+}
+
+// BracketedPaste turns the terminal's bracketed paste mode on or off, so
+// that a paste arrives between markers (docs/DESIGN.md §7.3 "The paste").
+func (p *Printer) BracketedPaste(on bool) {
+	seq := "\x1b[?2004l"
+	if on {
+		seq = "\x1b[?2004h"
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	io.WriteString(p.w, seq)
+}
+
+// Echo writes what the user typed or pasted: printable ASCII, and the
+// backspace sequence "\b \b". Anything else is dropped.
+func (p *Printer) Echo(b []byte) {
+	var keep []byte
+	for i := 0; i < len(b); i++ {
+		switch {
+		case b[i] > 0x20 && b[i] < 0x7f:
+			keep = append(keep, b[i])
+		case b[i] == '\b' && i+2 < len(b) && b[i+1] == ' ' && b[i+2] == '\b':
+			keep = append(keep, "\b \b"...)
+			i += 2
+		}
+	}
+	if len(keep) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.w.Write(keep)
+}
+
+// oneLine is s with each line break as a space.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' {
+			return ' '
+		}
+		return r
+	}, sanitize.Block(s).String())
 }
 
 // New returns a Printer on w.
@@ -53,7 +113,7 @@ type blockWriter struct{ p *Printer }
 func (b blockWriter) Write(s []byte) (int, error) {
 	b.p.mu.Lock()
 	defer b.p.mu.Unlock()
-	if _, err := io.WriteString(b.p.w, sanitize.Block(string(s)).String()); err != nil {
+	if _, err := io.WriteString(b.p.w, b.p.lineEnds(sanitize.Block(string(s)).String())); err != nil {
 		return 0, err
 	}
 	return len(s), nil
@@ -64,5 +124,13 @@ func (p *Printer) write(line string) {
 	defer p.mu.Unlock()
 	// The final pass is belt and braces: the parts are safe already, and
 	// the program's own text holds no escape.
-	io.WriteString(p.w, sanitize.Block(line).String()+"\n")
+	io.WriteString(p.w, p.lineEnds(sanitize.Block(line).String()+"\n"))
+}
+
+// lineEnds turns each \n into \r\n in raw mode. Call it with mu held.
+func (p *Printer) lineEnds(s string) string {
+	if !p.raw {
+		return s
+	}
+	return strings.ReplaceAll(s, "\n", "\r\n")
 }

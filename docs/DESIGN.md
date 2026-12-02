@@ -1386,7 +1386,8 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
   that does not claim a sign-in (the redirect may be a decline), with no
   server data, sent with `Cache-Control: no-store` and `Referrer-Policy:
   no-referrer`.
-- It closes when the wait ends.
+- It closes when the wait ends, after the page of the redirect that ended it
+  is sent (at most 2 s), so that browser does not get a broken connection.
 
 **The paste** (UX-2, V-UX-2):
 
@@ -1472,7 +1473,7 @@ only (decision 10; the spec has no sign-out, N10). It prints:
 
 ```text
 Removed the local token and state for wss://chat.example/ws.
-The server was not told. The token may still be valid there until it expires.
+The server was not told: the token stays valid there. To end it, use what the server offers.
 ```
 
 When another process holds the `token.lock` of that address (a sign-in is

@@ -33,6 +33,8 @@ type Listener struct {
 
 	mu      sync.Mutex
 	attempt *Attempt
+	active  int           // connections that are serving a request
+	idle    chan struct{} // closed when active drops to 0 while closing
 }
 
 // Listen binds 127.0.0.1:port; port 0 picks a free port. A port that is
@@ -54,8 +56,10 @@ func Listen(port int) (*Listener, error) {
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    16 << 10,
-		// Nothing goes to stderr except through cmd/apron-tui's out (V-S-5).
-		ErrorLog: log.New(io.Discard, "", 0),
+		// Nothing goes to stderr from here: the terminal is written only by
+		// internal/out and internal/notify (V-S-5).
+		ErrorLog:  log.New(io.Discard, "", 0),
+		ConnState: l.connState,
 	}
 	go func() { _ = l.srv.Serve(ln) }()
 	return l, nil
@@ -87,8 +91,55 @@ func (l *Listener) Expect(a *Attempt) {
 // Check it with Attempt.Check.
 func (l *Listener) Redirects() <-chan url.Values { return l.got }
 
-// Close stops the listener. It is called when the wait ends.
+// closeWait bounds how long Close waits for a page that is being sent.
+const closeWait = 2 * time.Second
+
+// connState counts the connections that are serving a request: a
+// connection leaves StateActive (to idle, closed, or hijacked) only once its
+// response is written.
+func (l *Listener) connState(_ net.Conn, st http.ConnState) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	switch st {
+	case http.StateActive:
+		l.active++
+	case http.StateIdle, http.StateClosed, http.StateHijacked:
+		// A new connection that closes unused was never active.
+		if l.active > 0 {
+			l.active--
+		}
+	default:
+		return
+	}
+	if l.active == 0 && l.idle != nil {
+		close(l.idle)
+		l.idle = nil
+	}
+}
+
+// Close stops the listener. It is called when the wait ends. The page of a
+// redirect that is still being sent is finished first (for at most
+// closeWait), so the browser that delivered the redirect does not get a
+// broken connection. Only connections that serve a request are waited for:
+// not a spare one that a browser opened and never used, which
+// http.Server.Shutdown would wait out.
 func (l *Listener) Close() error {
+	l.srv.SetKeepAlivesEnabled(false)
+	l.mu.Lock()
+	var wait chan struct{}
+	if l.active > 0 && l.idle == nil {
+		l.idle = make(chan struct{})
+	}
+	wait = l.idle
+	l.mu.Unlock()
+	if wait != nil {
+		t := time.NewTimer(closeWait)
+		select {
+		case <-wait:
+		case <-t.C:
+		}
+		t.Stop()
+	}
 	err := l.srv.Close()
 	if errors.Is(err, net.ErrClosed) {
 		return nil
