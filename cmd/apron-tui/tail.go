@@ -410,7 +410,7 @@ func (t *tailer) state(ev client.StateChanged) {
 	switch ev.State {
 	case client.Connecting:
 		if ev.Reason != "" {
-			t.e.Printf("tail: connecting: %s", sanitize.Line(ev.Reason))
+			t.e.Printf("tail: connecting at %s: %s", t.clock(), sanitize.Line(ev.Reason))
 		}
 	case client.Live:
 		t.e.Printf("tail: live at %s", t.clock())

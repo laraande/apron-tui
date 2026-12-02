@@ -385,12 +385,13 @@ func TestParseInterleavedDoubleDash(t *testing.T) {
 
 func TestTailerConnectingReasonAndServerOnce(t *testing.T) {
 	var eb syncBuf
-	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}}
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
 	tl.event(client.StateChanged{State: client.Connecting, Reason: "the server stopped answering"})
 	srv := proto.Server{Apron: 11, Title: "\u200b"}
 	tl.event(client.ServerChanged{Server: srv})
 	tl.event(client.ServerChanged{Server: srv})
-	want := "tail: connecting: the server stopped answering\ntail: wss://x/\n"
+	want := "tail: connecting at 09:00:00: the server stopped answering\ntail: wss://x/\n"
 	if eb.String() != want {
 		t.Errorf("got %q", eb.String())
 	}

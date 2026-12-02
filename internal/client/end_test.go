@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -25,23 +26,32 @@ func TestLostReason(t *testing.T) {
 	reset := &net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("read", syscall.ECONNRESET)}
 	pipe := &net.OpError{Op: "write", Net: "tcp", Err: os.NewSyscallError("write", syscall.EPIPE)}
 	for _, tt := range []struct {
-		err  error
-		want string
+		err, pingErr error
+		want         string
 	}{
-		{websocket.CloseError{Code: websocket.StatusServiceRestart, Reason: "deploy"}, `the server closed the connection (1012 service restart: "deploy")`},
-		{fmt.Errorf("read: %w", websocket.CloseError{Code: websocket.StatusGoingAway}), "the server closed the connection (1001 going away)"},
-		{websocket.CloseError{Code: 4000, Reason: "bye\x1b"}, `the server closed the connection (4000: "bye\x1b")`},
-		{websocket.CloseError{Code: websocket.StatusMessageTooBig}, "a frame from the server was too large"},
-		{fmt.Errorf("failed to read: %w", io.EOF), "connection lost (closed without a close frame)"},
-		{io.ErrUnexpectedEOF, "connection lost (closed without a close frame)"},
-		{fmt.Errorf("failed to get reader: %w", reset), "connection lost (reset)"},
-		{pipe, "connection lost (broken pipe)"},
-		{os.NewSyscallError("read", syscall.ETIMEDOUT), "connection lost (timed out)"},
-		{errors.New("something else"), "connection lost"},
-		{nil, "connection lost"},
+		{websocket.CloseError{Code: websocket.StatusServiceRestart, Reason: "deploy"}, nil, `the server closed the connection (1012 service restart: "deploy")`},
+		{fmt.Errorf("read: %w", websocket.CloseError{Code: websocket.StatusGoingAway}), nil, "the server closed the connection (1001 going away)"},
+		{websocket.CloseError{Code: 4000, Reason: "bye\x1b"}, nil, `the server closed the connection (4000: "bye\x1b")`},
+		{fmt.Errorf("failed to read: %w", io.EOF), nil, "connection lost (closed without a close frame)"},
+		{io.ErrUnexpectedEOF, nil, "connection lost (closed without a close frame)"},
+		{fmt.Errorf("failed to get reader: %w", reset), nil, "connection lost (reset)"},
+		{pipe, nil, "connection lost (broken pipe)"},
+		{os.NewSyscallError("read", syscall.ETIMEDOUT), nil, "connection lost (timed out)"},
+		{errors.New("something else"), nil, "connection lost"},
+		{nil, nil, "connection lost"},
+		// A 1009 close from the server is about a frame of ours.
+		{websocket.CloseError{Code: websocket.StatusMessageTooBig}, nil, "the server closed the connection (1009 message too big)"},
+		{fmt.Errorf("read: %w", websocket.ErrMessageTooBig), nil, "a frame from the server was too large"},
+		// A write that timed out closed the socket: the read says nothing,
+		// the failed ping does.
+		{net.ErrClosed, fmt.Errorf("failed to write: %w", context.DeadlineExceeded), "connection lost (a ping could not be sent: write timed out)"},
+		{net.ErrClosed, pipe, "connection lost (a ping could not be sent: broken pipe)"},
+		{net.ErrClosed, errors.New("other"), "connection lost (a ping could not be sent)"},
+		// What the read says comes first.
+		{reset, pipe, "connection lost (reset)"},
 	} {
-		if got := lostReason(tt.err); got != tt.want {
-			t.Errorf("lostReason(%v) = %q; want %q", tt.err, got, tt.want)
+		if got := lostReason(tt.err, tt.pingErr); got != tt.want {
+			t.Errorf("lostReason(%v, %v) = %q; want %q", tt.err, tt.pingErr, got, tt.want)
 		}
 	}
 }
@@ -121,6 +131,46 @@ func TestDropLogged(t *testing.T) {
 		t.Errorf("a close code for a drop: %v", m)
 	}
 	if m["err"] == nil || m["since_last_frame"] == nil {
+		t.Errorf("logged %v", m)
+	}
+}
+
+// A session stopped by the program also logs its end, once.
+func TestStopLogged(t *testing.T) {
+	srv := fakeserver.Start(t)
+	var log syncBuffer
+	h := start(t, srv, func(c *Config) { c.Log = slog.New(slog.NewJSONHandler(&log, nil)) })
+	c := srv.Accept()
+	signIn(t, c, guestServer, `{"joined":[]}`)
+	h.waitState(Live)
+	h.cancel()
+	<-h.done
+	m := endEntry(t, log.String())
+	if m["state"] != "stopped" || m["connected_for"] == nil {
+		t.Errorf("logged %v", m)
+	}
+	if n := strings.Count(log.String(), `"connection ended"`); n != 1 {
+		t.Errorf("%d end lines", n)
+	}
+}
+
+// A bare connection (login, keys) that the server closes before its
+// server frame names the close code, and logs the end.
+func TestBareCloseCode(t *testing.T) {
+	srv := fakeserver.Start(t)
+	var log syncBuffer
+	done := make(chan error, 1)
+	go func() {
+		_, err := DialBare(t.Context(), Config{Address: srv.URL, Agent: "apron-tui/test", Log: slog.New(slog.NewJSONHandler(&log, nil))})
+		done <- err
+	}()
+	srv.Accept().CloseWith(websocket.StatusGoingAway, "")
+	err := <-done
+	var de *DialError
+	if !errors.As(err, &de) || de.Reason != "the server closed the connection (1001 going away)" {
+		t.Errorf("DialBare = %v", err)
+	}
+	if m := endEntry(t, log.String()); m["close_code"] != float64(1001) {
 		t.Errorf("logged %v", m)
 	}
 }
