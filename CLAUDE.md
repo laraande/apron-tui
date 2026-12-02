@@ -129,7 +129,7 @@ increment until the current PR is merged.
 | **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` |
 | **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac |
 | **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages |
-| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks | Run `apron-tui` in rex and watch rooms |
+| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks (in slices, below) | Run `apron-tui` in rex and watch rooms |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in | Chat for real |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) | Scroll back; drop the connection; tap on the phone |
 | **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing | Each feature as it lands |
@@ -144,6 +144,14 @@ spec-architect review, `go test -race`, and a NOTES.md Tracker update.
 
 Splitting further is fine; merging increments is not. If an increment grows
 past ~800 changed lines of non-test code, split it.
+
+**UI increments (M2.2 onward) are built in small slices** so the UI can be
+iterated on quickly. Before starting an increment that touches `internal/ui`
+or `internal/render`, propose the list of slices (e.g. M2.2a welcome screen,
+M2.2b sidebar, M2.2c message pane, M2.2d unread marks) and get it agreed.
+Each slice is its own PR that runs in rex and says what you should see; check
+in after each one, and let that feedback shape the next slice. Slices still
+meet the testing standard and the review rules above.
 
 ## Testing standard (every PR)
 
