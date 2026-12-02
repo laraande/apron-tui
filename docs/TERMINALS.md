@@ -88,10 +88,13 @@ Name the file after the terminal (`ghostty.txt`, `terminal-app.txt`,
 Known from the terminals' documentation; each is unconfirmed until a
 recording shows it.
 
-- **macOS Option key.** Terminal.app and Ghostty type characters with Option
-  (`≈` for Option+x) unless told otherwise, so Alt bindings do not arrive.
-  Terminal.app: Settings → Profiles → Keyboard → "Use Option as Meta key".
-  Ghostty: `macos-option-as-alt = true` in its config.
+- **macOS Option key.** Terminal.app types characters with Option (`≈` for
+  Option+x) unless told otherwise, so Alt bindings do not arrive:
+  Settings → Profiles → Keyboard → "Use Option as Meta key". Ghostty
+  treats Option as Alt by default on the U.S. and U.S. International
+  layouts (the Ghostty 1.4.0 recording, U.S. layout, no setting) and types
+  characters on other layouts; `macos-option-as-alt = true` in its config
+  makes it Alt on every layout.
 - **Terminal.app Page Up/Down, Home/End** scroll the window's own scrollback
   instead of reaching the program; with Shift they reach it.
 - **Mac laptop keyboards** have F1, Page Up/Down, Home and End only with
