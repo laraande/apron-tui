@@ -74,10 +74,16 @@ func checkSafe(t *testing.T, fn string, in, out string, m mode) {
 	}
 	switch m {
 	case modeLine:
+		if len(out) > MaxLineWidth*maxBytesPerCell {
+			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
+		}
 		if w := uniseg.StringWidth(out); w > MaxLineWidth {
 			t.Fatalf("%s(%q): width %d", fn, in, w)
 		}
 	case modeIdent:
+		if len(out) > MaxIdentWidth*maxBytesPerCell {
+			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
+		}
 		if w := uniseg.StringWidth(out); w > MaxIdentWidth {
 			t.Fatalf("%s(%q): width %d", fn, in, w)
 		}
@@ -110,7 +116,7 @@ func FuzzIdent(f *testing.F) {
 		if IdentUnchanged(s) != (out == s) {
 			t.Fatal("IdentUnchanged disagrees with Ident")
 		}
-		if n := Name(s, "alice").String(); !visible(n) {
+		if n := Name(s, s).String(); !visible(n) {
 			t.Fatalf("Name(%q, alice) = %q", s, n)
 		}
 	})
@@ -167,7 +173,8 @@ func FuzzURL(f *testing.F) {
 	})
 }
 
-// FuzzKey: Key is idempotent and ignores what Ident removes.
+// FuzzKey: Key ignores what Ident removes, and strings that Ident draws the
+// same share a key.
 func FuzzKey(f *testing.F) {
 	seeds(f)
 	f.Fuzz(func(t *testing.T, s string) {
@@ -175,8 +182,9 @@ func FuzzKey(f *testing.F) {
 		if !utf8.ValidString(k) {
 			t.Fatalf("Key(%q) invalid UTF-8", s)
 		}
-		if Key(k) != k {
-			t.Fatalf("Key not idempotent: %q -> %q -> %q", s, k, Key(k))
+		// N30: what draws the same has the same key.
+		if Key(Ident(s).String()) != k {
+			t.Fatalf("Key(Ident(%q)) != Key(%q)", s, s)
 		}
 		if strings.IndexFunc(k, func(r rune) bool { return isControl(r) || isBidi(r) || isIgnorable(r) }) >= 0 {
 			t.Fatalf("Key(%q) = %q holds a removed rune", s, k)

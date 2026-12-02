@@ -20,9 +20,10 @@ const (
 const MaxMarks = 4
 
 const (
-	escMark    = "\u241B" // ␛: where Block removed an escape sequence (S-M3)
-	dottedBase = "\u25CC" // ◌: base for a string that starts with a mark
-	ellipsis   = "\u2026" // …: where Line or Ident cut the text
+	escMarkRune = '\u241B'
+	escMark     = "\u241B" // ␛: where Block removed an escape sequence (S-M3)
+	dottedBase  = "\u25CC" // ◌: base for a string that starts with a mark
+	ellipsis    = "\u2026" // …: where Line or Ident cut the text
 )
 
 type mode int
@@ -54,19 +55,23 @@ func Ident(s string) Safe { return Safe{clean(s, modeIdent, MaxIdentWidth)} }
 func Block(s string) Safe { return Safe{clean(s, modeBlock, 0)} }
 
 // Name is how an author is shown: Ident(name), or Ident(userID) when the name
-// has nothing visible after sanitizing (design §4.3).
+// has nothing visible after sanitizing (design §4.3), or "?" when neither has.
 func Name(name, userID string) Safe {
 	if n := Ident(name); visible(n.s) {
 		return n
 	}
-	return Ident(userID)
+	if id := Ident(userID); visible(id.s) {
+		return id
+	}
+	return Safe{"?"} // an invisible user_id breaks spec 2.4, but the server is untrusted
 }
 
 // IdentUnchanged reports whether Ident leaves s as it is. A user_id or
-// room_id for which it is false holds invisible or removed characters: it is
+// room_id for which it is false holds invisible or removed characters (the
+// width cut does not count: IDs have no length limit): it is
 // marked as a look-alike and never inserted by completion (design §4.3, §8.8;
 // V-S-3).
-func IdentUnchanged(s string) bool { return Ident(s).s == s }
+func IdentUnchanged(s string) bool { return clean(s, modeIdent, 0) == s }
 
 // Outgoing cleans text that the user sends: it removes the bidirectional
 // controls (N1) and nothing else.
@@ -129,7 +134,12 @@ func clean(s string, m mode, maxWidth int) string {
 		}
 		b.WriteRune(r)
 	}
-	out := limitMarks(b.String())
+	out := b.String()
+	if m == modeLine {
+		// A trailing ZWJ or ZWNJ would join with what the layout draws next.
+		out = strings.TrimRight(out, "\u200C\u200D")
+	}
+	out = limitMarks(out)
 	if maxWidth > 0 {
 		out = cut(out, maxWidth)
 	}
@@ -139,7 +149,8 @@ func clean(s string, m mode, maxWidth int) string {
 // limitMarks keeps at most MaxMarks combining marks on one base, and puts
 // U+25CC before an attaching code point (a mark, ZWJ, ZWNJ, a variation
 // selector, a tag character) that has no base of its own: at the start of the
-// string, after \n or \t, or after a zero-width format character. So it
+// string, after \n or \t, after the ␛ that Block leaves (so that marks cannot
+// disguise it, S-M3), or after a zero-width format character. So it
 // cannot attach to whatever the layout draws before it (step 6, S-L8).
 //
 // It works on runs of attaching code points rather than on grapheme clusters
@@ -160,7 +171,7 @@ func limitMarks(s string) string {
 			prev = r
 			continue
 		}
-		if prev == -1 || prev == '\n' || prev == '\t' || (isIgnorable(prev) && !attaches(prev)) {
+		if prev == -1 || prev == '\n' || prev == '\t' || prev == escMarkRune || (isIgnorable(prev) && !attaches(prev)) {
 			b.WriteString(dottedBase)
 			marks = 0
 		}
@@ -195,10 +206,15 @@ func attaches(r rune) bool {
 		unicode.Is(unicode.Variation_Selector, r) || (r >= 0xe0020 && r <= 0xe007f)
 }
 
-// cut shortens s by whole grapheme clusters to at most max cells, ending it
-// with … when it cut (step 7).
+// maxBytesPerCell bounds the bytes of a cut string, so that zero-width
+// clusters cannot make a narrow string arbitrarily long. An emoji flag tag
+// sequence, the longest common cluster, is 28 bytes in 2 cells.
+const maxBytesPerCell = 32
+
+// cut shortens s by whole grapheme clusters to at most max cells and
+// max*maxBytesPerCell bytes, ending it with … when it cut (step 7).
 func cut(s string, max int) string {
-	if uniseg.StringWidth(s) <= max {
+	if len(s) <= max*maxBytesPerCell && uniseg.StringWidth(s) <= max {
 		return s
 	}
 	budget := max - 1 // room for the ellipsis
@@ -209,7 +225,7 @@ func cut(s string, max int) string {
 		var c string
 		var cw int
 		c, rest, cw, state = uniseg.FirstGraphemeClusterInString(rest, state)
-		if w+cw > budget {
+		if w+cw > budget || b.Len()+len(c)+len(ellipsis) > max*maxBytesPerCell {
 			break
 		}
 		w += cw

@@ -1,6 +1,7 @@
 package sanitize
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -42,6 +43,21 @@ var escapeCases = []struct {
 }
 
 func TestEscapeSequences(t *testing.T) {
+	// Review fixes: DEL inside CSI, an unterminated control string stops at
+	// the next line break, trailing joiners in Line.
+	more := []struct{ in, line, block string }{
+		{"\x1b[31\x7fmX", "X", "\u241BX"},
+		{"hi\x1b]0;title\nline2\nline3", "hi line2 line3", "hi\u241B\nline2\nline3"},
+		{"bob\u200D", "bob", "bob\u200D"},
+	}
+	for _, c := range more {
+		if got := Line(c.in).String(); got != c.line {
+			t.Errorf("Line(%q) = %q, want %q", c.in, got, c.line)
+		}
+		if got := Block(c.in).String(); got != c.block {
+			t.Errorf("Block(%q) = %q, want %q", c.in, got, c.block)
+		}
+	}
 	for _, c := range escapeCases {
 		if got := Line(c.in).String(); got != c.line {
 			t.Errorf("%s: Line(%q) = %q, want %q", c.name, c.in, got, c.line)
@@ -123,7 +139,7 @@ func TestMarks(t *testing.T) {
 		{"after newline", "a\n\u0301b", "a \u0301b", "a\n◌\u0301b"},
 		{"after tab", "a\t\u0301b", "a \u0301b", "a\t◌\u0301b"},
 		{"after removed control", "\x00\u0301", "◌\u0301", "◌\u0301"},
-		{"after removed escape", "\x1b[1m\u0301", "◌\u0301", "␛\u0301"},
+		{"after removed escape", "\x1b[1m\u0301", "◌\u0301", "␛◌\u0301"},
 		{"after zero width space", "\u200b\u0301x", "\u200b◌\u0301x", "\u200b◌\u0301x"},
 		// U+1AE5 is a mark in Go's tables but not in uniseg's: capped all the same.
 		{"newer marks capped", "e" + strings.Repeat("\u1AE5", 6), "e" + strings.Repeat("\u1AE5", 4), "e" + strings.Repeat("\u1AE5", 4)},
@@ -162,6 +178,14 @@ func TestWidthLimit(t *testing.T) {
 	if !strings.HasSuffix(wide.String(), "字…") {
 		t.Errorf("Ident cut %q", wide.String())
 	}
+	// Zero-width clusters cannot make a narrow string long.
+	zw := Line(strings.Repeat("\u200B", 100000))
+	if n := len(zw.String()); n > MaxLineWidth*maxBytesPerCell {
+		t.Errorf("Line of zero-width spaces is %d bytes", n)
+	}
+	if n := len(Fit(zw, 10).String()); n > 10*maxBytesPerCell+10 {
+		t.Errorf("Fit of zero-width spaces is %d bytes", n)
+	}
 	if b := Block(long + "\n" + long).String(); b != long+"\n"+long {
 		t.Error("Block cut")
 	}
@@ -176,6 +200,7 @@ func TestName(t *testing.T) {
 		{"\x1b]0;x\x07", "dave", "dave"},
 		{"", "eve", "eve"},
 		{"\u202E", "\u202Emallory", "mallory"},
+		{"\u3164", "\u200B", "?"},
 	}
 	for _, c := range cases {
 		if got := Name(c.name, c.id).String(); got != c.want {
@@ -186,7 +211,7 @@ func TestName(t *testing.T) {
 
 // V-S-3: an ID with a removed character is not equal to its Ident form.
 func TestIdentUnchanged(t *testing.T) {
-	for _, s := range []string{"alice", "guest_1234", "Ada Lovelace", "\u0430lice", "字"} {
+	for _, s := range []string{"alice", "guest_1234", "Ada Lovelace", strings.Repeat("a", 100), "\u0430lice", "字"} {
 		if !IdentUnchanged(s) {
 			t.Errorf("IdentUnchanged(%q) = false", s)
 		}
@@ -201,7 +226,7 @@ func TestIdentUnchanged(t *testing.T) {
 // S-M2 and V-S-3: look-alike names and IDs share a collision key.
 func TestKey(t *testing.T) {
 	same := [][]string{
-		{"Alice", "\u0410lice", "Alice\u3164", "Al\u200Bice", "alice", "ALICE", "AIice", "A1ice", "Ａlice", "\U0001D400lice", " Alice ", "Ali\u0441e", "Al\u202Eice"},
+		{"Alice", "\u0410lice", "Alice\u3164", "Al\u200Bice", "alice", "ALICE", "AIice", "A1ice", "Ａlice", "\U0001D400lice", " Alice ", "Ali\u0441e", "Al\u202Eice", "Alice\u2800"},
 		{"bob", "Bob", "\u0412ob", "b\u043Eb", "b0b", "ｂｏｂ"},
 		{"mallory", "rnallory", "\u043Callory"},
 		{"dave", "clave"},
@@ -253,6 +278,7 @@ func TestURL(t *testing.T) {
 		{"https://example.com/?q=a b", "https://example.com/?q=a%20b", "example.com", true, false},
 		{"https://example.com/a b/é", "https://example.com/a%20b/%C3%A9", "example.com", true, false},
 		{"https://example.com/#\u202E", "https://example.com/#%E2%80%AE", "example.com", true, false},
+		{"https://dev_box.internal/", "https://dev_box.internal/", "dev_box.internal", true, false},
 		{"javascript:alert(1)", "javascript:alert(1)", "", false, false},
 		{"file:///etc/passwd", "file:///etc/passwd", "", false, false},
 		{"apron:?room=x", "apron:?room=x", "", false, false},
@@ -318,8 +344,8 @@ func TestIdempotent(t *testing.T) {
 				t.Errorf("%s not idempotent on %q: %q then %q", name, s, once, twice)
 			}
 		}
-		if k := Key(s); Key(k) != k {
-			t.Errorf("Key not idempotent on %q", s)
+		if Key(Ident(s).String()) != Key(s) {
+			t.Errorf("Key(Ident(%q)) != Key(%q)", s, s)
 		}
 	}
 }
@@ -328,5 +354,51 @@ func TestZeroSafe(t *testing.T) {
 	var s Safe
 	if s.String() != "" || s.Width() != 0 {
 		t.Error("zero Safe is not empty")
+	}
+}
+
+// N30: "the same name" (spec 3.3.1, 5.3) is equality as drawn. Two strings
+// that Ident draws the same share a collision key.
+func TestN30_SameDisplayedNameSharesKey(t *testing.T) {
+	groups := [][]string{
+		{"Alice", "Alice\x1b[0m", "\u009b31mAlice", "\x1b]0;x\x07Alice"},
+		{"e\u0301\u0302\u0303\u0304", "e\u0301\u0302\u0303\u0304\u0305"},
+		{strings.Repeat("a", 70), strings.Repeat("a", 80)},
+	}
+	for _, g := range groups {
+		for _, s := range g[1:] {
+			if Ident(s) != Ident(g[0]) {
+				t.Fatalf("test data: Ident(%q) != Ident(%q)", s, g[0])
+			}
+			if Key(s) != Key(g[0]) {
+				t.Errorf("Key(%q) = %q, Key(%q) = %q", s, Key(s), g[0], Key(g[0]))
+			}
+		}
+	}
+}
+
+// S-M4: a Link exposes the URL only through Text (and Host, a part of it):
+// no exported field, no other method returning a string form.
+func TestLinkExposesOnlyText(t *testing.T) {
+	typ := reflect.TypeFor[Link]()
+	for i := range typ.NumField() {
+		if typ.Field(i).IsExported() {
+			t.Errorf("Link has exported field %s", typ.Field(i).Name)
+		}
+	}
+	var methods []string
+	for i := range typ.NumMethod() {
+		methods = append(methods, typ.Method(i).Name)
+	}
+	if got := strings.Join(methods, ","); got != "CanOpen,Host,Suspicious,Text" {
+		t.Errorf("Link methods = %s", got)
+	}
+	st := reflect.TypeFor[Safe]()
+	if st.NumField() != 1 || st.Field(0).IsExported() {
+		t.Error("Safe has an exported field")
+	}
+	l := URL("https://h.example/p")
+	if !strings.Contains(l.Text().String(), l.Host().String()) {
+		t.Error("Host is not part of Text")
 	}
 }

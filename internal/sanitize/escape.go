@@ -1,6 +1,9 @@
 package sanitize
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 const (
 	esc = 0x1b
@@ -23,9 +26,11 @@ const (
 // It follows a VT parser: CSI, the control strings (OSC, DCS, SOS, PM, APC),
 // and two-byte ESC sequences, each in its 7-bit (ESC x) and 8-bit (C1 code
 // point) form. CAN and SUB abort a sequence and are consumed with it; an ESC
-// inside one ends it and starts the next. A sequence cut off by the end of the
-// string is removed to the end, as a terminal would wait for more. An ESC that
-// starts no sequence is a sequence of its own, one byte long.
+// inside one ends it and starts the next. A CSI cut off by the end of the
+// string is removed to the end, as a terminal would wait for more; a control
+// string without a terminator ends before the next \n instead, because the
+// text is complete, so a stray OSC does not hide the rest of a message. An ESC
+// that starts no sequence is a sequence of its own, one byte long.
 func escapeLen(s string, i int) int {
 	if s[i] == esc {
 		if i+1 >= len(s) {
@@ -79,7 +84,7 @@ func csiLen(s string) int {
 			return j + 1
 		case c == esc:
 			return j
-		case c < 0x20:
+		case c < 0x20 || c == 0x7f: // executed or ignored by a terminal
 		default:
 			return j
 		}
@@ -105,6 +110,9 @@ func stringLen(s string) int {
 			return j + 2
 		}
 		j++
+	}
+	if k := strings.IndexByte(s, '\n'); k >= 0 {
+		return k
 	}
 	return len(s)
 }

@@ -41,7 +41,7 @@ func (l Link) Suspicious() bool { return l.suspicious }
 //     opened; anything else is shown as text (sanitized as by Line, but not
 //     cut) and cannot be opened.
 //  2. A URL with userinfo is Suspicious and cannot be opened.
-//  3. The host is converted with idna.Lookup.ToASCII, so a non-ASCII host
+//  3. The host is converted with hostProfile.ToASCII, so a non-ASCII host
 //     shows as punycode (xn--…). If that fails, the URL is shown as text.
 //  4. The URL is re-serialized, and every byte that is not printable ASCII is
 //     percent-encoded (net/url leaves the query as it came), so Text is
@@ -71,8 +71,12 @@ func URL(raw string) Link {
 	return l
 }
 
+// hostProfile is idna.Lookup without the STD3 rules, which browsers do not
+// apply either: a host such as dev_box.internal stays openable.
+var hostProfile = idna.New(idna.MapForLookup(), idna.BidiRule(), idna.StrictDomainName(false))
+
 // asciiHost is the host in ASCII form: an IP literal as netip prints it
-// (bracketed for IPv6, no zone), a name as idna.Lookup.ToASCII gives it.
+// (bracketed for IPv6, no zone), a name as hostProfile.ToASCII gives it.
 func asciiHost(h string) (string, bool) {
 	if h == "" {
 		return "", false
@@ -84,7 +88,7 @@ func asciiHost(h string) (string, bool) {
 		}
 		return "[" + a.String() + "]", true
 	}
-	a, err := idna.Lookup.ToASCII(h)
+	a, err := hostProfile.ToASCII(h)
 	if err != nil || a == "" {
 		return "", false
 	}

@@ -28,7 +28,7 @@ func Fit(t Safe, cells int) Safe {
 		return Safe{}
 	}
 	w := t.Width()
-	if w <= cells {
+	if w <= cells && len(t.s) <= cells*maxBytesPerCell {
 		return Safe{t.s + strings.Repeat(" ", cells-w)}
 	}
 	s := cut(t.s, cells)

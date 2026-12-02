@@ -1944,6 +1944,10 @@ not compile into a draw call.
 5. `Ident` only: remove Unicode `Default_Ignorable_Code_Point` (zero-width
    characters, U+2060–U+2064, Hangul fillers, tag characters, variation
    selectors, U+FFF9–U+FFFB, ...). `Line` and `Block` remove U+FEFF only.
+   This breaks some legitimate names: ZWJ emoji sequences fall apart
+   (`👩‍💻` shows as `👩💻`), and Persian or Sinhala names lose a ZWNJ or a
+   conjunct. Identity fields are where invisible characters do harm, so the
+   cost is accepted.
 6. Limit combining marks to four on one base. Put U+25CC before a mark (or
    ZWJ, ZWNJ, variation selector, tag character) that has no base: at the
    start of the string, after `\n` or `\t`, or after a zero-width format
@@ -2025,7 +2029,8 @@ copied.** `sanitize.URL` produces that one string:
    else is shown as text and cannot be opened.
 2. A URL with userinfo (`https://chat.example@evil.example/`) is shown as
    text, marked `[suspicious link]`, and cannot be opened.
-3. The host is converted with `idna.Lookup.ToASCII`. A non-ASCII host is
+3. The host is converted with `idna` lookup mapping, without the STD3 rules
+   that browsers do not apply either (so `dev_box.internal` opens). A non-ASCII host is
    therefore shown as punycode (`xn--…`). If the conversion fails, the URL is
    shown as text.
 4. The result is re-serialized, and every byte outside printable ASCII is

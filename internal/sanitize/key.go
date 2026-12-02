@@ -13,15 +13,18 @@ import (
 // UI shows `Name (@user_id)` or marks a look-alike ID. Key is for comparison
 // only: it is never drawn.
 //
-// The key is the text after compatibility decomposition (NFKD), removal of
-// controls, bidirectional controls, and default-ignorable code points, white
-// space trimmed and collapsed, and a confusable skeleton in the manner of
+// The key starts from what Ident draws, so two strings that draw the same
+// always share a key (N30). Then come compatibility decomposition (NFKD),
+// removal of what Ident removes, white space (and the blank U+2800) trimmed
+// and collapsed, and a confusable skeleton in the manner of
 // UTS #39 (a small table below: Cyrillic, Greek, and Armenian letters that
 // look like Latin ones, and the Latin look-alikes i, I, l, 1, |, 0, rn, cl),
 // case-folded. False positives cost only a longer label, so the table errs
 // towards mapping.
 func Key(s string) string {
-	s = strings.ToValidUTF8(s, "\uFFFD")
+	// N30: "the same name" is equality as drawn, so the key is computed from
+	// the Ident output (escape sequences, mark cap, and width cut applied).
+	s = Ident(s).s
 	// Twice, because folding and decomposition can each make text that the
 	// other or the table changes again; the second pass reaches a fixed point
 	// for every input the fuzz test has found.
@@ -49,7 +52,7 @@ func keyClean(s string) string {
 			continue
 		case isBidi(r) || isIgnorable(r) || r == '\uFEFF':
 			continue
-		case unicode.Is(unicode.White_Space, r):
+		case unicode.Is(unicode.White_Space, r) || r == '\u2800':
 			space = b.Len() > 0
 			continue
 		}
