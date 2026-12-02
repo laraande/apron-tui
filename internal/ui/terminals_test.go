@@ -176,8 +176,11 @@ func TestParseRecordingErrors(t *testing.T) {
 func FuzzParseRecording(f *testing.F) {
 	f.Add(sampleRecording().Marshal())
 	f.Add([]byte("format: 1\nterminal: \"T\"\nstep esc: missing\n"))
-	if data, err := os.ReadFile(filepath.Join("testdata", "terminals", "rex-send-key.txt")); err == nil {
-		f.Add(data)
+	files, _ := filepath.Glob(filepath.Join("testdata", "terminals", "*.txt"))
+	for _, name := range files {
+		if data, err := os.ReadFile(name); err == nil {
+			f.Add(data)
+		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
 		r, err := ParseRecording(data)

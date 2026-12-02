@@ -57,43 +57,56 @@ func isQuit(cmd tea.Cmd) bool {
 	return ok
 }
 
-// TestRecordReplaysRex feeds the rex recording's bytes through the model,
-// step by step: the model must produce the same recording.
-func TestRecordReplaysRex(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("testdata", "terminals", "rex-send-key.txt"))
-	if err != nil {
-		t.Fatal(err)
+// TestRecordReplays feeds each recording's bytes through the model, step
+// by step: the model must produce the same recording. A recording with
+// steps that are not as expected is saved from the review with s.
+func TestRecordReplays(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join("testdata", "terminals", "*.txt"))
+	if len(files) == 0 {
+		t.Fatal("no recordings")
 	}
-	want, err := ParseRecording(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var skip []string
-	for _, s := range keySteps {
-		if _, ok := want.Steps[s.id]; !ok {
-			skip = append(skip, s.id)
-		}
-	}
-	r := newRecorder(t, skip...)
-	r.m.rec.Terminal, r.m.rec.Term = want.Terminal, want.Term
-	r.start(string(want.Startup))
-	var last tea.Cmd
-	for _, s := range keySteps {
-		if st, ok := want.Steps[s.id]; ok {
-			if st.missing {
-				last = r.fire(waitFirst)
-			} else {
-				last = r.press(string(st.bytes))
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			data, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-	}
-	if !isQuit(last) {
-		t.Error("the last step does not quit")
-	}
-	got := r.m.rec
-	got.Recorded, got.Version = want.Recorded, want.Version
-	if !bytes.Equal(got.Marshal(), want.Marshal()) {
-		t.Errorf("recording differs:\n%s\n---\n%s", got.Marshal(), want.Marshal())
+			want, err := ParseRecording(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var skip []string
+			for _, s := range keySteps {
+				if _, ok := want.Steps[s.id]; !ok {
+					skip = append(skip, s.id)
+				}
+			}
+			r := newRecorder(t, skip...)
+			r.m.rec.Terminal, r.m.rec.Term = want.Terminal, want.Term
+			r.start(string(want.Startup))
+			r.m.rec.Enhancements = want.Enhancements
+			var last tea.Cmd
+			for _, s := range keySteps {
+				if st, ok := want.Steps[s.id]; ok {
+					if st.missing {
+						last = r.fire(waitFirst)
+					} else {
+						last = r.press(string(st.bytes))
+					}
+				}
+			}
+			if r.m.reviewing {
+				last = r.send(tea.KeyPressMsg{Code: 's', Text: "s"})
+			}
+			if !isQuit(last) || !r.m.done {
+				t.Error("the last step does not end the recording")
+			}
+			got := r.m.rec
+			got.Recorded, got.Version = want.Recorded, want.Version
+			if !bytes.Equal(got.Marshal(), want.Marshal()) {
+				t.Errorf("recording differs:\n%s\n---\n%s", got.Marshal(), want.Marshal())
+			}
+		})
 	}
 }
 

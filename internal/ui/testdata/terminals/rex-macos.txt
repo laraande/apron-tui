@@ -1,11 +1,11 @@
 # apron-tui keys --record; see docs/TERMINALS.md
 format: 1
-terminal: "rex 0.1.0-preview.20 (driven by rex send-key)"
+terminal: "rex macOS 0.1.0-preview.20"
 term: "xterm-256color"
 recorded: "2026-12-02"
 version: "dev"
 enhancements: 1
-startup: "\x1b[?2026;2$y\x1b[?2027;1$y\x1b[?1u"
+startup: "\x1b[?2026;2$y\x1b[?2027;2$y\x1b[?1u"
 step enter: "\r"
 step tab: "\t"
 step esc: "\x1b[27u"
@@ -41,4 +41,7 @@ step pgup: "\x1b[5~"
 step pgdown: "\x1b[6~"
 step home: "\x1b[H"
 step end: "\x1b[F"
-step focus: "\x1b[O\x1b[I"
+step paste: "\x1b[200~xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\x1b[201~"
+step focus: "\x1b[O\x1b[O\x1b[I"
+step wheel: "\x1b[<65;46;21M"
+step click: "\x1b[<0;45;21M\x1b[<0;45;21m"
