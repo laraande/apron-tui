@@ -41,6 +41,17 @@ uv run protocol/tests/conformance/conform_client.py \
 Fixtures used by tests: `protocol/tests/fixtures/terminal.json` (terminal
 renderer: feed each case whole and one byte at a time; screens must match).
 
+## Git workflow
+
+- Never push to `main`. All changes go through pull requests.
+- One branch per unit of work: `m0/proto`, `m1/login`, `design/<topic>`, `fix/<topic>`.
+- Before opening a PR: `go test ./...` and `go vet ./...` green (`-race` for a
+  milestone), and the spec-architect review done for milestone PRs.
+- Open the PR with `gh pr create`; the description lists what changed, how it
+  was tested, what to try by hand in rex, and any new NOTES.md entries.
+- The user merges PRs. Don't merge them yourself.
+- Start new work from an up-to-date `main` (`git switch main && git pull`).
+
 ## Layout (full table and import rules: docs/DESIGN.md §2)
 
 - `internal/proto` — frame types, request/response matching, dispatch. No UI imports.

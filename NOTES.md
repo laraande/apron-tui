@@ -3,8 +3,17 @@
 Questions about `protocol/PROTOCOL.md` (submodule commit `07a5fc5`, text version
 11) found while designing apron-tui. Each entry has the section, the question,
 and the interim choice that `docs/DESIGN.md` uses. "Design §" refers to
-`docs/DESIGN.md`. An entry is closed by a spec change or an answer from the
-spec's authors, not by a guess.
+`docs/DESIGN.md`. An entry is closed by a spec change, an answer from the
+spec's authors, or spec text that answers it (cited in the entry), not by a
+guess. Numbers are stable: a closed entry keeps its number and moves to
+"Closed".
+
+Revised on 2026-12-01 after the reviews in `docs/reviews/`: N9, N14, and N16
+closed; N3 rewritten; N2, N5, N6, N8, N13, N15 updated; N18–N23 added.
+
+Revised again on 2026-12-01 after the verification reports
+(`docs/reviews/verify-*.md`) and the owner's decisions D1–D3: N4 and N23
+updated; N24–N26 added.
 
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
@@ -23,8 +32,10 @@ bidirectional algorithm.
 
 - Question: what should a client without isolation do with the other
   bidirectional controls?
-- Interim: remove all of them (U+202A–U+202E, U+2066–U+2069, U+200E, U+200F,
-  U+061C) from every server string. Design §9.1.
+- Interim (owner's decision 6): remove all of them (U+202A–U+202E,
+  U+2066–U+2069, U+200E, U+200F, U+061C) from every server string and from
+  the text that the user sends. A view overlay shows what was removed as
+  placeholders such as `⟨U+202E⟩`. Design §9.1, §8.6.
 
 ### N2. Room records without `log_id` (§2.3, §3.4, §4.3.3)
 
@@ -33,21 +44,29 @@ bidirectional algorithm.
 one. The shared fixtures (`tests/fixtures/wire/README.md`) say such a record
 always replaces.
 
-- Interim: a room record without `log_id` always replaces the stored one.
-  Design §4.2.
+- Interim: a room record without `log_id` always replaces the stored one. On
+  a server with `history`, a missing `log_id` breaks the MUST of §4.3.3, so it
+  is also logged as a server error. Design §4.2.
 
 ### N3. A room whose `latest_log_id` is below the client's checkpoint (§2.1, §4.3.5)
 
-A log is append-only, so a room's `latest_log_id` should never be below a
-checkpoint that the client took from the same room. It happens when a server
-restarts with an empty store (apron-server-go with `--store memory`), or when
-another server takes over an address. §4.3.5 covers a lower bound that moved
-past the checkpoint, not a head that moved below it.
+Rewritten after the protocol review (m4). The first version assumed that a
+server that restarts with an empty store shows a head below the client's
+checkpoint. That premise was wrong: a `log_id` is Unix epoch milliseconds,
+`max(now, last + 1)` (§2.1), so a restarted store issues **larger** IDs. That
+case shows up as a floor past the checkpoint (`history_log_id > C + 1`), which
+§4.3.5's last paragraph covers and Design §6.4 step 2 handles.
 
-- Question: is "head below checkpoint" a defined signal that the log was
-  replaced?
-- Interim: yes. Drop the checkpoint, the coverage, and the read cursor of that
-  room, clear its state, and recover as a new room. Design §6.4 step 1.
+A head below the checkpoint can still happen: the server's clock went back, or
+another server took over the address. §4.3.5 does not cover it.
+
+- Question: is "head below checkpoint" a defined signal that the log is not
+  the one the checkpoint came from?
+- Interim: yes, as a defensive check only. Compare the `latest_log_id` of the
+  current room record frame (not the greatest value ever seen) with the
+  checkpoint. If it is lower, drop the checkpoint and the coverage, clear the
+  room, and recover as a new room. Keep the read cursor: it is a
+  `message_id`, which is a time, and stays meaningful. Design §6.4 step 1.
 
 ### N4. How long a server remembers a request `id` (§1.2)
 
@@ -57,11 +76,20 @@ deduplicate at all. A client cannot tell whether a retried `message` creation
 will post twice. (apron-server-go deduplicates, but forgets across a restart.)
 
 - Question: can a server advertise that it deduplicates, or for how long?
-- Interim: idempotent writes are retried with the same `id` after any
-  reconnect. Creating writes (`message` without `message_id`, `command`,
-  `room_set` without `room_id`) are retried automatically only within 60 s of
-  the disconnect, after the room has recovered. Later, the user decides.
-  Design §5.4.
+- Interim (owner's decision 4; protocol review M2): **every** write that was
+  written to a socket and got no result is retried with the same `id` only
+  when the next sign-in, as the same `user_id`, is within 60 s of the write,
+  and after the room has recovered. Later, the user decides. This includes the
+  writes that the first design called idempotent (`reactions`, saves,
+  `room_set`, `me`, mutes, join, leave): a server that forgot the `id` would
+  execute a stale complete state over a newer one. A write that was never
+  written is sent whenever the connection returns. Design §5.4.
+- Added after the verification: before a write that sets state is sent or
+  sent again, the client compares the intended state with the current record.
+  If it already holds (the server ran the write and only the result was
+  lost), the entry is done and nothing is sent. So a lost result is not
+  reported as a conflict, and the retry does not depend on the server's
+  memory of the `id`.
 
 ### N5. Eviction when the lower bound advances but the client's next position is still available (§4.3.3, §4.3.5)
 
@@ -72,7 +100,11 @@ every case. The spec does not say whether a client may keep showing records
 that the server has discarded.
 
 - Interim: follow the fixtures. When the bound grows, drop the room's messages
-  whose winning snapshot is below it. Design §6.4 step 6.
+  whose winning snapshot is below it, and drop buffered and newly received
+  message and reaction records below it. A message with an old `message_id`
+  whose winning snapshot is at or above the bound stays **and is shown**
+  (`history.json`, `floor-advances-with-old-message-id-retained`). Design
+  §4.4, §6.3, §6.4 step 6.
 
 ### N6. Finding the default room without `rooms` (§3.4, §3.5.1, §4.3)
 
@@ -82,6 +114,9 @@ message arrives. A `history` request without `room_id` reads "every room whose
 deliveries the connection receives", which would reveal the rooms, but servers
 may reply `unsupported`.
 
+- Mostly answered (protocol review): §4.3 says servers SHOULD support
+  `history` without `room_id`, and §3.4 says the room is learned from
+  messages. What stays open is only whether apron-go/10 supports it.
 - Question: is a `history` request without `room_id` the intended way to find
   the default room and its recent messages?
 - Interim: on a server with `history` and without `rooms`, send one `history
@@ -105,29 +140,20 @@ streamed reply and every attachment as edited.
   streamed reply loaded from history after it ended will still show "(edited)".
   Design §4.4.
 
-### N8. The server's origin for addresses that are neither `wss://` nor loopback `ws://` (§4.12.1)
+### N8. A default port in the server's origin (§4.12.1)
 
-The origin is "`https://` plus the host and any port" of the address, and
-`http://` for a `ws://` address on a loopback host. A `ws://` address on
-another host has no defined origin. It is also not stated whether a default
-port written in the address (`wss://chat.example:443/ws`) appears in the
-origin.
+Narrowed after the protocol review. The first version said that a `ws://`
+address on a host that is not loopback has no defined origin. That was wrong:
+§4.12.1 says the origin "is `https://` plus the host and any port of its
+address", for every address, and only a loopback `ws://` address gets
+`http://`. What is not stated is whether a default port that is written in the
+address (`wss://chat.example:443/ws`) appears in the origin.
 
-- Interim: normalize the address first (RFC 3986 §6.2.3 removes a default
+- Interim: normalize the address first (§1; RFC 3986 §6.2.3 removes a default
   port), so the origin of `wss://chat.example:443/ws` is `https://chat.example`.
-  Refuse passkey-page and external sign-in for a `ws://` address that is not
-  loopback. Design §7.2.
-
-### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3)
-
-Clients add "their own `client_id`, such as their app ID". The spec gives no
-form for it when the client has no client ID metadata document, and the
-sign-in page shows the host or scheme of `redirect_uri`, which for a loopback
-redirect is `127.0.0.1` for every terminal client.
-
-- Question: is any string acceptable, and does the page show it?
-- Interim: `client_id` is `apron-tui`. To be checked on apron-go/10's passkey
-  page in M1. Design §7.2.
+  A `ws://` address on another host, which the client dials only with
+  `--insecure`, has the origin `https://host[:port]`, as the spec says; the
+  first design refused the sign-in page there. Design §7.3.
 
 ### N10. No request ends a session (§3.2.1)
 
@@ -135,8 +161,9 @@ The spec has no sign-out. Deleting the local token leaves it valid on the
 server. apron-server-go has its own `account.sign_out`, which is not in the
 spec or in an extension under `protocol/extensions/`.
 
-- Interim: `logout` deletes the local token and local state only, and says
-  that the server may still hold the session. Design §7.4.
+- Interim (owner's decision 10): `logout` deletes the local token and local
+  state only, and says that the server was not told and that the token may
+  still be valid there. Design §7.5.
 
 ### N11. Token rotation with several processes of one client (§3.2.1, §5.2)
 
@@ -148,9 +175,11 @@ time, and a long-running process may reconnect hours later.
 
 - Question: does a client that reads the newest token before each `auth` stay
   inside what servers expect, and does apron-go/10 rotate at all?
-- Interim: never keep a token in memory across connections. Read it from the
-  store, under a lock, before each `auth`, and write a new one at once.
-  Design §7.5.
+- Interim (owner's decision 5; security review M5): never keep a token in
+  memory across connections. A separate lock file per address is held across
+  the whole round trip: read the token, send `auth`, receive the result, save
+  the new token. A token given for one run (`--token`, `APRON_TOKEN`,
+  `--guest`) is never written unless `--save`. Design §7.6.
 
 ### N12. A thread has no link to a message (§4.2, §4.4)
 
@@ -161,7 +190,7 @@ The spec's own example moves a reply into a thread with a save.
 - Question: is there a convention for a thread that starts from a message?
 - Interim: `t` on a message creates a thread in the message's room, with the
   title prefilled from the message's first line. It does not move or link the
-  message. Design §8.3.
+  message. Design §8.6.
 
 ### N13. History pages and the 256 KiB frame size (§1, §4.3.2)
 
@@ -172,16 +201,10 @@ was too large (the WebSocket library closes the connection).
 
 - Interim: read limit 1 MiB. When the connection closes for an oversized frame
   while a `history` request is pending, the next request for that room uses
-  half the `limit`, down to 10. Design §6.5.
-
-### N14. The shape of the user's own kept read cursor (§4.6)
-
-Servers that keep `read_message_id` "send it to the connections of the user
-after those connections list the room". The frame is not shown.
-
-- Interim: assume an `activity` notification whose `from.user_id` is the
-  user's own, with `room_id` and `read_message_id`. Take the greater of it and
-  the local cursor. Design §4.5.
+  half the `limit`, down to 10. If it still fails at 10, a single record is
+  larger than the read limit: the room is marked failed, and the position is
+  not requested again on its own (otherwise the client would reconnect in a
+  loop). Design §6.5.
 
 ### N15. Buffered records at or below H (§4.3.5)
 
@@ -190,18 +213,11 @@ record at or below H is harmless under the replay rule, so the reason for the
 rule is unclear. It matters only after a room is cleared for a moved bound,
 where a buffered record below the bound should not come back.
 
-- Interim: apply the whole buffer, then drop what is below the bound (N5).
-  Design §6.4 steps 5 and 6.
-
-### N16. `iss` in the redirect (§4.12.1, §4.12.3)
-
-The page redirects with `iss`. §4.12.1 says clients that redeem on the
-connection need not read `issuer`. Whether such a client should compare `iss`
-with `external.issuer` or the server's origin is not stated.
-
-- Interim: do not check `iss`. The code is redeemed only on the connection to
-  the address that began the sign-in, with `resource` set to that address's
-  origin. Design §7.2.
+- The protocol review reads this as an optimization that is equivalent under
+  §2.3, not an ambiguity. Kept open only for the cleared-room case.
+- Interim: drop buffered message and reaction records below the bound (the
+  fixture profile: "keep buffered records at or above F"), then apply the
+  rest of the buffer, also records at or below H. Design §6.3, §6.4 step 5.
 
 ### N17. Where a transient notice sits among messages (§3.5.3, A.1)
 
@@ -211,6 +227,188 @@ A notice without `message_id` has no `log_id` and no time.
   arrived, in arrival order, for the session only. A notice without `room_id`
   goes to a per-server notice log and the status bar. Design §4.6.
 
+### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
+
+"The result of a duplicate shows the current state" (§1.2). The result of a
+`message` that creates an `upload`, `append`, or `terminal` embed carries
+`write_url`, "for the sender only" (§4.8.3), and `write_url` "expires if it is
+not used". If the connection drops between the request and its result, a
+client retries with the same `id`. The spec does not say whether the repeated
+result carries `write_url` again. Without it the sender cannot write, and the
+embed expires.
+
+- Question: does a deduplicated result repeat `write_url` while the write has
+  not started?
+- Interim: `pipe` retries with the same `id`. If the result has no
+  `write_url`: with capability `edit`, delete the message and post it again as
+  a new operation; without, stop with an error. Design §8.12.
+
+### N19. Can a later `server` frame add or remove capabilities? (§3.1, §3.2.2)
+
+§3.1 says the server MAY send a new `server` frame, "such as after a sign-in",
+and that each one fully replaces the previous one. §3.2.2 puts the
+notifications of a sign-in after the `auth` result. So a server may greet with
+`["command"]` and list `rooms` and `history` only after sign-in, and a client
+that chose its path at the `auth` result would never list rooms. The spec
+allows this; it is a design matter, not an ambiguity. What is unknown is
+whether any server does it.
+
+- Question: does apron-go/10 (or the demo) send a `server` frame with other
+  capabilities after `auth`? To be checked in M1.
+- Interim: compare the capability set of every `server` frame with the
+  previous one and act on the difference: list and recover when `rooms` or
+  `history` appears, fall back and keep what is shown when one disappears.
+  Design §5.6.
+
+### N20. "It then starts again from that bound" (§4.3.5)
+
+When the effective lower bound is past the position that the client needs,
+"the client clears the state of the room. It then starts again from that
+bound." Step 3 gives a client without a checkpoint two ways to start: `after:
+history_log_id`, or the newest page with `before: H` and older pages on
+demand. The shared fixtures (`history.json` `overtaken-checkpoint`,
+`rebuild_from`) page forward from the bound.
+
+- Question: after such a clear, must a client page forward from the bound, or
+  may it load the newest page, with the bound as its floor?
+- Interim: the interactive client loads the newest page, and older pages on
+  demand, so that a room with a long retained history shows at once. `tail
+  --resume` pages forward from the bound. Design §6.4, §6.8.
+
+### N21. Who expands `@&role` into `body.mentions`? (A.3, §3.5.5)
+
+A.3 says `@&role` in text is "a mention of each user in the room with the
+role, each listed in `body.mentions` too". It does not say whether the sending
+client lists them (it may not know every member: `members` can be truncated,
+§4.2.2) or the server adds them.
+
+- Question: is the sender's client expected to expand a role into
+  `body.mentions`?
+- Interim: no. `@&role` is sent as text and adds nothing to `mentions`. In
+  received text it is shown as a role, never as a user. Design §8.8, §4.3.
+
+### N22. Where is a `~server` notice shown when its room is not joined? (A.1)
+
+A.1 says `room_id` "is where the message is shown", and that a server-wide
+notice "reaches every user whether or not they joined" the room it refers to.
+A client that shows only joined rooms has no pane for it.
+
+- Interim: apply the record to the store under its `room_id`, and also show
+  it in the per-server notice log and as a local notice in the room in view.
+  Design §4.6.
+
+### N23. Is `write_url` always on the server's origin? (§4.8.3, §4.8.5, §5.5)
+
+§4.8.5 keeps live text URLs on the server's origin, and §5.5 says servers
+"host or proxy" media themselves. For `write_url`, §4.8.3 says only that the
+server allows a `PUT` "from any origin", which is about the page that writes,
+not about where the URL points. A `write_url` on another host would let a
+hostile server aim the upload of a user's local output at a host on the user's
+network.
+
+- Question: may `write_url` point to another origin, such as a separate upload
+  host?
+- Interim (owner's decision D3): `pipe` refuses a `write_url` that is not on
+  the server's origin, and follows no redirects. The user can allow other
+  origins per server (`pipe_write_origins` in the config; `--write-origin`
+  for one run). A refusal names the origin and deletes the empty embed
+  message. Design §9.7, §8.12.
+
+### N24. When is a backward history page invalid? (§4.3.2)
+
+§4.3.2 defines the bounds and `more` for both directions but not what a
+client does with a page that contradicts them. The shared fixtures' profile
+(`tests/fixtures/wire/README.md`, "Failure") has one rule about bounds: a
+`more: true` page "whose `last_log_id` is below `after` or not below H" fails
+the recovery. The profile only pages forward (`{after, before: H}`). Read
+without that context, the rule rejects every newest page `{before: H}` of a
+room with more changes than `limit`: such a page has `last_log_id == H` and
+`more: true`, correctly. (Design revision 2 made exactly this mistake.)
+
+- Question: should the profile, or §4.3.2, say that the rule is for forward
+  requests, and give one for backward requests?
+- Interim: forward requests use the profile's rule, with the request's own
+  `before` in place of H. Backward requests are invalid only when
+  `last_log_id` is above the requested `before`. Both directions require both
+  bounds or neither, `first_log_id <= last_log_id`, and bounds with
+  `more: true`. Design §6.5.
+
+### N25. Is a snapshot embedded in `reply_to` a message of its room's pane? (§3.5.3, §3.5.4)
+
+Servers MAY send `reply_to` as a full snapshot, "and clients install it like
+any other" (§3.5.4). With `history`, whether the target is shown is a matter
+of what the client has loaded. Without `history`, a client shows what
+arrived; an installed snapshot of an old message, which arrived only inside a
+reply, would then appear as a row of its own, out of context, and could count
+as unread.
+
+- Question: does "install" mean only "keep as the latest state of that
+  message", or also "show as a message of the room"?
+- Interim: the first. A message is a row only once it was delivered as a
+  record of its own (a `message` notification or a `history` record). An
+  embedded snapshot still wins or loses under the replay rule, and is what a
+  reply quote shows. Design §4.4.
+
+### N26. May a client bound the counts of control functions in terminal output? (§4.8.6, §5.6)
+
+§4.8.6 fixes the screen at 80×40 and says which control functions clients
+SHOULD support; clients "ignore the control functions that they do not
+support". It does not say whether a count larger than the screen may be
+reduced. A client must bound them: `ESC[2147483646b` (REP) is 14 bytes and
+would otherwise run for most of a minute in the emulator this client uses.
+For cursor moves, erases, inserts, and scrolls, a count above the screen size
+has no further effect, so reducing it is invisible. REP is the exception: on
+a terminal that wraps, `ESC[200b` prints 200 characters over three lines.
+
+- Question: is a client that limits every count to one screen (3200 cells)
+  conforming, and would a limit of one line (80) for REP be?
+- Interim: every numeric parameter saturates at 3200, the cells of the
+  screen. On the visible screen that is the same as any larger count, also
+  for REP; only scrollback can differ. REP is not limited to one line, which
+  would be cheaper to render but would change what `ESC[200b` draws.
+  `terminal.json` has no REP case. Design §9.4.
+
 ## Closed
 
-None yet.
+### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
+
+Asked whether any string is acceptable as `client_id`, and whether the sign-in
+page shows it.
+
+- Answer, from the spec: §4.12.2 says clients add "their own `client_id`, such
+  as their app ID" (the example in §4.10.1 is `com.example.myapp`). §4.12.3
+  says the server SHOULD accept any `client_id`, and that the page "shows the
+  server and the host or scheme of `redirect_uri`", not the `client_id`. For a
+  loopback redirect that is `127.0.0.1`.
+- Outcome (owner's decision 11): `client_id` is `io.github.laraande.apron-tui`,
+  stable once released. `agent` stays `apron-tui/<ver>`. Nothing in the design
+  relies on what the page shows. Design §7.3.
+
+### N14. The shape of the user's own kept read cursor (§4.6) — closed
+
+Asked which frame carries the kept `read_message_id` that servers "send to the
+connections of the user after those connections list the room".
+
+- Answer, from the spec: §4.6 defines one frame from server to client that
+  carries `read_message_id`, the `activity` notification, and its example has
+  `room_id` and `from`. No other frame has the field.
+- Outcome: take `read_message_id` from an `activity` frame whose
+  `from.user_id` is the user's own; keep the greater of it and the local
+  cursor. Ignore the cursors of other users (the client shows no read
+  receipts; ext_settings `read_receipts`). To be confirmed against apron-go/10
+  in M3. Design §4.5.
+
+### N16. `iss` in the redirect (§4.12.1, §4.12.3) — closed
+
+Asked whether a client that redeems on the connection should compare `iss`
+with `external.issuer` or the server's origin.
+
+- Answer, from the spec: it need not. §4.12.1 says "Clients that redeem on
+  the connection need not read" `issuer`, and the `resource` binding (§4.12.2,
+  §4.12.4) covers a mix-up.
+- Outcome: the client checks anyway, as the security review (L2) asks and RFC
+  9207 describes: when the redirect carries `iss`, it must be the same origin
+  as `external.issuer`, or as the server's origin when `issuer` is absent
+  (§4.12.1 "Without it ... the issuer is its origin"). On a mismatch nothing
+  is redeemed. If a conforming server turns out to send another `iss`, this
+  entry reopens. Design §7.3 step 8.

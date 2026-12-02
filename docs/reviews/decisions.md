@@ -26,5 +26,15 @@ Additional notes from the discussion:
   deployment; `login` must say up front that the `127.0.0.1` page is expected
   to fail and that the user should copy its address. Possible later:
   `login --qr` to show the URL as a QR code for a phone.
-- Correction: the claim that the passkey page names the client by the
-  `redirect_uri` host was not found in §4.12.2–4.12.3; do not rely on it.
+- §4.12.3 says the sign-in page "shows the server and the host or scheme of
+  `redirect_uri`" (so a loopback client appears as 127.0.0.1). An earlier
+  version of this note wrongly said this wasn't in the spec. The design
+  relies on nothing about what the page displays.
+
+## Decisions on DESIGN.md revision 2 open items (2026-12-01)
+
+| # | Topic | Decision |
+|---|---|---|
+| D1 | Guest reconnect without a token | Auto-reconnect as a new guest. Status bar shows `guest (new identity)`; each room gets a one-line notice that earlier messages are no longer editable. |
+| D2 | Mouse capture | On by default: wheel/swipe scrolls, tap selects a room or a message (entering selection mode on it). A toggle key, shown in the status-bar hint, turns capture off so the terminal's native select/copy works. Config default overridable. |
+| D3 | `pipe` write_url origin | Same origin as the server only, by default. Per-server config allowlist (`pipe_write_origins`). The error names the origin and how to allow it; the empty embed message left behind is deleted. |

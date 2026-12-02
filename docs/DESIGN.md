@@ -1,25 +1,33 @@
 # apron-tui design
 
-Status: draft for review. No code exists yet.
+Status: revision 3. Revision 2 followed the independent protocol, security,
+and UX reviews (`docs/reviews/`) and the owner's decisions
+(`docs/reviews/decisions.md`). Revision 3 follows the three verification
+reports on revision 2 (`docs/reviews/verify-*.md`) and the owner's decisions
+D1–D3. No code exists yet.
 
 `apron-tui` is a terminal chat client for the Apron chat protocol, written in
-Go. It must run well inside a terminal multiplexer (rex), where the shell may be
-on a different machine from the browser.
+Go. Its main deployment is a headless Linux box on a home network, inside the
+rex multiplexer, viewed from a phone or the macOS rex app. **The browser is
+never on the machine that runs apron-tui.** The keyboard may be a phone
+keyboard, and keys pass through rex and often SSH.
 
 - The spec is `protocol/PROTOCOL.md` (submodule, commit `07a5fc5`, text version
-  11). It is normative. A bare "§4.3.5" refers to the spec. A linked "§6.4"
-  refers to this document.
+  11). It is normative. A bare "§4.3.5" refers to the spec. "D§6.4" refers to
+  this document.
 - Spec ambiguities and their interim choices are in `NOTES.md` ("N1", "N2", ...).
-- Questions about the brief itself, which need the reviewer, are in
-  [§13](#13-decisions-for-the-reviewer).
+- What each review finding led to is in
+  [Appendix A](#appendix-a-review-disposition). Finding IDs look like `P-B1`
+  (protocol review), `S-H1` (security review), `UX-3` (UX review), and
+  `V-P-1`, `V-S-1`, `V-UX-1` (the verification reports).
 
 Contents: [1 Protocol target](#1-protocol-target) ·
 [2 Packages](#2-package-layout) · [3 Runtime](#3-runtime-architecture) ·
 [4 State model](#4-state-model) · [5 Connection](#5-connection-lifecycle) ·
-[6 Recovery](#6-reconnect-and-recovery) · [7 Sign-in](#7-sign-in) ·
-[8 UX mapping](#8-ux-mapped-to-the-protocol) · [9 Security](#9-security) ·
-[10 Libraries](#10-libraries) · [11 Testing](#11-testing) ·
-[12 Milestones](#12-milestones) · [13 Decisions](#13-decisions-for-the-reviewer)
+[6 Recovery](#6-reconnect-and-recovery) · [7 Sign-in](#7-servers-and-sign-in) ·
+[8 UX](#8-ux) · [9 Security](#9-security) · [10 Libraries](#10-libraries) ·
+[11 Testing](#11-testing) · [12 Milestones](#12-milestones) ·
+[13 Decisions](#13-decisions) · [A Review disposition](#appendix-a-review-disposition)
 
 ---
 
@@ -33,43 +41,51 @@ Target is protocol v10 (`apron-go/10`), compatible with v11 (the public demo).
 | Byte-stream transports skip empty lines (§1) | None. We use WebSocket only. |
 
 `git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it: outside
-§4.9 the differences are editorial (type listings, wording). Section numbers
-are the same in both versions.
+§4.9 the differences are editorial. Section numbers are the same in both
+versions; only the titles of §4.9.2–4.9.4 changed, and we use none of them.
 
 So one code path serves both versions. Rules that follow from this:
 
-- `server.apron` outside {10, 11} shows a warning in the status bar, and the
-  client continues (§3.1).
-- A feature is used only when its capability is in the latest `server` frame
-  (§4). Every use has a fallback, listed in [§8](#8-ux-mapped-to-the-protocol).
-  A new `server` frame replaces the old one. The UI updates its controls and
+- `server.apron` outside {10, 11} shows a warning that a user can read, such as
+  `server speaks Apron v12; some features may not work`, and the client
+  continues (§3.1).
+- A feature is used only when its capability is in the **latest** `server`
+  frame (§4). Every use has a fallback, listed in D§8. A new `server` frame
+  replaces the old one, and the session acts on what changed (D§5.6). The UI
   never removes content that it already shows (§3.1).
+- An extension's data is read only when the extension's capability is listed
+  (§4.13). For example `server.ext.settings` only with `ext:settings`.
+- The client never sends `ext` (§4.13). A save leaves `ext` out, so the server
+  keeps it (§4.4 "except `ext`").
 - Unknown keys, unknown notifications, and unknown capabilities are ignored
   (§1). A top-level `"jsonrpc"` key is ignored too (the wire fixtures test this).
 
 Not in scope: push (§4.9), `email` sign-in (§4.11), local WebAuthn ceremonies
 (§4.10; we always use the passkey page), `iframe`/`html` embeds beyond a
 fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
-([§4.6](#46-what-is-stored-and-what-is-transient)).
+(D§4.6), expanding `@&role` into mentions when sending (N21).
 
 ---
 
 ## 2. Package layout
 
+Package names are unchanged from revision 1.
+
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, default UI
+cmd/apron-tui/               main: login, logout, tail, pipe, keys, default UI
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
-internal/store/      in-memory record store: replay rule, room coverage, unread (pure, no I/O)
+internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
 internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox
-internal/auth/       token store, address normalization, OAuth/PKCE sign-in flow
+internal/auth/       account store (token, scheme), address normalization, loopback test, OAuth/PKCE sign-in flow
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
-internal/config/     config file and flags (XDG config dir)
-internal/sanitize/   the only producer of screen-safe text
+internal/config/     config file, server list, flags (XDG config dir)
+internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
+internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe
 internal/render/     markdown and message rendering to styled lines
-internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe)
-internal/vtembed/    VT emulator wrapper: bytes in, cell grid out
-internal/notify/     bell, OSC 9, OSC 777
+internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
+internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
+internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
 internal/ui/         Bubble Tea models only
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
 ```
@@ -85,6 +101,7 @@ cmd ──> ui ──> client ──> proto
  │       ├──> render ──> sanitize
  │       ├──> vtembed ──> sanitize
  │       └──> notify ──> sanitize
+ ├──> out ──> sanitize
  └──> config
 ```
 
@@ -96,15 +113,22 @@ Rules that tests enforce (an import-graph test in `internal/`):
   (`ReadFrame`, `WriteFrame`, `Close`). The WebSocket implementation lives in
   `client`, so `proto` tests need no network.
 - `ui` never touches a `proto.Conn`. It talks to `client` through commands and
-  events ([§3](#3-runtime-architecture)).
-- Only `sanitize` can construct the type that the UI is allowed to draw
-  ([§9.1](#91-sanitization-pipeline)).
+  events (D§3).
+- Only `sanitize` can construct `sanitize.Safe`, the type that `render` and the
+  `ui` drawing helpers accept (D§9.1). **This covers drawing only.** The Bubbles
+  input widgets take plain strings, so every path that puts text into an input
+  calls `sanitize` explicitly; D§9.1 lists those paths, and a test covers them.
+- The CLI commands (`login`, also when the UI runs it; `logout`; `tail`;
+  `pipe`; `keys`) print server data (`title`, `labels`, `welcome`, room
+  titles, error messages, message text) only through `out`, whose functions
+  take `sanitize.Safe`. A test fails when a file under `cmd/` writes to
+  `os.Stdout` or `os.Stderr` in any other way (V-S-5).
 
 Why the extra packages:
 
 - `store` is separate from `client` because the replay rule and coverage
   arithmetic are the part most likely to lose or duplicate messages. As a pure
-  package it runs the shared replay fixtures directly.
+  package it runs the shared replay fixtures and `history.json` directly.
 - `persist` is separate from `auth` because tokens are credentials, with
   stricter handling, and checkpoints are not.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
@@ -114,7 +138,7 @@ Why the extra packages:
 
 ## 3. Runtime architecture
 
-One `client.Session` per configured server. Each session has:
+One `client.Session` per configured server (D§7.1). Each session has:
 
 - a **reader** goroutine: transport → decoded frames → session loop;
 - a **writer** goroutine: outgoing frames, in order;
@@ -127,17 +151,23 @@ The UI boundary:
 
 | Direction | Mechanism |
 |---|---|
-| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, ... Each returns at once. |
+| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, ... Each returns at once. |
 | client → UI | A channel of `client.Event`. A `tea.Cmd` waits on it and returns the event as a `tea.Msg`, then re-arms. |
 
 Events carry **immutable snapshots**, never pointers into live state:
-`ConnState`, `ServerInfo`, `RoomList` (sidebar rows with unread counts),
-`RoomView{room_id, rev, messages, notices, coverage flags}`, `Members`,
-`Typing`, `Notice`, `OpResult{op_id, error}`, `Notify`. The session loop
+`ConnState` (with the last error), `ServerInfo`, `RoomList` (sidebar rows with
+unread counts and loading flags), `RoomView{room_id, rev, rows, coverage
+flags}` where rows are messages, gap rows, pending rows, and local notices
+(D§4.4), `Members`, `Typing`, `Notice`, `Outbox`, `Notify`. The UI sends
+`SetAttended` when the terminal becomes attended or unattended (D§4.5). The session loop
 coalesces `RoomView` events to at most about 30 per second per room.
 
 All strings in events are raw server data. The UI converts each one through
-`sanitize` or `render` before it draws it ([§9.1](#91-sanitization-pipeline)).
+`sanitize` or `render` before it draws it (D§9.1).
+
+Work that can be slow never runs on the Bubble Tea goroutine: terminal
+emulation (D§9.4) and markdown rendering of large texts run in workers with a
+budget, and deliver finished lines or grids as messages.
 
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
@@ -191,8 +221,9 @@ when `Apply` returns `changed`. This is what makes duplicates harmless.
 
 Exceptions to the plain rule, each from the spec:
 
-- A room record without `log_id` (a server without `history`, §4.3.3) always
-  replaces. See N2.
+- A room record without `log_id` always replaces (N2). On a server with
+  `history` a missing `log_id` breaks a MUST of §4.3.3, so it is also logged as
+  a server error.
 - Room **delivery fields** (`latest_log_id`, `history_log_id`, `members`,
   `member_count`) are not part of the record. The latest value always applies,
   and an absent one changes nothing (§4.2). Delivery fields in `history.rooms`
@@ -203,9 +234,9 @@ Exceptions to the plain rule, each from the spec:
 
 The store keeps each record's **raw JSON** next to its decoded fields. A save
 (§4.4) must send back every client field, and `body` can hold keys that this
-client does not know.
+client does not know. `ext` is the exception: a save never sends it (D§1).
 
-### 4.3 Users
+### 4.3 Users and names
 
 One kept object per `user_id` (§3.3.1), separate from the record store:
 
@@ -213,26 +244,103 @@ One kept object per `user_id` (§3.3.1), separate from the record store:
   replaces the kept object.
 - Any other current object (`user` notification `you`/`new`, `members[]`)
   merges: a present field replaces, an empty value (`""`, `[]`, `{}`) clears,
-  an absent field stays. `ext` merges one level down (§4.13).
+  an absent field stays. `ext` merges one level down (§4.13). A merged `ext`
+  above 64 KiB is dropped for that user (D§4.6).
 - Recorded objects (`from`, a membership's `user`, a reaction's `from`,
   `activity.from`) never merge. They are the display fallback only.
 - The user's own `status` comes only from `you` (§4.5.2).
 - `user` with `old` and `new`: `old.user_id` now stands for `new.user_id`
   (§3.3.3). `new: {}` with `old`: forget that user and remove their messages,
   reaction sets, and memberships.
-- If `you.user_id` changes, per-user state is derived again: mutes, statuses,
-  command list, read cursors, unread counts.
-- Display: `Name (@user_id)` where there is space, and always when two known
-  `user_id`s share a name (§3.3.1, §5.3).
+- A change of **my own** `user_id` is an identity change, with its own
+  procedure (D§5.7).
 
-### 4.4 Rooms and the message pane
+How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
 
-A room's pane shows the stored messages whose winning snapshot has that
-`room_id`, in numeric `message_id` order, limited to the room's **coverage**
-([§6.1](#61-terms)): messages with `message_id >= lo`, or all of them once the
-start of the room's history is reached. Messages below `lo` stay in the store
-(the replay rule needs their `log_id`) but are hidden, because the client
-cannot know what lies between them.
+- Each kept user has a **collision key**: the display name after NFKC, case
+  folding, removal of default-ignorable code points, whitespace trim and
+  collapse, and the confusable skeleton of UTS #39 (a table in `sanitize`,
+  D§9.2).
+- An author is shown as `Name`. It is shown as `Name (@user_id)` when another
+  known user has the same collision key, or the same key as that user's
+  `user_id`, and always when the name starts with `~`, `@`, or `#`.
+- **`user_id`s get a collision key too** (V-S-3). Servers may let users choose
+  their IDs (A.3, §5.3), so `аlice` (Cyrillic `а`) and `alice` can both exist.
+  When two known `user_id`s have the same key, each is a **look-alike ID**:
+  wherever it is shown (author, mention, member list, completion) it carries
+  the marker `[≈]` (ASCII `[~=]`), and the member list and the completion
+  popup add `looks like @alice`. A `user_id` that changes under
+  `sanitize.Ident` (it holds invisible or removed characters) is marked the
+  same way, and is never inserted by completion (D§8.8).
+- A name with nothing visible after sanitizing is shown as the `user_id`.
+- In message text, `@user_id` is shown **as written**. The display name is
+  added, as `@user_id (Name)`, only when the name is unique under the collision
+  key. A `#room_id` is shown as written, with the title added under the same
+  rule. `@&role` is shown as written in a role style, never as a user (A.3).
+
+### 4.4 Rooms, coverage, and the message pane
+
+A room's **coverage** is a short ordered list of **segments**. A segment is an
+interval `[lo, hi]` of `log_id`s for which the client holds every record of
+the room's log (invariant I1, D§6.1). The newest segment is the **tip**; its
+`hi` is the checkpoint `C`. Older segments are what the user had loaded before
+a gap. At most four segments are kept; a fifth drops the oldest. Segments
+exist only for tracked rooms (D§6.3), and a tracked room has none until its
+first recovery made a tip.
+
+A message is **homed** in a room when its winning snapshot has that `room_id`.
+It is **delivered** when the client received it as a record of its own (a
+`message` notification or a `history` record), not only as a snapshot embedded
+in another message's `reply_to` (§3.5.4). An embedded snapshot installs
+(§3.5.3) but is a quote, not a row (N25).
+
+Which homed messages are **shown** depends on the room's display mode. There
+are three, and a room is always in exactly one:
+
+| Mode | The room is in it when | Shown | Rows added |
+|---|---|---|---|
+| **Covered** | It has at least one segment, and its last recovery did not fail. | A message whose `message_id` **or** whose winning snapshot's `log_id` lies in a segment. For this test the tip has no upper end, so live records and recovery pages show as they arrive. | Gap, older, start, discarded |
+| **Direct** | It has no segment and is not tracked: every room on a server without `history`, a room learned from messages (no `rooms`), a room or thread that is not joined. | **Every delivered message homed in the room.** The pane is whatever arrived in this process: session-only scrollback (§4). | "No history", at each reconnect |
+| **Failed** | It is tracked and its last recovery failed (phase `failed`, D§6.5), until a later recovery completes. | What the covered rule shows, **plus every delivered message whose winning `log_id` is above `C`**. When there is no tip (the first recovery failed), every delivered message. | A **failure row** at the position of `C` (at the top when there is no tip), and the rows of covered mode below `C` |
+
+- A tracked room that has not finished a first recovery, and has not failed
+  one, shows `loading…` in place of the pane.
+- The second half of the covered rule shows an old message that was edited
+  recently, and a message that was moved into the room (§4.4 "Clients move the
+  message, and do not treat it as deleted"). `history.json`
+  `floor-advances-with-old-message-id-retained` is the test.
+- **Direct mode is why a server without `history` shows messages at all**
+  (V-P-1): no room there ever gets a segment, so the covered rule alone would
+  show nothing.
+- **Failed mode** exists because, after a failure, live records still apply
+  but `C` does not move (D§6.5). The records above `C` are real, and there may
+  be a hole between `C` and the first of them. The failure row marks that
+  hole. When a later recovery completes, the room is covered again; if that
+  recovery hit the page cap, the hole is an ordinary gap row.
+- When `history` disappears from a later `server` frame (D§5.6), a room keeps
+  its segments for display, with the tip open, so what is shown stays. Its
+  gap and older rows then say `not available`, and cannot be loaded.
+- Rows are ordered by numeric `message_id`. A local row that marks a position
+  in the log (gap, failure, discarded, no-history) sits at that `log_id`
+  compared with the `message_id`s around it (§2.1: both are times on one
+  clock). A message that is shown only by its snapshot's `log_id` is marked
+  `↑ earlier message`, because its neighbours in time are not loaded.
+
+Local rows that the pane adds. They are never in the store, and all use one
+notice style, marked `apron-tui`, so that they cannot be confused with a
+message (D§9.2):
+
+| Row | Where | Action |
+|---|---|---|
+| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···` | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). | `Enter` or scrolling into it runs `LoadGap` (D§6.4). `m` marks the room read past it (D§4.5). |
+| **Older** `··· earlier messages · scroll up to load ···` | Above the oldest segment, unless the start is reached. | Scrolling to the top runs `LoadOlder`. |
+| **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
+| **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5). | - |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`) | Failed mode, at the position of `C`, or at the top. | `R` runs `Recover` (D§6.5). |
+| **No history** `··· reconnected; messages sent meanwhile are not available ···` | Direct mode on a server without `history`: after the newest message that the room showed at each reconnect. | - |
+| **Loading** `loading…` | In place of the pane until the first page of a room arrives (D§8.5). | - |
+| **Pending** (outbox) | At the bottom of the pane (D§5.4). | `R`, `x`, `e` |
+| **Local notice** | Near the input: errors, timeouts, history failure (D§8.5). | `R` where a retry exists |
 
 Derived per message, at render time:
 
@@ -240,10 +348,18 @@ Derived per message, at render time:
 |---|---|
 | tombstone | `deleted: true`. Reactions hidden (§4.4). |
 | "(edited)" | `log_id != message_id`, with the heuristic in N7. |
-| reply quote | `reply_to.message_id` looked up in the store. Missing or tombstone: "message unavailable" (§3.5.4). |
+| reply quote | `reply_to.message_id` looked up in the store. Missing or tombstone: "message unavailable" (§3.5.4). Drawn with `↪` and its own style, which a markdown block quote never gets (D§9.2). |
 | notice style | `from.user_id` starts with `~` (A.1). |
-| reactions row | Totals over the stored sets of the message, in first-seen order, compared without U+FE0F (§4.7). |
+| reactions row | Totals over the stored sets of the message. Order: for each emoji, the least `log_id` of any set in which the client saw it (§4.7 "the order in which they first appeared"; arrival order would differ between clients). Compared without U+FE0F (§4.7). |
 | mention of me | `body.mentions` contains my `user_id`. Never the text (§3.5.5). |
+
+`store.Trim(room, x)` is the one operation that forgets: it drops the room's
+messages whose winning snapshot has `log_id < x`, with their reaction sets, and
+cuts the segments below `x`. A message with an old `message_id` and a winning
+snapshot at or above `x` stays, as the fixture requires. After a trim, I1 still
+holds for what is left, so a page loaded again later brings back exactly what
+was dropped. `Trim` serves the floor (D§6.5), a room the user left, and the
+memory limit (D§4.6).
 
 ### 4.5 Read cursors and unread counts
 
@@ -251,42 +367,120 @@ Per room, `R` is my read cursor, a `message_id`:
 
 - `R` only moves forward (§4.6). `R = max(local value, own read_message_id
   from the server)`. The server value arrives as an `activity` frame whose
-  `from.user_id` is mine, after the room is listed, if the server keeps cursors
-  (§4.6). `server.ext.settings.read_cursors: false` means it does not
-  (ext_settings).
-- The UI advances `R` to the newest message of a room when the room is visible,
-  the pane is scrolled to the bottom, and the terminal has focus. The session
-  then sends `activity {room_id, read_message_id}`, at most once a second.
-- **Unread** = stored messages homed in the room with `message_id > R`, not
+  `from.user_id` is mine, after the room is listed, if the server keeps
+  cursors (§4.6; N14 is closed). With capability `ext:settings` and
+  `server.ext.settings.read_cursors: false`, it does not (ext_settings).
+  `read_message_id` of **other** users is ignored: the client shows no read
+  receipts.
+- **What moves `R`.** While the room is in view and the terminal is
+  **attended**, `R` advances to the newest message that is drawn in the
+  viewport, **but never across content that is not loaded**. The candidate is
+  held back when a gap row, a failure row, or the "older" row lies between
+  the message at `R` and the candidate. So `R` moves freely inside the
+  segment that holds it, and from one segment to the next only after the gap
+  between them was loaded (V-UX-5). The session then sends
+  `activity {room_id, read_message_id}`, at most once a second.
+- **Marking read on purpose.** When `R` is held back, the status bar says
+  `unread messages above are not loaded · /read marks all read`. `/read`, or
+  `m` on the gap, failure, or older row, sets `R` to the newest message of the
+  room. `/read all` does it for every room of the server. Without this, a
+  room that was skipped past its cap would stay unread until every page was
+  loaded.
+- When no `R` is known for a room (a new account, and a server that keeps no
+  cursors), there is nothing to hold back: the first attended view of the
+  room's newest message sets `R`.
+- **Attended** (UX-6, V-UX-6). The client cannot see the user. It uses the two
+  signals that a terminal can give, and both must hold:
+  1. **Focus.** No FocusOut event since the last input or FocusIn. Focus
+     reporting often does not arrive through tmux, rex, or nested SSH, so a
+     terminal that never sent a focus event counts as focused.
+  2. **Recent input.** A key, mouse, or paste event, or a FocusIn, within the
+     last 5 minutes. This is the idle timer of D§8.9, with the same setting.
+
+  A phone app that goes to the background without a FocusOut therefore stops
+  marking messages read after at most 5 minutes. The cost is on the safe side:
+  someone who reads for more than 5 minutes without touching a key sees the
+  newest messages counted as unread until the next key press.
+- While the terminal is **not attended**, `R` does not move, and for
+  notifications (D§8.11) no room is "in view". When it becomes attended
+  again, the "new messages" divider is placed at `R`, so that what arrived
+  meanwhile is marked, and `R` then advances as above.
+- **Unread** = shown messages (D§4.4) of the room with `message_id > R`, not
   from me, not tombstones. **Mention count** = those whose `body.mentions`
   holds my `user_id`.
-- Counts are **exact** when the coverage reaches the cursor (`lo <= R + 1`, or
-  the start of history is reached). Otherwise the sidebar shows the count with
-  a `+` (a lower bound). Recovery tries to make it exact
-  ([§6.4](#64-the-algorithm) step 7).
+- Counts are **exact** when the tip reaches the cursor: `tip.lo <= R + 1`, or
+  the tip reached the floor. Otherwise the sidebar shows the count with a `+`
+  (a lower bound). Recovery tries to make it exact (D§6.4 step 7). A room in
+  failed mode always shows `+`. A room in direct mode shows the plain count
+  of what was delivered: there is nothing more to learn. Until a tracked room
+  has recovered once, the sidebar shows `…` in place of a count.
+- **Where a room opens.** With unread messages, the pane opens with the "new
+  messages" divider in its upper third, not at the bottom, so that the unread
+  part is read in order and a gap below it is met from above (D§6.4
+  `LoadGap`). Without unread messages it opens at the bottom.
 - The "new messages" divider sits after message `R`, at the value `R` had when
-  the room was opened.
+  the room was opened or the terminal became attended again.
 
-### 4.6 What is stored and what is transient
+### 4.6 What is stored, what is transient, and how much
 
 | State | In memory | On disk | Notes |
 |---|---|---|---|
-| Records (rooms, messages, reaction sets, memberships) | yes, for the process lifetime, across reconnects | **no** | See below. |
+| Records (rooms, messages, reaction sets, memberships) | yes, across reconnects, within the limits below | **no** | Decision 2. The store sits behind an interface, so a disk cache can be added later. |
 | Kept user objects, mutes, own status | yes | no | Statuses and mutes are dropped at each sign-in (§4.5.4). |
-| `~private` and other notices without `message_id` | per-room ring, session only | **never** | Shown, never installed as a snapshot (§3.5.3, A.1). Not in the store, not counted as unread, not a recovery position. |
+| `~private` and other notices without `message_id` | per-room ring, session only | **never** | Shown, never installed as a snapshot (§3.5.3, A.1). Not in the store, not counted as unread, not a recovery position. N17. |
 | Typing indicators | yes, with expiry | no | Cleared on disconnect (§4.6). |
-| Per-room checkpoint `C` and read cursor `R` | yes | yes | [§6.2](#62-the-persisted-checkpoint) |
-| Token | only while signing in | yes, 0600 | [§7.5](#75-token-store) |
+| Per-room checkpoint `C`, thread position `T`, read cursor `R` | yes | yes | D§6.2 |
+| Account (scheme, token, `user_id`) | token only while signing in | yes, 0600 | D§7.6 |
+| Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
 | Drafts, input history | yes | no | |
 
-A notice without `room_id` (A.1) goes to a per-server notice log and to the
-status bar, so that it shows even before any room exists.
+Notices without a room:
 
-**No message cache on disk.** A durable cache would have to follow redaction
-(§4.4) and retention (§4.3.3) for records that the server rewrote or discarded
-while the client was not running. Message text on disk is also a larger
-exposure than a token. The checkpoint therefore describes what this client has
-*received*, not what it still holds ([§6.2](#62-the-persisted-checkpoint)).
+- A notice without `room_id` (A.1) goes to a per-server notice log and to the
+  status bar, so that it shows even before any room exists.
+- The notice that a server sends before `auth` on each connection (B.1)
+  **replaces** the one from the previous connection instead of piling up.
+- A logged `~server` notice whose room is not in the sidebar (A.1: it reaches
+  every user "whether or not they joined it") is applied to the store, and is
+  also shown in the notice log and as a local notice in the room in view (N22).
+
+**No message cache on disk** (decision 2). A durable cache would have to
+follow redaction (§4.4) and retention (§4.3.3) for records that the server
+rewrote or discarded while the client was not running. Message text on disk is
+also a larger exposure than a token. So after a start every pane loads from
+the server, and the UI shows that it is loading (D§8.5).
+
+**Memory limits** (§5.6; S-M9, V-S-6). A server or a spammer must not be able
+to grow the process without bound. Counts alone do not bound memory (50 000
+users with 64 KiB each are 3.2 GiB), so **bytes are the binding limit** and
+the counts keep single structures small. All limits are configurable.
+
+The store accounts for each record and each kept user object as the length of
+its raw JSON times two (the decoded fields roughly double it), and keeps a
+running total per server.
+
+| Byte budget | Limit | Past it, in this order |
+|---|---|---|
+| Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops with the notice `memory limit reached; older messages are not kept`. |
+| Kept user objects of one server | 32 MiB | 1. Drop the `ext` of users, largest first. 2. Drop users who are in no kept room and wrote no kept message. 3. Reduce the remaining ones to `user_id` and `name`. |
+| One kept user object | 64 KiB | Reduced to `user_id` and `name` (cut to the display maximum). |
+| One record | the 1 MiB read limit | A larger frame closes the connection (D§9.9). |
+
+`Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
+holds something it dropped; the "older" row or a gap row takes its place.
+
+| Count limit | Limit | Past it |
+|---|---|---|
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops with a notice. |
+| Room records of one server | 5 000 | Records of rooms that are not joined go first, least recently used. Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
+| Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
+| Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
+| Kept user objects | 50 000 | Users who are in no kept room and wrote no kept message go first. |
+| Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
+| Typing entries per room | 50 | Further ones ignored. |
+| Recovery buffer per room | 10 000 records | D§6.3 |
+| `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). |
+| Terminal embeds | D§9.4 | |
 
 ---
 
@@ -301,46 +495,71 @@ Idle ─> Connecting ─> AwaitServer ─> SigningIn ─> Listing ─> Live
 SignedOut  <── auth `denied`, or an id-less `denied` error (no automatic retry, §1.1)
 ```
 
-The status bar always shows the state: `connecting`, `signing in`, `syncing`,
-`live`, `reconnecting in Ns`, `signed out`, plus the server's `title`.
+The status bar always shows the state and, when there is one, the reason:
+`connecting`, `signing in`, `syncing`, `live`,
+`reconnecting in 12s (connection refused) · Ctrl+T now`, `signed out · Enter to
+sign in`, plus the server's `title`. The last error also goes to the per-server
+notice log. Two additions to the state:
+
+- `live · no reply for 8s` as soon as any written request has waited more than
+  5 s. A half-open connection is not detected until the ping timeout, and
+  `live` alone over a dead link would mislead (V-UX-12).
+- `guest (new identity)` next to the title while the account is a guest
+  account without a token (decision D1; D§5.7).
 
 ### 5.2 Connect and sign in
 
-1. **Dial** the address with `coder/websocket`. No `Origin` header (§4.12.4: an
-   app sends none). HTTP redirects are refused, so a token cannot reach another
-   address (§3.2.1). Read limit 1 MiB (§1 asks for at least 256 KiB; the
-   library default is 32 KiB). `ws://` is allowed only for a loopback host, or
-   with `--insecure` (§5.1).
+1. **Dial** the address with `coder/websocket`.
+   - No `Origin` header (§4.12.4: an app sends none).
+   - **Redirects are refused**, so a token cannot reach another address
+     (§3.2.1). The library follows redirects by default, so the client passes
+     its own `HTTPClient` whose `CheckRedirect` returns an error (S-M6).
+   - Read limit 1 MiB (§1 asks for at least 256 KiB; the library default is
+     32 KiB).
+   - `ws://` is allowed only for a loopback host (D§9.5 defines loopback), or
+     with `--insecure`. `--insecure` allows cleartext and nothing else: it
+     never turns off certificate checks.
 2. **`server` frame.** Wait for it (10 s), then store it. The client does not
    send first, though §3.2.2 would allow it: it needs `server.auth` to pick a
    scheme. Notifications that arrive before `auth` (a `~private` welcome, B.1)
    are shown.
 3. **Ping.** If `server.ping` is set, send exactly `{"method":"ping"}` at that
-   interval, starting now, also before authentication (§1). A later `server`
-   frame resets the interval. No frame at all for 2 × interval + 10 s means the
-   connection is dead. Without `server.ping`, the client sends WebSocket-level
-   pings every 30 s for the same check.
-4. **`auth`.** Read the token from the token store (never from memory, see
-   [§7.5](#75-token-store)) and send
-   `auth {scheme:"token", token, agent:"apron-tui/<ver>"}`. Start buffering live
-   records ([§6.3](#63-buffering)). Wait for the result.
-   - `you` present: signed in. Save `result.token` at once if present.
-   - `denied`: go to `SignedOut`, and tell the user to run `apron-tui login`.
-   - `retry_after`: wait `data.retry_after`, then retry.
-   - `unsupported` (the server stopped offering `token`): `SignedOut`.
-5. **After the result** (a sign-in's notifications come after it, §3.2.2): drop
-   kept statuses and mutes (§4.5.4); apply the `user` and `status` frames that
-   follow. If nobody attends the terminal, send `status {idle: secs}` now
-   (§4.5.3).
+   interval, clamped to 5 s – 10 min (D§9.8), starting now, also before
+   authentication (§1). A later `server` frame resets the interval. No frame
+   at all for 2 × interval + 10 s means the connection is dead. Without
+   `server.ping`, the client sends WebSocket-level pings every 30 s for the
+   same check.
+4. **`auth`.** Take the per-address token lock, read the account (D§7.6), and
+   send what the account's scheme says:
+   - `token`: `auth {scheme:"token", token, agent:"apron-tui/<ver>"}`;
+   - `guest` without a token (P-M5; decision D1): `auth {scheme:"guest",
+     name?}`. The identity will be a new one (D§5.7). If the latest `server`
+     frame no longer offers `guest`, nothing is sent: the state is
+     `SignedOut`, with the reason `this server no longer offers guest
+     sign-in`.
+
+   From the moment `auth` is written, rooms in phase `pending` buffer their
+   live records (D§6.3). Wait for the result, then release the lock.
+   - `you` present: signed in. Save `result.token` at once if present, unless
+     the session is ephemeral (D§7.6).
+   - `denied`: go to `SignedOut`. The UI offers sign-in in place (D§7.1).
+   - `retry_after`: wait `data.retry_after` (clamped), then retry.
+   - `unsupported` (the server stopped offering the scheme): `SignedOut`.
+5. **After the result** (a sign-in's notifications come after it, §3.2.2):
+   - compare `you.user_id` with the identity of the previous connection; a
+     different one is an identity change (D§5.7);
+   - drop kept statuses and mutes (§4.5.4); apply the `user` and `status`
+     frames that follow;
+   - if nobody attends the terminal, send `status {idle: secs}` now (§4.5.3).
 6. **List.** With `rooms`: `room_list {filter:"joined", members:true}`. The
    result is a full listing: rooms kept from an earlier connection that are not
-   in `joined` are removed from the sidebar. Then recovery starts
-   ([§6](#6-reconnect-and-recovery)).
+   in `joined` are removed, with their buffers. Then recovery starts (D§6).
 
 The client waits for the `auth` result before it sends `room_list`. Pipelining
 is allowed (§3.2.2) and saves one round trip, but waiting keeps the `denied`
 path simple. The `latest_log_id` filter of `room_list` (§4.2.1) is not used: a
-server may ignore it, and a full listing is always correct.
+server may ignore it, and a full listing is always correct. Both are named
+deviations from the fixtures' profile (D§6.8).
 
 ### 5.3 Requests and replies
 
@@ -358,51 +577,180 @@ server may ignore it, and a full listing is always correct.
   apply before another, it waits for the first reply.
 - The client uses what the server sends back, not what it sent (§1.1). A sent
   message appears when its broadcast arrives. There is no local echo in the
-  store; the input shows a "sending" marker until the result.
-- A request without a reply after 30 s is reported as timed out. Its `id` stays
-  reserved, so a late reply is dropped quietly.
+  store; the pane shows a pending row instead (D§5.4).
+- **Size.** A frame that would exceed 256 KiB encoded is not sent (§1). The
+  text stays in the input, with a local notice that says how large it is. A
+  `too_large` error from the server is shown the same way, and the text is
+  kept (P-m8).
+- **Timeouts** (30 s without a reply, on a live connection; P-m3):
+  - a read (`history`, `room_list`, `ext:command_list`) fails, and a late
+    reply is dropped. What the failure leads to:
+    - `history`: a recovery failure (D§6.5), so the room does not stay
+      `recovering`;
+    - `room_list` after sign-in: nothing can proceed without the listing, and
+      a server that answers pings but not `room_list` is not usable. The
+      client closes the connection and reconnects with backoff, with the
+      reason `no room list from the server`;
+    - `room_list` for the switcher, and `ext:command_list`: the popup shows
+      what the client already knows;
+  - a write keeps its waiter. Its row shows `no reply yet` with retry and
+    discard. A late result still resolves it, so `pipe` still gets its
+    `write_url`.
 
-### 5.4 Retries and deduplication (§1.2)
+### 5.4 The outbox: pending, retried, and failed writes
 
-A retry keeps the same `id`, `method`, and `params`, also across reconnects.
-A new operation gets a new `id`.
+Decision 4, with P-M2 and UX-5. Every write goes through the outbox: `message`
+(create and save), `command`, `reactions`, `room_set`, `room_join`,
+`room_leave`, `me`, `status`. Pressing Enter clears the input at once; the
+user can keep typing.
 
-| Kind of request | Examples | When the connection drops before the reply |
-|---|---|---|
-| Reads | `history`, `room_list`, `ext:command_list` | Dropped. Recovery sends new ones. |
-| Idempotent writes | `reactions` (complete set), `room_join`, `room_leave`, a `message` save with `message_id`, `me`, `status` mute, `room_set` with `room_id` | Kept in the **outbox**. Sent again with the same `id` after the next sign-in. |
-| Creating writes | `message` without `message_id`, `command`, `room_set` without `room_id` | Sent again with the same `id` only if the next sign-in happens within 60 s. Otherwise the UI shows "not confirmed" with retry (same `id`) and discard. |
-| Notifications | `activity`, `ping` | Dropped. Current typing and read state are sent again. |
+Each entry records the `user_id` it was made under, its request `id`, and when
+its frame was **written** to a socket, if ever.
 
-Why creating writes are limited: servers SHOULD deduplicate by
-`(user_id, id)`, but how long they remember an `id` is implementation-defined
-(§1.2), and apron-server-go forgets it on restart. A late blind retry could
-post twice. Before a retry of a creating `message`, the room's recovery
-([§6](#6-reconnect-and-recovery)) has finished, so the user can see whether the
-message already arrived. See N4.
+| State | Meaning | What the user sees | What happens next |
+|---|---|---|---|
+| `queued` | Never written: the connection is down, or the room is not ready. | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
+| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. |
+| `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed. Otherwise it becomes `failed`. |
+| `failed` | An error result, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
 
-`auth` is never retried from the outbox. It is executed again on each
-connection, with a new `id` (§1.2).
+Rules:
+
+- **Why 60 s.** Servers SHOULD deduplicate by `(user_id, id)`, but how long
+  they remember an `id` is implementation-defined (§1.2), and apron-server-go
+  forgets it on restart. A late blind retry could post twice, or, for a write
+  that sets state, undo a newer change. The limit applies to **every** kind of
+  write, also to those that revision 1 called idempotent (N4).
+- **Writes that set state are stored as intents**: a reaction is "add 👍" or
+  "remove 👍" (§4.7: the request carries the complete set); an edit, delete,
+  or `room_set` holds the fields it sets and the `log_id` of the snapshot it
+  was based on; `me` and `status` hold the values they set. Before such an
+  entry is written, or written again, the client looks at the current state,
+  after the room's recovery, in this order:
+  1. **The intended state already holds: the entry is done.** Nothing is
+     sent, and nothing is reported. The current snapshot has the fields the
+     edit sets (text, format, mentions, embeds, `reply_to`, room, or
+     `deleted`); my reaction set already has, or no longer has, the emoji; the
+     room record or `you` already has the values. This is the usual outcome
+     when the server ran the write and only its result was lost: recovery
+     brings back my own edit as a newer snapshot, and that must not be
+     reported as a conflict (V-P-6).
+  2. **The record has a newer snapshot than the base, and it differs from the
+     intent:** the entry is not sent. It fails with `changed meanwhile`, and
+     `e` opens the edit again on the current text (§4.4 "the later save
+     wins").
+  3. **Otherwise:** an `unconfirmed` entry inside its 60 s is sent again
+     unchanged, with the same `id`. A `queued` entry is built from the current
+     state and sent: a reaction intent is applied to my current set.
+- **Order** (V-UX-7). The `message` entries of one room form a queue in the
+  order the user sent them. Only the head is written; the next one is written
+  when the head has its result. (The client assumes no order between replies,
+  D§5.3, so it does not pipeline them.) A head that is `failed`, or waits past
+  30 s, **holds the queue**: the rows behind it show `waiting for the message
+  above`. So two messages can never be posted in the wrong order.
+- **`R` on a failed entry.** A creating write (`message` without `message_id`,
+  `command`, `room_set` without `room_id`) is sent again with the same `id`:
+  the user has seen the recovered room and decides. A write that sets state is
+  checked as above and built again from the current state, as a new operation
+  with a new `id`. `R` on any failed message row **retries the room's failed
+  messages from the head of the queue, oldest first**, each waiting for the
+  one before it. `x` discards one entry and lets the queue move on.
+- **`invalid_params` on a save** (for example an `embed_id` that the message
+  no longer has, §4.8.2): the entry fails with the server's message, and the
+  current snapshot is what `e` opens.
+- **Identity** (§1.2: deduplication is per `user_id`). When `you.user_id`
+  differs from an entry's `user_id`, the entry becomes `failed: signed in as
+  another user — R send as @guest-42` and is never sent on its own. `R` then
+  sends it as a new operation under the current identity.
+- **Where it shows.** A message entry is a dimmed pending row at the bottom of
+  its room's pane. It goes when the result arrives; the broadcast is already
+  shown by then (§1). Other entries have no row: they count in the status bar
+  (`2 unsent`), and a failure is a local notice in the room.
+- A command that fails puts its text back into the input when the input is
+  empty (UX-10).
+- `/quit` and `Ctrl+C` with a non-empty outbox ask first.
+- `auth` is never in the outbox. It is executed again on each connection, with
+  a new `id` (§1.2). Reads are never in the outbox; recovery sends new ones.
+  `activity` and `ping` are dropped on disconnect; current typing and read
+  state are sent again.
+- `pipe` and the duplicate result: D§8.12 and N18.
 
 ### 5.5 Reconnect
 
 - Backoff with full jitter: base 1 s, factor 2, cap 60 s. It resets after 30 s
   in `Live`.
-- `retry_after` (in a reply to `auth` or an id-less error) sets a minimum delay
-  (§1.1).
-- `denied` (as above) stops reconnecting until the user acts (§1.1, §5.6).
-- On disconnect: fail read waiters, keep the outbox, clear typing indicators,
-  discard recovery buffers, keep the store, coverage, and checkpoints. The UI
-  keeps showing what it has.
-- A manual "reconnect now" key skips the wait.
+- `retry_after` (in a reply to `auth` or an id-less error) sets a minimum
+  delay, clamped to 1 s – 1 h (§1.1, D§9.8).
+- `denied` stops reconnecting until the user acts (§1.1, §5.6).
+- **On disconnect:**
+  - fail read waiters; mark written outbox entries `unconfirmed`;
+  - clear typing indicators;
+  - discard recovery buffers and requests in flight;
+  - set **every room that tracks a checkpoint to phase `pending`** (D§6.3).
+    This is the fix for P-B1: no room is `live` on a new connection until its
+    recovery completed on that connection;
+  - keep the store, the segments, `C`, and the persisted state. The UI keeps
+    showing what it has.
+- `Ctrl+T`, or `/reconnect`, skips the wait.
+
+### 5.6 A later `server` frame
+
+The server MAY send a new `server` frame at any time, such as after a sign-in,
+and each one fully replaces the previous one (§3.1). A sign-in's notifications
+come after the `auth` result (§3.2.2), so this frame can arrive after the
+client already chose a path. The session therefore compares the capability set
+of every `server` frame with the previous one and acts on the difference
+(P-M3; N19 asks whether apron-go/10 does this):
+
+| Change | Action |
+|---|---|
+| `rooms` appears | Send `room_list`; recover the rooms it lists. |
+| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. |
+| `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests. What is shown stays (D§4.4). |
+| `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
+| Any other capability | The UI shows or hides its controls. Content already shown stays (§3.1). |
+| `ping`, `status`, `title`, `ext` | Replace. The ping timer restarts. |
+
+### 5.7 A change of identity
+
+My identity changes when a `user` notification carries a `you` with another
+`user_id`, or when the `auth` result of a new connection names another user
+than the previous connection did (a guest without a token, or an account
+switch). "The connection acts as the new identity. It receives the deliveries
+for the rooms of the new identity" (§3.3.3). One procedure handles all cases
+(P-M4):
+
+1. Write the state file for the old `user_id`, then switch to the entry of the
+   new one (D§6.2). If the change came with `old` (the same account under a
+   new `user_id`, §3.3.3) and the new user has no entry yet, the old entry is
+   copied.
+2. Fail every outbox entry of the old identity (D§5.4).
+3. Derive per-user state again: mutes, statuses, the command list, read
+   cursors, unread counts (§3.3.3).
+4. Set every **tracked** room to `pending` and discard buffers. Rooms that
+   are not tracked stay `direct`: nothing would ever recover them, so a
+   buffer for one would never drain (P-B2, V-P-3). Send a full `room_list`.
+   Rooms that the new identity is not in are removed with their messages
+   (`Trim`), because the new identity may not be allowed to see them. The
+   others recover as after a reconnect.
+5. Tell the user, with a local notice: `now signed in as @ada`.
+
+**A guest without a token** (decision D1) goes through this on every
+reconnect, automatically: stopping at "signed out" after each network blip
+would strand a phone user. What makes the churn visible:
+
+- the status bar shows `guest (new identity)` (D§5.1);
+- each room that the new guest is in gets one local notice: `you are now
+  @guest-42 · messages sent as @guest-17 can no longer be edited from here`;
+- unsent messages are `failed`, with `R send as @guest-42` (D§5.4).
 
 ---
 
 ## 6. Reconnect and recovery
 
-This section implements §4.3.5. It follows the recovery profile of the shared
-session fixtures (`protocol/tests/fixtures/wire/README.md`) where that profile
-is stricter than the spec.
+This section implements §4.3.5. Where the shared session fixtures
+(`protocol/tests/fixtures/wire/README.md`) pin a stricter rule, the design
+follows it, except for the named deviations in D§6.8.
 
 ### 6.1 Terms
 
@@ -411,42 +759,58 @@ All values are `log_id`s, compared as numbers. All are per room.
 | Name | Meaning | Source |
 |---|---|---|
 | `head` | Greatest known `latest_log_id` of the room | room record frames, history results, `log_id` of live records |
-| `H` | `head` at the moment a recovery starts. Fixed for that recovery. | §4.3.5 step 2 |
+| `H` | The head that a recovery works toward. Fixed for that recovery. It is the `latest_log_id` of the room record frame that started it; without a frame, and after a buffer overflow (D§6.3), `head`. | §4.3.5 step 2 |
 | `F` (floor) | Effective lower bound: `history_log_id`, or `latest_log_id + 1` of the same frame when it is `null`. Never decreases. | §4.3.3 |
-| `C` (checkpoint) | Every record of the room's log in `[lo, C]` has been applied to the store. | §4.3.5 |
-| `lo` | Lower end of the coverage. Unset: nothing is loaded. | this design |
-| `start` | True when `lo` reached `F`: there is no older history to load. | this design |
-| `phase` | `direct`, `recovering`, `live`, or `failed` | this design |
-
-**Coverage** is the single interval `[lo, C]`. The invariants:
-
-- **I1.** Every record in the room's log with `lo <= log_id <= C` has been
-  passed to `store.Apply`.
-- **I2.** `C` advances only (a) when a recovery completes, to `H` and the
-  buffered records, or (b) in phase `live`, by a live record of that room.
-- **I3.** The persisted checkpoint is never greater than a value that `C` held
-  while I1 was true. Lagging behind is always safe. Running ahead loses
-  messages.
+| segment | An interval `[lo, hi]` in which the client holds every record of the room's log | D§4.4 |
+| tip | The newest segment | D§4.4 |
+| `C` (checkpoint) | `hi` of the tip | §4.3.5 |
+| `T` | The same as `C`, for a thread | D§6.4 |
+| `C0` | The checkpoint read from disk at start | D§6.2 |
+| `start` | True when the oldest segment's `lo` reached `F`: there is no older history to load. | this design |
+| `phase` | `direct`, `pending`, `recovering`, `live`, or `failed` | D§6.3 |
 
 A "room record frame" is a `room_list` result or a `room_update` that carries
 the room's record with delivery fields.
 
-### 6.2 The persisted checkpoint
+The invariants:
 
-Location, honoring `$XDG_STATE_HOME` (default `~/.local/state`):
+- **I1.** For every segment, every record in the room's log with
+  `lo <= log_id <= hi` has been passed to `store.Apply`, and has not been
+  trimmed since.
+- **I2.** `C` advances only (a) when a recovery completes, to the greatest of
+  `H` and the buffered records, (b) in phase `live`, by a live record of
+  that room, or (c) when the page cap ends a forward fill, to the
+  `last_log_id` of the last validated page (D§6.4 step 3). In each case I1
+  holds up to the new value.
+- **I3.** The persisted checkpoint is never greater than a value that `C` held
+  while I1 was true. Lagging behind is always safe. Running ahead loses
+  messages.
+- **I4.** Phase `live` never outlives its connection. `C` advances from live
+  records only on the connection on which the room's recovery completed. (The
+  fixture profile: live records move C "until the room's next recovery starts
+  or fails, or the connection is lost".)
+
+### 6.2 The persisted state
+
+Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 
 ```text
-~/.local/state/apron-tui/
-  tokens.json                       0600   §7.5
-  servers/<key>/state.json          0600   checkpoints and read cursors
-  servers/<key>/lock                       advisory lock: one writer
-  servers/<key>/tail-<name>.json    0600   checkpoints of a named `tail`
-  debug.log                         0600   only with --debug
+~/.config/apron-tui/
+  config.toml                         user-edited; the program never writes it. Settings, and per-server
+                                      sections such as [server."wss://…"] pipe_write_origins (D§9.7)
+  servers.toml                        the server list; written by login, logout, and the welcome screen (D§7.1)
+~/.local/state/apron-tui/             0700
+  servers/<key>/account.json   0600   scheme, token, user_id of the account (D§7.6)
+  servers/<key>/token.lock            lock held across an auth round trip (D§7.6)
+  servers/<key>/state.json     0600   checkpoints and read cursors
+  servers/<key>/state.lock            advisory lock: one writer of state.json
+  servers/<key>/tail-<name>.json 0600 checkpoints of a named `tail`
+  debug.log, debug.log.1       0600   only with --debug; rotated (D§9.6)
 ```
 
 `<key>` is the first 16 hex digits of SHA-256 of the normalized server address
-([§7.5](#75-token-store)). The file repeats the address in clear, and a
-mismatch discards the file.
+(D§7.6). Each file repeats the address in clear, and a mismatch discards the
+file. File-system checks are in D§9.6.
 
 ```jsonc
 {
@@ -455,7 +819,8 @@ mismatch discards the file.
   "users": {
     "ada": {                                   // per you.user_id: visibility differs per user
       "rooms": {
-        "general": {"checkpoint": "1724803500000", "read": "1724803312050"}
+        "general": {"checkpoint": "1724803500000", "read": "1724803312050"},
+        "1724803312001": {"checkpoint": "1724803400000", "read": "1724803400000"}   // a thread: checkpoint is T
       },
       "active_room": "general"
     }
@@ -464,115 +829,222 @@ mismatch discards the file.
 ```
 
 - **When it advances:** the session loop marks the file dirty whenever a
-  room's `C` or `R` changes under I2. It writes at most every 2 s, on
-  disconnect, and on exit. A write is: temp file in the same directory, mode
-  0600, `fsync`, `rename`.
-- **Single writer:** the UI process takes the advisory lock. A second UI
-  process on the same server runs with persistence off, and says so. `tail`
-  writes only its own file.
-- **What it is used for.** The store is not persisted, so after a restart `C`
-  cannot be a checkpoint in the sense of I1. The persisted value, called `C0`,
-  is used as:
+  room's `C`, `T`, or `R` changes under I2. It writes at most every 2 s, on
+  disconnect, on an identity change, and on exit. A write is: temp file in the
+  same directory (`os.CreateTemp`), mode 0600, `fsync`, `rename`.
+- **Single writer:** the UI process takes `state.lock`. A second UI process on
+  the same server runs with persistence off, and says so. `tail` writes only
+  its own file.
+- **What it is used for.** The store is not persisted, so after a restart `C0`
+  is a position, not a checkpoint in the sense of I1. It is used as:
   1. the resume point of `apron-tui tail --resume` (everything after `C0`,
      paged forward, no cap), where nothing but the position matters;
-  2. the fallback for the read cursor when the server keeps none
-     ([§6.4](#64-the-algorithm) step 7);
-  3. detection of a server whose log restarted (`H < C0`, N3).
+  2. the fallback for the read cursor when the server keeps none (D§6.4
+     step 7);
+  3. the "changed" mark of a thread that is not open (D§6.4);
+  4. the defensive reset check (D§6.4 step 1, N3).
 - Within one process, across reconnects, `C` is a true checkpoint and recovery
   resumes from `C + 1`.
 
-### 6.3 Buffering
+### 6.3 Phases and buffering
 
-From the moment `auth` is written on a connection, a live record whose room is
-not in phase `live` or `direct` goes to that room's buffer instead of the
-store (§4.3.5 step 1). Buffers are created by `room_id` on demand, since the
-room list is not known yet. Live records are: a `message` with `message_id`, a
-`reactions` frame, each entry of `room_update.memberships`, and each room
+Each room has one phase. The phase decides what happens to a live record that
+carries the room's `room_id`. Live records are: a `message` with `message_id`,
+a `reactions` frame, each entry of `room_update.memberships`, and each room
 record in `room_update.updated`.
 
-- A record is buffered under the `room_id` that it carries.
+| Phase | A live record is | Moves `C` | A room is in it when |
+|---|---|---|---|
+| `direct` | applied at once | no | It is not tracked: the server has no `history`; the room is not joined, or not known yet; a thread that was never opened. **This is the default for any `room_id` without another phase.** |
+| `pending` | buffered | no | It is tracked and waits for a recovery: from a disconnect, an identity change, or `history` appearing, until `Recover` starts; also while it waits for one of the four recovery slots. |
+| `recovering` | buffered | no | `Recover` runs. |
+| `live` | applied at once | yes (I2b) | Its recovery completed on this connection. |
+| `failed` | applied at once | no | Its last recovery failed (D§6.5). The pane is in failed mode (D§4.4). |
+
+A room is **tracked** when the server has `history` and the room is a joined
+top-level room, or a **joined** thread that the user opened in this process.
+Every rule that sets rooms to `pending` (D§5.5, D§5.6, D§5.7) applies to
+tracked rooms only, because only a tracked room has a `Recover` that will
+empty its buffer.
+
+A thread that is not joined is never tracked (V-P-8). It delivers nothing
+live, but changes of its room record still arrive in `updated`. If it were
+tracked, a rename at `log_id` 800 would move `T` past messages 600 and 700
+that were never delivered. Opening such a thread from the switcher joins it
+first (D§8.4).
+
+- Buffering starts when `auth` is written on a connection (§4.3.5 step 1).
+- **Only `pending` and `recovering` rooms buffer** (P-B2). A record for any
+  other room is applied at once. The replay rule makes that safe, and no
+  checkpoint depends on it. So a snapshot that moved into a thread I did not
+  join leaves its old room at once, a new thread's record from
+  `room_update.updated` installs at once, and a `~server` notice in a room I
+  did not join is not lost.
+- A room that is not known yet, such as between the `auth` result and the
+  `room_list` result of the first connection, is `direct`. That is safe: the
+  `room_list` result includes the effect of every notification sent before it
+  (§1), so the recovery that follows covers those records again.
+- A move snapshot is in the logs of both rooms (§4.3.1). It is buffered or
+  applied by the phase of its `room_id`. Its `log_id` also counts for
+  `prev_room_id`: it moves that room's `C` when the room is `live`, and counts
+  as a buffered `log_id` when the room is `pending` or `recovering`.
 - Notices without `message_id` are never buffered. They are shown at once.
-- A buffer holds at most 10 000 records. On overflow, the recovery restarts
-  with a new `H`.
-- Rooms in phase `direct` apply live records at once and track no checkpoint:
-  every room when `history` is absent, and threads that are not open.
+- A buffer holds at most 10 000 records. On overflow the buffer is dropped
+  and the room's recovery **restarts** from the unchanged `C`, with
+  `H := head` at that moment (V-P-4). `head` counts the `log_id` of every live
+  record, also the dropped ones, so the new `H` is at or above every dropped
+  record and the new pages bring them back. Records that arrive after the
+  restart are buffered anew. The room stays `recovering`, so `C` cannot pass
+  the dropped records.
+- A recovery restarts at most **three times**. The fourth overflow fails it
+  (D§6.5) with `too many changes arrive to catch up — R retry`. A `failed`
+  room applies live records at once and buffers nothing, so a room that gets
+  more than 10 000 records per recovery cannot loop or grow.
+- A buffered message or reaction record with a `log_id` below `F` is dropped,
+  when it arrives and when `F` grows (N5, N15).
 
 ### 6.4 The algorithm
 
-`Recover(room)` runs for each joined top-level room after `room_list`, the
-active room first, at most four rooms at a time. It also runs after a join
-(`room_update.joined`), when a thread is opened, and when a room record frame
+`Recover(room)` runs for each tracked room after `room_list`, the active room
+first, at most four rooms at a time. It also runs after a join
+(`room_update.joined`), when a thread is opened, when a room record frame
 reports `latest_log_id > C` for a room in phase `live` (live delivery missed
-something).
+something), and on the retry key of a `failed` room. The comparison with `C`
+is made **after the frame's own records were applied**: a
+`room_update.updated` carries the record at that very `log_id`, and applying
+it moves `C` there, so a rename does not start a recovery (V-P-7).
 
 ```text
 Recover(room):
   phase := recovering                      -- live records for the room are buffered (6.3)
-  H := head                                -- from the room record frame; fixed from here
+  H := latest_log_id of the frame          -- fixed from here; `head` if there is no frame
+  cap := 20 pages for the room in view, 5 for any other room   -- decision 3; configurable
 
-  1. Reset check.  If a checkpoint exists (C, or C0 after a restart) and H < it:
-       the server's log restarted (N3). Forget C, C0, lo, R; clear the room.
+  1. Reset check (defensive, N3).  If H < C, or there is no C and H < C0:
+       this is not the log that the checkpoint came from.
+       Forget C, C0, and the segments; clear the room's messages. Keep R.
 
-  2. Floor check.  If lo is set and F > C + 1:
+  2. Floor check.  If there is a tip and F > C + 1:
        history between C and F was discarded (§4.3.5 last paragraph).
-       Clear the room; forget C and lo.
+       Trim(room, F): every segment goes. Add the "discarded" row.
 
-  3. Forward fill.  If lo is set and C < H:
+  3. Forward fill.  If there is a tip and C < H:
        after := max(C + 1, F)
        loop:
          page := history {room_id, after, before: H, limit: 200}
-         validate(page)                                  -- 6.5
+         validate(page, forward: after, before)          -- 6.5
          F := max(F, bound(page))
-         if bound(page) > after:  clear the room; forget C, lo; goto 4
+         if bound(page) > after:                         -- overtaken
+           Trim(room, F); add the "discarded" row; goto 4
          apply every record of page.rooms/messages/reactions/memberships
          if !page.more: break
          after := page.last_log_id + 1                   -- never from a record (§4.3.2)
-         if pages >= 5:  forget lo (records stay in the store); goto 4
-       -- coverage is now [lo, H]
+         if pages >= cap:
+           tip.hi := page.last_log_id                    -- I2c. The old tip becomes an older segment;
+           goto 4                                        -- a gap row will sit below it, above the newest page
+       -- the tip is now [lo, H]
 
-  4. Newest page.  If lo is unset:
-       if F > H:  lo := F; start := true                 -- nothing retrievable (history_log_id null)
+  4. Newest page.  If there is no tip that reaches H:
+       if F > H:  lo := F                                -- nothing retrievable (history_log_id null)
        else:
          page := history {room_id, before: H, limit: 200}
-         validate(page); F := max(F, bound(page)); apply every record
+         validate(page, backward: before)                -- more: true with last_log_id == H is the normal case
+         F := max(F, bound(page)); apply every record
          if page.more:  lo := page.first_log_id
-         else:          lo := F; start := true           -- also for an empty slice
-       -- coverage is now [lo, H]
+         else:          lo := F                          -- also for an empty slice
+       tip := [lo, H]; merge it with the segment below if they touch or overlap
 
-  5. Apply the buffer, in arrival order.
+  5. Drop buffered message and reaction records below F. Apply the buffer, in arrival order.
      C := max(H, greatest buffered log_id)               -- §4.3.5 step 4
      phase := live;  mark the state file dirty
 
-  6. Evict.  Drop the room's messages whose winning snapshot has log_id < F,
-     and their reaction sets; lo := max(lo, F).           -- N5
+  6. Evict.  If F grew: Trim(room, F).                    -- N5
 
   7. Fill for unread counts.  target := R + 1, or C0 + 1 when no R is known.
-     While lo > max(target, F) and !start and fewer than 5 pages: LoadOlder(room).
+     While tip.lo > max(target, F) and fewer than `cap` pages: LoadOlder(room, tip).
 
-LoadOlder(room):                            -- also: user scrolls to the top of the pane
-  page := history {room_id, before: lo - 1, limit: 200}
-  validate(page); F := max(F, bound(page)); apply every record
-  if page.more and page.first_log_id > F:  lo := page.first_log_id
-  else:                                    lo := F; start := true
+LoadOlder(room, seg):                       -- backward. seg defaults to the oldest segment (scroll to top)
+  page := history {room_id, before: seg.lo - 1, limit: 200}
+  validate(page, backward: before); F := max(F, bound(page)); apply every record
+  if page.more and page.first_log_id > F:  seg.lo := page.first_log_id
+  else:                                    seg.lo := F
+  merge seg with the next older segment if they touch or overlap    -- the gap row goes
+
+LoadNewer(room, seg):                       -- forward. seg is not the tip; next is the next newer segment
+  after := seg.hi + 1;  before := next.lo - 1
+  page := history {room_id, after, before, limit: 200}
+  validate(page, forward: after, before); F := max(F, bound(page))
+  if bound(page) > after:  Trim(room, F); add the "discarded" row; return
+  apply every record
+  if page.more:  seg.hi := page.last_log_id
+  else:          seg.hi := before
+  merge seg with next if they touch                                 -- the gap row goes
 ```
+
+**`LoadGap(room, gap, side)`** fills the gap between an older segment `A` and
+a newer segment `B`. On screen `A` is **above** the gap row and `B` is
+**below** it. The side the user came from decides the direction, so that new
+rows appear where the user is reading (V-UX-5):
+
+| The user | Runs | New rows appear |
+|---|---|---|
+| reads **down** to the gap row from `A` (scrolling down, or `Enter` after moving down onto it; also the default for `Enter`) | `LoadNewer(room, A)`: forward from `A.hi + 1`, as step 3 pages | directly above the gap row, continuing `A` |
+| scrolls **up** into the gap row from `B` | `LoadOlder(room, B)`: backward from `B.lo - 1` | directly below the gap row, on top of `B` |
+
+It repeats while the user stays at the row, one page per step, until `A` and
+`B` merge. Loading forward also brings the edits, deletes, and moves of
+messages in `A` that lay in the gap. `LoadOlder`, `LoadNewer`, and `LoadGap`
+run only while the room is `live`; in another phase they wait for the
+recovery.
 
 In phase `live`, each live record of the room is applied at once, and
 `C := max(C, record.log_id)` (I2). Live delivery is in ascending `log_id` per
 room, each snapshot once per connection (§3.5.3), so the room is complete up to
-that record. A move snapshot also advances the `C` of `prev_room_id`, when that
-room is `live` (§4.3.1: the record is in both logs).
+that record.
 
-Step 4 is §4.3.5's "without a checkpoint, load the newest page and older pages
-on demand". Step 3 is its "with a checkpoint, page forward from `C + 1` with
-`before: H` until `more: false`". The cap of five pages (1000 changes) keeps a
-client that was away for days from paging through everything before it shows
-the room: past the cap it shows the newest page, and the gap loads when the
-user scrolls up. `tail --resume` has no cap.
+How the steps map to §4.3.5:
 
-Threads (`parent_room_id`) run `Recover` when the user opens them (§4.3.5 "a
-thread loads when the user opens it"). Until then they are `direct`: live
-records apply, and the sidebar marks the thread "changed" when its record's
-`latest_log_id` is above the persisted `C0`, without a count.
+- Step 4 is "without a checkpoint, load the newest page with `before: H` and
+  older pages on demand". Step 3 is "with a checkpoint, page forward from
+  `C + 1` with `before: H` until `more: false`".
+- **The cap** (decision 3) keeps a client that was away for days from paging
+  through everything before it shows the room. Past the cap, the pages already
+  fetched stay as an older segment, the room shows its newest page, and a
+  **gap row** between them says what is not loaded and loads it on Enter
+  (UX-8). What the user was reading before stays on screen, above the gap
+  row. `tail --resume` has no cap.
+- **What the cap costs** (V-P-5). A message in the older segment may have been
+  edited, deleted, or moved by a record that lies in the gap. Until the gap
+  is loaded, that message is shown as it was, also when the change was a
+  delete or a redaction (§4.4). The gap row says so (`messages above may be
+  out of date`), and loading the gap forward applies those changes. The
+  client does not load the gap by itself for the room in view: that would be
+  the unbounded paging that decision 3 caps. A room that recovered with the
+  5-page cap keeps its gap when the user opens it; it is not topped up to 20
+  pages.
+- After a room is cleared (steps 2 and 3), the client loads the newest page
+  and not every page from the bound (N20; D§6.8).
+
+**Threads** (`parent_room_id`; §4.3.5 "a thread loads when the user opens
+it"):
+
+- A thread that was never opened is `direct`. Live records apply. The sidebar
+  marks it "changed", without a count, when a room record frame reports
+  `latest_log_id` above the persisted `T`, or when a live record arrived for
+  it (P-m5). §4.2.3 says messages in a thread do not cause `updated`, so the
+  listing and live delivery are the only signals.
+- Opening a thread runs `Recover`. Its checkpoint is `T`, persisted like `C`.
+  From then on the thread is tracked like a top-level room for the rest of the
+  process, including `pending` after a disconnect. (The fixture profile allows
+  this: a client "MAY start that load by itself".)
+- A thread of a joined room that I did not join arrives through
+  `room_update.updated` (§4.2.3). Its record installs at once. It is listed in
+  the switcher under its parent, marked "not joined". It is not in the sidebar.
+
+**Leaving** (`room_update.left`, §4.2.3; P-m9): stop the room's recovery, drop
+its buffer and requests, remove it from the sidebar, and forget its messages,
+segments, and `C` (the user may have been removed from a private room). The
+persisted read cursor stays. A later join starts as a new room.
 
 ### 6.5 Compaction, retention, and errors
 
@@ -591,22 +1063,52 @@ when it is `null`, read from the same result or frame.
 
 - `F` is updated from every room record frame and every history result.
 - A bound above the position that the client needs clears the room and
-  restarts from the bound (steps 2 and 3). The pane then shows a local divider:
-  "earlier messages are no longer kept by the server".
+  restarts from the bound (steps 2 and 3). The pane then shows the "discarded"
+  row.
 - `history_log_id: null` means that nothing can be read: recovery completes
   without a request, and the room shows live messages only.
+- Page records below `F` are ignored, except memberships, which apply to the
+  member list whatever the floor (fixture profile).
 
-**Validation and failure.** A page is invalid when `more` is not a boolean,
-`latest_log_id` is not a valid ID, `history_log_id` is neither `null` nor a
-valid ID, a record array is present but not an array, or a `more: true` page
-has no `last_log_id` beyond the requested `after` (no progress).
+**Validation** (`store.ValidatePage(page, request)`, pure; P-m2, V-P-2). The
+checks depend on the **direction of the request** (§4.3.2: "With `after`, the
+slice starts at the oldest change within the bounds and runs forward. Without
+`after`, it ends at the newest and runs back"). The spec and the fixture
+profile do not say this for invalid pages; N24.
+
+In either direction, a page is invalid when:
+
+- `more` is not a boolean; `latest_log_id` is not a valid ID; `history_log_id`
+  is neither `null` nor a valid ID;
+- a record array is present but not an array;
+- `first_log_id` and `last_log_id` are not both present or both absent, or one
+  is not a valid ID (§4.3.2 "The result has both or neither"), or
+  `first_log_id > last_log_id`;
+- it has `more: true` and no bounds.
+
+A **forward** page (the request had `after`: step 3, `LoadNewer`, `tail
+--resume`) is also invalid when it has `more: true` and its `last_log_id` is
+
+- **below the requested `after`** (a page of one record with
+  `last_log_id == after` is valid), or
+- **not below the requested `before`** (the next request would have
+  `after > before`). In step 3 `before` is `H`. This is the fixture profile's
+  rule, and the profile only pages forward.
+
+A **backward** page (no `after`: step 4, `LoadOlder`) is also invalid when its
+`last_log_id` is **above the requested `before`**. Nothing else compares it
+with `H`: the newest page of a room with more than 200 changes has
+`last_log_id == H` **and** `more: true`, and that is the normal, valid case.
+The forward rule must never be applied to it.
+
+**Outcomes:**
 
 | Outcome | Action |
 |---|---|
-| `retry_after` | Wait the delay, then repeat the same request. Not a failure. |
-| Any other error, or an invalid page | Apply the buffer. Leave `C` unchanged. `phase := failed`. Live records still apply, but do not advance `C`. The pane shows "history unavailable: <message>", with a retry key. The next room record frame, retry, or reconnect runs `Recover` again from the unchanged `C`. |
-| Disconnect during recovery | Discard the buffer. `C` is unchanged. Pages already applied are harmless (replay rule). The next connection starts again from `C + 1`. |
-| The connection closes on a frame above the read limit while a `history` request is pending | As a disconnect. The next request for that room uses half the `limit`, down to 10 (N13). |
+| `retry_after` | Wait the delay (clamped), then repeat the same request. Not a failure. |
+| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
+| Disconnect during recovery | Discard the buffer. `C` is unchanged; the room is `pending`. Pages already applied are harmless (replay rule). The next connection starts again from `C + 1`. |
+| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. The next request for that position uses half the `limit`, down to 10. If it still fails at 10, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, and that position is not requested again on its own (P-m8). |
 
 ### 6.6 Why nothing is lost or duplicated
 
@@ -614,30 +1116,96 @@ has no `last_log_id` beyond the requested `after` (no progress).
 |---|---|
 | A record arrives live and again in a page | `Apply` ignores an equal `log_id`. Side effects fire only on `changed`. |
 | A record is committed after `H` was read | Pages stop at `before: H`. The record is above `H`, so live delivery brought it, and it is in the buffer (§1: a result includes every notification sent before it). |
+| **The connection drops while a room is `live`, and a live record arrives on the next connection before `room_list`** (P-B1) | The room is `pending`, so the record is buffered and `C` does not move. `Recover` pages from the old `C + 1`. |
+| **A record arrives for a room that is not tracked** (P-B2) | It is applied at once. No buffer waits for a recovery that will never run. |
 | A page returns an older snapshot after a newer live one | Lower `log_id`: ignored. |
 | A redaction rewrites a snapshot at its own `log_id` | Tombstone wins a tie (§2.3). |
 | Crash before the state file is written | The persisted value lags (I3). More is fetched again; nothing is skipped. |
 | Compacted pages | Positions come from slice bounds, never from records. |
-| A message moves between rooms | Page records are not filtered by room. The winning snapshot decides the room. |
+| A message moves between rooms | Page records are not filtered by room. The winning snapshot decides the room. The display rule shows it by its snapshot's `log_id` (P-M1). |
 | The server discarded history in the gap | The room is cleared and rebuilt from the bound; the user is told. |
-| The server's log restarted | Step 1 drops the checkpoint instead of asking for a range that no longer means anything. |
+| More changes than the cap | The skipped range is a gap between two segments. It is shown, and never counted as covered. **Limit:** a message above the gap row whose edit, delete, or move lies in the gap is shown in its old state until the gap is loaded; the gap row says so (D§6.4). Nothing is lost or duplicated, but a redaction can stay on screen until then. |
+| A room without a segment (no `history`, or a failed first recovery) | Direct and failed mode show every delivered message (D§4.4). The display never depends on coverage that the room cannot have. |
+| The buffer overflows | The recovery restarts with `H := head`, which is at or above every dropped record; after three restarts the room is `failed`, where nothing is buffered (D§6.3). |
+| My own edit was applied, but its result was lost | The outbox sees that the intended state holds and reports nothing (D§5.4). |
+| Memory trim | `Trim` cuts the segments with the messages, so I1 holds for what is left. |
+| My identity changed | All rooms are listed again and recover under the new user's entry (D§5.7). |
 
 ### 6.7 Fallbacks
 
 | Server lacks | Behavior |
 |---|---|
-| `history` | Session-only scrollback (§4). All rooms are `direct`. No `history` requests, no checkpoint. The store is kept across reconnects, and each room gets a local divider: "reconnected; messages sent meanwhile are not available". |
-| `rooms` | One room, or rooms learned from the `room_id` of messages (§3.4). No `room_list`. With `history`: `head` comes from the first live record or a history result. Before any `room_id` is known, the pane is a placeholder that posts without `room_id` (§3.5.1). See N6 for finding the default room. |
+| `history` | Session-only scrollback (§4). All rooms are `direct`, and their panes are in direct mode: every delivered message is shown (D§4.4). No `history` requests, no checkpoint, no segments. The store is kept across reconnects, and each room gets the "no history" row at each reconnect. |
+| `rooms` | One room, or rooms learned from the `room_id` of messages (§3.4). No `room_list`. Before any `room_id` is known, the pane is a placeholder that posts without `room_id` (§3.5.1). With `history`: after sign-in, one `history {limit}` without `room_id` finds the rooms (§4.3 says servers SHOULD support it; N6). A room kept from an earlier connection is `pending` and resumes with `history {room_id, after: max(C + 1, F)}` without `before`; `H` is the `latest_log_id` of the first page (as the fixture profile's "Resumes"). |
 | `rooms` but the server omits `log_id` on room records | The record always replaces (N2). |
+
+### 6.8 Named deviations from the fixtures' recovery profile
+
+The profile in `tests/fixtures/wire/README.md` "is a test profile ... not the
+only conforming strategy". The design follows it except here. Each session
+fixture that depends on one of these is skipped in the test, with this reason
+(P-m1):
+
+| Profile | apron-tui | Why | Fixtures affected |
+|---|---|---|---|
+| `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta` |
+| The listing uses `latest_log_id` on a token resume | Always a full listing | A server may ignore the filter | `room-list-delta` |
+| Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
+| After a failure, the next room record frame rebuilds | Resumes from the unchanged `C` | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
+| Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | `thread-recovery` runs; the reconnect variant differs |
+| A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
+
+`tail --resume` pages forward from the bound without a cap, so it matches the
+profile in the third row.
+
+Five of the 21 session fixtures are skipped for these reasons (`auth-barrier`,
+`reconnect-history`, `room-list-delta`, `history-boundaries`,
+`history-recovery-failure`). So that a skip drops no coverage, the assertions
+of each that do not depend on the deviation are ported to `fakeserver`
+scripts (V-P-10). In particular `reconnect-history` is the shared test of a
+new guest identity after a reconnect with a full listing (P-M4, P-M5): its
+identity, listing, and checkpoint assertions run as a fakeserver scenario in
+M2, with our frame order.
 
 ---
 
-## 7. Sign-in
+## 7. Servers and sign-in
 
-`apron-tui login <addr>` runs outside the TUI, on a plain terminal, because it
-prints a URL and reads stdin.
+### 7.1 The server list, first run, and sign-in from inside the UI
 
-### 7.1 Choosing a scheme
+UX-1. The UI connects to every server in `~/.config/apron-tui/servers.toml`:
+
+```toml
+[[server]]
+address = "wss://chat.example/ws"
+```
+
+- `apron-tui login <addr>` adds the address after a successful sign-in.
+  `apron-tui logout <addr>` removes it. `config.toml` is for the user's
+  settings, and the program never rewrites it.
+- **No servers:** the UI opens a welcome screen. It explains what an address
+  looks like (`wss://chat.example/ws`, or a host name, which becomes
+  `wss://host/`), accepts one typed in, and runs the sign-in flow. An address
+  that does not work keeps the typed text for editing and shows why:
+  `connection refused`, `no Apron server answered within 10 s`, or `this is
+  not an Apron server (unexpected first frame)`.
+- **Sign-in from inside the UI:** the UI suspends itself with Bubble Tea's
+  `tea.Exec`, runs the same `login` code on the plain terminal (it prints a
+  URL and reads a paste), and resumes. The store, drafts, and outbox survive,
+  because the process never exits.
+- **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
+  process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
+  `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the
+  listener and the bare connection close, `sign-in cancelled` is printed, and
+  the UI resumes on the welcome screen or on the `signed out` row, with the
+  store, drafts, and outbox as they were. The prompt line names the key:
+  `Waiting (9:58 left) · Ctrl+C cancels >`. In the stand-alone `apron-tui
+  login` the same keys end the command with exit status 1.
+- **A signed-out server** (after `denied`) is a sidebar row
+  `signed out · Enter to sign in`. Enter does the same.
+- `apron-tui login` also still works on its own, outside the UI.
+
+### 7.2 Choosing a scheme
 
 Offered schemes are `server.auth` plus `server.signup` (§3.2). `server.labels`
 and `server.welcome` are shown, sanitized. The address is always shown next to
@@ -647,160 +1215,535 @@ the `title` (§3.1).
 |---|---|---|
 | 1 | `--token`, `--token-stdin`, or `$APRON_TOKEN` | `auth {scheme:"token", token}`. Also covers invite tokens (B.3): the result's own `token` replaces the invite. |
 | 2 | `--guest`, or `guest` is the only usable scheme | `auth {scheme:"guest", name?}` |
-| 3 | `webauthn` offered | Passkey page ([§7.2](#72-passkey-page-and-external-sign-in)). If the begin result has no `external`, fall through. |
-| 4 | `external` offered | The same flow with `scheme:"external"` (§4.12). |
-| 5 | `guest` offered | As 2. |
-| 6 | only `token` | Prompt for a token, without echo. |
+| 3 | `webauthn` in `server.auth` | Passkey page with `action: "login"` (D§7.3). If the begin result has no `external`, fall through. |
+| 4 | `webauthn` only in `server.signup`, or `--register` | Passkey page with `action: "register"` (§4.10; P-m6). |
+| 5 | `external` offered | The same flow with `scheme:"external"` (§4.12). |
+| 6 | `guest` offered | As 2. |
+| 7 | only `token` | Prompt for a token, without echo. |
 | - | otherwise | Explain which schemes the server offers and that this client supports none. |
 
-`--scheme` overrides the order. `--token` on the command line is visible to
-other processes (`ps`), so the help text recommends `--token-stdin`.
+- **A choice when there is one** (V-UX-11). When no flag picks the scheme, the
+  terminal is interactive, and the server offers more than one scheme that
+  this client can use, `login` (also from the welcome screen) asks before it
+  starts: `Sign in with: [p] passkey  [g] guest  [t] token   (Enter = passkey)`.
+  Enter takes the first row of the table that applies. Without a terminal, the
+  table decides alone.
+- `--scheme` overrides the order. `--token` on the command line is visible to
+  other processes (`ps`), so the help text recommends `--token-stdin`, and
+  `pipe` refuses `--token` altogether (D§9.7).
+- **Adding a passkey to an account** (`login --register` when an account is
+  stored): the connection first signs in with the stored token, then runs the
+  `register` flow, because "the code of an addition works only on a connection
+  that is signed in to that account" (§4.10.1). This is the only case in which
+  a login connection sends a token `auth` before a finish (D§7.3 step 9).
+- **A token that is the only way back** (§3.2.1 SHOULD): after a guest or
+  token-only sign-in that returned a `token`, on a server that offers
+  `webauthn`, `login` prints: `This token is the only way back into this
+  account. Add a passkey with: apron-tui login --register <addr>`.
+- **A guest without a token** (P-M5; decision D1): `login --guest` stores the
+  scheme. Later connections sign in as a guest again, automatically, and get
+  a new identity each time (D§5.2, D§5.7). `login` says so, and the UI marks
+  it.
 
-### 7.2 Passkey page and external sign-in
+### 7.3 Passkey page and external sign-in
 
 Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
+**Pasting the redirect URL is the normal path** for this deployment
+(decisions): the browser is on another machine, so the redirect to
+`127.0.0.1` cannot load there.
 
 1. Connect, read `server.auth`. Send
-   `auth {scheme:"webauthn", action:"login", step:"begin"}` (or
-   `{scheme:"external"}`).
-2. Take `result.external.url`. Reject it unless it is an absolute `https` URL,
-   or `http` on a loopback host (§4.12.1). Ignore `challenge_id` and
-   `public_key`: a terminal cannot run the ceremony.
+   `auth {scheme:"webauthn", action, step:"begin"}` (or `{scheme:"external"}`).
+2. Take `result.external.url`. Reject it unless it parses as an absolute
+   `https` URL, or `http` on a loopback host (§4.12.1; loopback as in D§9.5),
+   with no userinfo. Ignore `challenge_id` and `public_key`: a terminal cannot
+   run the ceremony.
 3. Create: `state` (32 random bytes, base64url), `code_verifier` (32 random
    bytes, base64url, 43 characters), `code_challenge = BASE64URL(SHA-256(
    verifier))`.
 4. Listen on `127.0.0.1:<random port>` (`--callback-port` fixes the port, for
-   an SSH port forward). `redirect_uri = http://127.0.0.1:<port>/callback`.
-5. Build the URL: keep the query of `url`, remove any parameter that this
-   client sets, then add `response_type=code`, `client_id`, `redirect_uri`,
+   an SSH port forward). If the bind fails, **abort** with the reason; never
+   continue on a port that someone else holds (S-L1).
+   `redirect_uri = http://127.0.0.1:<port>/callback`.
+5. Build the URL: parse the query of `url`, remove any parameter that this
+   client sets, add `response_type=code`, `client_id`, `redirect_uri`,
    `code_challenge`, `code_challenge_method=S256`, `state`, and `resource`
-   (§4.12.1, §4.12.2).
-   - `client_id` is `apron-tui` (N9).
+   (§4.12.1, §4.12.2), and encode the whole query again with
+   `url.Values.Encode()`, so that no shell-active character survives (S-L4).
+   - `client_id` is `io.github.laraande.apron-tui` (decision 11; §4.12.2
+     "their own `client_id`, such as their app ID"). It is stable once
+     released.
    - `resource` is the server's origin, worked out from the address that the
      client dialed, never from anything the server sent: `https://host[:port]`,
      or `http://` for a `ws://` loopback address (§4.12.1, §5.2). A `ws://`
-     address on another host cannot use this flow (N8).
-6. Print the URL and the host it leads to. Try to open a browser only when one
-   is plausibly local (`$DISPLAY`/`$WAYLAND_DISPLAY`, or macOS without
-   `$SSH_CONNECTION`); `--no-browser` skips it.
+     address on another host (only with `--insecure`) has the origin
+     `https://host[:port]`, as §4.12.1 defines it for every address (N8).
+6. Tell the user what to do (text below). The URL that is printed and copied
+   is the `sanitize.URL` serialization of the URL built in step 5 (D§9.3), so
+   what the user sees is what the browser gets. Show the page's host in ASCII
+   (punycode for a non-ASCII host). **Warn when that host differs from the
+   host of the server address.** Copy the URL through OSC 52 (D§9.3).
+   Start a browser only when one is plausibly local (`$DISPLAY` or
+   `$WAYLAND_DISPLAY`, or macOS without `$SSH_CONNECTION`), with
+   `exec.Command` and no shell; `--no-browser` skips it.
 7. Wait for the first of:
-   - a request on the loopback listener: `GET /callback?code=…&state=…`;
-   - a line on stdin that parses as a URL. This is the path under rex: the
-     browser is on another machine, the redirect to `127.0.0.1` fails there,
-     and the user copies the address bar and pastes it. The pasted URL must
-     match `redirect_uri` in scheme, host, port, and path.
-   The wait ends after 10 minutes (codes expire within minutes, §4.12.3).
-   Pings continue meanwhile.
-8. Check the redirect: `state` must equal ours (constant-time compare), before
-   the code is used (§4.12.2). `error=access_denied` means the user declined.
-   Any other `error` is a failed sign-in. No `auth` is sent in either case.
-9. Send `auth {scheme:"webauthn", action:"login", step:"finish", code,
-   code_verifier, redirect_uri, client_id}` (for `external`: without `action`
-   and `step`). If the connection dropped while the user was in the browser,
-   reconnect first: a code finishes on any connection (§4.10.1).
-10. Save `result.token`. If the result has `you` but no `token`, say that the
-    server gave no token to sign back in with.
+   - a request on the loopback listener;
+   - a pasted redirect URL.
+   The wait ends after 10 minutes (codes expire within minutes, §4.12.3), with
+   a countdown. Pings continue meanwhile. `Ctrl+C` cancels (D§7.1). When the
+   time is up, or after a paste from an older attempt, `Enter` starts a new
+   attempt with a new `state`, verifier, and URL; nothing has to be restarted
+   by hand.
+8. Check the redirect. `state` must equal ours (constant-time compare) before
+   anything else in it is used, **including `error`** (§4.12.2). Then:
+   - `error=access_denied`: the user declined. Any other `error`: a failed
+     sign-in. No `auth` is sent in either case.
+   - `iss`, when present, must be the same origin as `external.issuer`, or as
+     the server's origin when `issuer` is absent (§4.12.1, §4.12.3; RFC 9207).
+     On a mismatch, refuse and redeem nothing (S-L2; N16).
+9. Send `auth {scheme:"webauthn", action, step:"finish", code, code_verifier,
+   redirect_uri, client_id}` (for `external`: without `action` and `step`),
+   with the action of the begin. If the connection dropped while the user was
+   in the browser, reconnect first: a code finishes on any connection
+   (§4.10.1). **This connection is a bare one.** It is not a `client.Session`,
+   and it never sends a token `auth` first: on a signed-in connection the
+   finish would add the identity to whatever account the stored token belongs
+   to (§4.12.4; S-L3). The one exception is the explicit `--register` above.
+10. Save the account (D§7.6). If the result has `you` but no `token`, say that
+    the server gave no token to sign back in with.
 
-The loopback page answers with a fixed "you can close this tab" text and no
-server data. The listener accepts one request and closes.
+**The loopback listener** (S-L1):
 
-### 7.3 Later connections
+- `GET /callback` with our `state` completes the wait, whether it carries
+  `code` or `error`. A wrong or missing `state` gets 400, and the listener
+  keeps listening. Any other path gets 404.
+- The page is a fixed "you can close this tab" text with no server data, sent
+  with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+- It closes when the wait ends.
 
-`auth {scheme:"token", token, agent:"apron-tui/<ver>"}` ([§5.2](#52-connect-and-sign-in)).
-The token goes only to the address it came from (§3.2.1).
+**The paste** (UX-2, V-UX-2):
 
-### 7.4 Logout
+- Read in raw mode, so that the 1024-byte line limit of canonical input does
+  not cut the URL. Only printable ASCII is echoed. Strip bracketed-paste
+  markers, and all whitespace and line breaks (`\r`, `\n`, `\r\n`) that a
+  multiplexer or a phone inserted. The paste is complete at the first line
+  break after text that holds `state=`, or at the end of a bracketed paste; a
+  `\n` right after a `\r` is not a second line.
+- **What is accepted.** The redirect proves itself by its `state`; nothing is
+  fetched from the pasted address. So the client takes whatever part of the
+  address the browser let the user copy, as long as `state` and `code` (or
+  `error`) can be read from it:
+  - the whole address, `http://127.0.0.1:41234/callback?code=…&state=…`;
+  - the same with `https://` (a browser that upgrades the scheme), or without
+    a scheme;
+  - only the query, `?code=…&state=…` or `code=…&state=…`.
 
-`apron-tui logout <addr>` deletes the stored token and the state directory of
-that address. A server-side sign-out is not in the spec (N10).
+  Each part of `redirect_uri` that **is** present (host, port, path) must
+  match it. The scheme may be `http` or `https`. A fragment is ignored.
+  `state` is then checked as in step 8, before anything else is used.
+- On a mismatch, say exactly what was wrong: `wrong port (expected 41234)`,
+  `this is the sign-in link, not the address the browser ended on`, `no state
+  in this address — on an iPhone, tap the address bar first to see all of
+  it`, or `this address is from an older sign-in attempt · Enter starts a new
+  one`. The prompt stays open after a mismatch.
 
-### 7.5 Token store
+**The text** (a golden test pins it):
+
+```text
+Sign in to Example Chat (wss://chat.example/ws)
+
+1. Open this link in a browser on any device
+   (it was copied to your clipboard if your terminal allows it):
+
+   https://chat.example/passkey?action=login&...
+
+   The page is on: chat.example
+
+2. After you sign in, the browser goes to http://127.0.0.1:41234/callback
+   and shows an error like "This site can't be reached".
+   THAT IS EXPECTED: the browser is not on this machine.
+
+3. Copy the whole address from the browser's address bar and paste it here.
+   On an iPhone the bar shows only "127.0.0.1": tap the bar once to see the
+   whole address, then Select All and Copy (or use Share, then Copy).
+
+Waiting (9:58 left) · Ctrl+C cancels >
+```
+
+- The URL is printed on its own line, never wrapped by us.
+- With `$SSH_CONNECTION` set, a fourth paragraph gives the alternative:
+  `ssh -L 41234:127.0.0.1:41234 <this host>` together with
+  `--callback-port 41234`.
+- The sign-in page itself shows "the server and the host or scheme of
+  `redirect_uri`" (§4.12.3), which is `127.0.0.1` for any terminal client.
+  Nothing in this design depends on what the page shows.
+- iOS Safari hides everything but the host in the address bar, on error pages
+  too. Step 3 of the text says how to get the whole address, the paste rule
+  above accepts what the user manages to copy, and the error for a missing
+  `state` repeats the hint.
+- Later, not in M1: `login --qr` prints the URL as a QR code. The M1 hand
+  check records whether rex's phone app passes OSC 52. If it does not, the
+  long URL has to be copied from a wrapped terminal line by hand, and `--qr`
+  moves into M2.
+
+### 7.4 Later connections
+
+D§5.2 step 4. The token goes only to the address it came from (§3.2.1). The
+account store is keyed by the normalized address, and `ws://host/` and
+`wss://host/` are different keys, so a token saved for a `wss://` address is
+never sent over `ws://`, also not with `--insecure`.
+
+### 7.5 Logout
+
+`apron-tui logout <addr>` deletes the stored account and the state directory
+of that address, and removes the address from the server list. It is local
+only (decision 10; the spec has no sign-out, N10). It prints:
+
+```text
+Removed the local token and state for wss://chat.example/ws.
+The server was not told. The token may still be valid there until it expires.
+```
+
+When a running UI or `tail` holds a lock for that address, it says so and asks
+before it goes on.
+
+### 7.6 Account and token store
+
+Decision 5, with S-M5.
 
 - **Key:** the normalized server address (§1): RFC 3986 §6.2.2 (lower-case
   scheme and host, normalized percent-encoding, dot segments removed) and
   §6.2.3 (default port removed, empty path becomes `/`). `wss://Chat.Example:443`
   and `wss://chat.example/` are one server. `wss://chat.example/` and
   `wss://chat.example/ws` are two. Never the `title` (§1, §5.3).
-- **File:** `~/.local/state/apron-tui/tokens.json`, mode 0600, directory 0700.
-  The client refuses to read it when group or others have access.
-- **Keychain:** optional, `token_store = "keyring"` in the config, through
-  `go-keyring`. The default is the file: a keychain is often missing or locked
-  in a remote shell ([§13](#13-decisions-for-the-reviewer)).
-- **Newest wins:** every `AuthResult.token`, from any scheme and any `auth`,
-  is written before the client does anything else with the result (§3.2.1).
-- **Never cached across connections:** each `auth` reads the token from the
-  store, under a file lock. `tail`, `pipe`, and the UI can run at once; if one
-  rotates the token, the others must not present the replaced one (§5.2
-  explains that a server may treat a replaced token as stolen). See N11.
+- **File:** `servers/<key>/account.json`, mode 0600, with
+  `{address, scheme, token?, user_id}`. One file per address, so two
+  processes that sign in to different servers never rewrite the same file.
+- **Keychain:** opt-in, `token_store = "keyring"` in the config, through
+  `go-keyring`. The token then lives in the keychain and the rest stays in the
+  file. The default is the file: a keychain is missing or locked on a headless
+  box. The help text says plainly that on macOS the keychain item can be read
+  by any process of the same user without a prompt, so it is **not stronger**
+  than the 0600 file (S-L10).
+- **The lock** is a separate file, `token.lock`, because a lock on a file that
+  is replaced by `rename` is lost with the old inode. It is held across the
+  whole round trip: read the token → write `auth` → receive the result → save
+  the new token → release. So two processes never present the same token at
+  the same time, and none presents a token that another one just replaced
+  (§5.2 says a server may treat a replaced token as stolen; N11). The lock is
+  awaited for at most 30 s; then the attempt fails and the backoff runs.
+- **Newest wins:** an `AuthResult.token` is saved before the client does
+  anything else with the result (§3.2.1).
+- **What is saved.** `login` saves. A session whose token came from the store
+  saves rotations. A token given to `tail`, `pipe`, or the UI for one run
+  (`--token`, `--token-stdin`, `$APRON_TOKEN`, `--guest`) makes an
+  **ephemeral session**: nothing is written, the stored account is not
+  touched, and a rotated token is kept in memory for that process only.
+  `--save` turns that off.
+- **Replacing another user's account.** When `login` or `--save` would
+  replace a stored account whose `user_id` differs from the new `you`, it asks
+  first (`--replace` for scripts).
+- **Never cached across connections**, except in an ephemeral session: each
+  `auth` reads the token from the store under the lock.
 - One account per server address.
 
 ---
 
-## 8. UX mapped to the protocol
+## 8. UX
 
-Layout: sidebar (left) | message pane | input (bottom) | status bar. `F1`, or
-`?` when the input is empty, opens the help overlay. The status bar shows a
-short hint. Every key below can be changed in the config; the overlay lists
-the bindings in effect.
+The UX review's main point was that revision 1 listed features, not states.
+This section first defines the layout at every size (D§8.1), the modes
+(D§8.2), and the keys that are certain to arrive (D§8.3), and only then maps
+features to the protocol.
 
-### 8.1 Sidebar and switching
+### 8.1 Layout and sizes
+
+Sidebar (left) | message pane | input (bottom) | status bar (last row).
+
+| Width | Layout |
+|---|---|
+| ≥ 90 columns | Full: sidebar 24 columns, pane, input, status bar. |
+| 60–89 | Narrow sidebar, 14 columns: names cut with `…`, counts kept. |
+| < 60 | No sidebar. A one-line room header shows `#room · server · 3 unread elsewhere`. The switcher is the way to move. |
+| < 30 columns or < 8 rows | A single line: `apron-tui: terminal too small`. |
+
+- **Status bar**, by priority; what does not fit is dropped from the right:
+  mode badge, connection state, server title, outbox count, typing line, key
+  hint.
+- **Input:** grows with its text to at most a third of the pane, then scrolls.
+- **Terminal embed box:** at most `min(12, pane height / 3)` rows. When the
+  pane is narrower than 80 columns the right edge is cropped and marked `›`.
+  The expanded view pans sideways.
+- **Colors:** every cue that uses color or weight also has a glyph (D§8.4,
+  D§8.5). `NO_COLOR` and the detected color profile are honored. An ASCII
+  mode (`ascii = true`, or a non-UTF-8 locale) replaces the glyphs.
+- **Mouse** (decision D2; UX-15). Capture is **on by default**
+  (`mouse = false` changes the default):
+  - wheel, or a swipe that the terminal reports as wheel, scrolls the pane;
+  - a tap or click on a sidebar room switches to it;
+  - a tap on a message, pending, notice, or gap row **enters selection mode on
+    that row**; a second tap on the selected row acts as `Enter` (expand,
+    unfold, load);
+  - a tap on the input returns to it;
+  - a tap never opens a link, never joins, and never sends.
+
+  On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
+  `R`), which are plain letters that a phone keyboard has.
+  **`Ctrl+Y`, or `/mouse`, toggles capture for the session**, so that the
+  terminal's own selection and copy work. The status-bar hint always names
+  it: `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
+  is off. The view overlays (`v`, `o`) turn capture off while they are open.
+- **Time:** `HH:MM`, 24-hour, local time zone (`time_format` in the config). A
+  separator row at each day boundary. Consecutive messages of one sender
+  within 5 minutes share one header.
+- **Window title:** fixed, `apron-tui`. With `title_unread = true` it is
+  `apron-tui (3)`: a local count, never server data.
+
+### 8.2 Modes
+
+UX-4. The UI is a **stack of modes**. The top one receives the keys.
+
+| Mode | Badge | Enters by | Leaves by | Notes |
+|---|---|---|---|---|
+| Input | `INSERT` | default | - | The draft is per room. |
+| Reply | `REPLY → alice` | `r` in selection | `Esc` (cancels the reply, keeps the text), Enter (sends) | Prompt: `reply to alice: "first line…" (Esc cancels)` |
+| Edit | `EDIT` | `e` in selection | `Esc` (cancels; the previous draft comes back), Enter (saves) | Prompt: `editing your message (Esc cancels)` |
+| Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
+| Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
+| Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
+| Confirm | (as below it) | `d`, quit with unsent, large paste, multi-line copy | `y`, `n`, `Esc` (= no) | Inline, on the row it is about |
+| Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
+| Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
+| Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
+| Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
+| View | `VIEW` | `v`, `o` | `Esc`, `q` | Plain text, no mouse capture (D§8.6) |
+| Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
+
+**One rule for `Esc`**, in this order:
+
+1. Close the topmost overlay, popup, or confirm.
+2. Otherwise cancel the reply or edit, and restore the draft that was there
+   before.
+3. Otherwise, from the input, enter selection mode.
+4. In selection mode, return to the input.
+
+`Esc` never discards typed text. Every overlay shows its exit key in its frame
+(`Esc close`). The badge is always the leftmost item of the status bar.
+
+A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
+default) before it passes it on. That is why `Up` in an empty input also
+enters selection mode, and why the README names the setting. The reverse also
+happens: `Esc` then `k`, typed quickly, arrives as `Alt+k`. So in the input,
+an `Alt+<key>` **that has no binding** is handled as `Esc` followed by the
+key.
+
+- **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
+  asks first when the outbox is not empty (D§5.4). It never closes an
+  overlay; `Esc` does.
+- `Ctrl+K` while the switcher is open closes it.
+- Selection can land on every row, also pending rows, local notices, and gap
+  rows. `Up` in an empty input selects the bottom row, which is a pending or
+  notice row when one exists, so a row that needs attention is the first one
+  reached.
+
+### 8.3 Keys
+
+Decision 9, with UX-3. **Every action has at least one binding from the
+legacy-safe set**: Ctrl+letter (other than the ones a terminal keeps), Enter,
+Tab, Esc, the arrow keys, plain keys in selection mode, and slash commands.
+Bindings that need Alt, Shift+Enter, function keys, or PgUp/PgDn are extras.
+A test walks the binding table and fails if an action has only extras.
+
+| Action | Always arrives | Extra, where the terminal reports it |
+|---|---|---|
+| Send | `Enter` | - |
+| Newline | `Ctrl+J` | `Alt+Enter`, `Shift+Enter` |
+| Room switcher | `Ctrl+K` (always the switcher) | - |
+| Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
+| Room by number | `1`–`9` in selection mode | `Alt+1`–`Alt+9` |
+| Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
+| Selection mode | `Esc`; `Up` in an empty input | - |
+| Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
+| Help | `?` in selection mode, `/keys` | `F1` |
+| Reconnect now | `Ctrl+T`, `/reconnect` | - |
+| Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
+| Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
+| Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
+| Complete | `Tab` | - |
+| Redraw | `Ctrl+L` | - |
+| Quit | `Ctrl+C` (asks when the outbox is not empty), `/quit` | - |
+
+- **`Up` in an empty input** (decision 1) enters selection mode on the newest
+  message. `e` then edits it if it is mine. `up_edits_last = true` in the
+  config restores the Slack habit: `Up` opens my last message for editing.
+- **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
+  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
+- **`?` is an ordinary character in the input.** It opens help only in
+  selection mode (UX-11).
+- **What the terminal can do.** Bubble Tea v2 asks for keyboard enhancements
+  and reports what was granted (`KeyboardEnhancementsMsg`). The help overlay
+  and the status-bar hint list only bindings that work here: `newline: Ctrl+J`
+  when Shift+Enter is not reported.
+- **The help overlay** lists the bindings in effect. A key that the server's
+  capabilities hide is greyed, with the reason (`e edit — this server has no
+  edit`).
+- **`apron-tui keys`** is a diagnostic: it prints each key event as received,
+  and the granted enhancements, focus events, mouse events, and paste events.
+  It asks the user to press Return and says which byte arrived. It is how rex
+  is checked by hand in M1.
+- All bindings can be changed in the config. The README notes that zellij's
+  default mode takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, and `Ctrl+O`; each of these
+  actions also has a slash command or the switcher.
+
+**Line endings** (V-UX-3). A phone keyboard, a multiplexer, and a paste can
+each deliver a line break as `\r`, `\n`, or `\r\n`.
+
+- **In text** (a paste, a burst, a draft), each of the three is **one** line
+  break. Drafts and sent text hold `\n` only.
+- **As a key.** With keyboard enhancements, Return and `Ctrl+J` are different
+  events and nothing is ambiguous. In legacy mode Return is `\r` and `Ctrl+J`
+  is `\n`, but some phone terminals send `\n` for Return. The setting
+  `return_key` decides: `"cr"` (default; `\n` is the newline key) or `"lf"`
+  (`\n` sends too; a newline is then only pasted or typed with an extra
+  binding). `/set return lf` changes it for the session and prints the config
+  line to keep it, because a phone user cannot edit a file mid-session.
+- **The hint.** In legacy mode, when a lone `\n` inserted a line break and no
+  `\r` has arrived in this process, the status bar shows `Return made a new
+  line? /set return lf`. The client does not switch by itself: a guess in
+  either direction would send a half-written message or never send one.
+- A `\n` that directly follows a `\r` is the same key press.
+- The prompts of `login` (address, scheme choice, token, the paste) accept
+  any of the three as "done".
+
+**Paste** (UX-9). A paste of several lines never sends.
+
+- A bracketed-paste event only inserts text, whatever it ends with.
+- Without bracketed paste (a multiplexer passes it only if the outer terminal
+  supports it), input that arrives as one burst within a few milliseconds is
+  judged by where its line breaks are:
+  - a line break **followed by more text** in the same burst makes the burst
+    a paste: every line break is inserted, a single trailing one is dropped,
+    and nothing is sent;
+  - a burst with **one line break, at its very end**, is typed text followed
+    by Return. A phone keyboard delivers a composed word or a dictated line
+    together with its Return in one write; treating that as a paste would
+    make Return never send (V-UX-3). The cost: one pasted line that ends in a
+    line break is sent, as it would be in a shell.
+- A paste of more than 20 lines asks `send as a code block? y/N` before
+  anything is sent.
+
+### 8.4 Sidebar and switching
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | Joined rooms, grouped by server | `room_list {filter:"joined", members:true}`, then `room_update` `joined`/`left`/`updated` (§4.2.1, §4.2.3) | `rooms` | Rooms learned from messages; titled by `room_id` (§3.4) |
 | Server heading | `server.title`, with the address host next to it (§3.1) | - | Address only |
-| Threads nested under their room | `parent_room_id` (§4.2) | `rooms` | Not shown |
-| Private marker | `private: true` (§4.2.4) | `rooms` | None |
-| Bold when unread, count for mentions | [§4.5](#45-read-cursors-and-unread-counts); `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
-| Muted rooms dimmed | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
-| `Alt+1..9`, `Ctrl+N`/`Ctrl+P` | Local | - | - |
-| `Ctrl+K` fuzzy switcher | Joined rooms from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). | `rooms` | Joined or known rooms only |
+| Joined threads nested under their room | `parent_room_id` (§4.2) | `rooms` | Not shown |
+| Private marker `🔒` (ASCII `[p]`) | `private: true` (§4.2.4) | `rooms` | None |
+| Unread `●` and bold; mentions `(3)`; lower bound `3+`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
+| Thread "changed" `◦` | D§6.4 | `rooms` | - |
+| Muted `[m]` and dim | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
+| Signed-out server | D§7.1 | - | - |
+| Number `1`–`9` next to the first nine rooms | Local | - | - |
+| `Ctrl+K` fuzzy switcher | Joined rooms and known unjoined threads from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). | `rooms` | Joined or known rooms only |
 
-Joining happens only on Enter, never because of a link (A.4, §5.4).
+- The order of rooms is stable while counts fill in after a start. The
+  `active_room` of the last run is restored and recovered first.
+- With more than one server, the switcher shows a server tag, and two rooms
+  with one name show `#general · chat.example`. `/join #x` resolves only
+  within the current server.
+- Joining happens only on Enter, never because of a link (A.4, §5.4).
 
-### 8.2 Message pane
+### 8.5 Message pane
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
-| Author and time, grouped | `from` through the kept user object (§3.3.1); time from `message_id` (§2.1) | - | - |
+| Author and time, grouped | `from` through the kept user object (§3.3.1), shown as D§4.3 says; time from `message_id` (§2.1) | - | - |
+| Gutter | Every line of a message, including wrapped and continuation lines, starts in our own gutter column. Content cannot draw there (D§9.2). | - | - |
 | Markdown | `body.format: "markdown"` is CommonMark; soft break is a hard break; no raw HTML (§3.5.2). `plain` is shown as written. | - | - |
-| Reply quote | `reply_to` (§3.5.4); one line of the target, or "message unavailable" | - | - |
-| "(edited)" | [§4.4](#44-rooms-and-the-message-pane), N7 | - | - |
+| Links | `text <url>`; once when the text equals the URL. A URL in the pane is **not expected to be clickable** in the terminal: the pane draws its own wrapping, and continuation lines start in the gutter. `o` is the way to open or copy a link (D§9.3), and the help says so. | - | - |
+| Reply quote | `reply_to` (§3.5.4); `↪` and one line of the target, or "message unavailable" | - | - |
+| "(edited)" | D§4.4, N7 | - | - |
 | Tombstone | `deleted: true` (§4.4). Shown also without `edit` (§3.5.3). | - | - |
-| Reactions row `👍 2  🎉 1` | Reaction sets (§4.7); a key that is not an emoji shows as its text | `reactions` | Row hidden |
+| Reactions row `👍 2  🎉 1` | Reaction sets (§4.7). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. | `reactions` | Row hidden |
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient | - | - |
+| Long messages | A message over 30 lines is folded to 10 with `… 42 more lines · Enter`; Enter in selection mode unfolds. | - | - |
 | "New messages" divider | Read cursor `R` | - | Local cursor |
-| `PgUp`/`PgDn`; top of pane loads older | `LoadOlder` ([§6.4](#64-the-algorithm)): `history {room_id, before: lo - 1}` | `history` | "No earlier messages on this server" |
+| Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
+| Loading | `loading…` until the room's first page arrives | `history` | - |
+| Scrolling to the top loads older | `LoadOlder` (D§6.4) | `history` | "No earlier messages on this server" |
 
-### 8.3 Selection mode
+**Local notices** (UX-10). One row type, in the notice style and marked
+`apron-tui`, placed in the room it concerns, just above the input:
 
-`Esc` enters it ([§13](#13-decisions-for-the-reviewer) on `Up`). Arrow keys or
-`j`/`k` move. `Esc` or `i` returns to the input.
+| Event | Text | Key |
+|---|---|---|
+| Command error, permission error (`forbidden` on edit, delete, join, post) | The server's `message`, sanitized. A failed command's text returns to the input. | - |
+| Request timed out | `"/kick" timed out — R retry` | `R` |
+| History failure | `history unavailable: <message> — R retry` | `R` |
+| Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
+| Identity change, token advice, guest notice | D§5.7, D§7.2 | - |
+
+`R` acts on the selected notice or pending row in selection mode. The status
+bar hint names the key while such a row exists.
+
+### 8.6 Selection mode
+
+`▶` marks the selected row. Arrow keys or `j`/`k` move; `g`/`G` jump to the
+ends; `Space`/`b` page.
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `r` | Reply | Next `message` carries a bare `reply_to: {message_id}` (§3.5.4) | - | - |
-| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2) | `edit` | Key hidden |
-| `d` | Delete own, after a confirm | `message {message_id, room_id, reply_to?, deleted: true}` (§4.4) | `edit` | Key hidden |
-| `+` | React | `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Key hidden |
-| `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message; then switch to the new room (§4.2.4). N12. | `rooms` | Key hidden |
-| `y` | Copy text | Sanitized text to the clipboard through OSC 52, sent by us | - | - |
-| `o` | Links and embed URLs | Lists the URLs in full. Enter opens one locally if a browser is local, else copies it. `http`/`https` only. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself. | - | - |
-| `Enter` | Expand a terminal embed | [§8.7](#87-embeds) | - | - |
+| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13) | `edit` | Greyed in help |
+| `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4) | `edit` | Greyed |
+| `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Greyed |
+| `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Greyed |
+| `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
+| `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
+| `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
+| `Enter` | Act on the row | Expand a terminal embed; unfold a long message; load a gap (D§6.4 `LoadGap`) | - | - |
+| `R` / `x` | Retry / discard | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. | - | - |
+| `m` | Mark read | On a gap, failure, or older row: sets `R` past the unloaded part (D§4.5) | - | - |
+| `1`–`9` | Room by number | Local | - | - |
+| `?` | Help | Local | - | - |
 
-Editing is refused while the message has a live `append` or `terminal` embed:
-a save that leaves the embed out would end the text (§4.8.5).
+- Editing is refused while the message has a live `append` or `terminal`
+  embed, with the reason: `still streaming; edit when it ends` (a save that
+  leaves the embed out would end the text, §4.8.5).
+- **Reaction picker** (UX-16): a small popup with my recent emojis on `1`–`5`
+  and a `:shortcode` search. Once `:` is typed, digits belong to the search
+  (`:100:`), not to the recent list. An emoji that is already in my set on
+  this message is marked, and choosing it removes it (the request sends the
+  complete set, §4.7).
+- **OSC 52** is the only clipboard path, and the client writes it only on a
+  key press (`y`, `o`, sign-in). `notify` writes the payload base64-encoded,
+  so it cannot end the sequence, and refuses more than 100 KiB of text with
+  `too large to copy; press v`. It may not arrive: tmux needs
+  `set-clipboard`, and rex is to be checked in M3 (decision 7). So the view
+  overlay always exists as the fallback.
+- **The `o` view** draws each URL from column 0 on rows of its own, with no
+  frame, gutter, or prefix, and with mouse capture off, so that a drag or the
+  terminal's own link detection gets exactly the URL. A URL that holds
+  characters a shell acts on (`$`, a backtick, `(`, `;`, `&`, `|`, quotes)
+  gets the line `contains shell characters: paste it into a browser, not a
+  shell` (V-S-7).
+- `r`/`R` and `g`/`G` differ only by case. A phone keyboard that capitalizes
+  by itself would turn reply into retry; `R` and `G` act only on rows where
+  they mean something (`R` does nothing on an ordinary message), and the M1
+  hand check notes whether rex's phone keyboard capitalizes.
 
-### 8.4 Input and commands
+### 8.7 Input and commands
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
-| `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
-| Newline | `Alt+Enter`, `Ctrl+J`; `Shift+Enter` where the terminal reports it | - | - |
+| `Enter` sends | `message {room_id, body:{text, format:"markdown", mentions?}, reply_to?}` (§3.5.1). Through the outbox (D§5.4). Confirmed by the result's `message_id`; shown when the broadcast arrives. | - | - |
+| Newline | `Ctrl+J`; extras in D§8.3 | - | - |
 | `/...` | `command` with the text as typed, slash included, plus `room_id`, `reply_to`, `mentions` as arguments (§4.1) | `command` | Message: "this server has no commands". Never sent as a message. |
 | `//...` | A `message` whose text starts with one `/` (§4.1) | - | - |
 | Empty text | Not sent (§3.5.1: `invalid_params`) | - | - |
-| Command errors | The error's `message`, sanitized (§4.1) | - | - |
+| Outgoing text | Bidirectional controls are removed from what the user sends as well (decision 6; D§9.1) | - | - |
+| Errors | D§8.5 local notices | - | - |
 
 Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 
@@ -812,78 +1755,150 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/quit` | Local | - | - |
+| `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/read [all]`, `/set return cr\|lf` | Local | - | - |
+| `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
+| `/help` | With `command`: sent to the server, which knows its commands; under the server's answer the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)`. Without: the local help overlay. | - | - |
 
-### 8.5 Completion and mentions
+### 8.8 Completion and mentions
 
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
 | `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list) | `ext:command_list` | Local commands and `/help` |
-| `@` | The room's members and kept user objects (§4.2.2, §3.3.1) | member lists need `rooms` | Users seen as `from` in the room |
+| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. | member lists need `rooms` | Users seen as `from` in the room |
 | `#` | Known rooms | - | - |
 | `:` | Embedded emoji shortcode table; inserts the emoji itself | - | - |
 
-Mentions (§3.5.5, A.3):
+Whatever a completion inserts goes through `sanitize.Ident` first (D§9.1).
+That is the one function for completion, here and in D§9.1.
 
-- Completing `@user` writes `@<user_id>` into the text and adds the `user_id`
-  to the draft's mention set.
-- On send, `body.mentions` is the set of `user_id`s that are in the draft's
-  mention set, or are typed in full as `@<user_id>` of a room member, and whose
-  `@<user_id>` token is still in the text (token rule from A.3).
-- Nothing else in the text is a mention. Incoming highlights use only
-  `body.mentions`.
-- On an edit, the same rule runs over the new text, starting from the
-  snapshot's `mentions`.
-- A known `@user_id` or `#room_id` in incoming text is drawn with the current
-  name or title (A.3).
+**A completion never changes an ID** (V-S-3). `sanitize.Ident` removes
+invisible characters, so a server ID `ali<U+200B>ce` would be inserted as
+`alice`, which is **another** user's ID, and the mention would reach the
+wrong person. So a `user_id` or `room_id` is inserted only when it is equal
+to its sanitized form. Otherwise the choice is shown, marked `[≈]`, but
+choosing it inserts nothing and says `this ID holds characters that cannot be
+typed safely; not inserted`. A look-alike ID (D§4.3) is listed with `looks
+like @alice`.
 
-### 8.6 Presence, typing, read state, members
+Mentions (§3.5.5, A.3; decision 8):
+
+- Completing `@user` writes `@<user_id>` into the text.
+- On send, `body.mentions` is the set of `user_id`s of **room members** whose
+  `@<user_id>` token is in the text, whether it was completed or typed in full
+  (token rule from A.3). The match is on the exact code points of the
+  `user_id`, never on a collision key. Nothing else in the text is a mention.
+- **The input shows who will be pinged**: a recognized `@<user_id>` is
+  highlighted as the user types. A typed `@Ada` that is a display name and not
+  a `user_id` stays plain, and Tab offers the completion.
+- On an edit, the same rule runs over the new text.
+- Incoming highlights use only `body.mentions`.
+- A token that starts with `@&` is a role (A.3). It is never matched as a
+  user, never completed, and sent as plain text: this client does not expand a
+  role into `body.mentions` (N21).
+- How `@user_id` and `#room_id` are shown in messages: D§4.3.
+
+### 8.9 Presence, typing, read state, members
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | Send typing | `activity {room_id, typing: 8}` when a draft starts, again every 6 s while it changes; `typing: 0` on send, clear, or room switch (§4.6). Not sent for a draft that starts with a single `/`. | `activity` | Nothing sent |
-| Show "alice is typing…" | Incoming `activity` with `typing > 0`: show for that many seconds, or until a message from that user arrives; `0` stops (§4.6) | `activity` | Not shown |
-| Read cursor | [§4.5](#45-read-cursors-and-unread-counts) | `activity`, and not `read_cursors: false` | Local only |
-| Idle | After 5 minutes without input (configurable): `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). A new connection starts attended, so the report is sent again after a reconnect. `tail` and `pipe` send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
-| Member list (`Ctrl+U`) | Members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Show typing | Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): show for that many seconds, at most 30 (D§9.8), or until a message from that user arrives; `0` stops (§4.6). Only for the room in view. `alice, bob and 2 others are typing…` | `activity` | Not shown |
+| Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
+| Idle | After 5 minutes without input (configurable): `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5). A new connection starts attended, so the report is sent again after a reconnect. `tail` and `pipe` send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
+| Member list | Members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
 
-### 8.7 Embeds
+### 8.10 Embeds
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `upload` | Title, size and type from `og` when present, URL. Pending (no `url`): placeholder. | §4.8.4 | (incoming needs none) | - |
-| `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. | §4.8.5 | (incoming needs none) | - |
-| `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a boxed region, the last rows that have text, at most 12 rows; `Enter` opens the full 80×40 screen with scrollback (§4.8.6) | §4.8.6 | (incoming needs none) | - |
+| `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
+| `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
 
-Live text is fetched only for messages in the visible part of the active
-room, at most four streams at a time, and each new response replaces what was
-shown (§4.8.5). Fetch rules are in [§9.3](#93-network).
+- Live text is fetched only for messages in the visible part of the active
+  room, at most four streams at a time, and each new response replaces what
+  was shown (§4.8.5). Fetch rules are in D§9.5.
+- Terminal embeds are rendered only while they are in view; a render that is
+  still queued when its embed leaves the view is cancelled (D§9.4).
+- **Expanded terminal embed** (UX-17): full screen, with the title, a `live`
+  or `ended` badge, and the line `Esc/q close · ↑↓ scroll · ←→ pan · f
+  follow`. Follow is on while the output is live. It shows the 80×40 screen
+  and up to 500 lines of scrollback. It closes by itself if the message is
+  deleted.
 
-### 8.8 Notifications and status bar
+### 8.11 Notifications and status bar
 
 | Feature | Rule |
 |---|---|
-| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view, that mentions me (`body.mentions`), replies to a message of mine, or is in a `private` room. Also a live edit that adds me to `mentions` (§4.4). Records from recovery never ring one by one; a recovery that found mentions rings once. |
+| Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that mentions me (`body.mentions`), replies to a message of mine, or is in a `private` room. Also a live edit that adds me to `mentions` (§4.4). Records from recovery never ring one by one; a recovery that found mentions rings once. |
 | Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3; configurable) |
-| Output | Bell by default. OSC 9 and OSC 777 by config (`notify = ["bell", "osc9", "osc777"]`). The text is fixed words plus a sanitized, truncated room title and sender name. |
-| Status bar | Connection state ([§5.1](#51-states)), sanitized `server.title`, typing line, version warning, key hint |
+| Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
+| Output | Bell by default. OSC 9 and OSC 777 by config (`notify = ["bell", "osc9", "osc777"]`). The text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
+| In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; the README names the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
+| Status bar | D§8.1 |
 
-### 8.9 `tail` and `pipe`
+### 8.12 `tail` and `pipe`
 
-- `apron-tui tail <addr> [#room]`: signs in with the stored token, lists rooms,
-  recovers the chosen rooms, and prints each applied message change as one
-  sanitized line. `--resume[=name]` starts from the persisted checkpoint, paged
-  forward without a cap; without it, only live messages print. Across a clean
-  restart each change prints once; after a crash, some may print again (I3).
-- `apron-tui pipe [--room R] -- <cmd>`: sends `message {room_id, body:{text:"",
-  embeds:[{kind:"terminal", title:"<cmd>"}]}}`, takes `write_url` from the
-  result's `embeds` (§4.8.3), runs the command in an 80×40 pseudo-terminal
-  (§4.8.6), and streams its output as the body of one HTTP `PUT`. The end of
-  the body ends the text. Needs `embed:terminal`. Without it: collect the
-  output, strip control functions, and post it as a fenced code block when the
-  command ends (§4.8.6). `write_url` is a credential: never logged, never
-  printed.
+**`apron-tui tail <addr> [#room]`** signs in with the stored account, lists
+rooms, and prints each applied message change as one sanitized line:
+
+```text
+14:02 #general <ada> text of the message
+14:03 #general <ada> new text (edited)
+14:04 #general <bob> (deleted)
+14:05 #general * a transient notice
+```
+
+- `--json` prints one JSON object per change, with the record as received and
+  all strings ASCII-escaped, for scripts.
+- `--resume[=name]` starts from the persisted checkpoint, paged forward
+  without a cap; without it, only live messages print. Across a clean restart
+  each change prints once; after a crash, some may print again (I3).
+- Within one run, a reconnect recovers as D§6 says, so nothing is skipped.
+
+**`apron-tui pipe --room R [--title T] -- <cmd>`** streams a command's output
+into a room as a terminal embed. Security rules are in D§9.7.
+
+1. Print `posting to #room "Title" on Example Chat (wss://chat.example/ws)`
+   and `everything this command prints will be visible to the room`.
+2. Send `message {room_id, body:{text:"", embeds:[{kind:"terminal",
+   title}]}}` and take `write_url` from the result's `embeds` (§4.8.3).
+   **Check its origin before anything runs** (decision D3; D§9.7). If it is
+   not allowed, the command is not started, the empty embed message is
+   deleted (`message {message_id, room_id, deleted: true}`, with `edit`), and
+   `pipe` exits non-zero with:
+
+   ```text
+   pipe: this server wants the output uploaded to https://uploads.example,
+   which is not the server's own origin (https://chat.example).
+   Nothing was run and nothing was uploaded. The empty message was deleted.
+   To allow this origin for this server, add to ~/.config/apron-tui/config.toml:
+
+     [server."wss://chat.example/ws"]
+     pipe_write_origins = ["https://uploads.example"]
+   ```
+
+   Only the origin is printed, never the URL. On a server without `edit` the
+   third line is `An empty message was left in #room: this server has no
+   edit.`
+3. Run the command in an 80×40 pseudo-terminal (§4.8.6), and stream its output
+   as the body of one HTTP `PUT`. The end of the body ends the text. The
+   output is also copied to the local terminal.
+4. `Ctrl+C` goes to the command. `pipe` exits with the command's exit status.
+   At the end it prints the message's link (A.4, `https` form).
+5. If the `PUT` fails halfway, say how much was sent and why (the reason
+   without the URL, D§9.6), keep running the command, and exit non-zero.
+
+- Needs `embed:terminal`. Without it: collect the output, strip control
+  functions, and post it as a fenced code block when the command ends
+  (§4.8.6).
+- The pseudo-terminal stays 80×40 whatever the local window size: that is the
+  screen readers render (§4.8.6).
+- If the connection drops between the request and its result, `pipe` retries
+  with the same `id` (D§5.4). If the repeated result has no `write_url` (N18):
+  with `edit`, delete the message and post again as a new operation; without,
+  stop with an error.
 
 ---
 
@@ -898,47 +1913,146 @@ can make one. Every drawing helper in `ui` and `render` takes `Safe`, not
 `string`, for anything that came from a server. So an unsanitized string does
 not compile into a draw call.
 
-Two entry points:
-
 | Function | For | Keeps |
 |---|---|---|
-| `sanitize.Line(s)` | Names, titles, labels, `user_id`/`room_id`, error messages, status values, file titles, URLs, notification text | No line breaks: `\n`, `\t`, U+2028, U+2029 become one space |
+| `sanitize.Line(s)` | Error messages, status values, file titles, notification text, labels | No line breaks: `\n`, `\t`, U+2028, U+2029 become one space |
+| `sanitize.Ident(s)` | **Identity fields:** names, titles, `user_id`, `room_id` | As `Line`, and also removes every default-ignorable code point (step 5) |
 | `sanitize.Block(s)` | Message text, descriptions, `welcome`, code blocks | `\n` and `\t`; U+2028/U+2029 become `\n` |
+| `sanitize.URL(s)` | Every URL that is shown, opened, or copied | D§9.3 |
+| `sanitize.Outgoing(s)` | Text that the user sends | Removes only the bidirectional controls of step 4 |
 
-Both do, in this order:
+`Line`, `Ident`, and `Block` do, in this order:
 
 1. Replace invalid UTF-8 with U+FFFD.
 2. Remove complete escape sequences: CSI, OSC, DCS, APC, PM, SOS, and
    two-byte ESC sequences, in their 7-bit and 8-bit forms, so no `[31m`
-   residue stays.
+   residue stays. `Block` leaves one visible `␛` in place of each removed
+   sequence, so that a reader here can tell that another client shows
+   something different (S-M3). `Line` and `Ident` remove them without a trace.
 3. Remove every remaining C0 control (U+0000–U+001F, except as kept above),
    DEL (U+007F), and every C1 control (U+0080–U+009F).
-4. Remove the bidirectional controls: U+202A–U+202E (§3.5.2), and also
-   U+2066–U+2069, U+200E, U+200F, U+061C. A terminal cannot isolate the
-   direction of a string as §3.5.2 asks, so the client removes what could
-   reorder the text around it (N1).
-5. Remove U+FEFF.
-6. `Line` only: cut to a maximum display width, by grapheme cluster.
+4. Remove **all** bidirectional controls (decision 6): the overrides and
+   embeddings U+202A–U+202E (§3.5.2), the isolates U+2066–U+2069, and the
+   marks U+200E, U+200F, U+061C. A terminal cannot isolate the direction of a
+   string as §3.5.2 asks, so the client removes what could reorder the text
+   around it (N1). The view overlay shows them as placeholders (D§8.6).
+5. `Ident` only: remove Unicode `Default_Ignorable_Code_Point` (zero-width
+   characters, U+2060–U+2064, Hangul fillers, tag characters, variation
+   selectors, U+FFF9–U+FFFB, ...). `Line` and `Block` remove U+FEFF only.
+6. Limit combining marks to four per grapheme cluster. Put U+25CC before a
+   string that starts with a combining mark, so that it cannot attach to our
+   own delimiter (S-L8).
+7. `Line` and `Ident` only: cut to a maximum display width, by grapheme
+   cluster.
+
+Each row is then padded or cut to an exact number of cells from the client's
+own width table, so that a cluster whose width the terminal disagrees about
+cannot shift a border or the gutter.
 
 Where it is applied:
 
 | Data | Path to the screen |
 |---|---|
-| Any single-line server string | `sanitize.Line` |
+| Names, titles, IDs | `sanitize.Ident` |
+| Any other single-line server string | `sanitize.Line` |
 | `plain` message text | `sanitize.Block`, then wrapping |
-| `markdown` text, `description`, `welcome` | goldmark parse, then the renderer calls `sanitize.Block` on **every leaf it writes** (text, code, link text, link destination). Sanitizing only the input is not enough: CommonMark turns `&#27;` into ESC after parsing. |
+| `markdown` text, `description`, `welcome` | goldmark parse, then the renderer calls `sanitize.Block` on **every leaf it writes** (text, code, link text). Sanitizing only the input is not enough: CommonMark turns `&#27;` into ESC after parsing. |
 | Raw HTML in markdown | The HTML block and inline parsers are removed from goldmark, so `<b>` is ordinary text (§3.5.2 "disable raw HTML"). |
-| Links | Shown as `text <url>`, with the destination visible. The client does not write OSC 8 hyperlinks. |
-| Terminal embed bytes | Only into the VT emulator ([§9.2](#92-terminal-embeds)) |
+| Links and every other URL | `sanitize.URL` (D§9.3). The client does not write OSC 8 hyperlinks. |
+| Terminal embed bytes | Only into the VT emulator (D§9.4) |
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
-| Window title | A fixed string. Never server data. |
-| Notification text (OSC 9/777) | `sanitize.Line`, with `;` replaced, short |
+| Window title | D§8.1. Never server data. |
+| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
+| Notification text (OSC 9/777) | D§8.11 |
+
+**The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea
+takes a `string` and removes only control characters, not format characters.
+So each path that puts server text into an input sanitizes it first:
+
+| Path | Call |
+|---|---|
+| Edit: the server's copy of my message | `sanitize.Block` |
+| Thread title prefilled from another user's message | `sanitize.Ident` |
+| Completion inserts a `user_id`, `room_id`, or title | `sanitize.Ident`; an ID is inserted only when that leaves it unchanged (D§8.8) |
+| A failed command or send returned to the input | `sanitize.Block` |
+| The user's own typing and pastes | `sanitize.Outgoing` when the text is sent, and control characters by the widget |
 
 The store keeps raw data. Sanitizing happens at the draw boundary, because a
 save must send back the original fields (§4.4), and the emulator needs the
-original bytes.
+original bytes. The one case in which sanitized text goes back to the server
+is an edit: the user edits and sends what they were shown.
 
-### 9.2 Terminal embeds
+### 9.2 Names, mentions, and forged layout
+
+- **Look-alike names** (§5.3; S-M2). The collision key of D§4.3 uses a small
+  confusables table in `sanitize` (`golang.org/x/text` has NFKC and case
+  folding, but no UTS #39 skeleton). Two users with the same key are both
+  shown with `(@user_id)`.
+- **Mentions in text** (S-M1) show the `user_id`, not the free-text name. Two
+  users cannot have the same `user_id`, but where users choose their IDs, two
+  IDs can **look** the same. So IDs are compared under the collision key as
+  well, and a look-alike ID is marked `[≈]` wherever it is shown (D§4.3;
+  V-S-3).
+- **Forged message lines** (S-M3). A body can contain lines that look like the
+  pane's own lines, such as `12:04 alice  ship it` or `> bob: I approve`.
+  Three things make the difference visible without color:
+  - every line of a message sits behind the gutter column, which is drawn by
+    us and which content cannot reach, so a forged header is visibly inside
+    another message;
+  - a reply quote has the `↪` marker and its own style; a markdown block quote
+    is drawn with `│`;
+  - local rows carry the `apron-tui` mark.
+- **Terminal embeds** can draw anything in their cells, also a fake pane. They
+  are always inside our own border, and their colors end at it (S-L11).
+
+### 9.3 URLs and links
+
+Decision 7, with S-M4 and S-M10. **What is shown is exactly what is opened or
+copied.** `sanitize.URL` produces that one string:
+
+1. Parse with `net/url`. Accept only `http` and `https` for opening. Anything
+   else is shown as text and cannot be opened.
+2. A URL with userinfo (`https://chat.example@evil.example/`) is shown as
+   text, marked `[suspicious link]`, and cannot be opened.
+3. The host is converted with `idna.Lookup.ToASCII`. A non-ASCII host is
+   therefore shown as punycode (`xn--…`). If the conversion fails, the URL is
+   shown as text.
+4. The result is re-serialized. That string is what is drawn, what `o` lists,
+   and what is opened or copied. It is never cut in the `o` view. There it
+   starts at column 0 on rows of its own, with nothing of ours before or
+   between its characters (D§8.6). In the message pane a long URL wraps behind
+   the gutter, and is not expected to be detected by the terminal.
+
+In messages a link is `text <url>`, or the URL once when the text equals it.
+In the `o` view each URL has its ASCII host on a line of its own, emphasized.
+
+**Opening.** On a host without a local browser, which is the normal case
+here, `o` shows the URL and copies it through the client's own OSC 52. A local
+browser is started with `exec.Command`, the URL as one argument, and no shell
+(S-L4).
+
+**Copying** (`y`) copies the text as drawn: after rendering and sanitizing,
+without our gutter and markers. Text that was not drawn is not copied: link
+reference definitions, link titles, the payload of removed escape sequences.
+A copy of more than one line asks first, because pasted into a shell it runs
+line by line (S-M10).
+
+**Apron links** (A.4, §5.4; S-L9):
+
+- The keys after `https://link.apron.chat/#` or `apron:?` are parsed as
+  `application/x-www-form-urlencoded`. The **first** value of a repeated key
+  is used. Unknown keys are ignored.
+- A link without `server` in content from a server refers to that server.
+- A link to this server offers to switch to its room. It never joins or sends
+  by itself.
+- A link to a server that is not in the server list asks first, showing the
+  address, before anything connects (§5.5). `server` is only ever dialed as an
+  Apron address; it is never opened as a page.
+- A link with `token` that came from message content is never used to sign
+  in, and is never offered as "join". ("Only servers write links with
+  `token`", and a message is not the server speaking.)
+
+### 9.4 Terminal embeds
 
 - Bytes from `output` or `GET url` go to `vtembed` and nowhere else. `vtembed`
   returns a grid of cells (grapheme, colors, attributes). The UI draws cells
@@ -950,45 +2064,262 @@ original bytes.
   `\r\n` for each `\n`. This is stateless, so it is correct one byte at a time
   and cannot be switched off by the output.
 - Nothing acts outside the embed (§4.8.6, §5.4):
-  - OSC 0, 1, 2 (titles): handlers replaced by no-ops.
+  - OSC 0, 1, 2 (titles): no-op handlers. The emulator's `Title`, `IconName`,
+    and working directory are never read.
   - OSC 52 (clipboard): the emulator has no handler; a test pins that.
-  - OSC 7, 10–12, and device queries: no-ops. The emulator's reply pipe is
-    drained and discarded, so a query can neither block the writer nor reach
-    anything.
+  - OSC 4, 7, 10–12, 104, 110–112: no-op handlers. In `x/vt` OSC 10–12 also
+    *set* the default colors, so without the no-op, output could make text
+    invisible (S-L11).
+  - Device queries: the emulator's reply pipe is drained and discarded, so a
+    query can neither block the writer nor reach anything. The emulator is
+    closed on release, which ends the drain goroutine.
   - OSC 8: the link text is shown as text. The URL is not attached to the
-    output and never opened. `o` in selection mode can list it, in full.
+    output and never opened. `o` can list it, through `sanitize.URL`.
   - Bell: ignored.
 - Unsupported control functions are ignored and never shown as text (§4.8.6).
-- Limits: at most four emulators alive at once (each holds a 4 MiB parser
-  buffer). A finished embed is rendered once to a cell grid, and its emulator
-  is released. Live input is capped at 8 MiB per response.
 
-### 9.3 Network
+**Resource limits** (§5.6; S-H1, V-S-1). Any room member can write terminal
+output, so the emulator's cost must be bounded by the input size. Measured on
+`x/vt` v0.1.1 by the security review and its verification:
+
+- `x/ansi` collects parameter digits in an `int` with **no cap** and masks the
+  result to 31 bits. `ESC[99999999b` (REP, 11 bytes) took 2.16 s;
+  `ESC[2147483646b` would take about 45 s. A time budget cannot interrupt
+  this, because it is one `Write`.
+- The parser enters CSI, OSC, DCS, SOS, PM, and APC on the raw bytes `0x9B`,
+  `0x9D`, `0x90`, `0x98`, `0x9E`, and `0x9F` as well, from any state except
+  inside a UTF-8 sequence. `GET url` delivers raw bytes.
+- One emulator reached 100 MB after 12 000 colored lines at the default
+  scrollback, and an OSC 8 URL of 1 MiB was accepted.
+
+So a **pre-filter** in `vtembed` sits between the input and the emulator, and
+it is the only bound on the work of one sequence.
+
+**The filter has no parser of its own.** A hand-written scanner would have to
+agree with `x/ansi` on every detail: where a UTF-8 sequence hides a C1 byte,
+what CAN, SUB, and ESC do inside a sequence, which C0 bytes execute inside a
+CSI, colon sub-parameters, leading zeros, more than 32 parameters. One
+disagreement lets a sequence through unbounded. Instead the filter drives its
+own `ansi.Parser`, the **tracker**, one input byte at a time with `Advance`,
+and reads the tracker's state before the byte, its state after, and the
+action. The tracker is the same parser type that `x/vt` uses inside, and one
+build holds one version of the `x/ansi` module, so the two cannot differ. The
+tracker has no handler and a minimal data buffer; it only says where the
+input is.
+
+**The filter only ever does two things to the stream**, and passes every
+other byte in place and unchanged, 7-bit or 8-bit, whatever it is:
+
+| Input byte, as the tracker classifies it | The filter |
+|---|---|
+| A **parameter digit**: `0`–`9` with a parameter action, in a CSI or a DCS header | Holds it. It keeps one number: the value of the current digit run, **saturating at 3200**, and nothing else. A run of 10 000 digits costs no memory. |
+| The first byte after a digit run (a separator, an intermediate, the final byte, or a byte that aborts the sequence) | First emits the run as one decimal number of at most four digits: the value, or `3200`. Then passes the byte. |
+| A **string payload byte** (OSC, DCS, SOS, PM, APC): the action is "put" and the tracker's state did not change | Passes it until 8 KiB of this string were passed; drops it after that. |
+| Anything else: introducers in either form, separators, intermediates, final bytes, C0 inside a sequence, CAN, SUB, ESC, ST, BEL, C1 bytes, UTF-8, text | Passes it in place. |
+
+**Why it cannot fall out of step.** In the parser's table every digit has the
+same row in every state where a parameter digit can occur, so a run of one or
+more digits can be replaced by another run of one or more digits without
+changing any state. A dropped string byte is a byte on which the parser stays
+where it is. Nothing else is changed. So, by induction over the input, **after
+every input byte that is not a held digit, the emulator's parser is in exactly
+the tracker's state**; only the parameter values and the string lengths
+differ, which is the purpose. No sequence is buffered and written out again,
+so there is no serializer that could disagree with the parser, and the ways a
+sequence can end early (CAN, SUB, ESC, a C1 byte, a UTF-8 lead byte, and the
+bytes that a DCS header treats differently from a CSI) need no cases of their
+own. A string that was cut still ends at its own terminator, because the
+terminator is never a dropped byte.
+
+The verification report asked for each CSI to be buffered until its final
+byte and written again with clamped counts. This design holds one number
+instead, for two reasons. A buffered sequence that ends without a final byte
+has to be replayed so that the emulator's parser takes the same path, and the
+header states do not agree on those bytes (in `x/ansi`, ESC ends a CSI but is
+payload at a DCS entry). And per-command clamps need the final byte, which is
+what forces the buffering. A bound on **every** parameter needs neither.
+
+Two tests pin this (M4):
+
+- a **differential fuzz test**: a reference `ansi.Parser` reads the filter's
+  output. After every input byte that is not a held digit, its state equals
+  the tracker's. The sequences it dispatches are the tracker's, with every
+  parameter replaced by `min(value, 3200)` and every string cut at 8 KiB;
+- for inputs whose parameters are at most 3200 and whose strings are under
+  8 KiB, the filter's output is the input, byte for byte, except for leading
+  zeros. `terminal.json` runs with the filter in place, whole and one byte at
+  a time.
+
+**The bound: 3200 for every numeric parameter of every CSI and DCS.** The
+screen is 80×40 (§4.8.6), which is 3200 cells.
+
+- No command can address or change more cells than the screen has. For cursor
+  moves, erases, inserts, deletes, scrolls, and tabs the emulator itself
+  limits the count to the screen, so 3200 and any larger number give the same
+  screen. REP with 3200 fills the whole screen with one character, and a
+  larger count only pushes more of the same rows into scrollback.
+- The numbers that are selectors and not counts are all below it: SGR
+  attributes and color indexes (at most 255), and the mode numbers in use
+  (such as 1049, 2004, 2026). A number above the bound becomes exactly 3200,
+  which is no known mode or attribute and is ignored. Saturating, unlike
+  cutting digits, cannot turn a meaningless number into a meaningful one.
+- One bound for **all** parameters, whatever the final byte, also covers a
+  handler that loops on a count and that nobody listed, now or in a later
+  `x/vt`.
+- **Cost.** The most expensive single sequence is then REP 3200: about 70 µs
+  (22 ns per repeat, measured), for a sequence of at least 6 bytes. That is a
+  fixed bound of about 12 µs per input byte, and no single sequence can hold
+  the worker for longer than that. A megabyte of them would take about 12 s,
+  so the time budget below ends it; the budget is now checked often enough to
+  do so. (A tighter clamp of REP to one row would change what `ESC[200b`
+  draws; N26.)
+
+The `\n` to `\r\n` rule above runs first, on the raw input, and the filter
+reads its output.
+
+| Limit | How |
+|---|---|
+| Work per input byte | The pre-filter, as above. |
+| String payloads | 8 KiB per OSC, DCS, SOS, PM, or APC string, in the pre-filter. (The review suggested `parser.SetDataSize`; in `x/vt` v0.1.1 the parser is an unexported field that `NewEmulator` sets to 4 MiB, so it cannot be reached. An upstream option would also cut the allocation.) |
+| Scrollback | `SetScrollbackSize(500)`; the default is 10 000 lines of 112-byte cells. |
+| Input | `output`: at most the 1 MiB frame. Live: 4 MiB per response; past it, the stream is cut and marked. |
+| Emulators alive | Two (each allocates about 5 MB at creation). Others wait. |
+| Time | Emulation runs in a worker, never on the Bubble Tea goroutine. The worker writes to the emulator in chunks of **at most 4 KiB** and checks the budget between chunks: at the bound above, at least every 50 ms. The budget is 2 s of CPU per embed. Past it: the card `output too complex to show`. |
+| Finished embeds | Rendered once into a compact grid (runes plus a style index, not emulator cells), then the emulator is released. Grids are kept in an LRU with a total budget of 16 MiB; an evicted one is rendered again when it comes back into view. |
+| Repeated renders (V-S-2) | Only embeds in view are rendered. A queued render is cancelled when its embed leaves the view. The "too complex" result is cached per `embed_id` and content version (the snapshot's `log_id`, or the response for live text) and is not computed again. |
+
+### 9.5 Network
+
+**Loopback** (S-L12) means exactly: an IP literal in `127.0.0.0/8` or `::1`
+(tested with `net/netip`), or the names `localhost` and `*.localhost`, which
+the client dials as `127.0.0.1`/`::1` itself and does not resolve.
+`127.0.0.1.nip.io` and `localhost.evil` are not loopback.
 
 | Request | Rules |
 |---|---|
-| WebSocket | `wss://`. `ws://` only to loopback or with `--insecure`. No redirects. No `Origin`. |
+| WebSocket | `wss://`. `ws://` only to loopback or with `--insecure`. Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
-| `PUT` `write_url` (§4.8.3, `pipe`) | Same scheme rule. No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
+| `PUT` `write_url` (§4.8.3, `pipe`) | The same scheme rule, **the server's origin or one listed in `pipe_write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
 | `og` media, avatars, upload contents | Never fetched (§4.8.1, §4.8.7). |
-| Sign-in page | Opened in the system browser only; `https` or loopback `http` (§4.12.1, §4.12.2). |
-| Apron links (A.4) | Never followed automatically. Connecting to a server that the user has not used needs a confirmation (§5.5). |
+| Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
+| Apron links (A.4) | D§9.3. |
 
-### 9.4 Tokens and logs
+### 9.6 Tokens, files, and logs
 
 - Tokens are sent only inside `auth` frames, only to the address they came
   from (§3.2.1). Never in a URL, header, or query. Never printed.
-- Files are 0600 in 0700 directories, written by temp file and rename.
-- `--debug` writes frames to `debug.log`. Redaction works on the decoded JSON,
-  by key, at any depth, before it is written: `token`, `code`,
-  `code_verifier`, `credential`, `write_url`, and `state` are replaced by
-  `"[redacted]"`; hosted embed `url`s keep only their origin (they are
-  unguessable capabilities, §4.8.2). A frame that does not parse is logged as
-  its length only. A unit test feeds one frame of each kind and searches the
-  log for the secrets.
-- The debug log still holds message text. `--debug` says so when it starts.
+- **Files** (S-L5). The state directory and each file are checked with
+  `Lstat` before use: owned by the current user, mode 0700 (directories) or
+  0600 (files), a regular file or directory and not a symlink. Otherwise the
+  client refuses, and says which path. Files are opened with `O_NOFOLLOW`.
+  Writes are a temp file from `os.CreateTemp` in the same directory, then
+  `rename`.
+- **The config directory** (V-S-7). `config.toml` and `servers.toml` decide
+  which servers are dialed and which origins `pipe` may write to, so another
+  user must not be able to change them. Each file, and the directory, must be
+  owned by the current user (or root) and not be writable by group or others;
+  otherwise the client refuses and names the path. A symlink is followed
+  here, and the rule applies to its target: keeping `config.toml` in a
+  dotfiles checkout is common, and the file holds no secret.
+- **Process memory** (S-L5). On Linux every command calls
+  `prctl(PR_SET_DUMPABLE, 0)` at start. That stops core dumps, and stops
+  another process of the same user from attaching with `ptrace` or reading
+  `/proc/<pid>/mem`, where the token lives while a sign-in runs. The child of
+  `pipe` is not affected: the flag is reset by `execve`, so the user's command
+  dumps core and can be debugged as usual, and `pipe` sets nothing else that a
+  child inherits. An M5 test runs a helper that reports
+  `prctl(PR_GET_DUMPABLE)` from inside the child. On other systems, `login`,
+  `tail`, and the UI set `RLIMIT_CORE` to 0; `pipe` does not, because its
+  child would inherit the limit.
+- **Errors never carry URLs** (S-M7). Go's `*url.Error` embeds the full URL,
+  so an error from the `PUT` would print `write_url`, and one from a GET would
+  print a capability URL. One helper in `livetext` unwraps `*url.Error` and
+  replaces the URL with its origin. Every error from `livetext` passes through
+  it before it is shown, printed, or logged.
+- **`--debug`** writes frames to `debug.log`. Redaction works on the decoded
+  JSON, before it is written:
+  - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
+    `write_url`, and `state` become `"[redacted]"`;
+  - **every** `url` key, at any depth, keeps only its origin (hosted embed and
+    `og` media URLs are unguessable capabilities, §4.8.2);
+  - in every string value, `token=…` inside an Apron link (A.4) is redacted;
+  - the value of every `ext` object is replaced by its key names and sizes;
+  - the line is written with all non-ASCII characters escaped, so that
+    `cat debug.log` cannot inject C1 or bidirectional controls;
+  - a frame that does not parse is logged as its length only;
+  - the log is rotated at 10 MiB, one old file kept.
+- A unit test feeds one frame of each kind and searches the log for the
+  secrets. The debug log still holds message text. `--debug` says so when it
+  starts.
 
-### 9.5 Other rules from §5
+### 9.7 `pipe`
+
+S-H2 and S-M8. `pipe` publishes local output to other people, so its defaults
+are the careful ones.
+
+- **The child's environment** has `APRON_TOKEN` and every other `APRON_*`
+  variable removed. Neither a token nor `write_url` is ever put into the
+  child's environment or arguments. Otherwise `pipe -- env`, `set -x`, or a
+  crash dump would post the bearer token into the room (§5.2: a bearer token
+  "works for anyone who copies it").
+- **The room is explicit.** `--room` is required. Without it, an interactive
+  `pipe` shows the default room's title and the address and asks; a
+  non-interactive one fails. (§3.5.1 would let the server pick the default
+  room, which may be large or public.)
+- **The title** defaults to the base name of the command (`make`), not the
+  command line, which can hold secrets (`mysql -pS3cret`). `--title` sets it.
+- **The token never comes from the command line.** `pipe` refuses `--token`:
+  the child, or any local user, could read it from the parent's arguments
+  (`ps auxww`, `/proc/$PPID/cmdline`) and the child's output goes to the room.
+  The error names the alternatives: the stored account, `--token-stdin`, or
+  `$APRON_TOKEN` (which is removed from the child's environment).
+  `--token-stdin` cannot be combined with `--interactive`.
+- **The child gets file descriptors 0, 1, and 2 only.** Go opens files with
+  close-on-exec, and `pipe` passes no `ExtraFiles`, so the WebSocket,
+  `token.lock`, `debug.log`, and the PTY master are not inherited. A test
+  lists the open descriptors from inside the child.
+- A child that runs as the same user can still read `account.json` from the
+  disk. That cannot be prevented for the user's own command, and it is not
+  a path by which a server or a room member gets anything.
+- **`write_url`** (decision D3) must be on the server's origin, over `https`
+  (or `http` when the server address is loopback), and the `PUT` follows no
+  redirects. Otherwise a hostile server could aim the upload of local output
+  at a host on the user's network. The spec does not promise the same origin
+  (N23), so a server with a separate upload host needs to be allowed by the
+  user, per server, in `config.toml`:
+
+  ```toml
+  [server."wss://chat.example/ws"]
+  pipe_write_origins = ["https://uploads.chat.example"]
+  ```
+
+  Entries are full `https` origins, compared exactly after normalization.
+  `--write-origin <origin>` adds one for a single run. A refusal happens
+  before the command starts; it names the offered origin and these lines, and
+  deletes the empty embed message (D§8.12).
+- **Standard input** of the child is `/dev/null`. With `--interactive` the
+  user's terminal is attached, and the start-up line says that typed input
+  that the program echoes is published too.
+- **The code-block fallback** (no `embed:terminal`) uses a fence that is
+  longer than the longest run of backticks in the output, so the output cannot
+  close the fence.
+- `write_url` is a credential: never logged, never printed, never in an error
+  (D§9.6).
+
+### 9.8 Values that the server controls
+
+S-L6. Each is clamped before use:
+
+| Value | Clamp |
+|---|---|
+| `server.ping` (§1) | 5 s – 10 min |
+| `retry_after` (§1.1) | 1 s – 1 h |
+| `typing` seconds (§4.6) | at most 30 s |
+| mute expiry (§4.5.3) | display only; at most the range of a timer |
+| frame size (§1) | 1 MiB read limit |
+| counts and sizes in memory | D§4.6, D§9.4 |
+
+### 9.9 Other rules from §5
 
 - The address is shown with the `title` wherever a server is picked or signed
   in to (§3.1, §5.3).
@@ -997,6 +2328,7 @@ original bytes.
   `room_update.joined` record before it posts there (§4.2.4, §5.3).
 - Frames above the read limit close the connection; the client reconnects with
   backoff (§1, §5.6).
+- After `denied` the client does not reconnect on its own (§5.6).
 
 ---
 
@@ -1017,10 +2349,20 @@ used.
 | UI tests | `charm.land/x/exp/teatest/v2` | v2.0.0-20261201154430-9873cb51a918 (pseudo-version; no tags) |
 | Keychain (optional) | `github.com/zalando/go-keyring` | v0.2.8 |
 | Config file (TOML) | `github.com/BurntSushi/toml` | v1.6.0 |
-| NFC for fixture comparison | `golang.org/x/text` | v0.44.0 |
+| NFC, NFKC, case folding | `golang.org/x/text` | v0.44.0 |
+| IDNA for URL hosts (D§9.3) | `golang.org/x/net/idna` | v0.63.0 |
 | Pseudo-terminal for `pipe` (M5) | `github.com/creack/pty` | v1.1.24 |
 
 Go 1.27 (installed: 1.27.4). `glamour` requires Go 1.26 and `x/vt` 1.24.2.
+
+Library defaults that the design overrides, each with a test:
+
+| Library | Default | What we do |
+|---|---|---|
+| `coder/websocket` | Follows HTTP redirects on dial | Our `HTTPClient` refuses them (D§5.2) |
+| `coder/websocket` | 32 KiB read limit | 1 MiB |
+| `bubbles` textarea | Removes control characters only | Explicit `sanitize` calls (D§9.1) |
+| `x/vt` | 10 000 lines of scrollback; 4 MiB parser buffer; uncapped count parameters; OSC 10–12 set colors; replies block without a reader | D§9.4 |
 
 ### 10.1 Markdown: goldmark with our own renderer, not Glamour
 
@@ -1031,9 +2373,9 @@ Checked in the source of `charm.land/glamour/v2@v2.1.0`:
 | Soft break = hard break (§3.5.2) | Only through `WithPreservedNewLines()`, which changes paragraph flow as a whole (`ansi/paragraph.go`) | The renderer writes a line break for `SoftLineBreak()` |
 | No raw HTML (§3.5.2) | No option. HTML nodes go through a tag stripper and `html.UnescapeString` (`ansi/elements.go`, `ansi/context.go`) | The HTML block and inline parsers are left out of the parser (`parser.WithBlockParsers`, `parser.WithInlineParsers`) |
 | No control characters reach the terminal | Text tokens pass `html.UnescapeString` and are written as is, so `&#27;[2J` in a message becomes a live escape sequence | Every leaf goes through `sanitize` |
-| Links | Can write OSC 8 hyperlinks that hide the URL | Always `text <url>` |
+| Links | Can write OSC 8 hyperlinks that hide the URL | Always `text <url>`, through `sanitize.URL` |
 | Dependencies | chroma, bluemonday, an SVG rasterizer, `x/image`, image protocols | goldmark only |
-| Width, grouping, reply quotes, mention chips | Its own margins and wrapping | Ours, with Lip Gloss |
+| Width, grouping, gutter, reply quotes, mention highlights | Its own margins and wrapping | Ours, with Lip Gloss |
 
 The renderer covers: paragraphs, emphasis, strong, code spans, fenced and
 indented code (no highlighting), block quotes, lists, headings (as bold),
@@ -1055,18 +2397,23 @@ Checked in the source of both modules, against §4.8.6 and `terminal.json`:
 | Parser | The `x/ansi` parser that Bubble Tea v2 uses | its own |
 | Maintenance | Active, same organization as the TUI stack | none since 2022 |
 
-Costs of `x/vt`, each handled in `vtembed`:
+Costs of `x/vt`, each handled in `vtembed` (D§9.4):
 
 - It is v0.x, so the API can change. Only `vtembed` imports it.
 - Replies to queries are written to an `io.Pipe`. Without a reader, a device
   query in the output blocks `Write` forever. `vtembed` drains the pipe.
-- Each emulator allocates a 4 MiB parser buffer. `vtembed` limits live
-  emulators ([§9.2](#92-terminal-embeds)).
+- Each emulator allocates about 5 MB at creation, of which 4 MiB is a parser
+  buffer that cannot be configured from outside. `vtembed` keeps two alive.
+- A count parameter is executed as a loop, and its value is not capped: the
+  parser collects digits into an `int` and masks it to 31 bits, so one
+  14-byte REP can run for about 45 s. Raw 8-bit C1 introducers start
+  sequences too. The pre-filter bounds every parameter and is driven by the
+  same parser, so both forms are covered.
 - Its defaults for foreground and background are white and black. `vtembed`
   maps `nil` colors to the terminal's defaults.
 
 If a `MUST` or `SHOULD` fixture fails in `x/vt`, the fix belongs upstream or
-in a pre-filter in `vtembed`; the fixtures decide, not this table.
+in the pre-filter; the fixtures decide, not this table.
 
 ---
 
@@ -1075,61 +2422,561 @@ in a pre-filter in `vtembed`; the fixtures decide, not this table.
 | Layer | What | How |
 |---|---|---|
 | `proto` | Frame decode and encode; string ids; unknown keys kept out of the way; `jsonrpc` ignored; error codes; reply matching; id-less errors | Table tests. Every example frame in PROTOCOL.md decodes. |
-| `store` | Replay rule, tombstone tie, numeric ordering, moves, reactions before their message, memberships and member lists, embedded `reply_to` snapshots, transient notices | The 19 shared replay fixtures in `protocol/tests/fixtures/wire/replay/`, each variant with and without `"jsonrpc"`, compared with the projection that the fixture README defines. Plus `tests/fixtures/history.json` for bounds. Property test: any order and any duplication of a record set gives the same state. |
-| `client` | Lifecycle, ping, backoff, `denied`/`retry_after`, outbox retries with the same `id`, the recovery algorithm | `fakeserver`: an in-process server over a real WebSocket (`httptest`), driven by a script of `expect request` / `send frame` / `reply` / `disconnect` steps, with a fake clock. Scenarios: every row of [§6.6](#66-why-nothing-is-lost-or-duplicated); overtaken floor; `history_log_id: null`; cap exceeded; failure and retry; server without `history`; server without `rooms`. The shared session fixtures (`wire/session/`) run where our profile matches theirs (list in the test, with reasons for each skip). |
-| `auth` | Address normalization; origin for `resource`; PKCE vectors (RFC 7636 appendix B); URL building keeps the server's query and overrides ours; `state` mismatch; `access_denied`; pasted URL parsing; token file modes; newest token wins; concurrent rotation | Unit tests, and `conform_client.py` below |
-| `sanitize` | Every class in [§9.1](#91-sanitization-pipeline); idempotence | Table tests and a fuzz test: output never holds a control character, ESC, or a bidi control |
-| `render` | Soft break, no HTML, entity-encoded ESC, links, code, lists, width | Golden files |
-| `vtembed` | `protocol/tests/fixtures/terminal.json`: every case written **whole** and **one byte at a time**, both screens compared with `expected.screen` (rows without trailing spaces, NFC) and `expected.cells` | `MUST` and `SHOULD` cases must pass. `terminal`-level cases are expected to pass; a failure is listed with its reason, not hidden. Extra tests: OSC 52 does nothing; a device query does not block; `\n` handling under hostile mode changes. |
-| `ui` | Key states: empty, connecting, live room, unread and mentions in the sidebar, selection mode, switcher, help overlay, reconnecting, narrow terminal, terminal embed box | `teatest` with a fake `client`, golden output at fixed sizes. One hostile-data test: every field of every event set to escape sequences and bidi controls; the frame holds only our own SGR sequences. |
+| `store` | Replay rule, tombstone tie, numeric ordering, moves, reactions before their message, reaction order, memberships and member lists, embedded `reply_to` snapshots, transient notices; segments, the display rule, `Trim`, page validation in both directions; the three display modes | The 19 shared replay fixtures in `protocol/tests/fixtures/wire/replay/`, each variant with and without `"jsonrpc"`, compared with the projection that the fixture README defines. `tests/fixtures/history.json` for bounds, including `floor-advances-with-old-message-id-retained`. Property tests: any order and any duplication of a record set gives the same state; after any sequence of applies, page loads, and trims, I1 holds. |
+| `client` | Lifecycle, ping, backoff, `denied`/`retry_after`, the outbox state machine, the recovery algorithm, `server` frame changes, identity changes | `fakeserver`: an in-process server over a real WebSocket (`httptest`), driven by a script of `expect request` / `send frame` / `reply` / `disconnect` steps, with a fake clock. Scenarios: every row of D§6.6; overtaken floor; `history_log_id: null`; cap exceeded and gap loaded; failure and retry; timeout; server without `history`; server without `rooms`; a redirect on dial. The shared session fixtures (`wire/session/`) run except for the deviations of D§6.8, each skip with its reason. |
+| `auth` | Address normalization; loopback test; origin for `resource`; PKCE vectors (RFC 7636 appendix B); URL building re-encodes the server's query and overrides ours; `state` mismatch; `iss` mismatch; `access_denied`; pasted URL parsing with wrapped lines, paste markers, all three line endings, an `https` scheme, and a query-only paste; cancel; the listener's 400/404; file modes and ownership; newest token wins; two processes signing in at once against a rotating fakeserver; ephemeral sessions write nothing | Unit tests, and `conform_client.py` below |
+| `sanitize` | Every class in D§9.1; idempotence; the confusables key; `sanitize.URL` | Table tests and a fuzz test: output never holds a control character, ESC, or a bidi control. A hostile-width corpus. |
+| `render` | Soft break, no HTML, entity-encoded ESC, links, code, lists, width, gutter on every line, reply quote vs block quote | Golden files |
+| `vtembed` | `protocol/tests/fixtures/terminal.json`: every case written **whole** and **one byte at a time**, both screens compared with `expected.screen` (rows without trailing spaces, NFC) and `expected.cells`; the limits of D§9.4 | `MUST` and `SHOULD` cases must pass. `terminal`-level cases are expected to pass; a failure is listed with its reason, not hidden. Extra tests: OSC 52 does nothing; OSC 10–12 change nothing; a device query does not block; `\n` handling under hostile mode changes. The pre-filter's differential fuzz test against a reference `ansi.Parser`, and the screen-equality test (D§9.4). Benchmarks: work per input byte and heap per emulator stay under fixed bounds. |
+| `ui` | Every mode of D§8.2; empty and welcome; loading; live room; unread and mentions in the sidebar; pending and failed rows; gap row; local notices; reconnecting with a reason; the sizes of D§8.1; ASCII and `NO_COLOR` profiles; terminal embed box | `teatest` with a fake `client`, golden output at fixed sizes (120×40, 80×24, 60×20, 40×15). The binding table test (D§8.3). Paste and line-ending tests (`\r`, `\n`, `\r\n`; a burst that ends in a line break) with and without bracketed paste. Mouse events: tap, wheel, toggle. One hostile-data test: every field of every event, **and every path into the input**, set to escape sequences and bidi controls; the frame holds only our own SGR sequences. |
 | Sign-in conformance | `protocol/tests/conformance/conform_client.py`, per `protocol/DEVELOPMENT.md` | `uv run protocol/tests/conformance/conform_client.py --adapter "go run ./cmd/apron-conform-adapter"`. The adapter speaks the driver's JSON lines (`reset`, `connect`, `sign_in`, `redirect`, ...), reports `open_url` instead of opening a browser, and declares schemes `guest`, `external`, `webauthn`. Expected: every `token.*`, `external.*`, `webauthn.*`, and `core.shape.schema` check passes; `email.*` skips. |
 | Integration | The real server in `../apron-server-go`, started with a memory store | `go test -tags integration ./...`. Skips when the checkout is missing. Covers guest sign-in, send, edit, delete, react, history paging, kill-and-reconnect recovery, a terminal embed written with `pipe` and read back. |
-| Whole tree | `go vet`, `go test -race ./...`, the import-graph test of [§2](#2-package-layout) | Every milestone |
+| Whole tree | `go vet`, `go test -race ./...`, the import-graph test of D§2 | Every milestone |
 
 ---
 
 ## 12. Milestones
 
-Each ends with green tests, a commit, a note of what to try by hand in rex, and
-new NOTES.md entries.
+Each ends with green tests (`go test ./...`, `go test -race ./...`, `go vet`),
+a spec review, a commit, a note of what to try by hand in rex, and new
+NOTES.md entries. The finding IDs in brackets say which review finding a
+criterion closes.
 
-| | Scope | Acceptance |
-|---|---|---|
-| **M0** | `proto`, `store`, `sanitize` | Every PROTOCOL.md example decodes. All 19 replay fixtures pass, both envelope forms. Replay property test passes. Unknown keys and methods are ignored. Sanitizer fuzz test runs clean. No Charm import outside `ui`, `render`, `vtembed`, `notify`. |
-| **M1** | `auth`, `client` lifecycle, `persist`, `login`, `logout`, `tail`, conformance adapter | `login` works with the passkey page through the loopback redirect **and** through a pasted redirect URL; with `--guest`; with `--token`. `conform_client.py` passes as listed in [§11](#11-testing). Token file is 0600 and the newest token is kept. `--debug` log holds no secret (test). `tail` prints live messages on the demo server as a guest, then on the user's server with a passkey. `tail --resume` across a restart prints each message once. |
-| **M2** | `ui` shell, recovery, `render` | Sidebar, pane, input, status bar. Send a message. Scroll to the top loads older pages. Kill the network: the status bar counts down, the client reconnects, and the pane holds every message sent meanwhile, once (fakeserver scenarios of [§6.6](#66-why-nothing-is-lost-or-duplicated), and the integration test). Works on a fakeserver without `history` and one without `rooms`. Markdown golden tests pass. `F1` overlay lists the bindings. Hostile-data UI test passes. |
-| **M3** | Commands, completion, mentions, replies, edit, delete, reactions, threads, unread, read cursors, typing | Each row of [§8.3](#83-selection-mode)–[§8.6](#86-presence-typing-read-state-members) works on apron-server-go and falls back on a fakeserver without the capability. A completed `@user` is in `body.mentions`; a typed look-alike that is not a member is not. An edit sends every client field back (session fixture `message-saves`). Unread and mention counts survive a reconnect and a restart. |
-| **M4** | Embeds, `vtembed`, `livetext`, notifications, member list and status | `terminal.json`: all `MUST` and `SHOULD` cases pass whole and byte by byte. A live terminal embed updates in place and expands with `Enter`. An `append` embed grows and ends in the body. Unknown kinds show their `og` or the fallback card. No fetch goes to another origin or over `http` (test with a recording transport). Bell and OSC 9/777 follow `dnd` and mutes. `Ctrl+U` shows members with status. |
-| **M5** | `pipe` | `apron-tui pipe --room R -- make test` shows live output in the web client and in a second apron-tui; the final snapshot carries `output`. On a server without `embed:terminal`, the output is posted as a code block at the end. `write_url` appears in no log and no output. |
+### M0: `proto`, `store`, `sanitize`
+
+- Every PROTOCOL.md example decodes. Unknown keys and methods are ignored.
+- All 19 replay fixtures pass, in both envelope forms. The replay property
+  test passes.
+- `history.json` passes, including `floor-advances-with-old-message-id-retained`:
+  message 700 is **shown** with `F` = 850. A test moves an old message into a
+  room whose tip starts later and finds it shown [P-M1].
+- The segment property test holds I1 through applies, page loads, merges, and
+  trims [P-M1, S-M9].
+- `store.ValidatePage` table, by direction [P-m2, V-P-2]:
+  - forward `{after: 101, before: 500}`: a one-record page with
+    `last_log_id == 101` is valid; `more: true` with `last_log_id` 500 or 600
+    is invalid; `more: true` with `last_log_id` 100 is invalid;
+  - backward `{before: 500}`: **`more: true` with `last_log_id == 500` is
+    valid** (the newest page of a busy room); `last_log_id` 501 is invalid;
+  - either: one bound without the other, `first_log_id > last_log_id`, and
+    `more: true` without bounds are invalid.
+- Display modes [V-P-1]: a room without a segment shows every delivered
+  message homed in it, in `message_id` order; a snapshot that arrived only
+  inside a `reply_to` is not a row. A room in failed mode with tip `[50, 100]`
+  shows a delivered message at 130 and the failure row at 100; without a tip
+  it shows every delivered message under the failure row.
+- `store` accounts bytes per server, and eviction follows the order of D§4.6;
+  I1 holds afterwards [S-M9, V-S-6].
+- Reaction totals are ordered by least `log_id` seen, whatever the arrival
+  order [P-n3].
+- A room record without `log_id` replaces; with `history` it is logged [N2].
+- Sanitizer table and fuzz tests run clean: no control character, ESC, or
+  bidirectional control (overrides, isolates, marks) in any output [decision
+  6]. `Ident` removes default-ignorables, and an empty result falls back to
+  the `user_id`. Cyrillic "Аlice", "Alice" + U+3164, and "Al​ice" have
+  the same collision key as "Alice" [S-M2]. The `user_id`s `аlice` (Cyrillic)
+  and `alice` have one key and are both marked look-alikes; an ID with a
+  zero-width character is not equal to its `Ident` form [V-S-3]. A removed escape sequence in a
+  `Block` leaves `␛` [S-M3]. Combining marks are capped; a leading one gets
+  U+25CC [S-L8].
+- `sanitize.URL`: userinfo is refused; a Cyrillic host comes out as punycode;
+  the returned string is the only one the API exposes [S-M4].
+- No Charm import outside `ui`, `render`, `vtembed`, `notify`.
+
+### M1: `auth`, `client` lifecycle, `persist`, `config`, `login`, `logout`, live `tail`, `keys`, conformance adapter
+
+- `login` works with the passkey page through a **pasted redirect URL** (the
+  normal path) and through the loopback redirect; with `--guest`; with
+  `--token`; with `--register` [P-m6]. `conform_client.py` passes as listed in
+  D§11.
+- The sign-in text matches its golden file, and says that the `127.0.0.1`
+  page is expected to fail [UX-2, decisions]. The paste parser accepts a URL
+  with inserted line breaks, spaces, and paste markers, and names the fault of
+  a wrong port, a missing `state`, and a stale `state` [UX-2]. It accepts
+  `\r`, `\n`, and `\r\n` as the end; an `https://127.0.0.1:…` form; a paste
+  without scheme; and a query-only paste `code=…&state=…`. It refuses a
+  present host, port, or path that differs [V-UX-2]. The text has the iPhone
+  line.
+- `Ctrl+C`, `Ctrl+D`, and `Esc` at the waiting prompt cancel the sign-in: the
+  stand-alone command exits 1; run from a UI model, the function returns and
+  the process lives (unit test on the `login` function with a fake terminal)
+  [V-UX-1]. After a stale paste, `Enter` starts a new attempt with a new
+  `state`.
+- With `webauthn` and `guest` both offered and no flag, an interactive
+  `login` asks which; non-interactive takes the passkey [V-UX-11].
+- `client_id` is `io.github.laraande.apron-tui` in the page URL and in the
+  finish [decision 11].
+- The listener answers 404 to another path and 400 to a wrong `state`, and
+  still completes afterwards; a taken `--callback-port` aborts [S-L1]. A
+  redirect with a foreign `iss` redeems nothing [S-L2]. The finish connection
+  sends no `auth` before it (fakeserver asserts the frame order) [S-L3]. A
+  server query with `$(…)` and backticks arrives percent-encoded in the URL
+  [S-L4]. A page host that differs from the server host prints the warning; a
+  `url` with userinfo is rejected [S-M4].
+- `login` adds the server to `servers.toml`; `logout` removes it and prints
+  the local-only text [UX-1, decision 10].
+- Account files are 0600 in a 0700 directory; a file with another owner, mode,
+  or a symlink is refused [S-L5]. Two processes that sign in at once against a
+  fakeserver that rotates the token and rejects a replaced one both end signed
+  in, with the newest token stored [S-M5]. `tail --token X` and
+  `APRON_TOKEN=X tail` leave the stored account byte-identical; `--save`
+  changes it [S-M5, decision 5]. `login` over an account of another user asks
+  [S-M5].
+- A 302 on dial fails the dial, and no `auth` frame reaches either host
+  [S-M6]. `127.0.0.1.nip.io` and `localhost.evil` are not loopback [S-L12].
+- A guest account without a token signs in again with `scheme: "guest"` on
+  the next connection, and the identity change is reported [P-M5, D1]. When
+  the server no longer offers `guest`, no `auth` is sent and the state is
+  `SignedOut` with the reason [V-P-9].
+- A `room_list` without a reply for 30 s closes the connection and the
+  backoff runs [V-P-9].
+- A `config.toml` that is group-writable, or owned by another user, is
+  refused with its path; a symlink to a file of the user's own is accepted
+  [V-S-7]. On Linux, `PR_GET_DUMPABLE` is 0 after start in every command
+  [S-L5].
+- No file under `cmd/` writes to stdout or stderr except through `out`;
+  `tail` and `login` against a fakeserver whose title, labels, welcome, room
+  titles, and errors hold escape sequences print none [V-S-5].
+- `server.ping: 0.01` gives pings 5 s apart; `retry_after: 0` waits 1 s
+  [S-L6].
+- `--debug` log test: no token, code, verifier, `write_url`, full `url`,
+  `token=` in a link, `ext` value, or non-ASCII byte in the file; it rotates
+  at the size limit [S-M7]. An error from a failed GET or PUT holds no path or
+  query of the URL [S-M7].
+- A request without a reply for 30 s (fake clock): a read fails; a write's
+  late result still resolves [P-m3].
+- `tail` prints live messages in the format of D§8.12, and `--json` [UX-27].
+  Proven on the demo server as a guest, then on the user's server with a
+  passkey.
+- `apron-tui keys` prints key, paste, mouse, and focus events, and which byte
+  Return sends [UX-3, V-UX-3].
+- **By hand in rex:** `login` from the phone and from the macOS app, pasting
+  the redirect URL, on iOS Safari in particular; whether OSC 52 from the
+  phone app reaches the clipboard (if not, `--qr` moves into M2). `keys`:
+  which of Alt, Shift+Enter, F1, PgUp, and bracketed paste arrive; whether
+  Return on the phone keyboard is `\r` or `\n`; whether a composed word
+  arrives in one burst with its Return; whether the phone keyboard
+  capitalizes by itself; whether focus events arrive when the phone app goes
+  to the background and when the Mac window loses focus; whether a swipe
+  arrives as wheel events.
+
+### M2: recovery, `tail --resume`, `render`, the UI shell
+
+Recovery is built and proven headless first, then the shell on top.
+
+- **[P-B1]** fakeserver: room A is `live` with `C` = 100. Drop the
+  connection. Post 110 and 120. Reconnect; deliver 130 live **before** the
+  `room_list` result. Expect a `history` request with `after: 101`; expect
+  110, 120, and 130 each shown once; expect the persisted checkpoint never
+  above 100 before the recovery completed.
+- **[P-B2]** fakeserver, no recovery running: (1) a move snapshot into a
+  thread that is not joined makes the message leave its room at once; (2) a
+  `room_update.updated` for a new thread is in the switcher at once; (3) a
+  `~server` notice for a room that is not joined is shown; (4) after 20 000
+  such records no buffer holds anything.
+- Every row of D§6.6 has a fakeserver scenario. The session fixtures run,
+  minus the deviations of D§6.8 [P-m1]. The identity, listing, and checkpoint
+  assertions of `reconnect-history` run as a fakeserver scenario with our
+  frame order [V-P-10].
+- **[V-P-2]** A room with 500 changes and no checkpoint: the newest page
+  comes back with `more: true` and `last_log_id == H`; the room becomes
+  `live`, not `failed`.
+- **[V-P-1]** On a fakeserver without `history`, three live messages are in
+  the pane, and still there after a reconnect, above the "no history" row. A
+  room whose first recovery fails shows the live messages that follow, under
+  the failure row; `R` recovers it.
+- **[V-P-3]** `history` appears in a later `server` frame while a joined
+  thread was never opened: the thread stays `direct`, and after 20 000 live
+  records for it no buffer holds anything. The same after an identity change.
+- **[V-P-4]** 10 001 live records during a recovery restart it with
+  `before` at or above the greatest dropped `log_id`; the fourth overflow
+  makes the room `failed`, and no request follows on its own.
+- **[V-P-7]** A `room_update.updated` rename of a `live` room sends no
+  `history` request.
+- More than 20 pages behind (in view) and more than 5 (other room): the room
+  shows its newest page, the earlier messages stay on screen, a gap row sits
+  between them, and Enter on it loads until the segments merge [decision 3,
+  UX-8]. Reached from above, the gap sends `history` with `after` (forward)
+  and the new rows appear above the gap row; scrolled into from below, it
+  sends `before` only [V-UX-5]. A message above the gap whose delete lies in
+  the gap is a tombstone after the forward load; the gap row carries `may be
+  out of date` [V-P-5]. Opening a room that recovered with the 5-page cap
+  sends no request by itself.
+- A room with unread messages opens with the divider in view. At the bottom
+  of a room with a gap between `R` and the newest message, `R` does not move
+  and no `activity` with `read_message_id` is sent; after the gap is loaded,
+  or after `/read`, it moves [V-UX-5].
+- A `history` timeout and an error make the room `failed` with the retry
+  notice; `R` recovers from the unchanged `C` [P-m3, UX-10]. An oversized page
+  halves the limit; at 10 the room fails and no further request goes out on
+  its own [P-m8].
+- A `server` frame after `auth` that adds `rooms` and `history` leads to a
+  listing and a recovery; one that removes `history` keeps the pane and stops
+  requests [P-M3].
+- A `user` frame that changes `you.user_id` leads to a new `room_list`, the
+  old identity's rooms going, checkpoints written under the new `user_id`, and
+  a failed outbox [P-M4, P-M2].
+- `room_update.left` during a recovery stops it and drops the buffer [P-m9].
+- Outbox (fake clock): a message queued offline is sent after a 10-minute
+  outage; one written 30 s before the reconnect is retried with the same
+  `id`; one written 90 s before is `failed` and is not sent; `R` sends it with
+  the same `id`; after an identity change nothing is sent [decision 4, P-M2,
+  UX-5]. The pending row shows each state and goes when the result arrives. A
+  failed send keeps its text. A frame over 256 KiB is not sent [P-m8]. Two
+  messages sent in a row: the second is written only after the first has its
+  result; with the first `failed`, the second waits, and `R` on either sends
+  them in the original order [V-UX-7]. A write that waits 6 s shows `no
+  reply` in the status bar [V-UX-12].
+- `tail --resume` across a restart prints each message once.
+- Works on a fakeserver without `history` and one without `rooms`.
+- Markdown golden tests pass, including the gutter and the reply marker
+  [S-M3].
+- The shell: sidebar, pane, input, status bar, at the four sizes of D§8.1
+  [UX-7]. First run shows the welcome screen; Enter on a signed-out server
+  runs the sign-in and returns with the draft intact [UX-1]. Golden tests for
+  the modes that exist in M2 (input, selection, switcher, help, view, confirm)
+  and the `Esc` rule [UX-4]. The binding table test passes [UX-3, decision 9].
+  `Ctrl+K` switches among joined rooms. Loading rows and `…` counts show
+  before the first page [UX-19]. The reconnect status shows the reason [UX-23].
+- A paste of three lines sends nothing, with and without bracketed paste; 21
+  lines ask [UX-9]. Without bracketed paste, the burst `hello\r` sends
+  `hello`, and so do `hello\n` with `return_key = "lf"` and `hello\r\n`
+  (once); `a\nb\n` inserts two lines and sends nothing. A draft and a sent
+  text hold `\n` only [V-UX-3].
+- Unread `●` from the local cursor, and the bell on mentions and private
+  rooms, work in M2 [UX-25]. With no focus events and recent input, the room
+  in view becomes read; after a FocusOut, or after 5 minutes without input
+  (fake clock), it does not, the bell rings for it, and no
+  `read_message_id` is sent, until a key is pressed [UX-6, V-UX-6].
+- Mouse [D2]: a tap on a message row enters selection mode on it; a tap on a
+  sidebar row switches rooms; wheel scrolls; `Ctrl+Y` and `/mouse` turn
+  capture off and on, and the hint follows.
+- In-UI sign-in that is cancelled returns to the UI with the draft and the
+  outbox intact [V-UX-1]. An unreachable address on the welcome screen shows
+  the reason and keeps the text [V-UX-11].
+- A guest without a token reconnects on its own; the status bar shows `guest
+  (new identity)` and each room gets the one-line notice [D1].
+- `Alt+k` in the input acts as `Esc`, `k`; `Ctrl+C` with the switcher open
+  asks to quit [V-UX-8, V-UX-14].
+- Hostile-data UI test passes, including the input paths that exist [S-M11].
+- **By hand in rex:** a 60-column split; kill the network for two minutes and
+  for a day; sign in from inside the UI and cancel it; type on the phone
+  keyboard; swipe to scroll and tap to select on the phone; put the phone app
+  in the background and check that the room is not marked read.
+
+### M3: commands, completion, mentions, replies, edit, delete, reactions, threads, read cursors, typing
+
+- Each row of D§8.6–D§8.9 works on apron-server-go and falls back on a
+  fakeserver without the capability.
+- A completed `@user` and a fully typed `@user_id` of a member are in
+  `body.mentions` and highlighted in the input; a typed look-alike that is not
+  a member, and `@&ops`, are not [decision 8, UX-24, P-n4].
+- In a message, `@mallory` is shown as `@mallory` when Mallory's name is
+  "Alice" and another Alice exists [S-M1].
+- An edit sends every client field back and **no `ext`** (session fixtures
+  `message-saves`, `ext-without-capability`) [P-m7]. `server.ext.settings` is
+  ignored without `ext:settings` [P-m7].
+- An edit queued offline is not sent when the message changed meanwhile; a
+  queued reaction is applied to the current set [P-M2]. An edit whose result
+  was lost in a disconnect, and that the server applied: after recovery the
+  entry is done, no request is sent, and no failure is shown [V-P-6].
+- Completion of a user whose ID holds a zero-width character inserts nothing
+  and says why; two look-alike IDs are both marked in the popup, the member
+  list, and in message text [V-S-3].
+- In the reaction picker, `:100` searches and picks no recent emoji. With
+  `command`, `/help` shows the server's answer and the local `/keys` line
+  [V-UX-10, V-UX-13].
+- The `o` view draws a URL from column 0 with no frame, and warns on
+  `https://e.example/$(id)`; a copy of more than 100 KiB is refused
+  [V-S-7, V-UX-9].
+- Thread prefill, edit load, and completion with bidi controls in the source
+  put none into the input; sent text holds none [S-M11, decision 6]. The view
+  overlay shows `⟨U+202E⟩` [decision 6].
+- `y` copies the drawn text, not the link reference definitions; a multi-line
+  copy asks [S-M10]. `o` lists the same string that it copies [S-M4]. An Apron
+  link with a repeated `server` uses the first; one with `token` offers no
+  join [S-L9].
+- Unread and mention counts survive a reconnect and a restart; the read cursor
+  syncs through `activity`; other users' cursors and my own typing echo are
+  ignored [P-n6, N14]. A thread's "changed" mark comes from `T` [P-m5].
+- Reply, edit, thread title, reaction picker, and completion popup: golden
+  tests per mode [UX-4, UX-16]. Popup navigation keys [UX-13]. `up_edits_last`
+  [decision 1]. Long messages fold [UX-N-e].
+- **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
+  `Esc` delay.
+
+### M4: embeds, `vtembed`, `livetext`, notifications, member list and status
+
+- `terminal.json`: all `MUST` and `SHOULD` cases pass whole and byte by byte,
+  **with the pre-filter in place**.
+- **[S-H1, V-S-1]** `ESC[2147483646b`, `\x9b99999999b` (8-bit CSI), and a
+  parameter of 10 000 digits each finish in under 10 ms, and reach the
+  emulator as 3200. 1 MiB of `ESC[65535b` ends within the 2 s budget, as the
+  card, and no chunk takes longer than 100 ms. A raw `0x9D` string of 1 MiB
+  is cut at 8 KiB and still ends at its `0x9C`. `ESC[5` then CAN, then text:
+  the text is printed. The differential fuzz test and the pass-through test
+  of D§9.4 pass. 12 000 colored lines leave one emulator
+  under 16 MiB of heap. A 1 MiB OSC 8 URL is cut at 8 KiB. A fuzz run finds
+  no input above the fixed bound of work per byte. Forty finished terminal
+  embeds in one room stay under the 16 MiB grid budget. An embed past its 2 s
+  budget shows the card and the UI stays responsive (a key press is handled
+  within 100 ms during the test).
+- **[V-S-2]** Scrolling a "too complex" embed out of view and back renders
+  nothing again; a queued render is cancelled when its embed leaves the view.
+- OSC 0–2, 52, and 10–12 in output change nothing outside or inside the embed
+  [S-L11].
+- A live terminal embed updates in place and expands with `Enter`; the
+  expanded view pans and follows [UX-17]. An `append` embed grows and ends in
+  the body; at 256 KiB it is cut and marked, and an update re-parses only the
+  tail [S-M9].
+- Unknown kinds show their `og` or the fallback card.
+- No fetch goes to another origin or over `http` (test with a recording
+  transport).
+- Bell and OSC 9/777 follow `dnd` and mutes. 1 000 mentions in a minute ring
+  at most six times per room; notification text holds no `<`, `&`, or `;`
+  [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`
+  [UX-22].
+- `Ctrl+U` on an empty input shows members with status; with text it deletes
+  the line [decision 9].
+- The memory limits of D§4.6 hold under a fakeserver that sends 100 000
+  messages, 5 000 reaction sets on one message, and 100 000 members [S-M9].
+  With 50 000 users of 64 KiB `ext` each, 10 000 rooms, and messages of
+  900 KiB, the process heap stays under a fixed bound derived from the byte
+  budgets [V-S-6].
+- **By hand in rex:** which of bell, OSC 9, and OSC 777 reach the phone and
+  the macOS app.
+
+### M5: `pipe`
+
+- `apron-tui pipe --room R -- make test` shows live output in the web client
+  and in a second apron-tui; the final snapshot carries `output`.
+- **[S-H2]** `APRON_TOKEN=secret apron-tui pipe --room R -- env` against the
+  fakeserver: the PUT body holds neither `secret` nor any `APRON_` name.
+- **[V-S-4]** `pipe --token X` fails before it connects, naming
+  `--token-stdin`. A child that lists its open descriptors sees 0, 1, and 2
+  only. On Linux the child reports `PR_GET_DUMPABLE` = 1 while the parent
+  reports 0 [S-L5].
+- **[D3]** A `write_url` on another origin: the command is not started, a
+  delete of the embed message is sent, the error names the origin and the
+  `pipe_write_origins` lines and holds no path or query of the URL. With the
+  origin in `pipe_write_origins`, or with `--write-origin`, the upload goes
+  there.
+- Without `--room`, a non-interactive `pipe` fails before it connects; the
+  title is `make`, not the command line; a `write_url` that redirects is
+  refused; output with a run of five backticks is
+  fenced with six; the child's stdin is `/dev/null` [S-M8].
+- On a server without `embed:terminal`, the output is posted as a code block
+  at the end.
+- `write_url` appears in no log, no output, and no error [S-M7].
+- A dropped connection before the result: the retry has the same `id`; a
+  result without `write_url` leads to delete-and-repost [P-m10, N18].
+- Output is copied to the local terminal; `Ctrl+C` reaches the command; the
+  exit status is the command's [UX-26].
 
 ---
 
-## 13. Decisions for the reviewer
+## 13. Decisions
 
-These are choices in this design that the brief did not settle, or settled two
-ways. Each has an interim answer.
+The eleven questions of revision 1's §13 were decided by the owner on
+2026-12-01. They are recorded in `docs/reviews/decisions.md`, are binding, and
+are built into this document: `Up` (D§8.3), no disk cache (D§4.6), recovery
+caps and gap rows (D§6.4), outbox (D§5.4), token store (D§7.6), bidi (D§9.1),
+links (D§9.3), mentions (D§8.8, D§4.3), keys (D§8.3), logout (D§7.5),
+`client_id` (D§7.3).
 
-1. **`Up` in an empty input.** The brief says both "enters selection mode" and
-   "edits my last message". Interim: `Up` edits my last message when the server
-   has `edit` and I have a message in the loaded part of the room; otherwise it
-   enters selection mode. `Esc` always enters selection mode.
-2. **No on-disk message cache** ([§4.6](#46-what-is-stored-and-what-is-transient)).
-   After a restart the client loads the newest page of each room and fills back
-   to the read cursor. The persisted checkpoint is exact only for `tail
-   --resume`.
-3. **Forward recovery is capped at five pages per room**
-   ([§6.4](#64-the-algorithm)). Past that, the room shows its newest page, and
-   the unread count carries a `+`.
-4. **Creating writes are retried automatically for 60 s only**
-   ([§5.4](#54-retries-and-deduplication-12)).
-5. **Token store defaults to the 0600 file**; the keychain is opt-in
-   ([§7.5](#75-token-store)).
-6. **All bidirectional controls are removed**, not only U+202A–U+202E
-   ([§9.1](#91-sanitization-pipeline), N1). Mixed-direction text may lose
-   explicit marks.
-7. **Links are shown as `text <url>`**; the client writes no OSC 8.
-8. **A fully typed `@user_id` of a room member counts as a mention**, not only
-   a completed one ([§8.5](#85-completion-and-mentions)).
-9. **`Ctrl+K` and `Ctrl+U`** follow the brief and so shadow the readline
-   meanings (kill to end of line, kill line) in the input.
-10. **`client_id` is the plain string `apron-tui`** (N9).
+One note on the correction in that file: §4.12.3 does say that the sign-in
+page "shows the server and the host or scheme of `redirect_uri`". For a
+loopback redirect that is `127.0.0.1`, which names no client. As the decision
+asks, nothing here relies on it.
+
+The three questions that revision 2 raised were decided on the same day
+(D1–D3 in the same file) and are built in as well:
+
+| # | Decision | Where |
+|---|---|---|
+| D1 | A guest without a token reconnects automatically as a new guest. The status bar shows `guest (new identity)`, and each room gets a one-line notice that earlier messages can no longer be edited. | D§5.2, D§5.7, D§7.2 |
+| D2 | Mouse capture is on by default: wheel or swipe scrolls, a tap selects a room or a message. `Ctrl+Y` (or `/mouse`) turns capture off and on, and the status-bar hint names it. `mouse` in the config sets the default. | D§8.1, D§8.3 |
+| D3 | `pipe` writes only to the server's origin, or to an origin in that server's `pipe_write_origins`. A refusal names the origin and how to allow it, and deletes the empty embed message. | D§9.7, D§8.12 |
+
+**No decision is open.** Things that a hand check may still change, each with
+its milestone: whether `--qr` is needed in M2 (M1, OSC 52 on the phone);
+`return_key` on the phone (M1); whether a swipe arrives as wheel events (M1,
+M2).
+
+---
+
+## Appendix A: Review disposition
+
+One row per finding of `docs/reviews/protocol.md` (P-), `security.md` (S-),
+and `ux.md` (UX-), then one row per item of the three verification reports on
+revision 2 (V-P-, V-S-, V-UX-). "Where" is a section of this document; the
+milestone that tests it is in the note. Where a verification report found a
+revision 2 fix incomplete, the original row says so and names the V- row.
+
+### Protocol review
+
+| ID | Finding | Disposition | Where | Note |
+|---|---|---|---|---|
+| P-B1 | Phase survives a disconnect; `C` passes a gap | fixed | D§5.5, D§6.3, I4 | Phase `pending` on disconnect. M2 fakeserver test. |
+| P-B2 | Buffers for rooms without a phase never drain | fixed | D§6.3, D§6.4 | Only `pending`/`recovering` buffer; default is `direct`. M2. |
+| P-M1 | Pane filters by `message_id`; retained and moved-in messages hidden | fixed | D§4.4 | Shown by `message_id` or snapshot `log_id` in a segment. M0. |
+| P-M2 | Outbox replays stale writes; ignores identity | fixed | D§5.4 | 60 s for every write; intents; per-`user_id`. M2, M3. |
+| P-M3 | Later `server` frame not acted on | fixed | D§5.6 | N19 for the server's behavior. M2. |
+| P-M4 | `you.user_id` change does not re-list | fixed | D§5.7 | M2. |
+| P-M5 | Guest without a token cannot reconnect | fixed | D§5.2, D§5.7, D§7.2, D§7.6 | Scheme stored per address. Decision D1: automatic, marked. M1, M2. |
+| P-m1 | Differs from the fixture profile | fixed | D§6.8 | Kept the behavior; named each deviation and the fixtures skipped. N20. |
+| P-m2 | Page validation incomplete | fixed | D§6.5 | Revision 2 applied the forward rule to every page; corrected by V-P-2. M0. |
+| P-m3 | Timeouts undefined; late write results dropped | fixed | D§5.3, D§6.5 | M1, M2. |
+| P-m4 | Reset check almost never fires; uses `head` | fixed | D§6.4 step 1 | Kept as a defensive check on the frame's value; `R` kept. N3 rewritten. |
+| P-m5 | Threads have no checkpoint but are compared with one | fixed | D§6.2, D§6.4 | Position `T`, persisted. M3. |
+| P-m6 | Passkey sign-in only logs in | fixed | D§7.2 | `register` when only in `signup`; `--register`. M1. |
+| P-m7 | `ext` handling | fixed | D§1, D§4.5, D§8.6 | Saves omit `ext`; `ext:settings` checked. M3. |
+| P-m8 | `too_large`; endless halving | fixed | D§5.3, D§6.5 | M2. |
+| P-m9 | `room_update.left` semantics | fixed | D§6.4 | Forget, rather than keep `C`: the user may have been removed. M2. |
+| P-m10 | Does a deduplicated result repeat `write_url`? | fixed | D§8.12 | N18. M5. |
+| P-n1 | "Section numbers are the same" | fixed | D§1 | Wording. |
+| P-n2 | Reaction key as text | fixed | D§8.5 | Stated as the terminal form of the placeholder. |
+| P-n3 | Reaction order | fixed | D§4.4 | Least `log_id` seen. M0. |
+| P-n4 | `@&role` | partly | D§4.3, D§8.8 | Shown as a role, never as a user. Not expanded on send: N21. |
+| P-n5 | Welcome on every connection | fixed | D§4.6 | Replaces the previous one. |
+| P-n6 | Own typing echo | fixed | D§8.9 | M3. |
+
+The review's NOTES.md assessment is applied in `NOTES.md`: N9, N14, N16
+closed; N3 rewritten; N6 and N8 narrowed; N2, N5, N13, N15 extended; N18 and
+N19 added.
+
+### Security review
+
+| ID | Finding | Disposition | Where | Note |
+|---|---|---|---|---|
+| S-H1 | `x/vt` CPU and memory exhaustion | fixed | D§9.4, D§10.2 | One suggested fix is not available: the parser's data size cannot be set from outside `x/vt` v0.1.1 (checked in its source), so the pre-filter caps string payloads instead. The revision 2 pre-filter could be bypassed; redesigned under V-S-1. M4 limits. |
+| S-H2 | `pipe` child inherits `APRON_TOKEN` | fixed | D§9.7 | M5 test with `env`. |
+| S-M1 | Mention chips show the display name | fixed | D§4.3, D§9.2 | Decision 8. M3. |
+| S-M2 | Homoglyph and invisible-character names | fixed | D§4.3, D§9.1, D§9.2 | M0. |
+| S-M3 | Forged layout; silently removed sequences | fixed | D§8.5, D§9.1, D§9.2 | Gutter, `↪`, `␛`. M0, M2. |
+| S-M4 | Shown URL is not the opened URL | fixed | D§9.3, D§7.3 | Decision 7. M0, M1, M3. |
+| S-M5 | Token rotation races; ephemeral tokens persisted | fixed | D§7.6 | Decision 5. One account file per address. M1. |
+| S-M6 | WebSocket library follows redirects | fixed | D§5.2, D§9.5, D§7.4 | M1. |
+| S-M7 | Secrets in errors and the debug log | fixed | D§9.6 | M1, M5. |
+| S-M8 | `pipe`: room, title, `write_url`, fence, stdin | fixed | D§9.7 | Decision D3: same origin, or the per-server `pipe_write_origins`. M5. |
+| S-M9 | Unbounded memory | fixed | D§4.6, D§8.10 | Revision 2 limited counts only; byte budgets added under V-S-6. M0, M4. |
+| S-M10 | `y` copies what is not shown | fixed | D§9.3, D§8.6 | M3. |
+| S-M11 | Input bypasses `sanitize.Safe` | fixed | D§2, D§9.1 | Decision 6. M2, M3. |
+| S-L1 | Loopback listener edge cases | fixed | D§7.3 | M1. |
+| S-L2 | `iss` ignored | fixed | D§7.3 step 8 | Checked when present, though §4.12.1 does not require it. N16 closed. M1. |
+| S-L3 | Login reconnect must not send a token | fixed | D§7.3 step 9 | One stated exception: `--register` on an account. M1. |
+| S-L4 | Starting the browser | fixed | D§7.3, D§9.3 | M1. |
+| S-L5 | File-system hardening | fixed | D§9.6 | Linux: `prctl(PR_SET_DUMPABLE, 0)` in every command; `execve` resets it for `pipe`'s child. Elsewhere `RLIMIT_CORE=0`, except in `pipe`, whose child would inherit it. M1, M5. |
+| S-L6 | Clamp server-controlled timers | fixed | D§9.8 | M1. |
+| S-L7 | Notification flood; markup | fixed | D§8.11 | M4. |
+| S-L8 | Width and grapheme tricks | fixed | D§9.1 | M0. |
+| S-L9 | A.4 link parsing | fixed | D§9.3 | M3. |
+| S-L10 | Keychain is not stronger on macOS | fixed | D§7.6 | Documented. |
+| S-L11 | VT emulator notes | fixed | D§9.4, D§9.2 | M4. |
+| S-L12 | Loopback detection | fixed | D§9.5 | M1. |
+
+The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
+(§5.3), S-L9 (§5.4), S-H1, S-M9 (§5.6), and S-L3 (§4.12.4).
+
+### UX review
+
+| ID | Finding | Disposition | Where | Note |
+|---|---|---|---|---|
+| UX-1 | No first run; no sign-in from the TUI | fixed | D§7.1, D§7.2 | Cancel and scheme choice added under V-UX-1, V-UX-11. M1, M2. |
+| UX-2 | Pasted-redirect path confuses | partly | D§7.3 | Text, paste parsing, countdown, OSC 52 in M1; iPhone and partial paste under V-UX-2. `--qr` is later (decisions: "possible later"), or M2 if the M1 hand check shows that OSC 52 does not reach the phone. |
+| UX-3 | Bindings that do not arrive | fixed | D§8.3 | Decision 9. `keys` in M1; table test in M2. |
+| UX-4 | No mode model | fixed | D§8.2 | M2, M3. |
+| UX-5 | Pending and failed sends not shown | fixed | D§5.4 | Decision 4. Send order under V-UX-7. M2. |
+| UX-6 | Read cursor depends on focus events | fixed | D§4.5 | Focus and recent input together (V-UX-6). M2. |
+| UX-7 | Narrow panes and resizing | fixed | D§8.1 | M2. |
+| UX-8 | Messages disappear after a long sleep | fixed | D§4.4, D§6.4 | Segments and gap rows. Decision 3. Gap direction and the read cursor under V-UX-5. M2. |
+| UX-9 | Multi-line paste must not send | fixed | D§8.3 | Line endings and the trailing-break burst under V-UX-3. M2. |
+| UX-10 | Errors and retries have no place | fixed | D§8.5 | Reconnect is `Ctrl+T`, not the suggested `Ctrl+R`, which is input history (UX-12). M2. |
+| UX-11 | `?` on an empty input | fixed | D§8.3, D§8.7 | `?` only in selection; `/keys`. `/help` goes to the server, and the client adds a line that points to `/keys` (V-UX-10). |
+| UX-12 | `Up` and input history | fixed | D§8.3 | Decision 1. History on `Ctrl+R`: the suggested `Ctrl+Up`/`Alt+Up` do not always arrive. |
+| UX-13 | `Ctrl+N`/`Ctrl+P`/`Tab` in popups | fixed | D§8.3 | M3. |
+| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9. M4. |
+| UX-15 | Mouse | fixed | D§8.1 | Decision D2: on by default, tap selects, `Ctrl+Y` toggles (V-UX-4). M2. |
+| UX-16 | Reaction picker | fixed | D§8.6 | M3. |
+| UX-17 | Expanded terminal embed | fixed | D§8.10 | M4. |
+| UX-18 | Color-only cues; `NO_COLOR` | fixed | D§8.1, D§8.4 | M2. |
+| UX-19 | No loading state | fixed | D§4.4, D§4.5, D§8.4, D§8.5 | Decision 2. M2. |
+| UX-20 | Several servers | fixed | D§8.4 | M2. |
+| UX-21 | Copy and open fail silently | fixed | D§8.6 | Decision 7. M3. |
+| UX-22 | Notifications in a multiplexer | fixed | D§8.11 | M4. |
+| UX-23 | Reconnect status has no reason | fixed | D§5.1 | M2. |
+| UX-24 | No mention feedback in the input | partly | D§8.8 | Highlight: fixed. Role mentions: out of scope (N21). M3. |
+| UX-25 | Usability by milestone | fixed | D§12 | Unread, bell, first run, pending rows, paste safety, mode badge moved to M2. |
+| UX-26 | `pipe` UX | partly | D§8.12 | Window size is not forwarded: readers render 80×40 (§4.8.6). M5. |
+| UX-27 | `tail` line format | fixed | D§8.12 | M1. |
+| UX-N-a | Time format, separators, grouping | fixed | D§8.1 | |
+| UX-N-b | URL once; wrap without inserted characters | partly | D§8.5, D§8.6, D§9.3 | URL once: yes. In the pane a wrapped URL sits behind the gutter and is not expected to be detected; the `o` view is the path that keeps the URL clean (V-UX-9). |
+| UX-N-c | Help lists hidden keys greyed; filter | fixed | D§8.2, D§8.3 | |
+| UX-N-d | Typing line with many typists | fixed | D§8.9 | |
+| UX-N-e | Fold long messages | fixed | D§8.5 | M3. |
+| UX-N-f | Unread count in the window title | fixed | D§8.1 | Opt-in (`title_unread`); the default title stays fixed. |
+| UX-N-g | Delete and refused-edit wording | fixed | D§8.6 | |
+| UX-N-h | Readable version warning | fixed | D§1 | |
+
+The UX review's recommendations on revision 1's §13 were inputs to the
+owner's decisions and are covered by `docs/reviews/decisions.md`.
+
+### Verification of revision 2: protocol (`verify-protocol.md`)
+
+The report verified 22 of 23 dispositions. The rows are its "partly" item and
+its new issues, with its numbers.
+
+| ID | Item | Disposition | Where | Note |
+|---|---|---|---|---|
+| V-P-1 | (Major) A room without a segment shows nothing | fixed | D§4.4, D§6.5, D§6.7 | Three display modes: covered, direct, failed. Direct and failed show every delivered message; failed has a failure row at `C`. The suggested "tip from the first live record" is not used: it would claim coverage (I1) that a failed room does not have. M0, M2. |
+| V-P-2 | (Major, and P-m2 "partly") Validation rejects valid newest pages | fixed | D§6.5, D§6.4 | Checks by request direction; the `more: true` rule against `before` is forward only. M0 table, M2 scenario. |
+| V-P-3 | "Every room becomes pending" in D§5.6, D§5.7 | fixed | D§5.6, D§5.7, D§6.3 | "Every tracked room". M2. |
+| V-P-4 | `H` after a buffer overflow; no restart cap | fixed | D§6.1, D§6.3, D§6.5 | `H := head` at the overflow; three restarts, then `failed`. M2. |
+| V-P-5 | Stale or deleted messages above a cap gap | fixed (wording and stated limit) | D§4.4, D§6.4, D§6.6 | The gap row says `messages above may be out of date`; loading forward applies the changes. **Declined:** loading the gap in the background for the room in view. That is the unbounded paging that decision 3 caps. M2. |
+| V-P-6 | A successful edit whose result was lost fails with "changed meanwhile" | fixed | D§5.4 | An entry whose intended state already holds is done. M3. |
+| V-P-7 | (Nit) A rename starts a recovery | fixed | D§6.4 | Compare `latest_log_id` with `C` after the frame's records applied. M2. |
+| V-P-8 | (Nit) "Tracked" must say joined thread | fixed | D§6.3 | With the reason. |
+| V-P-9 | (Nit) Guest no longer offered; `room_list` timeout | fixed | D§5.2, D§5.3 | `SignedOut` with a reason; close and reconnect. M1. |
+| V-P-10 | (Observation) Skipped fixtures drop identity coverage | fixed | D§6.8 | Assertions ported to fakeserver scenarios. M2. |
+
+### Verification of revision 2: security (`verify-security.md`)
+
+The report verified 22 of 25 dispositions; S-H1, S-M9, and S-L5 were "partly"
+and are closed by V-S-1, V-S-6, and the S-L5 row above.
+
+| ID | Item | Disposition | Where | Note |
+|---|---|---|---|---|
+| V-S-1 | (Medium) The pre-filter can be bypassed: uncapped parameters, 8-bit introducers, desynchronization | fixed, by another construction | D§9.4, D§10.2 | The filter is driven by an `ansi.Parser` and mirrors its states exactly. Every CSI and DCS parameter saturates at 3200 (the cells of the 80×40 screen); strings are cut with their terminator kept; 8-bit introducers pass in place, classified by the tracker; 4 KiB chunks; differential fuzz test. **Not done as asked:** buffering each CSI and re-emitting it with per-command clamps. Holding one number is safer (no replay of aborted sequences, no serializer), at the price of a per-byte bound of about 12 µs instead of 2 µs, which the budget covers. M4. |
+| V-S-2 | (Low) Re-render churn | fixed | D§9.4, D§8.10 | In-view only, cancel, cached "too complex". M4. |
+| V-S-3 | (Low) Confusable `user_id`s; completion changes an ID | fixed | D§4.3, D§8.8, D§9.1, D§9.2 | Collision key on IDs; `[≈]` marker; completion inserts an ID only when sanitizing leaves it unchanged; one function, `sanitize.Ident`. M0, M3. |
+| V-S-4 | (Low) Other secret paths into the `pipe` child | fixed | D§9.7, D§7.2 | `pipe` refuses `--token`; fds 0–2 only, tested; the same-user read of `account.json` is noted as inherent. M5. |
+| V-S-5 | (Low) CLI output outside the `Safe` type | fixed | D§2, D§9.1, D§7.3 | Package `out`; the sign-in URL printed as `sanitize.URL` gives it; ASCII-only echo. M1. |
+| V-S-6 | (Low) Byte budgets (completes S-M9) | fixed | D§4.6 | 128 MiB of records and 32 MiB of users per server, with an eviction order; 5 000 room records. M0, M4. |
+| V-S-7 | (Low) Config directory; OSC 52 notes | fixed, one part changed | D§9.6, D§8.6 | Ownership and no group or world write for the config files. **Changed:** symlinks are followed there (dotfiles), with the rule on the target. OSC 52: base64, 100 KiB cap; the `o` view warns on shell characters. M1, M3. |
+
+### Verification of revision 2: UX (`verify-ux.md`)
+
+The report verified 28 of 35 dispositions. V-UX-1 to V-UX-10 are its "short
+list of text changes"; the others are the remaining gaps from its table,
+journeys, and key-conflict section.
+
+| ID | Item | Disposition | Where | Note |
+|---|---|---|---|---|
+| V-UX-1 | Cancel for the in-UI sign-in (UX-1) | fixed | D§7.1, D§7.3 | `Ctrl+C`, `Ctrl+D`, `Esc` cancel the sign-in only; a new attempt on `Enter`. M1, M2. |
+| V-UX-2 | iOS Safari hides the callback address; `https` upgrade (UX-2) | fixed | D§7.3 | iPhone line in the text; `http` or `https`, no scheme, or query-only accepted when `code` and `state` are there and every present part matches `redirect_uri`. M1. |
+| V-UX-3 | Line endings; a burst that ends in a line break; Return as LF (UX-9) | fixed, one part changed | D§8.3 | `\r`, `\n`, `\r\n` are one break. A single trailing break in a burst is Return. **Changed:** no automatic switch to "LF sends" (the client cannot know that a terminal never sends CR); `return_key`, `/set return lf`, and a hint instead. M1 hand check, M2. |
+| V-UX-4 | What a tap does; a runtime mouse toggle (UX-15, D2) | fixed | D§8.1, D§8.3 | Decision D2. M2. |
+| V-UX-5 | `LoadGap` wording and direction; where a room opens; `R` across a gap (UX-8) | fixed | D§6.4, D§4.5 | `LoadNewer` from above, `LoadOlder` from below; opens at the divider; `R` never crosses unloaded content; `/read` and `m` to cross on purpose. M2. |
+| V-UX-6 | Marked read while the phone app is in the background (UX-6) | fixed | D§4.5, D§8.9 | Attended = no FocusOut **and** input within the idle time. M2. |
+| V-UX-7 | Outbox order; `R` retries in order (UX-5) | fixed | D§5.4 | One message at a time per room; a failed head holds the queue; `R` retries from the head. M2. |
+| V-UX-8 | Unbound `Alt+x` in the input | fixed | D§8.2 | Handled as `Esc`, `x`. M2. |
+| V-UX-9 | URLs in the pane are not clickable (N-b) | fixed | D§8.5, D§8.6, D§9.3 | Said plainly; the `o` view draws URLs from column 0, no frame, no capture. M3. |
+| V-UX-10 | `/help` footer (UX-11) | fixed | D§8.7 | M3. |
+| V-UX-11 | Guest when a passkey is also offered; an address that does not answer | fixed | D§7.1, D§7.2 | A scheme choice; named errors. M1, M2. |
+| V-UX-12 | `live` over a dead link; `R` on a `sending` row | fixed | D§5.1, D§5.4 | `no reply for 8s`; `R` writes the same frame again. M2. |
+| V-UX-13 | Digits after `:` in the reaction picker | fixed | D§8.6 | M3. |
+| V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit; `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
+| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P` | fixed | D§8.3 | README note; each action has another path. |
+| V-UX-16 | Hand checks: OSC 52 on the phone and `--qr`; capitalization of `r`/`R`; wheel for a swipe; focus events | fixed | D§12 M1, M2; D§7.3; D§8.6 | Listed in the hand checks, with what each result changes. **Declined for now:** printing the sign-in URL inside a box. It does not help a long-press select a wrapped URL, and OSC 52 or `--qr` is the real path. |
+| V-UX-17 | A room recovered with the 5-page cap, then opened | fixed | D§6.4 | It keeps its gap; no top-up. |
+| V-UX-D1–D3 | Recommendations on D1–D3 | decided by the owner | D§13 | Built in as decided. |
