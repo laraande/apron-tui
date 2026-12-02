@@ -81,6 +81,9 @@ type loginEnv struct {
 	openBrowser func(url string) error
 	goos        string
 	wait        time.Duration // for the redirect
+	// silent reports a connection that heard nothing for too long
+	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
+	silent func(*client.Bare) bool
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
@@ -178,7 +181,8 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	}
 	store := auth.NewStore(sd)
 	// An unsafe account file is refused before anything is sent.
-	if _, _, err := store.Load(addr); err != nil {
+	stored, _, err := store.Load(addr)
+	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
 		return 1
 	}
@@ -204,6 +208,11 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 		return 1
 	}
 	defer stop()
+	if !s.raw && !f.replace && stored.UserID != "" {
+		// S-M5: nobody can be asked later, so say it before the code is
+		// used, not after.
+		e.Printf("login: the stored account of this server is @%s's. Without a terminal, a sign-in as another user is stored only with --replace.", sanitize.Ident(stored.UserID))
+	}
 	res, err := s.run(ctx)
 	if err != nil {
 		if errors.Is(err, errCancelled) || ctx.Err() != nil {
@@ -221,14 +230,11 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, replace bool, o, e *out.Printer) int {
 	you := res.you
 	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
-	if res.token == "" {
+	// N53: without a token, or with one from a server that does not offer
+	// the token scheme (N47), nothing can sign back in: nothing is stored
+	// and the server is not added.
+	if res.token == "" || !offers(res.server, "token") {
 		e.Printf("login: the server gave no token to sign back in with, so nothing was stored")
-		return 1
-	}
-	if !offers(res.server, "token") {
-		// N47: a token from a server that does not offer the token scheme
-		// cannot be used to sign back in.
-		e.Printf("login: the server does not offer token sign-in, so the account cannot be stored")
 		return 1
 	}
 	// S-M5: another user's account is replaced when the user says so, or
@@ -238,11 +244,14 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 	case replace:
 		ask = func(string, string) bool { return true }
 	case s.raw:
-		ask = s.askReplace
+		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
 	}
 	err := saveAccount(ctx, store, s.addr, auth.Account{Scheme: "token", Token: res.token, UserID: you.UserID}, ask)
 	var oe *auth.OtherUserError
 	switch {
+	case ctx.Err() != nil && errors.Is(err, errNotReplaced):
+		e.Printf("sign-in cancelled")
+		return 1
 	case errors.As(err, &oe):
 		e.Printf("login: not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
 		return 1

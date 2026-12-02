@@ -207,6 +207,22 @@ func TestTailStoredDeniedTokenOnly(t *testing.T) {
 	}
 }
 
+// A passkey that only makes new accounts (webauthn only in signup) does not
+// sign the stored user back in: the hint says how to store a token.
+func TestTailStoredDeniedSignupOnlyPasskey(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["token"],"signup":["webauthn"]}`)
+	a := c.Expect("auth")
+	c.ReplyError(a.ID, -32001, "Token expired")
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: to store a new token: apron-tui tail --token-stdin --save "+srv.URL) || strings.Contains(r.stderr.String(), "apron-tui login") {
+		t.Errorf("stderr:\n%s", r.stderr.String())
+	}
+}
+
 func TestTailTokenFlagErrors(t *testing.T) {
 	for _, tt := range []struct {
 		opts tailOpts

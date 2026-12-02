@@ -77,6 +77,7 @@ type loginOpts struct {
 	stateDir string
 	cfgDir   string
 	goos     string
+	silent   bool // every connection counts as silent
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -110,6 +111,9 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	if opts.noTTY {
 		env.tty = nil
+	}
+	if opts.silent {
+		env.silent = func(*client.Bare) bool { return true }
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	r.cancel = cancel
@@ -595,6 +599,8 @@ func TestLoginOtherUserAsks(t *testing.T) {
 		{"Enter", "\r", false, nil, false},
 		{"a paste that starts with y", "yes please", false, nil, false},
 		{"yes", "y", false, nil, true},
+		{"yes with Enter in the same read", "y\r", false, nil, true},
+		{"Yes with CRLF", "Y\r\n", false, nil, true},
 		{"no terminal", "", true, nil, false},
 		{"--replace", "", true, []string{"--replace"}, true},
 	} {
@@ -659,9 +665,48 @@ func TestN53_NoTokenStoresNothing(t *testing.T) {
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server gave no token to sign back in with") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
-	if _, ok := storedAccount(t, r.stateDir, srv.URL); ok {
+	checkNothingStored(t, r, srv.URL)
+}
+
+// checkNothingStored: no account file, and the server is not added to
+// servers.toml.
+func checkNothingStored(t *testing.T, r *loginRun, addr string) {
+	t.Helper()
+	if _, ok := storedAccount(t, r.stateDir, addr); ok {
 		t.Error("an account was stored")
 	}
+	if cfg, err := config.Load(r.cfgDir); err != nil || len(cfg.Servers) != 0 {
+		t.Errorf("servers.toml: %+v, %v", cfg.Servers, err)
+	}
+}
+
+// N53, N47: a token from a server that does not offer the token scheme
+// cannot sign back in: nothing is stored, the server is not added.
+func TestN53_TokenNotOfferedStoresNothing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, `{"apron":10,"auth":["webauthn"]}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server gave no token to sign back in with") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkNothingStored(t, r, srv.URL)
+}
+
+// N42: a result without an identity authenticated nothing (§3.2).
+func TestN42_LoginResultWithoutIdentity(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", `{"token":"st_X"}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server's sign-in result has no identity") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkNothingStored(t, r, srv.URL)
 }
 
 func TestLoginFinishDenied(t *testing.T) {
@@ -731,8 +776,8 @@ func TestLoginNoPageScheme(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
-	c.SendServer(`{"apron":10,"auth":["token","guest"]}`)
-	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "offers no passkey or sign-in page") {
+	c.SendServer(`{"apron":10,"auth":["token"],"signup":["guest"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "offers no passkey or sign-in page (it offers token, guest)") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
 	c.ExpectClosed()
@@ -1071,4 +1116,228 @@ func TestLoginLoopbackWithoutCode(t *testing.T) {
 	if code := r.wait(t); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 	}
+}
+
+// docs/DESIGN.md §7.3 step 9: a connection that heard nothing for too long
+// is replaced before the finish. The code goes once, on a new bare
+// connection that sends no Origin and no token first (S-L3, N45).
+func TestLoginSilentConnectionRedials(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	r := startLogin(t, loginOpts{stateDir: sd, silent: true}, "--replace", srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	c2 := srv.Accept()
+	if o := c2.Header.Get("Origin"); o != "" {
+		t.Errorf("Origin %q on the new connection", o)
+	}
+	c2.SendServer(passkeyServer)
+	finish(t, c2, q, "C", adaResult)
+	c.ExpectClosed() // the old connection got no finish
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// The code is sent at most once on a redialed connection: when the
+// connection of a silent redial is lost too, login stops instead of
+// sending the code a third time.
+func TestLoginSilentRedialSendsOnce(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{silent: true}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	c2 := srv.Accept()
+	c2.SendServer(passkeyServer)
+	expectAuth(t, c2)
+	c2.Close()
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c.ExpectClosed()
+	if n := srv.Hits(); n != 2 {
+		t.Errorf("%d connections, want 2", n)
+	}
+	checkNothingStored(t, r, srv.URL)
+}
+
+// N54: a finish whose reply was lost is sent once more, on a new bare
+// connection. When the server then refuses it (the code may have been used
+// by the first), the message says what happened.
+func TestN54_FinishRetriedAfterLostReply(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	expectAuth(t, c)
+	c.Close()
+	c2 := srv.Accept()
+	if o := c2.Header.Get("Origin"); o != "" {
+		t.Errorf("Origin %q on the new connection", o)
+	}
+	c2.SendServer(passkeyServer)
+	f, p := expectAuth(t, c2)
+	if p.Code != "C" || p.Step != "finish" || p.Token != "" {
+		t.Errorf("retried finish %s", f.Params)
+	}
+	c2.ReplyError(f.ID, -32001, "Invalid or expired code")
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	for _, sub := range []string{"the server refused the sign-in: Invalid or expired code", "the connection was lost after the code was sent", "apron-tui login"} {
+		if !strings.Contains(r.stderr.String(), sub) {
+			t.Errorf("output lacks %q:\n%s", sub, r.stderr.String())
+		}
+	}
+}
+
+// A signal while the replace question waits ends login, with the terminal
+// restored and the stored account kept.
+func TestLoginReplaceQuestionInterrupted(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+	r.cancel()
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account changed")
+	}
+	if r.term.raw.Load() {
+		t.Error("the terminal was left in raw mode")
+	}
+}
+
+// The replace prompt is redrawn on one row: a long user id is shortened in
+// it (docs/DESIGN.md §7.1); the line above names it whole.
+func TestLoginReplacePromptShort(t *testing.T) {
+	srv := fakeserver.Start(t)
+	long := strings.Repeat("b", 60)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: long})
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", `{"you":{"user_id":"`+strings.Repeat("a", 60)+`"},"token":"st_A"}`)
+	waitFor(t, r.stderr, "The stored account of this server is @"+long+"'s.")
+	waitFor(t, r.stderr, "? [y/N] ")
+	out := r.stderr.String()
+	prompt := out[strings.LastIndex(out, "\r")+1:]
+	if n := len([]rune(strings.TrimSuffix(prompt, "\x1b[K"))); n > 40 || !strings.Contains(prompt, "…") {
+		t.Errorf("prompt %q, %d columns", prompt, n)
+	}
+	r.term.typeKeys(t, "n")
+	r.wait(t)
+}
+
+// docs/DESIGN.md §7.2 row 3: a begin whose page address is not usable
+// falls through to the next page sign-in, as one without external does.
+func TestLoginInvalidPageFallsThrough(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"https://127.0.0.1@evil.example/passkey"}}`)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "external" {
+		t.Fatalf("second begin %s", f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=CX&state="+q.Get("state")+"\r")
+	f, _ = expectAuth(t, c)
+	c.Reply(f.ID, adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// A passkey begin without a page, and no other page sign-in.
+func TestLoginNoPageForTerminal(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"challenge_id":"ch","public_key":{"rpId":"127.0.0.1"}}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "has no page for terminal clients") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// docs/DESIGN.md §7.3 step 8: a declined sign-in that comes back through
+// the listener ends the sign-in, as a pasted one does.
+func TestLoginLoopbackDeclined(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	resp, err := http.Get(q.Get("redirect_uri") + "?error=access_denied&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "declined") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c.ExpectClosed()
+	checkNothingStored(t, r, srv.URL)
+}
+
+// With stdin ended, a paste from an older attempt cannot be followed by
+// Enter: the message does not offer it.
+func TestLoginStalePasteAtEOF(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{noTTY: true, wait: 300 * time.Millisecond}, srv.URL)
+	begin(t, srv, passkeyServer)
+	q1 := r.link(t, 1)
+	waitFor(t, r.stderr, "The time is up")
+	r.term.typeKeys(t, "\n")
+	r.link(t, 2)
+	r.term.typeKeys(t, "?code=C&state="+q1.Get("state")+"\n")
+	r.term.w.Close()
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	tail := r.stderr.String()[strings.LastIndex(r.stderr.String(), "login: "):]
+	if !strings.Contains(tail, "older sign-in attempt, and stdin has ended") || strings.Contains(tail, "Enter") {
+		t.Errorf("output:\n%s", r.stderr.String())
+	}
+}
+
+// Without a terminal nobody can be asked before another user's account is
+// replaced: login says so before the link, not after the code is used.
+func TestLoginNoTerminalStoredOtherWarns(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, srv.URL)
+	begin(t, srv, passkeyServer)
+	r.link(t, 1)
+	out := r.stderr.String()
+	note := strings.Index(out, "the stored account of this server is @bob's")
+	if note < 0 || note > strings.Index(out, "1. Open this link") || !strings.Contains(out, "--replace") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
+// docs/DESIGN.md §7.2: the label of the scheme in use is shown.
+func TestLoginShowsLabel(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	begin(t, srv, `{"apron":10,"auth":["webauthn","token"],"labels":{"webauthn":"Passkey of Example"}}`)
+	r.link(t, 1)
+	waitFor(t, r.stderr, "Sign in with: Passkey of Example")
+	r.term.typeKeys(t, "\x03")
+	r.wait(t)
 }

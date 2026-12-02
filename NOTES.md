@@ -38,6 +38,9 @@ N11; N45 added from the demo; N46 and N47 added.
 Revised on 2026-12-01 with M1.2b (`tail` token flags, `logout`): test for
 N10; N48 and N49 added.
 
+Revised on 2026-12-02 with M1.3b (`login` with a passkey): N52, N53, and
+N54 added; `login` tests for N42, N43, N45, N47, and N48.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -91,18 +94,19 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
-| N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
+| N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` is the M1.3b hand check |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
-| N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
+| N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
-| N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing` | open, interim |
+| N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
+| N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -785,8 +789,10 @@ it does not say what the client does next: no `denied`, no `retry_after`.
 - Interim: `SignedOut` with the reason "the server's sign-in result has no
   identity"; no automatic retry, since the same request would give the
   same result.
-- Code: `internal/client/session.go` (`authResult`). Test:
-  `TestN42_AuthResultWithoutIdentitySignsOut`.
+- Code: `internal/client/session.go` (`authResult`); for a page sign-in,
+  `cmd/apron-tui/signin.go` (`run`) ends `login` with the same reason and
+  stores nothing. Tests: `TestN42_AuthResultWithoutIdentitySignsOut`,
+  `TestN42_LoginResultWithoutIdentity`.
 
 ### N43. An id-less error before the `server` frame (§1.1, §3.1)
 
@@ -886,9 +892,10 @@ it would send `scheme: "token"`, which that server calls `unsupported`
 - Interim: a token is kept only when the server offers `token`. Otherwise
   the account keeps its scheme, so a guest (decision D1) signs in again as a
   guest instead of being stranded.
-- Code: `internal/auth/store.go` (`Grant.Signed`). Tests:
-  `TestN47_TokenFromServerWithoutTokenScheme`,
-  `TestN47_TokenNotOfferedNotKept`.
+- Code: `internal/auth/store.go` (`Grant.Signed`), and
+  `cmd/apron-tui/login.go` (`finishLogin`), where such a token is not
+  stored at all (N53). Tests: `TestN47_TokenFromServerWithoutTokenScheme`,
+  `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`.
 
 
 ### N48. `name` on a sign-in to an existing identity (§3.2, §3.3.2, B.3)
@@ -994,8 +1001,31 @@ that cannot keep the finish connection open has nothing to store, and
   held when the finish was sent (N47).
 - Later (M2.3): the UI may adopt the finish connection into a `Session`
   instead, or call the server unsupported.
-- Code: `cmd/apron-tui/login.go` (`finishLogin`). Test:
-  `TestN53_NoTokenStoresNothing`.
+- Code: `cmd/apron-tui/login.go` (`finishLogin`). Tests:
+  `TestN53_NoTokenStoresNothing` (a result without `token`),
+  `TestN53_TokenNotOfferedStoresNothing` (a token from a server that does
+  not offer `token`).
+
+### N54. A finish whose reply was lost (§1.2, §4.12.3, §4.12.4)
+
+A code is single use (§4.12.3), and "a failed redemption MAY use up the
+code" (§4.12.4). When the connection ends after the client sent the finish
+and before the reply came, the client cannot tell whether the server
+redeemed the code. §4.10.1 says a code finishes on any connection, but not
+whether sending the same code and verifier again gives the same result.
+
+- Question: is a redemption idempotent for the same `code` and
+  `code_verifier`, at least for a short time, so that a client whose reply
+  was lost can get the result again?
+- Interim: the finish is sent once more, on a new bare connection (S-L3).
+  When the server refuses it, `login` shows the server's message and says
+  that the connection was lost after the code was sent and that the server
+  may have used the code; run `login` again. A code that already went out
+  on a new connection (after a silent one, docs/DESIGN.md §7.3 step 9) is
+  not sent a third time.
+- Code: `cmd/apron-tui/signin.go` (`run`). Test:
+  `TestN54_FinishRetriedAfterLostReply`; `TestLoginSilentRedialSendsOnce`
+  for the limit.
 
 ## Closed
 

@@ -12,7 +12,8 @@ protocol, written in Go. It is built to run inside a terminal multiplexer
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
 
-Coming next: more ways to sign in with `login` (guest, token), then the UI.
+Coming next: more ways to sign in with `login` (guest, token, and
+`--register` to make an account with a new passkey), then the UI.
 The plan is in [docs/DESIGN.md](docs/DESIGN.md) §12.
 
 ## Build
@@ -76,7 +77,7 @@ ssh -L 41234:127.0.0.1:41234 pi        # on the machine with the browser
 
 Logging in as another user than the one stored for the server asks before it
 replaces that account (`--replace` replaces without asking, and is needed
-without a terminal).
+without a terminal; `login` says so before it prints the link).
 
 | Flag | Effect |
 |---|---|

@@ -123,7 +123,10 @@ Rules that tests enforce (an import-graph test in `internal/`):
   `pipe`; `keys`) print server data (`title`, `labels`, `welcome`, room
   titles, error messages, message text) only through `out`, whose functions
   take `sanitize.Safe`. A test fails when a file under `cmd/` writes to
-  `os.Stdout` or `os.Stderr` in any other way (V-S-5).
+  `os.Stdout` or `os.Stderr` in any other way (V-S-5). The one exception is
+  `notify`'s out-of-band sequences, such as the OSC 52 copy of the sign-in
+  link: they carry text only base64-encoded, so nothing in it can end the
+  sequence or reach the screen.
 
 Why the extra packages:
 
@@ -1274,13 +1277,16 @@ address = "wss://chat.example/ws"
 
 Offered schemes are `server.auth` plus `server.signup` (§3.2). `server.labels`
 and `server.welcome` are shown, sanitized. The address is always shown next to
-the `title` (§3.1).
+the `title` (§3.1). Until the scheme question below (V-UX-11) exists, `login`
+shows the label of the scheme it uses (`Sign in with: <label>`), and the
+welcome as plain text: it is CommonMark (§3.2), rendered once
+`internal/render` exists (M2.2).
 
 | Order | Condition | Action |
 |---|---|---|
 | 1 | `--token`, `--token-stdin`, or `$APRON_TOKEN` | `auth {scheme:"token", token}`. Also covers invite tokens (B.3): the result's own `token` replaces the invite. |
 | 2 | `--guest`, or `guest` is the only usable scheme | `auth {scheme:"guest", name?}` |
-| 3 | `webauthn` in `server.auth` | Passkey page with `action: "login"` (D§7.3). If the begin result has no `external`, or the begin is refused, fall through; when no row gives a page, the first refusal is shown. |
+| 3 | `webauthn` in `server.auth` | Passkey page with `action: "login"` (D§7.3). If the begin result has no `external`, its `url` cannot be used (D§7.3 step 2), or the begin is refused, fall through; when no row gives a page, the first refusal is shown. |
 | 4 | `webauthn` only in `server.signup`, or `--register` | Passkey page with `action: "register"` (§4.10; P-m6). |
 | 5 | `external` offered | The same flow with `scheme:"external"` (§4.12). |
 | 6 | `guest` offered | As 2. |
@@ -1395,7 +1401,10 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    a code finishes on any connection (§4.10.1). A connection that heard
    nothing from the server for 2 × the ping interval + 10 s (the check of
    D§5.2 step 3) counts as dropped, since a NAT or Wi-Fi drop leaves it open
-   but dead; the code is then sent once, on the new connection. **This connection is a bare one.** It is not a `client.Session`,
+   but dead; the code is then sent once, on the new connection. A finish
+   whose connection ends before the reply is sent once more on a new bare
+   connection (N54), but never a third time: a code that already went out
+   on a new connection is not sent again. **This connection is a bare one.** It is not a `client.Session`,
    and it never sends a token `auth` first: on a signed-in connection the
    finish would add the identity to whatever account the stored token belongs
    to (§4.12.4; S-L3). The one exception is the explicit `--register` above.
@@ -1566,7 +1575,10 @@ Decision 5, with S-M5.
   replace a stored account whose `user_id` differs from the new `you`, it asks
   first (`--replace` for scripts). `tail --save` runs unattended and does not
   ask: without `--replace` it keeps the stored account, warns, and keeps the
-  new token in memory for this run.
+  new token in memory for this run. `login` without a terminal cannot ask
+  either: it says so before it prints the link, and then stores another
+  user's account only with `--replace`. The answer is `y` or `Y` alone, or
+  followed by Enter in the same read; a paste that starts with `y` is a no.
 - **Never cached across connections**, except in an ephemeral session: each
   `auth` reads the token from the store under the lock.
 - One account per server address.
@@ -3121,7 +3133,7 @@ and are closed by V-S-1, V-S-6, and the S-L5 row above.
 | V-S-2 | (Low) Re-render churn | fixed | D§9.4, D§8.10 | In-view only, cancel, cached "too complex". M4. |
 | V-S-3 | (Low) Confusable `user_id`s; completion changes an ID | fixed | D§4.3, D§8.8, D§9.1, D§9.2 | Collision key on IDs; `[≈]` marker; completion inserts an ID only when sanitizing leaves it unchanged; one function, `sanitize.Ident`. M0, M3. |
 | V-S-4 | (Low) Other secret paths into the `pipe` child | fixed | D§9.7, D§7.2 | `pipe` refuses `--token`; fds 0–2 only, tested; the same-user read of `account.json` is noted as inherent. M5. |
-| V-S-5 | (Low) CLI output outside the `Safe` type | fixed | D§2, D§9.1, D§7.3 | Package `out`; the sign-in URL printed as `sanitize.URL` gives it; ASCII-only echo. M1. |
+| V-S-5 | (Low) CLI output outside the `Safe` type | fixed | D§2, D§9.1, D§7.3 | Package `out`; the sign-in URL printed as `sanitize.URL` gives it; ASCII-only echo; `notify`'s OSC 52 copy is base64 (D§2). M1. |
 | V-S-6 | (Low) Byte budgets (completes S-M9) | fixed | D§4.6 | 128 MiB of records and 32 MiB of users per server, with an eviction order; 5 000 room records. M0, M4. |
 | V-S-7 | (Low) Config directory; OSC 52 notes | fixed, one part changed | D§9.6, D§8.6 | Ownership and no group or world write for the config files. **Changed:** symlinks are followed there (dotfiles), with the rule on the target. OSC 52: base64, 100 KiB cap; the `o` view warns on shell characters. M1, M3. |
 

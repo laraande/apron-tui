@@ -337,7 +337,7 @@ func (t *tailer) saved() {
 // address is the name.
 func (t *tailer) server(ev client.ServerChanged) {
 	srv := ev.Server
-	t.page = len(pages(srv)) > 0
+	t.page = signsBackIn(srv)
 	title := sanitize.Ident(srv.Title)
 	key := title.String() + "\x00" + strconv.Itoa(srv.Apron)
 	if key == t.shown {

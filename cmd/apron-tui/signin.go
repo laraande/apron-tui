@@ -133,6 +133,12 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	gctx, end := s.guard(ctx)
 	b, ext, pg, err := s.begin(gctx)
 	end()
+	if err == nil && s.keyCancel.Load() {
+		// A cancel key read as the begin ended: it still cancels, and
+		// no later error is taken for it.
+		b.Close()
+		err = errCancelled
+	}
 	if err != nil {
 		return signInResult{}, err
 	}
@@ -154,7 +160,12 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	gctx, end = s.guard(ctx)
 	defer end()
 	req := pg.finish(code, a, s.flags.name)
-	if b.Silent() {
+	silent := s.env.silent
+	if silent == nil {
+		silent = (*client.Bare).Silent
+	}
+	redialed, retried := false, false
+	if silent(b) {
 		// docs/DESIGN.md §7.3 step 9: the connection may have died
 		// without being closed while the user was in the browser; a code
 		// finishes on any connection, so it is sent once, on a new one.
@@ -162,12 +173,16 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		if b, err = s.dial(gctx); err != nil {
 			return signInResult{}, err
 		}
+		redialed = true
 	}
 	srv := b.Server() // N47: the frame that holds when the finish is sent
 	ar, err := b.Auth(gctx, req)
-	if errors.Is(err, client.ErrLost) {
-		// The same, for a connection that was closed. Again a bare one
-		// (S-L3).
+	if errors.Is(err, client.ErrLost) && !redialed {
+		// N54: the connection ended with the finish unanswered. The code
+		// is sent once more, on a new bare connection (S-L3); the server
+		// may have used it already, and then refuses it. A code that
+		// already went out on a new connection is not sent again.
+		retried = true
 		b.Close()
 		nb, derr := s.dial(gctx)
 		if derr != nil {
@@ -180,7 +195,14 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	if err != nil {
 		var pe *proto.Error
 		if errors.As(err, &pe) {
-			return signInResult{}, errors.New("the server refused the sign-in: " + pe.Message)
+			msg := "the server refused the sign-in: " + pe.Message
+			if retried {
+				msg += " (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"
+			}
+			return signInResult{}, errors.New(msg)
+		}
+		if errors.Is(err, client.ErrLost) {
+			return signInResult{}, errors.New("the connection was lost after the code was sent; run apron-tui login again")
 		}
 		return signInResult{}, err
 	}
@@ -204,7 +226,7 @@ func (s *pageSignIn) begin(ctx context.Context) (*client.Bare, auth.External, pa
 	ps := pages(srv)
 	if len(ps) == 0 {
 		b.Close()
-		return nil, auth.External{}, page{}, errors.New("this server offers no passkey or sign-in page (it offers " + strings.Join(srv.Auth, ", ") + "); with a token, use apron-tui tail --token-stdin --save")
+		return nil, auth.External{}, page{}, errors.New("this server offers no passkey or sign-in page (it offers " + strings.Join(offered(srv), ", ") + "); with a token, use apron-tui tail --token-stdin --save")
 	}
 	var first error
 	for _, p := range ps {
@@ -223,6 +245,18 @@ func (s *pageSignIn) begin(ctx context.Context) (*client.Bare, auth.External, pa
 			continue
 		}
 		if x, ok := client.External(ar); ok {
+			if _, err := auth.CheckPageURL(x.URL); err != nil {
+				// docs/DESIGN.md §7.2 row 3: a page that cannot be
+				// used falls through, as a missing one does.
+				if first == nil {
+					first = errors.New("the server's sign-in page cannot be used: " + err.Error())
+				}
+				continue
+			}
+			if l, ok := srv.Label(p.scheme); ok && strings.TrimSpace(l) != "" {
+				s.e.Printf("")
+				s.e.Printf("Sign in with: %s", sanitize.Line(l))
+			}
 			return b, x, p, nil
 		}
 		// A begin without external falls through too: a terminal cannot
@@ -294,6 +328,25 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 	return b, nil
 }
 
+// offered lists the schemes of server.auth and then server.signup, each
+// once (§3.2).
+func offered(srv proto.Server) []string {
+	var all []string
+	for _, sc := range append(slices.Clone(srv.Auth), srv.SignupSchemes()...) {
+		if !slices.Contains(all, sc) {
+			all = append(all, sc)
+		}
+	}
+	return all
+}
+
+// signsBackIn reports whether login can sign a stored user back in on
+// srv: a passkey login or an external page. A passkey only in
+// server.signup makes a new account instead (P-m6).
+func signsBackIn(srv proto.Server) bool {
+	return slices.Contains(srv.Auth, "webauthn") || offers(srv, "external")
+}
+
 func beginError(err error) error {
 	var pe *proto.Error
 	if errors.As(err, &pe) {
@@ -346,6 +399,8 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 	keys, eof := s.keys, false
 
 	for {
+		// N52: a new attempt reuses the begin's url with a new state and
+		// verifier; the begin is not sent again.
 		a, err := auth.NewAttempt(ext, s.addr, l.RedirectURI())
 		if err != nil {
 			return nil, "", err
@@ -462,6 +517,10 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 			}
 			if eof {
 				expired.Stop()
+				if errors.Is(err, auth.ErrStaleState) {
+					// Enter cannot follow: stdin has ended.
+					err = errors.New("this address is from an older sign-in attempt, and stdin has ended")
+				}
 				return nil, "", err
 			}
 			s.e.Printf("%s", sanitize.Line(err.Error()))
@@ -569,8 +628,9 @@ func hostOf(s string) string {
 }
 
 // askReplace asks whether to replace the stored account of another user
-// (S-M5). Call it only with the terminal in raw mode.
-func (s *pageSignIn) askReplace(stored, newUser string) bool {
+// (S-M5). Call it only with the terminal in raw mode. A ctx that ends
+// (a signal) is a no.
+func (s *pageSignIn) askReplace(ctx context.Context, stored, newUser string) bool {
 	s.kept = stored
 	// Keys typed before the question (while "Signing in..." showed) are
 	// not its answer.
@@ -583,12 +643,31 @@ func (s *pageSignIn) askReplace(stored, newUser string) bool {
 		}
 	}
 	// The question is a plain line, which may wrap; the prompt that is
-	// redrawn stays short, so a narrow terminal (a phone) shows it on one
-	// row.
+	// redrawn stays under 40 columns (docs/DESIGN.md §7.1).
 	s.e.Printf("The stored account of this server is @%s's.", sanitize.Ident(stored))
-	s.e.Prompt(sanitize.Line("Replace it with @" + sanitize.Ident(newUser).String() + "? [y/N] "))
-	b, ok := <-s.keys
+	s.e.Prompt(sanitize.Line("Replace it with @" + shortIdent(newUser, 14) + "? [y/N] "))
+	var b []byte
+	ok := false
+	select {
+	case b, ok = <-s.keys:
+	case <-ctx.Done():
+	}
 	s.newline()
-	// Only a single y is a yes: a paste that starts with y is not.
-	return ok && len(b) == 1 && (b[0] == 'y' || b[0] == 'Y')
+	return ok && isYes(b)
+}
+
+// isYes reports a y or Y alone, or followed by Enter in the same read (a
+// phone sends the line with Enter). A paste that starts with y is not.
+func isYes(b []byte) bool {
+	t := strings.TrimRight(string(b), "\r\n")
+	return (t == "y" || t == "Y") && len(b)-len(t) <= 2
+}
+
+// shortIdent is the sanitized id, cut to max runes with an ellipsis.
+func shortIdent(id string, max int) string {
+	r := []rune(sanitize.Ident(id).String())
+	if len(r) <= max {
+		return string(r)
+	}
+	return string(r[:max-1]) + "…"
 }
