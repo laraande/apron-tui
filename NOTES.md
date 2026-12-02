@@ -855,8 +855,8 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   without `Origin` (`apron-tui tail --token-stdin --save`), so the message
   above is the demo's answer to an unknown token, not a refusal of tokens
   from apps.
-- Observed on apron-go/10 (`chat.argoncatapult.com/ws`), 2026-12-01: a
-  token from `/invite-device <name>` signs in without `Origin` too.
+- Observed on apron-go/10, 2026-12-01: a token from `/invite-device <name>`
+  signs in without `Origin` too.
 - Observed on both, 2026-12-01 (M1.3b, `login --debug` with stdin closed):
   a webauthn `login` begin on a connection without `Origin` gets `external`
   alone, without `challenge_id` and `public_key`, as §4.10.1 allows "for a
