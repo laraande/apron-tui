@@ -56,6 +56,15 @@ renderer: feed each case whole and one byte at a time; screens must match).
 ## Git workflow
 
 - Never push to `main`. All changes go through pull requests.
+- Commit subjects and PR titles follow Conventional Commits:
+  `type(scope): description`, lower-case type, no period at the end.
+  Types: feat, fix, docs, refactor, test, chore, ci, build, perf.
+  Scope: the package or area (`login`, `auth`, `client`, `ui`,
+  `keys`, `notes`, `design`), or none. A change to a command, flag,
+  config or file format that breaks existing use is marked with `!`
+  (`feat(config)!: ...`) and a `BREAKING CHANGE:` footer.
+  Examples: `fix(login): sign in with a passkey first`,
+  `docs(notes): N57 observed on apron-go/10`.
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
   `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
 - Every PR gets a **code review** and a **security review** before it is opened,
