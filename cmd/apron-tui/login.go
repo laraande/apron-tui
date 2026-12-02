@@ -349,18 +349,51 @@ func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir str
 		e.Printf("login: the server signed in @%s, not @%s; the stored account was not changed, but a passkey may have been made for @%s", sanitize.Ident(res.you.UserID), sanitize.Ident(s.adding), sanitize.Ident(res.you.UserID))
 		return 1
 	}
-	if res.token != "" && offers(res.server, "token") {
-		a := auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}
-		if err := saveAccount(ctx, store, s.addr, a, nil); err != nil {
-			e.Printf("login: the new token could not be stored: %s", sanitize.Line(err.Error()))
-			return 1
-		}
+	// N59: the account has a passkey now; a token the finish (or the
+	// passkey sign-in before it) returned replaces the stored one.
+	if err := notePasskey(ctx, store, s.addr, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
+		e.Printf("login: the stored account could not be updated: %s", sanitize.Line(err.Error()))
+		return 1
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
 	if err := addServer(cfgDir, s.addr); err != nil {
 		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	return 0
+}
+
+// notePasskey notes in the stored account that user has a passkey, and
+// stores token if there is one and the server offers token sign-in, under
+// the token lock (N59). An account removed meanwhile is stored again with
+// the token; one that belongs to another user now is left as it is, and
+// a token for this user is then an *auth.OtherUserError, not dropped
+// silently.
+func notePasskey(ctx context.Context, store *auth.Store, addr, user, token string, tokens bool) error {
+	h, err := store.Lock(ctx, addr)
+	if err != nil {
+		return err
+	}
+	defer h.Unlock()
+	a, ok, err := h.Load()
+	switch {
+	case err != nil:
+		return err
+	case !ok:
+		if token == "" || !tokens {
+			return nil
+		}
+		a = auth.Account{UserID: user}
+	case a.UserID != user:
+		if token == "" || !tokens {
+			return nil
+		}
+		return &auth.OtherUserError{Stored: a.UserID}
+	}
+	a.Passkey = true
+	if token != "" && tokens {
+		a.Scheme, a.Token = "token", token
+	}
+	return h.Save(a)
 }
 
 // warnLost says that a token that only this run had was not stored.
@@ -404,6 +437,9 @@ func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Acc
 			}
 			confirmed = old.UserID
 			continue
+		}
+		if ok && old.UserID == a.UserID && old.Passkey {
+			a.Passkey = true // N59: still the same account, which has a passkey
 		}
 		err = h.Save(a)
 		h.Unlock()

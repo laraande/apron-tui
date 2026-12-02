@@ -328,6 +328,10 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	if ar.You == nil || ar.You.UserID == "" {
 		return errors.New("the stored account could not sign in: the server's result has no identity") // N42
 	}
+	if s.adding != "" && ar.You.UserID != s.adding {
+		// A redial: the stored account changed during the run.
+		return errors.New("the stored account is now @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added")
+	}
 	s.adding = ar.You.UserID
 	return g.Signed(ar.You.UserID, ar.Token, offers(b.Server(), "token"))
 }
@@ -364,7 +368,9 @@ func accountFor(res signInResult) (a auth.Account, why string) {
 	case !tokenOK:
 		return auth.Account{}, "the server does not offer token sign-in, so its token cannot sign back in, and nothing was stored"
 	}
-	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}, ""
+	// N59: a passkey sign-in or registration shows that the account has a
+	// passkey.
+	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID, Passkey: res.pg.scheme == "webauthn"}, ""
 }
 
 // wayBack is what login can say about the token it stored (§3.2.1

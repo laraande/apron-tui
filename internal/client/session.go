@@ -632,11 +632,12 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	}
 	// docs/DESIGN.md §7.6 "newest wins": the result's token is saved
 	// before anything else is done with the result (§3.2.1).
+	given := g.Account().Token // N11: a server may send the same token back
 	serr := g.Signed(ar.You.UserID, ar.Token, offers(l.server, "token"))
 	// docs/DESIGN.md §7.6: the lock ends with the save, before the result
 	// is reported or the listing is sent, which may block.
 	l.releaseGrant()
-	if serr == nil && ar.Token != "" && g.Ephemeral() && offers(l.server, "token") {
+	if serr == nil && ar.Token != "" && ar.Token != given && g.Ephemeral() && offers(l.server, "token") {
 		// N49: §3.2.1 "clients save the latest token"; a session for one
 		// run keeps it in memory only, and says so: the token it was given
 		// may now be replaced, and an invite's new identity is lost at exit.

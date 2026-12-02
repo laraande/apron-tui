@@ -1346,7 +1346,14 @@ rendered once `internal/render` exists (M2.2).
   Before the link, `login` says `Adding a passkey to @ada (the stored
   account).`; `--name` is not sent on an addition (N48), and an addition's
   finish result is read as N57 says. `Added a passkey to @ada.` ends a run
-  that worked. A stored guest account
+  that worked. A server may want a recent passkey sign-in on the
+  connection before it adds another passkey (N59, apron-go): the stored
+  account notes `passkey` once this client signed in to it with a passkey
+  or added one, and an addition to such an account first runs a passkey
+  `login` flow on the same connection, then the `register` flow (two
+  links). For another account, a `denied` with `data.reauthenticate` brings
+  the passkey sign-in and the registration once more, with a warning that
+  the browser may keep an unused passkey. A stored guest account
   (no token) cannot be signed back in to, so `--register` then makes a new
   account, and replacing the stored one asks as usual.
 - **A token that is the only way back** (§3.2.1 SHOULD): after a guest or
@@ -1458,7 +1465,11 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    reply within 30 s) says to run `login` again. **This connection is a bare one.** It is not a `client.Session`,
    and it never sends a token `auth` first: on a signed-in connection the
    finish would add the identity to whatever account the stored token belongs
-   to (§4.12.4; S-L3). The one exception is the explicit `--register` above.
+   to (§4.12.4; S-L3). The one exception is the explicit `--register` above:
+   there a redial signs in with the stored token before any finish, the
+   passkey sign-in's (N59) included. A redial loses a passkey sign-in made
+   on the old connection; a `reauthenticate` refusal after one brings the
+   passkey sign-in once more, on the new connection (D§7.2).
 10. Save the account (D§7.6). If the result has `you` but no `token`, or the
     server does not offer `token` (N47), say that the server gave no token to
     sign back in with: nothing is stored, the server is not added, and the
@@ -1597,8 +1608,13 @@ Decision 5, with S-M5.
   and `wss://chat.example/` are one server. `wss://chat.example/` and
   `wss://chat.example/ws` are two. Never the `title` (§1, §5.3).
 - **File:** `servers/<key>/account.json`, mode 0600, with
-  `{address, scheme, token?, user_id}`. One file per address, so two
-  processes that sign in to different servers never rewrite the same file.
+  `{address, scheme, token?, user_id, passkey?}`. `passkey` (N59) says that
+  this client signed in to `user_id` with a passkey or added one; a sign-in
+  as the same user keeps it, one as another user drops it. The file stays
+  version 1: an older build ignores `passkey` and drops it when it rewrites
+  the file, and an addition then takes the refusal path (D§7.2). One file
+  per address, so two processes that sign in to different servers never
+  rewrite the same file.
 - **Keychain:** opt-in, `token_store = "keyring"` in the config, through
   `go-keyring`. The token then lives in the keychain and the rest stays in the
   file. The default is the file: a keychain is missing or locked on a headless
@@ -2747,6 +2763,16 @@ criterion closes.
   normal path) and through the loopback redirect; with `--guest`; with
   `--token`; with `--register` [P-m6]. `conform_client.py` passes as listed in
   D§11.
+- An addition to an account noted `passkey` runs a passkey sign-in on the
+  same connection first, then registers (two links); its token is stored at
+  once. Without the note, a `reauthenticate` refusal brings the passkey
+  sign-in and one more registration, with the unused-passkey warning; a
+  refusal right after a passkey sign-in on the same connection ends the
+  run; one after a redial brings the passkey sign-in on the new connection
+  (at most three in all). A passkey sign-in as another user, or a redial
+  that finds another user's account stored, changes nothing; one that
+  cannot start goes on to the registration; a cancel quits (N59:
+  `TestN59_*`).
 - The sign-in text matches its golden file, and says that the `127.0.0.1`
   page is expected to fail [UX-2, decisions]. The paste parser accepts a URL
   with inserted line breaks, spaces, and paste markers, and names the fault of
@@ -2776,7 +2802,9 @@ criterion closes.
 - Account files are 0600 in a 0700 directory; a file with another owner, mode,
   or a symlink is refused [S-L5]. Two processes that sign in at once against a
   fakeserver that rotates the token and rejects a replaced one both end signed
-  in, with the newest token stored [S-M5]. `tail --token X` and
+  in, with the newest token stored [S-M5]. An ephemeral session whose
+  result carries the token it sent does not warn of a new token (N11, N49).
+  `tail --token X` and
   `APRON_TOKEN=X tail` leave the stored account byte-identical; `--save`
   changes it [S-M5, decision 5]. `login` over an account of another user asks
   [S-M5].
