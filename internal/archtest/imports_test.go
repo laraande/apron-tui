@@ -116,8 +116,9 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 		// out writes only sanitize.Safe (docs/DESIGN.md §2: out ──> sanitize).
-		// config and persist are leaves too.
-		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto"}}
+		// config and persist are leaves too. auth uses persist's private
+		// file rules for the account store (docs/DESIGN.md §7.6, §9.6).
+		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}}
 		if allowed, ok := leafOf[name]; ok {
 			for _, imp := range p.Imports {
 				if strings.HasPrefix(imp, module+"/") && !slices.Contains(allowed, short(imp)) {

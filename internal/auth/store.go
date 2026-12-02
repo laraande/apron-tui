@@ -1,0 +1,401 @@
+package auth
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/persist"
+)
+
+// Files of a server's directory (docs/DESIGN.md §6.2).
+const (
+	AccountFile = "account.json"
+	LockFile    = "token.lock"
+)
+
+// LockWait is how long a sign-in waits for the token lock before it fails
+// (docs/DESIGN.md §7.6).
+const LockWait = 30 * time.Second
+
+// accountLimit bounds the size of account.json.
+const accountLimit = 64 << 10
+
+// Errors of the account store.
+var (
+	// ErrNoAccount: no account is stored for the address.
+	ErrNoAccount = errors.New("no account is stored for this server")
+	// ErrLockBusy: another process kept the token lock for LockWait.
+	ErrLockBusy = errors.New("another apron-tui process is signing in to this server")
+)
+
+// Account is what is stored for one server address (docs/DESIGN.md §7.6).
+type Account struct {
+	// Address is the normalized server address (Normalize).
+	Address string `json:"address"`
+	// Scheme is the scheme of the next sign-in: "token", or "guest" for a
+	// guest without a token (decision D1).
+	Scheme string `json:"scheme"`
+	// Token is the bearer token (§3.2.1); "" for a guest without one.
+	Token string `json:"token,omitempty"`
+	// UserID is the identity of the latest sign-in; "" before the first.
+	UserID string `json:"user_id,omitempty"`
+}
+
+// LogValue keeps the token out of every log (docs/DESIGN.md §9.6).
+func (a Account) LogValue() slog.Value {
+	t := ""
+	if a.Token != "" {
+		t = "[redacted]"
+	}
+	return slog.GroupValue(slog.String("address", a.Address), slog.String("scheme", a.Scheme),
+		slog.String("token", t), slog.String("user_id", a.UserID))
+}
+
+// accountFile is account.json.
+type accountFile struct {
+	Version int `json:"version"`
+	Account `json:",inline"`
+}
+
+// valid reports whether a is something to sign in with.
+func (a Account) valid() bool {
+	switch a.Scheme {
+	case "token":
+		return a.Token != ""
+	case "guest":
+		return true
+	}
+	return false
+}
+
+// Store is the account store under the state directory: one account.json
+// per server address, mode 0600, and a token.lock beside it
+// (docs/DESIGN.md §7.6). The key is the normalized address, never the
+// title (§1).
+type Store struct{ stateDir string }
+
+// NewStore returns the store under stateDir.
+func NewStore(stateDir string) *Store { return &Store{stateDir: stateDir} }
+
+// Held is the token lock of one address, held across a sign-in round trip:
+// read the token, send auth, receive the result, save the new token
+// (docs/DESIGN.md §7.6). N11: so that two processes never present one
+// token at once, and none presents a token that another just replaced.
+type Held struct {
+	addr string
+	dir  string
+	lock *persist.FileLock
+}
+
+// Lock takes the token lock of addr, waiting at most LockWait. It creates
+// the server's directory when it is missing.
+func (s *Store) Lock(ctx context.Context, addr string) (*Held, error) {
+	dir, err := persist.EnsureServerDir(s.stateDir, addr)
+	if err != nil {
+		return nil, err
+	}
+	l, err := persist.Lock(ctx, filepath.Join(dir, LockFile), LockWait)
+	if errors.Is(err, persist.ErrLockTimeout) {
+		return nil, ErrLockBusy
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &Held{addr: addr, dir: dir, lock: l}, nil
+}
+
+// Load reads the account of addr without the lock: for a look before a
+// sign-in, never for the token that is sent. ok is false when none is
+// stored. The directories are checked as Lock checks them (S-L5), without
+// being created.
+func (s *Store) Load(addr string) (a Account, ok bool, err error) {
+	dir, err := persist.CheckServerDir(s.stateDir, addr)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Account{}, false, nil
+	}
+	if err != nil {
+		return Account{}, false, err
+	}
+	return load(dir, addr)
+}
+
+// Load reads the account. ok is false when none is stored, or when the file
+// names another address (docs/DESIGN.md §6.2: a mismatch discards the file).
+func (h *Held) Load() (Account, bool, error) { return load(h.dir, h.addr) }
+
+func load(dir, addr string) (Account, bool, error) {
+	path := filepath.Join(dir, AccountFile)
+	b, err := persist.ReadPrivate(path, accountLimit)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Account{}, false, nil
+	}
+	if err != nil {
+		return Account{}, false, err
+	}
+	a, ok, valid := parseAccount(b, addr)
+	if !valid {
+		return Account{}, false, fmt.Errorf("%s is not a valid account file; apron-tui logout removes it", path)
+	}
+	return a, ok, nil
+}
+
+// parseAccount decodes account.json. ok is false when the file names
+// another address; valid is false when it is not an account file.
+func parseAccount(b []byte, addr string) (a Account, ok, valid bool) {
+	var f accountFile
+	if err := json.Unmarshal(b, &f); err != nil || f.Version != 1 {
+		return Account{}, false, false
+	}
+	if f.Address != addr {
+		return Account{}, false, true
+	}
+	if !f.valid() {
+		return Account{}, false, false
+	}
+	return f.Account, true, true
+}
+
+// Save writes a as the account of the held address.
+func (h *Held) Save(a Account) error {
+	a.Address = h.addr
+	b, err := json.Marshal(accountFile{Version: 1, Account: a}, jsontext.Multiline(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	return persist.WritePrivate(filepath.Join(h.dir, AccountFile), append(b, '\n'))
+}
+
+// Unlock releases the lock. It may be called more than once.
+func (h *Held) Unlock() {
+	if h != nil {
+		h.lock.Unlock()
+	}
+}
+
+// Has reports whether anything is stored for addr: its directory exists
+// and passes the checks of docs/DESIGN.md §9.6.
+func (s *Store) Has(addr string) (bool, error) {
+	_, err := persist.CheckServerDir(s.stateDir, addr)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Busy reports whether another process holds the token lock of addr now,
+// in the middle of a sign-in. An error means it could not be told, such as
+// a lock file with the wrong mode.
+func (s *Store) Busy(addr string) (bool, error) {
+	dir, err := persist.CheckServerDir(s.stateDir, addr)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	path := filepath.Join(dir, LockFile)
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	l, ok, err := persist.TryLock(path)
+	if err != nil {
+		return false, err
+	}
+	l.Unlock()
+	return !ok, nil
+}
+
+// Remove deletes everything stored for addr: the account, the lock, and
+// the server's state (docs/DESIGN.md §7.5). It is local only (N10).
+//
+// It holds the token lock while it removes, so that no sign-in saves into
+// the directory meanwhile; a waiting sign-in then finds the lock file gone
+// and fails. When another process holds the lock, Remove returns
+// ErrLockBusy, unless force: then it removes anyway, and that process may
+// write its account back when its sign-in ends.
+func (s *Store) Remove(addr string, force bool) error {
+	dir, err := persist.CheckServerDir(s.stateDir, addr)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	l, ok, err := persist.TryLock(filepath.Join(dir, LockFile))
+	if err != nil {
+		return err
+	}
+	defer l.Unlock()
+	if !ok && !force {
+		return ErrLockBusy
+	}
+	// The account goes first: a crash part way leaves no token behind.
+	if err := os.Remove(filepath.Join(dir, AccountFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.RemoveAll(dir)
+}
+
+// Credentials is where a session's account comes from and where the result
+// of each sign-in goes (docs/DESIGN.md §7.6). One value serves every
+// connection of one process to one address.
+//
+// - Stored: each sign-in reads the account under the token lock and saves
+// what the result returns. Nothing is kept in memory across connections.
+// - Ephemeral (a token or --guest given for one run): nothing is written,
+// and a rotated token is kept in memory for this process only.
+// - Saving (--save): the given account signs in once under the lock, and
+// the result is saved; from then on the credentials are stored ones.
+type Credentials struct {
+	addr    string
+	replace bool
+
+	mu    sync.Mutex
+	store *Store   // nil: ephemeral
+	mem   *Account // the account to use instead of the store's; nil: read the store
+}
+
+// Stored returns credentials read from store for addr.
+func Stored(store *Store, addr string) *Credentials {
+	return &Credentials{addr: addr, store: store}
+}
+
+// Ephemeral returns credentials for one run: a is never written.
+func Ephemeral(addr string, a Account) *Credentials {
+	a.Address = addr
+	return &Credentials{addr: addr, mem: &a}
+}
+
+// Saving returns credentials that sign in with a and save the result in
+// store. A stored account of another user is replaced only with replace
+// (docs/DESIGN.md §7.6).
+func Saving(store *Store, addr string, a Account, replace bool) *Credentials {
+	a.Address = addr
+	return &Credentials{addr: addr, store: store, mem: &a, replace: replace}
+}
+
+// Address is the normalized server address the credentials belong to. A
+// session refuses credentials of another address (§3.2.1, docs/DESIGN.md
+// §7.4).
+func (c *Credentials) Address() string { return c.addr }
+
+// Ephemeral reports whether nothing will be written.
+func (c *Credentials) Ephemeral() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.store == nil
+}
+
+// Grant is the account of one sign-in, with the token lock when the
+// account comes from the store.
+type Grant struct {
+	c    *Credentials
+	acct Account
+	held *Held // nil: ephemeral
+}
+
+// Acquire returns the account for the next auth. For stored credentials it
+// takes the token lock first, waiting at most LockWait (ErrLockBusy), and
+// returns ErrNoAccount when nothing is stored. The caller must Release the
+// grant.
+func (c *Credentials) Acquire(ctx context.Context) (*Grant, error) {
+	c.mu.Lock()
+	store, mem := c.store, c.mem
+	c.mu.Unlock()
+	if store == nil {
+		return &Grant{c: c, acct: *mem}, nil
+	}
+	if mem == nil {
+		// Without an account there is nothing to lock: do not create the
+		// server's directory for nothing.
+		if _, ok, err := store.Load(c.addr); err != nil {
+			return nil, err
+		} else if !ok {
+			return nil, ErrNoAccount
+		}
+	}
+	held, err := store.Lock(ctx, c.addr)
+	if err != nil {
+		return nil, err
+	}
+	if mem != nil {
+		return &Grant{c: c, acct: *mem, held: held}, nil
+	}
+	a, ok, err := held.Load()
+	if err == nil && !ok {
+		err = ErrNoAccount
+	}
+	if err != nil {
+		held.Unlock()
+		return nil, err
+	}
+	return &Grant{c: c, acct: a, held: held}, nil
+}
+
+// Account is the account to sign in with.
+func (g *Grant) Account() Account { return g.acct }
+
+// OtherUserError is returned by Signed when --save would replace the
+// stored account of another user without --replace. The new account is
+// kept in memory for this run.
+type OtherUserError struct{ Stored string }
+
+func (e *OtherUserError) Error() string {
+	return "the stored account of this server belongs to another user (" + e.Stored + ")"
+}
+
+// Signed records a successful auth result: the identity, and the token
+// when the result has one (§3.2.1: the latest replaces any earlier one).
+// Call it before doing anything else with the result (docs/DESIGN.md §7.6,
+// "newest wins"). An error means the result was not written: it is then
+// kept in memory, and the credentials are ephemeral from now on.
+//
+// N47: tokenOffered says whether the server offers the token scheme. A
+// token from a server that does not is not kept, and the account keeps its
+// scheme, so that a guest is not stranded with a token it cannot use.
+func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
+	a := g.acct
+	a.UserID = userID
+	if token != "" && tokenOffered {
+		a.Scheme, a.Token = "token", token
+	}
+	c := g.c
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if g.held == nil || c.store == nil {
+		c.mem = &a
+		return nil
+	}
+	if c.mem != nil && !c.replace {
+		old, ok, err := g.held.Load()
+		if err == nil && ok && old.UserID != "" && old.UserID != userID {
+			c.store, c.mem = nil, &a
+			return &OtherUserError{Stored: old.UserID}
+		}
+	}
+	if c.mem == nil && a == g.acct {
+		return nil // nothing changed: leave the file as it is
+	}
+	if err := g.held.Save(a); err != nil {
+		c.store, c.mem = nil, &a
+		return err
+	}
+	c.mem = nil
+	return nil
+}
+
+// Release releases the token lock. It may be called more than once.
+func (g *Grant) Release() {
+	if g != nil {
+		g.held.Unlock()
+	}
+}

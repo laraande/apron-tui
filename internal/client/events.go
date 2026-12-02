@@ -58,6 +58,17 @@ type SignedIn struct {
 	NewIdentity bool
 }
 
+// Warning is a problem of this client that the user should know about,
+// such as a token that could not be saved (docs/DESIGN.md §7.6). The
+// session goes on. Text may hold server data, such as a user_id.
+type Warning struct {
+	Text string
+	// OtherUser is set when --save would have replaced the stored account
+	// of this user_id (docs/DESIGN.md §7.6); the caller may say how to
+	// replace it.
+	OtherUser string
+}
+
 // Room is a joined room as listed.
 type Room struct {
 	ID    string
@@ -103,3 +114,4 @@ func (SignedIn) event()       {}
 func (RoomsListed) event()    {}
 func (MessageApplied) event() {}
 func (Notice) event()         {}
+func (Warning) event()        {}

@@ -96,6 +96,7 @@ Dependency direction (an arrow means "imports"; nothing imports upward):
 cmd ──> ui ──> client ──> proto
  │       │       ├──> store ──> proto
  │       │       ├──> auth ──> proto
+ │       │       │     └──> persist
  │       │       ├──> persist
  │       │       └──> livetext
  │       ├──> render ──> sanitize
@@ -130,7 +131,9 @@ Why the extra packages:
   arithmetic are the part most likely to lose or duplicate messages. As a pure
   package it runs the shared replay fixtures and `history.json` directly.
 - `persist` is separate from `auth` because tokens are credentials, with
-  stricter handling, and checkpoints are not.
+  stricter handling, and checkpoints are not. `auth` uses only the file rules
+  of `persist` (private files, atomic writes, lock files, D§9.6) for the
+  account store; `persist` knows nothing of tokens.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 
@@ -1483,7 +1486,9 @@ Decision 5, with S-M5.
   (§5.2 says a server may treat a replaced token as stolen; N11). The lock is
   awaited for at most 30 s; then the attempt fails and the backoff runs.
 - **Newest wins:** an `AuthResult.token` is saved before the client does
-  anything else with the result (§3.2.1).
+  anything else with the result (§3.2.1). The lock is released right after the
+  save. A token from a server that offers no `token` scheme is not kept,
+  and the account keeps its scheme (N47).
 - **What is saved.** `login` saves. A session whose token came from the store
   saves rotations. A token given to `tail`, `pipe`, or the UI for one run
   (`--token`, `--token-stdin`, `$APRON_TOKEN`, `--guest`) makes an

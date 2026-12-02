@@ -32,6 +32,9 @@ N19; observations for N2 and N19 from the demo and apron-go/11; N41, N42, N43 ad
 Revised on 2026-12-01 with M1.1c (`tail`): N44 added; N7 and N17 say how
 `tail` shows them.
 
+Revised on 2026-12-01 with M1.2a (token store, token sign-in): test for
+N11; N45 added from the demo; N46 and N47 added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -56,7 +59,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
 | N10 | No request ends a session | upstream | M1 | — | open, interim |
-| N11 | Token rotation across processes | upstream | M1 | — | open, interim |
+| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
@@ -88,6 +91,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token not tried yet |
+| N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
+| N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -272,6 +278,15 @@ time, and a long-running process may reconnect hours later.
   the whole round trip: read the token, send `auth`, receive the result, save
   the new token. A token given for one run (`--token`, `APRON_TOKEN`,
   `--guest`) is never written unless `--save`. Design §7.6.
+- Code: `internal/auth/store.go` (`Credentials`, `Held`),
+  `internal/client/session.go` (`signIn`, `granted`, `authResult`). Test:
+  `TestN11_ConcurrentSignInsRotateNewestStored` (two sessions against a
+  server that rotates on every sign-in and denies a replaced token: both
+  sign in, and the newest token is stored). The two sessions run in one
+  process with separate stores; `flock` locks are per open file, so that is
+  the same as two processes.
+- The lock wait (30 s) equals the `auth` reply timeout, so a waiter can give
+  up at the moment the holder does. It then fails like any other sign-in.
 
 ### N12. A thread has no link to a message (§4.2, §4.4)
 
@@ -785,6 +800,61 @@ into its output under the same label.
   filtered by id from then on.
 - Code: `cmd/apron-tui/tail.go` (`tailer.rooms`). Test:
   `TestN44_RoomFilterAmbiguousTitle`.
+
+### N45. Does a server deny a token on a connection without `Origin`? (§3.2.1, §4.10, §4.12.4)
+
+An app sends no `Origin` (§4.12.4). §4.10 lets a server accept a token from
+a passkey finish with `credential` only on a connection whose `Origin` is the
+ceremony's origin. §4.12.4 says servers MUST NOT refuse a token from a code
+sign-in because of `Origin`. Other tokens, such as one from the demo's
+`/invite-device` command or an invite (B.3), are covered by neither rule.
+
+- §4.10.1 has the same rule for the token of a passkey finish with `code`,
+  which is how this client signs in with a passkey (M1.3).
+- §3.2 ("which credentials an offered scheme accepts is server policy")
+  makes a refusal of other tokens conformant: this entry is *observe*, not
+  a spec question.
+- Observed on the demo (`apron-cloudflare-demo/11`), 2026-12-01: an
+  unknown token gets `denied` with the message "This connection sends no
+  Origin; passkeys need a configured origin". That may be the message for
+  any bad token on such a connection, or a refusal of every token there.
+- To observe: sign in with a valid `/invite-device` token through
+  `apron-tui tail --token-stdin` (M1.2b), on the demo and on apron-go/10.
+  In M1.3, a token from a passkey finish with `code` must work without
+  `Origin`; if it does not, that is a server bug against §4.10.1.
+- Interim: send no `Origin`, for every scheme. A `denied` is shown with the
+  server's message, and the session is signed out.
+- Code: `internal/client/ws.go` (`dial`). Test:
+  `TestN45_TokenSignInSendsNoOrigin`.
+
+### N46. A stored token when `token` is only in `server.signup` (§3.2, B.3)
+
+With `signup`, `auth` lists the schemes that sign in and `signup` the
+schemes that create an account. A server that lists `token` only in
+`signup` may accept invites (B.3) and nothing else.
+
+- Question: should a client send a stored session token to such a server?
+- Interim: yes. `Auth.scheme` is "one of server.auth or server.signup", and
+  a `denied` signs out with the server's message.
+- Code: `internal/client/session.go` (`offers`, `granted`). Test:
+  `TestN46_TokenInSignupOnlyIsSent`.
+
+### N47. A result's `token` when the server offers no `token` scheme (§3.2.1, §4.10)
+
+§4.10 says a passkey finish MAY return a token "if the server also lists
+`token`". §3.2.1 has no such condition for other schemes: a guest result
+may carry a token on a server whose `auth` and `signup` lack `token`. Using
+it would send `scheme: "token"`, which that server calls `unsupported`
+(§3.2).
+
+- Question: does a token in a result imply that `token` sign-in works,
+  whatever the `server` frame lists?
+- Interim: a token is kept only when the server offers `token`. Otherwise
+  the account keeps its scheme, so a guest (decision D1) signs in again as a
+  guest instead of being stranded.
+- Code: `internal/auth/store.go` (`Grant.Signed`). Tests:
+  `TestN47_TokenFromServerWithoutTokenScheme`,
+  `TestN47_TokenNotOfferedNotKept`.
 
 ## Closed
 

@@ -3,9 +3,9 @@
 // One session loop goroutine owns all state; the UI and the CLI commands
 // read Events.
 //
-// M1.1 runs one connection and signs in as a guest. Token sign-in (M1.2),
-// reconnect with backoff and recovery (M2.1), and the outbox (M2.3) build on
-// it.
+// M1.1 runs one connection; M1.2 signs it in with the account store
+// (docs/DESIGN.md §7.6). Reconnect with backoff and recovery (M2.1), and the
+// outbox (M2.3) build on it.
 package client
 
 import (
@@ -18,11 +18,13 @@ import (
 	"math"
 	"net"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -51,6 +53,10 @@ type Config struct {
 	// Insecure allows ws:// to a host that is not loopback. It never turns
 	// off certificate checks (docs/DESIGN.md §5.2).
 	Insecure bool
+	// Credentials is where the account comes from and where each
+	// sign-in's result goes (docs/DESIGN.md §7.6). nil: a guest without a
+	// token, for this run only.
+	Credentials *auth.Credentials
 	// Name is the display name a guest asks for (§3.2); "" for none.
 	Name string
 	// Agent is sent in auth, such as "apron-tui/1.0".
@@ -92,6 +98,14 @@ func New(cfg Config) (*Session, error) {
 	if l == nil {
 		l = slog.New(slog.DiscardHandler)
 	}
+	if cfg.Credentials == nil {
+		cfg.Credentials = auth.Ephemeral(cfg.Address, auth.Account{Scheme: "guest"})
+	}
+	if cfg.Credentials.Address() != cfg.Address {
+		// §3.2.1: a token goes only to the address it came from;
+		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
+		return nil, errors.New("client: the credentials belong to another server address")
+	}
 	return &Session{cfg: cfg, log: l, events: make(chan Event, 64)}, nil
 }
 
@@ -106,6 +120,12 @@ type (
 	connErrMsg struct{ e *proto.Error }
 	lostMsg    struct{ err error }
 	timeoutMsg struct{ id string }
+	// grantMsg carries the account of a sign-in, taken under the token
+	// lock off the loop, so that pings go on while it waits.
+	grantMsg struct {
+		g   *auth.Grant
+		err error
+	}
 )
 
 // handler is the Conn's Handler and ReplyHandler: it forwards to the loop.
@@ -114,10 +134,12 @@ type handler struct {
 	done <-chan struct{}
 }
 
-func (h handler) post(m any) {
+func (h handler) post(m any) bool {
 	select {
 	case h.ch <- m:
+		return true
 	case <-h.done:
+		return false
 	}
 }
 func (h handler) Notification(f proto.Frame) { h.post(frameMsg{f}) }
@@ -137,6 +159,8 @@ type loop struct {
 	server  *proto.Server
 	store   *store.Store
 	authID  string
+	grant   *auth.Grant // held from the lock to the auth result
+	acquire sync.WaitGroup
 	listID  string
 	listed  bool
 	timers  []*time.Timer
@@ -161,7 +185,31 @@ func (s *Session) Run(ctx context.Context) error {
 	defer cancel()
 	l := &loop{s: s, ctx: ctx, msgs: make(chan any, 256), alive: make(chan struct{}, 1)}
 	defer l.stopTimers()
+	defer l.releaseAll(cancel)
 	return l.run()
+}
+
+// releaseAll releases the token lock on the way out, also one that the
+// acquiring goroutine took after the loop stopped reading.
+func (l *loop) releaseAll(cancel context.CancelFunc) {
+	cancel()
+	l.acquire.Wait()
+	l.releaseGrant()
+	for {
+		select {
+		case m := <-l.msgs:
+			if g, ok := m.(grantMsg); ok {
+				g.g.Release()
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (l *loop) releaseGrant() {
+	l.grant.Release()
+	l.grant = nil
 }
 
 func (l *loop) emit(e Event) {
@@ -275,6 +323,8 @@ func (l *loop) handle(m any) error {
 		return l.end(Closed, lostReason(m.err), l.retry)
 	case timeoutMsg:
 		return l.timeout(m.id)
+	case grantMsg:
+		return l.granted(m.g, m.err)
 	case connErrMsg:
 		return l.connError(m.e)
 	case replyMsg:
@@ -421,18 +471,57 @@ func ClampRetryAfter(d time.Duration) time.Duration {
 	return min(max(d, MinRetryAfter), MaxRetryAfter)
 }
 
-// signIn sends auth (docs/DESIGN.md §5.2 step 4). M1.1 signs in as a
-// guest without a token; the identity is new on every connection.
+// signIn starts docs/DESIGN.md §5.2 step 4: take the token lock and read
+// the account (§7.6). The loop goes on (pings, notifications) while the
+// lock is awaited; granted continues.
 func (l *loop) signIn() error {
 	l.setState(SigningIn, "")
-	if !offers(l.server, "guest") {
-		// V-P-9: no auth is sent.
-		return l.end(SignedOut, "this server does not offer guest sign-in", 0)
+	h := handler{ch: l.msgs, done: l.ctx.Done()}
+	l.acquire.Add(1)
+	go func() {
+		defer l.acquire.Done()
+		g, err := l.s.cfg.Credentials.Acquire(l.ctx)
+		if !h.post(grantMsg{g, err}) && g != nil {
+			g.Release()
+		}
+	}()
+	return nil
+}
+
+// granted sends auth with the account read under the lock.
+func (l *loop) granted(g *auth.Grant, err error) error {
+	if err != nil {
+		if l.ctx.Err() != nil {
+			return l.ctx.Err()
+		}
+		switch {
+		case errors.Is(err, auth.ErrNoAccount):
+			return l.end(SignedOut, err.Error(), 0)
+		case errors.Is(err, auth.ErrLockBusy):
+			return l.end(Closed, err.Error(), 0)
+		}
+		return l.end(Closed, "cannot read the stored account: "+err.Error(), 0)
+	}
+	l.grant = g
+	a := g.Account()
+	// N46: a scheme counts when it is in server.auth or server.signup.
+	if !offers(l.server, a.Scheme) {
+		// V-P-9: no auth is sent; §3.2: another scheme is unsupported.
+		l.releaseGrant()
+		return l.end(SignedOut, "this server does not offer "+a.Scheme+" sign-in", 0)
+	}
+	req := proto.Auth{Scheme: a.Scheme, Agent: l.s.cfg.Agent}
+	switch a.Scheme {
+	case "token":
+		req.Token = a.Token
+	case "guest":
+		req.Name = l.s.cfg.Name
 	}
 	wctx, cancel := l.writeCtx()
 	defer cancel()
-	call, err := l.conn.Start(wctx, "", proto.MethodAuth, proto.Auth{Scheme: "guest", Name: l.s.cfg.Name, Agent: l.s.cfg.Agent})
+	call, err := l.conn.Start(wctx, "", proto.MethodAuth, req)
 	if err != nil {
+		l.releaseGrant()
 		return l.end(Closed, "connection lost", 0)
 	}
 	l.authID = call.ID
@@ -505,9 +594,15 @@ func (l *loop) reply(call *proto.Call) error {
 	return nil
 }
 
-// authResult handles the reply to auth (docs/DESIGN.md §5.2 step 4).
+// authResult handles the reply to auth (docs/DESIGN.md §5.2 step 4). The
+// token lock is released once the result is saved, or on an error.
 func (l *loop) authResult(res jsontext.Value, err error) error {
+	g := l.grant
+	defer l.releaseGrant() // a safety net: every path below releases first
+	scheme := g.Account().Scheme
 	if err != nil {
+		// Nothing to save: release before anything that may block (emit).
+		l.releaseGrant()
 		var pe *proto.Error
 		if !errors.As(err, &pe) {
 			return l.end(Closed, "invalid reply to sign-in", 0)
@@ -516,7 +611,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		case proto.CodeDenied:
 			return l.end(SignedOut, pe.Message, 0)
 		case proto.CodeUnsupported:
-			return l.end(SignedOut, "the server no longer offers guest sign-in", 0)
+			return l.end(SignedOut, "the server no longer offers "+scheme+" sign-in", 0)
 		case proto.CodeRetryAfter:
 			d, _ := pe.RetryAfter()
 			return l.end(Closed, pe.Message, ClampRetryAfter(d))
@@ -530,13 +625,26 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	}
 	ar, derr := proto.DecodeResult[proto.AuthResult](res)
 	if derr != nil || ar.You == nil || ar.You.UserID == "" {
+		l.releaseGrant()
 		// N42: "nothing was authenticated" (§3.2.2) with no error to act
 		// on: signed out, no automatic retry.
 		return l.end(SignedOut, "the server's sign-in result has no identity", 0)
 	}
-	// A guest result may carry a token (§3.2.1). M1.1 keeps nothing:
-	// saving it arrives with the account store in M1.2.
-	l.emit(SignedIn{You: *ar.You, NewIdentity: true})
+	// docs/DESIGN.md §7.6 "newest wins": the result's token is saved
+	// before anything else is done with the result (§3.2.1).
+	serr := g.Signed(ar.You.UserID, ar.Token, offers(l.server, "token"))
+	// docs/DESIGN.md §7.6: the lock ends with the save, before the result
+	// is reported or the listing is sent, which may block.
+	l.releaseGrant()
+	if serr != nil {
+		var oe *auth.OtherUserError
+		if errors.As(serr, &oe) {
+			l.emit(Warning{Text: "not saved: the stored account of this server is " + oe.Stored + "'s; the new token is kept for this run only", OtherUser: oe.Stored})
+		} else {
+			l.emit(Warning{Text: "the new token could not be saved (" + serr.Error() + "); it is kept for this run only"})
+		}
+	}
+	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest"})
 	if l.server.HasCapability("rooms") {
 		return l.list()
 	}

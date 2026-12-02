@@ -47,8 +47,8 @@ func checkAddress(addr string, insecure bool) (*url.URL, error) {
 }
 
 // dial opens the WebSocket (docs/DESIGN.md §5.2 step 1): no Origin header
-// (§4.12.4), no redirects (§3.2.1, S-M6), a 1 MiB read limit, TLS verified
-// always. localhost names are dialed as 127.0.0.1 without a resolver (§9.5).
+// (§4.12.4; N45: also for a token sign-in), no redirects (§3.2.1, S-M6),
+// a 1 MiB read limit, TLS verified always. localhost names are dialed as 127.0.0.1 without a resolver (§9.5).
 // onPong is called for every WebSocket pong.
 func dial(ctx context.Context, cfg *Config, onPong func()) (*websocket.Conn, error) {
 	d := &net.Dialer{Timeout: DialTimeout}
