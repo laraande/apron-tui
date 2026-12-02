@@ -8,11 +8,12 @@ protocol, written in Go. It is built to run inside a terminal multiplexer
 
 | Command | What it does |
 |---|---|
+| `apron-tui login` | Signs in to a server with a passkey and stores the account. |
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
 
-Coming next: `apron-tui login` (sign in with a passkey), then the UI. The plan
-is in [docs/DESIGN.md](docs/DESIGN.md) §12.
+Coming next: more ways to sign in with `login` (guest, token), then the UI.
+The plan is in [docs/DESIGN.md](docs/DESIGN.md) §12.
 
 ## Build
 
@@ -34,6 +35,60 @@ means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
 machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
 included, needs `wss://`, or `--insecure`, which sends the token and every
 message in clear text.
+
+## `apron-tui login`
+
+```text
+apron-tui login [flags] [<address>]
+```
+
+Signs in with a passkey (or with the server's own sign-in page, for a server
+that offers `external` sign-in), stores the account, and adds the server to
+`servers.toml`. After that, `apron-tui tail <address>` signs in on its own.
+
+The passkey ceremony runs in a browser, which is usually not on the machine
+that runs apron-tui. So `login` prints a link, and you finish in three steps:
+
+1. Open the link in a browser on any device: the phone, or the Mac. If your
+   terminal passes OSC 52, the link is already on your clipboard.
+2. Sign in there. The browser then goes to `http://127.0.0.1:<port>/callback`
+   and shows an error like "This site can't be reached". **That is
+   expected**: the browser is not on the machine that waits for it.
+3. Copy the whole address from the browser's address bar and paste it into
+   `login`. On an iPhone the bar shows only `127.0.0.1`: tap the bar once to
+   see the whole address, then Select All and Copy (or use Share, then Copy).
+
+`login` accepts the whole address, the address without `http://`, or only the
+part from `?code=` on. Line breaks and spaces that the terminal or the phone
+put into the paste do not matter. If you paste the wrong thing, it says what
+is wrong and waits for another paste. After 10 minutes, or after a paste from
+an older attempt, Enter starts a new attempt with a new link. Ctrl+C, Ctrl+D,
+or Esc cancels.
+
+When the browser is on the same machine (a desktop with a display, or a Mac
+outside SSH), `login` starts it, and the redirect reaches `login` by itself.
+Over SSH you can make that happen too, with a port forward:
+
+```sh
+ssh -L 41234:127.0.0.1:41234 pi        # on the machine with the browser
+./apron-tui login --callback-port 41234 chat.example/ws   # on the Pi
+```
+
+Logging in as another user than the one stored for the server asks before it
+replaces that account (`--replace` replaces without asking, and is needed
+without a terminal).
+
+| Flag | Effect |
+|---|---|
+| `--callback-port <port>` | Listen for the redirect on this port of 127.0.0.1 (default: any free port). If the port is taken, `login` stops. |
+| `--no-browser` | Never start a browser. |
+| `--replace` | Replace a stored account of another user without asking. |
+| `--name <name>` | The display name to ask for when the passkey makes a new account. |
+| `--debug` | Log every frame to `debug.log`, with tokens, codes, and the sign-in state redacted. |
+| `--insecure` | As for `tail`. |
+
+Exit status: 0 when the account is stored; 1 when the sign-in is cancelled or
+fails, or nothing could be stored; 2 for a usage error.
 
 ## `apron-tui tail`
 
@@ -59,7 +114,7 @@ only these lines; for scripts, `--json` is easier to parse.
 ### Signing in
 
 By default `tail` signs in with the account stored for the server. To store
-one, sign in once with a token and `--save`:
+one, run `apron-tui login` (above). Or sign in once with a token and `--save`:
 
 ```sh
 ./apron-tui tail --token-stdin --save chat.example/ws
@@ -135,7 +190,7 @@ first. Without a terminal it does not ask: it exits 1 and removes nothing.
 
 | Path | What |
 |---|---|
-| `~/.config/apron-tui/servers.toml` | The server list. `tail --save` adds to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
+| `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | Settings (none yet). The program never writes it. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/debug.log` | Only with `--debug`. |

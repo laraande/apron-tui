@@ -1249,7 +1249,11 @@ address = "wss://chat.example/ws"
 - **Sign-in from inside the UI:** the UI suspends itself with Bubble Tea's
   `tea.Exec`, runs the same `login` code on the plain terminal (it prints a
   URL and reads a paste), and resumes. The store, drafts, and outbox survive,
-  because the process never exits.
+  because the process never exits. Before M2.3 can do that, the stand-alone code needs
+  a stdin reader that stops: today `login` reads stdin in a goroutine that
+  ends only with stdin, which is fine for a command that exits but would
+  take the UI's keys afterwards. M2.3 takes the terminal from `tea.Exec`
+  and gives `login` a reader that it stops and joins when the sign-in ends.
 - **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
   process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
   `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the
@@ -1257,7 +1261,11 @@ address = "wss://chat.example/ws"
   the UI resumes on the welcome screen or on the `signed out` row, with the
   store, drafts, and outbox as they were. The prompt line names the key:
   `Waiting (9:58 left) · Ctrl+C cancels >`. In the stand-alone `apron-tui
-  login` the same keys end the command with exit status 1.
+  login` the same keys end the command with exit status 1. A prompt line is
+  redrawn in place, on one row, so it stays under 40 columns (a phone in
+  rex): longer text, such as the question before replacing another user's
+  account (`The stored account of this server is @bob's.`), goes on a line
+  of its own above a short prompt (`Replace it with @ada? [y/N]`).
 - **A signed-out server** (after `denied`) is a sidebar row
   `signed out · Enter to sign in`. Enter does the same.
 - `apron-tui login` also still works on its own, outside the UI.
@@ -1272,7 +1280,7 @@ the `title` (§3.1).
 |---|---|---|
 | 1 | `--token`, `--token-stdin`, or `$APRON_TOKEN` | `auth {scheme:"token", token}`. Also covers invite tokens (B.3): the result's own `token` replaces the invite. |
 | 2 | `--guest`, or `guest` is the only usable scheme | `auth {scheme:"guest", name?}` |
-| 3 | `webauthn` in `server.auth` | Passkey page with `action: "login"` (D§7.3). If the begin result has no `external`, fall through. |
+| 3 | `webauthn` in `server.auth` | Passkey page with `action: "login"` (D§7.3). If the begin result has no `external`, or the begin is refused, fall through; when no row gives a page, the first refusal is shown. |
 | 4 | `webauthn` only in `server.signup`, or `--register` | Passkey page with `action: "register"` (§4.10; P-m6). |
 | 5 | `external` offered | The same flow with `scheme:"external"` (§4.12). |
 | 6 | `guest` offered | As 2. |
@@ -1355,7 +1363,22 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    a countdown. Pings continue meanwhile. `Ctrl+C` cancels (D§7.1). When the
    time is up, or after a paste from an older attempt, `Enter` starts a new
    attempt with a new `state`, verifier, and URL; nothing has to be restarted
-   by hand.
+   by hand. Until then, a redirect of the old attempt is still taken: the
+   server decides whether its code is still good. A new attempt reuses the
+   `url` of the begin (N52) and prints the text again, so it copies the link
+   and starts a local browser again.
+   - The cancel keys work in every phase, not only at this prompt: while the
+     dial, the begin, and the finish wait for the server, a watcher reads
+     the keys and cancels on `Ctrl+C`, `Ctrl+D`, or a lone `Esc` (raw mode
+     turns off the terminal's own `Ctrl+C`). Other keys typed then are
+     dropped, so none answers a later question.
+   - A redirect that ends the sign-in (step 8: declined, failed, another
+     issuer) ends it from either path. Any other fault (no code, a doubled
+     parameter) is shown and the prompt stays open, from either path.
+   - Without a terminal, the redirect is read from stdin; when stdin ends,
+     what was read is the paste, with or without a line break. Stdin that
+     ended with nothing read leaves the loopback listener, until the time
+     is up.
 8. Check the redirect. `state` must equal ours (constant-time compare) before
    anything else in it is used, **including `error`** (§4.12.2). Then:
    - `error=access_denied`: the user declined. Any other `error`: a failed
@@ -1367,14 +1390,20 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
      taken (N50).
 9. Send `auth {scheme:"webauthn", action, step:"finish", code, code_verifier,
    redirect_uri, client_id}` (for `external`: without `action` and `step`),
-   with the action of the begin. If the connection dropped while the user was
-   in the browser, reconnect first: a code finishes on any connection
-   (§4.10.1). **This connection is a bare one.** It is not a `client.Session`,
+   with the action of the begin, and `name` when `--name` is given (N48). If
+   the connection dropped while the user was in the browser, reconnect first:
+   a code finishes on any connection (§4.10.1). A connection that heard
+   nothing from the server for 2 × the ping interval + 10 s (the check of
+   D§5.2 step 3) counts as dropped, since a NAT or Wi-Fi drop leaves it open
+   but dead; the code is then sent once, on the new connection. **This connection is a bare one.** It is not a `client.Session`,
    and it never sends a token `auth` first: on a signed-in connection the
    finish would add the identity to whatever account the stored token belongs
    to (§4.12.4; S-L3). The one exception is the explicit `--register` above.
-10. Save the account (D§7.6). If the result has `you` but no `token`, say that
-    the server gave no token to sign back in with.
+10. Save the account (D§7.6). If the result has `you` but no `token`, or the
+    server does not offer `token` (N47), say that the server gave no token to
+    sign back in with: nothing is stored, the server is not added, and the
+    exit status is 1 (N53). Whether the server offers `token` is read from the
+    server frame that held when the finish was sent.
 
 **The loopback listener** (S-L1):
 
@@ -1424,10 +1453,12 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
 ```text
 Sign in to Example Chat (wss://chat.example/ws)
 
+Welcome to Example Chat.
+
 1. Open this link in a browser on any device
    (it was copied to your clipboard if your terminal allows it):
 
-   https://chat.example/passkey?action=login&...
+https://chat.example/passkey?action=login&...
 
    The page is on: chat.example
 
@@ -1442,7 +1473,20 @@ Sign in to Example Chat (wss://chat.example/ws)
 Waiting (9:58 left) · Ctrl+C cancels >
 ```
 
-- The URL is printed on its own line, never wrapped by us.
+- The welcome line is `server.welcome`, sanitized, when the server sends one.
+- The URL is printed on its own line, from column 0, never wrapped by us, so
+  that a terminal's link detection and a selection get exactly the URL (as
+  in the `o` view, D§8.6). The golden file is
+  `cmd/apron-tui/testdata/login_text.golden`.
+- The parenthesis of step 1 is there only when the OSC 52 copy was written.
+  A page on another host adds `WARNING: that is not the server's host
+  (<host>). Sign in there only if you trust it.` under the host (S-M4), and
+  a started browser adds `A browser was started on this machine.`
+- A new attempt (Enter after the time-out or a stale paste) keeps the page
+  URL of the begin and makes a new `state` and verifier: the code is bound
+  to them (§4.12.3), not to the begin's connection, which may be gone.
+- Without a terminal, there is no prompt or echo: the redirect is read from
+  stdin as a line.
 - With `$SSH_CONNECTION` set, a fourth paragraph gives the alternative:
   `ssh -L 41234:127.0.0.1:41234 <this host>` together with
   `--callback-port 41234`.

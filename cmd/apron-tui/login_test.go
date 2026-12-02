@@ -1,0 +1,1074 @@
+package main
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// fakeTerm is a terminal whose keys the test types.
+type fakeTerm struct {
+	r     *io.PipeReader
+	w     *io.PipeWriter
+	tty   bool
+	raw   atomic.Bool
+	reraw atomic.Int32 // MakeRaw calls
+}
+
+func newFakeTerm(tty bool) *fakeTerm {
+	r, w := io.Pipe()
+	return &fakeTerm{r: r, w: w, tty: tty}
+}
+
+func (f *fakeTerm) Read(p []byte) (int, error) { return f.r.Read(p) }
+func (f *fakeTerm) IsTerminal() bool           { return f.tty }
+func (f *fakeTerm) MakeRaw() (func(), error) {
+	f.raw.Store(true)
+	f.reraw.Add(1)
+	return func() { f.raw.Store(false) }, nil
+}
+
+// typeKeys writes one read's worth of keys.
+func (f *fakeTerm) typeKeys(t *testing.T, s string) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() {
+		f.w.Write([]byte(s))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("nobody reads the terminal")
+	}
+}
+
+type loginRun struct {
+	stdout, stderr, tty *syncBuf
+	term                *fakeTerm
+	code                chan int
+	cancel              context.CancelFunc
+	cfgDir, stateDir    string
+	browser             *syncBuf // URLs passed to openBrowser
+}
+
+type loginOpts struct {
+	env      map[string]string
+	noTTY    bool          // stdin is not a terminal
+	wait     time.Duration // 0: loginWait
+	stateDir string
+	cfgDir   string
+	goos     string
+}
+
+func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
+	t.Helper()
+	r := &loginRun{stdout: &syncBuf{}, stderr: &syncBuf{}, tty: &syncBuf{}, browser: &syncBuf{},
+		code: make(chan int, 1), term: newFakeTerm(!opts.noTTY), stateDir: opts.stateDir, cfgDir: opts.cfgDir}
+	if r.stateDir == "" {
+		r.stateDir = filepath.Join(t.TempDir(), "state")
+	}
+	if r.cfgDir == "" {
+		r.cfgDir = filepath.Join(t.TempDir(), "config")
+	}
+	wait := opts.wait
+	if wait == 0 {
+		wait = loginWait
+	}
+	env := loginEnv{
+		getenv:    func(k string) string { return opts.env[k] },
+		term:      r.term,
+		tty:       r.tty,
+		configDir: func() (string, error) { return r.cfgDir, nil },
+		stateDir:  func() (string, error) { return r.stateDir, nil },
+		dialBare:  client.DialBare,
+		listen:    auth.Listen,
+		openBrowser: func(u string) error {
+			r.browser.Write([]byte(u + "\n"))
+			return nil
+		},
+		goos: opts.goos,
+		wait: wait,
+	}
+	if opts.noTTY {
+		env.tty = nil
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	r.cancel = cancel
+	go func() { r.code <- loginWith(ctx, env, args, out.New(r.stdout), out.New(r.stderr)) }()
+	t.Cleanup(func() {
+		cancel()
+		r.term.w.Close()
+	})
+	return r
+}
+
+func (r *loginRun) wait(t *testing.T) int {
+	t.Helper()
+	select {
+	case c := <-r.code:
+		return c
+	case <-time.After(15 * time.Second):
+		t.Fatalf("login did not exit:\n%s", r.stderr.String())
+		return -1
+	}
+}
+
+const passkeyServer = `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat"}`
+
+// pageURL is the page of the fake server: http on 127.0.0.1, so its host is
+// the server's.
+func pageURL(srvURL string) string {
+	u, _ := url.Parse(srvURL)
+	return "http://" + u.Host + "/passkey?action=login"
+}
+
+var linkRe = regexp.MustCompile(`(?m)^(https?://\S+/passkey\?\S+)\r?$`)
+
+// link waits for the printed link of attempt n (from 1) and returns its
+// query.
+func (r *loginRun) link(t *testing.T, n int) url.Values {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		m := linkRe.FindAllStringSubmatch(r.stderr.String(), -1)
+		if len(m) >= n {
+			u, err := url.Parse(m[n-1][1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			return u.Query()
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no link %d:\n%s", n, r.stderr.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+type authParams struct {
+	Scheme       string `json:"scheme"`
+	Action       string `json:"action"`
+	Step         string `json:"step"`
+	Name         string `json:"name"`
+	Token        string `json:"token"`
+	Code         string `json:"code"`
+	CodeVerifier string `json:"code_verifier"`
+	RedirectURI  string `json:"redirect_uri"`
+	ClientID     string `json:"client_id"`
+	Agent        string `json:"agent"`
+}
+
+func expectAuth(t *testing.T, c *fakeserver.Conn) (fakeserver.Frame, authParams) {
+	t.Helper()
+	f := c.Expect("auth")
+	var p authParams
+	if err := json.Unmarshal(f.Params, &p); err != nil {
+		t.Fatal(err)
+	}
+	return f, p
+}
+
+// begin plays the server up to the begin result.
+func begin(t *testing.T, srv *fakeserver.Server, server string) *fakeserver.Conn {
+	t.Helper()
+	c := srv.Accept()
+	c.SendServer(server)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "webauthn" || p.Action != "login" || p.Step != "begin" || p.Token != "" || p.Code != "" {
+		t.Errorf("begin %s", f.Params)
+	}
+	c.Reply(f.ID, `{"challenge_id":"ch_1","public_key":{"rpId":"127.0.0.1"},"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	return c
+}
+
+// finish checks the finish against the page URL's query and replies.
+func finish(t *testing.T, c *fakeserver.Conn, q url.Values, code, result string) {
+	t.Helper()
+	f, p := expectAuth(t, c)
+	want := authParams{Scheme: "webauthn", Action: "login", Step: "finish", Code: code,
+		CodeVerifier: p.CodeVerifier, RedirectURI: q.Get("redirect_uri"), ClientID: "io.github.laraande.apron-tui", Agent: p.Agent}
+	if p != want {
+		t.Errorf("finish %s", f.Params)
+	}
+	if auth.Challenge(p.CodeVerifier) != q.Get("code_challenge") {
+		t.Error("the verifier does not match the challenge of the page URL")
+	}
+	c.Reply(f.ID, result)
+}
+
+const adaResult = `{"you":{"user_id":"ada","name":"Ada"},"token":"st_ADA_TOKEN"}`
+
+func storedAccount(t *testing.T, stateDir, addr string) (auth.Account, bool) {
+	t.Helper()
+	a, ok, err := auth.NewStore(stateDir).Load(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, ok
+}
+
+// The normal path (docs/DESIGN.md §7.3): the pasted redirect address, with
+// the line breaks that a multiplexer put in.
+func TestLoginPastedRedirect(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	ru := q.Get("redirect_uri")
+	r.term.typeKeys(t, "\x1b[200~"+ru[:20]+"\r\n"+ru[20:]+"?code=C1&sta\nte="+q.Get("state")+"\x1b[201~")
+	finish(t, c, q, "C1", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	a, ok := storedAccount(t, r.stateDir, srv.URL)
+	if !ok || a.Scheme != "token" || a.Token != "st_ADA_TOKEN" || a.UserID != "ada" {
+		t.Errorf("stored %+v, %v", a, ok)
+	}
+	// UX-1: login adds the server to servers.toml.
+	cfg, err := config.Load(r.cfgDir)
+	if err != nil || len(cfg.Servers) != 1 || cfg.Servers[0].Address != srv.URL {
+		t.Errorf("servers.toml: %+v, %v", cfg.Servers, err)
+	}
+	for _, sub := range []string{"Signed in as Ada (@ada).", "Stored the account for " + srv.URL, "Next: apron-tui tail " + srv.URL} {
+		if !strings.Contains(r.stderr.String(), sub) {
+			t.Errorf("output lacks %q:\n%s", sub, r.stderr.String())
+		}
+	}
+	if r.term.raw.Load() {
+		t.Error("the terminal was left in raw mode")
+	}
+	if !strings.Contains(r.stderr.String(), "\x1b[?2004h") || !strings.HasSuffix(strings.TrimRight(r.stderr.String(), "\r\n"), "") {
+		t.Error("bracketed paste was not turned on")
+	}
+	if strings.Count(r.stderr.String(), "\x1b[?2004l") != 1 {
+		t.Error("bracketed paste was not turned off once")
+	}
+}
+
+// The loopback redirect, as when the browser is on this machine or behind
+// an SSH port forward.
+func TestLoginLoopbackRedirect(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	u, _ := url.Parse(pageURL(srv.URL))
+	resp, err := http.Get(q.Get("redirect_uri") + "?code=C2&state=" + q.Get("state") + "&iss=" + url.QueryEscape("http://"+u.Host))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	finish(t, c, q, "C2", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if !strings.Contains(r.stderr.String(), "The browser came back to this machine.") {
+		t.Errorf("output:\n%s", r.stderr.String())
+	}
+	// The listener is closed once the wait ends.
+	if _, err := http.Get(q.Get("redirect_uri")); err == nil {
+		t.Error("the listener still answers")
+	}
+}
+
+// S-L3 and N45: the finish goes on a bare connection: no auth before it
+// other than the begin, never a token sign-in, and no Origin header.
+func TestN45_PasskeyFinishSendsNoOrigin(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "STORED", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	if c.Header.Get("Origin") != "" {
+		t.Errorf("Origin %q", c.Header.Get("Origin"))
+	}
+	c.SendServer(passkeyServer)
+	f, p := expectAuth(t, c)
+	if p.Step != "begin" || p.Token != "" {
+		t.Fatalf("first auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// docs/DESIGN.md §7.3 step 9: a connection that dropped while the user was
+// in the browser is dialed again, bare, for the finish.
+func TestLoginReconnectsForFinish(t *testing.T) {
+	srv := fakeserver.Start(t)
+	// S-L3: with another user's account stored, the redial too sends no
+	// token: the finish is the first auth on the new connection.
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--replace", srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	c.Close()
+	time.Sleep(50 * time.Millisecond)
+	r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C3&state="+q.Get("state")+"\r")
+	c2 := srv.Accept()
+	c2.SendServer(passkeyServer)
+	finish(t, c2, q, "C3", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// V-UX-1: Ctrl+C, Ctrl+D, and Esc at the waiting prompt cancel the sign-in.
+// The function returns (the UI goes on; the stand-alone command exits 1),
+// and the listener and the connection are closed.
+func TestLoginCancelKeys(t *testing.T) {
+	for name, key := range map[string]string{"Ctrl+C": "\x03", "Ctrl+D": "\x04", "Esc": "\x1b"} {
+		t.Run(name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{}, srv.URL)
+			c := begin(t, srv, passkeyServer)
+			q := r.link(t, 1)
+			waitFor(t, r.stderr, "Ctrl+C cancels > ")
+			r.term.typeKeys(t, "http://127"+key)
+			if code := r.wait(t); code != 1 {
+				t.Errorf("exit %d", code)
+			}
+			if !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+				t.Errorf("output:\n%s", r.stderr.String())
+			}
+			c.ExpectClosed()
+			if _, err := http.Get(q.Get("redirect_uri")); err == nil {
+				t.Error("the listener still answers")
+			}
+			if r.term.raw.Load() {
+				t.Error("the terminal was left in raw mode")
+			}
+			if _, ok := storedAccount(t, r.stateDir, srv.URL); ok {
+				t.Error("an account was stored")
+			}
+		})
+	}
+}
+
+// An interrupt (SIGINT outside raw mode) cancels too.
+func TestLoginInterrupted(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	begin(t, srv, passkeyServer)
+	r.link(t, 1)
+	r.cancel()
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// V-UX-1, UX-2: a paste from an older attempt says so; Enter then starts a
+// new attempt with a new state, and that one signs in. N52: the new attempt
+// reuses the page URL of the begin.
+func TestN52_NewAttemptReusesPageURL(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q1 := r.link(t, 1)
+	r.term.typeKeys(t, q1.Get("redirect_uri")+"?code=OLD&state=from-another-attempt\r")
+	waitFor(t, r.stderr, "this address is from an older sign-in attempt · Enter starts a new one")
+	waitFor(t, r.stderr, "Enter: new attempt · Ctrl+C cancels > ")
+	r.term.typeKeys(t, "\r")
+	q2 := r.link(t, 2)
+	if q2.Get("state") == q1.Get("state") || q2.Get("code_challenge") == q1.Get("code_challenge") {
+		t.Error("the new attempt has the old state or challenge")
+	}
+	// The first attempt's redirect is refused from now on.
+	if resp, err := http.Get(q1.Get("redirect_uri") + "?code=X&state=" + q1.Get("state")); err == nil {
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Errorf("old state: %d", resp.StatusCode)
+		}
+	}
+	r.term.typeKeys(t, q2.Get("redirect_uri")+"?code=C4&state="+q2.Get("state")+"\r")
+	finish(t, c, q2, "C4", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// A paste with a fault names it, and the prompt stays open.
+func TestLoginPasteFaults(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	ru, _ := url.Parse(q.Get("redirect_uri"))
+	r.term.typeKeys(t, "http://127.0.0.1:1/callback?code=C&state="+q.Get("state")+"\r")
+	waitFor(t, r.stderr, "wrong port (expected "+ru.Port()+")")
+	r.term.typeKeys(t, "127.0.0.1")
+	r.term.typeKeys(t, "\r")
+	waitFor(t, r.stderr, "no state in this address")
+	r.term.typeKeys(t, pageURL(srv.URL)+"&response_type=code&state=x&code_challenge=y\r")
+	waitFor(t, r.stderr, "this is the sign-in link, not the address the browser ended on")
+	// Enter alone, before the time is up, does nothing.
+	r.term.typeKeys(t, "\r")
+	r.term.typeKeys(t, "?code=C5&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C5", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if strings.Count(r.stderr.String(), "The page is on:") != 1 {
+		t.Error("a new attempt was started")
+	}
+}
+
+// When the time is up, Enter starts a new attempt.
+func TestLoginTimeUp(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{wait: 300 * time.Millisecond}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	r.link(t, 1)
+	waitFor(t, r.stderr, "The time is up · Enter starts a new attempt")
+	r.term.typeKeys(t, "\r")
+	q := r.link(t, 2)
+	r.term.typeKeys(t, "?code=C6&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C6", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// A decline, another error, and a foreign iss end the sign-in, and nothing
+// is redeemed (S-L2).
+func TestLoginRedirectRefusals(t *testing.T) {
+	for _, tt := range []struct{ name, query, msg string }{
+		{"declined", "error=access_denied", "the sign-in was declined"},
+		{"failed", "error=server_error", "the sign-in failed: server_error"},
+		{"foreign iss", "code=C&iss=https%3A%2F%2Fevil.example", "nothing was redeemed"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{}, srv.URL)
+			c := begin(t, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?"+tt.query+"&state="+q.Get("state")+"\r")
+			if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), tt.msg) {
+				t.Errorf("exit %d:\n%s", code, r.stderr.String())
+			}
+			c.ExpectClosed() // no finish
+		})
+	}
+}
+
+// The golden text of docs/DESIGN.md §7.3, with the parts that change from
+// run to run replaced.
+func TestLoginTextGolden(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	begin(t, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"Welcome to Example Chat."}`)
+	r.link(t, 1)
+	waitFor(t, r.stderr, "Ctrl+C cancels > ")
+	got := r.stderr.String()
+	got = got[:strings.Index(got, "Ctrl+C cancels > ")+len("Ctrl+C cancels > ")]
+	u, _ := url.Parse(srv.URL)
+	q := r.link(t, 1)
+	ru, _ := url.Parse(q.Get("redirect_uri"))
+	for _, rep := range [][2]string{
+		{"\r\n", "\n"},
+		{"\x1b[?2004h", ""},
+		{"\x1b[K", ""},
+		{q.Get("state"), "STATE"},
+		{q.Get("code_challenge"), "CHALLENGE"},
+		{u.Port(), "SRVPORT"},
+		{ru.Port(), "CBPORT"},
+	} {
+		got = strings.ReplaceAll(got, rep[0], rep[1])
+	}
+	got = regexp.MustCompile(`\(\d+:\d\d left\)`).ReplaceAllString(got, "(M:SS left)")
+	golden := filepath.Join("testdata", "login_text.golden")
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		os.WriteFile(golden, []byte(got), 0o644)
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("text differs from %s:\n%s", golden, got)
+	}
+	// The link was copied through OSC 52, as printed.
+	if !strings.HasPrefix(r.tty.String(), "\x1b]52;c;") {
+		t.Errorf("no OSC 52 copy: %q", r.tty.String())
+	}
+}
+
+// With $SSH_CONNECTION the text gives the port forward.
+func TestLoginTextSSH(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{env: map[string]string{"SSH_CONNECTION": "10.0.0.2 5555 10.0.0.1 22"}}, "--callback-port", strconv.Itoa(freePort(t)), srv.URL)
+	begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	ru, _ := url.Parse(q.Get("redirect_uri"))
+	p := ru.Port()
+	waitFor(t, r.stderr, "ssh -L "+p+":127.0.0.1:"+p+" <this host>")
+	waitFor(t, r.stderr, "apron-tui login --callback-port "+p)
+}
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+// S-L1: a taken --callback-port aborts before a link is shown.
+func TestLoginTakenCallbackPort(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--callback-port", port, srv.URL)
+	begin(t, srv, passkeyServer)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "cannot listen on 127.0.0.1:"+port) {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if strings.Contains(r.stderr.String(), "The page is on") {
+		t.Error("a link was shown")
+	}
+}
+
+// S-M4: a page on another host than the server's is shown with a warning;
+// a page URL with userinfo is refused.
+func TestLoginPageHost(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"https://evil.example/passkey"}}`)
+	waitFor(t, r.stderr, "The page is on: evil.example")
+	waitFor(t, r.stderr, "WARNING: that is not the server's host (127.0.0.1)")
+	r.term.typeKeys(t, "\x03")
+	r.wait(t)
+
+	srv2 := fakeserver.Start(t)
+	r2 := startLogin(t, loginOpts{}, srv2.URL)
+	c2 := srv2.Accept()
+	c2.SendServer(passkeyServer)
+	f2, _ := expectAuth(t, c2)
+	c2.Reply(f2.ID, `{"external":{"url":"https://127.0.0.1@evil.example/passkey"}}`)
+	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "user name or password") {
+		t.Errorf("exit %d:\n%s", code, r2.stderr.String())
+	}
+}
+
+// S-M5: login over the stored account of another user asks; no keeps it,
+// yes replaces it. Without a terminal it refuses unless --replace.
+func TestLoginOtherUserAsks(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		answer  string
+		noTTY   bool
+		args    []string
+		replace bool
+	}{
+		{"no", "n", false, nil, false},
+		{"Enter", "\r", false, nil, false},
+		{"a paste that starts with y", "yes please", false, nil, false},
+		{"yes", "y", false, nil, true},
+		{"no terminal", "", true, nil, false},
+		{"--replace", "", true, []string{"--replace"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
+			before, _ := os.ReadFile(path)
+			r := startLogin(t, loginOpts{stateDir: sd, noTTY: tt.noTTY}, append(tt.args, srv.URL)...)
+			c := begin(t, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+			finish(t, c, q, "C", adaResult)
+			if !tt.noTTY {
+				waitFor(t, r.stderr, "The stored account of this server is @bob's.")
+				waitFor(t, r.stderr, "Replace it with @ada? [y/N] ")
+				r.term.typeKeys(t, tt.answer)
+			}
+			code := r.wait(t)
+			after, _ := os.ReadFile(path)
+			if tt.replace {
+				a, _ := storedAccount(t, sd, srv.URL)
+				if code != 0 || a.UserID != "ada" {
+					t.Errorf("exit %d, stored %s:\n%s", code, a.UserID, r.stderr.String())
+				}
+				return
+			}
+			if code != 1 || string(after) != string(before) {
+				t.Errorf("exit %d; the account changed:\n%s", code, r.stderr.String())
+			}
+			if tt.noTTY && !strings.Contains(r.stderr.String(), "--replace replaces it") {
+				t.Errorf("no --replace hint:\n%s", r.stderr.String())
+			}
+		})
+	}
+}
+
+// The same user signing in again replaces the token without asking.
+func TestLoginSameUserNoQuestion(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "OLD", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_ADA_TOKEN" {
+		t.Errorf("token %q", a.Token)
+	}
+}
+
+// docs/DESIGN.md §7.3 step 10: a result without a token stores nothing.
+func TestN53_NoTokenStoresNothing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server gave no token to sign back in with") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if _, ok := storedAccount(t, r.stateDir, srv.URL); ok {
+		t.Error("an account was stored")
+	}
+}
+
+func TestLoginFinishDenied(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	f, _ := expectAuth(t, c)
+	c.ReplyError(f.ID, -32001, "Invalid or expired code")
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server refused the sign-in: Invalid or expired code") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// P-m6: webauthn only in signup registers. N48: the name goes on the
+// register begin and on the finish.
+func TestN48_PageFinishSendsName(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--name", "Ada\u202e", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["token"],"signup":["webauthn"]}`)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "webauthn" || p.Action != "register" || p.Step != "begin" || p.Name != "Ada" {
+		t.Errorf("begin %s", f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	f, p = expectAuth(t, c)
+	if p.Action != "register" || p.Step != "finish" || p.Name != "Ada" {
+		t.Errorf("finish %s", f.Params)
+	}
+	c.Reply(f.ID, adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// docs/DESIGN.md §7.2: a webauthn begin without external falls through to
+// external.
+func TestLoginFallsThroughToExternal(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"challenge_id":"ch","public_key":{"rpId":"127.0.0.1"}}`)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "external" || p.Step != "" || p.Action != "" || p.Code != "" {
+		t.Errorf("external begin %s", f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=CX&state="+q.Get("state")+"\r")
+	f, p = expectAuth(t, c)
+	if p.Scheme != "external" || p.Code != "CX" || p.Step != "" || p.Action != "" || p.ClientID != auth.ClientID {
+		t.Errorf("external finish %s", f.Params)
+	}
+	c.Reply(f.ID, adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+func TestLoginNoPageScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["token","guest"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "offers no passkey or sign-in page") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c.ExpectClosed()
+}
+
+// N43: a server at capacity sends an id-less error and closes; login
+// shows its message and how long it asks to wait, not "not an Apron
+// server".
+func TestN43_LoginServerAtCapacity(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.Send(`{"error":{"code":-32002,"message":"Server at capacity","data":{"retry_after":30}}}`)
+	c.Close()
+	want := "login: " + srv.URL + ": Server at capacity (the server asks to wait 30s)"
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), want) {
+		t.Errorf("exit %d, want %q:\n%s", code, want, r.stderr.String())
+	}
+}
+
+// Without a terminal, the redirect is read from stdin as a line.
+func TestLoginNotATerminal(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C&state="+q.Get("state")+"\n")
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if r.term.reraw.Load() != 0 || strings.Contains(r.stderr.String(), "\x1b") || r.tty.String() != "" {
+		t.Errorf("terminal handling without a terminal:\n%q", r.stderr.String())
+	}
+}
+
+// docs/DESIGN.md §7.3 step 6: a browser is started only when one is
+// plausibly local, and never with --no-browser.
+func TestLoginStartsBrowser(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		env  map[string]string
+		goos string
+		args []string
+		want bool
+	}{
+		{"display", map[string]string{"DISPLAY": ":0"}, "linux", nil, true},
+		{"wayland", map[string]string{"WAYLAND_DISPLAY": "wayland-0"}, "linux", nil, true},
+		{"headless", nil, "linux", nil, false},
+		{"mac", nil, "darwin", nil, true},
+		{"mac over ssh", map[string]string{"SSH_CONNECTION": "a b c d"}, "darwin", nil, false},
+		{"--no-browser", map[string]string{"DISPLAY": ":0"}, "linux", []string{"--no-browser"}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{env: tt.env, goos: tt.goos}, append(tt.args, srv.URL)...)
+			begin(t, srv, passkeyServer)
+			q := r.link(t, 1)
+			waitFor(t, r.stderr, "Ctrl+C cancels > ")
+			got := r.browser.String()
+			if tt.want != (got != "") {
+				t.Errorf("browser %q", got)
+			}
+			if tt.want {
+				u, _ := url.Parse(strings.TrimSpace(got))
+				if u.Query().Get("state") != q.Get("state") || !strings.Contains(r.stderr.String(), "A browser was started on this machine.") {
+					t.Errorf("browser got %q", got)
+				}
+			}
+		})
+	}
+}
+
+// V-S-5: a hostile server's title, welcome, error messages, and identity
+// reach the output only sanitized; the only escape sequences are our own.
+func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
+	const evil = `\u001b]0;pwned\u0007\u001b[2J\u009b31m\u202e\u2066`
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","token"],"title":"T` + evil + `","welcome":"W` + evil + `","labels":{"webauthn":"L` + evil + `"}}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&x=%24(id)%60id%60"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=C&error=E"+url.QueryEscape("\x1b]0;x\x07\u202e")+"&state="+q.Get("state")+"\r")
+	r.wait(t)
+
+	srv2 := fakeserver.Start(t)
+	r2 := startLogin(t, loginOpts{}, srv2.URL)
+	c2 := begin(t, srv2, passkeyServer)
+	q2 := r2.link(t, 1)
+	r2.term.typeKeys(t, "?code=C&state="+q2.Get("state")+"\r")
+	f2, _ := expectAuth(t, c2)
+	c2.Send(`{"id":"` + f2.ID + `","error":{"code":-32001,"message":"D` + evil + `"}}`)
+	r2.wait(t)
+
+	srv3 := fakeserver.Start(t)
+	r3 := startLogin(t, loginOpts{}, srv3.URL)
+	c3 := begin(t, srv3, passkeyServer)
+	q3 := r3.link(t, 1)
+	r3.term.typeKeys(t, "?code=C&state="+q3.Get("state")+"\r")
+	f3, _ := expectAuth(t, c3)
+	c3.Reply(f3.ID, `{"you":{"user_id":"u`+evil+`","name":"N`+evil+`"},"token":"t"}`)
+	r3.wait(t)
+
+	for i, run := range []*loginRun{r, r2, r3} {
+		all := run.stdout.String() + run.stderr.String()
+		for _, ours := range []string{"\x1b[?2004h", "\x1b[?2004l", "\x1b[K"} {
+			all = strings.ReplaceAll(all, ours, "")
+		}
+		if strings.ContainsAny(all, "\x1b\x07\u009b\u202e\u2066") {
+			t.Errorf("run %d: escape or bidi control in output:\n%q", i+1, all)
+		}
+	}
+	for _, sub := range []string{"Sign in to T (", "the sign-in failed: E"} {
+		if !strings.Contains(r.stderr.String(), sub) {
+			t.Errorf("output lacks %q:\n%s", sub, r.stderr.String())
+		}
+	}
+	if !strings.Contains(r2.stderr.String(), "the server refused the sign-in: D") {
+		t.Errorf("output:\n%s", r2.stderr.String())
+	}
+	if !strings.Contains(r3.stderr.String(), "Signed in as N (@u") {
+		t.Errorf("output:\n%s", r3.stderr.String())
+	}
+}
+
+// S-M7: the debug log of a login holds no code, verifier, state, token, or
+// full page URL.
+func TestLoginDebugLog(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--debug", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&secret_path_PAGE=1"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=SECRET_CODE&state="+q.Get("state")+"\r")
+	f, p := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"SECRET_TOKEN"}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"SECRET", "secret_path_PAGE", q.Get("state"), p.CodeVerifier} {
+		if strings.Contains(string(b), secret) {
+			t.Errorf("debug.log holds %q:\n%s", secret, b)
+		}
+	}
+	if !strings.Contains(string(b), `"code_verifier":"[redacted]"`) {
+		t.Errorf("debug.log lacks the finish:\n%s", b)
+	}
+}
+
+func TestLoginArgs(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{[]string{"a", "b"}, 2, "unexpected argument b"},
+		{[]string{"--callback-port", "70000", "a"}, 2, "--callback-port must be a port number"},
+		{[]string{"--name", "x\x1b", "a"}, 2, "control characters"},
+		{nil, 2, "no server address given"},
+		{[]string{"--help"}, 0, "usage: apron-tui login"},
+	} {
+		r := startLogin(t, loginOpts{}, tt.args...)
+		if code := r.wait(t); code != tt.code || !strings.Contains(r.stderr.String(), tt.msg) {
+			t.Errorf("%q: exit %d:\n%s", tt.args, code, r.stderr.String())
+		}
+	}
+}
+
+// saveAccount asks again when the stored account changes to yet another
+// user while the question is open.
+func TestSaveAccountAsksAgain(t *testing.T) {
+	addr := "wss://chat.example/"
+	sd, _ := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
+	store := auth.NewStore(sd)
+	var asked []string
+	var mu sync.Mutex
+	err := saveAccount(t.Context(), store, addr, auth.Account{Scheme: "token", Token: "A", UserID: "ada"}, func(stored, _ string) bool {
+		mu.Lock()
+		asked = append(asked, stored)
+		mu.Unlock()
+		if stored == "bob" {
+			// Another process stores carol meanwhile.
+			h, _ := store.Lock(t.Context(), addr)
+			h.Save(auth.Account{Scheme: "token", Token: "C", UserID: "carol"})
+			h.Unlock()
+		}
+		return true
+	})
+	if err != nil || strings.Join(asked, ",") != "bob,carol" {
+		t.Errorf("err %v, asked %v", err, asked)
+	}
+	if a, _, _ := store.Load(addr); a.UserID != "ada" {
+		t.Errorf("stored %q", a.UserID)
+	}
+}
+
+func TestCountdown(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		10 * time.Minute:               "10:00",
+		9*time.Minute + 58*time.Second: "9:58",
+		5 * time.Second:                "0:05",
+		-time.Second:                   "0:00",
+	} {
+		if got := countdown(d); got != want {
+			t.Errorf("countdown(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+// Without a terminal, a redirect piped in is taken when stdin ends, also
+// without a line break, and not read as a cancel.
+func TestLoginPipedStdinEOF(t *testing.T) {
+	for name, end := range map[string]string{"line": "\n", "no line break": ""} {
+		t.Run(name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
+			c := begin(t, srv, passkeyServer)
+			q := r.link(t, 1)
+			r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C&state="+q.Get("state")+end)
+			r.term.w.Close()
+			finish(t, c, q, "C", adaResult)
+			if code := r.wait(t); code != 0 {
+				t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+			}
+		})
+	}
+}
+
+// Without a terminal, stdin that ended leaves the loopback redirect.
+func TestLoginStdinEndedLoopback(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.w.Close()
+	time.Sleep(200 * time.Millisecond)
+	resp, err := http.Get(q.Get("redirect_uri") + "?code=C&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// V-UX-1: the cancel keys work while the begin and the finish wait for the
+// server, not only at the prompt.
+func TestLoginCancelWhileWaitingForServer(t *testing.T) {
+	t.Run("begin", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		r := startLogin(t, loginOpts{}, srv.URL)
+		c := srv.Accept()
+		c.SendServer(passkeyServer)
+		c.Expect("auth") // no reply
+		r.term.typeKeys(t, "\x03")
+		if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+			t.Errorf("exit %d:\n%s", code, r.stderr.String())
+		}
+		if r.term.raw.Load() {
+			t.Error("the terminal was left in raw mode")
+		}
+	})
+	t.Run("finish", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		r := startLogin(t, loginOpts{}, srv.URL)
+		c := begin(t, srv, passkeyServer)
+		q := r.link(t, 1)
+		r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+		c.Expect("auth") // no reply
+		r.term.typeKeys(t, "\x1b")
+		if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+			t.Errorf("exit %d:\n%s", code, r.stderr.String())
+		}
+	})
+}
+
+// docs/DESIGN.md §7.2 row 3: a refused webauthn begin falls through to
+// external.
+func TestLoginBeginErrorFallsThrough(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	f, _ := expectAuth(t, c)
+	c.ReplyError(f.ID, -32001, "This connection sends no Origin")
+	f, p := expectAuth(t, c)
+	if p.Scheme != "external" {
+		t.Fatalf("second begin %s", f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=CX&state="+q.Get("state")+"\r")
+	f, _ = expectAuth(t, c)
+	c.Reply(f.ID, adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+
+	// With no page left, the first refusal is reported.
+	srv2 := fakeserver.Start(t)
+	r2 := startLogin(t, loginOpts{}, srv2.URL)
+	c2 := srv2.Accept()
+	c2.SendServer(passkeyServer)
+	f, _ = expectAuth(t, c2)
+	c2.ReplyError(f.ID, -32001, "no passkeys here")
+	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "the server refused to start the sign-in: no passkeys here") {
+		t.Errorf("exit %d:\n%s", code, r2.stderr.String())
+	}
+}
+
+// A loopback redirect without a code says so and keeps the prompt open;
+// the address can still be pasted.
+func TestLoginLoopbackWithoutCode(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := begin(t, srv, passkeyServer)
+	q := r.link(t, 1)
+	resp, err := http.Get(q.Get("redirect_uri") + "?state=" + q.Get("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	waitFor(t, r.stderr, "no code")
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}

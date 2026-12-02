@@ -1,0 +1,20 @@
+Sign in to Example Chat (ws://127.0.0.1:SRVPORT/)
+
+Welcome to Example Chat.
+
+1. Open this link in a browser on any device
+   (it was copied to your clipboard if your terminal allows it):
+
+http://127.0.0.1:SRVPORT/passkey?action=login&client_id=io.github.laraande.apron-tui&code_challenge=CHALLENGE&code_challenge_method=S256&redirect_uri=http%3A%2F%2F127.0.0.1%3ACBPORT%2Fcallback&resource=http%3A%2F%2F127.0.0.1%3ASRVPORT&response_type=code&state=STATE
+
+   The page is on: 127.0.0.1:SRVPORT
+
+2. After you sign in, the browser goes to http://127.0.0.1:CBPORT/callback
+   and shows an error like "This site can't be reached".
+   THAT IS EXPECTED: the browser is not on this machine.
+
+3. Copy the whole address from the browser's address bar and paste it here.
+   On an iPhone the bar shows only "127.0.0.1": tap the bar once to see the
+   whole address, then Select All and Copy (or use Share, then Copy).
+
+Waiting (M:SS left) · Ctrl+C cancels > 

@@ -1,0 +1,345 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"io"
+	"os"
+	"os/exec"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/term"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/debuglog"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+const loginUsage = `usage: apron-tui login [flags] [<address>]
+
+Sign in to a server with a passkey, or with the server's own sign-in page,
+store the account, and add the server to servers.toml.
+
+login prints a link. Open it in a browser on any device and sign in there.
+The browser then goes to an address on 127.0.0.1, which fails to load when
+the browser is on another machine: that is expected. Copy that address from
+the browser's address bar and paste it into login.
+
+<address> is a server address such as wss://chat.example/ws, or a host name
+(wss://host/). Without it, the one server in servers.toml is used.
+
+flags:
+`
+
+// loginWait is how long login waits for the redirect: codes expire within
+// minutes (§4.12.3; docs/DESIGN.md §7.3 step 7).
+const loginWait = 10 * time.Minute
+
+// terminal is the input side of the terminal that login reads the paste
+// from: stdin, or a fake in tests.
+type terminal interface {
+	io.Reader
+	// IsTerminal reports whether this is a terminal; MakeRaw is not called
+	// otherwise.
+	IsTerminal() bool
+	// MakeRaw puts the terminal in raw mode and returns how to restore it.
+	MakeRaw() (restore func(), err error)
+}
+
+// stdTerminal is stdin.
+type stdTerminal struct{ f *os.File }
+
+func (t stdTerminal) Read(p []byte) (int, error) { return t.f.Read(p) }
+func (t stdTerminal) IsTerminal() bool           { return term.IsTerminal(int(t.f.Fd())) }
+func (t stdTerminal) MakeRaw() (func(), error) {
+	st, err := term.MakeRaw(int(t.f.Fd()))
+	if err != nil {
+		return nil, err
+	}
+	return func() { term.Restore(int(t.f.Fd()), st) }, nil
+}
+
+// loginEnv is what login needs from outside, so tests can replace it.
+type loginEnv struct {
+	getenv    func(string) string
+	term      terminal
+	tty       io.Writer // the terminal, for the OSC 52 copy; nil: not a terminal
+	configDir func() (string, error)
+	stateDir  func() (string, error)
+	dialBare  func(context.Context, client.Config) (*client.Bare, error)
+	listen    func(port int) (*auth.Listener, error)
+	// openBrowser starts a browser on url; nil: never.
+	openBrowser func(url string) error
+	goos        string
+	wait        time.Duration // for the redirect
+}
+
+func defaultLoginEnv(stderr io.Writer) loginEnv {
+	env := loginEnv{
+		getenv:      os.Getenv,
+		term:        stdTerminal{os.Stdin},
+		configDir:   config.Dir,
+		stateDir:    config.StateDir,
+		dialBare:    client.DialBare,
+		listen:      auth.Listen,
+		openBrowser: startBrowser,
+		goos:        runtime.GOOS,
+		wait:        loginWait,
+	}
+	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		env.tty = f
+	}
+	return env
+}
+
+func runLogin(ctx context.Context, args []string, o, e *out.Printer, stderr io.Writer) int {
+	return loginWith(ctx, defaultLoginEnv(stderr), args, o, e)
+}
+
+// loginFlags are the flags of login.
+type loginFlags struct {
+	callbackPort int
+	noBrowser    bool
+	replace      bool
+	insecure     bool
+	debug        bool
+	name         string
+}
+
+func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Printer) int {
+	fs := flag.NewFlagSet("login", flag.ContinueOnError)
+	fs.SetOutput(e.Writer())
+	var f loginFlags
+	fs.IntVar(&f.callbackPort, "callback-port", 0, "listen for the browser's redirect on this port of 127.0.0.1, such as for an SSH port forward (default: any free port)")
+	fs.BoolVar(&f.noBrowser, "no-browser", false, "do not start a browser, even when one is on this machine")
+	fs.BoolVar(&f.replace, "replace", false, "replace a stored account of another user without asking")
+	fs.BoolVar(&f.insecure, "insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
+	fs.BoolVar(&f.debug, "debug", false, "log every frame (redacted) to debug.log in the state directory")
+	fs.StringVar(&f.name, "name", "", "the display name to ask for when a new account is made")
+	fs.Usage = func() {
+		io.WriteString(fs.Output(), loginUsage)
+		fs.PrintDefaults()
+	}
+	pos, err := parseInterleaved(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if len(pos) > 1 {
+		e.Printf("login: unexpected argument %s", sanitize.Line(pos[1]))
+		return 2
+	}
+	if f.callbackPort < 0 || f.callbackPort > 65535 {
+		e.Printf("login: --callback-port must be a port number, 1 to 65535")
+		return 2
+	}
+	// N1, as in tail: a control character in a name is a mistake.
+	if strings.ContainsFunc(f.name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
+		e.Printf("login: --name must not contain control characters")
+		return 2
+	}
+	f.name = sanitize.Outgoing(f.name)
+
+	// V-S-7: the config directory is checked on every run.
+	dir, err := env.configDir()
+	if err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	cfg, err := config.Load(dir)
+	if err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	addrArg := ""
+	if len(pos) == 1 {
+		addrArg = pos[0]
+	}
+	addr, err := pickAddress(addrArg, cfg)
+	if err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 2
+	}
+	sd, err := env.stateDir()
+	if err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	store := auth.NewStore(sd)
+	// An unsafe account file is refused before anything is sent.
+	if _, _, err := store.Load(addr); err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+
+	ccfg := client.Config{Address: addr, Insecure: f.insecure, Agent: "apron-tui/" + version}
+	if f.debug {
+		l, err := debuglog.Open(sd)
+		if err != nil {
+			e.Printf("login: cannot open the debug log: %s", sanitize.Line(err.Error()))
+			return 1
+		}
+		defer l.Close()
+		ccfg.Frames = l.Frame
+		ccfg.Log = l.Logger()
+		l.Note("login started")
+		e.Printf("login: --debug writes every frame (redacted) to %s", sanitize.Line(l.Path()))
+	}
+
+	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f}
+	stop, err := s.start()
+	if err != nil {
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	defer stop()
+	res, err := s.run(ctx)
+	if err != nil {
+		if errors.Is(err, errCancelled) || ctx.Err() != nil {
+			e.Printf("sign-in cancelled")
+			return 1
+		}
+		e.Printf("login: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	return finishLogin(ctx, s, store, dir, res, f.replace, o, e)
+}
+
+// finishLogin stores the account (docs/DESIGN.md §7.3 step 10, §7.6) and
+// adds the server to servers.toml (§7.1).
+func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, replace bool, o, e *out.Printer) int {
+	you := res.you
+	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
+	if res.token == "" {
+		e.Printf("login: the server gave no token to sign back in with, so nothing was stored")
+		return 1
+	}
+	if !offers(res.server, "token") {
+		// N47: a token from a server that does not offer the token scheme
+		// cannot be used to sign back in.
+		e.Printf("login: the server does not offer token sign-in, so the account cannot be stored")
+		return 1
+	}
+	// S-M5: another user's account is replaced when the user says so, or
+	// with --replace; without a terminal nobody is asked.
+	var ask func(string, string) bool
+	switch {
+	case replace:
+		ask = func(string, string) bool { return true }
+	case s.raw:
+		ask = s.askReplace
+	}
+	err := saveAccount(ctx, store, s.addr, auth.Account{Scheme: "token", Token: res.token, UserID: you.UserID}, ask)
+	var oe *auth.OtherUserError
+	switch {
+	case errors.As(err, &oe):
+		e.Printf("login: not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
+		return 1
+	case errors.Is(err, errNotReplaced):
+		e.Printf("login: not stored: the stored account of @%s was kept", sanitize.Ident(s.kept))
+		return 1
+	case err != nil:
+		e.Printf("login: the account could not be stored: %s", sanitize.Line(err.Error()))
+		return 1
+	}
+	e.Printf("Stored the account for %s.", sanitize.Line(s.addr))
+	if err := addServer(cfgDir, s.addr); err != nil {
+		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
+	}
+	e.Printf("Next: apron-tui tail %s", sanitize.Line(s.addr))
+	return 0
+}
+
+// errNotReplaced: the user kept the stored account of another user.
+var errNotReplaced = errors.New("the stored account was kept")
+
+// saveAccount stores a under the token lock. A stored account of another
+// user is replaced only when ask says yes (S-M5); ask is nil when nobody
+// can be asked, and the save then fails with *auth.OtherUserError. The lock
+// is not held while asking: the account is read again afterwards, and a
+// change meanwhile to yet another user is asked about again.
+func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Account, ask func(stored, newUser string) bool) error {
+	confirmed := ""
+	for {
+		h, err := store.Lock(ctx, addr)
+		if err != nil {
+			return err
+		}
+		old, ok, err := h.Load()
+		if err != nil {
+			h.Unlock()
+			return err
+		}
+		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed {
+			h.Unlock()
+			if ask == nil {
+				return &auth.OtherUserError{Stored: old.UserID}
+			}
+			if !ask(old.UserID, a.UserID) {
+				return errNotReplaced
+			}
+			confirmed = old.UserID
+			continue
+		}
+		err = h.Save(a)
+		h.Unlock()
+		return err
+	}
+}
+
+// offers reports whether scheme is in server.auth or server.signup (§3.2;
+// N46).
+func offers(srv proto.Server, scheme string) bool {
+	return slices.Contains(srv.Auth, scheme) || slices.Contains(srv.SignupSchemes(), scheme)
+}
+
+// browserLocal reports whether a browser is plausibly on this machine
+// (docs/DESIGN.md §7.3 step 6): a display, or macOS outside SSH.
+func browserLocal(getenv func(string) string, goos string) bool {
+	if getenv("DISPLAY") != "" || getenv("WAYLAND_DISPLAY") != "" {
+		return true
+	}
+	return goos == "darwin" && getenv("SSH_CONNECTION") == ""
+}
+
+// startBrowser opens url with the system's opener: no shell, the URL as one
+// argument (docs/DESIGN.md §9.3, S-L4). Its output is discarded.
+func startBrowser(url string) error {
+	name := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		name = "open"
+	}
+	cmd := exec.Command(name, url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
+
+// countdown formats a remaining time as m:ss.
+func countdown(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	s := int(d.Round(time.Second) / time.Second)
+	return strconv.Itoa(s/60) + ":" + pad2(s%60)
+}
+
+func pad2(n int) string {
+	if n < 10 {
+		return "0" + strconv.Itoa(n)
+	}
+	return strconv.Itoa(n)
+}

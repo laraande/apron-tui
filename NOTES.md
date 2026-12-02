@@ -92,15 +92,17 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
-| N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer` | open, interim |
+| N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` (`tail --token-stdin --save`, 2026-12-01). apron-go/10 not checked yet |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` is the M1.3b hand check |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
-| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
+| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
+| N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
+| N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -800,9 +802,11 @@ before closing. A server at capacity may send that error first, before any
 - Code: `internal/client/session.go` (`connError`, `handle`), and the bare
   connection of a page sign-in, `internal/client/bare.go` (`ConnError`,
   `ended`): there the notice and the clamped `retry_after` are the error of
-  a dial or an auth whose connection ended. Tests:
+  a dial or an auth whose connection ended; `login` prints both
+  (`cmd/apron-tui/signin.go`, `dial`). Tests:
   `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`,
-  `TestN43_BareNoticeThenServer`.
+  `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` (`login`
+  shows the message and the wait).
 
 ### N44. What `#name` names when titles collide (§3.4, §4.2.4)
 
@@ -842,13 +846,20 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   without `Origin` (`apron-tui tail --token-stdin --save`), so the message
   above is the demo's answer to an unknown token, not a refusal of tokens
   from apps.
-- To observe: the same on apron-go/10.
-  In M1.3, a token from a passkey finish with `code` must work without
-  `Origin`; if it does not, that is a server bug against §4.10.1.
+- Observed on apron-go/10 (`chat.argoncatapult.com/ws`), 2026-12-01: a
+  token from `/invite-device <name>` signs in without `Origin` too.
+- Observed on both, 2026-12-01 (M1.3b, `login --debug` with stdin closed):
+  a webauthn `login` begin on a connection without `Origin` gets `external`
+  alone, without `challenge_id` and `public_key`, as §4.10.1 allows "for a
+  connection whose origin the server does not allow". Its `url` is the
+  server's `/passkey` page.
+- To observe (M1.3b hand check): a token from a passkey finish with `code`
+  must work without `Origin` (§4.10.1); if it does not, that is a server bug.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
   server's message, and the session is signed out.
-- Code: `internal/client/ws.go` (`dial`). Test:
-  `TestN45_TokenSignInSendsNoOrigin`.
+- Code: `internal/client/ws.go` (`dial`), used by the bare connection of
+  `login` too. Tests: `TestN45_TokenSignInSendsNoOrigin`,
+  `TestN45_PasskeyFinishSendsNoOrigin`.
 
 ### N46. A stored token when `token` is only in `server.signup` (§3.2, B.3)
 
@@ -890,10 +901,13 @@ with an invite. §3.3.2 makes `me` the way to rename.
   an identity that the sign-in creates? Should a client send it again on
   every reconnect?
 - Interim: `--name` is sent with every scheme, on each sign-in; `you` in the
-  result is what counts.
+  result is what counts. `login` sends it on a register begin and on every
+  finish, since an account can be made when the code is redeemed (§4.10.1,
+  §4.12.4).
 - Observed: the demo ignored `name` for a new guest (2026-12-01).
-- Code: `internal/client/session.go` (`granted`). Test:
-  `TestN48_TokenSignInSendsName`.
+- Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
+  (`page.finish`). Tests: `TestN48_TokenSignInSendsName`,
+  `TestN48_PageFinishSendsName`.
 
 ### N49. A session that does not save a returned token (§3.2.1, §5.2, B.3)
 
@@ -943,6 +957,45 @@ also show the query decoded.
 - Not a spec question: the paste parser takes a scheme only at the start of
   the paste, never from `://` in the query.
 - Code: `auth.ParseRedirect`. Test: `TestN51_UnescapedIssInPaste`.
+
+### N52. Lifetime and reuse of `external.url` (§4.10, §4.10.1, §4.12.1)
+
+The begin result's `external.url` is the page that the user opens. The spec
+does not say whether that `url` may be used for more than one authorization
+request, how long it stays valid, or whether it outlives the begin's
+connection; §4.10 says "a disconnect cancels" the ceremony, and a server may
+put a one-time value in the query of `url`.
+
+- Question: may a client build a second authorization request (new `state`,
+  new verifier) from the same `url`, also after the begin's connection
+  dropped?
+- Interim: yes. After a time-out or a stale paste, Enter builds a new
+  attempt from the same `url`: the code is bound to `client_id`,
+  `redirect_uri`, the challenge, and `resource` (§4.12.3), and finishes "on
+  any connection" (§4.10.1), not to the begin. A server that refuses it
+  shows its own error on the page, and the user can cancel and run `login`
+  again.
+- Possible refinement: begin again when the bare connection is still alive.
+- Code: `cmd/apron-tui/signin.go` (`wait`). Test:
+  `TestN52_NewAttemptReusesPageURL`.
+
+### N53. A passkey sign-in on a server that does not list `token` (§3.2.1, §4.10)
+
+A passkey finish may return a token only "if the server also lists `token`"
+(§4.10). A server with `auth: ["webauthn"]` alone is valid; on it, a client
+that cannot keep the finish connection open has nothing to store, and
+`login` can never leave the user signed in for later runs.
+
+- Question: is such a server meant to be usable by clients that sign in
+  through the page, and how (keep the finish connection)?
+- Interim: `login` says who signed in, then that the server gave no token
+  to sign back in with; it stores nothing, does not add the server, and
+  exits 1. Whether `token` is offered is read from the server frame that
+  held when the finish was sent (N47).
+- Later (M2.3): the UI may adopt the finish connection into a `Session`
+  instead, or call the server unsupported.
+- Code: `cmd/apron-tui/login.go` (`finishLogin`). Test:
+  `TestN53_NoTokenStoresNothing`.
 
 ## Closed
 
