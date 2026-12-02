@@ -40,6 +40,9 @@ type StateChanged struct {
 	// RetryAfter is the server's requested delay, clamped (§1.1,
 	// docs/DESIGN.md §9.8); 0 when none.
 	RetryAfter time.Duration
+	// Err is the local error behind the state, when there is one, such as
+	// auth.ErrNewerFile.
+	Err error
 }
 
 // ServerChanged carries each server frame (§3.1).

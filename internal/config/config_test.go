@@ -154,6 +154,10 @@ func TestServersVersion(t *testing.T) {
 		{"text", "version = \"2\"\n", ServersFile},
 		// A newer version may add keys, and change the old ones.
 		{"2", "version = 2\nlater = true\n[server]\naddress = 7\n", "newer apron-tui (version 2); update apron-tui"},
+		// Or use TOML syntax this build cannot parse.
+		{"2 new syntax", "# servers\nversion = 2 # new\nlater = @future\n", "newer apron-tui (version 2); update apron-tui"},
+		{"1 bad syntax", "version = 1\nlater = @future\n", ServersFile + ": toml"},
+		{"no version bad syntax", "[[server]\n", ServersFile + ": toml"},
 	} {
 		d := cfgDir(t)
 		p := filepath.Join(d, ServersFile)
@@ -168,7 +172,7 @@ func TestServersVersion(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v; want %q", tt.name, err, tt.want)
 		}
-		if tt.name != "2" {
+		if !strings.HasPrefix(tt.name, "2") {
 			continue
 		}
 		if !errors.Is(err, ErrNewerFile) {
@@ -177,6 +181,9 @@ func TestServersVersion(t *testing.T) {
 		err = UpdateServers(d, func(l []Server) ([]Server, bool) { return append(l, Server{"wss://b.example/"}), true })
 		if !errors.Is(err, ErrNewerFile) {
 			t.Errorf("UpdateServers: %v; want ErrNewerFile", err)
+		}
+		if err := WriteServers(d, nil); !errors.Is(err, ErrNewerFile) {
+			t.Errorf("WriteServers: %v; want ErrNewerFile", err)
 		}
 		if b, _ := os.ReadFile(p); string(b) != tt.body {
 			t.Errorf("the newer file was changed: %s", b)

@@ -11,6 +11,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -112,6 +114,49 @@ type fileVersion struct {
 	Version *int `toml:"version"`
 }
 
+// versionLine is a top-level "version = N" line, for a file that this
+// build cannot parse: a newer version may use newer TOML syntax.
+var versionLine = regexp.MustCompile(`^version[ \t]*=[ \t]*([0-9]{1,9})[ \t]*(#.*)?$`)
+
+// checkVersion refuses a servers.toml of a version this build does not
+// know. The version is read alone, before the rest (docs/DESIGN.md §7.7).
+func checkVersion(path string, b []byte) error {
+	var n int
+	var fv fileVersion
+	if _, err := toml.Decode(string(b), &fv); err == nil {
+		if fv.Version == nil {
+			return nil
+		}
+		n = *fv.Version
+	} else {
+		// Syntax this build does not know: a version line before the first
+		// table still says that a newer build wrote the file. Without one,
+		// the full decode reports the syntax error.
+		found := false
+		for line := range strings.Lines(string(b)) {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "[") {
+				break
+			}
+			if m := versionLine.FindStringSubmatch(line); m != nil {
+				n, _ = strconv.Atoi(m[1])
+				found = true
+				break
+			}
+		}
+		if !found || n <= ServersVersion {
+			return nil
+		}
+	}
+	switch {
+	case n > ServersVersion:
+		return fmt.Errorf("%s was %w (version %d); update apron-tui to use it", path, ErrNewerFile, n)
+	case n < 1:
+		return fmt.Errorf("%s: unknown version %d", path, n)
+	}
+	return nil
+}
+
 // decode checks and parses one TOML file; a missing file leaves v as it is.
 // The file is checked through the descriptor it is read from, so it cannot
 // be swapped between the check and the read. With strict, the file is
@@ -138,15 +183,8 @@ func decode(path string, v any, strict bool) error {
 		return err
 	}
 	if strict {
-		var fv fileVersion
-		// A syntax error is reported by the full decode below.
-		if _, err := toml.Decode(string(b), &fv); err == nil && fv.Version != nil {
-			switch n := *fv.Version; {
-			case n > ServersVersion:
-				return fmt.Errorf("%s was %w (version %d); update apron-tui to use it", path, ErrNewerFile, n)
-			case n < 1:
-				return fmt.Errorf("%s: unknown version %d", path, n)
-			}
+		if err := checkVersion(path, b); err != nil {
+			return err
 		}
 	}
 	md, err := toml.Decode(string(b), v)
@@ -249,7 +287,8 @@ func lock(path string) (func(), error) {
 // it is missing, and must pass the rule of Load. A symlinked servers.toml
 // is written through to its target, whose directory must pass the rule
 // too; a symlink that does not resolve is an error, not replaced. The file
-// is written whole: comments in it are not kept.
+// is written whole: comments in it are not kept. A file of a newer version
+// is refused (ErrNewerFile), not replaced.
 func WriteServers(dir string, servers []Server) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -270,6 +309,13 @@ func WriteServers(dir string, servers []Server) (err error) {
 			return err
 		}
 		path = target
+	}
+	// docs/DESIGN.md §7.7: a newer file is never overwritten. Only its
+	// version is looked at: a file this build cannot read is replaced.
+	if old, err := os.ReadFile(path); err == nil {
+		if err := checkVersion(path, old); errors.Is(err, ErrNewerFile) {
+			return err
+		}
 	}
 	var b strings.Builder
 	b.WriteString("# Servers apron-tui connects to. apron-tui login, logout, and\n# tail --save rewrite this file.\n")

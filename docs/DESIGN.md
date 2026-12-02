@@ -1662,7 +1662,8 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
 - **An older build refuses a newer file.** It reads the `version` alone,
   before any other key, because a newer version may change any of them.
   It stops with "`<path>` was written by a newer apron-tui (version N);
-  update apron-tui to use it", and never overwrites or deletes the file on
+  update apron-tui to use it": a session ends signed out, with no retry
+  and no hint to sign in again. It never overwrites or deletes the file on
   its own: not on a sign-in, not on `tail --save` (checked before
   connecting, and again under the token lock), not on a change to the
   server list. It never suggests `logout` for such a file, because
@@ -1680,7 +1681,9 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   builds from before this rule read it. Keys are only added. A key that
   this build does not know, in a version it knows, is an error, so a typo
   such as `[[servers]]` is still caught. A build that adds a key writes
-  the version that has it.
+  the version that has it. A newer file in TOML syntax that this build
+  cannot parse is still recognized by a `version = N` line before the
+  first table.
 - **`config.toml`**: no version. The program never writes it, and an unknown
   setting is ignored, so a setting added later never stops an older build.
 - **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,

@@ -330,6 +330,23 @@ func TestTailNewerAccountFile(t *testing.T) {
 	}
 }
 
+// docs/DESIGN.md §7.7: a newer account file written after tail started
+// ends it with "update", without the hint to sign in again.
+func TestTailNewerAccountFileMidway(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "t"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	if err := persist.WritePrivate(path, []byte(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	c.SendServer(tokenTailServer)
+	code := r.wait(t)
+	if e := r.stderr.String(); code == 0 || !strings.Contains(e, "update apron-tui") || strings.Contains(e, "to sign in again") || strings.Contains(e, "--save") {
+		t.Errorf("exit %d: %s", code, e)
+	}
+}
+
 // logoutRun runs logout with the given environment.
 func logoutRun(t *testing.T, cfg, sd string, interactive bool, stdin string, args ...string) (int, string, string) {
 	t.Helper()

@@ -114,6 +114,28 @@ func TestNoStoredAccount(t *testing.T) {
 	c.ExpectClosed()
 }
 
+// docs/DESIGN.md §7.7: an account file that a newer build wrote meanwhile
+// ends the session signed out (no retry), with the error, before any auth.
+func TestNewerAccountFileSignedOut(t *testing.T) {
+	srv := fakeserver.Start(t)
+	st, sd := storeWith(t, srv.URL, auth.Account{Scheme: "token", Token: "t1"})
+	path := filepath.Join(persist.ServerDir(sd, srv.URL), auth.AccountFile)
+	if err := persist.WritePrivate(path, []byte(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	h := start(t, srv, func(c *Config) { c.Credentials = auth.Stored(st, srv.URL) })
+	c := srv.Accept()
+	c.SendServer(tokenServer)
+	if sc := h.waitState(SignedOut); !errors.Is(sc.Err, auth.ErrNewerFile) || !strings.Contains(sc.Reason, "update apron-tui") {
+		t.Errorf("StateChanged %+v", sc)
+	}
+	h.waitEnd(SignedOut)
+	c.ExpectClosed()
+	if busy(t, st, srv.URL) {
+		t.Error("lock held after the end")
+	}
+}
+
 func TestTokenDenied(t *testing.T) {
 	srv := fakeserver.Start(t)
 	st, _ := storeWith(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})

@@ -8,7 +8,7 @@ import (
 
 // docs/DESIGN.md §7.7: the folder of a server's account and state is
 // servers/<key>, with the key made from the normalized address. A change
-// to Normalize or to ServerKey that moves any of these would hide the
+// to Normalize, ServerKey, or the names that moves any of these would hide the
 // accounts people already have: it needs a migration, and this table
 // changes only with one.
 func TestServerKeyGolden(t *testing.T) {
@@ -35,8 +35,11 @@ func TestServerKeyGolden(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", tt.in, norm, err, tt.norm)
 			continue
 		}
-		if key := persist.ServerKey(norm); key != tt.key {
-			t.Errorf("ServerKey(%q) = %s; want %s", norm, key, tt.key)
+		if dir, want := persist.ServerDir("/state", norm), "/state/servers/"+tt.key; dir != want {
+			t.Errorf("ServerDir(%q) = %s; want %s", norm, dir, want)
 		}
+	}
+	if AccountFile != "account.json" {
+		t.Errorf("AccountFile = %q", AccountFile)
 	}
 }

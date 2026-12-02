@@ -176,7 +176,10 @@ func parseAccount(b []byte, addr string) (a Account, ok bool, err error) {
 	var v struct {
 		Version int `json:"version"`
 	}
-	if err := json.Unmarshal(b, &v); err != nil {
+	// What this build's strict decode refuses elsewhere in a newer file,
+	// a repeated name or bytes that are not UTF-8, must not hide its
+	// version.
+	if err := json.Unmarshal(b, &v, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
 		return Account{}, false, errInvalidAccount
 	}
 	if v.Version > accountVersion {

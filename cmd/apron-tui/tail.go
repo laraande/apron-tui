@@ -417,7 +417,8 @@ func (t *tailer) state(ev client.StateChanged) {
 			return
 		}
 		t.e.Printf("tail: %s: %s", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason))
-		if ev.State == client.SignedOut && t.storedToken {
+		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.
+		if ev.State == client.SignedOut && t.storedToken && !errors.Is(ev.Err, auth.ErrNewerFile) {
 			if t.page {
 				t.e.Printf("tail: to sign in again: apron-tui login %s", sanitize.Line(t.addr))
 			} else {

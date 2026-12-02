@@ -140,6 +140,14 @@ func TestAccountFileNewer(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
 	p := accountPath(sd)
+	// What this build refuses elsewhere in the file does not hide the
+	// version: a repeated name, bytes that are not UTF-8.
+	for _, b := range []string{`{"version":2,"later":1,"later":2}`, "{\"version\":2,\"later\":\"\xff\"}"} {
+		persist.WritePrivate(p, []byte(b))
+		if _, _, err := s.Load(addr); !errors.Is(err, ErrNewerFile) {
+			t.Errorf("%q: %v, want ErrNewerFile", b, err)
+		}
+	}
 	// A newer version may change any key, even the type of address.
 	newer := []byte(`{"version":2,"address":{"url":"wss://chat.example/"},"scheme":"webauthn","later":[1]}`)
 	if err := persist.WritePrivate(p, newer); err != nil {

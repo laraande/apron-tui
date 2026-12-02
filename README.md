@@ -293,7 +293,8 @@ config files that other users can write, and state files with any mode but
 0600.
 
 After a downgrade, an older apron-tui refuses a file that a newer one wrote,
-and says to update; it does not change or delete the file.
+and says to update; it does not change or delete the file. Only `logout`,
+when you run it, still removes a newer `account.json`, token included.
 
 ## Development
 
