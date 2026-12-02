@@ -62,7 +62,7 @@ func (s *Store) ClearCoverage(roomID string) {
 }
 
 // ResetRoom forgets a room's messages, their reaction sets, its segments,
-// and its head: for a log that is not the one the checkpoint came from (N3,
+// its pane marks (their positions are in the old log), and its head: for a log that is not the one the checkpoint came from (N3,
 // docs/DESIGN.md §6.4 step 1) and for a room the user left (§6.4
 // "Leaving"). The room record, member state, and floor stay (the floor
 // never decreases, §4.3.3).
@@ -70,6 +70,7 @@ func (s *Store) ResetRoom(roomID string) {
 	s.Trim(roomID, proto.MaxLogID+1)
 	if r := s.rooms[roomID]; r != nil {
 		r.cov = nil
+		r.mode.marks = nil
 		r.head = r.latest
 	}
 }

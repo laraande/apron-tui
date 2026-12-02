@@ -20,6 +20,9 @@ Revised on 2026-12-01 with M0.1 (`internal/proto`): N27–N29 added.
 Revised on 2026-12-01 with M0.3 (`internal/store`): tests for N2, N5, N24,
 N25; N5 and N24 updated; N31–N35 added.
 
+Revised on 2026-12-01 with M0.4 (`internal/store` display modes): second
+test for N25.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -56,7 +59,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
 | N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
-| N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered` | open, interim |
+| N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
@@ -414,6 +417,8 @@ as unread.
   record of its own (a `message` notification or a `history` record). An
   embedded snapshot still wins or loses under the replay rule, and is what a
   reply quote shows. Design §4.4.
+- Tests: `TestN25_EmbeddedSnapshotIsNotDelivered` (store),
+  `TestN25_EmbeddedSnapshotIsNotARow` (pane rows).
 
 ### N26. May a client bound the counts of control functions in terminal output? (§4.8.6, §5.6)
 
