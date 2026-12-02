@@ -118,7 +118,8 @@ func TestImportRules(t *testing.T) {
 		// out writes only sanitize.Safe (docs/DESIGN.md §2: out ──> sanitize).
 		// config and persist are leaves too. auth uses persist's private
 		// file rules for the account store (docs/DESIGN.md §7.6, §9.6).
-		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}}
+		// notify writes only its own sequences (docs/DESIGN.md §2: notify ──> sanitize).
+		leafOf := map[string][]string{"out": {"sanitize"}, "config": nil, "persist": nil, "auth": {"proto", "persist"}, "notify": {"sanitize"}}
 		if allowed, ok := leafOf[name]; ok {
 			for _, imp := range p.Imports {
 				if strings.HasPrefix(imp, module+"/") && !slices.Contains(allowed, short(imp)) {
@@ -127,7 +128,7 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client"} {
+	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client", "notify"} {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}

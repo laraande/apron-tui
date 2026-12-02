@@ -148,8 +148,9 @@ config files that other users can write, and state files with any mode but
 
 Contributor and agent instructions are in [CLAUDE.md](CLAUDE.md), the design
 in [docs/DESIGN.md](docs/DESIGN.md), open spec questions in
-[NOTES.md](NOTES.md). The protocol spec
-is the `protocol/` submodule.
+[NOTES.md](NOTES.md), and what comes after the milestones in
+[docs/BACKLOG.md](docs/BACKLOG.md). The protocol spec is the `protocol/`
+submodule.
 
 ```sh
 go test -race ./...

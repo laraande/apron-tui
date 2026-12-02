@@ -222,3 +222,36 @@ func TestListenerClose(t *testing.T) {
 		t.Error("still listening after Close")
 	}
 }
+
+// The page of the redirect that ends the wait reaches the browser, even
+// when the listener is closed as soon as the redirect is delivered.
+// A spare connection that a browser opened and never used does not hold up
+// Close.
+func TestListenerCloseIgnoresSpareConnection(t *testing.T) {
+	l, _ := newListener(t)
+	spare, err := net.Dial("tcp", l.ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spare.Close()
+	time.Sleep(50 * time.Millisecond) // the server has accepted it
+	start := time.Now()
+	l.Close()
+	if d := time.Since(start); d > closeWait/2 {
+		t.Errorf("Close took %v", d)
+	}
+}
+
+func TestListenerCloseFinishesPage(t *testing.T) {
+	for range 300 {
+		l, a := newListener(t)
+		go func() {
+			<-l.Redirects()
+			l.Close()
+		}()
+		resp, body := get(t, l.RedirectURI()+"?code=C&state="+a.state)
+		if resp.StatusCode != 200 || body != donePage {
+			t.Fatalf("status %d, body %q", resp.StatusCode, body)
+		}
+	}
+}

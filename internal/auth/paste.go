@@ -149,6 +149,22 @@ func (p *PasteReader) Timeout() PasteStatus {
 	return p.done
 }
 
+// End is called when the input ended (stdin closed): what was read is the
+// paste, even without a line break. A held lone ESC was the Esc key, and
+// cancels, as in Timeout. Text may be empty: the caller tells an input
+// that ended with nothing read from Enter alone by having called End.
+func (p *PasteReader) End() PasteStatus {
+	if p.done != Reading {
+		return p.done
+	}
+	if len(p.seq) == 1 && !p.inPaste {
+		p.seq = nil
+		return p.finish(Cancelled)
+	}
+	p.seq, p.held, p.inPaste = nil, false, false
+	return p.finish(Complete)
+}
+
 // Pending reports a line break or an ESC that waits for Timeout.
 func (p *PasteReader) Pending() bool {
 	return p.done == Reading && !p.inPaste && (p.held || p.seq != nil)

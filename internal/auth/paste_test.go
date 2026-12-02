@@ -353,3 +353,27 @@ func TestPasteToCheck(t *testing.T) {
 		t.Errorf("Check = %q, %v", code, err)
 	}
 }
+
+// End takes what was read as the paste when stdin ends: a held line break,
+// text without one, an unfinished bracketed paste, or nothing.
+func TestPasteReaderEnd(t *testing.T) {
+	for in, want := range map[string]string{
+		"?code=C&state=S\n":   "?code=C&state=S",
+		"?code=C&state=S":     "?code=C&state=S",
+		"\x1b[200~?code=C&st": "?code=C&st",
+		"":                    "",
+	} {
+		var p PasteReader
+		p.Feed([]byte(in))
+		if st := p.End(); st != Complete || p.Text() != want {
+			t.Errorf("End after %q: %v, %q", in, st, p.Text())
+		}
+	}
+	for _, in := range []string{"abc\x03", "?code=C\x1b"} {
+		var p PasteReader
+		p.Feed([]byte(in))
+		if st := p.End(); st != Cancelled {
+			t.Errorf("End after %q: %v", in, st)
+		}
+	}
+}

@@ -72,15 +72,23 @@ func (s *Server) SignupSchemes() []string {
 	return s.Auth
 }
 
-// Auth is the params of an auth request (§3.2). Fields of the webauthn,
-// email, and external schemes, and ext, arrive with the code that uses them
-// (M1.3). Room (§3.4) and the capability types arrive with M0.3.
+// Auth is the params of an auth request (§3.2). The page sign-in fields
+// are those of a webauthn begin and a finish with a code (§4.10, §4.10.1)
+// and of external (§4.12); the email fields and ext arrive with the code
+// that uses them.
 type Auth struct {
 	Scheme string `json:"scheme"`
 	Name   string `json:"name,omitzero"`
 	UserID string `json:"user_id,omitzero"`
 	Agent  string `json:"agent,omitzero"`
 	Token  string `json:"token,omitzero"` // never logged (CLAUDE.md security rules)
+
+	Action       string `json:"action,omitzero"` // webauthn: login or register
+	Step         string `json:"step,omitzero"`   // webauthn: begin or finish
+	Code         string `json:"code,omitzero"`
+	CodeVerifier string `json:"code_verifier,omitzero"` // never logged
+	RedirectURI  string `json:"redirect_uri,omitzero"`
+	ClientID     string `json:"client_id,omitzero"`
 }
 
 // AuthResult is the result of auth (§3.2). You is absent when nothing was
