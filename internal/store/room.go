@@ -25,7 +25,8 @@ type room struct {
 	listPos LogID                 // the list is as of this log_id; 0: no position
 	mships  map[string]membership // user_id -> winning membership (§4.2.2)
 
-	cov coverage
+	cov  coverage
+	mode modeState // display-mode inputs and marks (docs/DESIGN.md §4.4)
 }
 
 type membership struct {
