@@ -1,0 +1,516 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+const tokenTailServer = `{"apron":11,"auth":["token","guest"],"capabilities":["rooms"],"title":"Fake Chat"}`
+
+// storeAccount stores a for addr under a new state dir and returns the
+// dir and the account file's path.
+func storeAccount(t *testing.T, addr string, a auth.Account) (string, string) {
+	t.Helper()
+	sd := filepath.Join(t.TempDir(), "state")
+	h, err := auth.NewStore(sd).Lock(t.Context(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	if err := h.Save(a); err != nil {
+		t.Fatal(err)
+	}
+	return sd, filepath.Join(persist.ServerDir(sd, addr), auth.AccountFile)
+}
+
+// signInToken plays a token sign-in: it checks the token, replies with
+// you and the rotated token (if any), and lists no rooms.
+func signInToken(t *testing.T, c *fakeserver.Conn, want, you, rotated string) {
+	t.Helper()
+	c.SendServer(tokenTailServer)
+	a := c.Expect("auth")
+	var p struct {
+		Scheme string `json:"scheme"`
+		Token  string `json:"token"`
+	}
+	json.Unmarshal(a.Params, &p)
+	if p.Scheme != "token" || p.Token != want {
+		t.Errorf("auth %s; want token %q", a.Params, want)
+	}
+	res := `{"you":{"user_id":"` + you + `","name":"` + you + `"}`
+	if rotated != "" {
+		res += `,"token":"` + rotated + `"`
+	}
+	c.Reply(a.ID, res+"}")
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[]}`)
+}
+
+// S-M5, decision 5: tail --token X and APRON_TOKEN=X tail leave the stored
+// account byte-identical, also when the server rotates the token.
+func TestTailEphemeralTokenLeavesStore(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts func(*tailOpts)
+		args []string
+	}{
+		{"--token", func(*tailOpts) {}, []string{"--token", "X"}},
+		{"APRON_TOKEN", func(o *tailOpts) { o.env = map[string]string{"APRON_TOKEN": "X"} }, nil},
+		{"--token-stdin", func(o *tailOpts) { o.stdin = "X\r\nignored\n" }, []string{"--token-stdin"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "stored", UserID: "bob"})
+			before, _ := os.ReadFile(path)
+			o := tailOpts{stateDir: sd}
+			tt.opts(&o)
+			cfg := filepath.Join(t.TempDir(), "cfg")
+			o.cfgDir = cfg
+			r := startTailWith(t, o, append(tt.args, srv.URL)...)
+			signInToken(t, srv.Accept(), "X", "ada", "X2")
+			waitFor(t, r.stderr, "tail: live")
+			r.cancel()
+			r.wait(t)
+			if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+				t.Errorf("the stored account changed:\n%s", after)
+			}
+			if _, err := os.Stat(filepath.Join(cfg, config.ServersFile)); err == nil {
+				t.Error("servers.toml was written")
+			}
+		})
+	}
+}
+
+// --save stores the account (the result's own token replaces the given
+// one, B.3) and adds the server to servers.toml; the next run signs in
+// with the stored account.
+func TestTailSaveThenStored(t *testing.T) {
+	srv := fakeserver.Start(t)
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	sd := filepath.Join(t.TempDir(), "state")
+	r := startTailWith(t, tailOpts{cfgDir: cfg, stateDir: sd, stdin: "invite\n"}, "--token-stdin", "--save", srv.URL)
+	signInToken(t, srv.Accept(), "invite", "ada", "own")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: stored the account for "+srv.URL) {
+		t.Errorf("stderr: %s", r.stderr.String())
+	}
+	a, ok, err := auth.NewStore(sd).Load(srv.URL)
+	if !ok || err != nil || a.Token != "own" || a.UserID != "ada" {
+		t.Errorf("stored %+v %v %v", a, ok, err)
+	}
+	c, err := config.Load(cfg)
+	if err != nil || len(c.Servers) != 1 || c.Servers[0].Address != srv.URL {
+		t.Errorf("servers.toml: %+v %v", c, err)
+	}
+
+	// The next run: no flags, no address (the one in servers.toml).
+	r = startTailWith(t, tailOpts{cfgDir: cfg, stateDir: sd})
+	signInToken(t, srv.Accept(), "own", "ada", "")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d", code)
+	}
+	// A second --save does not list the server twice.
+	r = startTailWith(t, tailOpts{cfgDir: cfg, stateDir: sd}, "--token", "own", "--save")
+	signInToken(t, srv.Accept(), "own", "ada", "")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if c, _ := config.Load(cfg); len(c.Servers) != 1 {
+		t.Errorf("servers.toml: %+v", c)
+	}
+}
+
+// docs/DESIGN.md §7.6: --save over another user's account warns and keeps
+// it; --replace replaces it.
+func TestTailSaveOtherUser(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+	before, _ := os.ReadFile(path)
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	r := startTailWith(t, tailOpts{cfgDir: cfg, stateDir: sd}, "--token", "adas", "--save", srv.URL)
+	signInToken(t, srv.Accept(), "adas", "ada", "")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: warning: not saved: the stored account of this server is bob's; the new token is kept for this run only\ntail: --save --replace replaces the stored account of bob") {
+		t.Errorf("stderr: %s", r.stderr.String())
+	}
+	if strings.Contains(r.stderr.String(), "stored the account") {
+		t.Errorf("claims it stored: %s", r.stderr.String())
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Error("bob's account changed")
+	}
+
+	r = startTailWith(t, tailOpts{cfgDir: cfg, stateDir: sd}, "--token", "adas", "--save", "--replace", srv.URL)
+	signInToken(t, srv.Accept(), "adas", "ada", "")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if a, _, _ := auth.NewStore(sd).Load(srv.URL); a.UserID != "ada" {
+		t.Errorf("with --replace: %+v", a)
+	}
+}
+
+// A stored token that the server denies ends with how to sign in again.
+func TestTailStoredDenied(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(tokenTailServer)
+	a := c.Expect("auth")
+	c.ReplyError(a.ID, -32001, "Token expired")
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	for _, sub := range []string{"tail: signed out: Token expired", "tail: to sign in again: apron-tui tail --token-stdin --save " + srv.URL} {
+		if !strings.Contains(r.stderr.String(), sub) {
+			t.Errorf("stderr lacks %q:\n%s", sub, r.stderr.String())
+		}
+	}
+}
+
+func TestTailTokenFlagErrors(t *testing.T) {
+	for _, tt := range []struct {
+		opts tailOpts
+		args []string
+		want string
+	}{
+		{tailOpts{}, []string{"--guest", "--token", "x"}, "only one of"},
+		{tailOpts{stdin: "x"}, []string{"--token", "x", "--token-stdin"}, "only one of"},
+		{tailOpts{}, []string{"--save"}, "--save needs"},
+		{tailOpts{}, []string{"--guest", "--replace"}, "--replace needs --save"},
+		{tailOpts{}, []string{"--token-stdin"}, "stdin is empty"},
+		{tailOpts{stdin: "\n"}, []string{"--token-stdin"}, "stdin is empty"},
+		{tailOpts{stdin: strings.Repeat("x", maxToken+1)}, []string{"--token-stdin"}, "too long"},
+		{tailOpts{}, []string{"--token", "a\x1bb"}, "control characters"},
+		{tailOpts{}, []string{"--token", "  "}, "control characters"},
+		{tailOpts{env: map[string]string{"APRON_TOKEN": "a\x00"}}, nil, "control characters"},
+		{tailOpts{env: map[string]string{"APRON_TOKEN": "a\xffb"}}, nil, "invalid UTF-8"},
+		{tailOpts{}, []string{"--token", "a\u0085b"}, "control characters"},
+		{tailOpts{env: map[string]string{"APRON_TOKEN": "X"}}, []string{"--token", ""}, "--token is empty"},
+	} {
+		r := startTailWith(t, tt.opts, append(tt.args, "wss://chat.example/")...)
+		if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), tt.want) {
+			t.Errorf("%v: exit %d: %s", tt.args, code, r.stderr.String())
+		}
+	}
+}
+
+// --guest wins over $APRON_TOKEN; the token is not sent.
+func TestTailGuestOverEnvToken(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{env: map[string]string{"APRON_TOKEN": "X"}}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tokenTailServer)
+	a := c.Expect("auth")
+	if bytes.Contains(a.Params, []byte(`"token"`)) || !bytes.Contains(a.Params, []byte(`"guest"`)) {
+		t.Errorf("auth %s", a.Params)
+	}
+	r.cancel()
+	r.wait(t)
+}
+
+// docs/DESIGN.md §9.6: a token given on the command line is not in the
+// debug log.
+func TestTailDebugLogNoGivenToken(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{stdin: "SECRET-GIVEN\n"}, "--token-stdin", "--debug", srv.URL)
+	signInToken(t, srv.Accept(), "SECRET-GIVEN", "ada", "SECRET-ROTATED")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(b, []byte("SECRET")) {
+		t.Errorf("debug.log holds a token:\n%s", b)
+	}
+	if strings.Contains(r.stderr.String(), "SECRET") || strings.Contains(r.stdout.String(), "SECRET") {
+		t.Error("a token was printed")
+	}
+}
+
+// An unsafe account file is refused before connecting, by path (S-L5).
+func TestTailUnsafeAccountFile(t *testing.T) {
+	sd, path := storeAccount(t, "wss://chat.example/", auth.Account{Scheme: "token", Token: "t"})
+	os.Chmod(path, 0o644)
+	r := startTailWith(t, tailOpts{stateDir: sd}, "wss://chat.example/")
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), path) {
+		t.Errorf("exit %d: %s", code, r.stderr.String())
+	}
+}
+
+// logoutRun runs logout with the given environment.
+func logoutRun(t *testing.T, cfg, sd string, interactive bool, stdin string, args ...string) (int, string, string) {
+	t.Helper()
+	var o, e bytes.Buffer
+	env := logoutEnv{
+		configDir:   func() (string, error) { return cfg, nil },
+		stateDir:    func() (string, error) { return sd, nil },
+		stdin:       strings.NewReader(stdin),
+		interactive: func() bool { return interactive },
+	}
+	code := logoutWith(t.Context(), env, args, out.New(&o), out.New(&e))
+	return code, o.String(), e.String()
+}
+
+// N10, decision 10, UX-1: logout removes the account, the state, and the
+// servers.toml entry, and says that the server was not told.
+func TestN10_LogoutIsLocalOnly(t *testing.T) {
+	const addr = "wss://chat.example/ws"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t", UserID: "ada"})
+	persist.WritePrivate(filepath.Join(filepath.Dir(path), "state.json"), []byte("{}"))
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	config.WriteServers(cfg, []config.Server{{Address: "wss://Chat.Example:443/ws"}, {Address: "other.example"}})
+
+	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", "chat.example/ws")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := "Removed the local token and state for wss://chat.example/ws.\nThe server was not told. The token may still be valid there until it expires.\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if _, err := os.Lstat(filepath.Dir(path)); err == nil {
+		t.Error("the server's state directory is still there")
+	}
+	c, err := config.Load(cfg)
+	if err != nil || len(c.Servers) != 1 || c.Servers[0].Address != "other.example" {
+		t.Errorf("servers.toml: %+v %v", c, err)
+	}
+	// Again: nothing is stored any more.
+	if code, _, stderr := logoutRun(t, cfg, sd, false, "", "chat.example/ws"); code != 1 || !strings.Contains(stderr, "nothing is stored") {
+		t.Errorf("second logout: exit %d: %s", code, stderr)
+	}
+}
+
+// docs/DESIGN.md §7.5: when another process holds the token lock, logout
+// asks; without a terminal it refuses unless --yes.
+func TestLogoutAsksWhenBusy(t *testing.T) {
+	const addr = "wss://chat.example/"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	l, ok, err := persist.TryLock(filepath.Join(filepath.Dir(path), auth.LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if code, _, stderr := logoutRun(t, cfg, sd, false, "", addr); code != 1 || !strings.Contains(stderr, "--yes") {
+		t.Errorf("non-interactive: exit %d: %s", code, stderr)
+	}
+	if code, _, stderr := logoutRun(t, cfg, sd, true, "n\n", addr); code != 1 || !strings.Contains(stderr, "Log out anyway? [y/N]") || !strings.Contains(stderr, "nothing removed") {
+		t.Errorf("answered no: exit %d: %s", code, stderr)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatal("removed after no")
+	}
+	if code, _, stderr := logoutRun(t, cfg, sd, true, "y\n", addr); code != 0 {
+		t.Errorf("answered yes: exit %d: %s", code, stderr)
+	}
+	sd, _ = storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	if code, _, stderr := logoutRun(t, cfg, sd, false, "", "--yes", addr); code != 0 {
+		t.Errorf("--yes: exit %d: %s", code, stderr)
+	}
+}
+
+func TestLogoutArgs(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	sd := filepath.Join(t.TempDir(), "state")
+	for _, tt := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{nil, 2, "servers.toml lists none"},
+		{[]string{"a", "b"}, 2, "unexpected argument b"},
+		{[]string{"https://x/"}, 2, "wss://"},
+		{[]string{"--nope"}, 2, ""},
+		{[]string{"--help"}, 0, "local only"},
+	} {
+		if code, _, stderr := logoutRun(t, cfg, sd, false, "", tt.args...); code != tt.code || !strings.Contains(stderr, tt.want) {
+			t.Errorf("%v: exit %d: %s", tt.args, code, stderr)
+		}
+	}
+	// The one server of servers.toml is the default.
+	// With no account stored, the entry alone goes.
+	config.WriteServers(cfg, []config.Server{{Address: "chat.example"}})
+	if code, stdout, stderr := logoutRun(t, cfg, sd, false, ""); code != 0 || !strings.Contains(stdout, "Removed wss://chat.example/ from the server list; no token or state was stored") {
+		t.Errorf("default address: exit %d: %s%s", code, stdout, stderr)
+	}
+	if c, _ := config.Load(cfg); len(c.Servers) != 0 {
+		t.Errorf("servers.toml: %+v", c)
+	}
+}
+
+// V-S-7: logout refuses a config directory that others can write.
+func TestLogoutUnsafeConfig(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(cfg, 0o700)
+	os.Chmod(cfg, 0o777)
+	if code, _, stderr := logoutRun(t, cfg, t.TempDir(), false, "", "chat.example"); code != 1 || !strings.Contains(stderr, cfg) {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+}
+
+func TestRunDispatchesLogout(t *testing.T) {
+	var o, e bytes.Buffer
+	if code := run(t.Context(), []string{"logout", "--help"}, &o, &e); code != 0 || !strings.Contains(e.String(), "usage: apron-tui logout") {
+		t.Errorf("exit %d: %s", code, e.String())
+	}
+}
+
+// logout refuses, by path, a lock file it cannot check, rather than going
+// on as if no sign-in were running.
+func TestLogoutUnsafeLockFile(t *testing.T) {
+	const addr = "wss://chat.example/"
+	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
+	lock := filepath.Join(filepath.Dir(path), auth.LockFile)
+	os.Chmod(lock, 0o644)
+	code, _, stderr := logoutRun(t, filepath.Join(t.TempDir(), "cfg"), sd, false, "", "--yes", addr)
+	if code != 1 || !strings.Contains(stderr, lock) {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Error("the account was removed")
+	}
+}
+
+// N48: --name goes with a token too, as with an invite (§3.2, B.3).
+func TestN48_TokenSignInSendsName(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{stdin: "invite\n"}, "--token-stdin", "--name", "Ada", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tokenTailServer)
+	a := c.Expect("auth")
+	if !bytes.Contains(a.Params, []byte(`"name":"Ada"`)) || !bytes.Contains(a.Params, []byte(`"token":"invite"`)) {
+		t.Errorf("auth %s", a.Params)
+	}
+	r.cancel()
+	r.wait(t)
+}
+
+// A token of exactly the limit, with a CRLF, is read whole.
+func TestReadTokenAtLimit(t *testing.T) {
+	tok := strings.Repeat("x", maxToken)
+	for _, end := range []string{"", "\n", "\r\n"} {
+		got, err := readToken(strings.NewReader(tok + end))
+		if err != nil || got != tok {
+			t.Errorf("end %q: %d bytes, %v", end, len(got), err)
+		}
+	}
+	if _, err := readToken(strings.NewReader(tok + "y\n")); err == nil {
+		t.Error("a token over the limit was read")
+	}
+}
+
+// N49: a session for one run that gets a new token says it is not stored,
+// and $APRON_TOKEN says that it is used.
+func TestN49_EphemeralNewTokenWarns(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{env: map[string]string{"APRON_TOKEN": "X"}}, srv.URL)
+	signInToken(t, srv.Accept(), "X", "ada", "X2")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	for _, sub := range []string{
+		"tail: signing in with $APRON_TOKEN for this run; a stored account is not used",
+		"tail: warning: the server issued a new token; it is kept for this run only\ntail: --save stores it for later runs",
+	} {
+		if !strings.Contains(r.stderr.String(), sub) {
+			t.Errorf("stderr lacks %q:\n%s", sub, r.stderr.String())
+		}
+	}
+	if strings.Contains(r.stderr.String(), "X2") {
+		t.Error("the token was printed")
+	}
+}
+
+// The sign-in-again hint is only for a stored token account; a --save run
+// that is denied gets none, and a run with a token needs no state dir.
+func TestTailHintOnlyForStoredToken(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{}, "--token", "bad", "--save", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tokenTailServer)
+	a := c.Expect("auth")
+	c.ReplyError(a.ID, -32001, "no")
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "to sign in again") {
+		t.Errorf("hint after --save: %s", r.stderr.String())
+	}
+}
+
+func TestTailTokenNeedsNoStateDir(t *testing.T) {
+	srv := fakeserver.Start(t)
+	var o, e syncBuf
+	env := tailEnv{
+		configDir:  func() (string, error) { return filepath.Join(t.TempDir(), "cfg"), nil },
+		stateDir:   func() (string, error) { return "", errors.New("no home") },
+		newSession: client.New,
+		now:        time.Now,
+		loc:        time.UTC,
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan int, 1)
+	go func() { done <- tailWith(ctx, env, []string{"--guest", srv.URL}, out.New(&o), out.New(&e)) }()
+	c := srv.Accept()
+	c.SendServer(tokenTailServer)
+	c.Expect("auth")
+	cancel()
+	if code := <-done; code != 0 {
+		t.Errorf("exit %d: %s", code, e.String())
+	}
+}
+
+// Two processes that add servers at once both get their entry in.
+func TestConcurrentAddServer(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if err := addServer(cfg, fmt.Sprintf("wss://s%d.example/", i)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if c, _ := config.Load(cfg); len(c.Servers) != 8 {
+		t.Errorf("servers.toml has %d entries, want 8", len(c.Servers))
+	}
+}
+
+// logout without a config directory does not create one.
+func TestLogoutCreatesNoConfigDir(t *testing.T) {
+	const addr = "wss://chat.example/"
+	sd, _ := storeAccount(t, addr, auth.Account{Scheme: "guest"})
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if code, _, stderr := logoutRun(t, cfg, sd, false, "", addr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if _, err := os.Stat(cfg); err == nil {
+		t.Error("the config directory was created")
+	}
+}

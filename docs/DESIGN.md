@@ -568,7 +568,9 @@ notice log. Two additions to the state:
    resets it, and 70 s of silence ends the connection.
 4. **`auth`.** Take the per-address token lock, read the account (D§7.6), and
    send what the account's scheme says:
-   - `token`: `auth {scheme:"token", token, agent:"apron-tui/<ver>"}`;
+   - `token`: `auth {scheme:"token", token, name?, agent:"apron-tui/<ver>"}`
+     (§3.2: `name` works with any scheme; `--name` asks for one, as with an
+     invite, B.3);
    - `guest` without a token (P-M5; decision D1): `auth {scheme:"guest",
      name?}`. The identity will be a new one (D§5.7). If the latest `server`
      frame no longer offers `guest`, nothing is sent: the state is
@@ -849,7 +851,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 ~/.config/apron-tui/
   config.toml                         user-edited; the program never writes it. Settings, and per-server
                                       sections such as [server."wss://…"] pipe_write_origins (D§9.7)
-  servers.toml                        the server list; written by login, logout, and the welcome screen (D§7.1)
+  servers.toml                        the server list; written by login, logout, tail --save, and the welcome screen (D§7.1)
 ~/.local/state/apron-tui/             0700
   servers/<key>/account.json   0600   scheme, token, user_id of the account (D§7.6)
   servers/<key>/token.lock            lock held across an auth round trip (D§7.6)
@@ -1233,8 +1235,10 @@ UX-1. The UI connects to every server in `~/.config/apron-tui/servers.toml`:
 address = "wss://chat.example/ws"
 ```
 
-- `apron-tui login <addr>` adds the address after a successful sign-in.
-  `apron-tui logout <addr>` removes it. `config.toml` is for the user's
+- `apron-tui login <addr>` (and `tail --save`) adds the address after a
+  successful sign-in. `apron-tui logout <addr>` removes it. Each change is
+  made under a lock file (`.servers.lock`) and rewrites the file whole:
+  comments in it are lost. `config.toml` is for the user's
   settings, and the program never rewrites it.
 - **No servers:** the UI opens a welcome screen. It explains what an address
   looks like (`wss://chat.example/ws`, or a host name, which becomes
@@ -1281,6 +1285,10 @@ the `title` (§3.1).
   starts: `Sign in with: [p] passkey  [g] guest  [t] token   (Enter = passkey)`.
   Enter takes the first row of the table that applies. Without a terminal, the
   table decides alone.
+- A flag beats `$APRON_TOKEN`: `--guest` signs in as a guest even when it
+  is set. `--guest`, `--token`, and `--token-stdin` exclude each other, and
+  an empty `--token` is an error. A run that uses `$APRON_TOKEN` says so,
+  since an exported variable outlives the run it was meant for.
 - `--scheme` overrides the order. `--token` on the command line is visible to
   other processes (`ps`), so the help text recommends `--token-stdin`, and
   `pipe` refuses `--token` altogether (D§9.7).
@@ -1457,8 +1465,12 @@ Removed the local token and state for wss://chat.example/ws.
 The server was not told. The token may still be valid there until it expires.
 ```
 
-When a running UI or `tail` holds a lock for that address, it says so and asks
-before it goes on.
+When another process holds the `token.lock` of that address (a sign-in is
+running), it says so and asks before it goes on; without a terminal it
+refuses, and `--yes` goes on. A UI or `tail` that is connected but not signing
+in holds no lock and is not asked about; its next sign-in finds no account
+and ends signed out. While it removes, `logout` holds the lock itself, so no
+sign-in saves into the directory meanwhile.
 
 ### 7.6 Account and token store
 
@@ -1497,7 +1509,9 @@ Decision 5, with S-M5.
   `--save` turns that off.
 - **Replacing another user's account.** When `login` or `--save` would
   replace a stored account whose `user_id` differs from the new `you`, it asks
-  first (`--replace` for scripts).
+  first (`--replace` for scripts). `tail --save` runs unattended and does not
+  ask: without `--replace` it keeps the stored account, warns, and keeps the
+  new token in memory for this run.
 - **Never cached across connections**, except in an ephemeral session: each
   `auth` reads the token from the store under the lock.
 - One account per server address.
@@ -1895,9 +1909,14 @@ Mentions (§3.5.5, A.3; decision 8):
 
 ### 8.12 `tail` and `pipe`
 
-**`apron-tui tail [<addr>] ['#room']`** signs in with the stored account
-(until M1.3: only `--guest`, a new guest identity each run), lists rooms, and
-prints each applied message change as one sanitized line:
+**`apron-tui tail [<addr>] ['#room']`** signs in with the stored account, lists
+rooms, and prints each applied message change as one sanitized line. For one
+run, `--token-stdin`, `--token`, `$APRON_TOKEN`, or `--guest` signs in
+instead, and nothing is written (an ephemeral session, D§7.6); `--save`
+stores that account and adds the server to `servers.toml`, as `login` does,
+and `--replace` lets it replace a stored account of another user. Without
+any of them and with no stored account, `tail` exits 2 and says how to sign
+in. A stored account that the server denies ends with how to sign in again.
 
 ```text
 14:02 #general <ada> text of the message [upload: report.pdf]

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func write(t *testing.T, path, s string, mode os.FileMode) {
@@ -147,5 +148,157 @@ func TestDirs(t *testing.T) {
 	}
 	if d, _ := StateDir(); d != "/home/u/.local/state/apron-tui" {
 		t.Errorf("StateDir = %s", d)
+	}
+}
+
+func TestWriteServers(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	list := []Server{{Address: "wss://a.example/"}, {Address: `wss://b.example/"q"`}}
+	if err := WriteServers(dir, list); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(dir)
+	if err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("dir: %v %v", fi.Mode(), err)
+	}
+	fi, err = os.Stat(filepath.Join(dir, ServersFile))
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("file: %v %v", fi.Mode(), err)
+	}
+	c, err := Load(dir)
+	if err != nil || len(c.Servers) != 2 || c.Servers[1] != list[1] {
+		t.Errorf("Load = %+v, %v", c, err)
+	}
+	if err := WriteServers(dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(dir); err != nil || len(c.Servers) != 0 {
+		t.Errorf("empty: %+v, %v", c, err)
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 {
+		t.Errorf("temp files left: %v", entries)
+	}
+}
+
+// A symlinked servers.toml (a dotfiles checkout) is written through, and
+// stays a symlink.
+func TestWriteServersThroughSymlink(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	target := filepath.Join(t.TempDir(), "servers.toml")
+	os.WriteFile(target, nil, 0o600)
+	link := filepath.Join(dir, ServersFile)
+	os.Symlink(target, link)
+	if err := WriteServers(dir, []Server{{Address: "wss://a.example/"}}); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v %v", fi.Mode(), err)
+	}
+	if c, _ := Load(dir); len(c.Servers) != 1 {
+		t.Errorf("Load = %+v", c)
+	}
+	// A target that others may write is refused (V-S-7).
+	os.Chmod(target, 0o666)
+	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("writable target: %v", err)
+	}
+}
+
+func TestWriteServersUnsafeDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	os.Chmod(dir, 0o777)
+	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("WriteServers = %v", err)
+	}
+}
+
+// A symlink that does not resolve is an error, and stays a symlink.
+func TestWriteServersDanglingSymlink(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	link := filepath.Join(dir, ServersFile)
+	os.Symlink(filepath.Join(t.TempDir(), "missing", "servers.toml"), link)
+	if err := WriteServers(dir, nil); err == nil {
+		t.Error("wrote through a dangling symlink")
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v", err)
+	}
+}
+
+// The directory of a symlink's target must pass the rule too.
+func TestWriteServersTargetDirChecked(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	tdir := filepath.Join(t.TempDir(), "dots")
+	os.Mkdir(tdir, 0o700)
+	target := filepath.Join(tdir, "servers.toml")
+	os.WriteFile(target, nil, 0o600)
+	os.Symlink(target, filepath.Join(dir, ServersFile))
+	os.Chmod(tdir, 0o777)
+	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("WriteServers = %v", err)
+	}
+}
+
+func TestUpdateServersNoChangeNoDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	err := UpdateServers(dir, func(l []Server) ([]Server, bool) { return l, false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); err == nil {
+		t.Error("created the directory for nothing")
+	}
+}
+
+// A writer waits for another, and gives up after lockWait.
+func TestUpdateServersLock(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	unlock, err := lock(filepath.Join(dir, lockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := lockWait
+	lockWait = 200 * time.Millisecond
+	defer func() { lockWait = old }()
+	add := func(l []Server) ([]Server, bool) { return append(l, Server{Address: "wss://a/"}), true }
+	if err := UpdateServers(dir, add); err == nil || !strings.Contains(err.Error(), "locked") {
+		t.Errorf("UpdateServers while locked = %v", err)
+	}
+	unlock()
+	if err := UpdateServers(dir, add); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := Load(dir); len(c.Servers) != 1 {
+		t.Errorf("Load = %+v", c)
+	}
+	// A symlinked lock file is refused.
+	os.Remove(filepath.Join(dir, lockFile))
+	os.Symlink(filepath.Join(dir, "elsewhere"), filepath.Join(dir, lockFile))
+	if err := UpdateServers(dir, add); err == nil {
+		t.Error("locked through a symlink")
+	}
+}
+
+// An unsafe directory or file is refused before anything is written.
+func TestUpdateServersRefusesUnsafe(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	os.Chmod(dir, 0o777)
+	edit := func(l []Server) ([]Server, bool) { return l, true }
+	if err := UpdateServers(dir, edit); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("open dir: %v", err)
+	}
+	os.Chmod(dir, 0o700)
+	p := filepath.Join(dir, ServersFile)
+	os.WriteFile(p, []byte("[[server]]\naddress = \"wss://a/\"\n"), 0o600)
+	os.Chmod(p, 0o666)
+	if err := UpdateServers(dir, edit); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("open file: %v", err)
 	}
 }

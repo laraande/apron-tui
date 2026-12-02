@@ -57,7 +57,8 @@ type Config struct {
 	// sign-in's result goes (docs/DESIGN.md §7.6). nil: a guest without a
 	// token, for this run only.
 	Credentials *auth.Credentials
-	// Name is the display name a guest asks for (§3.2); "" for none.
+	// Name is the display name to ask for (§3.2), with any scheme; "" for
+	// none.
 	Name string
 	// Agent is sent in auth, such as "apron-tui/1.0".
 	Agent string
@@ -510,12 +511,11 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 		l.releaseGrant()
 		return l.end(SignedOut, "this server does not offer "+a.Scheme+" sign-in", 0)
 	}
-	req := proto.Auth{Scheme: a.Scheme, Agent: l.s.cfg.Agent}
-	switch a.Scheme {
-	case "token":
+	// N48: §3.2: name is an optional request with any scheme, such as with an
+	// invite (B.3).
+	req := proto.Auth{Scheme: a.Scheme, Name: l.s.cfg.Name, Agent: l.s.cfg.Agent}
+	if a.Scheme == "token" {
 		req.Token = a.Token
-	case "guest":
-		req.Name = l.s.cfg.Name
 	}
 	wctx, cancel := l.writeCtx()
 	defer cancel()
@@ -636,6 +636,12 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// docs/DESIGN.md §7.6: the lock ends with the save, before the result
 	// is reported or the listing is sent, which may block.
 	l.releaseGrant()
+	if serr == nil && ar.Token != "" && g.Ephemeral() && offers(l.server, "token") {
+		// N49: §3.2.1 "clients save the latest token"; a session for one
+		// run keeps it in memory only, and says so: the token it was given
+		// may now be replaced, and an invite's new identity is lost at exit.
+		l.emit(Warning{Text: "the server issued a new token; it is kept for this run only", Unsaved: true})
+	}
 	if serr != nil {
 		var oe *auth.OtherUserError
 		if errors.As(serr, &oe) {

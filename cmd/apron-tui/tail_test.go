@@ -57,11 +57,30 @@ type tailRun struct {
 
 func startTail(t *testing.T, cfgDir string, args ...string) *tailRun {
 	t.Helper()
+	return startTailWith(t, tailOpts{cfgDir: cfgDir}, args...)
+}
+
+// tailOpts sets what tail sees of its environment.
+type tailOpts struct {
+	cfgDir   string            // "": a missing directory
+	stateDir string            // "": a fresh one
+	env      map[string]string // the environment
+	stdin    string
+}
+
+func startTailWith(t *testing.T, opts tailOpts, args ...string) *tailRun {
+	t.Helper()
+	cfgDir := opts.cfgDir
 	if cfgDir == "" {
 		cfgDir = filepath.Join(t.TempDir(), "none")
 	}
-	r := &tailRun{stdout: &syncBuf{}, stderr: &syncBuf{}, code: make(chan int, 1), stateDir: filepath.Join(t.TempDir(), "state")}
+	r := &tailRun{stdout: &syncBuf{}, stderr: &syncBuf{}, code: make(chan int, 1), stateDir: opts.stateDir}
+	if r.stateDir == "" {
+		r.stateDir = filepath.Join(t.TempDir(), "state")
+	}
 	env := tailEnv{
+		getenv:     func(k string) string { return opts.env[k] },
+		stdin:      strings.NewReader(opts.stdin),
 		configDir:  func() (string, error) { return cfgDir, nil },
 		stateDir:   func() (string, error) { return r.stateDir, nil },
 		newSession: client.New,
@@ -197,9 +216,11 @@ func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
 	}
 }
 
-func TestTailNeedsGuest(t *testing.T) {
+// Without an account stored and nothing given, tail says how to sign in.
+func TestTailNoStoredAccount(t *testing.T) {
 	r := startTail(t, "", "wss://chat.example/")
-	if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), "--guest") {
+	if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), "no account is stored for wss://chat.example/") ||
+		!strings.Contains(r.stderr.String(), "--token-stdin") {
 		t.Errorf("exit %d: %s", code, r.stderr.String())
 	}
 }

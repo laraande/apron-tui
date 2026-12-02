@@ -59,13 +59,13 @@ func TestTokenSignInSavesRotation(t *testing.T) {
 	st, _ := storeWith(t, srv.URL, auth.Account{Scheme: "token", Token: "t1", UserID: "ada"})
 	h := start(t, srv, func(c *Config) {
 		c.Credentials = auth.Stored(st, srv.URL)
-		c.Name = "ignored for tokens"
+		c.Name = "Ada"
 	})
 	c := srv.Accept()
 	c.SendServer(tokenServer)
 	a := c.Expect("auth")
 	p := authParams(t, a)
-	if p["scheme"] != "token" || p["token"] != "t1" || p["agent"] != "apron-tui/test" || p["name"] != nil {
+	if p["scheme"] != "token" || p["token"] != "t1" || p["agent"] != "apron-tui/test" || p["name"] != "Ada" {
 		t.Errorf("auth params %s", a.Params)
 	}
 	if !busy(t, st, srv.URL) {

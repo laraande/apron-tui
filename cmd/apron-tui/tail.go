@@ -1,13 +1,18 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/term"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
@@ -18,7 +23,7 @@ import (
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
-const tailUsage = `usage: apron-tui tail --guest [flags] [<address>] ['#room']
+const tailUsage = `usage: apron-tui tail [flags] [<address>] ['#room']
 
 Print the live messages of a server, one line each:
 
@@ -31,14 +36,20 @@ Print the live messages of a server, one line each:
 prints only that room, named by its id or by its title. A title that more
 than one joined room has is refused; use the room id.
 
-For now tail signs in only as a guest, with a new identity each time; signing
-in with a stored account arrives with "apron-tui login".
+tail signs in with the account stored for the server. For one run, sign in
+instead with a token (--token-stdin, or $APRON_TOKEN), or as a new guest
+(--guest); nothing is stored then, unless --save. --token works too, but other
+processes can read the command line: prefer --token-stdin, as in
+
+  apron-tui tail --token-stdin --save chat.example < token.txt
 
 flags:
 `
 
 // tailEnv is what runTail needs from outside, so tests can replace it.
 type tailEnv struct {
+	getenv     func(string) string // nil: no environment
+	stdin      io.Reader           // nil: empty
 	configDir  func() (string, error)
 	stateDir   func() (string, error)
 	newSession func(client.Config) (*client.Session, error)
@@ -47,6 +58,8 @@ type tailEnv struct {
 }
 
 var defaultTailEnv = tailEnv{
+	getenv:     os.Getenv,
+	stdin:      os.Stdin,
 	configDir:  config.Dir,
 	stateDir:   config.StateDir,
 	newSession: client.New,
@@ -61,8 +74,12 @@ func runTail(ctx context.Context, args []string, o, e *out.Printer) int {
 func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer) int {
 	fs := flag.NewFlagSet("tail", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
-	guest := fs.Bool("guest", false, "sign in as a guest: a new identity on every run")
-	name := fs.String("name", "", "the display name a guest asks for")
+	guest := fs.Bool("guest", false, "sign in as a new guest: a new identity on every run")
+	tokenFlag := fs.String("token", "", "sign in with this token (visible to other processes; prefer --token-stdin)")
+	tokenStdin := fs.Bool("token-stdin", false, "read the token to sign in with from the first line of stdin")
+	save := fs.Bool("save", false, "store the account of --token, --token-stdin, $APRON_TOKEN, or --guest for later runs, and add the server to servers.toml")
+	replace := fs.Bool("replace", false, "with --save: replace a stored account of another user")
+	name := fs.String("name", "", "the display name to ask for when signing in")
 	asJSON := fs.Bool("json", false, "print one JSON object per change, all strings ASCII-escaped")
 	debug := fs.Bool("debug", false, "log every frame (redacted) to debug.log in the state directory")
 	roomFlag := fs.String("room", "", "print only this room, by id or title")
@@ -98,8 +115,24 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 	*name = sanitize.Outgoing(*name)
-	if !*guest {
-		e.Printf("tail: use --guest; signing in with a stored account is not available yet (it arrives with \"apron-tui login\")")
+	// An empty --token, such as --token "$T" with T unset, is a mistake;
+	// read as "no token", it would sign in as someone else.
+	tokenSet := false
+	fs.Visit(func(f *flag.Flag) { tokenSet = tokenSet || f.Name == "token" })
+	if tokenSet && *tokenFlag == "" {
+		e.Printf("tail: --token is empty")
+		return 2
+	}
+	given, code := givenAccount(env, *guest, *tokenFlag, *tokenStdin, e)
+	if code != 0 {
+		return code
+	}
+	if *save && given == nil {
+		e.Printf("tail: --save needs --token-stdin, --token, $APRON_TOKEN, or --guest")
+		return 2
+	}
+	if *replace && !*save {
+		e.Printf("tail: --replace needs --save")
 		return 2
 	}
 
@@ -121,23 +154,49 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 
-	ccfg := client.Config{Address: addr, Insecure: *insecure, Name: *name, Agent: "apron-tui/" + version}
-	if *debug {
-		sd, err := env.stateDir()
-		if err == nil {
-			var l *debuglog.Log
-			if l, err = debuglog.Open(sd); err == nil {
-				defer l.Close()
-				ccfg.Frames = l.Frame
-				ccfg.Log = l.Logger()
-				l.Note("tail started")
-				e.Printf("tail: --debug writes every frame, message text included, to %s", sanitize.Line(l.Path()))
-			}
+	// The state directory is needed only to read or write an account, or
+	// for --debug: a run with a token or as a guest works without one.
+	var sd string
+	if given == nil || *save || *debug {
+		if sd, err = env.stateDir(); err != nil {
+			e.Printf("tail: %s", sanitize.Line(err.Error()))
+			return 1
 		}
+	}
+	var creds *auth.Credentials
+	storedToken := false // the account comes from the store, by token
+	switch {
+	case given != nil && *save:
+		creds = auth.Saving(auth.NewStore(sd), addr, *given, *replace)
+	case given != nil:
+		// docs/DESIGN.md §7.6: an ephemeral session writes nothing.
+		creds = auth.Ephemeral(addr, *given)
+	default:
+		store := auth.NewStore(sd)
+		a, ok, err := store.Load(addr)
+		if err != nil {
+			e.Printf("tail: %s", sanitize.Line(err.Error()))
+			return 1
+		} else if !ok {
+			e.Printf("tail: no account is stored for %s. Sign in for this run with --token-stdin or --guest; add --save to store it.", sanitize.Line(addr))
+			return 2
+		}
+		creds = auth.Stored(store, addr)
+		storedToken = a.Scheme == "token"
+	}
+
+	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version}
+	if *debug {
+		l, err := debuglog.Open(sd)
 		if err != nil {
 			e.Printf("tail: cannot open the debug log: %s", sanitize.Line(err.Error()))
 			return 1
 		}
+		defer l.Close()
+		ccfg.Frames = l.Frame
+		ccfg.Log = l.Logger()
+		l.Note("tail started")
+		e.Printf("tail: --debug writes every frame, message text included, to %s", sanitize.Line(l.Path()))
 	}
 	s, err := env.newSession(ccfg)
 	if err != nil {
@@ -147,7 +206,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	t := &tailer{o: o, e: e, addr: addr, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}}
+	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
 	for ev := range s.Events() {
@@ -208,13 +267,20 @@ func pickAddress(arg string, cfg config.Config) (string, error) {
 
 // tailer prints the events of one session (docs/DESIGN.md §8.12).
 type tailer struct {
-	o, e *out.Printer
-	addr string
-	json bool
-	now  func() time.Time
-	loc  *time.Location
-	stop func() // ends the session, for an ambiguous #room
-	code int    // exit code set by the tailer itself; 0 if none
+	o, e   *out.Printer
+	addr   string
+	cfgDir string
+	creds  *auth.Credentials
+	save   bool // --save: add the server to servers.toml once saved
+	// storedToken: the account came from the store and signs in by token;
+	// a denied then says how to store a new one.
+	storedToken bool
+	listed      bool // the server is in servers.toml, or adding it failed
+	json        bool
+	now         func() time.Time
+	loc         *time.Location
+	stop        func() // ends the session, for an ambiguous #room
+	code        int    // exit code set by the tailer itself; 0 if none
 
 	want   string            // #room as given; "" prints every room
 	roomID string            // the room_id want resolved to, once listed
@@ -234,12 +300,34 @@ func (t *tailer) event(ev client.Event) {
 			line += ", a new guest identity"
 		}
 		t.e.Printf(line, sanitize.Name(nameOf(ev.You), ev.You.UserID), sanitize.Ident(ev.You.UserID))
+		t.saved()
 	case client.RoomsListed:
 		t.rooms(ev.Joined)
 	case client.Notice:
 		t.e.Printf("tail: server: %s", sanitize.Line(ev.Text))
+	case client.Warning:
+		t.e.Printf("tail: warning: %s", sanitize.Line(ev.Text))
+		if ev.Unsaved {
+			t.e.Printf("tail: --save stores it for later runs")
+		}
+		if ev.OtherUser != "" {
+			t.e.Printf("tail: --save --replace replaces the stored account of %s", sanitize.Ident(ev.OtherUser))
+		}
 	case client.MessageApplied:
 		t.message(ev)
+	}
+}
+
+// saved runs after a sign-in with --save. Once the account is stored, the
+// server is added to servers.toml (docs/DESIGN.md §7.1), as login does.
+func (t *tailer) saved() {
+	if !t.save || t.listed || t.creds.Ephemeral() {
+		return
+	}
+	t.listed = true
+	t.e.Printf("tail: stored the account for %s", sanitize.Line(t.addr))
+	if err := addServer(t.cfgDir, t.addr); err != nil {
+		t.e.Printf("tail: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 }
 
@@ -320,7 +408,112 @@ func (t *tailer) state(ev client.StateChanged) {
 			return
 		}
 		t.e.Printf("tail: %s: %s", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason))
+		if ev.State == client.SignedOut && t.storedToken {
+			t.e.Printf("tail: to sign in again: apron-tui tail --token-stdin --save %s", sanitize.Line(t.addr))
+		}
 	}
+}
+
+// maxToken bounds a token read from stdin.
+const maxToken = 16 << 10
+
+// givenAccount returns the account given for this run: a token from
+// --token, --token-stdin, or $APRON_TOKEN, or a guest (docs/DESIGN.md
+// §7.2, rows 1 and 2). nil: use the stored account. A non-zero code ends
+// the command.
+func givenAccount(env tailEnv, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
+	n := 0
+	for _, b := range []bool{guest, token != "", fromStdin} {
+		if b {
+			n++
+		}
+	}
+	if n > 1 {
+		e.Printf("tail: use only one of --guest, --token, and --token-stdin")
+		return nil, 2
+	}
+	switch {
+	case guest:
+		return &auth.Account{Scheme: "guest"}, 0
+	case fromStdin:
+		var err error
+		if f, ok := env.stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+			// docs/DESIGN.md §7.2: a token typed or pasted is not echoed,
+			// so it stays out of the pane's scrollback.
+			token, err = readTerminalToken(f, e)
+		} else {
+			token, err = readToken(env.stdin)
+		}
+		if err != nil {
+			e.Printf("tail: --token-stdin: %s", sanitize.Line(err.Error()))
+			return nil, 2
+		}
+	case token == "" && env.getenv != nil:
+		token = env.getenv("APRON_TOKEN")
+		if token == "" {
+			return nil, 0
+		}
+		// An exported variable outlives the run it was meant for: say
+		// that it is used, and that the stored account is not.
+		e.Printf("tail: signing in with $APRON_TOKEN for this run; a stored account is not used")
+	}
+	if token == "" {
+		return nil, 0
+	}
+	token = strings.TrimSpace(token)
+	if !validToken(token) {
+		e.Printf("tail: the token is empty, or holds control characters or invalid UTF-8")
+		return nil, 2
+	}
+	return &auth.Account{Scheme: "token", Token: token}, 0
+}
+
+// validToken: a token is sent in JSON, which needs valid UTF-8, and has no
+// control characters, C0 or C1 (as --name).
+func validToken(t string) bool {
+	return t != "" && utf8.ValidString(t) &&
+		!strings.ContainsFunc(t, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) })
+}
+
+// readTerminalToken prompts on stderr and reads one line without echo.
+func readTerminalToken(f *os.File, e *out.Printer) (string, error) {
+	io.WriteString(e.Writer(), "token (not shown): ")
+	b, err := term.ReadPassword(int(f.Fd()))
+	io.WriteString(e.Writer(), "\n")
+	if err != nil {
+		return "", err
+	}
+	if len(b) > maxToken {
+		return "", errors.New("the token is too long")
+	}
+	t := strings.TrimSpace(string(b))
+	if t == "" {
+		return "", errors.New("no token was entered")
+	}
+	return t, nil
+}
+
+// readToken reads the first line of r.
+func readToken(r io.Reader) (string, error) {
+	if r == nil {
+		return "", errors.New("stdin is empty")
+	}
+	// Up to the first newline only: from a terminal, Return ends the
+	// token without Ctrl-D.
+	// The limit leaves room for a CRLF after a token of maxToken bytes.
+	line, err := bufio.NewReader(io.LimitReader(r, maxToken+2)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	if len(line) > maxToken {
+		return "", errors.New("the token is too long")
+	}
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return "", errors.New("stdin is empty")
+	}
+	return line, nil
 }
 
 func nameOf(u proto.User) string {

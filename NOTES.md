@@ -35,6 +35,9 @@ Revised on 2026-12-01 with M1.1c (`tail`): N44 added; N7 and N17 say how
 Revised on 2026-12-01 with M1.2a (token store, token sign-in): test for
 N11; N45 added from the demo; N46 and N47 added.
 
+Revised on 2026-12-01 with M1.2b (`tail` token flags, `logout`): test for
+N10; N48 and N49 added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -58,7 +61,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
-| N10 | No request ends a session | upstream | M1 | — | open, interim |
+| N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
@@ -91,9 +94,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token not tried yet |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` (`tail --token-stdin --save`, 2026-12-01). apron-go/10 not checked yet |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
+| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
+| N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -262,6 +267,7 @@ spec or in an extension under `protocol/extensions/`.
 - Interim (owner's decision 10): `logout` deletes the local token and local
   state only, and says that the server was not told and that the token may
   still be valid there. Design §7.5.
+- Code: `cmd/apron-tui/logout.go`. Test: `TestN10_LogoutIsLocalOnly`.
 
 ### N11. Token rotation with several processes of one client (§3.2.1, §5.2)
 
@@ -818,8 +824,11 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   unknown token gets `denied` with the message "This connection sends no
   Origin; passkeys need a configured origin". That may be the message for
   any bad token on such a connection, or a refusal of every token there.
-- To observe: sign in with a valid `/invite-device` token through
-  `apron-tui tail --token-stdin` (M1.2b), on the demo and on apron-go/10.
+- Observed on the demo, 2026-12-01: a valid `/invite-device` token signs in
+  without `Origin` (`apron-tui tail --token-stdin --save`), so the message
+  above is the demo's answer to an unknown token, not a refusal of tokens
+  from apps.
+- To observe: the same on apron-go/10.
   In M1.3, a token from a passkey finish with `code` must work without
   `Origin`; if it does not, that is a server bug against §4.10.1.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
@@ -855,6 +864,37 @@ it would send `scheme: "token"`, which that server calls `unsupported`
 - Code: `internal/auth/store.go` (`Grant.Signed`). Tests:
   `TestN47_TokenFromServerWithoutTokenScheme`,
   `TestN47_TokenNotOfferedNotKept`.
+
+
+### N48. `name` on a sign-in to an existing identity (§3.2, §3.3.2, B.3)
+
+§3.2 says `name` and `user_id` "are optional requests, and work with any
+scheme", and its example sends `name` with `scheme: "token"`; B.3 sends one
+with an invite. §3.3.2 makes `me` the way to rename.
+
+- Question: does `auth.name` rename an existing account, or matter only for
+  an identity that the sign-in creates? Should a client send it again on
+  every reconnect?
+- Interim: `--name` is sent with every scheme, on each sign-in; `you` in the
+  result is what counts.
+- Observed: the demo ignored `name` for a new guest (2026-12-01).
+- Code: `internal/client/session.go` (`granted`). Test:
+  `TestN48_TokenSignInSendsName`.
+
+### N49. A session that does not save a returned token (§3.2.1, §5.2, B.3)
+
+"Clients save the latest `token`" (§3.2.1). A run with `--token`,
+`--token-stdin`, or `$APRON_TOKEN` writes nothing (decision 5, Design §7.6).
+When its result carries a token, the token it was given may now be replaced
+(and rejected later, §3.2.1), and an invite's new identity (B.3) is lost at
+exit.
+
+- Not a spec question: decision 5 is ours.
+- Interim: keep the new token in memory for the run, and say so: `tail`
+  prints `the server issued a new token; it is kept for this run only` and
+  `--save stores it for later runs`. The token itself is never printed.
+- Code: `internal/client/session.go` (`authResult`), `cmd/apron-tui/tail.go`.
+  Test: `TestN49_EphemeralNewTokenWarns`.
 
 ## Closed
 
