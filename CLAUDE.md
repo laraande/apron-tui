@@ -45,10 +45,26 @@ renderer: feed each case whole and one byte at a time; screens must match).
 
 - Never push to `main`. All changes go through pull requests.
 - One branch per unit of work: `m0/proto`, `m1/login`, `design/<topic>`, `fix/<topic>`.
-- Before opening a PR: `go test ./...` and `go vet ./...` green (`-race` for a
-  milestone), and the spec-architect review done for milestone PRs.
+- Every PR gets a **code review** and a **security review** before it is opened,
+  on the full branch diff against `main`:
+  - Code review: the `/code-review` skill (level `high`). Fix real findings; for
+    any not fixed, say why in the PR.
+  - Security review: the `/security-review` skill, checked against the
+    Security rules below.
+  - Milestone PRs also get the spec-architect review against the spec.
+  - Docs-only PRs still get both reviews (they catch wrong security claims).
+- Before opening a PR, run locally what CI runs: `gofmt -l .`, `go mod tidy`
+  (no diff), `go vet ./...`, `go test -race ./...`,
+  `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`,
+  `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`.
 - Open the PR with `gh pr create`; the description lists what changed, how it
-  was tested, what to try by hand in rex, and any new NOTES.md entries.
+  was tested, what to try by hand in rex, NOTES.md changes, and a **Reviews**
+  section summarizing the code, security (and spec) review findings and what
+  was done about each.
+- CI (`.github/workflows/ci.yml`) must be green: tests on Linux and macOS,
+  staticcheck, govulncheck, and cross-builds for linux/darwin × amd64/arm64.
+  CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA;
+  bump them deliberately.
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `main` (`git switch main && git pull`).
 
@@ -94,5 +110,9 @@ Commit after each; tests green before moving on.
 - **M4** Embeds incl. live terminal rendering; notifications; member list/status.
 - **M5** `apron-tui pipe [--room R] -- <cmd>`: stream a command's output into a room
   as a terminal embed (§4.8.3/§4.8.6).
+
+Later (after M5): **distribution** through Homebrew (macOS, Linux) and apt
+(Debian/Ubuntu `.deb` + an apt repository). Builds already cover linux/darwin ×
+amd64/arm64 with `CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
 
 At each milestone, report what to try by hand in rex and any spec ambiguities found.
