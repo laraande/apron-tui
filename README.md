@@ -30,8 +30,10 @@ For a Raspberry Pi (64-bit): `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./c
 
 An address is a WebSocket URL such as `wss://chat.example/ws`. A bare host name
 means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
-`chat.example/ws`. `ws://` (no encryption) works only for a local server, or
-with `--insecure`.
+`chat.example/ws`. `ws://` (no encryption) works only for a server on this
+machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
+included, needs `wss://`, or `--insecure`, which sends the token and every
+message in clear text.
 
 ## `apron-tui tail`
 
@@ -71,9 +73,9 @@ For one run, without storing anything:
 
 | Flag | Signs in with |
 |---|---|
-| `--token-stdin` | a token read from stdin (a prompt on a terminal, or `< token.txt`) |
-| `--token <t>` | a token on the command line (other processes can see it: prefer `--token-stdin`) |
-| `$APRON_TOKEN` | a token from the environment, when no flag is given |
+| `--token-stdin` | a token read from stdin: a prompt on a terminal, or `< token.txt` (the file holds a secret: keep it mode 0600, and delete it after `--save`) |
+| `--token <t>` | a token on the command line: other processes can see it, and it lands in your shell history. Prefer `--token-stdin`. |
+| `$APRON_TOKEN` | a token from the environment, when no flag is given. An `export APRON_TOKEN=…` typed at the prompt lands in your shell history too. |
 | `--guest` | a new guest identity, on a server that allows guests |
 
 Add `--save` to any of them to store the account for later runs and add the
@@ -88,7 +90,7 @@ user stored for that server unless you add `--replace`.
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
 | `--debug` | Log every frame to `debug.log`, with tokens redacted. Message text is included. |
-| `--insecure` | Allow `ws://` to a server that is not local. Certificates are still checked. |
+| `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
 Exit status: 0 after Ctrl-C, 1 when the connection ends or sign-in fails, 2
 for a usage error.
@@ -114,9 +116,10 @@ apron-tui logout [--yes] [<address>]
 
 Removes the stored account (and its token), the local state of the server,
 and its entry in `servers.toml`. It is local only: the server is not told, and
-the token may still be valid there until it expires. To end it on the server,
-use what the server offers (on apron-go, `/invite-device <name>` again
-replaces a device's token).
+the token stays valid there. To end it, use what the server offers. On apron-go
+a device token does not expire; sending `/invite-device <name>` again, with
+the same name, replaces it. That does not remove a passkey or session that
+someone added while signed in with the old token.
 
 While another apron-tui process is signing in to that server, `logout` asks
 first; `--yes` goes on without asking.
