@@ -21,7 +21,7 @@ Revised on 2026-12-01 with M0.3 (`internal/store`): tests for N2, N5, N24,
 N25; N5 and N24 updated; N31–N35 added.
 
 Revised on 2026-12-01 with M0.4 (`internal/store` display modes): second
-test for N25.
+test for N25; N36 added.
 
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
@@ -70,6 +70,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
+| N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -582,6 +583,23 @@ position apply to users cut from it.
   A truncated list is still stored as complete as of its position (matters
   in M4, the member list).
 - Test: `TestN35_MemberCount`.
+
+### N36. Where a message sits in a room's pane (§2.2, §3.5.3, §4.4)
+
+The spec defines a message's identity (`message_id` is the `log_id` of its
+creation) and the replay rule, but not where a client shows it. §4.4 says
+"Clients move the message" without saying whether a moved message appears
+at its creation time or at the move. An old message that comes back by a
+late edit (`history.json` `floor-advances-with-old-message-id-retained`)
+raises the same question.
+
+- Question: is display order the creation time (`message_id`), the time of
+  the winning snapshot (`log_id`), or the client's choice?
+- Interim: order by numeric `message_id`. A message shown only because its
+  winning `log_id` lies in a segment is marked "↑ earlier message"; in
+  direct mode it is shown unmarked at its `message_id`. Local rows sit at
+  their `log_id` on the same clock (§2.1). Design §4.4.
+- Test: `TestN36_MovedMessageSortsByMessageID`.
 
 ## Closed
 

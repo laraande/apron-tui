@@ -62,24 +62,27 @@ func (s *Store) ClearCoverage(roomID string) {
 }
 
 // ResetRoom forgets a room's messages, their reaction sets, its segments,
-// its pane marks (their positions are in the old log), and its head: for a log that is not the one the checkpoint came from (N3,
+// its pane marks (their positions are in the old log), its failed flag, and
+// its head: for a log that is not the one the checkpoint came from (N3,
 // docs/DESIGN.md §6.4 step 1) and for a room the user left (§6.4
 // "Leaving"). The room record, member state, and floor stay (the floor
-// never decreases, §4.3.3).
+// never decreases, §4.3.3). Whether the room is tracked is the session's
+// (SetTracked).
 func (s *Store) ResetRoom(roomID string) {
 	s.Trim(roomID, proto.MaxLogID+1)
 	if r := s.rooms[roomID]; r != nil {
 		r.cov = nil
 		r.mode.marks = nil
+		r.mode.failed = false // a later join starts as a new room (§6.4)
 		r.head = r.latest
 	}
 }
 
 // Trim is the one operation that forgets (docs/DESIGN.md §4.4). It drops
 // the room's messages whose winning snapshot has log_id < x, and the reaction
-// sets below x that lie in the room's log, and cuts the segments below x. A
-// message with an old message_id whose winning snapshot is at or above x
-// stays (history.json floor-advances-with-old-message-id-retained). Reaction
+// sets below x that lie in the room's log, and cuts the segments and pane
+// marks below x. A message with an old message_id whose winning snapshot is
+// at or above x stays (history.json floor-advances-with-old-message-id-retained). Reaction
 // sets at or above x, and sets in another room's log, stay even when their
 // message goes (§4.7 keeps sets of messages that are not loaded): they may
 // lie in a segment that remains, which is never paged again. So I1 holds
@@ -122,6 +125,7 @@ func (s *Store) Trim(roomID string, x LogID) {
 	if r == nil {
 		return
 	}
+	r.trimMarks(x)
 	var out coverage
 	for i, g := range r.cov {
 		tip := i == len(r.cov)-1

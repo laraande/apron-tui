@@ -36,21 +36,27 @@ const (
 	RowNoHistory         // direct mode: a reconnect without history
 )
 
-// Row is one row of a pane.
+// Row is one row of a pane. Msg.Raw shares the store's bytes: read only.
 type Row struct {
 	Kind RowKind
 	Msg  Message // RowMessage
 	// Earlier marks a message shown only because its snapshot's log_id lies
 	// in a segment: its neighbours in time are not loaded ("↑ earlier
 	// message").
-	Earlier  bool
-	From, To LogID // RowGap: the range not loaded; RowFailure: C
+	Earlier bool
+	// From, To: RowGap, the range not loaded. RowFailure: From is C, or 0
+	// when the room has no tip (the row is then at the top).
+	From, To LogID
+	// Loadable is true on RowGap and RowOlder when the room is tracked; when
+	// history went away they read "not available" (docs/DESIGN.md §4.4).
+	Loadable bool
 	key      rowKey
 }
 
 // rowKey orders rows: by position on the log clock, then rank. Messages
-// sort by message_id (rank 1); a local row at position p sits after the
-// message with id p (rank 2) (§2.1: both are times on one clock).
+// sort by message_id (rank 1, N36); a local row at position p sits after
+// the message with id p (rank 2) (§2.1: both are times on one clock). The
+// older and start rows are {0, 0}: above everything.
 type rowKey struct {
 	pos  LogID
 	rank int
@@ -64,17 +70,30 @@ type modeState struct {
 const maxMarks = 32
 
 // SetTracked records whether a room is tracked: the server has history and
-// the room is joined (or a joined thread that was opened) (docs/DESIGN.md §6.3).
-func (s *Store) SetTracked(roomID string, tracked bool) { s.room(roomID).mode.tracked = tracked }
+// the room is joined (or a joined thread that was opened) (docs/DESIGN.md
+// §6.3). The session owns it: it clears it when the room is left or history
+// goes away (§5.6).
+func (s *Store) SetTracked(roomID string, tracked bool) {
+	if r := s.rooms[roomID]; r != nil || tracked {
+		s.room(roomID).mode.tracked = tracked
+	}
+}
 
 // SetFailed records whether the room's last recovery failed
-// (docs/DESIGN.md §6.5). A completed recovery clears it.
-func (s *Store) SetFailed(roomID string, failed bool) { s.room(roomID).mode.failed = failed }
+// (docs/DESIGN.md §6.5). A completed recovery clears it, and so does
+// ResetRoom.
+func (s *Store) SetFailed(roomID string, failed bool) {
+	if r := s.rooms[roomID]; r != nil || failed {
+		s.room(roomID).mode.failed = failed
+	}
+}
 
-// MarkDiscarded adds the "discarded" row just above the room's floor, where
-// the room was cleared for a moved floor (docs/DESIGN.md §6.5).
+// MarkDiscarded puts the "discarded" row just above the room's floor, where
+// the room was cleared for a moved floor (docs/DESIGN.md §6.5). A room has
+// one: an earlier one, at an older floor, goes.
 func (s *Store) MarkDiscarded(roomID string) {
 	r := s.room(roomID)
+	r.dropMarks(func(m Row) bool { return m.Kind == RowDiscarded })
 	r.addMark(Row{Kind: RowDiscarded, key: rowKey{max(r.floor, 1) - 1, 2}})
 }
 
@@ -87,7 +106,25 @@ func (s *Store) MarkNoHistory(roomID string) {
 			newest = max(newest, id)
 		}
 	}
-	s.room(roomID).addMark(Row{Kind: RowNoHistory, key: rowKey{newest, 2}})
+	r := s.room(roomID)
+	k := rowKey{newest, 2}
+	if n := len(r.mode.marks); n > 0 && r.mode.marks[n-1].Kind == RowNoHistory && r.mode.marks[n-1].key == k {
+		return // nothing arrived since the last reconnect
+	}
+	r.addMark(Row{Kind: RowNoHistory, key: k})
+}
+
+func (r *room) dropMarks(drop func(Row) bool) {
+	r.mode.marks = slices.DeleteFunc(r.mode.marks, drop)
+}
+
+// trimMarks drops the marks whose position Trim(x) cut: a no-history row
+// after a message below x, and a discarded row below x-1 (the one at x-1 is
+// the row for a floor at x).
+func (r *room) trimMarks(x LogID) {
+	r.dropMarks(func(m Row) bool {
+		return m.key.pos < x && (m.Kind != RowDiscarded || m.key.pos+1 < x)
+	})
 }
 
 func (r *room) addMark(row Row) {
@@ -146,20 +183,26 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 		}
 	}
 	if r != nil {
-		rows = append(rows, r.mode.marks...)
+		for _, m := range r.mode.marks {
+			// The no-history row belongs to direct mode (docs/DESIGN.md §4.4).
+			if m.Kind != RowNoHistory || mode == Direct {
+				rows = append(rows, m)
+			}
+		}
 	}
 	if mode == Failed {
 		rows = append(rows, Row{Kind: RowFailure, From: c, key: rowKey{c, 2}})
 	}
 	for i := 1; i < len(cov); i++ {
 		a, b := cov[i-1], cov[i]
-		rows = append(rows, Row{Kind: RowGap, From: a.Hi + 1, To: b.Lo - 1, key: rowKey{a.Hi, 2}})
+		rows = append(rows, Row{Kind: RowGap, From: a.Hi + 1, To: b.Lo - 1, Loadable: r.mode.tracked, key: rowKey{a.Hi, 2}})
 	}
 	if len(cov) > 0 {
-		if r.floor != 0 && cov[0].Lo <= r.floor {
+		// Nothing lies below the floor, or below the first log_id, 1.
+		if cov[0].Lo <= max(r.floor, 1) {
 			rows = append(rows, Row{Kind: RowStart})
 		} else {
-			rows = append(rows, Row{Kind: RowOlder})
+			rows = append(rows, Row{Kind: RowOlder, Loadable: r.mode.tracked})
 		}
 	}
 	slices.SortStableFunc(rows, func(a, b Row) int {

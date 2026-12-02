@@ -145,10 +145,10 @@ func TestCoveredModeRows(t *testing.T) {
 	}
 }
 
-// §12 M0 [P-M1]: a test moves an old message into a room whose tip starts
-// later and finds it shown, by its snapshot's log_id, as an earlier message.
-// It leaves the source room.
-func TestMoveOldMessageIntoLaterTip(t *testing.T) {
+// §12 M0 [P-M1], N36: a test moves an old message into a room whose tip
+// starts later and finds it shown, by its snapshot's log_id, as an earlier
+// message, at its message_id. It leaves the source room.
+func TestN36_MovedMessageSortsByMessageID(t *testing.T) {
 	s := New(Config{History: true})
 	for _, room := range []string{"a", "b"} {
 		s.SetTracked(room, true)
@@ -181,14 +181,108 @@ func TestMoveOldMessageIntoLaterTip(t *testing.T) {
 
 // ResetRoom drops the pane marks: their positions are in a log that is no
 // longer the room's (N3) or a room the user left.
+// The failed flag goes too: a later join starts as a new room (§6.4
+// "Leaving"), in loading mode, not failed.
 func TestResetRoomDropsMarks(t *testing.T) {
 	s := New(Config{})
 	s.ApplyMessage(msg(10, 10, "r"))
 	s.MarkNoHistory("r")
 	s.MarkDiscarded("r")
+	s.SetTracked("r", true)
+	s.SetFailed("r", true)
 	s.ResetRoom("r")
-	if _, rows := s.View("r"); len(rows) != 0 {
+	if mode, rows := s.View("r"); mode != Loading || len(rows) != 0 {
+		t.Errorf("mode %v rows %s", mode, rowsString(rows))
+	}
+	s.SetTracked("r", false)
+	if mode, rows := s.View("r"); mode != Direct || len(rows) != 0 {
+		t.Errorf("mode %v rows %s", mode, rowsString(rows))
+	}
+}
+
+// Clearing a flag of an unknown room creates no room.
+func TestSetFlagsUnknownRoom(t *testing.T) {
+	s := New(Config{})
+	s.SetTracked("x", false)
+	s.SetFailed("x", false)
+	if _, ok := s.Room("x"); ok {
+		t.Error("room created")
+	}
+}
+
+// §12 M0: history.json floor-advances-with-old-message-id-retained, as a
+// pane: message 700 is shown with F = 850, by its edit at 875, as an
+// earlier message; 710 at 810 is gone.
+func TestFloorAdvancesOldMessageShown(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("general", true)
+	s.ApplyRoom(jsontext.Value(`{"room_id":"general","log_id":"600","latest_log_id":"900","history_log_id":"850"}`), FromFrame)
+	for _, m := range []string{
+		`{"message_id":"700","log_id":"800","room_id":"general","from":{"user_id":"alice"},"body":{"text":"old edit"}}`,
+		`{"message_id":"700","log_id":"875","room_id":"general","from":{"user_id":"alice"},"body":{"text":"recent edit"}}`,
+		`{"message_id":"710","log_id":"810","room_id":"general","from":{"user_id":"bob"},"body":{"text":"expired"}}`,
+	} {
+		s.ApplyMessage(jsontext.Value(m))
+	}
+	s.Cover("general", 850, 900)
+	if _, rows := s.View("general"); rowsString(rows) != "start 700^" {
 		t.Errorf("rows %s", rowsString(rows))
+	}
+}
+
+// An empty tip {x, x-1} (a first recovery with history_log_id null): live
+// messages at or above x show; in failed mode the failure row is at x-1.
+func TestEmptyTip(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("r", true)
+	s.RaiseFloor("r", 100)
+	s.Cover("r", 100, 99)
+	s.ApplyMessage(msg(100, 100, "r"))
+	s.ApplyMessage(msg(120, 120, "r"))
+	if mode, rows := s.View("r"); mode != Covered || rowsString(rows) != "start 100 120" {
+		t.Errorf("covered: mode %v rows %s", mode, rowsString(rows))
+	}
+	s.SetFailed("r", true)
+	if _, rows := s.View("r"); rowsString(rows) != "start failure(99) 100 120" {
+		t.Errorf("failed: rows %s", rowsString(rows))
+	}
+}
+
+// A message moved into a closed older segment shows there as an earlier
+// message; one whose message_id lies in a gap sorts after the gap row, and
+// in failed mode one whose log_id is above C sorts above the failure row.
+func TestEarlierPlacement(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("r", true)
+	s.Cover("r", 10, 20)
+	s.Cover("r", 50, 60)
+	s.ApplyMessage(jsontext.Value(`{"message_id":"5","log_id":"15","room_id":"r","prev_room_id":"q","body":{}}`))
+	s.ApplyMessage(msg(30, 55, "r"))
+	s.ApplyMessage(msg(35, 70, "r"))
+	_, rows := s.View("r")
+	if rowsString(rows) != "older 5^ gap(21-49) 30^ 35^" {
+		t.Errorf("rows %s", rowsString(rows))
+	}
+	for _, r := range rows {
+		if (r.Kind == RowGap || r.Kind == RowOlder) && !r.Loadable {
+			t.Errorf("%v row not loadable while tracked", r.Kind)
+		}
+	}
+	s.SetFailed("r", true)
+	if _, rows := s.View("r"); rowsString(rows) != "older 5^ gap(21-49) 30^ 35^ failure(60)" {
+		t.Errorf("failed: rows %s", rowsString(rows))
+	}
+	// History went away: the room keeps its segments, open tip, and the gap
+	// and older rows cannot be loaded.
+	s.SetTracked("r", false)
+	mode, rows := s.View("r")
+	if mode != Covered {
+		t.Errorf("mode %v", mode)
+	}
+	for _, r := range rows {
+		if r.Loadable {
+			t.Errorf("%v row loadable while not tracked", r.Kind)
+		}
 	}
 }
 
@@ -284,7 +378,7 @@ func checkView(t *testing.T, seed uint64, s *Store, room string) {
 	for id, m := range s.homed[room] {
 		want := m.Delivered
 		if want && mode != Direct && len(cov) > 0 {
-			want = coverage(cov).holds(id) || coverage(cov).holds(m.Log)
+			want = inCov(cov, id) || inCov(cov, m.Log)
 		}
 		if want != seen[id] {
 			t.Fatalf("seed %d: mode %v message %d (log %d) shown %v, want %v; cov %v", seed, mode, id, m.Log, seen[id], want, cov)
@@ -300,4 +394,70 @@ func checkView(t *testing.T, seed uint64, s *Store, room string) {
 	if counts[RowOlder]+counts[RowStart] != wantEnds || counts[RowGap] != max(len(cov)-1, 0) || counts[RowFailure] != wantFail {
 		t.Fatalf("seed %d: mode %v cov %v rows %s", seed, mode, cov, rowsString(rows))
 	}
+}
+
+// A second floor move leaves one discarded row, at the new floor; Trim drops
+// marks whose position it cut.
+func TestDiscardedMarkReplaced(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("r", true)
+	for _, i := range []int{40, 90} {
+		s.ApplyMessage(msg(i, i, "r"))
+	}
+	s.Cover("r", 30, 100)
+	for _, f := range []LogID{35, 80} {
+		s.RaiseFloor("r", f)
+		s.Trim("r", f)
+		s.MarkDiscarded("r")
+	}
+	if _, rows := s.View("r"); rowsString(rows) != "start discarded 90" {
+		t.Errorf("rows %s", rowsString(rows))
+	}
+}
+
+// The no-history row belongs to direct mode, is not repeated at one
+// position, and goes when Trim cuts the message it follows.
+func TestNoHistoryMark(t *testing.T) {
+	s := New(Config{})
+	s.ApplyMessage(msg(20, 20, "r"))
+	s.MarkNoHistory("r")
+	s.MarkNoHistory("r")
+	if _, rows := s.View("r"); rowsString(rows) != "20 nohistory" {
+		t.Errorf("repeated: rows %s", rowsString(rows))
+	}
+	s.Cover("r", 10, 30)
+	if mode, rows := s.View("r"); mode != Covered || rowsString(rows) != "older 20" {
+		t.Errorf("covered: mode %v rows %s", mode, rowsString(rows))
+	}
+	s.ClearCoverage("r")
+	s.Trim("r", 21)
+	s.ApplyMessage(msg(30, 30, "r"))
+	if _, rows := s.View("r"); rowsString(rows) != "30" {
+		t.Errorf("after trim: rows %s", rowsString(rows))
+	}
+}
+
+// A segment that starts at the first log_id reached the start, with or
+// without a floor.
+func TestStartAtFirstLogID(t *testing.T) {
+	s := New(Config{History: true})
+	s.Cover("r", 1, 50)
+	if _, rows := s.View("r"); rowsString(rows) != "start" {
+		t.Errorf("rows %s", rowsString(rows))
+	}
+}
+
+// inCov is the covered rule written out on its own, so the property test
+// does not share coverage.holds with View: in a segment, or at or above the
+// tip's Lo.
+func inCov(cov []Segment, l LogID) bool {
+	if l >= cov[len(cov)-1].Lo {
+		return true
+	}
+	for _, g := range cov {
+		if g.Lo <= l && l <= g.Hi {
+			return true
+		}
+	}
+	return false
 }
