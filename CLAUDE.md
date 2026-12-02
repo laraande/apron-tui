@@ -199,7 +199,7 @@ it is several times slower per core than the Mac. CI asserts work bounds
 (bytes, counts, iterations), not wall-clock time; time budgets are measured on
 the Pi by hand in the PR that adds them (DESIGN §12 M4).
 
-Later (after M5): **distribution** through Homebrew (macOS, Linux) and apt
+Later (after M5): the items in `docs/BACKLOG.md`, and **distribution** through Homebrew (macOS, Linux) and apt
 (Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×
 amd64/arm64 with `CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
 
