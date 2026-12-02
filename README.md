@@ -245,6 +245,18 @@ submodule.
 go test -race ./...
 ```
 
+The sign-in conformance tests of the spec (they need
+[uv](https://docs.astral.sh/uv/)) run against `apron-tui` through a test
+adapter, which is not part of the release:
+
+```sh
+uv run protocol/tests/conformance/conform_client.py \
+  --adapter "go run ./cmd/apron-conform-adapter"          # redirect through the loopback listener
+uv run protocol/tests/conformance/conform_client.py \
+  --adapter "go run ./cmd/apron-conform-adapter --paste"  # redirect pasted, as from a phone
+go test -tags conformance ./cmd/apron-conform-adapter      # both, as a Go test
+```
+
 ## License
 
 MIT: see [LICENSE](LICENSE). The Apron protocol in `protocol/` has its own

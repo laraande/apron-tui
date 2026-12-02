@@ -41,6 +41,10 @@ N10; N48 and N49 added.
 Revised on 2026-12-02 with M1.3b (`login` with a passkey): N52, N53, and
 N54 added; `login` tests for N42, N43, N45, N47, and N48.
 
+Revised on 2026-12-02 with M1.3d (conformance adapter): the spec's
+`conform_client.py` passes against `apron-tui login` and `tail`, and gives
+evidence for N50 and N54. No new entries.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -102,11 +106,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
-| N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
+| N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim  conform: `conform_client.py` `external.A1.resource` (an `issuer` on another port, `iss` its origin) passes, 2026-12-02 |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
-| N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
+| N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim  conform: `conform_client.py` `external.shape.reconnect` (connection dropped while the page is open) redeems on a new connection, 2026-12-02 |
 | N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; to observe on the demo and apron-go/10 |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim |

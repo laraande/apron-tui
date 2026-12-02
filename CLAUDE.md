@@ -47,6 +47,7 @@ go test -tags integration ./...
 # Spec conformance for sign-in (needs uv)
 uv run protocol/tests/conformance/conform_client.py \
   --adapter "go run ./cmd/apron-conform-adapter"
+go test -tags conformance ./cmd/apron-conform-adapter   # the same, listener and --paste
 ```
 
 Fixtures used by tests: `protocol/tests/fixtures/terminal.json` (terminal
