@@ -18,7 +18,7 @@ type room struct {
 	latest      LogID // delivery latest_log_id, the latest value (§4.2); 0: unknown
 	head        LogID // greatest latest_log_id or record log_id seen (docs/DESIGN.md §6.1)
 	floor       LogID // F, the effective lower bound; never decreases (§4.3.3); 0: none seen
-	memberCount int   // delivery member_count; 0: absent
+	memberCount int   // delivery member_count; -1: absent
 
 	list    map[string]jsontext.Value // complete members list (§4.2.1), user_id -> user
 	listSet bool
@@ -37,7 +37,7 @@ type membership struct {
 func (s *Store) room(id string) *room {
 	r := s.rooms[id]
 	if r == nil {
-		r = &room{}
+		r = &room{floor: s.serverFloor, memberCount: -1}
 		s.rooms[id] = r
 	}
 	return r
@@ -45,13 +45,34 @@ func (s *Store) room(id string) *room {
 
 func (r *room) seeLog(l LogID) { r.head = max(r.head, l) }
 
-// raiseFloor sets F to max(F, b) and reports whether it grew.
-func (r *room) raiseFloor(b LogID) bool {
-	if b > r.floor {
-		r.floor = b
-		return true
+// raiseFloor sets the room's F to max(F, b) and reports whether it grew; a
+// grown floor is remembered for FloorsRaised.
+func (s *Store) raiseFloor(id string, r *room, b LogID) bool {
+	if b <= r.floor {
+		return false
 	}
-	return false
+	r.floor = b
+	s.raised[id] = true
+	return true
+}
+
+// RaiseFloor raises a room's floor to b, for a bound learned without
+// applying a page: an overtaken page is ignored (docs/DESIGN.md §6.4 step 3).
+func (s *Store) RaiseFloor(roomID string, b LogID) (grew bool) {
+	return s.raiseFloor(roomID, s.room(roomID), b)
+}
+
+// FloorsRaised returns the rooms whose floor rose since the last call, in
+// any order, and forgets them. The session trims each one (N5,
+// docs/DESIGN.md §6.4 step 6).
+func (s *Store) FloorsRaised() []string {
+	out := make([]string, 0, len(s.raised))
+	for id := range s.raised {
+		out = append(out, id)
+	}
+	clear(s.raised)
+	slices.Sort(out)
+	return out
 }
 
 // RoomSource says where a room record came from, which decides whether its
@@ -84,7 +105,7 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 		return false
 	}
 	var lg LogID
-	if v, ok := m["log_id"]; ok {
+	if v, ok := m["log_id"]; ok && v.Kind() != 'n' {
 		var err error
 		if proto.Unmarshal(v, &logStr) == nil {
 			lg, err = proto.ParseLogID(logStr)
@@ -95,11 +116,12 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 		}
 	} else if s.cfg.History {
 		// N2: required with history (§4.3.3); the record still replaces.
+		// null counts as absent: log_id?: string gives it no meaning.
 		s.log.Error("store: server error: room record without log_id", "room_id", id)
 	}
 	r := s.room(id)
 	if src == FromFrame {
-		changed = s.applyDelivery(r, m)
+		changed = s.applyDelivery(id, r, m)
 	}
 	// N2: a record without log_id always replaces.
 	if r.rec != nil && lg != 0 && lg <= r.recLog {
@@ -118,7 +140,7 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 }
 
 // applyDelivery applies the delivery fields of a room record frame.
-func (s *Store) applyDelivery(r *room, m map[string]jsontext.Value) (changed bool) {
+func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (changed bool) {
 	var latest LogID
 	if v, ok := m["latest_log_id"]; ok {
 		if l, ok := parseLogValue(v); ok {
@@ -130,7 +152,7 @@ func (s *Store) applyDelivery(r *room, m map[string]jsontext.Value) (changed boo
 	}
 	if v, ok := m["history_log_id"]; ok {
 		if b, ok := bound(v, latest); ok {
-			changed = r.raiseFloor(b) || changed
+			changed = s.raiseFloor(id, r, b) || changed
 		}
 	}
 	if v, ok := m["member_count"]; ok {
@@ -140,9 +162,15 @@ func (s *Store) applyDelivery(r *room, m map[string]jsontext.Value) (changed boo
 			r.memberCount = n
 		}
 	}
-	if v, ok := m["members"]; ok {
+	if v, ok := m["members"]; ok && v.Kind() == '[' {
 		var users []jsontext.Value
 		if proto.Unmarshal(v, &users) == nil {
+			// N35: member_count is the size of a truncated members list
+			// (§4.2.1). A list that comes without one is not truncated, so
+			// a count from an earlier frame no longer applies.
+			if _, ok := m["member_count"]; !ok && r.memberCount != -1 {
+				r.memberCount, changed = -1, true
+			}
 			// §4.2.1 / wire README "Member lists": complete, as of this
 			// frame's latest_log_id; without one, memberships always override.
 			list := make(map[string]jsontext.Value, len(users))
@@ -151,8 +179,8 @@ func (s *Store) applyDelivery(r *room, m map[string]jsontext.Value) (changed boo
 					list[uid] = u
 				}
 			}
+			changed = changed || !r.listSet || r.listPos != latest || !sameUsers(r.list, list)
 			r.list, r.listSet, r.listPos = list, true, latest
-			changed = true
 		}
 	}
 	return changed
@@ -177,6 +205,18 @@ func parseLogValue(v jsontext.Value) (LogID, bool) {
 	}
 	l, err := proto.ParseLogID(s)
 	return l, err == nil
+}
+
+func sameUsers(a, b map[string]jsontext.Value) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if w, ok := b[k]; !ok || !bytes.Equal(v, w) {
+			return false
+		}
+	}
+	return true
 }
 
 func userID(u jsontext.Value) (string, bool) {
@@ -274,7 +314,7 @@ type RoomInfo struct {
 	Latest      LogID          // latest_log_id from the newest frame; 0: unknown
 	Head        LogID          // greatest log_id known for the room (docs/DESIGN.md §6.1)
 	Floor       LogID          // F; 0 when no bound was seen
-	MemberCount int
+	MemberCount int            // member_count of the newest list; -1 when absent (N35)
 }
 
 // Room returns what is known about a room.

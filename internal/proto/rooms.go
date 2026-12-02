@@ -27,7 +27,9 @@ type History struct {
 
 // HistoryResult is the result of history (§4.3). Fields that a valid page
 // must have, or may have as null, are Opt so that validation can tell an
-// absent member from a null one (docs/DESIGN.md §6.5).
+// absent member from a null one (docs/DESIGN.md §6.5). A result that does
+// not decode (more or a record array of the wrong type) is an invalid page:
+// the room's recovery fails, as for a page that store.ValidatePage rejects.
 type HistoryResult struct {
 	Rooms        Opt[[]jsontext.Value] `json:"rooms,omitzero"`
 	Messages     Opt[[]jsontext.Value] `json:"messages,omitzero"`

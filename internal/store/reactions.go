@@ -3,6 +3,7 @@ package store
 import (
 	"cmp"
 	"encoding/json/jsontext"
+	"maps"
 	"slices"
 	"strings"
 
@@ -13,17 +14,13 @@ import (
 // a message that is not loaded are kept too.
 type reactionState struct {
 	sets map[string]reacSet // user_id -> winning set
-	// first is, per emoji key, the least log_id of any set in which the
-	// client saw it: the order of §4.7 ("the order in which they first
-	// appeared"), the same on every client whatever the arrival order.
-	first map[string]LogID
-	form  map[string]string // emoji key -> the form first shown
 }
 
 type reacSet struct {
 	log    LogID
 	room   string   // room_id of its record: the room log it lies in (§4.3.1)
 	emojis []string // emoji keys, deduplicated, in the order given
+	forms  []string // the form of each, as given
 }
 
 // emojiKey drops U+FE0F: entries that differ only in it are one entry (§4.7).
@@ -59,7 +56,7 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 	}
 	st := s.reax[mid]
 	if st == nil {
-		st = &reactionState{sets: map[string]reacSet{}, first: map[string]LogID{}, form: map[string]string{}}
+		st = &reactionState{sets: map[string]reacSet{}}
 		s.reax[mid] = st
 	}
 	for _, e := range rec.Reactions {
@@ -68,23 +65,18 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 			s.drop("reactions", "invalid from")
 			continue
 		}
-		var keys []string
+		var keys, forms []string
 		for _, em := range e.Emojis {
 			k := emojiKey(em)
 			if k == "" || slices.Contains(keys, k) {
 				continue // duplicates collapse (§4.7)
 			}
-			keys = append(keys, k)
-			if f, ok := st.first[k]; !ok || lg < f || lg == f && em < st.form[k] {
-				st.first[k] = lg
-				st.form[k] = em
-				changed = true
-			}
+			keys, forms = append(keys, k), append(forms, em)
 		}
 		if old, ok := st.sets[uid]; ok && lg <= old.log {
 			continue
 		}
-		st.sets[uid] = reacSet{log: lg, room: rec.RoomID, emojis: keys}
+		st.sets[uid] = reacSet{log: lg, room: rec.RoomID, emojis: keys, forms: forms}
 		changed = true
 	}
 	return changed
@@ -96,9 +88,12 @@ type Reaction struct {
 	UserIDs []string // sorted
 }
 
-// Reactions returns the totals of a message, ordered by the least log_id of
-// any set in which each emoji was seen, then by emoji (§4.7). A tombstone
-// shows none (§4.4); its sets are kept.
+// Reactions returns the totals of a message. N33: an emoji's position is
+// the least log_id among the kept sets that hold it, then the emoji; N31:
+// its form is the one in that set (at an equal log_id, the smaller string).
+// Both are a function of the kept sets, so every client with the same sets
+// shows the same totals, whatever the arrival order, also after Trim. A
+// tombstone shows none (§4.4); its sets are kept.
 func (s *Store) Reactions(mid LogID) []Reaction {
 	if m := s.msgs[mid]; m != nil && m.Deleted {
 		return nil
@@ -107,24 +102,33 @@ func (s *Store) Reactions(mid LogID) []Reaction {
 	if st == nil {
 		return nil
 	}
-	by := map[string][]string{}
+	type total struct {
+		first LogID
+		form  string
+		users []string
+	}
+	by := map[string]*total{}
 	for uid, set := range st.sets {
-		for _, k := range set.emojis {
-			by[k] = append(by[k], uid)
+		for i, k := range set.emojis {
+			t := by[k]
+			if t == nil {
+				t = &total{first: set.log, form: set.forms[i]}
+				by[k] = t
+			} else if set.log < t.first || set.log == t.first && set.forms[i] < t.form {
+				t.first, t.form = set.log, set.forms[i]
+			}
+			t.users = append(t.users, uid)
 		}
 	}
-	out := make([]Reaction, 0, len(by))
-	keys := make([]string, 0, len(by))
-	for k := range by {
-		keys = append(keys, k)
-	}
+	keys := slices.Collect(maps.Keys(by))
 	slices.SortFunc(keys, func(a, b string) int {
-		return cmp.Or(cmp.Compare(st.first[a], st.first[b]), strings.Compare(a, b))
+		return cmp.Or(cmp.Compare(by[a].first, by[b].first), strings.Compare(a, b))
 	})
+	out := make([]Reaction, 0, len(keys))
 	for _, k := range keys {
-		u := by[k]
-		slices.Sort(u)
-		out = append(out, Reaction{Emoji: st.form[k], UserIDs: u})
+		t := by[k]
+		slices.Sort(t.users)
+		out = append(out, Reaction{Emoji: t.form, UserIDs: t.users})
 	}
 	return out
 }

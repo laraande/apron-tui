@@ -122,10 +122,12 @@ func receive(t *testing.T, s *Store, raw jsontext.Value) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// No room_id: replay does not interpret history metadata.
-			if _, _, err := s.ApplyHistory(&res, proto.History{}); err != nil {
+			// Replay does not interpret history metadata (wire README,
+			// "Replay scenarios"): validate the page, apply its records.
+			if _, err := ValidatePage(&res, proto.History{}); err != nil {
 				t.Fatal(err)
 			}
+			s.applyRecords(&res)
 			return
 		}
 		res, err := proto.DecodeResult[proto.RoomListResult](f.Result)

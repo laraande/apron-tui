@@ -17,8 +17,8 @@ updated; N24–N26 added.
 
 Revised on 2026-12-01 with M0.1 (`internal/proto`): N27–N29 added.
 
-Revised on 2026-12-02 with M0.3 (`internal/store`): tests for N2, N5, N24,
-N25; N31 added.
+Revised on 2026-12-01 with M0.3 (`internal/store`): tests for N2, N5, N24,
+N25; N5 and N24 updated; N31–N35 added.
 
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
@@ -39,7 +39,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | open, interim |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
-| N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored` | open, interim |
+| N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M3 | — | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
@@ -55,7 +55,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
 | N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
-| N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid` | open, interim |
+| N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
@@ -63,6 +63,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar` | open, interim |
 | N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey` | open, interim |
 | N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
+| N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
+| N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
+| N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
+| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -158,6 +162,11 @@ that the server has discarded.
   whose winning snapshot is at or above the bound stays **and is shown**
   (`history.json`, `floor-advances-with-old-message-id-retained`). Design
   §4.4, §6.3, §6.4 step 6.
+- Also: a move snapshot is in the logs of two rooms (§4.3.1). The profile
+  filters by the recovering room's F; apron-tui uses the F of the
+  record's `room_id` (the room the message moved into). A move below that
+  floor is discarded there, but still supersedes the older snapshot in the
+  room it left, so no ghost stays there. `TestMoveBelowDestinationFloorNoGhost`.
 
 ### N6. Finding the default room without `rooms` (§3.4, §3.5.1, §4.3)
 
@@ -385,6 +394,10 @@ room with more changes than `limit`: such a page has `last_log_id == H` and
   `last_log_id` is above the requested `before`. Both directions require both
   bounds or neither, `first_log_id <= last_log_id`, and bounds with
   `more: true`. Design §6.5.
+- A forward page with `more: false` is not checked against `before`:
+  coverage comes from the request's bounds, never from the page, and extra
+  records are harmless under the replay rule
+  (`TestN24_ForwardLastPagePastBeforeAccepted`).
 
 ### N25. Is a snapshot embedded in `reply_to` a message of its room's pane? (§3.5.3, §3.5.4)
 
@@ -503,12 +516,67 @@ as they can from a server that does not normalize.
 
 - Question: should a client show the fully-qualified form, or the form a
   set used?
-- Interim: the form of the earliest set in which the entry was seen (least
-  `log_id`, the same rule that orders the totals; at an equal `log_id`, the
+- Interim: the form in the earliest kept set that holds the entry (least
+  `log_id`, the rule that orders the totals, N33; at an equal `log_id`, the
   smaller string; within one user's set, the first of the duplicates). So
-  every client shows the same form whatever the arrival order. Choosing the fully-qualified form would need the emoji
+  every client with the same sets shows the same form, whatever the
+  arrival order. Choosing the fully-qualified form would need the emoji
   data tables.
 - Code: `internal/store/reactions.go`.
+
+### N32. A snapshot whose `log_id` is below its `message_id` (§2.2)
+
+§2.2 says `log_id == message_id` marks the creation and later changes have
+greater `log_id`s. It does not say what a client does with a snapshot that
+breaks this.
+
+- Interim: the snapshot is dropped as invalid, and logged. `Trim` relies on
+  it: a message whose `message_id` is at or above `x` must have a winning
+  snapshot at or above `x`. Reaction sets are not checked against their
+  message's `message_id`.
+- Test: `TestN32_SnapshotBelowMessageIDDropped`.
+
+### N33. "The order in which they first appeared" (§4.7, §4.3.4)
+
+§4.7 says reactions SHOULD keep the order in which they first appeared on
+the message. A client cannot rebuild that order from compacted history
+(§4.3.4 keeps only each user's last set), nor after it evicted sets; the
+shared fixtures' projection sorts by code point instead.
+
+- Question: is the order the server's to give (for example, in the
+  folded record), or a client's best effort?
+- Interim: an emoji's position is the least `log_id` among the kept sets
+  that hold it. That is a function of the kept sets, so it is the same
+  whatever the arrival order, after a compacted page, and after `Trim`. It
+  differs from "first appeared" when the first user to react withdrew.
+- Test: `TestReactionOrderByLeastLogID`.
+
+### N34. Does the floor apply to embedded `reply_to` snapshots? (§3.5.4, §4.3.3)
+
+The fixture profile drops page, buffered, and newly received message
+records below the floor. §3.5.4 says clients install an embedded snapshot
+like any other. With `history_log_id: null`, no quote of an older message
+would ever show if the floor applied to embedded copies.
+
+- Interim: the floor does not apply to embedded snapshots. They install by
+  the replay rule and are quotes, not rows (N25). `Trim` drops them with
+  the rest of a room's messages below its bound.
+- Test: `TestN34_EmbeddedSnapshotBelowFloorInstalls`.
+
+### N35. `member_count` and lists without it (§4.2, §4.2.1)
+
+`member_count` is a delivery field ("a frame that omits a delivery field
+does not change it"), but it exists only "when `members` is truncated". A
+later frame with a complete `members` list and no `member_count` leaves a
+stale count under the first reading. The spec also does not say what
+`members: null` means, nor how memberships at or below a truncated list's
+position apply to users cut from it.
+
+- Interim: a `members` list without `member_count` clears the count (the
+  count describes the list it came with). `members: null` changes nothing.
+  A truncated list is still stored as complete as of its position (matters
+  in M4, the member list).
+- Test: `TestN35_MemberCount`.
 
 ## Closed
 

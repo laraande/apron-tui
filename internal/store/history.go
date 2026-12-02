@@ -88,16 +88,19 @@ func ValidatePage(res *proto.HistoryResult, req proto.History) (Page, error) {
 	return p, nil
 }
 
+// ErrBadRequest is returned for a request whose after or before is not a
+// valid log_id: a bug in the caller, not an invalid page.
+var ErrBadRequest = errors.New("store: history request has an invalid bound")
+
 func reqBounds(req proto.History) (after, before LogID, err error) {
-	bad := errors.New("store: history request has an invalid bound")
 	if req.After != "" {
 		if after, err = proto.ParseLogID(req.After); err != nil {
-			return 0, 0, bad
+			return 0, 0, ErrBadRequest
 		}
 	}
 	if req.Before != "" {
 		if before, err = proto.ParseLogID(req.Before); err != nil {
-			return 0, 0, bad
+			return 0, 0, ErrBadRequest
 		}
 	}
 	return after, before, nil
@@ -110,17 +113,31 @@ func reqBounds(req proto.History) (after, before LogID, err error) {
 // ignored, memberships are not (wire README "History recovery profile").
 // Room records' delivery fields are ignored (§4.3.3).
 //
-// grew reports whether the room's floor rose; the caller then trims
-// (docs/DESIGN.md §6.4 step 6). On an invalid page nothing is applied.
+// Without room_id the page's bound is the server log's (§4.3.3): it raises
+// the floor of every room. grew reports whether a floor rose; FloorsRaised
+// says which, and the caller then trims (docs/DESIGN.md §6.4 step 6). On an
+// invalid page nothing is applied.
 func (s *Store) ApplyHistory(res *proto.HistoryResult, req proto.History) (p Page, grew bool, err error) {
 	if p, err = ValidatePage(res, req); err != nil {
 		return p, false, err
 	}
 	if req.RoomID != "" {
 		r := s.room(req.RoomID)
-		grew = r.raiseFloor(p.Bound)
+		grew = s.raiseFloor(req.RoomID, r, p.Bound)
 		r.seeLog(p.Latest)
+	} else if p.Bound > s.serverFloor {
+		s.serverFloor = p.Bound
+		for id, r := range s.rooms {
+			grew = s.raiseFloor(id, r, p.Bound) || grew
+		}
 	}
+	s.applyRecords(res)
+	return p, grew, nil
+}
+
+// applyRecords applies every record of a page; the order across the arrays
+// does not matter (§4.3.5).
+func (s *Store) applyRecords(res *proto.HistoryResult) {
 	for _, raw := range res.Rooms.V {
 		s.ApplyRoom(raw, FromHistory)
 	}
@@ -133,5 +150,4 @@ func (s *Store) ApplyHistory(res *proto.HistoryResult, req proto.History) (p Pag
 	for _, raw := range res.Memberships.V {
 		s.ApplyMembership(raw)
 	}
-	return p, grew, nil
 }

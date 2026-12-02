@@ -156,3 +156,72 @@ func TestTrimReactionSets(t *testing.T) {
 		t.Error("orphan set below x kept")
 	}
 }
+
+// Spec review finding 1, scenario a: a move into a room whose floor is
+// above it is discarded history, but still supersedes the older snapshot in
+// the room the message left; no ghost stays there.
+func TestMoveBelowDestinationFloorNoGhost(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"b","log_id":"5","latest_log_id":"300","history_log_id":null}`), FromFrame) // F_b = 301
+	page := []string{
+		`{"message_id":"100","log_id":"100","room_id":"a","body":{}}`,
+		`{"message_id":"100","log_id":"300","room_id":"b","prev_room_id":"a","body":{}}`,
+	}
+	for _, order := range [][]int{{0, 1}, {1, 0}} {
+		s := s
+		if order[0] == 1 {
+			s = New(Config{History: true})
+			s.ApplyRoom(jsontext.Value(`{"room_id":"b","log_id":"5","latest_log_id":"300","history_log_id":null}`), FromFrame)
+		}
+		for _, i := range order {
+			s.ApplyMessage(jsontext.Value(page[i]))
+		}
+		if m, ok := s.Message(100); ok {
+			t.Errorf("order %v: ghost %+v", order, m)
+		}
+		if info, _ := s.Room("b"); info.Head != 300 {
+			t.Errorf("head of b = %d", info.Head)
+		}
+	}
+}
+
+// Spec review finding 1, scenario b: the destination's floor rises past the
+// move and the room is trimmed; a later page of the source room does not
+// bring the message back there.
+func TestTrimBelowFloorMovedNoGhost(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyMessage(msg(100, 100, "a"))
+	s.ApplyMessage(jsontext.Value(`{"message_id":"100","log_id":"300","room_id":"b","prev_room_id":"a","body":{}}`))
+	if s.RaiseFloor("b", 400) {
+		s.Trim("b", 400)
+	}
+	if s.ApplyMessage(msg(100, 100, "a")) {
+		t.Error("stale snapshot of the source room came back")
+	}
+}
+
+// A move snapshot counts for the head of the room it left
+// (docs/DESIGN.md §6.3).
+func TestMoveRaisesPrevRoomHead(t *testing.T) {
+	s := New(Config{})
+	s.ApplyMessage(jsontext.Value(`{"message_id":"10","log_id":"50","room_id":"b","prev_room_id":"a","body":{}}`))
+	if info, _ := s.Room("a"); info.Head != 50 {
+		t.Errorf("head of a = %d", info.Head)
+	}
+}
+
+func TestResetRoom(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","log_id":"5","latest_log_id":"60","history_log_id":"10"}`), FromFrame)
+	s.ApplyMessage(msg(50, 70, "r"))
+	s.ApplyReactions(jsontext.Value(`{"log_id":"71","message_id":"50","room_id":"r","reactions":[{"from":{"user_id":"u"},"emojis":["x"]}]}`))
+	s.Cover("r", 10, 71)
+	s.ResetRoom("r")
+	info, _ := s.Room("r")
+	if _, ok := s.Message(50); ok || s.Segments("r") != nil || s.reax[50] != nil {
+		t.Error("messages, reactions, or segments kept")
+	}
+	if info.Head != 60 || info.Floor != 10 || info.Record == nil {
+		t.Errorf("info = %+v", info)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -69,7 +70,7 @@ func runHistoryCase(t *testing.T, c historyCase) {
 		s := New(Config{History: true})
 		cp, f := id(c.Checkpoint), id(c.Floor)
 		s.Cover("r", cp-10, cp)
-		s.room("r").raiseFloor(f)
+		s.raiseFloor("r", s.room("r"), f)
 		s.Trim("r", f)
 		segs := s.Segments("r")
 		// A resume pages forward from max(C + 1, F) (§4.3.5 step 3).
@@ -336,6 +337,10 @@ func TestN2_RoomRecordWithoutLogIDReplaces(t *testing.T) {
 		if logged != hist {
 			t.Errorf("history=%v: logged = %v", hist, logged)
 		}
+		// null counts as absent.
+		if !s.ApplyRoom(jsontext.Value(`{"room_id":"r","log_id":null,"title":"N"}`), FromFrame) {
+			t.Error("record with log_id null not applied")
+		}
 		// Then a record with a log_id replaces it in turn.
 		s.ApplyRoom(jsontext.Value(`{"room_id":"r","log_id":"50","title":"C"}`), FromFrame)
 		if info, _ := s.Room("r"); !strings.Contains(string(info.Record), `"C"`) {
@@ -379,7 +384,7 @@ func TestInvalidRecordsDropped(t *testing.T) {
 			t.Errorf("message %s applied", raw)
 		}
 	}
-	for _, raw := range []string{`{"room_id":""}`, `{"room_id":"r","log_id":"x"}`, `{"room_id":"r","log_id":null}`, `{"room_id":"r","log_id":5}`} {
+	for _, raw := range []string{`{"room_id":""}`, `{"room_id":"r","log_id":"x"}`, `{"room_id":"r","log_id":5}`} {
 		if s.ApplyRoom(jsontext.Value(raw), FromFrame) {
 			t.Errorf("room %s applied", raw)
 		}
@@ -393,5 +398,98 @@ func TestInvalidRecordsDropped(t *testing.T) {
 		if s.ApplyReactions(jsontext.Value(raw)) {
 			t.Errorf("reactions %s applied", raw)
 		}
+	}
+}
+
+// N32: a snapshot whose log_id is below its message_id breaks §2.2 and is
+// dropped; Trim relies on log_id >= message_id.
+func TestN32_SnapshotBelowMessageIDDropped(t *testing.T) {
+	s := New(Config{})
+	if s.ApplyMessage(jsontext.Value(`{"message_id":"100","log_id":"99","room_id":"r","body":{}}`)) {
+		t.Error("applied")
+	}
+	if _, ok := s.Message(100); ok {
+		t.Error("installed")
+	}
+}
+
+// N34: an embedded reply_to snapshot below its room's floor still installs:
+// it is a quote, not a row, and the server sent its content.
+func TestN34_EmbeddedSnapshotBelowFloorInstalls(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","log_id":"5","latest_log_id":"600","history_log_id":"400"}`), FromFrame)
+	s.ApplyMessage(jsontext.Value(`{"message_id":"600","log_id":"600","room_id":"r","body":{},"reply_to":{"message_id":"100","log_id":"100","room_id":"r","body":{"text":"q"}}}`))
+	if m, ok := s.Message(100); !ok || m.Delivered {
+		t.Errorf("quote target: %+v %v", m, ok)
+	}
+	if s.ApplyMessage(msg(100, 100, "r")) {
+		t.Error("delivered record below the floor applied")
+	}
+}
+
+// N35: members: null is not a list; a list without member_count is not
+// truncated, so an earlier count no longer applies.
+func TestN35_MemberCount(t *testing.T) {
+	s := New(Config{})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":[{"user_id":"a"}],"member_count":5000}`), FromFrame)
+	if info, _ := s.Room("r"); info.MemberCount != 5000 {
+		t.Errorf("count = %d", info.MemberCount)
+	}
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":null}`), FromFrame)
+	if ms, _ := s.Members("r"); len(ms) != 1 {
+		t.Errorf("members: null changed the list: %v", ms)
+	}
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":[{"user_id":"a"},{"user_id":"b"}]}`), FromFrame)
+	if info, _ := s.Room("r"); info.MemberCount != -1 {
+		t.Errorf("count = %d, want absent", info.MemberCount)
+	}
+	// The same list again is no change.
+	if s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":[{"user_id":"a"},{"user_id":"b"}]}`), FromFrame) {
+		t.Error("same frame reported a change")
+	}
+}
+
+// N24: a forward page with more: false is not bounds-checked against
+// before; coverage comes from the request's bounds, never from the page.
+func TestN24_ForwardLastPagePastBeforeAccepted(t *testing.T) {
+	res := page("400", "600", false)
+	if _, err := ValidatePage(&res, proto.History{After: "101", Before: "500"}); err != nil {
+		t.Errorf("rejected: %v", err)
+	}
+}
+
+func TestBadRequestBound(t *testing.T) {
+	res := page("", "", false)
+	if _, err := ValidatePage(&res, proto.History{After: "x"}); err != ErrBadRequest {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// A page without room_id carries the server log's bound (§4.3.3): it
+// raises every room's floor, and rooms learned later start from it.
+func TestServerFloorAndFloorsRaised(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyRoom(jsontext.Value(`{"room_id":"a","log_id":"5","latest_log_id":"50","history_log_id":"10"}`), FromFrame)
+	s.ApplyRoom(jsontext.Value(`{"room_id":"b","log_id":"6","latest_log_id":"50","history_log_id":"30"}`), FromFrame)
+	if got := s.FloorsRaised(); fmt.Sprint(got) != "[a b]" {
+		t.Errorf("raised = %v", got)
+	}
+	res := page("", "", false)
+	res.HistoryLogID = proto.Some("20")
+	if _, grew, err := s.ApplyHistory(&res, proto.History{}); err != nil || !grew {
+		t.Fatalf("grew %v err %v", grew, err)
+	}
+	if got := s.FloorsRaised(); fmt.Sprint(got) != "[a]" {
+		t.Errorf("raised = %v", got)
+	}
+	if info, _ := s.Room("b"); info.Floor != 30 {
+		t.Errorf("b floor = %d", info.Floor)
+	}
+	s.ApplyMessage(msg(15, 15, "c"))
+	if _, ok := s.Message(15); ok {
+		t.Error("record below the server floor applied in a new room")
+	}
+	if s.RaiseFloor("a", 5) || !s.RaiseFloor("a", 25) {
+		t.Error("RaiseFloor")
 	}
 }

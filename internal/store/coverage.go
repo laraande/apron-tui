@@ -3,6 +3,8 @@ package store
 import (
 	"cmp"
 	"slices"
+
+	"github.com/laraande/apron-tui/internal/proto"
 )
 
 // MaxSegments is how many coverage segments a room keeps; a fifth drops the
@@ -52,11 +54,23 @@ func (s *Store) Cover(roomID string, lo, hi LogID) {
 	}
 }
 
-// ClearCoverage forgets a room's segments and keeps its records; used when a
-// recovery finds the log is not the one the checkpoint came from (N3).
+// ClearCoverage forgets a room's segments and keeps its records.
 func (s *Store) ClearCoverage(roomID string) {
 	if r := s.rooms[roomID]; r != nil {
 		r.cov = nil
+	}
+}
+
+// ResetRoom forgets a room's messages, their reaction sets, its segments,
+// and its head: for a log that is not the one the checkpoint came from (N3,
+// docs/DESIGN.md §6.4 step 1) and for a room the user left (§6.4
+// "Leaving"). The room record, member state, and floor stay (the floor
+// never decreases, §4.3.3).
+func (s *Store) ResetRoom(roomID string) {
+	s.Trim(roomID, proto.MaxLogID+1)
+	if r := s.rooms[roomID]; r != nil {
+		r.cov = nil
+		r.head = r.latest
 	}
 }
 
@@ -73,21 +87,18 @@ func (s *Store) ClearCoverage(roomID string) {
 // A message that moved away is trimmed by its new room only. Its earlier
 // records may lie in a segment of the room it left. So that a later page of
 // that room cannot install one of them as a ghost, Trim remembers the
-// dropped snapshot's log_id and room, and ApplyMessage ignores an older
+// dropped snapshot's log_id and room (only for a message seen to move,
+// Message.Moved; also below the floor, since another room's log is not cut
+// by this room's floor), and ApplyMessage ignores an older
 // snapshot of the message that would home it elsewhere. An older one in the
 // same room installs: it shows the old state until the newer record is
 // loaded again, as above a gap row (docs/DESIGN.md §6.4 "What the cap
-// costs"). Below the floor nothing needs remembering: those records are
-// ignored anyway (N5).
+// costs").
 func (s *Store) Trim(roomID string, x LogID) {
-	var floor LogID
-	if r := s.rooms[roomID]; r != nil {
-		floor = r.floor
-	}
 	for id, m := range s.homed[roomID] {
 		if m.Log < x {
-			if g, ok := s.gone[id]; m.Log >= floor && (!ok || m.Log > g.log) {
-				s.gone[id] = trimmed{m.Log, roomID} // keep the newest known state
+			if m.Moved {
+				s.remember(id, trimmed{m.Log, roomID})
 			}
 			delete(s.homed[roomID], id)
 			delete(s.msgs, id)

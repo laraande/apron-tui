@@ -46,7 +46,11 @@ func genLog(rng *rand.Rand, n int) []record {
 			id := ids[rng.IntN(len(ids))]
 			from := home[id]
 			home[id] = room
-			out = append(out, record{log: l, rooms: []string{from, room}, msgID: id, raw: msg(int(id), int(l), room), apply: (*Store).ApplyMessage})
+			raw := msg(int(id), int(l), room)
+			if from != room { // a move snapshot names the room it left (§4.3.1)
+				raw = jsontext.Value(fmt.Sprintf(`{"message_id":"%d","log_id":"%d","room_id":%q,"prev_room_id":%q,"body":{}}`, id, l, room, from))
+			}
+			out = append(out, record{log: l, rooms: []string{from, room}, msgID: id, raw: raw, apply: (*Store).ApplyMessage})
 		case k == 7:
 			id := ids[rng.IntN(len(ids))]
 			u := users[rng.IntN(3)]
@@ -139,8 +143,9 @@ func checkI1(t *testing.T, s *Store, recs []record, room string) {
 			t.Fatalf("bad segments %v", segs)
 		}
 	}
+	floor := s.rooms[room].floorOrZero()
 	for _, r := range recs {
-		if r.msgID == 0 || !inRoom(r, room) {
+		if r.msgID == 0 || !inRoom(r, room) || r.log < floor {
 			continue
 		}
 		for _, g := range segs {
@@ -187,7 +192,8 @@ func inRoom(r record, room string) bool {
 }
 
 // The segment property (docs/DESIGN.md §12 M0 [P-M1, S-M9]): I1 holds
-// through live applies, page loads, merges, and trims.
+// through live applies, page loads, merges, trims, and floors that rise per
+// room.
 func TestSegmentInvariantI1(t *testing.T) {
 	for seed := range uint64(300) {
 		rng := rand.New(rand.NewPCG(seed, 2))
@@ -196,7 +202,12 @@ func TestSegmentInvariantI1(t *testing.T) {
 		s := New(Config{History: true})
 		for range 40 {
 			room := []string{"a", "b"}[rng.IntN(2)]
-			switch rng.IntN(4) {
+			switch rng.IntN(5) {
+			case 4: // the floor rises (retention); the session trims (N5)
+				f := 100 + LogID(rng.IntN(int(top-99)))
+				if s.RaiseFloor(room, f) {
+					s.Trim(room, f)
+				}
 			case 0: // live record
 				r := recs[rng.IntN(len(recs))]
 				r.apply(s, r.raw)
@@ -283,4 +294,11 @@ func TestN31_EmojiFormFromEarliestSet(t *testing.T) {
 			t.Errorf("order %v: %+v", order, rs)
 		}
 	}
+}
+
+func (r *room) floorOrZero() LogID {
+	if r == nil {
+		return 0
+	}
+	return r.floor
 }
