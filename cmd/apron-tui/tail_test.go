@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -167,7 +169,7 @@ func TestTailRoomFilterAndJSON(t *testing.T) {
 func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
 	const evil = `\u001b]0;pwned\u0007\u001b[2J\u009b31m\u202e\u2066`
 	srv := fakeserver.Start(t)
-	r := startTail(t, "", "--guest", "--name", "x\x1b[31m", srv.URL)
+	r := startTail(t, "", "--guest", "--name", "x", srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":12,"auth":["guest"],"capabilities":["rooms"],"title":"T` + evil + `","welcome":"W` + evil + `","labels":{"guest":"L` + evil + `"}}`)
 	c.Notify("message", `{"room_id":"R`+evil+`","from":{"user_id":"~private","name":"N`+evil+`"},"body":{"text":"welcome`+evil+`"}}`)
@@ -265,5 +267,110 @@ func TestTailDebugLog(t *testing.T) {
 	}
 	if bytes.Contains(b, []byte("SECRET")) || !bytes.Contains(b, []byte(`"token":"[redacted]"`)) {
 		t.Errorf("debug.log:\n%s", b)
+	}
+}
+
+// N1: a guest name loses bidi controls; a control character is refused
+// before anything is sent.
+func TestTailNameControlRefused(t *testing.T) {
+	r := startTail(t, "", "--guest", "--name", "x\x1b[31m", "wss://chat.example/")
+	if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), "control characters") {
+		t.Errorf("exit %d: %s", code, r.stderr.String())
+	}
+}
+
+func TestTailNameLosesBidi(t *testing.T) {
+	srv := fakeserver.Start(t)
+	startTail(t, "", "--guest", "--name", "Ada\u202e", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	a := c.Expect("auth")
+	if !strings.Contains(string(a.Params), `"name":"Ada"`) {
+		t.Errorf("auth params %s", a.Params)
+	}
+}
+
+// listed signs in and lists two rooms that share the title General, and
+// one called Ops.
+func listed(t *testing.T, c *fakeserver.Conn) {
+	t.Helper()
+	c.SendServer(tailServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[{"room_id":"g1","title":"General","log_id":"1"},{"room_id":"g2","title":"General","log_id":"2"},{"room_id":"ops","title":"Ops","log_id":"3"}]}`)
+}
+
+// N44: a title that several joined rooms have does not pick one; tail
+// exits 2 and names the room ids. A room id always wins.
+func TestN44_RoomFilterAmbiguousTitle(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL, "#General")
+	listed(t, srv.Accept())
+	if code := r.wait(t); code != 2 {
+		t.Errorf("exit %d", code)
+	}
+	if e := r.stderr.String(); !strings.Contains(e, "#General is the title of 2 rooms; name one by its room id: g1, g2") {
+		t.Errorf("stderr:\n%s", e)
+	}
+
+	srv = fakeserver.Start(t)
+	r = startTail(t, "", "--guest", "--room", "g2", srv.URL)
+	c := srv.Accept()
+	listed(t, c)
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("10", "10", "g1", `{"user_id":"bob"}`, `,"body":{"text":"one"}`))
+	c.Notify("message", msg("11", "11", "g2", `{"user_id":"bob"}`, `,"body":{"text":"two"}`))
+	waitFor(t, r.stdout, "two")
+	if strings.Contains(r.stdout.String(), "one") {
+		t.Errorf("printed another room:\n%s", r.stdout.String())
+	}
+}
+
+// §4.4: a move out of the tailed room is shown, with where it came from;
+// N7: a live embed update is marked; §3.5.2: embeds follow the text; a
+// notice without a room prints under a filter.
+func TestTailMarkers(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", "--", srv.URL, "#Ops")
+	c := srv.Accept()
+	listed(t, c)
+	waitFor(t, r.stderr, "printing #Ops")
+	bob := `{"user_id":"bob"}`
+	c.Notify("message", msg("1724803200000", "1724803200000", "ops", bob, `,"body":{"text":"look","embeds":[{"kind":"append","title":"log"},{}]}`))
+	c.Notify("message", msg("1724803200000", "1724803260000", "ops", bob, `,"body":{"text":"look","embeds":[{"kind":"append","title":"log"}]}`))
+	c.Notify("message", msg("1724803200000", "1724803320000", "g1", bob, `,"prev_room_id":"ops","body":{"text":"look","embeds":[{"kind":"append","title":"log"}]}`))
+	c.Notify("message", `{"from":{"user_id":"~server"},"body":{"text":"maintenance"}}`)
+	waitFor(t, r.stdout, "maintenance")
+	want := strings.Join([]string{
+		"00:00 #Ops <bob> look [append: log] [embed]",
+		"00:01 #Ops <bob> look [append: log] (updated)",
+		"00:02 #General <bob> look [append: log] (moved from #Ops)",
+		"09:00 * maintenance",
+	}, "\n") + "\n"
+	if got := r.stdout.String(); got != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestParseInterleavedDoubleDash(t *testing.T) {
+	fs := flag.NewFlagSet("x", flag.ContinueOnError)
+	j := fs.Bool("json", false, "")
+	pos, err := parseInterleaved(fs, []string{"a", "--json", "--", "b", "--json"})
+	if err != nil || !*j || strings.Join(pos, " ") != "a b --json" {
+		t.Errorf("pos %q json %v err %v", pos, *j, err)
+	}
+}
+
+func TestTailerConnectingReasonAndServerOnce(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}}
+	tl.event(client.StateChanged{State: client.Connecting, Reason: "the server stopped answering"})
+	srv := proto.Server{Apron: 11, Title: "\u200b"}
+	tl.event(client.ServerChanged{Server: srv})
+	tl.event(client.ServerChanged{Server: srv})
+	want := "tail: connecting: the server stopped answering\ntail: wss://x/\n"
+	if eb.String() != want {
+		t.Errorf("got %q", eb.String())
 	}
 }

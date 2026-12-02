@@ -137,7 +137,7 @@ func dialReason(err error, resp *http.Response) string {
 		strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
 		// A bare address means wss:// (docs/DESIGN.md §9.5); a local
 		// server without TLS needs ws:// spelled out.
-		return "the server does not speak TLS; for a server without TLS, write the address with ws://"
+		return "the server answered without TLS; if it is a local server without TLS, write the address with ws://"
 	case resp != nil && resp.StatusCode != http.StatusSwitchingProtocols:
 		return fmt.Sprintf("this is not an Apron server (HTTP %d instead of a WebSocket)", resp.StatusCode)
 	}
