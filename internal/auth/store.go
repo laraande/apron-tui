@@ -344,6 +344,9 @@ func (c *Credentials) Acquire(ctx context.Context) (*Grant, error) {
 // Account is the account to sign in with.
 func (g *Grant) Account() Account { return g.acct }
 
+// Ephemeral reports whether this sign-in's result will not be written.
+func (g *Grant) Ephemeral() bool { return g.held == nil }
+
 // OtherUserError is returned by Signed when --save would replace the
 // stored account of another user without --replace. The new account is
 // kept in memory for this run.

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/BurntSushi/toml"
 )
@@ -151,11 +152,75 @@ func checkInfo(path string, fi fs.FileInfo, dir bool) error {
 	return nil
 }
 
+// lockFile serializes the writers of servers.toml.
+const lockFile = ".servers.lock"
+
+// lockWait is how long UpdateServers waits for another writer.
+var lockWait = 10 * time.Second
+
+// UpdateServers changes the server list under a lock, so that two
+// processes that change it at once (two tail --save, or one and a logout)
+// do not lose each other's change: it loads the list, calls edit, and
+// writes the result when edit reports a change.
+func UpdateServers(dir string, edit func([]Server) ([]Server, bool)) error {
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		// Nothing listed: create the directory only for a change.
+		if _, changed := edit(nil); !changed {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := checkOwned(dir, true); err != nil {
+		return err
+	}
+	unlock, err := lock(filepath.Join(dir, lockFile))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	c, err := Load(dir)
+	if err != nil {
+		return err
+	}
+	next, changed := edit(c.Servers)
+	if !changed {
+		return nil
+	}
+	return WriteServers(dir, next)
+}
+
+// lock takes an exclusive flock on path, waiting at most lockWait.
+func lock(path string) (func(), error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(lockWait); ; {
+		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return func() { f.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
+			f.Close()
+			return nil, err
+		}
+		if time.Now().After(deadline) {
+			f.Close()
+			return nil, fmt.Errorf("%s: another apron-tui process keeps the server list locked", path)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // WriteServers replaces the server list in servers.toml with servers
-// (docs/DESIGN.md §7.1: written by login, logout, and tail --save). The
-// directory is created with mode 0700 when it is missing, and must pass the
-// rule of Load. A symlinked servers.toml is written through to its target.
-// The file is written whole: comments in it are not kept.
+// (docs/DESIGN.md §7.1: written by login, logout, and tail --save); use
+// UpdateServers to change it. The directory is created with mode 0700 when
+// it is missing, and must pass the rule of Load. A symlinked servers.toml
+// is written through to its target, whose directory must pass the rule
+// too; a symlink that does not resolve is an error, not replaced. The file
+// is written whole: comments in it are not kept.
 func WriteServers(dir string, servers []Server) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -164,11 +229,18 @@ func WriteServers(dir string, servers []Server) (err error) {
 		return err
 	}
 	path := filepath.Join(dir, ServersFile)
-	if target, err := filepath.EvalSymlinks(path); err == nil {
-		path = target
-		if err := checkOwned(path, false); err != nil {
+	if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		target, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return fmt.Errorf("%s is a symlink that does not resolve: %w", path, err)
+		}
+		if err := checkOwned(filepath.Dir(target), true); err != nil {
 			return err
 		}
+		if err := checkOwned(target, false); err != nil {
+			return err
+		}
+		path = target
 	}
 	var b strings.Builder
 	b.WriteString("# Servers apron-tui connects to. apron-tui login, logout, and\n# tail --save rewrite this file.\n")

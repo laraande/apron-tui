@@ -851,7 +851,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 ~/.config/apron-tui/
   config.toml                         user-edited; the program never writes it. Settings, and per-server
                                       sections such as [server."wss://…"] pipe_write_origins (D§9.7)
-  servers.toml                        the server list; written by login, logout, and the welcome screen (D§7.1)
+  servers.toml                        the server list; written by login, logout, tail --save, and the welcome screen (D§7.1)
 ~/.local/state/apron-tui/             0700
   servers/<key>/account.json   0600   scheme, token, user_id of the account (D§7.6)
   servers/<key>/token.lock            lock held across an auth round trip (D§7.6)
@@ -1235,8 +1235,10 @@ UX-1. The UI connects to every server in `~/.config/apron-tui/servers.toml`:
 address = "wss://chat.example/ws"
 ```
 
-- `apron-tui login <addr>` adds the address after a successful sign-in.
-  `apron-tui logout <addr>` removes it. `config.toml` is for the user's
+- `apron-tui login <addr>` (and `tail --save`) adds the address after a
+  successful sign-in. `apron-tui logout <addr>` removes it. Each change is
+  made under a lock file (`.servers.lock`) and rewrites the file whole:
+  comments in it are lost. `config.toml` is for the user's
   settings, and the program never rewrites it.
 - **No servers:** the UI opens a welcome screen. It explains what an address
   looks like (`wss://chat.example/ws`, or a host name, which becomes
@@ -1283,6 +1285,10 @@ the `title` (§3.1).
   starts: `Sign in with: [p] passkey  [g] guest  [t] token   (Enter = passkey)`.
   Enter takes the first row of the table that applies. Without a terminal, the
   table decides alone.
+- A flag beats `$APRON_TOKEN`: `--guest` signs in as a guest even when it
+  is set. `--guest`, `--token`, and `--token-stdin` exclude each other, and
+  an empty `--token` is an error. A run that uses `$APRON_TOKEN` says so,
+  since an exported variable outlives the run it was meant for.
 - `--scheme` overrides the order. `--token` on the command line is visible to
   other processes (`ps`), so the help text recommends `--token-stdin`, and
   `pipe` refuses `--token` altogether (D§9.7).

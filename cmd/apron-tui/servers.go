@@ -17,26 +17,21 @@ func sameServer(s config.Server, addr string) bool {
 // addServer adds addr to servers.toml unless it is listed
 // (docs/DESIGN.md §7.1).
 func addServer(dir, addr string) error {
-	cfg, err := config.Load(dir)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(cfg.Servers, func(s config.Server) bool { return sameServer(s, addr) }) {
-		return nil
-	}
-	return config.WriteServers(dir, append(cfg.Servers, config.Server{Address: addr}))
+	return config.UpdateServers(dir, func(list []config.Server) ([]config.Server, bool) {
+		if slices.ContainsFunc(list, func(s config.Server) bool { return sameServer(s, addr) }) {
+			return list, false
+		}
+		return append(list, config.Server{Address: addr}), true
+	})
 }
 
 // removeServer removes every entry that names addr from servers.toml.
 // removed is false when none did; the file is then left as it is.
 func removeServer(dir, addr string) (removed bool, err error) {
-	cfg, err := config.Load(dir)
-	if err != nil {
-		return false, err
-	}
-	kept := slices.DeleteFunc(slices.Clone(cfg.Servers), func(s config.Server) bool { return sameServer(s, addr) })
-	if len(kept) == len(cfg.Servers) {
-		return false, nil
-	}
-	return true, config.WriteServers(dir, kept)
+	err = config.UpdateServers(dir, func(list []config.Server) ([]config.Server, bool) {
+		kept := slices.DeleteFunc(slices.Clone(list), func(s config.Server) bool { return sameServer(s, addr) })
+		removed = len(kept) != len(list)
+		return kept, removed
+	})
+	return removed, err
 }

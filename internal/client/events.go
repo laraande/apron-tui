@@ -67,6 +67,9 @@ type Warning struct {
 	// of this user_id (docs/DESIGN.md §7.6); the caller may say how to
 	// replace it.
 	OtherUser string
+	// Unsaved is set when an ephemeral session got a new token (N49); the
+	// caller may say how to store it.
+	Unsaved bool
 }
 
 // Room is a joined room as listed.

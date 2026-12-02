@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 
+	"golang.org/x/term"
+
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
@@ -42,10 +44,7 @@ var defaultLogoutEnv = logoutEnv{
 	interactive: stdinIsTerminal,
 }
 
-func stdinIsTerminal() bool {
-	fi, err := os.Stdin.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
-}
+func stdinIsTerminal() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
 func runLogout(ctx context.Context, args []string, o, e *out.Printer) int {
 	return logoutWith(ctx, defaultLogoutEnv, args, o, e)
@@ -130,18 +129,23 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 			return 1
 		}
 	}
-	listed, err := removeServer(dir, addr)
-	if err != nil {
-		e.Printf("logout: %s", sanitize.Line(err.Error()))
-		return 1
-	}
-	if !had && !listed {
+	listed, lerr := removeServer(dir, addr)
+	if !had && !listed && lerr == nil {
 		e.Printf("logout: nothing is stored for %s", sanitize.Line(addr))
 		return 1
 	}
-	// N10: the spec has no sign-out; say what was not done.
-	o.Printf("Removed the local token and state for %s.", sanitize.Line(addr))
-	o.Printf("The server was not told. The token may still be valid there until it expires.")
+	if had {
+		// N10: the spec has no sign-out; say what was not done. Said also
+		// when servers.toml could not be changed: the token is gone.
+		o.Printf("Removed the local token and state for %s.", sanitize.Line(addr))
+		o.Printf("The server was not told. The token may still be valid there until it expires.")
+	} else if listed {
+		o.Printf("Removed %s from the server list; no token or state was stored for it.", sanitize.Line(addr))
+	}
+	if lerr != nil {
+		e.Printf("logout: could not remove the server from servers.toml: %s", sanitize.Line(lerr.Error()))
+		return 1
+	}
 	return 0
 }
 
