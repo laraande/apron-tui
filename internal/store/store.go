@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json/jsontext"
+	"hash/maphash"
 	"log/slog"
 
 	"github.com/laraande/apron-tui/internal/proto"
@@ -23,6 +24,9 @@ type Config struct {
 	// Logger receives dropped records and server errors. Nil discards. Log
 	// lines never hold record contents, only kinds and reasons.
 	Logger *slog.Logger
+	// Limits bound the store's memory (docs/DESIGN.md §4.6); zero fields
+	// take the defaults.
+	Limits Limits
 }
 
 // Store holds the records of one server (docs/DESIGN.md §4.1).
@@ -37,12 +41,23 @@ type Store struct {
 	// and room of its newest known snapshot. An older snapshot that would
 	// home it in another room is ignored, so a stale page of a room it moved
 	// out of cannot bring back a ghost (see Trim). An entry goes when a
-	// snapshot at or above it arrives. M0.5 accounts for and bounds it.
+	// snapshot at or above it arrives. Limits.Moved bounds it (evictMoved).
 	gone map[LogID]trimmed
 	// serverFloor is the effective lower bound of the server's log, from a
 	// history page without room_id (§4.3.3); every room's floor is at least it.
 	serverFloor LogID
 	raised      map[string]bool // rooms whose floor rose since FloorsRaised
+
+	lim   Limits
+	bytes int64           // accounted size of everything above (docs/DESIGN.md §4.6)
+	grown map[string]bool // rooms that gained a message since Evict
+	view  viewState
+	clock uint64 // SetView calls, for least recently viewed
+	stuck int64  // bytes when the last eviction pass ended still over; 0: not stuck
+	// roomsStuck is len(rooms) when the last pass could not get under
+	// Limits.Rooms; 0: not stuck.
+	roomsStuck int
+	seed       maphash.Seed
 }
 
 // New returns an empty store.
@@ -60,6 +75,9 @@ func New(cfg Config) *Store {
 		reax:   map[LogID]*reactionState{},
 		gone:   map[LogID]trimmed{},
 		raised: map[string]bool{},
+		lim:    cfg.Limits.withDefaults(),
+		grown:  map[string]bool{},
+		seed:   maphash.MakeSeed(),
 	}
 }
 
@@ -155,7 +173,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 			return changed
 		}
 		if lg >= g.log {
-			delete(s.gone, id)
+			s.forget(id)
 		}
 		moved = true // only moved messages are remembered
 	}
@@ -174,12 +192,17 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 	if old != nil {
 		m.Delivered = m.Delivered || old.Delivered
 		delete(s.homed[old.RoomID], id) // a move leaves the source room (§4.4)
+		s.bytes -= msgSize(old)
 	}
 	s.msgs[id] = m
+	s.bytes += msgSize(m)
 	hm := s.homed[m.RoomID]
 	if hm == nil {
 		hm = map[LogID]*Message{}
 		s.homed[m.RoomID] = hm
+	}
+	if hm[id] == nil {
+		s.grown[m.RoomID] = true
 	}
 	hm[id] = m
 	return true
@@ -200,6 +223,7 @@ func (s *Store) belowFloor(id, lg LogID, room string, move bool) {
 	if old != nil {
 		delete(s.homed[old.RoomID], id)
 		delete(s.msgs, id)
+		s.bytes -= msgSize(old)
 		move = move || old.RoomID != room || old.Moved
 	}
 	if move {
@@ -209,10 +233,26 @@ func (s *Store) belowFloor(id, lg LogID, room string, move bool) {
 
 // remember records a trimmed state of a moved message, keeping the newest.
 func (s *Store) remember(id LogID, t trimmed) {
-	if g, ok := s.gone[id]; !ok || t.log > g.log {
-		s.gone[id] = t
+	g, ok := s.gone[id]
+	if ok && t.log <= g.log {
+		return
+	}
+	if ok {
+		s.bytes -= movedSize(g)
+	}
+	s.gone[id] = t
+	s.bytes += movedSize(t)
+}
+
+// forget drops a remembered moved message.
+func (s *Store) forget(id LogID) {
+	if g, ok := s.gone[id]; ok {
+		delete(s.gone, id)
+		s.bytes -= movedSize(g)
 	}
 }
+
+func movedSize(t trimmed) int64 { return movedCost + int64(len(t.room)) }
 
 // wins is the replay rule (§2.3): a greater log_id replaces; at an equal one
 // a tombstone replaces a non-tombstone (§4.4 redaction).

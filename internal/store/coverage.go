@@ -66,7 +66,7 @@ func (s *Store) ClearCoverage(roomID string) {
 // its head: for a log that is not the one the checkpoint came from (N3,
 // docs/DESIGN.md §6.4 step 1) and for a room the user left (§6.4
 // "Leaving"). The room record, member state, and floor stay (the floor
-// never decreases, §4.3.3). Whether the room is tracked is the session's
+// never decreases, §4.3.3; only eviction drops a whole room, N37). Whether the room is tracked is the session's
 // (SetTracked).
 func (s *Store) ResetRoom(roomID string) {
 	s.Trim(roomID, proto.MaxLogID+1)
@@ -74,6 +74,7 @@ func (s *Store) ResetRoom(roomID string) {
 		r.cov = nil
 		r.mode.marks = nil
 		r.mode.failed = false // a later join starts as a new room (§6.4)
+		r.limited = false
 		r.head = r.latest
 	}
 }
@@ -99,15 +100,7 @@ func (s *Store) ResetRoom(roomID string) {
 // loaded again, as above a gap row (docs/DESIGN.md §6.4 "What the cap
 // costs").
 func (s *Store) Trim(roomID string, x LogID) {
-	for id, m := range s.homed[roomID] {
-		if m.Log < x {
-			if m.Moved {
-				s.remember(id, trimmed{m.Log, roomID})
-			}
-			delete(s.homed[roomID], id)
-			delete(s.msgs, id)
-		}
-	}
+	s.dropMessages(roomID, x)
 	for id, st := range s.reax {
 		if s.msgs[id] != nil && s.msgs[id].RoomID != roomID {
 			continue // a message homed elsewhere keeps its sets
@@ -115,10 +108,12 @@ func (s *Store) Trim(roomID string, x LogID) {
 		for uid, set := range st.sets {
 			if set.room == roomID && set.log < x {
 				delete(st.sets, uid)
+				s.bytes -= set.size
 			}
 		}
 		if len(st.sets) == 0 && s.msgs[id] == nil {
 			delete(s.reax, id)
+			s.bytes -= st.size()
 		}
 	}
 	r := s.rooms[roomID]
@@ -143,4 +138,19 @@ func (s *Store) Trim(roomID string, x LogID) {
 		}
 	}
 	r.cov = out
+}
+
+// dropMessages drops the room's messages whose winning snapshot has log_id
+// < x, remembering the moved ones (see Trim). It does not touch segments.
+func (s *Store) dropMessages(roomID string, x LogID) {
+	for id, m := range s.homed[roomID] {
+		if m.Log < x {
+			if m.Moved {
+				s.remember(id, trimmed{m.Log, roomID})
+			}
+			delete(s.homed[roomID], id)
+			delete(s.msgs, id)
+			s.bytes -= msgSize(m)
+		}
+	}
 }

@@ -77,6 +77,9 @@ func (s *Store) SetTracked(roomID string, tracked bool) {
 	if r := s.rooms[roomID]; r != nil || tracked {
 		s.room(roomID).mode.tracked = tracked
 	}
+	if !tracked {
+		s.roomsStuck = 0 // the room may go now
+	}
 }
 
 // SetFailed records whether the room's last recovery failed
@@ -209,6 +212,16 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 		return cmp.Or(cmp.Compare(a.key.pos, b.key.pos), cmp.Compare(a.key.rank, b.key.rank))
 	})
 	return mode, rows
+}
+
+// closedHolds reports whether l lies in a segment, the tip ending at C.
+func (c coverage) closedHolds(l LogID) bool {
+	for _, g := range c {
+		if l >= g.Lo && l <= g.Hi {
+			return true
+		}
+	}
+	return false
 }
 
 // holds reports whether l lies in a segment. The tip has no upper end: live
