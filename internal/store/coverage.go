@@ -74,6 +74,7 @@ func (s *Store) ResetRoom(roomID string) {
 		r.cov = nil
 		r.mode.marks = nil
 		r.mode.failed = false // a later join starts as a new room (§6.4)
+		r.limited = false
 		r.head = r.latest
 	}
 }
@@ -106,6 +107,7 @@ func (s *Store) Trim(roomID string, x LogID) {
 			}
 			delete(s.homed[roomID], id)
 			delete(s.msgs, id)
+			s.bytes -= msgSize(m)
 		}
 	}
 	for id, st := range s.reax {
@@ -115,10 +117,12 @@ func (s *Store) Trim(roomID string, x LogID) {
 		for uid, set := range st.sets {
 			if set.room == roomID && set.log < x {
 				delete(st.sets, uid)
+				s.bytes -= set.size
 			}
 		}
 		if len(st.sets) == 0 && s.msgs[id] == nil {
 			delete(s.reax, id)
+			s.bytes -= st.size()
 		}
 	}
 	r := s.rooms[roomID]

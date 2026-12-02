@@ -482,6 +482,12 @@ running total per server.
 
 `Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
 holds something it dropped; the "older" row or a gap row takes its place.
+Eviction never trims a tracked room above its checkpoint: the tip keeps `C`
+(empty if need be), so recovery resumes from the same position. The session
+tells the store which room is in view, the oldest message its viewport and
+one page need, and whether the pane is at the bottom; `store.Evict` runs
+after each frame. The reaction-set and member caps below drop records inside
+a segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
@@ -492,6 +498,7 @@ holds something it dropped; the "older" row or a gap row takes its place.
 | Kept user objects | 50 000 | Users who are in no kept room and wrote no kept message go first. |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. |
 | Typing entries per room | 50 | Further ones ignored. |
+| Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. |
 | Recovery buffer per room | 10 000 records | D§6.3 |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). |
 | Terminal embeds | D§9.4 | |

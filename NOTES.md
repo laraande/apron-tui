@@ -71,6 +71,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_MemberListCut` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -600,6 +601,24 @@ raises the same question.
   direct mode it is shown unmarked at its `message_id`. Local rows sit at
   their `log_id` on the same clock (§2.1). Design §4.4.
 - Test: `TestN36_MovedMessageSortsByMessageID`.
+
+### N37. Memory caps that drop records inside a segment (§4.2.1, §4.2.2, §4.7)
+
+The spec sets no client limits (§5.6 covers frames and `ext`). The design
+bounds memory (docs/DESIGN.md §4.6) mostly with `Trim`, which keeps I1. Two
+count caps cannot: they drop records whose `log_id` lies inside a segment, so
+for those records the client does not hold "every record" of the segment.
+
+- Reaction sets past 1 000 on one message: further users' sets are not kept,
+  only counted (`ReactionsNotKept`, distinct users, up to 9 000). Which users
+  are kept depends on arrival order; a kept user's set still updates.
+- Members past 10 000 in one room: a `members` list keeps its first 10 000;
+  without `member_count` the count becomes the length of the list as sent
+  (N35 otherwise clears it). Memberships of further users are not kept.
+- Interim: accept both. The UI marks the totals and the member list as
+  incomplete. The rest of I1 (messages, coverage) is unaffected, and the
+  limits are configurable.
+- Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_MemberListCut`.
 
 ## Closed
 

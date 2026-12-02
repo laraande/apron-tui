@@ -20,19 +20,25 @@ type room struct {
 	floor       LogID // F, the effective lower bound; never decreases (§4.3.3); 0: none seen
 	memberCount int   // delivery member_count; -1: absent
 
-	list    map[string]jsontext.Value // complete members list (§4.2.1), user_id -> user
-	listSet bool
-	listPos LogID                 // the list is as of this log_id; 0: no position
-	mships  map[string]membership // user_id -> winning membership (§4.2.2)
+	list      map[string]jsontext.Value // complete members list (§4.2.1), user_id -> user
+	listSet   bool
+	listPos   LogID                 // the list is as of this log_id; 0: no position
+	listBytes int64                 // accounted size of list
+	mships    map[string]membership // user_id -> winning membership (§4.2.2)
 
 	cov  coverage
 	mode modeState // display-mode inputs and marks (docs/DESIGN.md §4.4)
+
+	joined  bool   // the user is in the room (SetJoined)
+	used    uint64 // when it was last in view (SetView); 0: never
+	limited bool   // Evict trimmed it in view: no loading older (CanLoadOlder)
 }
 
 type membership struct {
 	log    LogID
 	joined bool
 	user   jsontext.Value // the recorded user object (§3.3.1), as given
+	size   int64          // accounted bytes
 }
 
 func (s *Store) room(id string) *room {
@@ -40,6 +46,7 @@ func (s *Store) room(id string) *room {
 	if r == nil {
 		r = &room{floor: s.serverFloor, memberCount: -1}
 		s.rooms[id] = r
+		s.bytes += roomCost + int64(len(id))
 	}
 	return r
 }
@@ -135,6 +142,7 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 	if err != nil || r.rec != nil && lg == r.recLog && bytes.Equal(rec, r.rec) {
 		return changed // N2: the same record again without log_id is no change
 	}
+	s.bytes += 2 * int64(len(rec)-len(r.rec))
 	r.rec, r.recLog = rec, lg
 	r.seeLog(lg)
 	return true
@@ -166,22 +174,39 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 	if v, ok := m["members"]; ok && v.Kind() == '[' {
 		var users []jsontext.Value
 		if proto.Unmarshal(v, &users) == nil {
-			// N35: member_count is the size of a truncated members list
-			// (§4.2.1). A list that comes without one is not truncated, so
-			// a count from an earlier frame no longer applies.
-			if _, ok := m["member_count"]; !ok && r.memberCount != -1 {
-				r.memberCount, changed = -1, true
-			}
 			// §4.2.1 / wire README "Member lists": complete, as of this
 			// frame's latest_log_id; without one, memberships always override.
-			list := make(map[string]jsontext.Value, len(users))
+			// N37: past Limits.Members the list is cut, keeping the first.
+			list := make(map[string]jsontext.Value, min(len(users), s.lim.Members))
+			var size int64
+			cut := false
 			for _, u := range users {
-				if uid, ok := userID(u); ok {
-					list[uid] = u
+				uid, ok := userID(u)
+				if !ok {
+					continue
 				}
+				if _, dup := list[uid]; !dup && len(list) >= s.lim.Members {
+					cut = true
+					continue
+				}
+				size += 2*int64(len(u)) - 2*int64(len(list[uid]))
+				list[uid] = u
+			}
+			// N35: member_count is the size of a truncated members list
+			// (§4.2.1). A list that comes without one is not truncated, so
+			// a count from an earlier frame no longer applies. N37: a list
+			// that we cut counts what it had.
+			if _, ok := m["member_count"]; !ok {
+				n := -1
+				if cut {
+					n = len(users)
+				}
+				changed = changed || r.memberCount != n
+				r.memberCount = n
 			}
 			changed = changed || !r.listSet || r.listPos != latest || !sameUsers(r.list, list)
-			r.list, r.listSet, r.listPos = list, true, latest
+			s.bytes += size - r.listBytes
+			r.list, r.listSet, r.listPos, r.listBytes = list, true, latest, size
 		}
 	}
 	return changed
@@ -262,10 +287,17 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 			s.drop("membership", "invalid member")
 			continue
 		}
-		if old, ok := r.mships[uid]; ok && lg <= old.log {
+		old, ok := r.mships[uid]
+		if ok && lg <= old.log {
 			continue
 		}
-		r.mships[uid] = membership{log: lg, joined: isTrue(e.Joined), user: e.User}
+		if !ok && len(r.mships) >= s.lim.Members {
+			s.drop("membership", "room member limit") // N37
+			continue
+		}
+		ms := membership{log: lg, joined: isTrue(e.Joined), user: e.User, size: 2 * int64(len(e.User)+32)}
+		s.bytes += ms.size - old.size
+		r.mships[uid] = ms
 		changed = true
 	}
 	return changed
@@ -330,11 +362,26 @@ func (s *Store) Room(id string) (RoomInfo, bool) {
 // ApplyRoomList applies a room_list result: every room record in joined and
 // not_joined (§4.2.1). left removes nothing from the store; that is the
 // session's job (docs/DESIGN.md §6.4 "Leaving").
+// It also records which rooms are joined (SetJoined).
 func (s *Store) ApplyRoomList(res proto.RoomListResult) (changed bool) {
 	for _, raw := range slices.Concat(res.Joined, res.NotJoined) {
 		changed = s.ApplyRoom(raw, FromFrame) || changed
 	}
+	s.setJoined(res.Joined, true)
+	s.setJoined(slices.Concat(res.NotJoined, res.Left), false)
 	return changed
+}
+
+// setJoined sets joined for the room_id of each object of list.
+func (s *Store) setJoined(list []jsontext.Value, joined bool) {
+	for _, raw := range list {
+		var h struct {
+			RoomID string `json:"room_id"`
+		}
+		if raw.Kind() == '{' && proto.Unmarshal(raw, &h) == nil && proto.ValidOpaqueID(h.RoomID) {
+			s.SetJoined(h.RoomID, joined)
+		}
+	}
 }
 
 // ApplyRoomUpdate applies a room_update: the room records of joined and
@@ -346,5 +393,7 @@ func (s *Store) ApplyRoomUpdate(u proto.RoomUpdate) (changed bool) {
 	for _, raw := range u.Memberships {
 		changed = s.ApplyMembership(raw) || changed
 	}
+	s.setJoined(u.Joined, true)
+	s.setJoined(u.Left, false)
 	return changed
 }
