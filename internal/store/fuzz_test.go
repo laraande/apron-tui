@@ -70,7 +70,9 @@ func FuzzApplyRecord(f *testing.F) {
 			}
 			for room := range s.rooms {
 				s.Members(room)
+				s.View(room)
 				s.Trim(room, 5)
+				s.View(room)
 			}
 		}
 	})
