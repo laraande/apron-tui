@@ -340,6 +340,12 @@ func (e *Error) Error() string {
 	return "apron: error " + strconv.FormatInt(e.Code, 10)
 }
 
+// DataInto decodes data into v when it is an object, and reports whether
+// it did. Data is server text: what it holds is checked by the caller.
+func (e *Error) DataInto(v any) bool {
+	return len(e.Data) > 0 && e.Data.Kind() == '{' && json.Unmarshal(e.Data, v, decodeOpts) == nil
+}
+
 // RetryAfter returns data.retry_after (§1.1) when it is a finite,
 // non-negative number of seconds. The caller clamps it (docs/DESIGN.md §9.8).
 // The value is capped at the largest Duration.

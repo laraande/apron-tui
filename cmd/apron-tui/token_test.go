@@ -560,3 +560,17 @@ func TestLogoutCreatesNoConfigDir(t *testing.T) {
 		t.Error("the config directory was created")
 	}
 }
+
+// N11, N49: apron-go/10 sends the token it was given back in every result
+// (observed 2026-12-02). That is not a new token: no warning.
+func TestN49_EphemeralSameTokenNoWarning(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTailWith(t, tailOpts{env: map[string]string{"APRON_TOKEN": "X"}}, srv.URL)
+	signInToken(t, srv.Accept(), "X", "ada", "X")
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "new token") {
+		t.Errorf("a warning for the same token:\n%s", r.stderr.String())
+	}
+}

@@ -109,7 +109,13 @@ without a terminal; `login` says so before it prints the link).
 `--register` makes a new account with a passkey, on a server that offers
 passkeys. With an account stored, it adds a passkey to that account instead:
 `login` signs in with the stored token first, then registers the passkey on
-that connection, so a guest or token account gets a way back.
+that connection, so a guest or token account gets a way back. Some servers
+(apron-go) add a passkey to an account that has one only after a sign-in
+with one of its passkeys: `login` then prints two links, first to sign in
+with a passkey you have, then to make the new one. It knows to do this
+when it signed in to the account with a passkey before; otherwise the
+server says so after the first link, and your browser may keep an unused
+passkey from that attempt, which you can delete.
 
 | Flag | Effect |
 |---|---|

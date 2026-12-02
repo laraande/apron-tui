@@ -48,6 +48,10 @@ type Account struct {
 	Token string `json:"token,omitempty"`
 	// UserID is the identity of the latest sign-in; "" before the first.
 	UserID string `json:"user_id,omitempty"`
+	// Passkey: this client signed in to UserID with a passkey, or added
+	// one, so the account has one (N59: an addition then signs in with a
+	// passkey first). Dropped when the identity changes.
+	Passkey bool `json:"passkey,omitempty"`
 }
 
 // LogValue keeps the token out of every log (docs/DESIGN.md §9.6).
@@ -57,7 +61,7 @@ func (a Account) LogValue() slog.Value {
 		t = "[redacted]"
 	}
 	return slog.GroupValue(slog.String("address", a.Address), slog.String("scheme", a.Scheme),
-		slog.String("token", t), slog.String("user_id", a.UserID))
+		slog.String("token", t), slog.String("user_id", a.UserID), slog.Bool("passkey", a.Passkey))
 }
 
 // accountFile is account.json.
@@ -367,6 +371,9 @@ func (e *OtherUserError) Error() string {
 // scheme, so that a guest is not stranded with a token it cannot use.
 func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 	a := g.acct
+	if a.UserID != userID {
+		a.Passkey = false // N59: known of the identity before, not of this one
+	}
 	a.UserID = userID
 	if token != "" && tokenOffered {
 		a.Scheme, a.Token = "token", token

@@ -326,3 +326,21 @@ func TestKindString(t *testing.T) {
 		}
 	}
 }
+
+func TestErrorDataInto(t *testing.T) {
+	var d struct {
+		Reauthenticate bool `json:"reauthenticate"`
+	}
+	for data, want := range map[string]bool{
+		`{"reauthenticate":true}`:  true,
+		`{"reauthenticate":"yes"}`: false,
+		`[true]`:                   false,
+		``:                         false,
+	} {
+		d.Reauthenticate = false
+		ok := (&Error{Data: []byte(data)}).DataInto(&d)
+		if ok && d.Reauthenticate != want || !ok && want {
+			t.Errorf("%q: ok %v, reauthenticate %v", data, ok, d.Reauthenticate)
+		}
+	}
+}

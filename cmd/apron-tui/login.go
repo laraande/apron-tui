@@ -349,18 +349,37 @@ func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir str
 		e.Printf("login: the server signed in @%s, not @%s; the stored account was not changed, but a passkey may have been made for @%s", sanitize.Ident(res.you.UserID), sanitize.Ident(s.adding), sanitize.Ident(res.you.UserID))
 		return 1
 	}
-	if res.token != "" && offers(res.server, "token") {
-		a := auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}
-		if err := saveAccount(ctx, store, s.addr, a, nil); err != nil {
-			e.Printf("login: the new token could not be stored: %s", sanitize.Line(err.Error()))
-			return 1
-		}
+	// N59: the account has a passkey now; a token the finish (or the
+	// passkey sign-in before it) returned replaces the stored one.
+	if err := markAdded(ctx, store, s.addr, res); err != nil {
+		e.Printf("login: the stored account could not be updated: %s", sanitize.Line(err.Error()))
+		return 1
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
 	if err := addServer(cfgDir, s.addr); err != nil {
 		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	return 0
+}
+
+// markAdded notes in the stored account that it has a passkey, and stores
+// a token the addition returned, under the token lock. An account changed
+// meanwhile to another identity is left as it is.
+func markAdded(ctx context.Context, store *auth.Store, addr string, res signInResult) error {
+	h, err := store.Lock(ctx, addr)
+	if err != nil {
+		return err
+	}
+	defer h.Unlock()
+	a, ok, err := h.Load()
+	if err != nil || !ok || a.UserID != res.you.UserID {
+		return err
+	}
+	a.Passkey = true
+	if res.token != "" && offers(res.server, "token") {
+		a.Scheme, a.Token = "token", res.token
+	}
+	return h.Save(a)
 }
 
 // warnLost says that a token that only this run had was not stored.

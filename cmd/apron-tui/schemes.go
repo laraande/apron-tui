@@ -364,7 +364,9 @@ func accountFor(res signInResult) (a auth.Account, why string) {
 	case !tokenOK:
 		return auth.Account{}, "the server does not offer token sign-in, so its token cannot sign back in, and nothing was stored"
 	}
-	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}, ""
+	// N59: a passkey sign-in or registration shows that the account has a
+	// passkey.
+	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID, Passkey: res.pg.scheme == "webauthn"}, ""
 }
 
 // wayBack is what login can say about the token it stored (§3.2.1

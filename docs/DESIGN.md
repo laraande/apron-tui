@@ -1346,7 +1346,14 @@ rendered once `internal/render` exists (M2.2).
   Before the link, `login` says `Adding a passkey to @ada (the stored
   account).`; `--name` is not sent on an addition (N48), and an addition's
   finish result is read as N57 says. `Added a passkey to @ada.` ends a run
-  that worked. A stored guest account
+  that worked. A server may want a recent passkey sign-in on the
+  connection before it adds another passkey (N59, apron-go): the stored
+  account notes `passkey` once this client signed in to it with a passkey
+  or added one, and an addition to such an account first runs a passkey
+  `login` flow on the same connection, then the `register` flow (two
+  links). For another account, a `denied` with `data.reauthenticate` brings
+  the passkey sign-in and the registration once more, with a warning that
+  the browser may keep an unused passkey. A stored guest account
   (no token) cannot be signed back in to, so `--register` then makes a new
   account, and replacing the stored one asks as usual.
 - **A token that is the only way back** (§3.2.1 SHOULD): after a guest or

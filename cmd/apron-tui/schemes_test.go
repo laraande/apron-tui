@@ -2,12 +2,14 @@ package main
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -893,4 +895,148 @@ func TestLoginRedialSchemeGone(t *testing.T) {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
 	c2.ExpectClosed()
+}
+
+// reauthError is apron-go's refusal of an addition that needs a recent
+// passkey sign-in on the connection (N59).
+func reauthError(c *fakeserver.Conn, id string) {
+	c.Send(`{"id":"` + id + `","error":{"code":-32001,"message":"Sign in again with a passkey on this connection, then try again","data":{"reauthenticate":true}}}`)
+}
+
+// pageRound answers a webauthn begin with the page, and types the redirect
+// of link n; it returns the finish's params.
+func pageRound(t *testing.T, r *loginRun, c *fakeserver.Conn, srvURL, action string, n int) (fakeserver.Frame, authParams) {
+	t.Helper()
+	f, p := expectAuth(t, c)
+	if p.Scheme != "webauthn" || p.Action != action || p.Step != "begin" {
+		t.Fatalf("begin %d: want webauthn %s, got %s", n, action, f.Params)
+	}
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srvURL)+`"}}`)
+	q := r.link(t, n)
+	r.term.typeKeys(t, "?code=C"+strconv.Itoa(n)+"&state="+q.Get("state")+"\r")
+	f, p = expectAuth(t, c)
+	if p.Action != action || p.Step != "finish" {
+		t.Fatalf("finish %d: want %s, got %s", n, action, f.Params)
+	}
+	return f, p
+}
+
+// N59: an account that this client signed in to with a passkey has one, so
+// an addition starts with a passkey sign-in on the same connection, then
+// registers: no passkey is made for an addition the server would refuse.
+func TestN59_AddToPasskeyAccountSignsInFirst(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "token" {
+		t.Fatalf("first auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	waitFor(t, r.stderr, "Now the new passkey")
+	f, _ = pageRound(t, r, c, srv.URL, "register", 2)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "Added a passkey to @ada.")
+	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_ADA2" || !a.Passkey {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+// N59: an addition the server refuses with reauthenticate signs in with a
+// passkey on the same connection and adds again, once; login warns that
+// the browser may keep the first, unused passkey, and remembers that the
+// account has a passkey.
+func TestN59_AddReauthenticateSignsInAndAddsAgain(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "register", 1)
+	reauthError(c, f.ID)
+	waitFor(t, r.stderr, "unused passkey")
+	f, _ = pageRound(t, r, c, srv.URL, "login", 2)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "register", 3)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "Added a passkey to @ada.")
+	if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA" {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+// N59: a second reauthenticate refusal ends the sign-in; it does not loop.
+// A passkey sign-in as someone else is refused before anything is added.
+func TestN59_AddReauthenticateOnce(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	before, _ := os.ReadFile(path)
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "login", 1)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "register", 2)
+	reauthError(c, f.ID)
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	checkOut(t, r, "the server refused the sign-in: Sign in again with a passkey")
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("the account changed")
+	}
+
+	srv2 := fakeserver.Start(t)
+	sd2, path2 := storeAccount(t, srv2.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	before2, _ := os.ReadFile(path2)
+	r2 := startLogin(t, loginOpts{stateDir: sd2}, "--register", srv2.URL)
+	c2 := srv2.Accept()
+	c2.SendServer(passkeyServer)
+	f, _ = expectAuth(t, c2)
+	c2.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r2, c2, srv2.URL, "login", 1)
+	c2.Reply(f.ID, `{"you":{"user_id":"mallory"},"token":"st_M"}`)
+	if code := r2.wait(t); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	checkOut(t, r2, "the passkey signed in @mallory, not @ada")
+	if after, _ := os.ReadFile(path2); string(after) != string(before2) {
+		t.Error("the account changed")
+	}
+}
+
+// N59: a passkey sign-in stores that the account has a passkey; a token or
+// guest sign-in does not.
+func TestN59_PasskeySignInRemembered(t *testing.T) {
+	for _, c := range []struct {
+		res  signInResult
+		want bool
+	}{
+		{signInResult{m: methodPage, pg: page{"webauthn", "login"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, true},
+		{signInResult{m: methodPage, pg: page{"webauthn", "register"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, true},
+		{signInResult{m: methodPage, pg: page{scheme: "external"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, false},
+		{signInResult{m: methodToken, given: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, false},
+	} {
+		if a, _ := accountFor(c.res); a.Passkey != c.want {
+			t.Errorf("%+v: passkey %v, want %v", c.res.pg, a.Passkey, c.want)
+		}
+	}
+}
+
+func passkeyServerFrame() proto.Server {
+	return proto.Server{Apron: 10, Auth: []string{"webauthn", "token"}}
 }

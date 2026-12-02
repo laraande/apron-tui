@@ -464,3 +464,25 @@ func TestOtherUserErrorText(t *testing.T) {
 		t.Error("empty")
 	}
 }
+
+// N59: Passkey belongs to the identity: a sign-in as the same user keeps
+// it, one as another user drops it.
+func TestN59_PasskeyKeptForSameUser(t *testing.T) {
+	s, _ := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada", Passkey: true})
+	c := Stored(s, addr)
+	g, _ := c.Acquire(t.Context())
+	if err := g.Signed("ada", "t2", true); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	if a, _, _ := s.Load(addr); !a.Passkey || a.Token != "t2" {
+		t.Errorf("same user: %+v", a)
+	}
+	g, _ = c.Acquire(t.Context())
+	g.Signed("bob", "t3", true)
+	g.Release()
+	if a, _, _ := s.Load(addr); a.Passkey || a.UserID != "bob" {
+		t.Errorf("another user: %+v", a)
+	}
+}
