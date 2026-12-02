@@ -27,7 +27,7 @@ Revised on 2026-12-01 with M1.1a (address normalization, debug log): N40
 added; a third test for N29 (`sanitize.JSON`).
 
 Revised on 2026-12-01 with M1.1b (`internal/client`): tests for N7 and
-N19; observations for N2 and N19 from the demo and apron-go/11; N41 added.
+N19; observations for N2 and N19 from the demo and apron-go/11; N41, N42, N43 added.
 
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
@@ -82,6 +82,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
+| N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
+| N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -723,12 +725,40 @@ or a fraction too small to honor means. Design §9.8 clamps the interval to
 5 s – 10 min, which would turn `0` into a ping every 5 s.
 
 - Question: is `ping: 0` the same as no `ping`?
-- Interim: a value of 0 or less (or not a number) is no `ping`: the client
+- Interim: a value of 0 or less (or `null`) is no `ping`: the client
   sends no `ping` frames and uses WebSocket-level pings every 30 s instead
   (Design §5.2 step 3). A positive value is clamped to 5 s – 10 min, so
-  `0.01` pings every 5 s.
+  `0.01` pings every 5 s. A `ping` that is not a number (`"30"`) makes the
+  first `server` frame invalid, like any other mistyped field.
 - Code: `internal/client/session.go` (`startPing`). Test:
   `TestN41_PingZeroIsNoPing`; the clamp: `TestPingClamped`.
+
+### N42. `auth` result without `you` and without an error (§3.2, §3.2.2)
+
+§3.2.2 says a result without `you` means "nothing was authenticated", which
+fits a step of a multi-step scheme. For a one-step scheme (`guest`, `token`)
+it does not say what the client does next: no `denied`, no `retry_after`.
+
+- Question: what does a client do with such a result for a one-step scheme?
+- Interim: `SignedOut` with the reason "the server's sign-in result has no
+  identity"; no automatic retry, since the same request would give the
+  same result.
+- Code: `internal/client/session.go` (`authResult`). Test:
+  `TestN42_AuthResultWithoutIdentitySignsOut`.
+
+### N43. An id-less error before the `server` frame (§1.1, §3.1)
+
+§3.1 says the server MUST send a `server` frame "immediately", and §1.1's
+example is a "Server at capacity" `retry_after` error with no `id`, sent
+before closing. A server at capacity may send that error first, before any
+`server` frame.
+
+- Question: is an id-less error allowed as the first frame?
+- Interim: yes. It is handled as at any other time (a notice; `denied`
+  signs out), not as "not an Apron server". Its `retry_after`, clamped,
+  reaches the caller when the connection then ends.
+- Code: `internal/client/session.go` (`connError`, `handle`). Test:
+  `TestN43_CapacityErrorThenClose`.
 
 ## Closed
 

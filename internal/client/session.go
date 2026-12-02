@@ -18,6 +18,7 @@ import (
 	"math"
 	"net"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -79,6 +80,7 @@ type Session struct {
 	cfg    Config
 	log    *slog.Logger
 	events chan Event
+	ran    atomic.Bool
 }
 
 // New checks cfg and returns a Session. The address must be normalized.
@@ -147,12 +149,13 @@ type loop struct {
 }
 
 // errPingTimeout ends a connection whose WebSocket ping got no pong.
-var errPingTimeout = errors.New("no pong")
-
 // Run connects, signs in, and delivers events until ctx ends or the
 // connection ends. It returns ctx.Err() or an *EndError. Events is closed on
 // return.
 func (s *Session) Run(ctx context.Context) error {
+	if !s.ran.CompareAndSwap(false, true) {
+		return errors.New("client: Run called twice on one Session")
+	}
 	defer close(s.events)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -195,7 +198,7 @@ func (l *loop) run() error {
 		}
 		var de *DialError
 		if errors.As(err, &de) {
-			l.s.log.Debug("dial failed", "reason", de.Reason, "err", err.Error())
+			l.s.log.Debug("dial failed", "reason", de.Reason)
 			return l.end(Closed, de.Reason, 0)
 		}
 		return l.end(Closed, "connection failed", 0)
@@ -233,11 +236,23 @@ func (l *loop) run() error {
 				l.dead.Reset(l.deadAfter())
 			}
 		case <-deadC:
-			return l.end(Closed, "the server stopped answering", 0)
+			// A frame may have arrived while the loop was busy (a slow
+			// consumer of Events): select picks at random among ready
+			// cases, so look at alive before calling the connection dead.
+			select {
+			case <-l.alive:
+				l.dead.Reset(l.deadAfter())
+				continue
+			default:
+			}
+			return l.end(Closed, "the server stopped answering", l.retry)
 		case <-pingC:
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
-			if err := l.conn.Notify(l.ctx, proto.MethodPing, nil); err != nil {
+			wctx, cancel := l.writeCtx()
+			err := l.conn.Notify(wctx, proto.MethodPing, nil)
+			cancel()
+			if err != nil {
 				l.s.log.Debug("ping write failed", "err", err.Error())
 			}
 		case m := <-l.msgs:
@@ -255,7 +270,9 @@ func (l *loop) handle(m any) error {
 		if l.ctx.Err() != nil {
 			return l.ctx.Err()
 		}
-		return l.end(Closed, lostReason(m.err), 0)
+		// §1.1: an id-less retry_after followed by a close ("Server at
+		// capacity") tells the caller how long to wait.
+		return l.end(Closed, lostReason(m.err), l.retry)
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case connErrMsg:
@@ -276,8 +293,6 @@ func (l *loop) handle(m any) error {
 
 func lostReason(err error) string {
 	switch {
-	case errors.Is(err, errPingTimeout):
-		return "the server stopped answering"
 	case errors.Is(err, websocket.ErrMessageTooBig), websocket.CloseStatus(err) == websocket.StatusMessageTooBig:
 		return "a frame from the server was too large"
 	case websocket.CloseStatus(err) != -1:
@@ -320,6 +335,8 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
 	l.startPing(srv.Ping)
 	if first {
+		// History is fixed at the first frame for now; M2.1's "history
+		// appears/goes" rows (docs/DESIGN.md §5.6) need a store setter.
 		l.store = store.New(store.Config{History: srv.HasCapability("history"), Logger: l.s.log})
 		return l.signIn()
 	}
@@ -354,18 +371,29 @@ func (l *loop) startPing(sec float64) {
 		l.dead = time.NewTimer(l.deadAfter())
 		return
 	}
-	l.pingDur = 0
+	// docs/DESIGN.md §5.2 step 3, "the same check": the WebSocket pings
+	// only provoke traffic; any frame or pong keeps the connection alive,
+	// and silence for 2 × 30 s + 10 s ends it.
+	l.pingDur = WSPingInterval
+	l.dead = time.NewTimer(l.deadAfter())
 	ctx, cancel := context.WithCancel(l.ctx)
 	l.stopWSPing = cancel
-	go wsPing(ctx, l.ws, handler{ch: l.msgs, done: l.ctx.Done()})
+	go wsPing(ctx, l.ws)
+}
+
+// writeCtx bounds one write, so a server that stops reading cannot block
+// the loop (and with it the dead timer) forever.
+func (l *loop) writeCtx() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(l.ctx, ReadTimeout)
 }
 
 // deadAfter is how long the connection may stay silent: 2 × interval + 10 s.
 func (l *loop) deadAfter() time.Duration { return 2*l.pingDur + 10*time.Second }
 
-// wsPing sends WebSocket pings while the server advertises no ping. A ping
-// without a pong in time ends the connection.
-func wsPing(ctx context.Context, ws *websocket.Conn, h handler) {
+// wsPing sends WebSocket pings while the server advertises no ping. The
+// pong is seen by the read loop (OnPongReceived); a ping that gets none is
+// left to the dead timer.
+func wsPing(ctx context.Context, ws *websocket.Conn) {
 	t := time.NewTicker(WSPingInterval)
 	defer t.Stop()
 	for {
@@ -374,13 +402,9 @@ func wsPing(ctx context.Context, ws *websocket.Conn, h handler) {
 			return
 		case <-t.C:
 		}
-		pctx, cancel := context.WithTimeout(ctx, WSPingInterval+10*time.Second)
-		err := ws.Ping(pctx)
+		pctx, cancel := context.WithTimeout(ctx, WSPingInterval)
+		ws.Ping(pctx)
 		cancel()
-		if err != nil && ctx.Err() == nil {
-			h.post(lostMsg{errPingTimeout})
-			return
-		}
 	}
 }
 
@@ -405,7 +429,9 @@ func (l *loop) signIn() error {
 		// V-P-9: no auth is sent.
 		return l.end(SignedOut, "this server does not offer guest sign-in", 0)
 	}
-	call, err := l.conn.Start(l.ctx, "", proto.MethodAuth, proto.Auth{Scheme: "guest", Name: l.s.cfg.Name, Agent: l.s.cfg.Agent})
+	wctx, cancel := l.writeCtx()
+	defer cancel()
+	call, err := l.conn.Start(wctx, "", proto.MethodAuth, proto.Auth{Scheme: "guest", Name: l.s.cfg.Name, Agent: l.s.cfg.Agent})
 	if err != nil {
 		return l.end(Closed, "connection lost", 0)
 	}
@@ -465,7 +491,12 @@ func (l *loop) reply(call *proto.Call) error {
 		if err != nil {
 			var pe *proto.Error
 			if errors.As(err, &pe) {
-				return l.end(Closed, "the server refused the room list: "+pe.Message, 0)
+				var retry time.Duration
+				if pe.Code == proto.CodeRetryAfter {
+					d, _ := pe.RetryAfter()
+					retry = ClampRetryAfter(d) // §1.1, docs/DESIGN.md §5.5
+				}
+				return l.end(Closed, "the server refused the room list: "+pe.Message, retry)
 			}
 			return l.end(Closed, "no room list from the server", 0)
 		}
@@ -489,12 +520,19 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		case proto.CodeRetryAfter:
 			d, _ := pe.RetryAfter()
 			return l.end(Closed, pe.Message, ClampRetryAfter(d))
+		case proto.CodeInvalidParams, proto.CodeTooLarge:
+			// §1.1: the server rejected a value we sent, such as the guest
+			// name. Sending it again would fail again: stop until the user
+			// acts (docs/DESIGN.md §5.2 step 4).
+			return l.end(SignedOut, pe.Message, 0)
 		}
 		return l.end(Closed, pe.Message, 0)
 	}
 	ar, derr := proto.DecodeResult[proto.AuthResult](res)
 	if derr != nil || ar.You == nil || ar.You.UserID == "" {
-		return l.end(Closed, "the server's sign-in result has no identity", 0)
+		// N42: "nothing was authenticated" (§3.2.2) with no error to act
+		// on: signed out, no automatic retry.
+		return l.end(SignedOut, "the server's sign-in result has no identity", 0)
 	}
 	// A guest result may carry a token (§3.2.1). M1.1 keeps nothing:
 	// saving it arrives with the account store in M1.2.
@@ -509,7 +547,9 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 // list sends room_list after sign-in (docs/DESIGN.md §5.2 step 6).
 func (l *loop) list() error {
 	l.setState(Listing, "")
-	call, err := l.conn.Start(l.ctx, "", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
+	wctx, cancel := l.writeCtx()
+	defer cancel()
+	call, err := l.conn.Start(wctx, "", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
 	if err != nil {
 		return l.end(Closed, "connection lost", 0)
 	}
@@ -540,7 +580,9 @@ func (l *loop) applyList(res jsontext.Value) error {
 	return nil
 }
 
-// connError handles an error without an id (§1.1).
+// connError handles an error without an id (§1.1). N43: one that arrives
+// before the server frame is handled the same way, not as a wrong first
+// frame.
 func (l *loop) connError(e *proto.Error) error {
 	switch e.Code {
 	case proto.CodeDenied:
@@ -568,16 +610,77 @@ func (l *loop) applyMessage(raw jsontext.Value) {
 		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
 		return
 	}
-	var prev jsontext.Value
-	if id, err := proto.ParseLogID(m.MessageID); err == nil {
-		if pm, ok := l.store.Message(id); ok {
-			prev = pm.Raw
-		}
+	// §2.3, §3.5.4: the store installs only the snapshots that win, and an
+	// embedded reply_to snapshot installs like any other. Report the outer
+	// message only when its own snapshot won, and the reply target when its
+	// embedded snapshot changed a row that is shown.
+	outer := l.before(m, raw)
+	var inner *candidate
+	var rt struct {
+		ReplyTo jsontext.Value `json:"reply_to"`
+	}
+	if m.ReplyTo != nil && m.ReplyTo.LogID != "" && proto.Unmarshal(raw, &rt) == nil {
+		inner = l.before(*m.ReplyTo, rt.ReplyTo)
 	}
 	if !l.store.ApplyMessage(raw) {
 		return
 	}
-	l.emit(MessageApplied{Change: classify(&m, prev), Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+	if inner != nil {
+		if ch, ok := inner.after(l, false); ok {
+			l.emit(MessageApplied{Change: ch, Message: inner.m, Raw: inner.raw, RoomTitle: l.roomTitle(inner.m.RoomID)})
+		}
+	}
+	if outer != nil {
+		if ch, ok := outer.after(l, true); ok {
+			l.emit(MessageApplied{Change: ch, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		}
+	}
+}
+
+// candidate is a snapshot in a message notification, with what the store
+// held for its message before it was applied.
+type candidate struct {
+	m    proto.Message
+	raw  jsontext.Value
+	id   store.LogID
+	log  store.LogID
+	prev store.Message
+	had  bool // prev is set and was a delivered row
+}
+
+func (l *loop) before(m proto.Message, raw jsontext.Value) *candidate {
+	id, err1 := proto.ParseLogID(m.MessageID)
+	lg, err2 := proto.ParseLogID(m.LogID)
+	if err1 != nil || err2 != nil {
+		return nil
+	}
+	c := &candidate{m: m, raw: raw, id: id, log: lg}
+	if pm, ok := l.store.Message(id); ok && pm.Delivered {
+		c.prev, c.had = pm, true
+	}
+	return c
+}
+
+// after reports whether the candidate's snapshot is now the shown row and
+// differs from before, and how. A reply target (delivered false) is
+// reported only when it was already a row: an embedded snapshot alone is
+// not one (N25).
+func (c *candidate) after(l *loop, delivered bool) (Change, bool) {
+	cur, ok := l.store.Message(c.id)
+	if !ok || !cur.Delivered || cur.Log != c.log {
+		return 0, false
+	}
+	if c.had && c.prev.Log == cur.Log {
+		return 0, false // the same snapshot again
+	}
+	if !delivered && !c.had {
+		return 0, false
+	}
+	var prev jsontext.Value
+	if c.had {
+		prev = c.prev.Raw
+	}
+	return classify(&c.m, prev), true
 }
 
 func (l *loop) roomTitle(id string) string {

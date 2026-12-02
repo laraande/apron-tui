@@ -60,6 +60,8 @@ func hasLiveEmbed(m *proto.Message) bool {
 	return false
 }
 
+// sameBody compares text and format only, as N7 says: a change of embeds or
+// mentions alone is not shown as "(edited)".
 func sameBody(a, b *proto.Body) bool {
 	if a == nil || b == nil {
 		return a == b

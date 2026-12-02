@@ -603,16 +603,133 @@ func TestInvalidFirstServerFrame(t *testing.T) {
 	}
 }
 
-func TestAuthResultWithoutIdentity(t *testing.T) {
+// N42: an auth result without you and without an error signs out; nothing
+// retries it on its own.
+func TestN42_AuthResultWithoutIdentitySignsOut(t *testing.T) {
 	srv := fakeserver.Start(t)
 	h := start(t, srv, nil)
 	c := srv.Accept()
 	c.SendServer(guestServer)
 	a := c.Expect("auth")
 	c.Reply(a.ID, `{}`)
-	if ee := h.waitEnd(Closed); !strings.Contains(ee.Reason, "no identity") {
+	if ee := h.waitEnd(SignedOut); !strings.Contains(ee.Reason, "no identity") {
 		t.Errorf("reason %q", ee.Reason)
 	}
+}
+
+// N43: an id-less error before the server frame is a notice, not a wrong
+// first frame; §1.1: its retry_after reaches the caller when the server
+// then closes.
+func TestN43_CapacityErrorThenClose(t *testing.T) {
+	srv := fakeserver.Start(t)
+	h := start(t, srv, nil)
+	c := srv.Accept()
+	c.Send(`{"error":{"code":-32002,"message":"Server at capacity","data":{"retry_after":30}}}`)
+	if n := waitFor[Notice](h); n.Text != "Server at capacity" {
+		t.Errorf("notice %q", n.Text)
+	}
+	c.Close()
+	if ee := h.waitEnd(Closed); ee.RetryAfter != 30*time.Second {
+		t.Errorf("retry after %v, want 30s", ee.RetryAfter)
+	}
+}
+
+// §1.1: a rejected guest name would be rejected again: signed out.
+func TestAuthInvalidParamsSignsOut(t *testing.T) {
+	for _, code := range []int{-32602, -32003} {
+		srv := fakeserver.Start(t)
+		h := start(t, srv, func(c *Config) { c.Name = "x" })
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		a := c.Expect("auth")
+		c.ReplyError(a.ID, code, "name too long")
+		if ee := h.waitEnd(SignedOut); ee.Reason != "name too long" {
+			t.Errorf("%d: reason %q", code, ee.Reason)
+		}
+	}
+}
+
+func TestRoomListRetryAfter(t *testing.T) {
+	srv := fakeserver.Start(t)
+	h := start(t, srv, nil)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"g"}}`)
+	rl := c.Expect("room_list")
+	c.Send(`{"id":"` + rl.ID + `","error":{"code":-32002,"message":"busy","data":{"retry_after":7200}}}`)
+	if ee := h.waitEnd(Closed); ee.RetryAfter != time.Hour {
+		t.Errorf("retry after %v, want 1h (clamped)", ee.RetryAfter)
+	}
+}
+
+func TestRunTwice(t *testing.T) {
+	s, err := New(Config{Address: "ws://127.0.0.1:1/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s.Run(ctx)
+	if err := s.Run(ctx); err == nil {
+		t.Error("second Run did not fail")
+	}
+}
+
+// §2.3, §3.5.4: a resent message whose only news is a newer reply_to
+// snapshot reports the reply target, not the message again; a stale outer
+// snapshot is not reported.
+func TestReplyToSnapshotEvents(t *testing.T) {
+	srv := fakeserver.Start(t)
+	h := start(t, srv, nil)
+	c := srv.Accept()
+	signIn(t, c, guestServer, `{"joined":[{"room_id":"r","title":"R","log_id":"1"}]}`)
+	h.waitState(Live)
+	a := `{"message_id":"100","log_id":"100","room_id":"r","from":{"user_id":"u"},"body":{"text":"a"}}`
+	a2 := `{"message_id":"100","log_id":"250","room_id":"r","from":{"user_id":"u"},"body":{"text":"a, edited"}}`
+	b := func(lg, reply string) string {
+		return `{"message_id":"200","log_id":"` + lg + `","room_id":"r","from":{"user_id":"u"},"body":{"text":"b"},"reply_to":` + reply + `}`
+	}
+	c.Notify("message", a)
+	c.Notify("message", b("300", a))
+	c.Notify("message", b("300", a2)) // same B, newer A
+	c.Notify("message", b("200", a))  // stale B
+	c.Notify("message", `{"message_id":"301","log_id":"301","room_id":"r","from":{"user_id":"u"},"body":{"text":"end"}}`)
+	var got []string
+	for {
+		m := waitFor[MessageApplied](h)
+		got = append(got, m.Message.MessageID+"@"+m.Message.LogID+":"+m.Change.String())
+		if m.Message.MessageID == "301" {
+			break
+		}
+	}
+	want := "100@100:new 200@300:edited 100@250:edited 301@301:new" // N7: log_id != message_id
+	if g := strings.Join(got, " "); g != want {
+		t.Errorf("events\n got %s\nwant %s", g, want)
+	}
+}
+
+// docs/DESIGN.md §5.2 step 3: without server.ping, frames alone keep the
+// connection alive although pongs stop.
+func TestWebSocketPingFramesKeepAlive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		signIn(t, c, `{"apron":11,"auth":["guest"]}`, "")
+		h.waitState(Live)
+		c.StopPongs()
+		for range 20 {
+			time.Sleep(20 * time.Second)
+			c.Send(`{"error":{"code":-32000,"message":"tick"}}`)
+			waitFor[Notice](h)
+		}
+		select {
+		case err := <-h.done:
+			t.Fatalf("Run ended: %v", err)
+		default:
+		}
+	})
 }
 
 func TestServerClosesConnection(t *testing.T) {
