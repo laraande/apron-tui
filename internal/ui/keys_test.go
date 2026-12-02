@@ -231,3 +231,29 @@ func TestFmtGap(t *testing.T) {
 		}
 	}
 }
+
+// TestKeysPhoneWidth: on a 40×15 phone screen the header wraps and keeps
+// all its words.
+func TestKeysPhoneWidth(t *testing.T) {
+	c := newClock()
+	m := session(c)
+	send(m, tea.WindowSizeMsg{Width: 40, Height: 15})
+	golden.RequireEqual(t, m.View().Content)
+	if !strings.Contains(m.View().Content, "(Ctrl+Y)") || !strings.Contains(m.View().Content, "switching away.") {
+		t.Error("the header lost words on a phone screen")
+	}
+}
+
+func TestDescribePasteLines(t *testing.T) {
+	for in, want := range map[string]string{
+		"":          "0 lines",
+		"one":       "1 lines",
+		"one\n":     "1 lines",
+		"a\r\nb":    "2 lines",
+		"a\rb\nc\n": "3 lines",
+	} {
+		if got := describePaste(in); !strings.Contains(got, " "+want) {
+			t.Errorf("describePaste(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

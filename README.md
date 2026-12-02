@@ -244,6 +244,9 @@ screen and lists each event as it arrives:
 
 Each line starts with the time since the previous event (`+21ms`). The header
 shows which bytes Return sent: `CR (\r)`, `LF (\n)`, or `CR LF`.
+Without bracketed paste, each line break of a paste counts there too. When
+only `LF` arrived, the summary says so: if that was Return, this terminal
+needs `return_key = "lf"`, a setting of the coming UI.
 
 `Ctrl+Y` turns mouse capture off and on (with it off, you can select text in
 the terminal). `Ctrl+C` ends it and prints a summary of what arrived and what

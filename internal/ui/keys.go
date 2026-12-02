@@ -31,8 +31,7 @@ const (
 	// counted on one line.
 	repeatGap  = time.Second
 	maxLog     = 500 // events kept for the screen
-	headerRows = 5
-	previewMax = 32 // cells of a paste preview
+	previewMax = 32  // cells of a paste preview
 )
 
 type eventKind uint8
@@ -239,14 +238,24 @@ func (m *KeysModel) View() tea.View {
 // fit. Every line is sanitized and cut to the width.
 func (m *KeysModel) render() string {
 	w := max(m.width, 20)
-	lines := []string{
+	// The header wraps, so a phone in rex (40 columns or fewer) sees all of
+	// it; log lines are cut.
+	var lines []string
+	for _, h := range []string{
 		"apron-tui keys · Ctrl+C quits · mouse " + onOff(m.mouse) + " (Ctrl+Y)",
-		"Press Return, then Alt+x Shift+Enter F1 PgUp, paste, wheel or swipe, switch away",
+		"Press Return, then try Alt+x, Shift+Enter, F1, PgUp, a paste, the wheel or a swipe, and switching away.",
 		"Return: " + m.returnText(),
 		"Enhancements: " + m.enhanceText(),
-		strings.Repeat("─", w),
+	} {
+		lines = append(lines, wrap(sanitize.Line(h).String(), w)...)
 	}
-	rows := max(m.height-headerRows, 1)
+	// On a screen too short for the header, keep its start, the rule, and
+	// one log row.
+	if limit := max(m.height-2, 1); len(lines) > limit {
+		lines = lines[:limit]
+	}
+	lines = append(lines, strings.Repeat("─", w))
+	rows := max(m.height-len(lines), 1)
 	from := max(len(m.log)-rows, 0)
 	for _, e := range m.log[from:] {
 		lines = append(lines, e.line())
@@ -259,6 +268,25 @@ func (m *KeysModel) render() string {
 		b.WriteString(strings.TrimRight(sanitize.Fit(sanitize.Line(l), w).String(), " "))
 	}
 	return b.String()
+}
+
+// wrap breaks s at spaces into lines of at most w cells; a word wider than
+// w stays whole (Fit cuts it when drawn).
+func wrap(s string, w int) []string {
+	var lines []string
+	var cur string
+	for _, word := range strings.Fields(s) {
+		switch {
+		case cur == "":
+			cur = word
+		case sanitize.Line(cur+" "+word).Width() <= w:
+			cur += " " + word
+		default:
+			lines = append(lines, cur)
+			cur = word
+		}
+	}
+	return append(lines, cur)
 }
 
 func (e keyEvent) line() string {
@@ -381,7 +409,11 @@ func describePaste(s string) string {
 	if preview.Width() > previewMax {
 		preview = sanitize.Fit(preview, previewMax)
 	}
-	d := fmt.Sprintf("paste %d bytes, %d lines", len(s), cr+lf+crlf+1)
+	lines := cr + lf + crlf
+	if s != "" && s[len(s)-1] != '\r' && s[len(s)-1] != '\n' {
+		lines++ // the last line has no break of its own
+	}
+	d := fmt.Sprintf("paste %d bytes, %d lines", len(s), lines)
 	if cr+lf+crlf > 0 {
 		var ends []string
 		for _, p := range []struct {
@@ -411,6 +443,8 @@ func (m *KeysModel) Summary() []string {
 		"keyboard enhancements: " + m.enhanceText(),
 		"Return: " + m.returnText() + fmt.Sprintf(" (enter ×%d, ctrl+j ×%d)", s.enter, s.ctrlJ),
 	}
+	// M2.3: when the UI has return_key, name /set return lf here too
+	// (docs/DESIGN.md §8.3 "The hint") and drop "coming UI".
 	if b := m.breaks; b.LF > 0 && b.CR == 0 && b.CRLF == 0 {
 		lines = append(lines, "  if Return sent the LF, this terminal needs return_key = \"lf\" (a setting of the coming UI)")
 	}

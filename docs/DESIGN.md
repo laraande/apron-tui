@@ -2574,6 +2574,8 @@ used.
 | CommonMark parser | `github.com/yuin/goldmark` | v1.8.7 |
 | VT emulator | `github.com/charmbracelet/x/vt` | v0.1.1 |
 | UI tests | `github.com/charmbracelet/x/exp/teatest/v2` (no `charm.land` path) | v2.0.0-20261201154430-9873cb51a918 (pseudo-version; no tags) |
+| Golden files for UI tests | `github.com/charmbracelet/x/exp/golden` | v0.0.0-20251109135125-8916d276318f (pseudo-version; teatest's own) |
+| Kitty keyboard flag names | `github.com/charmbracelet/x/ansi` | v0.12.0 (Bubble Tea's own) |
 | Keychain (optional) | `github.com/zalando/go-keyring` | v0.2.8 |
 | Config file (TOML) | `github.com/BurntSushi/toml` | v1.6.0 |
 | NFC, NFKC, case folding | `golang.org/x/text` | v0.44.0 |

@@ -53,6 +53,16 @@ func (l *lineBreaks) counts() lineBreakCounts {
 	return c
 }
 
+// idle is called when the input paused for burstGap or longer: a pending
+// CR is a lone CR, and a lone ESC was the Esc key, so what comes next is a
+// key of its own (Alt+Enter, ESC CR, arrives in one write).
+func (l *lineBreaks) idle() {
+	l.flushCR()
+	if l.state == scanEsc {
+		l.state = scanGround
+	}
+}
+
 // flushCR settles a pending CR as a lone CR.
 func (l *lineBreaks) flushCR() {
 	if l.pendingCR {
@@ -135,6 +145,8 @@ func (l *lineBreaks) step(c byte) {
 			l.state = scanString
 		}
 	case scanPaste:
+		// A paste whose end marker never arrives keeps the scanner here, and
+		// no further Return is counted: only a broken terminal does that.
 		switch {
 		case c == pasteEndSeq[l.pasteEnd]:
 			l.pasteEnd++
@@ -158,6 +170,12 @@ type lineBreaksMsg lineBreakCounts
 //
 // A CR that ends a read and an LF that starts a read more than burstGap
 // later are two key presses, not one CR LF: the terminal wrote them apart.
+// So are a lone Esc and a later Return.
+//
+// Bubble Tea v2.2.0 reads through uv.NewCancelReader, which calls Read; the
+// *os.File's own WriteTo would bypass the tap, so a Bubble Tea upgrade that
+// copies from the input instead would stop the counts:
+// check the Return line in rex after an upgrade.
 type tapFile struct {
 	*os.File
 	mu       sync.Mutex
@@ -187,7 +205,7 @@ func (t *tapFile) observe(b []byte) (lineBreakCounts, bool) {
 	}
 	at := now()
 	if !t.lastRead.IsZero() && at.Sub(t.lastRead) >= burstGap {
-		t.lb.flushCR()
+		t.lb.idle()
 	}
 	t.lastRead = at
 	t.lb.feed(b)

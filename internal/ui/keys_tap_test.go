@@ -135,3 +135,20 @@ func TestTapFileCountsReads(t *testing.T) {
 		t.Error("the tap hides the file descriptor; Bubble Tea would not see a terminal")
 	}
 }
+
+// TestTapLoneEscThenReturn: a lone Esc and a Return pressed later are two
+// keys; Alt+Enter (ESC CR) arrives in one write. Without the reset the CR
+// was taken as Alt+Enter and not counted.
+func TestTapLoneEscThenReturn(t *testing.T) {
+	c := newClock()
+	tap := &tapFile{now: c.now}
+	tap.observe([]byte("\x1b"))
+	c.step(3 * time.Second)
+	if got, _ := tap.observe([]byte("\r")); got != (lineBreakCounts{CR: 1}) {
+		t.Errorf("Esc, 3 s, CR: %+v, want one CR", got)
+	}
+	tap.observe([]byte("\x1b\r")) // Alt+Enter in one write
+	if got := tap.lb.counts(); got != (lineBreakCounts{CR: 1}) {
+		t.Errorf("after Alt+Enter: %+v, want still one CR", got)
+	}
+}

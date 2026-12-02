@@ -1,0 +1,15 @@
+apron-tui keys · Ctrl+C quits · mouse
+off (Ctrl+Y)
+Press Return, then try Alt+x,
+Shift+Enter, F1, PgUp, a paste, the
+wheel or a swipe, and switching away.
+Return: CR (\r) ×1
+Enhancements: none (legacy keys)
+────────────────────────────────────────
+ +1.0s mouse click ctrl+left at 10,2
+  +0ms mouse drag left ×2
+  +0ms mouse release left at 12,2
+ +5.0s focus out
+   +1m focus in
+  +0ms key ctrl+y
+       window 40×15
