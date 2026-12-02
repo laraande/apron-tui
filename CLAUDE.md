@@ -57,14 +57,21 @@ renderer: feed each case whole and one byte at a time; screens must match).
 
 - Never push to `main`. All changes go through pull requests.
 - Commit subjects and PR titles follow Conventional Commits:
-  `type(scope): description`, lower-case type, no period at the end.
-  Types: feat, fix, docs, refactor, test, chore, ci, build, perf.
-  Scope: the package or area (`login`, `auth`, `client`, `ui`,
-  `keys`, `notes`, `design`), or none. A change to a command, flag,
-  config or file format that breaks existing use is marked with `!`
-  (`feat(config)!: ...`) and a `BREAKING CHANGE:` footer.
-  Examples: `fix(login): sign in with a passkey first`,
-  `docs(notes): N57 observed on apron-go/10`.
+  `type(scope): description`. The type and the description start
+  lower-case (unless with a name or identifier); no period at the end.
+  Types: feat, fix, docs, refactor, test, chore, ci, build, perf,
+  style, revert. Scope: the package or command (`proto`, `store`,
+  `client`, `auth`, `ui`, `login`, `tail`, `keys`, `conform`, ...), or
+  for docs the file's lower-case name (`notes`, `design`, `backlog`,
+  `terminals`, `readme`, `claude`), or none.
+  A PR title ends with its increment or slice, if any:
+  `feat(ui): sidebar (M2.2c)`.
+  A change to a command, flag, config or file format that breaks
+  existing use gets `!` (`feat(config)!: ...`) and a
+  `BREAKING CHANGE:` line in the final trailer block, next to
+  Co-Authored-By with no blank line between.
+  Exempt: the merge commits GitHub writes, and `git revert`'s
+  own subjects.
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
   `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
 - Every PR gets a **code review** and a **security review** before it is opened,
