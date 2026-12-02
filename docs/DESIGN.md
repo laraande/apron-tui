@@ -2767,9 +2767,12 @@ criterion closes.
   same connection first, then registers (two links); its token is stored at
   once. Without the note, a `reauthenticate` refusal brings the passkey
   sign-in and one more registration, with the unused-passkey warning; a
-  second refusal ends the run; a refusal after a redial counts as a first.
-  A passkey sign-in as another user changes nothing; one that cannot start
-  goes on to the registration (N59: `TestN59_*`).
+  refusal right after a passkey sign-in on the same connection ends the
+  run; one after a redial brings the passkey sign-in on the new connection
+  (at most three in all). A passkey sign-in as another user, or a redial
+  that finds another user's account stored, changes nothing; one that
+  cannot start goes on to the registration; a cancel quits (N59:
+  `TestN59_*`).
 - The sign-in text matches its golden file, and says that the `127.0.0.1`
   page is expected to fail [UX-2, decisions]. The paste parser accepts a URL
   with inserted line breaks, spaces, and paste markers, and names the fault of

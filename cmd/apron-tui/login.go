@@ -364,8 +364,10 @@ func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir str
 
 // notePasskey notes in the stored account that user has a passkey, and
 // stores token if there is one and the server offers token sign-in, under
-// the token lock (N59). An account changed meanwhile to another identity,
-// or removed, is left as it is.
+// the token lock (N59). An account removed meanwhile is stored again with
+// the token; one that belongs to another user now is left as it is, and
+// a token for this user is then an *auth.OtherUserError, not dropped
+// silently.
 func notePasskey(ctx context.Context, store *auth.Store, addr, user, token string, tokens bool) error {
 	h, err := store.Lock(ctx, addr)
 	if err != nil {
@@ -373,8 +375,19 @@ func notePasskey(ctx context.Context, store *auth.Store, addr, user, token strin
 	}
 	defer h.Unlock()
 	a, ok, err := h.Load()
-	if err != nil || !ok || a.UserID != user {
+	switch {
+	case err != nil:
 		return err
+	case !ok:
+		if token == "" || !tokens {
+			return nil
+		}
+		a = auth.Account{UserID: user}
+	case a.UserID != user:
+		if token == "" || !tokens {
+			return nil
+		}
+		return &auth.OtherUserError{Stored: a.UserID}
 	}
 	a.Passkey = true
 	if token != "" && tokens {

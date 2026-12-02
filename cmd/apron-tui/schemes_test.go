@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -1161,4 +1163,129 @@ func TestN59_LoginTokenSameUserKeepsNote(t *testing.T) {
 	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_DEV" || !a.Passkey {
 		t.Errorf("stored %+v", a)
 	}
+}
+
+// N59: a token for the account is never dropped silently. An account
+// removed meanwhile is stored again with it; one that belongs to another
+// user now is an error, and is left as it is.
+func TestN59_NotePasskeyAccountChanged(t *testing.T) {
+	const addr = "wss://chat.example/"
+	sd := filepath.Join(t.TempDir(), "state")
+	store := auth.NewStore(sd)
+	if err := notePasskey(t.Context(), store, addr, "ada", "st_NEW", true); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := storedAccount(t, sd, addr); a.Token != "st_NEW" || a.UserID != "ada" || !a.Passkey {
+		t.Errorf("removed: stored %+v", a)
+	}
+	sd, _ = storeAccount(t, addr, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+	store = auth.NewStore(sd)
+	var oe *auth.OtherUserError
+	if err := notePasskey(t.Context(), store, addr, "ada", "st_NEW", true); !errors.As(err, &oe) {
+		t.Errorf("other user: %v", err)
+	}
+	if err := notePasskey(t.Context(), store, addr, "ada", "", true); err != nil {
+		t.Errorf("other user, no token: %v", err)
+	}
+	if a, _ := storedAccount(t, sd, addr); a.Token != "st_BOB" || a.Passkey {
+		t.Errorf("other user: stored %+v", a)
+	}
+}
+
+// A redial during an addition signs in with the token stored then; when
+// that is another user's now, nothing is added to that account.
+func TestN59_RedialOtherUserAddsNothing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 1)
+	storeAccount2(t, sd, srv.URL, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+	c.Close()
+	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+	c2 := srv.Accept()
+	c2.SendServer(passkeyServer)
+	f, _ = expectAuth(t, c2)
+	c2.Reply(f.ID, `{"you":{"user_id":"bob"}}`)
+	if code := r.wait(t); code != 1 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "@bob, not @ada")
+}
+
+func storeAccount2(t *testing.T, sd, addr string, a auth.Account) {
+	t.Helper()
+	h, err := auth.NewStore(sd).Lock(t.Context(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	if err := h.Save(a); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// N59, V-UX-1: a cancel key while the passkey sign-in's begin is in flight
+// quits; it is not a begin that could not start.
+func TestN59_CancelDuringSignInBeginQuits(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	c.Expect("auth") // the login begin; no reply
+	r.term.typeKeys(t, "\x1b")
+	if code := r.wait(t); code != 1 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "sign-in cancelled")
+	if strings.Contains(r.stderr.String(), "could not start") {
+		t.Errorf("a cancel taken for a failed begin:\n%s", r.stderr.String())
+	}
+}
+
+// N59: after the passkey sign-in that a refusal brought, a redial loses
+// it again; the refusal on the new connection brings the passkey sign-in
+// there, once.
+func TestN59_RefusalAfterRedialAfterRefusal(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c, srv.URL, "register", 1)
+	reauthError(c, f.ID)
+	f, _ = pageRound(t, r, c, srv.URL, "login", 2)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	f, _ = expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	q := r.link(t, 3)
+	c.Close()
+	r.term.typeKeys(t, "?code=C3&state="+q.Get("state")+"\r")
+	c2 := srv.Accept()
+	c2.SendServer(passkeyServer)
+	f, p := expectAuth(t, c2)
+	if p.Token != "st_ADA2" {
+		t.Fatalf("redial auth %s", f.Params)
+	}
+	c2.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = expectAuth(t, c2)
+	reauthError(c2, f.ID)
+	f, _ = pageRound(t, r, c2, srv.URL, "login", 4)
+	c2.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = pageRound(t, r, c2, srv.URL, "register", 5)
+	reauthError(c2, f.ID) // right after a sign-in on this connection: final
+	if code := r.wait(t); code != 1 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "the server refused the sign-in: Sign in again with a passkey")
 }

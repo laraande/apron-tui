@@ -115,7 +115,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; on apron-go/10 an addition first needs a passkey sign-in (N59); the result to observe once that runs |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
-| N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
+| N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1180,8 +1180,10 @@ client cannot ask beforehand whether the account has a passkey.
   browser may keep an unused passkey. A second refusal ends the sign-in,
   unless the connection was replaced (a redial) since the passkey sign-in:
   the new connection holds only the token's sign-in, so the passkey sign-in
-  runs once more there. A passkey sign-in that cannot start (refused, no
-  page) goes on to the registration; a cancel at its link quits (V-UX-1).
+  runs once more there: at most once per connection, and three times in
+  all. A passkey sign-in that cannot start (refused, no page) goes on to
+  the registration; a cancel quits (V-UX-1). A redial that finds another
+  user's account stored ends the run before anything is added.
   The passkey sign-in's token is stored at once, with the note (§3.2.1,
   S-M5). A passkey sign-in as another user ends it before anything is
   added. A token sign-in as the same user keeps the note.
@@ -1194,7 +1196,9 @@ client cannot ask beforehand whether the account has a passkey.
   `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`,
   `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`,
   `TestN59_PlainSignInReauthenticateIsRefusal`,
-  `TestN59_LoginTokenSameUserKeepsNote`.
+  `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`,
+  `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`,
+  `TestN59_RefusalAfterRedialAfterRefusal`.
 
 ## Closed
 

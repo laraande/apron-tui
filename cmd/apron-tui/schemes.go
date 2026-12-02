@@ -328,6 +328,10 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	if ar.You == nil || ar.You.UserID == "" {
 		return errors.New("the stored account could not sign in: the server's result has no identity") // N42
 	}
+	if s.adding != "" && ar.You.UserID != s.adding {
+		// A redial: the stored account changed during the run.
+		return errors.New("the stored account is now @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added")
+	}
 	s.adding = ar.You.UserID
 	return g.Signed(ar.You.UserID, ar.Token, offers(b.Server(), "token"))
 }
