@@ -122,7 +122,9 @@ increment until the current PR is merged.
 |---|---|---|
 | **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; every PROTOCOL.md example and `protocol/tests/fixtures/wire` decodes |
 | **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz targets | `go test -run='^$' -fuzz='^FuzzLine$' -fuzztime=30s ./internal/sanitize` (one target at a time) |
-| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments (I1), display modes | CI; `history.json` + replay fixtures pass |
+| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments (I1), `Trim` | CI; `history.json` + replay fixtures pass; `go test -run='^$' -fuzz='^FuzzApplyHistory$' -fuzztime=30s ./internal/store` |
+| **M0.4** | `internal/store`: display modes (direct, loading, covered, failed) and local rows | CI; display-mode tests from DESIGN §12 M0 |
+| **M0.5** | `internal/store`: byte accounting and eviction (DESIGN §4.6) | CI; I1 holds after eviction |
 | **M1.1** | `internal/testutil/fakeserver`; `config` (`servers.toml`); client connect → `server` frame → `guest` auth → ping; live `apron-tui tail --guest <addr> [#room]`; `--debug` log with redaction | **`tail` on the public demo as a guest** |
 | **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` |
 | **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac |

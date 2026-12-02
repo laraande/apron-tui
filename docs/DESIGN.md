@@ -350,16 +350,30 @@ Derived per message, at render time:
 | "(edited)" | `log_id != message_id`, with the heuristic in N7. |
 | reply quote | `reply_to.message_id` looked up in the store. Missing or tombstone: "message unavailable" (§3.5.4). Drawn with `↪` and its own style, which a markdown block quote never gets (D§9.2). |
 | notice style | `from.user_id` starts with `~` (A.1). |
-| reactions row | Totals over the stored sets of the message. Order: for each emoji, the least `log_id` of any set in which the client saw it (§4.7 "the order in which they first appeared"; arrival order would differ between clients). Compared without U+FE0F (§4.7). |
+| reactions row | Totals over the stored sets of the message. Order: for each emoji, the least `log_id` among the kept sets that hold it, shown in that set's form (§4.7 "the order in which they first appeared"; arrival order would differ between clients; N31, N33). Compared without U+FE0F (§4.7). |
 | mention of me | `body.mentions` contains my `user_id`. Never the text (§3.5.5). |
 
 `store.Trim(room, x)` is the one operation that forgets: it drops the room's
-messages whose winning snapshot has `log_id < x`, with their reaction sets, and
-cuts the segments below `x`. A message with an old `message_id` and a winning
-snapshot at or above `x` stays, as the fixture requires. After a trim, I1 still
-holds for what is left, so a page loaded again later brings back exactly what
-was dropped. `Trim` serves the floor (D§6.5), a room the user left, and the
-memory limit (D§4.6).
+messages whose winning snapshot has `log_id < x`, and the reaction sets below
+`x` that lie in the room's log, and cuts the segments below `x`. A message with
+an old `message_id` and a winning snapshot at or above `x` stays, as the
+fixture requires. Reaction sets at or above `x`, and sets in another room's
+log, stay even when their message goes (§4.7 keeps sets of messages that are
+not loaded), because they may lie in a segment that remains. After a trim, I1
+still holds for what is left, so a page loaded again later brings back exactly
+what was dropped. `Trim` serves the floor (D§6.5), a room the user left, and
+the memory limit (D§4.6).
+
+A message that moved away is trimmed by its new room only, and its earlier
+records may lie in a segment of the room it left. So that a later page of
+that room cannot bring it back there as a ghost, `Trim` remembers the
+dropped snapshot's `log_id` and room (for a message seen to move), and an older
+snapshot that would home the message in another room is ignored. An older
+snapshot in the same room installs and shows the old state until the newer
+record is loaded again, the same limit as above a gap row (D§6.4). A move
+snapshot below the floor of the room it moved into is discarded history
+there, but still takes part in the replay rule: it supersedes, and removes,
+the older snapshot in the room it left (N5).
 
 ### 4.5 Read cursors and unread counts
 
@@ -781,7 +795,10 @@ The invariants:
 
 - **I1.** For every segment, every record in the room's log with
   `lo <= log_id <= hi` has been passed to `store.Apply`, and has not been
-  trimmed since.
+  trimmed since. A trim of another room counts: a moved message trimmed by
+  the room it moved to leaves its earlier records in this room's segments
+  without effect, and the store remembers it so they cannot bring it back
+  (D§4.4 `Trim`).
 - **I2.** `C` advances only (a) when a recovery completes, to the greatest of
   `H` and the buffered records, (b) in phase `live`, by a live record of
   that room, or (c) when the page cap ends a forward fill, to the
