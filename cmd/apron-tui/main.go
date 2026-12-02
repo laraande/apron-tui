@@ -1,14 +1,18 @@
 // Command apron-tui is a terminal client for the Apron chat protocol.
 //
-// Subcommands arrive with the milestones of docs/DESIGN.md §12. Every byte
-// this command writes goes through internal/out (docs/DESIGN.md §2, V-S-5).
+// Subcommands arrive with the milestones of docs/DESIGN.md §12. M1.1 adds
+// tail. Every byte this command writes goes through internal/out
+// (docs/DESIGN.md §2, V-S-5).
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -19,13 +23,26 @@ var version = "dev"
 
 func main() {
 	harden()
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// After the first signal, a second one kills the process as usual, in
+	// case shutdown stalls.
+	context.AfterFunc(ctx, stop)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+const usage = `usage: apron-tui [--version] <command> [args]
+
+commands:
+  tail    print live messages of a server (apron-tui tail --help)
+`
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o, e := out.New(stdout), out.New(stderr)
 	fs := flag.NewFlagSet("apron-tui", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
+	fs.Usage = func() { io.WriteString(e.Writer(), usage) }
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -37,6 +54,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		o.Printf("apron-tui %s", sanitize.Line(version))
 		return 0
 	}
-	e.Printf("apron-tui: not implemented yet; try --version")
-	return 1
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fs.Usage()
+		return 2
+	}
+	switch rest[0] {
+	case "tail":
+		return runTail(ctx, rest[1:], o, e)
+	}
+	e.Printf("apron-tui: unknown command %s", sanitize.Line(rest[0]))
+	fs.Usage()
+	return 2
 }

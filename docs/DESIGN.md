@@ -1890,15 +1890,29 @@ Mentions (§3.5.5, A.3; decision 8):
 
 ### 8.12 `tail` and `pipe`
 
-**`apron-tui tail <addr> [#room]`** signs in with the stored account, lists
-rooms, and prints each applied message change as one sanitized line:
+**`apron-tui tail [<addr>] ['#room']`** signs in with the stored account
+(until M1.3: only `--guest`, a new guest identity each run), lists rooms, and
+prints each applied message change as one sanitized line:
 
 ```text
-14:02 #general <ada> text of the message
+14:02 #general <ada> text of the message [upload: report.pdf]
 14:03 #general <ada> new text (edited)
 14:04 #general <bob> (deleted)
 14:05 #general * a transient notice
+14:06 #general <bot> build log [append: make] (updated)
+14:07 #ops <ada> text of the message (moved from #general)
 ```
+
+- Without `<addr>`, the one server of `servers.toml` is used; with several,
+  one must be named.
+- `'#room'` (quoted: an unquoted `#` starts a shell comment) or `--room`
+  names the room by `room_id` or by title. A title shared by several joined
+  rooms is refused with their ids (N44). A move out of the room and a notice
+  without a room are printed too.
+- The time is the `log_id` (§2.1); a notice, which has none, shows its
+  arrival time (N17). Text is folded to one line and cut at 512 cells; each
+  embed follows as `[kind: title]` (§3.5.2).
+- `(updated)` marks a later snapshot of a live embed (N7).
 
 - `--json` prints one JSON object per change, with the record as received and
   all strings ASCII-escaped, for scripts.
@@ -2814,6 +2828,8 @@ Recovery is built and proven headless first, then the shell on top.
   [UX-22].
 - `Ctrl+U` on an empty input shows members with status; with text it deletes
   the line [decision 9].
+- `tail` (and later `pipe`) sends `status {idle: 0}` after sign-in, when the
+  server has `status` (D§8.9).
 - The memory limits of D§4.6 hold under a fakeserver that sends 100 000
   messages, 5 000 reaction sets on one message, and 100 000 members [S-M9].
   With 50 000 users of 64 KiB `ext` each, 10 000 rooms, and messages of

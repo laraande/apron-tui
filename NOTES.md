@@ -29,6 +29,9 @@ added; a third test for N29 (`sanitize.JSON`).
 Revised on 2026-12-01 with M1.1b (`internal/client`): tests for N7 and
 N19; observations for N2 and N19 from the demo and apron-go/11; N41, N42, N43 added.
 
+Revised on 2026-12-01 with M1.1c (`tail`): N44 added; N7 and N17 say how
+`tail` shows them.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -84,6 +87,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
+| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -224,6 +228,8 @@ streamed reply and every attachment as edited.
 - Added with M1.1b: a moved snapshot whose text or format differs from the
   known one is an edit, not a move. Clients show the classes as
   `(edited)`, `(moved)`, or nothing (an updated live embed).
+- `tail` (M1.1c) prints every change, so it marks the classes `(edited)`,
+  `(moved from #room)`, and `(updated)`. Test: `TestTailMarkers`.
 - Code: `internal/client/classify.go`. Test: `TestN7_ClassifyLaterSnapshots`.
 
 ### N8. A default port in the server's origin (§4.12.1)
@@ -312,6 +318,9 @@ A notice without `message_id` has no `log_id` and no time.
 - Interim: show it after the newest message that the room showed when it
   arrived, in arrival order, for the session only. A notice without `room_id`
   goes to a per-server notice log and the status bar. Design §4.6.
+- `tail` (M1.1c) prints a notice with the time it arrived, since it has no
+  `log_id` to take a time from (§2.1). A notice without `room_id` prints
+  also under a `#room` filter.
 
 ### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
 
@@ -759,6 +768,23 @@ before closing. A server at capacity may send that error first, before any
   reaches the caller when the connection then ends.
 - Code: `internal/client/session.go` (`connError`, `handle`). Test:
   `TestN43_CapacityErrorThenClose`.
+
+### N44. What `#name` names when titles collide (§3.4, §4.2.4)
+
+A room has a `room_id` and a `title`. Users name rooms by title, but nothing
+makes titles unique, and a title may equal another room's `room_id`. So
+`tail '#general'` (and later `/join #general`, mentions of rooms) could mean
+several rooms, and someone who can create a room titled `general` could get
+into its output under the same label.
+
+- Not a spec question: the spec need not make titles unique. The question
+  is ours: what the client does with a name.
+- Interim: an exact `room_id` wins. Otherwise a title counts only when
+  exactly one joined room has it; when several do, `tail` exits 2 and lists
+  their ids. The match is made once, at the room listing, and output is
+  filtered by id from then on.
+- Code: `cmd/apron-tui/tail.go` (`tailer.rooms`). Test:
+  `TestN44_RoomFilterAmbiguousTitle`.
 
 ## Closed
 

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"syscall"
 	"time"
 
@@ -118,6 +119,7 @@ func dialReason(err error, resp *http.Response) string {
 	var certErr *tls.CertificateVerificationError
 	var unknownAuth x509.UnknownAuthorityError
 	var hostErr x509.HostnameError
+	var recErr tls.RecordHeaderError
 	switch {
 	case errors.Is(err, errRedirect):
 		return "the server redirected the connection; redirects are refused"
@@ -129,6 +131,13 @@ func dialReason(err error, resp *http.Response) string {
 		return "host not found"
 	case errors.As(err, &certErr), errors.As(err, &unknownAuth), errors.As(err, &hostErr):
 		return "the server's TLS certificate is not valid"
+	case errors.As(err, &recErr),
+		// net/http reports a plain HTTP answer to a TLS handshake as this
+		// text only; it exports no error value to match.
+		strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
+		// A bare address means wss:// (docs/DESIGN.md §9.5); a local
+		// server without TLS needs ws:// spelled out.
+		return "the server answered without TLS; if it is a local server without TLS, write the address with ws://"
 	case resp != nil && resp.StatusCode != http.StatusSwitchingProtocols:
 		return fmt.Sprintf("this is not an Apron server (HTTP %d instead of a WebSocket)", resp.StatusCode)
 	}

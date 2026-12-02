@@ -97,6 +97,11 @@ func (l *Log) Handler() slog.Handler {
 	return slog.NewJSONHandler(lineWriter{l}, &slog.HandlerOptions{Level: slog.LevelDebug})
 }
 
+// Logger returns a logger over Handler. Commands use it rather than import
+// log/slog, which the cmd output check bans (its default logger writes to
+// stderr).
+func (l *Log) Logger() *slog.Logger { return slog.New(l.Handler()) }
+
 type lineWriter struct{ l *Log }
 
 func (w lineWriter) Write(p []byte) (int, error) {

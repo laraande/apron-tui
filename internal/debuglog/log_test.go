@@ -3,7 +3,6 @@ package debuglog
 import (
 	"bytes"
 	"encoding/json/jsontext"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,7 +80,7 @@ func TestFrameRedaction(t *testing.T) {
 	// An error reply keeps its numeric code.
 	l.Frame("recv", []byte(`{"id":"x","error":{"code":-32001,"message":"Session expired"}}`))
 	// Diagnostics go through the same filter.
-	slog.New(l.Handler()).Debug("dropped", "token", "SECRET-SLOG", "code", 424242, "reason", "bad \u202e value")
+	l.Logger().Debug("dropped", "token", "SECRET-SLOG", "code", 424242, "reason", "bad \u202e value")
 
 	log := readLog(t, l.Path())
 	checkClean(t, log)
