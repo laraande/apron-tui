@@ -568,6 +568,11 @@ deviations from the fixtures' profile (D§6.8).
 - `proto.Conn` keeps `pending[id] → waiter`. A frame with `id` and `result` or
   `error` resolves the waiter. A reply with an unknown `id` is logged and
   dropped.
+  The session loop also receives each resolved reply through the Conn's
+  handler (`proto.ReplyHandler`), in arrival order with the notifications,
+  and applies results from there: a result includes the effect of every
+  notification before it (§1), and a sign-in's notifications come after
+  its `auth` result (§3.2.2). Waking a waiter alone gives no such order.
 - A frame with `method` and no `id` is a notification and goes to dispatch. A
   frame with `error` and no `id` is a connection-level error (§1.1): `denied`
   stops reconnecting, `retry_after` sets the next delay.

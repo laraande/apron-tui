@@ -15,6 +15,8 @@ Revised again on 2026-12-01 after the verification reports
 (`docs/reviews/verify-*.md`) and the owner's decisions D1–D3: N4 and N23
 updated; N24–N26 added.
 
+Revised on 2026-12-01 with M0.1 (`internal/proto`): N27–N29 added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -53,6 +55,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N24 | When a backward history page is invalid | upstream | M0 | — | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M3 | — | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
+| N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
+| N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
+| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -406,6 +411,62 @@ a terminal that wraps, `ESC[200b` prints 200 characters over three lines.
   for REP; only scrollback can differ. REP is not limited to one line, which
   would be cheaper to render but would change what `ESC[200b` draws.
   `terminal.json` has no REP case. Design §9.4.
+
+### N27. Frames that fit no shape of §1.1 (§1, §1.1)
+
+§1.1 defines what a client sends and how a server treats a request method
+without an `id` or a notification method with one ("A server MAY ignore the
+`id` of a notification method"). It does not say what a client does with a
+server frame that has both `method` and `id` (the server sends no requests,
+§1.1 table), with `"id": null` (JSON-RPC 2.0's form of a reply that cannot
+name its request, such as a `parse_error`), or with a reply whose `result` is
+not an object.
+
+- Question: should a client treat `method` + `id` as a notification, as the
+  server-side rule does, or drop it? Is `"id": null` the same as no `id`?
+- Interim: a frame with a `method` is a notification and its `id` is ignored
+  (no reply is sent; `result` and `error` members beside it are ignored; an
+  invalid one fails no request). `"id": null` reads as no `id`, so
+  `{"id": null, "error": ...}` is a connection-level error. A `method` of
+  `null` or `""` reads as absent too, so a server that always writes the
+  member still gets its replies matched. A reply with both `result` and
+  `error` is an error reply: the request did not surely succeed, and the
+  code is kept. A reply without a `result` object or an `error`
+  is invalid: it fails the request it names (if one is pending) instead of
+  leaving it to time out, and is otherwise dropped. So does a reply that
+  does not decode at all (a bad string or a duplicate name anywhere in it),
+  when its top-level `id` can still be read. Implemented in
+  `internal/proto` (`DecodeFrame`, `Conn`).
+
+### N28. Non-canonical `log_id` strings (§2.1, §2.2)
+
+§2.1 says a `log_id` is a "decimal string" made by
+`str(max(unix_epoch_ms(), last_id + 1))`, compared as numbers. It does not
+say whether `"0100"` is a valid `log_id`, or the same key as `"100"`. If both
+parse to 100, two `message_id` strings alias one record, and a client that
+writes the number back (a save, `reply_to`, history bounds) sends a string
+the server never issued.
+
+- Question: are leading zeros allowed in `log_id` and `message_id`?
+- Interim: no. A leading zero (and `"0"`) is invalid, so a string and its
+  number are one-to-one and `ParseLogID(s).String() == s`. The canonical
+  form in §2.1 has none, and no fixture uses one.
+
+### N29. Duplicate member names and invalid strings in frames (§1)
+
+§1 says implementations MUST ignore unknown keys, but not what a client does
+with a frame that repeats a member name or holds invalid UTF-8 (such as a
+`\ud800` escape, which `JSON.stringify` emits for a lone surrogate in user
+text). Rejecting the whole frame would lose a live record, and for a
+`history` page every message on it, so one such message makes a room
+unrecoverable.
+
+- Question: is such a frame invalid, or are these values read leniently?
+- Interim: a repeated envelope member (`method`, `id`, `params`, `result`,
+  `error`) makes the frame invalid, so no two readers disagree on what it
+  is. Below the envelope, a repeated name takes its last value, and invalid
+  UTF-8 or a lone surrogate becomes U+FFFD when decoded into a string. Raw
+  values (`params`, `ext`, embeds) keep the original bytes.
 
 ## Closed
 
