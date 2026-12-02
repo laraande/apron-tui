@@ -71,7 +71,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_MemberListCut` | open, interim |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
+| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported` | open, interim |
+| N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -610,15 +612,58 @@ count caps cannot: they drop records whose `log_id` lies inside a segment, so
 for those records the client does not hold "every record" of the segment.
 
 - Reaction sets past 1 000 on one message: further users' sets are not kept,
-  only counted (`ReactionsNotKept`, distinct users, up to 9 000). Which users
-  are kept depends on arrival order; a kept user's set still updates.
+  only counted (`ReactionsNotKept`, distinct users with a non-empty set, up
+  to 9 000; a user kept later is no longer counted). Which users are kept
+  depends on arrival order; a kept user's set still updates. The count is an
+  upper bound: a counted user may since have removed their reaction.
 - Members past 10 000 in one room: a `members` list keeps its first 10 000;
-  without `member_count` the count becomes the length of the list as sent
-  (N35 otherwise clears it). Memberships of further users are not kept.
-- Interim: accept both. The UI marks the totals and the member list as
+  without `member_count` the count becomes the number of distinct valid users
+  sent (N35 otherwise clears it). Memberships of further users are not kept,
+  so a leave of a user in the cut list is lost and they show as a member
+  until the next `members` list. Memberships at or below a list's position
+  are dropped (the list holds them), so they do not fill the cap.
+- Moved messages remembered by `Trim` past 10 000: the oldest are forgotten.
+  A stale page of the room a forgotten message left can then install it there
+  in its old state (also when it was later deleted), with no row to warn,
+  until the newer record is loaded again or the room is reset.
+- A room evicted past the room limit (not joined, not tracked, not in view)
+  goes with its floor and record `log_id`. A later frame with a bound raises
+  the floor again and reports it (`FloorsRaised`); the session trims every
+  room it reports, tracked or not (N5).
+- Interim: accept all four. The UI marks the totals and the member list as
   incomplete. The rest of I1 (messages, coverage) is unaffected, and the
   limits are configurable.
-- Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_MemberListCut`.
+- Tests: `TestN37_ReactionSetsPastLimitCountedNotKept`,
+  `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`,
+  `TestN37_ForgottenMoveCanGhost`.
+
+### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
+
+`Evict` can only drop what I1 lets go. Some records can never go: records of
+joined rooms (their number is the server's), and messages above a checkpoint
+that is pinned while its room is `recovering`. A hostile server can also
+spread records so that the steps reach little of them (for example,
+reaction sets of messages that are not loaded inside segments).
+
+- Interim: `Evict` reports `Over` when the store is still past the budget
+  after every step, and then skips the budget until it grew by a further
+  1/64, so a stuck store does not repeat the work on every frame. The session
+  decides what to do (M2.1): show a notice, stop tracking rooms not in view
+  (their segments can then go), or reconnect.
+- Test: `TestN38_OverBudgetReported`.
+
+### N39. A room in both `joined` and `left` of one result (§4.2.1, §4.2.3)
+
+A `room_list` with `latest_log_id` lists the rooms the user left since that
+position in `left`, and the joined rooms that changed in `joined`. A leave
+and a rejoin since the position could put one room in both. The spec does
+not say whether that can happen, nor which wins. The same question holds for
+`room_update`.
+
+- Interim: in `room_list`, `joined` wins (it is the current state). In
+  `room_update`, `left` wins (a frame reports one change, and the leave is
+  the later one when both are present).
+- Test: `TestN39_JoinedWinsOverLeftInRoomList`.
 
 ## Closed
 

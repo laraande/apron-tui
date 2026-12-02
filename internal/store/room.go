@@ -71,7 +71,8 @@ func (s *Store) RaiseFloor(roomID string, b LogID) (grew bool) {
 }
 
 // FloorsRaised returns the rooms whose floor rose since the last call, in
-// any order, and forgets them. The session trims each one (N5,
+// any order, and forgets them. The session trims each one, tracked or not
+// (N5, N37: a floor can come back after eviction dropped a room;
 // docs/DESIGN.md §6.4 step 6).
 func (s *Store) FloorsRaised() []string {
 	out := make([]string, 0, len(s.raised))
@@ -132,7 +133,8 @@ func (s *Store) ApplyRoom(raw jsontext.Value, src RoomSource) (changed bool) {
 		changed = s.applyDelivery(id, r, m)
 	}
 	// N2: a record without log_id always replaces.
-	if r.rec != nil && lg != 0 && lg <= r.recLog {
+	// A dropped record (Evict) leaves its recLog: an older one stays out.
+	if lg != 0 && (lg < r.recLog || r.rec != nil && lg == r.recLog) {
 		return changed
 	}
 	for _, k := range deliveryFields {
@@ -179,14 +181,17 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			// N37: past Limits.Members the list is cut, keeping the first.
 			list := make(map[string]jsontext.Value, min(len(users), s.lim.Members))
 			var size int64
-			cut := false
+			var cut map[string]bool
 			for _, u := range users {
 				uid, ok := userID(u)
 				if !ok {
 					continue
 				}
 				if _, dup := list[uid]; !dup && len(list) >= s.lim.Members {
-					cut = true
+					if cut == nil {
+						cut = map[string]bool{}
+					}
+					cut[uid] = true
 					continue
 				}
 				size += 2*int64(len(u)) - 2*int64(len(list[uid]))
@@ -195,11 +200,11 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			// N35: member_count is the size of a truncated members list
 			// (§4.2.1). A list that comes without one is not truncated, so
 			// a count from an earlier frame no longer applies. N37: a list
-			// that we cut counts what it had.
+			// that we cut counts the distinct users it had.
 			if _, ok := m["member_count"]; !ok {
 				n := -1
-				if cut {
-					n = len(users)
+				if cut != nil {
+					n = len(list) + len(cut)
 				}
 				changed = changed || r.memberCount != n
 				r.memberCount = n
@@ -207,6 +212,17 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			changed = changed || !r.listSet || r.listPos != latest || !sameUsers(r.list, list)
 			s.bytes += size - r.listBytes
 			r.list, r.listSet, r.listPos, r.listBytes = list, true, latest, size
+			// Memberships at or below the list's position are in it, and an
+			// older one arriving later is ignored anyway: drop them, so they
+			// do not hold places under the cap (N37).
+			if latest != 0 {
+				for uid, ms := range r.mships {
+					if ms.log <= latest {
+						s.bytes -= ms.size
+						delete(r.mships, uid)
+					}
+				}
+			}
 		}
 	}
 	return changed
@@ -281,6 +297,10 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 	if r.mships == nil {
 		r.mships = map[string]membership{}
 	}
+	if r.listSet && r.listPos != 0 && lg <= r.listPos {
+		return false // the list already holds it (wire README "Member lists")
+	}
+	full := false
 	for _, e := range rec.Members {
 		uid, ok := userID(e.User)
 		if !ok || e.Joined.Kind() != 't' && e.Joined.Kind() != 'f' {
@@ -292,13 +312,16 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 			continue
 		}
 		if !ok && len(r.mships) >= s.lim.Members {
-			s.drop("membership", "room member limit") // N37
+			full = true // N37
 			continue
 		}
 		ms := membership{log: lg, joined: isTrue(e.Joined), user: e.User, size: 2 * int64(len(e.User)+32)}
 		s.bytes += ms.size - old.size
 		r.mships[uid] = ms
 		changed = true
+	}
+	if full {
+		s.drop("membership", "room member limit")
 	}
 	return changed
 }
@@ -362,13 +385,17 @@ func (s *Store) Room(id string) (RoomInfo, bool) {
 // ApplyRoomList applies a room_list result: every room record in joined and
 // not_joined (§4.2.1). left removes nothing from the store; that is the
 // session's job (docs/DESIGN.md §6.4 "Leaving").
-// It also records which rooms are joined (SetJoined).
+// It also records which rooms are joined (SetJoined); joined is the current
+// state, so it wins over left (N39). A room missing from the result is not
+// changed: the store cannot tell whether the listing was filtered or
+// truncated (§4.2.1), so after a full listing the session calls SetJoined
+// (and ResetRoom) for joined rooms it no longer holds.
 func (s *Store) ApplyRoomList(res proto.RoomListResult) (changed bool) {
 	for _, raw := range slices.Concat(res.Joined, res.NotJoined) {
 		changed = s.ApplyRoom(raw, FromFrame) || changed
 	}
-	s.setJoined(res.Joined, true)
 	s.setJoined(slices.Concat(res.NotJoined, res.Left), false)
+	s.setJoined(res.Joined, true)
 	return changed
 }
 

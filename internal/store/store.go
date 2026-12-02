@@ -53,6 +53,7 @@ type Store struct {
 	grown map[string]bool // rooms that gained a message since Evict
 	view  viewState
 	clock uint64 // SetView calls, for least recently viewed
+	stuck int64  // bytes when the last eviction pass ended still over; 0: not stuck
 	seed  maphash.Seed
 }
 

@@ -79,7 +79,9 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 			continue
 		}
 		if !ok && len(st.sets) >= s.lim.ReactionSets {
-			changed = s.countOver(st, uid) || changed // N37
+			if len(e.Emojis) > 0 { // an empty set adds nothing to count
+				changed = s.countOver(st, uid) || changed // N37
+			}
 			continue
 		}
 		size := 2 * int64(len(e.From)+len(rec.RoomID)+32)
@@ -92,12 +94,21 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 			keys, forms = append(keys, k), append(forms, em)
 			size += 2 * int64(len(em)+3)
 		}
+		if !ok && len(st.over) > 0 {
+			// A user counted while the message was full is kept now.
+			if h := maphash.String(s.seed, uid); st.hasOver(h) {
+				delete(st.over, h)
+				s.bytes -= overCost
+			}
+		}
 		st.sets[uid] = reacSet{log: lg, room: rec.RoomID, emojis: keys, forms: forms, size: size}
 		s.bytes += size - old.size
 		changed = true
 	}
 	return changed
 }
+
+func (st *reactionState) hasOver(h uint64) bool { _, ok := st.over[h]; return ok }
 
 // countOver counts a user whose set a full message does not keep. It
 // reports whether the count grew.

@@ -211,6 +211,16 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	return mode, rows
 }
 
+// closedHolds reports whether l lies in a segment, the tip ending at C.
+func (c coverage) closedHolds(l LogID) bool {
+	for _, g := range c {
+		if l >= g.Lo && l <= g.Hi {
+			return true
+		}
+	}
+	return false
+}
+
 // holds reports whether l lies in a segment. The tip has no upper end: live
 // records and recovery pages show as they arrive (docs/DESIGN.md §4.4).
 func (c coverage) holds(l LogID) bool {

@@ -257,8 +257,9 @@ func TestRoomMessageCountLimit(t *testing.T) {
 	}
 }
 
-// docs/DESIGN.md §4.6: past Rooms room records, those of rooms that are not
-// joined go, least recently viewed first; joined rooms stay.
+// docs/DESIGN.md §4.6: past Rooms rooms, those that are not joined go
+// entirely, messages too, least recently viewed first; joined rooms and the
+// room in view stay.
 func TestRoomRecordLimit(t *testing.T) {
 	s := New(Config{Limits: Limits{Rooms: 2}})
 	room := func(id string) jsontext.Value { return jsontext.Value(`{"room_id":"` + id + `"}`) }
@@ -266,15 +267,15 @@ func TestRoomRecordLimit(t *testing.T) {
 		Joined:    []jsontext.Value{room("j1"), room("j2")},
 		NotJoined: []jsontext.Value{room("n1"), room("n2"), room("n3")},
 	})
-	fill(s, "n1", 1, 1) // a room with a message keeps its state
+	fill(s, "n1", 1, 1)
 	s.SetView("n2", 0, true)
 	s.SetView("n3", 0, true) // in view: stays
 	rep := s.Evict()
 	if fmt.Sprint(rep.Dropped) != "[n1 n2]" {
 		t.Errorf("dropped %v", rep.Dropped)
 	}
-	if info, ok := s.Room("n1"); !ok || info.Record != nil {
-		t.Errorf("n1: %+v %v", info, ok)
+	if _, ok := s.Room("n1"); ok || len(s.homed["n1"]) != 0 {
+		t.Error("n1 stays")
 	}
 	for _, id := range []string{"j1", "j2", "n3"} {
 		if info, _ := s.Room(id); info.Record == nil {
@@ -322,7 +323,8 @@ func TestN37_ReactionSetsPastLimitCountedNotKept(t *testing.T) {
 // further users are not kept.
 func TestN37_MemberListCut(t *testing.T) {
 	s := New(Config{Limits: Limits{Members: 2}})
-	s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":[{"user_id":"a"},{"user_id":"b"},{"user_id":"c"},{"user_id":"d"}]}`), FromFrame)
+	// Duplicates and invalid entries are not counted.
+	s.ApplyRoom(jsontext.Value(`{"room_id":"r","members":[{"user_id":"a"},{"user_id":"b"},{"user_id":"c"},{"user_id":"c"},{"user_id":""},{"user_id":"d"}]}`), FromFrame)
 	ms, _ := s.Members("r")
 	if info, _ := s.Room("r"); len(ms) != 2 || ms[0].UserID != "a" || ms[1].UserID != "b" || info.MemberCount != 4 {
 		t.Errorf("members %v, count %d", ms, info.MemberCount)
@@ -373,4 +375,188 @@ func TestLimitsDefaults(t *testing.T) {
 	if l.RecordBytes != 128<<20 || l.RoomMessagesKeep != 10 || l.RoomMessagesMax != 50000 || l.Rooms != 5000 || l.ReactionSets != 1000 || l.Members != 10000 || l.EvictKeep != 200 {
 		t.Errorf("%+v", l)
 	}
+}
+
+// A failed room's checkpoint does not move (docs/DESIGN.md §6.5): eviction
+// keeps C and drops the old messages above it, which lie in no segment.
+func TestEvictFailedRoomAboveCheckpoint(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 5}})
+	s.SetTracked("r", true)
+	fill(s, "r", 1, 30)
+	s.Cover("r", 1, 5)
+	s.SetFailed("r", true)
+	if rep := s.Evict(); fmt.Sprint(rep.Trimmed) != "[r]" {
+		t.Errorf("report %+v", rep)
+	}
+	if got := fmt.Sprint(s.Segments("r")); got != "[{6 5}]" {
+		t.Errorf("segments %s, want the empty tip at C = 5", got)
+	}
+	if ids(s, "r") != "26 27 28 29 30" {
+		t.Errorf("messages %q", ids(s, "r"))
+	}
+	if _, rows := s.View("r"); rowsString(rows) != "older failure(5) 26 27 28 29 30" {
+		t.Errorf("rows %q", rowsString(rows))
+	}
+}
+
+// Trimming only segments (no message to drop) is still reported.
+func TestEvictReportsSegmentOnlyTrim(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{RecordBytes: 1}})
+	s.SetTracked("v", true)
+	s.Cover("v", 100, 200)
+	s.Cover("v", 300, 400)
+	s.SetView("v", 350, false)
+	if rep := s.Evict(); !rep.ViewLimited || fmt.Sprint(s.Segments("v")) != "[{350 400}]" {
+		t.Errorf("report %+v, segments %v", rep, s.Segments("v"))
+	}
+}
+
+// N38: what cannot be evicted without breaking I1 is reported, and a stuck
+// store does not repeat the work until it grows.
+func TestN38_OverBudgetReported(t *testing.T) {
+	s := New(Config{Limits: Limits{RecordBytes: 1000}})
+	for i := range 10 {
+		s.ApplyRoomList(proto.RoomListResult{Joined: []jsontext.Value{jsontext.Value(fmt.Sprintf(`{"room_id":"j%d","title":"%s"}`, i, strings.Repeat("x", 100)))}})
+	}
+	if rep := s.Evict(); !rep.Over || len(rep.Dropped) != 0 {
+		t.Errorf("report %+v", rep)
+	}
+	if s.stuck == 0 {
+		t.Error("not marked stuck")
+	}
+	if rep := s.Evict(); !rep.Over {
+		t.Errorf("second pass %+v", rep)
+	}
+}
+
+// Step 4: reaction sets of messages not loaded go only outside segments;
+// then direct-mode rooms not in view lose their scrollback.
+func TestEvictStep4(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{RecordBytes: 1}})
+	s.SetJoined("d", true)
+	s.SetTracked("c", true)
+	s.Cover("c", 10, 20)
+	fill(s, "d", 1, 3)
+	for _, l := range []int{15, 25} { // message 9 is not loaded
+		s.ApplyReactions(jsontext.Value(fmt.Sprintf(`{"log_id":"%d","message_id":"9","room_id":"c","reactions":[{"from":{"user_id":"u%d"},"emojis":["x"]}]}`, l, l)))
+	}
+	rep := s.Evict()
+	if st := s.reax[9]; st == nil || len(st.sets) != 1 || st.sets["u15"].log != 15 {
+		t.Errorf("sets %+v", s.reax[9])
+	}
+	if len(s.homed["d"]) != 0 || !slices.Contains(rep.Trimmed, "d") {
+		t.Errorf("direct room kept %q; %+v", ids(s, "d"), rep)
+	}
+	if _, ok := s.Room("d"); !ok {
+		t.Error("a joined direct room went")
+	}
+	if got, want := s.Bytes(), recount(s); got != want {
+		t.Errorf("Bytes() = %d, recount = %d", got, want)
+	}
+}
+
+// N37: past Limits.Moved, a forgotten moved message can come back in the
+// room it left from a stale page, and goes when its newer record is loaded.
+func TestN37_ForgottenMoveCanGhost(t *testing.T) {
+	s := New(Config{Limits: Limits{Moved: 1}})
+	move := jsontext.Value(`{"message_id":"1","log_id":"30","room_id":"b","prev_room_id":"a"}`)
+	s.ApplyMessage(msg(1, 1, "a"))
+	s.ApplyMessage(move)
+	s.ApplyMessage(msg(2, 2, "a"))
+	s.ApplyMessage(jsontext.Value(`{"message_id":"2","log_id":"31","room_id":"b","prev_room_id":"a"}`))
+	s.Trim("b", 100)
+	s.Evict() // Moved 1: message 1, the older, is forgotten
+	if _, ok := s.gone[1]; ok {
+		t.Fatal("message 1 still remembered")
+	}
+	s.ApplyMessage(msg(1, 1, "a")) // a stale page of a
+	s.ApplyMessage(msg(2, 2, "a"))
+	if ids(s, "a") != "1" {
+		t.Errorf("a shows %q, want the ghost 1 only", ids(s, "a"))
+	}
+	s.ApplyMessage(move)
+	if ids(s, "a") != "" {
+		t.Errorf("ghost stays: %q", ids(s, "a"))
+	}
+}
+
+// A dropped room loses its floor (N37); the next frame with a bound raises
+// it again and reports it, so the session trims (N5).
+func TestDroppedRoomFloorComesBack(t *testing.T) {
+	s := New(Config{Limits: Limits{Rooms: 1}})
+	s.ApplyRoomList(proto.RoomListResult{
+		Joined:    []jsontext.Value{jsontext.Value(`{"room_id":"j"}`)},
+		NotJoined: []jsontext.Value{jsontext.Value(`{"room_id":"n","latest_log_id":"900","history_log_id":"850"}`)},
+	})
+	s.FloorsRaised()
+	if rep := s.Evict(); fmt.Sprint(rep.Dropped) != "[n]" {
+		t.Fatalf("report %+v", rep)
+	}
+	s.ApplyRoomList(proto.RoomListResult{NotJoined: []jsontext.Value{jsontext.Value(`{"room_id":"n","latest_log_id":"900","history_log_id":"850"}`)}})
+	if info, _ := s.Room("n"); info.Floor != 850 || fmt.Sprint(s.FloorsRaised()) != "[n]" {
+		t.Errorf("floor %d", info.Floor)
+	}
+}
+
+// A dropped record keeps its log_id: an older record stays out, the same
+// one comes back.
+func TestDroppedRecordOlderStaysOut(t *testing.T) {
+	s := New(Config{Limits: Limits{RecordBytes: 1}})
+	s.SetTracked("v", true) // keeps the room
+	s.SetTracked("v", false)
+	s.Cover("v", 1, 1)
+	s.ApplyRoom(jsontext.Value(`{"room_id":"v","log_id":"500","title":"new"}`), FromHistory)
+	s.Evict()
+	if info, _ := s.Room("v"); info.Record != nil {
+		t.Fatalf("record kept: %s", info.Record)
+	}
+	if s.ApplyRoom(jsontext.Value(`{"room_id":"v","log_id":"300","title":"old"}`), FromHistory) {
+		t.Error("an older record came back")
+	}
+	if !s.ApplyRoom(jsontext.Value(`{"room_id":"v","log_id":"500","title":"new"}`), FromHistory) {
+		t.Error("the same record does not come back")
+	}
+}
+
+// N39: a room in both joined and left of one room_list result is joined:
+// joined is the current state.
+func TestN39_JoinedWinsOverLeftInRoomList(t *testing.T) {
+	s := New(Config{})
+	r := jsontext.Value(`{"room_id":"r"}`)
+	s.ApplyRoomList(proto.RoomListResult{Joined: []jsontext.Value{r}, Left: []jsontext.Value{r}})
+	if !s.rooms["r"].joined {
+		t.Error("not joined")
+	}
+}
+
+// N37: a user counted while the message was full, and kept later, is no
+// longer counted; an empty set is not counted.
+func TestN37_ReactionCountedThenKept(t *testing.T) {
+	s := New(Config{Limits: Limits{ReactionSets: 1}})
+	set := func(lg int, user, emojis string) {
+		s.ApplyReactions(jsontext.Value(fmt.Sprintf(`{"log_id":"%d","message_id":"1","room_id":"r","reactions":[{"from":{"user_id":%q},"emojis":[%s]}]}`, lg, user, emojis)))
+	}
+	set(2, "a", `"x"`)
+	set(3, "b", `"x"`)
+	set(4, "c", ``)
+	if n := s.ReactionsNotKept(1); n != 1 {
+		t.Errorf("not kept %d", n)
+	}
+	s.Trim("r", 3) // a's set goes
+	set(3, "b", `"x"`)
+	if n := s.ReactionsNotKept(1); n != 0 || len(s.reax[1].sets) != 1 {
+		t.Errorf("not kept %d, sets %v", n, s.reax[1].sets)
+	}
+	if got, want := s.Bytes(), recount(s); got != want {
+		t.Errorf("Bytes() = %d, recount = %d", got, want)
+	}
+}
+
+func TestNegativeLimitsTakeDefaults(t *testing.T) {
+	l := Limits{RecordBytes: -1, EvictKeep: -5, Moved: -1, RoomMessagesKeep: -1}.withDefaults()
+	d := DefaultLimits()
+	if l != d {
+		t.Errorf("%+v", l)
+	}
+	New(Config{Limits: Limits{Moved: -1}}).Evict() // no panic
 }

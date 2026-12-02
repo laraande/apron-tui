@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/laraande/apron-tui/internal/proto"
 )
 
 // Limits are the store's memory limits (docs/DESIGN.md §4.6). A server or a
 // spammer must not be able to grow the process without bound; bytes are the
 // binding limit, and the counts keep single structures small. A zero field
-// takes its default.
+// takes its default, and so does a negative one.
 type Limits struct {
 	// RecordBytes is the byte budget for the records of one server:
 	// messages, reaction sets, memberships, room records. Each counts as
@@ -25,7 +27,9 @@ type Limits struct {
 	// EvictKeep is how many messages the first eviction step leaves in each
 	// room that is not in view. Default 200.
 	EvictKeep int
-	// Rooms is how many room records the store keeps. Default 5 000.
+	// Rooms is how many rooms the store keeps state for. Past it, rooms
+	// that are not joined, not tracked, and not in view go entirely, least
+	// recently viewed first. Default 5 000.
 	Rooms int
 	// ReactionSets is how many users' sets one message keeps; further users
 	// are counted (ReactionsNotKept) but not kept. Default 1 000.
@@ -55,16 +59,23 @@ func DefaultLimits() Limits {
 
 func (l Limits) withDefaults() Limits {
 	d := DefaultLimits()
-	l.RecordBytes = cmp.Or(l.RecordBytes, d.RecordBytes)
-	l.RoomMessages = cmp.Or(l.RoomMessages, d.RoomMessages)
-	l.RoomMessagesKeep = min(cmp.Or(l.RoomMessagesKeep, d.RoomMessagesKeep), l.RoomMessages)
-	l.RoomMessagesMax = max(cmp.Or(l.RoomMessagesMax, d.RoomMessagesMax), l.RoomMessages)
-	l.EvictKeep = cmp.Or(l.EvictKeep, d.EvictKeep)
-	l.Rooms = cmp.Or(l.Rooms, d.Rooms)
-	l.ReactionSets = cmp.Or(l.ReactionSets, d.ReactionSets)
-	l.Members = cmp.Or(l.Members, d.Members)
-	l.Moved = cmp.Or(l.Moved, d.Moved)
+	l.RecordBytes = orDefault(l.RecordBytes, d.RecordBytes)
+	l.RoomMessages = orDefault(l.RoomMessages, d.RoomMessages)
+	l.RoomMessagesKeep = min(orDefault(l.RoomMessagesKeep, d.RoomMessagesKeep), l.RoomMessages)
+	l.RoomMessagesMax = max(orDefault(l.RoomMessagesMax, d.RoomMessagesMax), l.RoomMessages)
+	l.EvictKeep = orDefault(l.EvictKeep, d.EvictKeep)
+	l.Rooms = orDefault(l.Rooms, d.Rooms)
+	l.ReactionSets = orDefault(l.ReactionSets, d.ReactionSets)
+	l.Members = orDefault(l.Members, d.Members)
+	l.Moved = orDefault(l.Moved, d.Moved)
 	return l
+}
+
+func orDefault[T int | int64](v, d T) T {
+	if v <= 0 {
+		return d
+	}
+	return v
 }
 
 // Fixed costs, in accounted bytes, of structures that have no raw JSON.
@@ -99,6 +110,9 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 	if !s.view.set || s.view.room != roomID {
 		r.limited = false
 	}
+	if s.view.room != roomID || s.view.keep != keep {
+		s.stuck = 0 // step 3 may free something new
+	}
 	s.clock++
 	r.used = s.clock
 	s.view = viewState{set: true, room: roomID, keep: keep, atBottom: atBottom}
@@ -108,7 +122,7 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 }
 
 // ClearView says no room's pane is in view.
-func (s *Store) ClearView() { s.view = viewState{} }
+func (s *Store) ClearView() { s.view, s.stuck = viewState{}, 0 }
 
 func (s *Store) inView(roomID string) bool { return s.view.set && s.view.room == roomID }
 
@@ -138,31 +152,47 @@ type EvictReport struct {
 	// older stops (CanLoadOlder) with the notice "memory limit reached;
 	// older messages are not kept".
 	ViewLimited bool
+	// Over is true when the store is still past RecordBytes after every
+	// step (N38): what is left is not evictable without breaking I1, such
+	// as joined room records and the records of rooms whose checkpoint does
+	// not move. The session may stop tracking rooms, or reconnect.
+	Over bool
 }
 
 // Evict enforces the limits of docs/DESIGN.md §4.6. The session calls it
-// after applying each frame; it is cheap when nothing is over. In order:
+// after each frame, once the frame's records are applied and their coverage
+// is recorded (Cover): never between a page and its Cover, or the segment
+// would claim records that Evict just dropped, breaking I1. It is cheap when
+// nothing is over. In order:
 //
 //   - a room past RoomMessages is trimmed to RoomMessagesKeep, when its
 //     pane is at the bottom or not in view;
-//   - past Rooms room records, records of rooms that are not joined go,
-//     least recently viewed first;
+//   - past Rooms rooms, rooms that are not joined, not tracked, and not in
+//     view go entirely, least recently viewed first;
 //   - past RecordBytes: 1. rooms not in view, least recently viewed first,
-//     are trimmed each to its newest EvictKeep messages; 2. records of
-//     rooms that are not joined are dropped; 3. the room in view is trimmed
-//     to what SetView's keep needs. Each step stops once under the budget;
+//     are trimmed each to its newest EvictKeep messages; 2. records and
+//     member state of rooms that are not joined are dropped; 3. the room in
+//     view is trimmed to what SetView's keep needs; 4. reaction sets of
+//     messages that are not loaded and that lie in no segment go, then the
+//     messages of rooms in direct mode that are not in view (session
+//     scrollback; a room that is not joined goes entirely). The steps stop
+//     at 9/10 of the budget, so the next frames do not start again. When a
+//     pass ends still over (EvictReport.Over, N38), the next passes skip the
+//     budget until it grew by a further 1/64, so a stuck store does not
+//     repeat the work on every frame;
 //   - past Moved remembered moved messages, the oldest are forgotten.
 //
 // Every trim is Trim, which keeps I1 (docs/DESIGN.md §4.4): the client never
 // believes it holds something it dropped; an "older" or gap row takes its
 // place. A trim never cuts the room's tip above its checkpoint C, so the
-// position recovery resumes from stays.
+// position recovery resumes from stays (see trimTo).
 func (s *Store) Evict() EvictReport {
 	var rep EvictReport
 	s.evictCounts(&rep)
 	s.evictRooms(&rep)
 	s.evictBytes(&rep)
 	s.evictMoved()
+	rep.Over = s.bytes > s.lim.RecordBytes
 	slices.Sort(rep.Trimmed)
 	rep.Trimmed = slices.Compact(rep.Trimmed)
 	slices.Sort(rep.Dropped)
@@ -182,30 +212,47 @@ func (s *Store) evictCounts(rep *EvictReport) {
 }
 
 func (s *Store) evictRooms(rep *EvictReport) {
-	n := 0
-	for _, r := range s.rooms {
-		if r.rec != nil {
-			n++
-		}
-	}
-	if n <= s.lim.Rooms {
+	if len(s.rooms) <= s.lim.Rooms {
 		return
 	}
-	for _, id := range s.lru(func(id string, r *room) bool { return r.rec != nil && !r.joined && !s.inView(id) }) {
-		if n <= s.lim.Rooms {
+	for _, id := range s.lru(func(id string, r *room) bool { return !r.joined && !r.mode.tracked && !s.inView(id) }) {
+		if len(s.rooms) <= s.lim.Rooms {
 			return
 		}
-		s.dropRecord(id)
+		s.dropRoom(id)
 		rep.Dropped = append(rep.Dropped, id)
-		n--
 	}
 }
 
+// dropRoom forgets everything about a room that is not joined: its
+// messages, segments, marks, record, and member state. It goes from the
+// store, with its floor; a later record or message starts it again.
+func (s *Store) dropRoom(id string) {
+	s.Trim(id, proto.MaxLogID+1)
+	r := s.rooms[id]
+	r.cov, r.mode.marks, r.mode.failed = nil, nil, false
+	s.dropRecord(id)
+}
+
 func (s *Store) evictBytes(rep *EvictReport) {
-	over := func() bool { return s.bytes > s.lim.RecordBytes }
-	if !over() {
+	if s.bytes <= s.lim.RecordBytes {
+		s.stuck = 0
 		return
 	}
+	target := s.lim.RecordBytes - s.lim.RecordBytes/10
+	over := func() bool { return s.bytes > target }
+	if s.stuck != 0 && s.bytes < s.stuck+s.lim.RecordBytes/64 {
+		return // the last pass freed all it could
+	}
+	s.evictSteps(rep, over)
+	if s.bytes > s.lim.RecordBytes {
+		s.stuck = s.bytes
+	} else {
+		s.stuck = 0
+	}
+}
+
+func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 	// 1. The old end of rooms not in view, least recently viewed first.
 	for _, id := range s.lru(func(id string, _ *room) bool {
 		return !s.inView(id) && len(s.homed[id]) > s.lim.EvictKeep
@@ -217,8 +264,12 @@ func (s *Store) evictBytes(rep *EvictReport) {
 			return
 		}
 	}
-	// 2. Room records of rooms that are not joined.
-	for _, id := range s.lru(func(id string, r *room) bool { return r.rec != nil && !r.joined && !s.inView(id) }) {
+	// 2. Room records and member state of rooms that are not joined. A
+	// tracked room is joined (docs/DESIGN.md §6.3); a stale flag must not
+	// cost it its record.
+	for _, id := range s.lru(func(id string, r *room) bool {
+		return !r.joined && !r.mode.tracked && !s.inView(id) && (r.rec != nil || r.listSet || len(r.mships) > 0)
+	}) {
 		s.dropRecord(id)
 		rep.Dropped = append(rep.Dropped, id)
 		if !over() {
@@ -232,22 +283,60 @@ func (s *Store) evictBytes(rep *EvictReport) {
 			rep.ViewLimited = true
 			s.rooms[s.view.room].limited = true
 		}
+		if !over() {
+			return
+		}
+	}
+	// 4. Reaction sets of messages that are not loaded (no total shows
+	// them) and that lie in no segment of their room: I1 does not hold them.
+	for id, st := range s.reax {
+		if s.msgs[id] != nil {
+			continue
+		}
+		for uid, set := range st.sets {
+			if r := s.rooms[set.room]; r == nil || !r.cov.closedHolds(set.log) {
+				delete(st.sets, uid)
+				s.bytes -= set.size
+			}
+		}
+		if len(st.sets) == 0 {
+			s.bytes -= st.size()
+			delete(s.reax, id)
+		}
+	}
+	// Then direct-mode rooms not in view: their scrollback is session-only,
+	// and with no segment there is no I1 to keep.
+	for _, id := range s.lru(func(id string, r *room) bool {
+		return !s.inView(id) && !r.mode.tracked && len(r.cov) == 0 && len(s.homed[id]) > 0
+	}) {
+		if !over() {
+			return
+		}
+		if s.rooms[id].joined {
+			s.Trim(id, proto.MaxLogID+1)
+			rep.Trimmed = append(rep.Trimmed, id)
+		} else {
+			s.dropRoom(id)
+			rep.Dropped = append(rep.Dropped, id)
+		}
 	}
 }
 
-// evictMoved forgets the oldest remembered moved messages past Moved. A
-// forgotten one can come back as a ghost in a room it left, if a stale page
-// of that room is loaded again: a bounded cost of a bounded store.
+// evictMoved forgets the oldest remembered moved messages past Moved,
+// down to 9/10 of it. A forgotten one can come back as a ghost in a room it
+// left, if a stale page of that room is loaded again (N37): a bounded cost of
+// a bounded store.
 func (s *Store) evictMoved() {
 	if len(s.gone) <= s.lim.Moved {
 		return
 	}
+	keep := s.lim.Moved - s.lim.Moved/10
 	ids := make([]LogID, 0, len(s.gone))
 	for id := range s.gone {
 		ids = append(ids, id)
 	}
 	slices.SortFunc(ids, func(a, b LogID) int { return cmp.Or(cmp.Compare(s.gone[a].log, s.gone[b].log), cmp.Compare(a, b)) })
-	for _, id := range ids[:len(ids)-s.lim.Moved] {
+	for _, id := range ids[:len(ids)-keep] {
 		s.forget(id)
 	}
 }
@@ -283,29 +372,40 @@ func (s *Store) trimNewest(roomID string, n int) bool {
 	return s.trimTo(roomID, logs[n]+1)
 }
 
-// trimTo is Trim(room, x) for eviction, with x lowered to C+1 so that the
-// tip keeps its checkpoint (docs/DESIGN.md §6.2). It reports whether
-// anything was dropped.
+// trimTo is Trim(room, x) for eviction, except that the tip keeps its
+// checkpoint C (docs/DESIGN.md §6.2): Trim stops at C+1. In a covered room C
+// follows the live records, so little lies above it. In a failed room, or
+// one no longer tracked, C does not move (docs/DESIGN.md §6.5), so the
+// messages above C up to x go too, without touching the segments: they lie
+// in none, so I1 holds, and the failure row already says that messages after
+// C may be missing. It reports whether anything changed.
 func (s *Store) trimTo(roomID string, x LogID) bool {
-	if r := s.rooms[roomID]; r != nil && len(r.cov) > 0 {
-		x = min(x, r.cov[len(r.cov)-1].Hi+1)
+	r := s.rooms[roomID]
+	if r == nil {
+		return false
 	}
-	before := s.bytes
-	s.Trim(roomID, x)
-	return s.bytes < before
+	bytes, cov, marks := s.bytes, slices.Clone(r.cov), len(r.mode.marks)
+	if n := len(r.cov); n > 0 && x > r.cov[n-1].Hi+1 {
+		s.Trim(roomID, r.cov[n-1].Hi+1)
+		if !r.mode.tracked || r.mode.failed {
+			s.dropMessages(roomID, x)
+		}
+	} else {
+		s.Trim(roomID, x)
+	}
+	return s.bytes < bytes || !slices.Equal(cov, r.cov) || len(r.mode.marks) != marks
 }
 
 // dropRecord forgets a room's record, its delivery state, and its member
-// state. A room that then holds nothing goes from the store entirely; its
-// floor goes with it (a room that is not joined is not paged).
+// state. Its recLog stays, so an older record does not come back in its
+// place (§2.3). A room that then holds nothing goes from the store
+// entirely, with its floor and recLog (N37; a room that is not joined is not
+// paged).
 func (s *Store) dropRecord(id string) {
 	r := s.rooms[id]
-	s.bytes -= 2*int64(len(r.rec)) + r.listBytes
-	for _, ms := range r.mships {
-		s.bytes -= ms.size
-	}
-	r.rec, r.recLog, r.latest, r.memberCount = nil, 0, 0, -1
-	r.list, r.listSet, r.listPos, r.listBytes, r.mships = nil, false, 0, 0, nil
+	s.bytes -= 2 * int64(len(r.rec))
+	s.dropMembers(r)
+	r.rec, r.latest, r.memberCount = nil, 0, -1
 	if len(s.homed[id]) == 0 && len(r.cov) == 0 && !r.mode.tracked && !r.mode.failed && len(r.mode.marks) == 0 && !s.inView(id) {
 		delete(s.rooms, id)
 		delete(s.homed, id)
@@ -313,4 +413,13 @@ func (s *Store) dropRecord(id string) {
 		delete(s.grown, id)
 		s.bytes -= roomCost + int64(len(id))
 	}
+}
+
+// dropMembers forgets a room's members list and memberships.
+func (s *Store) dropMembers(r *room) {
+	s.bytes -= r.listBytes
+	for _, ms := range r.mships {
+		s.bytes -= ms.size
+	}
+	r.list, r.listSet, r.listPos, r.listBytes, r.mships = nil, false, 0, 0, nil
 }
