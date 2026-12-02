@@ -1,0 +1,209 @@
+package persist
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"syscall"
+	"time"
+)
+
+// ServersDir is the directory under the state directory that holds one
+// directory per server (docs/DESIGN.md §6.2).
+const ServersDir = "servers"
+
+// ServerKey is the name of a server's directory: the first 16 hex digits of
+// SHA-256 of its normalized address (docs/DESIGN.md §6.2). The address
+// itself never becomes a path.
+func ServerKey(addr string) string {
+	sum := sha256.Sum256([]byte(addr))
+	return hex.EncodeToString(sum[:8])
+}
+
+// ServerDir is the directory of the server at the normalized address addr.
+func ServerDir(stateDir, addr string) string {
+	return filepath.Join(stateDir, ServersDir, ServerKey(addr))
+}
+
+// EnsureServerDir creates and checks the state directory, its servers
+// directory, and the directory of addr, each with mode 0700
+// (docs/DESIGN.md §9.6), and returns the last.
+func EnsureServerDir(stateDir, addr string) (string, error) {
+	dir := ServerDir(stateDir, addr)
+	for _, d := range []string{stateDir, filepath.Dir(dir), dir} {
+		if err := EnsureDir(d); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+// ReadPrivate reads a file of at most limit bytes without following a
+// symlink, after checking the file it opened: a regular file owned by the
+// current user, mode 0600 (docs/DESIGN.md §9.6). A missing file is an
+// error that matches fs.ErrNotExist.
+func ReadPrivate(path string, limit int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		if errors.Is(err, syscall.ELOOP) {
+			return nil, fmt.Errorf("%w: %s is a symlink", ErrUnsafe, path)
+		}
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if err := checkPrivate(path, fi, false); err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, fmt.Errorf("%s is larger than %d bytes", path, limit)
+	}
+	return b, nil
+}
+
+// WritePrivate replaces path with data: a temp file from os.CreateTemp in
+// the same directory, mode 0600, synced, then renamed over path
+// (docs/DESIGN.md §6.2, §9.6). A reader sees the old file or the new one,
+// never a part. The directory must have passed EnsureDir.
+func WritePrivate(path string, data []byte) (err error) {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	// CreateTemp makes the file 0600 already; say so in case that changes.
+	if err = f.Chmod(0o600); err != nil {
+		return err
+	}
+	if _, err = f.Write(data); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// ErrLockTimeout is returned by Lock when the lock stayed taken.
+var ErrLockTimeout = errors.New("the lock is held by another process")
+
+// FileLock is an exclusive advisory lock on a lock file (flock(2)). The
+// lock file is separate from the file it guards, because a lock on a file
+// that is replaced by rename is lost with the old inode (docs/DESIGN.md
+// §7.6).
+type FileLock struct{ f *os.File }
+
+// lockPoll is how often Lock tries again.
+const lockPoll = 50 * time.Millisecond
+
+// Lock takes the lock on path, creating the file with mode 0600, and waits
+// at most wait for it (docs/DESIGN.md §7.6). It returns ErrLockTimeout when
+// the wait ran out, and ctx.Err() when ctx ended first.
+func Lock(ctx context.Context, path string, wait time.Duration) (*FileLock, error) {
+	f, err := openLockFile(path)
+	if err != nil {
+		return nil, err
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	tick := time.NewTicker(lockPoll)
+	defer tick.Stop()
+	for {
+		ok, err := tryFlock(f)
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		if ok {
+			return &FileLock{f: f}, nil
+		}
+		select {
+		case <-ctx.Done():
+			f.Close()
+			return nil, ctx.Err()
+		case <-deadline.C:
+			f.Close()
+			return nil, ErrLockTimeout
+		case <-tick.C:
+		}
+	}
+}
+
+// TryLock takes the lock on path if it is free; ok is false when another
+// process holds it.
+func TryLock(path string) (l *FileLock, ok bool, err error) {
+	f, err := openLockFile(path)
+	if err != nil {
+		return nil, false, err
+	}
+	got, err := tryFlock(f)
+	if err != nil || !got {
+		f.Close()
+		return nil, false, err
+	}
+	return &FileLock{f: f}, true, nil
+}
+
+// Unlock releases the lock. It may be called more than once.
+func (l *FileLock) Unlock() {
+	if l == nil || l.f == nil {
+		return
+	}
+	// Closing the descriptor releases the flock.
+	l.f.Close()
+	l.f = nil
+}
+
+func openLockFile(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		if errors.Is(err, syscall.ELOOP) {
+			return nil, fmt.Errorf("%w: %s is a symlink", ErrUnsafe, path)
+		}
+		return nil, err
+	}
+	fi, err := f.Stat()
+	if err == nil {
+		err = checkPrivate(path, fi, false)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func tryFlock(f *os.File) (bool, error) {
+	for {
+		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		switch {
+		case err == nil:
+			return true, nil
+		case errors.Is(err, syscall.EINTR):
+			continue
+		case errors.Is(err, syscall.EWOULDBLOCK):
+			return false, nil
+		}
+		return false, err
+	}
+}

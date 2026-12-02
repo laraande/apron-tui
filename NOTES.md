@@ -32,6 +32,9 @@ N19; observations for N2 and N19 from the demo and apron-go/11; N41, N42, N43 ad
 Revised on 2026-12-01 with M1.1c (`tail`): N44 added; N7 and N17 say how
 `tail` shows them.
 
+Revised on 2026-12-01 with M1.2a (token store, token sign-in): test for
+N11; N45 added from the demo.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -56,7 +59,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
 | N10 | No request ends a session | upstream | M1 | — | open, interim |
-| N11 | Token rotation across processes | upstream | M1 | — | open, interim |
+| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
@@ -88,6 +91,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token not tried yet |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -272,6 +276,11 @@ time, and a long-running process may reconnect hours later.
   the whole round trip: read the token, send `auth`, receive the result, save
   the new token. A token given for one run (`--token`, `APRON_TOKEN`,
   `--guest`) is never written unless `--save`. Design §7.6.
+- Code: `internal/auth/store.go` (`Credentials`, `Held`),
+  `internal/client/session.go` (`signIn`, `granted`, `authResult`). Test:
+  `TestN11_ConcurrentSignInsRotateNewestStored` (two sessions against a
+  server that rotates on every sign-in and denies a replaced token: both
+  sign in, and the newest token is stored).
 
 ### N12. A thread has no link to a message (§4.2, §4.4)
 
@@ -785,6 +794,25 @@ into its output under the same label.
   filtered by id from then on.
 - Code: `cmd/apron-tui/tail.go` (`tailer.rooms`). Test:
   `TestN44_RoomFilterAmbiguousTitle`.
+
+### N45. Does a server deny a token on a connection without `Origin`? (§3.2.1, §4.10, §4.12.4)
+
+An app sends no `Origin` (§4.12.4). §4.10 lets a server accept a token from
+a passkey finish with `credential` only on a connection whose `Origin` is the
+ceremony's origin. §4.12.4 says servers MUST NOT refuse a token from a code
+sign-in because of `Origin`. Other tokens, such as one from the demo's
+`/invite-device` command or an invite (B.3), are covered by neither rule.
+
+- Observed on the demo (`apron-cloudflare-demo/11`), 2026-12-01: an
+  unknown token gets `denied` with the message "This connection sends no
+  Origin; passkeys need a configured origin". That may be the message for
+  any bad token on such a connection, or a refusal of every token there.
+- To observe: sign in with a valid `/invite-device` token through
+  `apron-tui tail --token-stdin` (M1.2b), on the demo and on apron-go/10.
+- Interim: send no `Origin`, for every scheme. A `denied` is shown with the
+  server's message, and the session is signed out.
+- Code: `internal/client/ws.go` (`dial`). Test:
+  `TestN45_TokenSignInSendsNoOrigin`.
 
 ## Closed
 

@@ -1,6 +1,6 @@
-// Package auth holds what sign-in needs: server address normalization and the
-// loopback test (docs/DESIGN.md §7.6, §9.5). The token store and the OAuth
-// sign-in flow arrive with M1.2 and M1.3.
+// Package auth holds what sign-in needs: server address normalization, the
+// loopback test, and the account and token store (docs/DESIGN.md §7.6,
+// §9.5). The OAuth sign-in flow arrives with M1.3.
 package auth
 
 import (

@@ -1,6 +1,7 @@
 // Package persist keeps apron-tui's state on disk (docs/DESIGN.md §6.2,
-// §9.6). This file holds the rules that every file in the state directory
-// follows; checkpoints and read cursors arrive with M2.1.
+// §9.6). This file and private.go hold the rules that every file in the
+// state directory follows: private modes, atomic writes, lock files.
+// Checkpoints and read cursors arrive with M2.1.
 package persist
 
 import (

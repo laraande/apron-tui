@@ -1,0 +1,360 @@
+package auth
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/persist"
+)
+
+const addr = "wss://chat.example/"
+
+func newStore(t *testing.T) (*Store, string) {
+	t.Helper()
+	sd := filepath.Join(t.TempDir(), "state")
+	return NewStore(sd), sd
+}
+
+func accountPath(sd string) string {
+	return filepath.Join(persist.ServerDir(sd, addr), AccountFile)
+}
+
+// save stores a directly, as a finished login would.
+func save(t *testing.T, s *Store, a Account) {
+	t.Helper()
+	h, err := s.Lock(t.Context(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Unlock()
+	if err := h.Save(a); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// S-L5: account files are 0600 in a 0700 directory.
+func TestAccountFileModes(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	fi, err := os.Lstat(accountPath(sd))
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("account.json: %v, %v", fi.Mode(), err)
+	}
+	for _, d := range []string{sd, filepath.Dir(filepath.Dir(accountPath(sd))), filepath.Dir(accountPath(sd))} {
+		if fi, err := os.Lstat(d); err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v, %v", d, fi.Mode(), err)
+		}
+	}
+	a, ok, err := s.Load(addr)
+	if err != nil || !ok || a != (Account{Address: addr, Scheme: "token", Token: "t1", UserID: "ada"}) {
+		t.Errorf("Load = %+v, %v, %v", a, ok, err)
+	}
+	b, _ := os.ReadFile(accountPath(sd))
+	if !bytes.Contains(b, []byte(`"version": 1`)) || !bytes.Contains(b, []byte(`"address": "wss://chat.example/"`)) {
+		t.Errorf("file:\n%s", b)
+	}
+}
+
+// S-L5: a file with another mode, or a symlink, is refused, by path.
+func TestAccountFileRefused(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	p := accountPath(sd)
+	os.Chmod(p, 0o644)
+	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("0644: %v", err)
+	}
+	if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Acquire 0644: %v", err)
+	}
+	other := filepath.Join(t.TempDir(), "other.json")
+	os.WriteFile(other, []byte(`{"version":1}`), 0o600)
+	os.Remove(p)
+	os.Symlink(other, p)
+	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("symlink: %v", err)
+	}
+}
+
+func TestAccountFileContent(t *testing.T) {
+	s, sd := newStore(t)
+	if _, ok, err := s.Load(addr); ok || err != nil {
+		t.Errorf("empty store: %v, %v", ok, err)
+	}
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	p := accountPath(sd)
+	for name, content := range map[string]string{
+		"not JSON":        `{`,
+		"other version":   `{"version":2,"address":"wss://chat.example/","scheme":"token","token":"x"}`,
+		"unknown scheme":  `{"version":1,"address":"wss://chat.example/","scheme":"magic"}`,
+		"token without":   `{"version":1,"address":"wss://chat.example/","scheme":"token"}`,
+		"duplicate names": `{"version":1,"address":"wss://chat.example/","scheme":"token","token":"a","token":"b"}`,
+	} {
+		persist.WritePrivate(p, []byte(content))
+		if _, _, err := s.Load(addr); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// docs/DESIGN.md §6.2: a file that names another address is discarded.
+	persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"x"}`))
+	if _, ok, err := s.Load(addr); ok || err != nil {
+		t.Errorf("other address: %v, %v", ok, err)
+	}
+	persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":true}`))
+	if a, ok, err := s.Load(addr); !ok || err != nil || a.Scheme != "guest" {
+		t.Errorf("guest with an unknown key: %+v %v %v", a, ok, err)
+	}
+}
+
+func TestStoredNoAccountReleasesLock(t *testing.T) {
+	s, sd := newStore(t)
+	if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, ErrNoAccount) {
+		t.Fatalf("Acquire = %v", err)
+	}
+	if s.Busy(addr) {
+		t.Error("the lock is still held")
+	}
+	if _, err := os.Lstat(accountPath(sd)); err == nil {
+		t.Error("an account file was written")
+	}
+}
+
+// docs/DESIGN.md §7.6: a stored session saves rotations, and a result that
+// changes nothing leaves the file byte-identical.
+func TestStoredSavesRotation(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	c := Stored(s, addr)
+	if c.Ephemeral() {
+		t.Error("stored credentials say ephemeral")
+	}
+	g, err := c.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Busy(addr) {
+		t.Error("the lock is not held during the sign-in")
+	}
+	if g.Account().Token != "t1" {
+		t.Errorf("account %+v", g.Account())
+	}
+	before, _ := os.ReadFile(accountPath(sd))
+	if err := g.Signed("ada", ""); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	g.Release()
+	if after, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(before, after) {
+		t.Errorf("a result without a token rewrote the file:\n%s", after)
+	}
+	g, _ = c.Acquire(t.Context())
+	if err := g.Signed("ada", "t2"); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	if a, _, _ := s.Load(addr); a.Token != "t2" {
+		t.Errorf("stored %+v, want t2", a)
+	}
+	// Nothing is cached: the next sign-in reads what another process saved.
+	save(t, s, Account{Scheme: "token", Token: "t3", UserID: "ada"})
+	g, _ = c.Acquire(t.Context())
+	defer g.Release()
+	if g.Account().Token != "t3" {
+		t.Errorf("next sign-in uses %q, want t3", g.Account().Token)
+	}
+}
+
+// docs/DESIGN.md §7.6: an ephemeral session writes nothing, and keeps a
+// rotated token in memory.
+func TestEphemeralWritesNothing(t *testing.T) {
+	s, sd := newStore(t)
+	_ = s
+	c := Ephemeral(addr, Account{Scheme: "token", Token: "x"})
+	if !c.Ephemeral() {
+		t.Error("not ephemeral")
+	}
+	g, err := c.Acquire(t.Context())
+	if err != nil || g.Account() != (Account{Address: addr, Scheme: "token", Token: "x"}) {
+		t.Fatalf("%+v, %v", g.Account(), err)
+	}
+	if err := g.Signed("ada", "y"); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	g, _ = c.Acquire(t.Context())
+	if g.Account().Token != "y" {
+		t.Errorf("rotated token not kept: %+v", g.Account())
+	}
+	if _, err := os.Lstat(sd); err == nil {
+		t.Error("the state directory was created")
+	}
+}
+
+func TestGuestResult(t *testing.T) {
+	s, _ := newStore(t)
+	// A guest without a token stays a guest (decision D1).
+	c := Saving(s, addr, Account{Scheme: "guest"}, false)
+	g, _ := c.Acquire(t.Context())
+	g.Signed("guest_1", "")
+	g.Release()
+	if a, ok, _ := s.Load(addr); !ok || a.Scheme != "guest" || a.UserID != "guest_1" || a.Token != "" {
+		t.Errorf("stored %+v", a)
+	}
+	// A guest result with a token signs in by token next time (§3.2.1).
+	g, _ = c.Acquire(t.Context())
+	if g.Account().Scheme != "guest" {
+		t.Errorf("account %+v", g.Account())
+	}
+	g.Signed("guest_2", "tok")
+	g.Release()
+	if a, _, _ := s.Load(addr); a.Scheme != "token" || a.Token != "tok" || a.UserID != "guest_2" {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+func TestSaving(t *testing.T) {
+	s, _ := newStore(t)
+	c := Saving(s, addr, Account{Scheme: "token", Token: "invite"}, false)
+	if c.Ephemeral() {
+		t.Error("--save is ephemeral")
+	}
+	g, err := c.Acquire(t.Context())
+	if err != nil || g.Account().Token != "invite" {
+		t.Fatal(g, err)
+	}
+	// B.3: the result's own token replaces the invite.
+	if err := g.Signed("ada", "own"); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	if a, _, _ := s.Load(addr); a.Token != "own" || a.UserID != "ada" {
+		t.Errorf("stored %+v", a)
+	}
+	// From now on it reads the store.
+	save(t, s, Account{Scheme: "token", Token: "newer", UserID: "ada"})
+	g, _ = c.Acquire(t.Context())
+	defer g.Release()
+	if g.Account().Token != "newer" {
+		t.Errorf("after saving: %+v", g.Account())
+	}
+}
+
+// docs/DESIGN.md §7.6: --save over another user's account needs --replace.
+func TestSavingOtherUser(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
+	before, _ := os.ReadFile(accountPath(sd))
+	c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, false)
+	g, _ := c.Acquire(t.Context())
+	err := g.Signed("ada", "adas2")
+	g.Release()
+	var oe *OtherUserError
+	if !errors.As(err, &oe) || oe.Stored != "bob" {
+		t.Fatalf("Signed = %v", err)
+	}
+	if after, _ := os.ReadFile(accountPath(sd)); !bytes.Equal(before, after) {
+		t.Error("bob's account was changed")
+	}
+	if !c.Ephemeral() {
+		t.Error("not ephemeral after the refusal")
+	}
+	g, _ = c.Acquire(t.Context())
+	if g.Account().Token != "adas2" {
+		t.Errorf("kept %+v", g.Account())
+	}
+	g.Release()
+
+	c = Saving(s, addr, Account{Scheme: "token", Token: "adas"}, true)
+	g, _ = c.Acquire(t.Context())
+	if err := g.Signed("ada", ""); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	if a, _, _ := s.Load(addr); a.UserID != "ada" || a.Token != "adas" {
+		t.Errorf("with replace: %+v", a)
+	}
+}
+
+func TestSaveFailureKeepsTokenInMemory(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	c := Stored(s, addr)
+	g, _ := c.Acquire(t.Context())
+	dir := filepath.Dir(accountPath(sd))
+	os.Chmod(dir, 0o500) // no new files
+	defer os.Chmod(dir, 0o700)
+	if err := g.Signed("ada", "t2"); err == nil {
+		t.Skip("the directory is writable anyway (root?)")
+	}
+	g.Release()
+	os.Chmod(dir, 0o700)
+	if !c.Ephemeral() {
+		t.Error("not ephemeral after a failed save")
+	}
+	g, _ = c.Acquire(t.Context())
+	defer g.Release()
+	if g.Account().Token != "t2" {
+		t.Errorf("the new token was lost: %+v", g.Account())
+	}
+}
+
+// docs/DESIGN.md §7.6: the lock is awaited for at most 30 s.
+func TestLockBusy(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	l, ok, err := persist.TryLock(filepath.Join(filepath.Dir(accountPath(sd)), LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if !s.Busy(addr) {
+		t.Error("Busy = false")
+	}
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, ErrLockBusy) {
+			t.Errorf("Acquire = %v", err)
+		}
+		if d := time.Since(start); d < LockWait {
+			t.Errorf("gave up after %v", d)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := Stored(s, addr).Acquire(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("Acquire with a cancelled context = %v", err)
+		}
+	})
+}
+
+func TestRemove(t *testing.T) {
+	s, sd := newStore(t)
+	if s.Has(addr) || s.Busy(addr) {
+		t.Error("empty store has or is busy")
+	}
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	persist.WritePrivate(filepath.Join(filepath.Dir(accountPath(sd)), "state.json"), []byte("{}"))
+	if !s.Has(addr) {
+		t.Error("Has = false")
+	}
+	if err := s.Remove(addr); err != nil {
+		t.Fatal(err)
+	}
+	if s.Has(addr) {
+		t.Error("still there")
+	}
+	if _, err := os.Lstat(filepath.Join(sd, persist.ServersDir)); err != nil {
+		t.Errorf("the servers directory went too: %v", err)
+	}
+}
+
+func TestOtherUserErrorText(t *testing.T) {
+	if (&OtherUserError{Stored: "bob"}).Error() == "" {
+		t.Error("empty")
+	}
+}

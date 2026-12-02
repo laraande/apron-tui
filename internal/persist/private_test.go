@@ -1,0 +1,188 @@
+package persist
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestServerKey(t *testing.T) {
+	a, b := ServerKey("wss://chat.example/"), ServerKey("wss://chat.example/ws")
+	if !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(a) {
+		t.Errorf("key %q is not 16 hex digits", a)
+	}
+	if a == b {
+		t.Error("two addresses share a key")
+	}
+	if a != ServerKey("wss://chat.example/") {
+		t.Error("the key is not stable")
+	}
+	// SHA-256("wss://chat.example/"), first 8 bytes.
+	if a != "1975a1723577a698" {
+		t.Errorf("key %q", a)
+	}
+}
+
+func TestEnsureServerDir(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := EnsureServerDir(sd, "wss://chat.example/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir != ServerDir(sd, "wss://chat.example/") {
+		t.Errorf("dir %s", dir)
+	}
+	for _, d := range []string{sd, filepath.Join(sd, ServersDir), dir} {
+		fi, err := os.Lstat(d)
+		if err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v, %v", d, fi.Mode(), err)
+		}
+	}
+	// A state directory that others can read is refused, by path (S-L5).
+	if err := os.Chmod(sd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EnsureServerDir(sd, "wss://chat.example/"); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0755 state dir: %v", err)
+	}
+}
+
+func TestWriteReadPrivate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f.json")
+	if _, err := ReadPrivate(path, 10); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing: %v", err)
+	}
+	for _, data := range []string{"one", "second"} {
+		if err := WritePrivate(path, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		b, err := ReadPrivate(path, 10)
+		if err != nil || string(b) != data {
+			t.Errorf("read %q, %v; want %q", b, err, data)
+		}
+	}
+	fi, _ := os.Lstat(path)
+	if fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 {
+		t.Errorf("temp files left: %v", entries)
+	}
+	if _, err := ReadPrivate(path, 3); err == nil {
+		t.Error("a file over the limit was read")
+	}
+}
+
+// S-L5: a file with another mode, a symlink, or a directory is refused.
+func TestReadPrivateRefuses(t *testing.T) {
+	dir := t.TempDir()
+	open := filepath.Join(dir, "open")
+	os.WriteFile(open, []byte("x"), 0o644)
+	os.Chmod(open, 0o644)
+	if _, err := ReadPrivate(open, 10); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0644: %v", err)
+	}
+	target := filepath.Join(dir, "target")
+	os.WriteFile(target, []byte("x"), 0o600)
+	link := filepath.Join(dir, "link")
+	os.Symlink(target, link)
+	if _, err := ReadPrivate(link, 10); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("symlink: %v", err)
+	}
+	sub := filepath.Join(dir, "sub")
+	os.Mkdir(sub, 0o600)
+	if _, err := ReadPrivate(sub, 10); err == nil {
+		t.Error("a directory was read")
+	}
+}
+
+func TestWritePrivateMissingDir(t *testing.T) {
+	if err := WritePrivate(filepath.Join(t.TempDir(), "no", "f"), nil); err == nil {
+		t.Error("wrote into a missing directory")
+	}
+}
+
+func TestLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	l, err := Lock(t.Context(), path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := TryLock(path); ok || err != nil {
+		t.Errorf("TryLock on a held lock: %v, %v", ok, err)
+	}
+	got := make(chan error, 1)
+	go func() {
+		l2, err := Lock(t.Context(), path, time.Minute)
+		l2.Unlock()
+		got <- err
+	}()
+	time.Sleep(3 * lockPoll)
+	l.Unlock()
+	l.Unlock() // twice is fine
+	if err := <-got; err != nil {
+		t.Errorf("Lock after Unlock: %v", err)
+	}
+	l3, ok, err := TryLock(path)
+	if !ok || err != nil {
+		t.Errorf("TryLock on a free lock: %v, %v", ok, err)
+	}
+	l3.Unlock()
+	fi, _ := os.Lstat(path)
+	if fi.Mode().Perm() != 0o600 {
+		t.Errorf("lock file mode %v", fi.Mode())
+	}
+	var nilLock *FileLock
+	nilLock.Unlock()
+}
+
+func TestLockTimeoutAndCancel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	held, ok, err := TryLock(path)
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer held.Unlock()
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		if _, err := Lock(t.Context(), path, 30*time.Second); !errors.Is(err, ErrLockTimeout) {
+			t.Errorf("Lock = %v, want ErrLockTimeout", err)
+		}
+		if d := time.Since(start); d < 30*time.Second || d > 31*time.Second {
+			t.Errorf("waited %v", d)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if _, err := Lock(ctx, path, time.Minute); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Lock = %v, want the context's error", err)
+		}
+	})
+}
+
+func TestLockRefusesSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	os.WriteFile(target, nil, 0o600)
+	link := filepath.Join(dir, "x.lock")
+	os.Symlink(target, link)
+	if _, err := Lock(t.Context(), link, time.Second); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("Lock: %v", err)
+	}
+	if _, _, err := TryLock(link); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("TryLock: %v", err)
+	}
+	open := filepath.Join(dir, "open.lock")
+	os.WriteFile(open, nil, 0o644)
+	os.Chmod(open, 0o644)
+	if _, _, err := TryLock(open); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0644 lock file: %v", err)
+	}
+}

@@ -96,6 +96,7 @@ Dependency direction (an arrow means "imports"; nothing imports upward):
 cmd ──> ui ──> client ──> proto
  │       │       ├──> store ──> proto
  │       │       ├──> auth ──> proto
+ │       │       │     └──> persist
  │       │       ├──> persist
  │       │       └──> livetext
  │       ├──> render ──> sanitize
@@ -130,7 +131,9 @@ Why the extra packages:
   arithmetic are the part most likely to lose or duplicate messages. As a pure
   package it runs the shared replay fixtures and `history.json` directly.
 - `persist` is separate from `auth` because tokens are credentials, with
-  stricter handling, and checkpoints are not.
+  stricter handling, and checkpoints are not. `auth` uses only the file rules
+  of `persist` (private files, atomic writes, lock files, D§9.6) for the
+  account store; `persist` knows nothing of tokens.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 
