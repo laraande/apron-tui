@@ -746,6 +746,17 @@ func TestServerClosesConnection(t *testing.T) {
 	}
 }
 
+// A bare address is wss://; a local server without TLS gets a reason that
+// says to write ws://.
+func TestDialPlainServerWithTLS(t *testing.T) {
+	hs := httptest.NewServer(http.NotFoundHandler())
+	defer hs.Close()
+	h := start(t, &fakeserver.Server{URL: "wss://" + hs.Listener.Addr().String() + "/"}, nil)
+	if ee := h.waitEnd(Closed); !strings.Contains(ee.Reason, "write the address with ws://") {
+		t.Errorf("reason %q", ee.Reason)
+	}
+}
+
 // An HTTP answer that is not a WebSocket upgrade.
 func TestDialNotWebSocket(t *testing.T) {
 	hs := httptest.NewServer(http.NotFoundHandler())

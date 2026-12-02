@@ -1,0 +1,269 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// syncBuf is a bytes.Buffer safe for the tail goroutine and the test.
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuf) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// waitFor polls until buf holds sub.
+func waitFor(t *testing.T, buf *syncBuf, sub string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(buf.String(), sub) {
+		if time.Now().After(deadline) {
+			t.Fatalf("output lacks %q:\n%s", sub, buf.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+type tailRun struct {
+	stdout, stderr *syncBuf
+	code           chan int
+	cancel         context.CancelFunc
+	stateDir       string
+}
+
+func startTail(t *testing.T, cfgDir string, args ...string) *tailRun {
+	t.Helper()
+	if cfgDir == "" {
+		cfgDir = filepath.Join(t.TempDir(), "none")
+	}
+	r := &tailRun{stdout: &syncBuf{}, stderr: &syncBuf{}, code: make(chan int, 1), stateDir: filepath.Join(t.TempDir(), "state")}
+	env := tailEnv{
+		configDir:  func() (string, error) { return cfgDir, nil },
+		stateDir:   func() (string, error) { return r.stateDir, nil },
+		newSession: client.New,
+		now:        func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) },
+		loc:        time.UTC,
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	r.cancel = cancel
+	go func() { r.code <- tailWith(ctx, env, args, out.New(r.stdout), out.New(r.stderr)) }()
+	t.Cleanup(cancel)
+	return r
+}
+
+func (r *tailRun) wait(t *testing.T) int {
+	t.Helper()
+	select {
+	case c := <-r.code:
+		return c
+	case <-time.After(10 * time.Second):
+		t.Fatal("tail did not exit")
+		return -1
+	}
+}
+
+const tailServer = `{"apron":11,"auth":["webauthn","token"],"signup":["guest"],"capabilities":["rooms","history"],"title":"Fake Chat"}`
+
+// 1724803200042 ms is 2024-08-28 00:00:00.042 UTC.
+func msg(id, log, room, from, extra string) string {
+	return `{"message_id":"` + id + `","log_id":"` + log + `","room_id":"` + room + `","from":` + from + extra + `}`
+}
+
+func TestTailPrintsLiveMessages(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	c.Notify("message", `{"from":{"user_id":"~private"},"body":{"text":"Welcome\n\nto *demo*","format":"markdown"}}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7","name":"Guest 7"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[{"room_id":"general","title":"General","log_id":"1"},{"room_id":"r2","log_id":"2"}]}`)
+	waitFor(t, r.stderr, "tail: live")
+
+	ada := `{"user_id":"ada","name":"Ada"}`
+	c.Notify("message", msg("1724803200042", "1724803200042", "general", ada, `,"body":{"text":"hello\nworld"}`))
+	c.Notify("message", msg("1724803200042", "1724803260000", "general", ada, `,"body":{"text":"hello again"}`))
+	c.Notify("message", msg("1724803200042", "1724803320000", "general", ada, `,"deleted":true`))
+	c.Notify("message", msg("1724803400000", "1724803400000", "r2", `{"user_id":"bob"}`, `,"body":{"text":"","embeds":[{"kind":"terminal","title":"make"}]}`))
+	c.Notify("message", `{"room_id":"general","from":{"user_id":"~server"},"body":{"text":"a transient notice"}}`)
+	waitFor(t, r.stdout, "a transient notice")
+	r.cancel()
+	if code := r.wait(t); code != 0 {
+		t.Errorf("exit %d after interrupt", code)
+	}
+	want := strings.Join([]string{
+		"09:00 * Welcome to *demo*",
+		"00:00 #General <Ada> hello world",
+		"00:01 #General <Ada> hello again (edited)",
+		"00:02 #General <Ada> (deleted)",
+		"00:03 #r2 <bob> [terminal: make]",
+		"09:00 #General * a transient notice",
+	}, "\n") + "\n"
+	if got := r.stdout.String(); got != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
+	}
+	errOut := r.stderr.String()
+	for _, sub := range []string{"tail: Fake Chat (" + srv.URL + ")", "signed in as Guest 7 (@guest_7), a new guest identity"} {
+		if !strings.Contains(errOut, sub) {
+			t.Errorf("stderr lacks %q:\n%s", sub, errOut)
+		}
+	}
+}
+
+func TestTailRoomFilterAndJSON(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", srv.URL, "#General", "--guest", "--json")
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[{"room_id":"general","title":"General","log_id":"1"},{"room_id":"r2","log_id":"2"}]}`)
+	waitFor(t, r.stderr, "printing #General")
+	c.Notify("message", msg("10", "10", "r2", `{"user_id":"bob"}`, `,"body":{"text":"elsewhere"}`))
+	c.Notify("message", msg("11", "11", "general", `{"user_id":"bob"}`, ",\"body\":{\"text\":\"caf\u00e9 \\u001b[2J\"},\"x\":1"))
+	waitFor(t, r.stdout, `"change":"new"`)
+	r.cancel()
+	r.wait(t)
+	got := strings.TrimSpace(r.stdout.String())
+	if strings.Contains(got, "elsewhere") || strings.Count(got, "\n") != 0 {
+		t.Errorf("filter: %s", got)
+	}
+	want := strings.ReplaceAll(`{"change":"new","record":{"message_id":"11","log_id":"11","room_id":"general","from":{"user_id":"bob"},"body":{"text":"caf~u00e9 ~u001b[2J"},"x":1}}`, "~", `\`)
+	if got != want {
+		t.Errorf("json:\n%s\nwant\n%s", got, want)
+	}
+	if !jsontext.Value(got).IsValid() {
+		t.Error("not JSON")
+	}
+}
+
+// V-S-5: server text with escape sequences and bidi controls in the title,
+// labels, welcome, room titles, names, message text, and error messages
+// prints none of them.
+func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
+	const evil = `\u001b]0;pwned\u0007\u001b[2J\u009b31m\u202e\u2066`
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", "--name", "x\x1b[31m", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":12,"auth":["guest"],"capabilities":["rooms"],"title":"T` + evil + `","welcome":"W` + evil + `","labels":{"guest":"L` + evil + `"}}`)
+	c.Notify("message", `{"room_id":"R`+evil+`","from":{"user_id":"~private","name":"N`+evil+`"},"body":{"text":"welcome`+evil+`"}}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest`+evil+`","name":"G`+evil+`"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[{"room_id":"r","title":"#`+evil+`","log_id":"1"}]}`)
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("5", "5", "r", `{"user_id":"u`+evil+`","name":"A`+evil+`"}`, `,"body":{"text":"m`+evil+`","embeds":[{"kind":"k`+evil+`","title":"t`+evil+`"}]}`))
+	c.Notify("message", msg("6", "6", "r", `{"user_id":"u"}`, `,"body":{"text":"","embeds":[{"kind":"k`+evil+`","title":"t`+evil+`"}]}`))
+	c.Send(`{"error":{"code":-32000,"message":"E` + evil + `"}}`)
+	waitFor(t, r.stderr, "tail: server: E")
+	c.Send(`{"error":{"code":-32001,"message":"D` + evil + `"}}`)
+	if code := r.wait(t); code != 1 {
+		t.Errorf("exit %d after denied", code)
+	}
+	all := r.stdout.String() + r.stderr.String()
+	if strings.ContainsAny(all, "\x1b\x07\u009b\u202e\u2066") {
+		t.Errorf("escape or bidi control in output:\n%q", all)
+	}
+	for _, sub := range []string{"tail: T (", "Apron v12", "## <A> m", "<u> [k: t]", "signed in as G (@guest)", "tail: server: E", "signed out: D"} {
+		if !strings.Contains(all, sub) {
+			t.Errorf("output lacks %q:\n%s", sub, all)
+		}
+	}
+}
+
+func TestTailNeedsGuest(t *testing.T) {
+	r := startTail(t, "", "wss://chat.example/")
+	if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), "--guest") {
+		t.Errorf("exit %d: %s", code, r.stderr.String())
+	}
+}
+
+func TestTailAddressFromServersTOML(t *testing.T) {
+	srv := fakeserver.Start(t)
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, "servers.toml"), []byte("[[server]]\naddress = \""+srv.URL+"\"\n"), 0o600)
+	r := startTail(t, dir, "--guest", "#general")
+	c := srv.Accept()
+	c.SendServer(`{"apron":11,"auth":["token"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "signed out: this server does not offer guest sign-in") {
+		t.Errorf("exit %d: %s", code, r.stderr.String())
+	}
+}
+
+// V-S-7 through tail: a config directory others can write is refused,
+// also when the address is on the command line.
+func TestTailRefusesUnsafeConfig(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	os.Mkdir(dir, 0o700)
+	p := filepath.Join(dir, "config.toml")
+	os.WriteFile(p, nil, 0o600)
+	os.Chmod(p, 0o666)
+	r := startTail(t, dir, "--guest", "wss://chat.example/")
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), p) {
+		t.Errorf("exit %d: %s", code, r.stderr.String())
+	}
+}
+
+func TestTailAddressErrors(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--guest"}, "servers.toml lists none"},
+		{[]string{"--guest", "https://chat.example/"}, "wss://"},
+		{[]string{"--guest", "ws://chat.example/"}, "--insecure"},
+		{[]string{"--guest", "a", "b"}, "unexpected argument b"},
+	} {
+		r := startTail(t, "", tt.args...)
+		if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), tt.want) {
+			t.Errorf("%v: exit %d: %s", tt.args, code, r.stderr.String())
+		}
+	}
+}
+
+func TestTailDebugLog(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", "--debug", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":11,"auth":["guest"]}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_7"},"token":"SECRET-GUEST-TOKEN"}`)
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "message text included") {
+		t.Errorf("no --debug notice: %s", r.stderr.String())
+	}
+	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(b, []byte("SECRET")) || !bytes.Contains(b, []byte(`"token":"[redacted]"`)) {
+		t.Errorf("debug.log:\n%s", b)
+	}
+}

@@ -26,6 +26,8 @@ test for N25; N36 added.
 Revised on 2026-12-01 with M1.1a (address normalization, debug log): N40
 added; a third test for N29 (`sanitize.JSON`).
 
+Revised on 2026-12-02 with M1.1c (`tail`): no new entries; the N2 and N19
+observations hold for `tail --guest` against the demo again.
 Revised on 2026-12-01 with M1.1b (`internal/client`): tests for N7 and
 N19; observations for N2 and N19 from the demo and apron-go/11; N41, N42, N43 added.
 
