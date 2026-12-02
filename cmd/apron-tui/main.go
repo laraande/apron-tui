@@ -1,7 +1,7 @@
 // Command apron-tui is a terminal client for the Apron chat protocol.
 //
 // Subcommands arrive with the milestones of docs/DESIGN.md §12. M1.1 adds
-// tail. Every byte this command writes goes through internal/out
+// tail; M1.2 adds logout. Every byte this command writes goes through internal/out
 // (docs/DESIGN.md §2, V-S-5).
 package main
 
@@ -36,6 +36,7 @@ const usage = `usage: apron-tui [--version] <command> [args]
 
 commands:
   tail    print live messages of a server (apron-tui tail --help)
+  logout  remove the stored account and state of a server (apron-tui logout --help)
 `
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -62,6 +63,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch rest[0] {
 	case "tail":
 		return runTail(ctx, rest[1:], o, e)
+	case "logout":
+		return runLogout(ctx, rest[1:], o, e)
 	}
 	e.Printf("apron-tui: unknown command %s", sanitize.Line(rest[0]))
 	fs.Usage()

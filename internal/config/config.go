@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/BurntSushi/toml"
@@ -148,4 +149,56 @@ func checkInfo(path string, fi fs.FileInfo, dir bool) error {
 		return fmt.Errorf("%w: %s can be written by other users (mode %04o); run: chmod go-w %s", ErrUnsafe, path, fi.Mode().Perm(), path)
 	}
 	return nil
+}
+
+// WriteServers replaces the server list in servers.toml with servers
+// (docs/DESIGN.md §7.1: written by login, logout, and tail --save). The
+// directory is created with mode 0700 when it is missing, and must pass the
+// rule of Load. A symlinked servers.toml is written through to its target.
+// The file is written whole: comments in it are not kept.
+func WriteServers(dir string, servers []Server) (err error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := checkOwned(dir, true); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, ServersFile)
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		path = target
+		if err := checkOwned(path, false); err != nil {
+			return err
+		}
+	}
+	var b strings.Builder
+	b.WriteString("# Servers apron-tui connects to. apron-tui login, logout, and\n# tail --save rewrite this file.\n")
+	if len(servers) > 0 {
+		b.WriteString("\n")
+		if err := toml.NewEncoder(&b).Encode(serversFile{Server: servers}); err != nil {
+			return err
+		}
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), "."+ServersFile+".tmp*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	if err = f.Chmod(0o600); err != nil {
+		return err
+	}
+	if _, err = io.WriteString(f, b.String()); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }

@@ -35,6 +35,9 @@ Revised on 2026-12-01 with M1.1c (`tail`): N44 added; N7 and N17 say how
 Revised on 2026-12-01 with M1.2a (token store, token sign-in): test for
 N11; N45 added from the demo; N46 and N47 added.
 
+Revised on 2026-12-01 with M1.2b (`tail` token flags, `logout`): test for
+N10.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -58,7 +61,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
-| N10 | No request ends a session | upstream | M1 | — | open, interim |
+| N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
@@ -262,6 +265,7 @@ spec or in an extension under `protocol/extensions/`.
 - Interim (owner's decision 10): `logout` deletes the local token and local
   state only, and says that the server was not told and that the token may
   still be valid there. Design §7.5.
+- Code: `cmd/apron-tui/logout.go`. Test: `TestN10_LogoutIsLocalOnly`.
 
 ### N11. Token rotation with several processes of one client (§3.2.1, §5.2)
 
