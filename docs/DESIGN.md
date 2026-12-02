@@ -1486,7 +1486,9 @@ Decision 5, with S-M5.
   (§5.2 says a server may treat a replaced token as stolen; N11). The lock is
   awaited for at most 30 s; then the attempt fails and the backoff runs.
 - **Newest wins:** an `AuthResult.token` is saved before the client does
-  anything else with the result (§3.2.1).
+  anything else with the result (§3.2.1). The lock is released right after the
+  save. A token from a server that offers no `token` scheme is not kept,
+  and the account keeps its scheme (N47).
 - **What is saved.** `login` saves. A session whose token came from the store
   saves rotations. A token given to `tail`, `pipe`, or the UI for one run
   (`--token`, `--token-stdin`, `$APRON_TOKEN`, `--guest`) makes an

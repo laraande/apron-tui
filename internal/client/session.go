@@ -101,6 +101,11 @@ func New(cfg Config) (*Session, error) {
 	if cfg.Credentials == nil {
 		cfg.Credentials = auth.Ephemeral(cfg.Address, auth.Account{Scheme: "guest"})
 	}
+	if cfg.Credentials.Address() != cfg.Address {
+		// §3.2.1: a token goes only to the address it came from;
+		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
+		return nil, errors.New("client: the credentials belong to another server address")
+	}
 	return &Session{cfg: cfg, log: l, events: make(chan Event, 64)}, nil
 }
 
@@ -499,6 +504,7 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 	}
 	l.grant = g
 	a := g.Account()
+	// N46: a scheme counts when it is in server.auth or server.signup.
 	if !offers(l.server, a.Scheme) {
 		// V-P-9: no auth is sent; §3.2: another scheme is unsupported.
 		l.releaseGrant()
@@ -592,9 +598,11 @@ func (l *loop) reply(call *proto.Call) error {
 // token lock is released once the result is saved, or on an error.
 func (l *loop) authResult(res jsontext.Value, err error) error {
 	g := l.grant
-	defer l.releaseGrant()
+	defer l.releaseGrant() // a safety net: every path below releases first
 	scheme := g.Account().Scheme
 	if err != nil {
+		// Nothing to save: release before anything that may block (emit).
+		l.releaseGrant()
 		var pe *proto.Error
 		if !errors.As(err, &pe) {
 			return l.end(Closed, "invalid reply to sign-in", 0)
@@ -617,18 +625,23 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	}
 	ar, derr := proto.DecodeResult[proto.AuthResult](res)
 	if derr != nil || ar.You == nil || ar.You.UserID == "" {
+		l.releaseGrant()
 		// N42: "nothing was authenticated" (§3.2.2) with no error to act
 		// on: signed out, no automatic retry.
 		return l.end(SignedOut, "the server's sign-in result has no identity", 0)
 	}
 	// docs/DESIGN.md §7.6 "newest wins": the result's token is saved
 	// before anything else is done with the result (§3.2.1).
-	if err := g.Signed(ar.You.UserID, ar.Token); err != nil {
+	serr := g.Signed(ar.You.UserID, ar.Token, offers(l.server, "token"))
+	// docs/DESIGN.md §7.6: the lock ends with the save, before the result
+	// is reported or the listing is sent, which may block.
+	l.releaseGrant()
+	if serr != nil {
 		var oe *auth.OtherUserError
-		if errors.As(err, &oe) {
-			l.emit(Warning{Text: "not saved: the stored account of this server is " + oe.Stored + "'s; --replace replaces it. The new token is kept for this run only."})
+		if errors.As(serr, &oe) {
+			l.emit(Warning{Text: "not saved: the stored account of this server is " + oe.Stored + "'s; the new token is kept for this run only", OtherUser: oe.Stored})
 		} else {
-			l.emit(Warning{Text: "the new token could not be saved (" + err.Error() + "); it is kept for this run only"})
+			l.emit(Warning{Text: "the new token could not be saved (" + serr.Error() + "); it is kept for this run only"})
 		}
 	}
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest"})

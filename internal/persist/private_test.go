@@ -186,3 +186,47 @@ func TestLockRefusesSymlink(t *testing.T) {
 		t.Errorf("0644 lock file: %v", err)
 	}
 }
+
+func TestCheckServerDir(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	if _, err := CheckServerDir(sd, "wss://a/"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing: %v", err)
+	}
+	if _, err := os.Lstat(sd); err == nil {
+		t.Error("CheckServerDir created the state directory")
+	}
+	dir, _ := EnsureServerDir(sd, "wss://a/")
+	if got, err := CheckServerDir(sd, "wss://a/"); err != nil || got != dir {
+		t.Errorf("CheckServerDir = %s, %v", got, err)
+	}
+	os.Chmod(dir, 0o755)
+	if _, err := CheckServerDir(sd, "wss://a/"); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0755: %v", err)
+	}
+}
+
+// A lock on a file that was removed meanwhile is not a lock on the path:
+// TryLock opens the path again.
+func TestTryLockAfterRemove(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	f, err := openLockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if same, err := isPath(f, path); !same || err != nil {
+		t.Errorf("isPath = %v, %v", same, err)
+	}
+	os.Remove(path)
+	if same, _ := isPath(f, path); same {
+		t.Error("isPath on a removed file")
+	}
+	l, ok, err := TryLock(path)
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if same, _ := isPath(l.f, path); !same {
+		t.Error("TryLock holds a file that is not at the path")
+	}
+}

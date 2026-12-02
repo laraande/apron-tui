@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -37,6 +38,24 @@ func EnsureServerDir(stateDir, addr string) (string, error) {
 	dir := ServerDir(stateDir, addr)
 	for _, d := range []string{stateDir, filepath.Dir(dir), dir} {
 		if err := EnsureDir(d); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+// CheckServerDir checks, without creating anything, the state directory,
+// its servers directory, and the directory of addr, as EnsureServerDir does,
+// and returns the last. A missing level is an error that matches
+// fs.ErrNotExist.
+func CheckServerDir(stateDir, addr string) (string, error) {
+	dir := ServerDir(stateDir, addr)
+	for _, d := range []string{stateDir, filepath.Dir(dir), dir} {
+		fi, err := os.Lstat(d)
+		if err != nil {
+			return "", err
+		}
+		if err := checkPrivate(d, fi, true); err != nil {
 			return "", err
 		}
 	}
@@ -101,7 +120,18 @@ func WritePrivate(path string, data []byte) (err error) {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err = os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	// The rename survives a crash only once the directory is synced: a
+	// rotated token that comes back after a power cut may be taken for a
+	// stolen one (§5.2).
+	d, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 // ErrLockTimeout is returned by Lock when the lock stayed taken.
@@ -120,29 +150,22 @@ const lockPoll = 50 * time.Millisecond
 // at most wait for it (docs/DESIGN.md §7.6). It returns ErrLockTimeout when
 // the wait ran out, and ctx.Err() when ctx ended first.
 func Lock(ctx context.Context, path string, wait time.Duration) (*FileLock, error) {
-	f, err := openLockFile(path)
-	if err != nil {
-		return nil, err
-	}
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
 	tick := time.NewTicker(lockPoll)
 	defer tick.Stop()
 	for {
-		ok, err := tryFlock(f)
+		l, ok, err := TryLock(path)
 		if err != nil {
-			f.Close()
 			return nil, err
 		}
 		if ok {
-			return &FileLock{f: f}, nil
+			return l, nil
 		}
 		select {
 		case <-ctx.Done():
-			f.Close()
 			return nil, ctx.Err()
 		case <-deadline.C:
-			f.Close()
 			return nil, ErrLockTimeout
 		case <-tick.C:
 		}
@@ -150,18 +173,41 @@ func Lock(ctx context.Context, path string, wait time.Duration) (*FileLock, erro
 }
 
 // TryLock takes the lock on path if it is free; ok is false when another
-// process holds it.
+// process holds it. A lock file that was removed or replaced while it was
+// being locked (a logout) is not a lock on path: TryLock opens path again.
 func TryLock(path string) (l *FileLock, ok bool, err error) {
-	f, err := openLockFile(path)
+	for {
+		f, err := openLockFile(path)
+		if err != nil {
+			return nil, false, err
+		}
+		got, err := tryFlock(f)
+		if err != nil || !got {
+			f.Close()
+			return nil, false, err
+		}
+		if same, err := isPath(f, path); err != nil || !same {
+			f.Close()
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return nil, false, err
+			}
+			continue
+		}
+		return &FileLock{f: f}, true, nil
+	}
+}
+
+// isPath reports whether f is still the file at path.
+func isPath(f *os.File, path string) (bool, error) {
+	a, err := f.Stat()
 	if err != nil {
-		return nil, false, err
+		return false, err
 	}
-	got, err := tryFlock(f)
-	if err != nil || !got {
-		f.Close()
-		return nil, false, err
+	b, err := os.Lstat(path)
+	if err != nil {
+		return false, err
 	}
-	return &FileLock{f: f}, true, nil
+	return os.SameFile(a, b), nil
 }
 
 // Unlock releases the lock. It may be called more than once.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,6 +15,24 @@ import (
 )
 
 const addr = "wss://chat.example/"
+
+func busy(t *testing.T, s *Store) bool {
+	t.Helper()
+	b, err := s.Busy(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func has(t *testing.T, s *Store) bool {
+	t.Helper()
+	b, err := s.Has(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
 
 func newStore(t *testing.T) (*Store, string) {
 	t.Helper()
@@ -117,11 +136,11 @@ func TestStoredNoAccountReleasesLock(t *testing.T) {
 	if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, ErrNoAccount) {
 		t.Fatalf("Acquire = %v", err)
 	}
-	if s.Busy(addr) {
+	if busy(t, s) {
 		t.Error("the lock is still held")
 	}
-	if _, err := os.Lstat(accountPath(sd)); err == nil {
-		t.Error("an account file was written")
+	if _, err := os.Lstat(filepath.Dir(accountPath(sd))); err == nil {
+		t.Error("the server's directory was created without an account")
 	}
 }
 
@@ -138,14 +157,14 @@ func TestStoredSavesRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.Busy(addr) {
+	if !busy(t, s) {
 		t.Error("the lock is not held during the sign-in")
 	}
 	if g.Account().Token != "t1" {
 		t.Errorf("account %+v", g.Account())
 	}
 	before, _ := os.ReadFile(accountPath(sd))
-	if err := g.Signed("ada", ""); err != nil {
+	if err := g.Signed("ada", "", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
@@ -154,7 +173,7 @@ func TestStoredSavesRotation(t *testing.T) {
 		t.Errorf("a result without a token rewrote the file:\n%s", after)
 	}
 	g, _ = c.Acquire(t.Context())
-	if err := g.Signed("ada", "t2"); err != nil {
+	if err := g.Signed("ada", "t2", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
@@ -183,7 +202,7 @@ func TestEphemeralWritesNothing(t *testing.T) {
 	if err != nil || g.Account() != (Account{Address: addr, Scheme: "token", Token: "x"}) {
 		t.Fatalf("%+v, %v", g.Account(), err)
 	}
-	if err := g.Signed("ada", "y"); err != nil {
+	if err := g.Signed("ada", "y", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
@@ -201,7 +220,7 @@ func TestGuestResult(t *testing.T) {
 	// A guest without a token stays a guest (decision D1).
 	c := Saving(s, addr, Account{Scheme: "guest"}, false)
 	g, _ := c.Acquire(t.Context())
-	g.Signed("guest_1", "")
+	g.Signed("guest_1", "", true)
 	g.Release()
 	if a, ok, _ := s.Load(addr); !ok || a.Scheme != "guest" || a.UserID != "guest_1" || a.Token != "" {
 		t.Errorf("stored %+v", a)
@@ -211,7 +230,7 @@ func TestGuestResult(t *testing.T) {
 	if g.Account().Scheme != "guest" {
 		t.Errorf("account %+v", g.Account())
 	}
-	g.Signed("guest_2", "tok")
+	g.Signed("guest_2", "tok", true)
 	g.Release()
 	if a, _, _ := s.Load(addr); a.Scheme != "token" || a.Token != "tok" || a.UserID != "guest_2" {
 		t.Errorf("stored %+v", a)
@@ -229,7 +248,7 @@ func TestSaving(t *testing.T) {
 		t.Fatal(g, err)
 	}
 	// B.3: the result's own token replaces the invite.
-	if err := g.Signed("ada", "own"); err != nil {
+	if err := g.Signed("ada", "own", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
@@ -252,7 +271,7 @@ func TestSavingOtherUser(t *testing.T) {
 	before, _ := os.ReadFile(accountPath(sd))
 	c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, false)
 	g, _ := c.Acquire(t.Context())
-	err := g.Signed("ada", "adas2")
+	err := g.Signed("ada", "adas2", true)
 	g.Release()
 	var oe *OtherUserError
 	if !errors.As(err, &oe) || oe.Stored != "bob" {
@@ -272,7 +291,7 @@ func TestSavingOtherUser(t *testing.T) {
 
 	c = Saving(s, addr, Account{Scheme: "token", Token: "adas"}, true)
 	g, _ = c.Acquire(t.Context())
-	if err := g.Signed("ada", ""); err != nil {
+	if err := g.Signed("ada", "", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
@@ -289,7 +308,7 @@ func TestSaveFailureKeepsTokenInMemory(t *testing.T) {
 	dir := filepath.Dir(accountPath(sd))
 	os.Chmod(dir, 0o500) // no new files
 	defer os.Chmod(dir, 0o700)
-	if err := g.Signed("ada", "t2"); err == nil {
+	if err := g.Signed("ada", "t2", true); err == nil {
 		t.Skip("the directory is writable anyway (root?)")
 	}
 	g.Release()
@@ -313,7 +332,7 @@ func TestLockBusy(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l.Unlock()
-	if !s.Busy(addr) {
+	if !busy(t, s) {
 		t.Error("Busy = false")
 	}
 	synctest.Test(t, func(t *testing.T) {
@@ -332,20 +351,107 @@ func TestLockBusy(t *testing.T) {
 	})
 }
 
+// N47: a token is kept only when the server offers the token scheme.
+func TestN47_TokenNotOfferedNotKept(t *testing.T) {
+	s, _ := newStore(t)
+	c := Saving(s, addr, Account{Scheme: "guest"}, false)
+	g, _ := c.Acquire(t.Context())
+	if err := g.Signed("guest_1", "tok", false); err != nil {
+		t.Fatal(err)
+	}
+	g.Release()
+	if a, _, _ := s.Load(addr); a.Scheme != "guest" || a.Token != "" {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+func TestRemoveWhileBusy(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	l, ok, err := persist.TryLock(filepath.Join(filepath.Dir(accountPath(sd)), LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if err := s.Remove(addr, false); !errors.Is(err, ErrLockBusy) {
+		t.Errorf("Remove = %v", err)
+	}
+	if !has(t, s) {
+		t.Fatal("removed while busy")
+	}
+	if err := s.Remove(addr, true); err != nil {
+		t.Fatal(err)
+	}
+	if has(t, s) {
+		t.Error("force did not remove")
+	}
+	if err := s.Remove(addr, false); err != nil {
+		t.Errorf("Remove of nothing: %v", err)
+	}
+}
+
+// Busy reports an error when it cannot tell, rather than "free".
+func TestBusyError(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	p := filepath.Join(filepath.Dir(accountPath(sd)), LockFile)
+	os.Chmod(p, 0o644)
+	if _, err := s.Busy(addr); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Busy = %v", err)
+	}
+	if err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Remove = %v", err)
+	}
+}
+
+// S-L5: the unlocked paths check the directories too: a symlinked servers
+// directory is refused by Load, Has, and Remove.
+func TestUnlockedPathsCheckDirs(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1"})
+	servers := filepath.Join(sd, persist.ServersDir)
+	moved := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Rename(servers, moved); err != nil {
+		t.Fatal(err)
+	}
+	os.Symlink(moved, servers)
+	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Load = %v", err)
+	}
+	if _, err := s.Has(addr); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Has = %v", err)
+	}
+	if err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+		t.Errorf("Remove = %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(moved, persist.ServerKey(addr), AccountFile)); err != nil {
+		t.Errorf("Remove went through the symlink: %v", err)
+	}
+}
+
+// docs/DESIGN.md §9.6: an Account in a log shows no token.
+func TestAccountLogValue(t *testing.T) {
+	var b bytes.Buffer
+	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "account", Account{Scheme: "token", Token: "SECRET", UserID: "ada"})
+	if bytes.Contains(b.Bytes(), []byte("SECRET")) || !bytes.Contains(b.Bytes(), []byte("[redacted]")) {
+		t.Errorf("log: %s", b.Bytes())
+	}
+}
+
 func TestRemove(t *testing.T) {
 	s, sd := newStore(t)
-	if s.Has(addr) || s.Busy(addr) {
+	if has(t, s) || busy(t, s) {
 		t.Error("empty store has or is busy")
 	}
 	save(t, s, Account{Scheme: "token", Token: "t1"})
 	persist.WritePrivate(filepath.Join(filepath.Dir(accountPath(sd)), "state.json"), []byte("{}"))
-	if !s.Has(addr) {
+	if !has(t, s) {
 		t.Error("Has = false")
 	}
-	if err := s.Remove(addr); err != nil {
+	if err := s.Remove(addr, false); err != nil {
 		t.Fatal(err)
 	}
-	if s.Has(addr) {
+	if has(t, s) {
 		t.Error("still there")
 	}
 	if _, err := os.Lstat(filepath.Join(sd, persist.ServersDir)); err != nil {

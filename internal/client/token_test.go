@@ -33,6 +33,15 @@ func storeWith(t *testing.T, addr string, a auth.Account) (*auth.Store, string) 
 	return s, sd
 }
 
+func busy(t *testing.T, st *auth.Store, addr string) bool {
+	t.Helper()
+	b, err := st.Busy(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 func authParams(t *testing.T, f fakeserver.Frame) map[string]any {
 	t.Helper()
 	var p map[string]any
@@ -59,7 +68,7 @@ func TestTokenSignInSavesRotation(t *testing.T) {
 	if p["scheme"] != "token" || p["token"] != "t1" || p["agent"] != "apron-tui/test" || p["name"] != nil {
 		t.Errorf("auth params %s", a.Params)
 	}
-	if !st.Busy(srv.URL) {
+	if !busy(t, st, srv.URL) {
 		t.Error("the token lock is not held while auth is in flight")
 	}
 	c.Reply(a.ID, `{"you":{"user_id":"ada","name":"Ada"},"token":"t2"}`)
@@ -70,7 +79,7 @@ func TestTokenSignInSavesRotation(t *testing.T) {
 	if got, _, _ := st.Load(srv.URL); got.Token != "t2" {
 		t.Errorf("at SignedIn the store holds %q, want t2", got.Token)
 	}
-	if st.Busy(srv.URL) {
+	if busy(t, st, srv.URL) {
 		t.Error("the token lock is held after the result")
 	}
 	c.Expect("room_list")
@@ -88,7 +97,7 @@ func TestTokenNotOfferedNoAuth(t *testing.T) {
 		t.Errorf("reason %q", ee.Reason)
 	}
 	c.ExpectClosed()
-	if st.Busy(srv.URL) {
+	if busy(t, st, srv.URL) {
 		t.Error("lock held after the end")
 	}
 }
@@ -116,7 +125,7 @@ func TestTokenDenied(t *testing.T) {
 	if ee := h.waitEnd(SignedOut); ee.Reason != "Token expired" {
 		t.Errorf("reason %q", ee.Reason)
 	}
-	if st.Busy(srv.URL) {
+	if busy(t, st, srv.URL) {
 		t.Error("lock held after denied")
 	}
 	if got, _, _ := st.Load(srv.URL); got.Token != "old" {
@@ -185,7 +194,7 @@ func TestTokenLockReleasedOnCancel(t *testing.T) {
 	if err := <-h.done; !errors.Is(err, context.Canceled) {
 		t.Errorf("Run = %v", err)
 	}
-	if st.Busy(srv.URL) {
+	if busy(t, st, srv.URL) {
 		t.Error("lock held after Run returned")
 	}
 }
@@ -203,7 +212,7 @@ func TestSaveOtherUserWarns(t *testing.T) {
 	a := c.Expect("auth")
 	c.Reply(a.ID, `{"you":{"user_id":"ada"},"token":"adas2"}`)
 	w := waitFor[Warning](h)
-	if !strings.Contains(w.Text, "bob") || !strings.Contains(w.Text, "--replace") {
+	if !strings.Contains(w.Text, "bob") || w.OtherUser != "bob" {
 		t.Errorf("warning %q", w.Text)
 	}
 	waitFor[SignedIn](h)
@@ -263,7 +272,7 @@ func TestEphemeralRotationNotWritten(t *testing.T) {
 	a := c.Expect("auth")
 	c.Reply(a.ID, `{"you":{"user_id":"ada"},"token":"y"}`)
 	h.waitState(Live)
-	if auth.NewStore(sd).Has(srv.URL) {
+	if ok, _ := auth.NewStore(sd).Has(srv.URL); ok {
 		t.Error("written")
 	}
 	g, _ := creds.Acquire(t.Context())
@@ -305,5 +314,65 @@ func TestN45_TokenSignInSendsNoOrigin(t *testing.T) {
 	c.ReplyError(a.ID, -32001, "This connection sends no Origin; passkeys need a configured origin")
 	if ee := h.waitEnd(SignedOut); !strings.Contains(ee.Reason, "Origin") {
 		t.Errorf("reason %q", ee.Reason)
+	}
+}
+
+// §3.2.1, docs/DESIGN.md §7.4: credentials of another address are refused,
+// also the same host over ws://.
+func TestCredentialsOfAnotherAddressRefused(t *testing.T) {
+	st := auth.NewStore(t.TempDir())
+	for _, a := range []string{"wss://localhost/", "ws://other.localhost/"} {
+		_, err := New(Config{Address: "ws://localhost/", Credentials: auth.Stored(st, a)})
+		if err == nil || !strings.Contains(err.Error(), "another server address") {
+			t.Errorf("credentials of %s: %v", a, err)
+		}
+	}
+}
+
+// docs/DESIGN.md §7.6: the lock ends with the save, before the listing.
+func TestTokenLockReleasedBeforeListing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	st, _ := storeWith(t, srv.URL, auth.Account{Scheme: "token", Token: "t1"})
+	start(t, srv, func(c *Config) { c.Credentials = auth.Stored(st, srv.URL) })
+	c := srv.Accept()
+	c.SendServer(tokenServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"ada"},"token":"t2"}`)
+	c.Expect("room_list")
+	if busy(t, st, srv.URL) {
+		t.Error("the token lock is held while room_list is in flight")
+	}
+}
+
+// N46: a token is sent when the server lists token only in signup (§3.2:
+// a scheme from either list); a denied then signs out.
+func TestN46_TokenInSignupOnlyIsSent(t *testing.T) {
+	srv := fakeserver.Start(t)
+	h := start(t, srv, func(c *Config) {
+		c.Credentials = auth.Ephemeral(srv.URL, auth.Account{Scheme: "token", Token: "x"})
+	})
+	c := srv.Accept()
+	c.SendServer(`{"apron":11,"auth":["guest"],"signup":["token"]}`)
+	a := c.Expect("auth")
+	if p := authParams(t, a); p["scheme"] != "token" || p["token"] != "x" {
+		t.Errorf("auth %s", a.Params)
+	}
+	c.ReplyError(a.ID, -32001, "invites only")
+	h.waitEnd(SignedOut)
+}
+
+// N47: a guest result with a token from a server that offers no token
+// scheme keeps the stored guest a guest.
+func TestN47_TokenFromServerWithoutTokenScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	st, _ := storeWith(t, srv.URL, auth.Account{Scheme: "guest"})
+	h := start(t, srv, func(c *Config) { c.Credentials = auth.Stored(st, srv.URL) })
+	c := srv.Accept()
+	c.SendServer(`{"apron":11,"auth":["guest"]}`)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_9"},"token":"unusable"}`)
+	h.waitState(Live)
+	if got, _, _ := st.Load(srv.URL); got.Scheme != "guest" || got.Token != "" || got.UserID != "guest_9" {
+		t.Errorf("stored %+v", got)
 	}
 }
