@@ -257,3 +257,18 @@ func TestDescribePasteLines(t *testing.T) {
 		}
 	}
 }
+
+// TestKeysSummaryPasteShape: the summary says how the last paste arrived
+// (size, lines, line-break bytes), never its text, so a paste can be
+// checked after quitting (found checking rex's paste).
+func TestKeysSummaryPasteShape(t *testing.T) {
+	m := NewKeysModel(newClock().now)
+	send(m, tea.PasteMsg{Content: "line one\nline two\n"}, tea.PasteMsg{Content: "secret one\r\nsecret two"})
+	sum := strings.Join(m.Summary(), "\n")
+	if !strings.Contains(sum, "bracketed paste: arrived ×2, last: 22 bytes, 2 lines (CR LF ×1)") {
+		t.Errorf("summary:\n%s", sum)
+	}
+	if strings.Contains(sum, "secret") {
+		t.Error("the summary shows the pasted text")
+	}
+}

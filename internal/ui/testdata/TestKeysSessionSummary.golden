@@ -2,5 +2,5 @@ keyboard enhancements: none (legacy keys)
 Return: CR (\r) ×1 (enter ×1, ctrl+j ×0)
 text and its Return in one write: 1
 alt: arrived · shift+enter: arrived · f1: arrived · pgup: arrived · pgdown: arrived
-bracketed paste: arrived · focus in: arrived · focus out: arrived
+bracketed paste: arrived ×1, last: 31 bytes, 4 lines (CR LF ×1, CR ×1, LF ×1) · focus in: arrived · focus out: arrived
 mouse click: arrived · wheel: arrived · drag: arrived

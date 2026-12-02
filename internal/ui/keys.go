@@ -62,6 +62,8 @@ type keyEvent struct {
 type seen struct {
 	alt, shiftEnter, f1, pgUp, pgDown      bool
 	paste, focus, blur, wheel, click, drag bool
+	pastes                                 int
+	lastPaste                              string // its shape, never its text
 	enter, ctrlJ                           int
 	enhanceReported                        bool
 	enhanceFlags                           int
@@ -100,6 +102,8 @@ func (m *KeysModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.add(evKey, "release "+keyName(tea.Key(msg)), "")
 	case tea.PasteMsg:
 		m.seen.paste = true
+		m.seen.pastes++
+		m.seen.lastPaste = pasteShape(msg.Content)
 		m.add(evPaste, describePaste(msg.Content), "")
 	case tea.MouseClickMsg:
 		m.seen.click = true
@@ -377,6 +381,20 @@ func mouseText(m tea.Mouse, what string) string {
 // describePaste is a paste's length, line breaks, and the start of its first
 // line (docs/DESIGN.md §8.3: \r, \n, and \r\n are each one line break).
 func describePaste(s string) string {
+	first := s
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		first = s[:i]
+	}
+	preview := sanitize.Line(first)
+	if preview.Width() > previewMax {
+		preview = sanitize.Fit(preview, previewMax)
+	}
+	return "paste " + pasteShape(s) + ": \"" + preview.String() + "\""
+}
+
+// pasteShape is a paste's length, lines, and line-break bytes, without its
+// text.
+func pasteShape(s string) string {
 	var cr, lf, crlf int
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
@@ -391,14 +409,6 @@ func describePaste(s string) string {
 			lf++
 		}
 	}
-	first := s
-	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
-		first = s[:i]
-	}
-	preview := sanitize.Line(first)
-	if preview.Width() > previewMax {
-		preview = sanitize.Fit(preview, previewMax)
-	}
 	lines := cr + lf + crlf
 	if s != "" && s[len(s)-1] != '\r' && s[len(s)-1] != '\n' {
 		lines++ // the last line has no break of its own
@@ -407,7 +417,7 @@ func describePaste(s string) string {
 	if lines == 1 {
 		unit = "line"
 	}
-	d := fmt.Sprintf("paste %d bytes, %d %s", len(s), lines, unit)
+	d := fmt.Sprintf("%d bytes, %d %s", len(s), lines, unit)
 	if cr+lf+crlf > 0 {
 		var ends []string
 		for _, p := range []struct {
@@ -420,7 +430,16 @@ func describePaste(s string) string {
 		}
 		d += " (" + strings.Join(ends, ", ") + ")"
 	}
-	return d + ": \"" + preview.String() + "\""
+	return d
+}
+
+// pasteText is the summary of the pastes: how many, and the shape of the
+// last one.
+func (m *KeysModel) pasteText() string {
+	if m.seen.pastes == 0 {
+		return "not seen"
+	}
+	return fmt.Sprintf("arrived ×%d, last: %s", m.seen.pastes, m.seen.lastPaste)
 }
 
 // Summary is what the diagnostic found, as lines of the program's own text,
@@ -446,7 +465,7 @@ func (m *KeysModel) Summary() []string {
 		fmt.Sprintf("text and its Return in one write: %d", m.breaks.TextReturn),
 		"alt: "+yes(s.alt)+" · shift+enter: "+yes(s.shiftEnter)+" · f1: "+yes(s.f1)+
 			" · pgup: "+yes(s.pgUp)+" · pgdown: "+yes(s.pgDown),
-		"bracketed paste: "+yes(s.paste)+" · focus in: "+yes(s.focus)+" · focus out: "+yes(s.blur),
+		"bracketed paste: "+m.pasteText()+" · focus in: "+yes(s.focus)+" · focus out: "+yes(s.blur),
 		"mouse click: "+yes(s.click)+" · wheel: "+yes(s.wheel)+" · drag: "+yes(s.drag),
 	)
 	return lines
