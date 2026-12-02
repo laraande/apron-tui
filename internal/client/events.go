@@ -1,0 +1,105 @@
+package client
+
+import (
+	"encoding/json/jsontext"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/proto"
+)
+
+// State is a connection state (docs/DESIGN.md §5.1).
+type State int
+
+const (
+	Idle State = iota
+	Connecting
+	AwaitServer
+	SigningIn
+	Listing
+	Live
+	// SignedOut: auth denied, an id-less denied, or no usable scheme. No
+	// automatic retry (§1.1).
+	SignedOut
+	// Closed: the connection ended for another reason. M2.1 turns this
+	// into Backoff and reconnects.
+	Closed
+)
+
+func (s State) String() string {
+	return [...]string{"idle", "connecting", "connecting", "signing in", "syncing", "live", "signed out", "disconnected"}[s]
+}
+
+// Event is what the session tells its user (docs/DESIGN.md §3). Strings in
+// events are raw server data: sanitize them before display.
+type Event interface{ event() }
+
+// StateChanged reports a new state and, when there is one, the reason.
+type StateChanged struct {
+	State  State
+	Reason string // ours, or a server error message (sanitize it)
+	// RetryAfter is the server's requested delay, clamped (§1.1,
+	// docs/DESIGN.md §9.8); 0 when none.
+	RetryAfter time.Duration
+}
+
+// ServerChanged carries each server frame (§3.1).
+type ServerChanged struct {
+	Server proto.Server
+	// OtherVersion is true when apron is neither 10 nor 11: warn the user
+	// that some features may not work (§3.1, docs/DESIGN.md §1).
+	OtherVersion bool
+}
+
+// SignedIn reports the auth result's identity.
+type SignedIn struct {
+	You proto.User
+	// NewIdentity is true for a guest without a token: every connection
+	// gets a new identity (decision D1, docs/DESIGN.md §5.7).
+	NewIdentity bool
+}
+
+// Room is a joined room as listed.
+type Room struct {
+	ID    string
+	Title string // "" when the record has none (§3.4: show the room_id)
+}
+
+// RoomsListed reports the joined rooms after a room_list (§4.2.1).
+type RoomsListed struct{ Joined []Room }
+
+// Change is what a message event means for a reader (docs/DESIGN.md §8.12).
+type Change int
+
+const (
+	ChangeNew Change = iota
+	ChangeEdited
+	ChangeMoved
+	ChangeDeleted
+	// ChangeUpdated is a later snapshot that is not shown as an edit, such
+	// as a live embed that grew (N7).
+	ChangeUpdated
+	ChangeNotice // a transient notice (§3.5.3)
+)
+
+func (c Change) String() string {
+	return [...]string{"new", "edited", "moved", "deleted", "updated", "notice"}[c]
+}
+
+// MessageApplied is a message snapshot that changed what is shown, or a
+// transient notice.
+type MessageApplied struct {
+	Change    Change
+	Message   proto.Message
+	Raw       jsontext.Value // the record as received
+	RoomTitle string         // from the room's record; "" when unknown
+}
+
+// Notice is a connection-level error that did not end the session (§1.1).
+type Notice struct{ Text string }
+
+func (StateChanged) event()   {}
+func (ServerChanged) event()  {}
+func (SignedIn) event()       {}
+func (RoomsListed) event()    {}
+func (MessageApplied) event() {}
+func (Notice) event()         {}

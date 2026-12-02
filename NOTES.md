@@ -26,6 +26,9 @@ test for N25; N36 added.
 Revised on 2026-12-01 with M1.1a (address normalization, debug log): N40
 added; a third test for N29 (`sanitize.JSON`).
 
+Revised on 2026-12-01 with M1.1b (`internal/client`): tests for N7 and
+N19; observations for N2 and N19 from the demo and apron-go/11; N41 added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -42,12 +45,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
-| N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | open, interim |
+| N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
-| N7 | Edit vs. other later snapshots ("(edited)") | upstream | M3 | — | open, interim |
+| N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | — | open, interim |
 | N10 | No request ends a session | upstream | M1 | — | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | — | open, interim |
@@ -56,7 +59,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M2 | — | open, interim |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | — | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
@@ -78,6 +81,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
+| N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -115,6 +119,9 @@ always replaces.
 - Interim: a room record without `log_id` always replaces the stored one. On
   a server with `history`, a missing `log_id` breaks the MUST of §4.3.3, so it
   is also logged as a server error. Design §4.2.
+- Observed (M1.1b, 2026-12-01): the demo (`apron-cloudflare-demo/11`) and
+  apron-go/11 (apron-server-go `3b08304`) send `log_id` on every record of a
+  `room_list` result. Records without one were not seen.
 
 ### N3. A room whose `latest_log_id` is below the client's checkpoint (§2.1, §4.3.5)
 
@@ -212,6 +219,10 @@ streamed reply and every attachment as edited.
   `terminal` embed, or the client saw an earlier snapshot of it that did. A
   streamed reply loaded from history after it ended will still show "(edited)".
   Design §4.4.
+- Added with M1.1b: a moved snapshot whose text or format differs from the
+  known one is an edit, not a move. Clients show the classes as
+  `(edited)`, `(moved)`, or nothing (an updated live embed).
+- Code: `internal/client/classify.go`. Test: `TestN7_ClassifyLaterSnapshots`.
 
 ### N8. A default port in the server's origin (§4.12.1)
 
@@ -332,6 +343,13 @@ whether any server does it.
   previous one and act on the difference: list and recover when `rooms` or
   `history` appears, fall back and keep what is shown when one disappears.
   Design §5.6.
+- Observed (M1.1b, 2026-12-01): after a guest sign-in, neither the demo
+  (`apron-cloudflare-demo/11`) nor apron-go/11 (apron-server-go `3b08304`)
+  sent a second `server` frame. The demo lists `guest` only in `signup`.
+  apron-go/10 is still to check.
+- M1.1b implements the `rooms`-appears row of Design §5.6 (list once signed
+  in); the `history` rows arrive with recovery in M2.1.
+  Test: `TestN19_LaterServerFrameAddsRooms`.
 
 ### N20. "It then starts again from that bound" (§4.3.5)
 
@@ -696,6 +714,21 @@ query, and names that a resolver may read as IP addresses (`127.1`,
   last label is a number or `0x…` refused. Design §7.6.
 - Code: `internal/auth/addr.go` (`Normalize`). Tests: `TestN40_OneKeyPerServer`, `TestNormalize`,
   `TestNormalizeRejects`, `FuzzNormalize` (a key normalizes to itself).
+
+### N41. `server.ping` of 0 or less (§1, §3.1)
+
+§3.1 types `ping` as "seconds between client pings" and §1 says clients
+send pings "at that interval". It does not say what `0`, a negative number,
+or a fraction too small to honor means. Design §9.8 clamps the interval to
+5 s – 10 min, which would turn `0` into a ping every 5 s.
+
+- Question: is `ping: 0` the same as no `ping`?
+- Interim: a value of 0 or less (or not a number) is no `ping`: the client
+  sends no `ping` frames and uses WebSocket-level pings every 30 s instead
+  (Design §5.2 step 3). A positive value is clamped to 5 s – 10 min, so
+  `0.01` pings every 5 s.
+- Code: `internal/client/session.go` (`startPing`). Test:
+  `TestN41_PingZeroIsNoPing`; the clamp: `TestPingClamped`.
 
 ## Closed
 
