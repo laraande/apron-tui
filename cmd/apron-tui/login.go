@@ -351,7 +351,7 @@ func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir str
 	}
 	// N59: the account has a passkey now; a token the finish (or the
 	// passkey sign-in before it) returned replaces the stored one.
-	if err := markAdded(ctx, store, s.addr, res); err != nil {
+	if err := notePasskey(ctx, store, s.addr, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
 		e.Printf("login: the stored account could not be updated: %s", sanitize.Line(err.Error()))
 		return 1
 	}
@@ -362,22 +362,23 @@ func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir str
 	return 0
 }
 
-// markAdded notes in the stored account that it has a passkey, and stores
-// a token the addition returned, under the token lock. An account changed
-// meanwhile to another identity is left as it is.
-func markAdded(ctx context.Context, store *auth.Store, addr string, res signInResult) error {
+// notePasskey notes in the stored account that user has a passkey, and
+// stores token if there is one and the server offers token sign-in, under
+// the token lock (N59). An account changed meanwhile to another identity,
+// or removed, is left as it is.
+func notePasskey(ctx context.Context, store *auth.Store, addr, user, token string, tokens bool) error {
 	h, err := store.Lock(ctx, addr)
 	if err != nil {
 		return err
 	}
 	defer h.Unlock()
 	a, ok, err := h.Load()
-	if err != nil || !ok || a.UserID != res.you.UserID {
+	if err != nil || !ok || a.UserID != user {
 		return err
 	}
 	a.Passkey = true
-	if res.token != "" && offers(res.server, "token") {
-		a.Scheme, a.Token = "token", res.token
+	if token != "" && tokens {
+		a.Scheme, a.Token = "token", token
 	}
 	return h.Save(a)
 }
@@ -423,6 +424,9 @@ func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Acc
 			}
 			confirmed = old.UserID
 			continue
+		}
+		if ok && old.UserID == a.UserID && old.Passkey {
+			a.Passkey = true // N59: still the same account, which has a passkey
 		}
 		err = h.Save(a)
 		h.Unlock()

@@ -336,6 +336,9 @@ func TestErrorDataInto(t *testing.T) {
 		`{"reauthenticate":"yes"}`: false,
 		`[true]`:                   false,
 		``:                         false,
+		`{"reauthenticate":false}`: false,
+		`null`:                     false,
+		`{"reauthenticate":true,"reauthenticate":false}`: false,
 	} {
 		d.Reauthenticate = false
 		ok := (&Error{Data: []byte(data)}).DataInto(&d)
@@ -343,4 +346,21 @@ func TestErrorDataInto(t *testing.T) {
 			t.Errorf("%q: ok %v, reauthenticate %v", data, ok, d.Reauthenticate)
 		}
 	}
+}
+
+// Error data is server bytes: DataInto never panics, and reports a
+// decode only for an object.
+func FuzzErrorDataInto(f *testing.F) {
+	for _, seed := range []string{`{"reauthenticate":true}`, `{"retry_after":3}`, `[]`, `null`, `{`, ``} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var d struct {
+			Reauthenticate bool `json:"reauthenticate"`
+		}
+		e := &Error{Code: CodeDenied, Data: data}
+		if e.DataInto(&d) && (len(data) == 0 || e.Data.Kind() != '{') {
+			t.Errorf("decoded %q", data)
+		}
+	})
 }
