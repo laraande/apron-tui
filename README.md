@@ -250,7 +250,7 @@ sign in, including against hostile servers. Run them for any change to
 sign-in (they need [uv](https://docs.astral.sh/uv/)):
 
 ```sh
-go test -tags conformance ./cmd/apron-conform-adapter
+go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 ```
 
 [docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to

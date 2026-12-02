@@ -12,12 +12,16 @@ import (
 
 // TestConformance runs the spec's sign-in conformance driver against
 // apron-tui, once with each way of handing over the redirect
-// (docs/DESIGN.md §11). It needs uv:
+// (docs/DESIGN.md §11; docs/CONFORMANCE.md). It needs uv. Run it with
+// -count=1, since the cache does not see apron-tui or the driver, and -v
+// for the driver's report:
 //
-//	go test -tags conformance ./cmd/apron-conform-adapter
+//	go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 func TestConformance(t *testing.T) {
 	if _, err := exec.LookPath("uv"); err != nil {
-		t.Skip("needs uv")
+		// Fail, not skip: whoever sets the tag wants the run, and a skip
+		// reads as ok.
+		t.Fatal("needs uv (https://docs.astral.sh/uv/), to run conform_client.py")
 	}
 	dir := t.TempDir()
 	bin, adapter := filepath.Join(dir, "apron-tui"), filepath.Join(dir, "adapter")

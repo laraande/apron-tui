@@ -49,10 +49,12 @@ Distribution (Homebrew, apt) is also after M5; it is described in
   only by hand: CI has no `uv`.
 - **Proposal:** a CI job on Linux that installs uv with
   `astral-sh/setup-uv` (pinned by commit SHA, like the other Actions) and
-  runs the test, on PRs that touch `cmd/`, `internal/auth`, or
-  `internal/client`, and when the `protocol` submodule moves.
-- **Why later:** the run takes about 75 s and needs a new Action; sign-in
-  changes are rare after M1.3.
+  runs the test on PRs that touch the paths listed in docs/CONFORMANCE.md,
+  "When to run it" (a `paths` filter with the same list), which includes
+  the `protocol` submodule.
+- **Why later:** the run takes about 75 s and needs a new Action. Until
+  then, CLAUDE.md requires the run before every PR that touches the paths
+  in docs/CONFORMANCE.md, "When to run it".
 - **Done when:** the job runs on a PR and fails when a conformance test
   fails (checked once by breaking a check on a branch).
 

@@ -19,31 +19,47 @@ program that turns its commands into what a user would do:
 | Driver command | What the adapter does |
 |---|---|
 | `reset` | Stops apron-tui and empties its config and state folders (the adapter's own temporary ones, never yours) |
-| `connect` | Runs `apron-tui tail <server>` with the stored account. With none stored, it opens a connection that sends no sign-in, as the UI's welcome screen will |
+| `connect` | Runs `apron-tui tail <server>` with the stored account. With none stored, the adapter itself opens a connection with `internal/client`'s `Bare` and holds it, sending no sign-in (only pings, if the server asks for them), as the UI's welcome screen will |
 | `sign_in` | Runs `apron-tui login --no-browser --replace [--guest] <server>` |
 | (login prints its link) | Reports the link to the driver as the URL to open |
 | `redirect` | Hands the browser's final URL to `login`: loads it in login's loopback listener, or with `--paste`, writes it to login's stdin as a paste |
 | (login fails) | Reports that the sign-in stopped |
+| (tail ends on its own) | Reports an error with tail's last line, such as after a dropped connection |
+| `type_code`, `open_link` | Answers with an error: apron-tui has no email sign-in |
 
-The adapter runs the **real `apron-tui` binary**. It has no sign-in code of its
-own, so a pass means `login` and `tail` themselves follow the spec. A failure
-is almost always in apron-tui, not in the adapter.
+The adapter runs the **real `apron-tui` binary** for every sign-in. It has no
+sign-in code of its own, so a pass means `login` and `tail` themselves follow
+the spec. A failure is almost always in apron-tui, not in the adapter. The one
+connection the adapter opens itself (the welcome-screen stand-in) sends no
+sign-in, but its frames, if any, still count for `core.shape.schema`.
 
 ## When to run it
 
-Run both modes and report the result in the PR description when a change
-touches sign-in:
+Before every PR, check whether the branch touches anything that sign-in
+depends on:
 
-- `internal/auth` (addresses, the sign-in URL, the redirect, the listener,
-  the paste parser, the token store)
-- sign-in in `internal/client` (auth, token handling, `Bare`)
-- `login`, `tail`, or the sign-in flow in `cmd/apron-tui`
-  (`login.go`, `signin.go`, `schemes.go`, `tail.go`)
-- `cmd/apron-conform-adapter`
-- the `protocol` submodule, after `git submodule update --remote protocol`
-  (the driver may have new tests)
+```sh
+git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum
+```
 
-CI does not run it yet (docs/BACKLOG.md, "Sign-in conformance in CI").
+If it lists any file, run both modes and give each mode's result line in the
+PR description. It is required, not a judgment call: CI does not run these
+tests yet (docs/BACKLOG.md, "Sign-in conformance in CI"), so this local run is
+the only check. Why each path is on the list:
+
+- `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
+  (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
+- `internal/auth`: addresses, the sign-in URL, the redirect, the listener,
+  the paste parser, the token store.
+- `internal/client`: the connection, `auth`, tokens, `Bare`.
+- `internal/proto`: every frame the driver checks against the schema.
+- `internal/persist`: where the token store writes.
+- `internal/config`: the config and state folders the adapter points at.
+- `internal/sanitize`, `internal/out`: the sign-in link's checks, and the
+  link line the adapter reads from `login`.
+- `protocol`: the driver itself, after `git submodule update --remote protocol`
+  (it may have new tests).
+- `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.
 
 ## How to run it
 
@@ -52,7 +68,7 @@ packages on the first run. Run from the repository root.
 
 ```sh
 # Both modes, as a Go test that fails on any unexpected result (about 75 s):
-go test -tags conformance ./cmd/apron-conform-adapter
+go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
 
 # One mode, with the driver's own report:
 uv run protocol/tests/conformance/conform_client.py \
@@ -65,8 +81,20 @@ uv run protocol/tests/conformance/conform_client.py -v --only 'external.A4.*' \
   --adapter "go run ./cmd/apron-conform-adapter"
 ```
 
+Use the Go test's flags as written:
+
+- `-count=1`: Go caches test results, and the cache does not see changes to
+  `apron-tui` (built separately) or to the driver. Without it, a rerun after
+  editing `login.go` or updating the submodule can print a cached `ok` without
+  running anything.
+- `-v`: the driver's report, with its `13 pass, …` line, is shown only with
+  `-v`. A PR quotes that line for each mode (`listener` and `paste`).
+- Without uv the test fails with "needs uv"; it does not skip.
+
 Other driver options: `--list` lists the tests; `--json PATH` writes a
-report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken.
+report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken
+(only in the `uv run` form: the Go test uses the default ports, and fails
+when they are taken).
 The adapter's own flags: `--paste`; `--bin PATH`, which drives an `apron-tui`
 you built yourself (for example with `-race`) instead of building one; and
 `--rp-id`.
@@ -99,9 +127,9 @@ The expected result, in both modes, is:
 | `external.A2.url-scheme` | 4.12.1 | A sign-in page link that is not `https` or loopback `http` is never opened | PASS |
 | `webauthn.A1.rp-id` | 4.10 | No passkey ceremony for the wrong site; the passkey page is used instead | PASS |
 | `core.shape.schema` | 1 | Every frame we send matches the spec's schema | PASS |
-| `external.A1.iss` | ext:oauth | For clients that redeem at a token endpoint | SKIP: apron-tui redeems on the connection |
-| `email.A1.link-server`, `email.A1.link-no-server` | 4.11.2 | Email sign-in links | SKIP: apron-tui has no email sign-in |
-| `external.A2.webview` | 4.12.2 | The page opens in a real browser, not an embedded one | MANUAL: apron-tui prints the link for your own browser, so it holds by design |
+| `external.A1.iss` | ext:oauth | For clients that redeem at a token endpoint | SKIP (the driver: "the client redeems on the connection, and need not read issuer") |
+| `email.A1.link-server`, `email.A1.link-no-server` | 4.11.2 | Email sign-in links | SKIP (the driver: "the adapter cannot drive email"; apron-tui has no email sign-in) |
+| `external.A2.webview` | 4.12.2 | The page opens in a real browser, not an embedded one | MANUAL (a person checks; apron-tui prints the link for your own browser, so it holds by design) |
 
 The `A1`–`A5` in a test ID is the kind of attacker the rule guards against;
 `shape` means plain behavior.
@@ -111,6 +139,11 @@ Notes you will see, and what they mean:
 - "the client did not reconnect by itself; the adapter connected it again"
   (twice, under `token.shape.latest`): `tail` does not reconnect after a drop
   until M2.1. The driver connects it again. Expected until then.
+- "the adapter reported: tail ended: tail: disconnected: the server closed
+  the connection" (under `token.shape.latest`): the same drop, as `tail`
+  reports it. Expected until M2.1.
+- "redeemed on a new connection to A" (under `external.shape.reconnect`): the
+  code went out once, on the new connection. Expected.
 - "the client resumed its session on A with A's token" (under
   `token.A1.per-server`): required. Without it, the leak check had nothing to
   catch, and the Go test fails.
@@ -148,7 +181,8 @@ Notes you will see, and what they mean:
   driver; logs go to stderr, which the driver shows with `-v`.
 - `adapter.go` carries out one command at a time. Each `apron-tui` run gets
   its own `HOME`, `XDG_CONFIG_HOME`, and `XDG_STATE_HOME` under that folder,
-  and none of your environment, such as `APRON_TOKEN` or `SSH_CONNECTION`.
+  and none of your environment except `PATH` and `TMPDIR`: in particular no
+  `APRON_TOKEN` or `SSH_CONNECTION`, and never your stored accounts.
 - The reply to `redirect` goes out **before** the URL reaches `login`. The
   driver only counts what the client sends after the reply, and `login`
   redeems within milliseconds (N58).
