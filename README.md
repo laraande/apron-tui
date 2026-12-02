@@ -191,7 +191,7 @@ user stored for that server unless you add `--replace`.
 | `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
-| `--debug` | Log every frame to `debug.log`, with tokens redacted. Message text is included. |
+| `--debug` | Log every frame to `debug.log`, with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
 | `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
 Exit status: 0 after Ctrl-C; 1 when the connection ends, sign-in fails, or a

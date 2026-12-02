@@ -191,3 +191,18 @@ func FuzzRedact(f *testing.F) {
 		}
 	})
 }
+
+// Frame lines carry local time with its offset, as the other lines do, so
+// that the whole log reads in one zone.
+func TestFrameTimeLocal(t *testing.T) {
+	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.now = func() time.Time { return time.Date(2026, 12, 1, 14, 31, 35, 0, time.FixedZone("PST", -8*3600)) }
+	l.Frame("send", []byte(`{"method":"ping"}`))
+	if got := readLog(t, l.Path()); !strings.Contains(got, `"time":"2026-12-01T14:31:35-08:00"`) {
+		t.Errorf("log: %s", got)
+	}
+}

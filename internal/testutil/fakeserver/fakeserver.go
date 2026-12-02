@@ -277,6 +277,13 @@ func (c *Conn) Close() {
 	c.cancel()
 }
 
+// CloseWith closes the connection with a close frame: code and reason, as
+// a server that restarts (1012) or goes away (1001).
+func (c *Conn) CloseWith(code websocket.StatusCode, reason string) {
+	c.ws.Close(code, reason)
+	c.cancel()
+}
+
 // memListener is a net.Listener over net.Pipe.
 type memListener struct {
 	conns chan net.Conn

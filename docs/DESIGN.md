@@ -2559,7 +2559,16 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
   - a frame that does not parse is logged as its length only;
-  - the log is rotated at 10 MiB, one old file kept.
+  - the log is rotated at 10 MiB, one old file kept;
+  - every line carries local time with its offset;
+  - each end of a connection writes a `connection ended` line: the state,
+    the reason, the socket error or the WebSocket close code and reason,
+    how long the connection lasted, and how long since the last frame or
+    pong. The reason shown to the user names the close code
+    (`the server closed the connection (1012 service restart)`) or what
+    happened to the socket (`connection lost (reset)`), so that a planned
+    restart can be told from a drop. `tail`'s status lines carry the
+    local time to the second, to match them with the log.
 - A unit test feeds one frame of each kind and searches the log for the
   secrets. The debug log still holds message text. `--debug` says so when it
   starts.

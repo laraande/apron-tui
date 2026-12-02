@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sync"
 	"sync/atomic"
@@ -28,6 +29,7 @@ type Bare struct {
 	conn   *proto.Conn
 	cancel context.CancelFunc
 	done   chan struct{} // closed when the connection is lost or closed
+	runErr error         // why it was lost; read after done is closed
 	agent  string
 	closed sync.Once
 
@@ -122,11 +124,27 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 	}
 	rctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
+	log := cfg.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	first := make(chan proto.Frame, 1)
 	tr := &wsTransport{c: ws, frames: cfg.Frames, onRead: b.alive}
 	b.conn = proto.NewConn(tr, bareHandler{first: first, once: &sync.Once{}, b: b}, cfg.Log)
 	go func() {
-		b.conn.Run(rctx)
+		b.runErr = b.conn.Run(rctx)
+		if rctx.Err() == nil {
+			// docs/DESIGN.md §9.6: how the connection ended, for --debug.
+			attrs := []any{"reason", lostReason(b.runErr, nil), "err", fmt.Sprint(b.runErr)}
+			var ce websocket.CloseError
+			if errors.As(b.runErr, &ce) {
+				attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
+			}
+			if n := b.last.Load(); n != 0 {
+				attrs = append(attrs, "since_last_frame", time.Since(time.Unix(0, n)).Round(time.Millisecond).String())
+			}
+			log.Info("connection ended", attrs...)
+		}
 		close(b.done)
 	}()
 
@@ -137,7 +155,7 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 	case f = <-first:
 	case <-b.done:
 		b.Close()
-		return nil, b.ended("the server closed the connection")
+		return nil, b.ended(lostReason(b.runErr, nil))
 	case <-wait.C:
 		b.Close()
 		return nil, &DialError{Reason: fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second))}

@@ -14,12 +14,15 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -119,7 +122,10 @@ type (
 	frameMsg   struct{ f proto.Frame }
 	replyMsg   struct{ call *proto.Call }
 	connErrMsg struct{ e *proto.Error }
-	lostMsg    struct{ err error }
+	lostMsg    struct {
+		err error
+		at  time.Time // when the read failed, before the message waited in the queue
+	}
 	timeoutMsg struct{ id string }
 	// grantMsg carries the account of a sign-in, taken under the token
 	// lock off the loop, so that pings go on while it waits.
@@ -171,9 +177,16 @@ type loop struct {
 	retry   time.Duration // latest retry_after of an id-less error
 	// stopWSPing ends the WebSocket pinger; nil when none runs.
 	stopWSPing context.CancelFunc
+
+	// For the log of how a connection ended (--debug).
+	connAt   time.Time    // when the WebSocket opened; zero before
+	lastRead atomic.Int64 // UnixNano of the latest frame or pong
+	cause    error        // the error that ended the connection, if any
+	endAt    time.Time    // when the read failed; zero: when logEnd runs
+	pingErr  error        // a ping write that failed since the last good one
+	logged   bool         // logEnd ran
 }
 
-// errPingTimeout ends a connection whose WebSocket ping got no pong.
 // Run connects, signs in, and delivers events until ctx ends or the
 // connection ends. It returns ctx.Err() or an *EndError. Events is closed on
 // return.
@@ -187,7 +200,12 @@ func (s *Session) Run(ctx context.Context) error {
 	l := &loop{s: s, ctx: ctx, msgs: make(chan any, 256), alive: make(chan struct{}, 1)}
 	defer l.stopTimers()
 	defer l.releaseAll(cancel)
-	return l.run()
+	err := l.run()
+	if !l.connAt.IsZero() && ctx.Err() != nil {
+		// Ended by the program (Ctrl-C, or the caller stopped it).
+		l.logEnd("stopped", "stopped by the program")
+	}
+	return err
 }
 
 // releaseAll releases the token lock on the way out, also one that the
@@ -226,12 +244,49 @@ func (l *loop) setState(st State, reason string) {
 }
 
 func (l *loop) end(st State, reason string, retry time.Duration) error {
+	l.logEnd(st.String(), reason)
 	l.state = st
 	l.emit(StateChanged{State: st, Reason: reason, RetryAfter: retry})
 	return &EndError{State: st, Reason: reason, RetryAfter: retry}
 }
 
+// logEnd writes to the debug log how and when the connection ended: the
+// close code and reason or the error, and how long it had been silent. A
+// close reason is server text: the debug log escapes it.
+func (l *loop) logEnd(st, reason string) {
+	if l.logged {
+		return
+	}
+	l.logged = true
+	at := l.endAt
+	if at.IsZero() {
+		at = time.Now()
+	}
+	attrs := []any{"state", st, "reason", reason}
+	if !l.endAt.IsZero() {
+		attrs = append(attrs, "ended_at", at.Format(time.RFC3339Nano))
+	}
+	if !l.connAt.IsZero() {
+		attrs = append(attrs, "connected_for", at.Sub(l.connAt).Round(time.Second).String())
+	}
+	if n := l.lastRead.Load(); n != 0 {
+		attrs = append(attrs, "since_last_frame", at.Sub(time.Unix(0, n)).Round(time.Millisecond).String())
+	}
+	if l.cause != nil {
+		attrs = append(attrs, "err", l.cause.Error())
+		var ce websocket.CloseError
+		if errors.As(l.cause, &ce) {
+			attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
+		}
+	}
+	if l.pingErr != nil {
+		attrs = append(attrs, "ping_err", l.pingErr.Error())
+	}
+	l.s.log.Info("connection ended", attrs...)
+}
+
 func (l *loop) markAlive() {
+	l.lastRead.Store(time.Now().UnixNano())
 	select {
 	case l.alive <- struct{}{}:
 	default:
@@ -253,12 +308,13 @@ func (l *loop) run() error {
 		return l.end(Closed, "connection failed", 0)
 	}
 	l.ws = ws
+	l.connAt = time.Now()
 	tr := &wsTransport{c: ws, frames: l.s.cfg.Frames, onRead: l.markAlive}
 	l.conn = proto.NewConn(tr, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
 	defer l.conn.Close()
 	go func() {
 		err := l.conn.Run(l.ctx)
-		handler{ch: l.msgs, done: l.ctx.Done()}.post(lostMsg{err})
+		handler{ch: l.msgs, done: l.ctx.Done()}.post(lostMsg{err, time.Now()})
 	}()
 
 	l.setState(AwaitServer, "")
@@ -302,7 +358,10 @@ func (l *loop) run() error {
 			err := l.conn.Notify(wctx, proto.MethodPing, nil)
 			cancel()
 			if err != nil {
+				l.pingErr = err
 				l.s.log.Debug("ping write failed", "err", err.Error())
+			} else {
+				l.pingErr = nil
 			}
 		case m := <-l.msgs:
 			if err := l.handle(m); err != nil {
@@ -321,7 +380,8 @@ func (l *loop) handle(m any) error {
 		}
 		// §1.1: an id-less retry_after followed by a close ("Server at
 		// capacity") tells the caller how long to wait.
-		return l.end(Closed, lostReason(m.err), l.retry)
+		l.cause, l.endAt = m.err, m.at
+		return l.end(Closed, lostReason(m.err, l.pingErr), l.retry)
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case grantMsg:
@@ -342,14 +402,72 @@ func (l *loop) handle(m any) error {
 	return nil
 }
 
-func lostReason(err error) string {
+// lostReason says why a connection ended: with the close code, so that a
+// planned restart (1001, 1012) can be told from a drop, or with what
+// happened to the socket. pingErr is a ping write that failed since the
+// last good one: when a write times out, the WebSocket library closes the
+// socket itself, and the read then fails with net.ErrClosed, which says
+// nothing. A close reason is server text: sanitize it before display, as
+// every Reason.
+func lostReason(err, pingErr error) string {
+	var ce websocket.CloseError
 	switch {
-	case errors.Is(err, websocket.ErrMessageTooBig), websocket.CloseStatus(err) == websocket.StatusMessageTooBig:
+	case errors.Is(err, websocket.ErrMessageTooBig):
+		// Our read limit. A 1009 close from the server is about a frame of
+		// ours, and is reported as a close below.
 		return "a frame from the server was too large"
-	case websocket.CloseStatus(err) != -1:
-		return "the server closed the connection"
+	case errors.As(err, &ce):
+		s := "the server closed the connection (" + closeName(ce.Code)
+		if ce.Reason != "" {
+			s += ": " + strconv.Quote(ce.Reason)
+		}
+		return s + ")"
+	}
+	if s := socketReason(err); s != "" {
+		return "connection lost (" + s + ")"
+	}
+	if pingErr != nil {
+		if s := socketReason(pingErr); s != "" {
+			return "connection lost (a ping could not be sent: " + s + ")"
+		}
+		return "connection lost (a ping could not be sent)"
 	}
 	return "connection lost"
+}
+
+// socketReason names what happened to the socket, or "".
+func socketReason(err error) string {
+	switch {
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "closed without a close frame"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "reset"
+	case errors.Is(err, syscall.EPIPE):
+		return "broken pipe"
+	case errors.Is(err, syscall.ETIMEDOUT):
+		return "timed out"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "write timed out"
+	}
+	return ""
+}
+
+// closeNames are the WebSocket close codes with a name (RFC 6455 §7.4.1,
+// and the IANA registry for 1012–1014).
+var closeNames = map[websocket.StatusCode]string{
+	1000: "normal closure", 1001: "going away", 1002: "protocol error",
+	1003: "unsupported data", 1005: "no status", 1006: "abnormal closure",
+	1007: "invalid data", 1008: "policy violation", 1009: "message too big",
+	1010: "mandatory extension", 1011: "internal error", 1012: "service restart",
+	1013: "try again later", 1014: "bad gateway", 1015: "TLS handshake",
+}
+
+// closeName is a close code with its name, when it has one.
+func closeName(c websocket.StatusCode) string {
+	if n, ok := closeNames[c]; ok {
+		return strconv.Itoa(int(c)) + " " + n
+	}
+	return strconv.Itoa(int(c))
 }
 
 func (l *loop) notification(f proto.Frame) error {

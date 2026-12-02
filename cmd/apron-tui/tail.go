@@ -400,23 +400,29 @@ func (t *tailer) rooms(joined []client.Room) {
 	}
 }
 
+// clock is the local time of a status line, to the second, so that a drop
+// can be matched with the debug log and the server's.
+func (t *tailer) clock() sanitize.Safe {
+	return sanitize.Line(t.now().In(t.loc).Format("15:04:05"))
+}
+
 func (t *tailer) state(ev client.StateChanged) {
 	switch ev.State {
 	case client.Connecting:
 		if ev.Reason != "" {
-			t.e.Printf("tail: connecting: %s", sanitize.Line(ev.Reason))
+			t.e.Printf("tail: connecting at %s: %s", t.clock(), sanitize.Line(ev.Reason))
 		}
 	case client.Live:
-		t.e.Printf("tail: live")
+		t.e.Printf("tail: live at %s", t.clock())
 	case client.SignedOut, client.Closed:
 		if t.code != 0 {
 			return // the tailer ended the session and said why
 		}
 		if ev.RetryAfter > 0 {
-			t.e.Printf("tail: %s: %s (the server asks to wait %s)", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
+			t.e.Printf("tail: %s at %s: %s (the server asks to wait %s)", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
 			return
 		}
-		t.e.Printf("tail: %s: %s", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason))
+		t.e.Printf("tail: %s at %s: %s", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason))
 		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.
 		if ev.State == client.SignedOut && t.storedToken && !errors.Is(ev.Err, auth.ErrNewerFile) {
 			if t.page {

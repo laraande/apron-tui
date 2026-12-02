@@ -184,7 +184,7 @@ func TestTailStoredDenied(t *testing.T) {
 	if code := r.wait(t); code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	for _, sub := range []string{"tail: signed out: Token expired", "tail: to sign in again: apron-tui login " + srv.URL} {
+	for _, sub := range []string{"tail: signed out at 09:00:00: Token expired", "tail: to sign in again: apron-tui login " + srv.URL} {
 		if !strings.Contains(r.stderr.String(), sub) {
 			t.Errorf("stderr lacks %q:\n%s", sub, r.stderr.String())
 		}
