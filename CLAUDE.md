@@ -73,6 +73,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   was tested, what to try by hand in rex, NOTES.md changes, and a **Reviews**
   section summarizing the code, security (and spec) review findings and what
   was done about each.
+- A PR that adds or changes a command, flag, or file location updates
+  `README.md` (the user guide) in the same PR.
 - Go: `go.mod` requires the current stable release (now `go 1.27.4`). When a
   new Go patch or minor release ships, bump it in its own PR (`go mod edit
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
