@@ -178,16 +178,62 @@ func TestTailStoredDenied(t *testing.T) {
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
 	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
 	c := srv.Accept()
-	c.SendServer(tokenTailServer)
+	c.SendServer(`{"apron":11,"auth":["webauthn","token","guest"],"capabilities":["rooms"],"title":"Fake Chat"}`)
 	a := c.Expect("auth")
 	c.ReplyError(a.ID, -32001, "Token expired")
 	if code := r.wait(t); code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	for _, sub := range []string{"tail: signed out: Token expired", "tail: to sign in again: apron-tui tail --token-stdin --save " + srv.URL} {
+	for _, sub := range []string{"tail: signed out: Token expired", "tail: to sign in again: apron-tui login " + srv.URL} {
 		if !strings.Contains(r.stderr.String(), sub) {
 			t.Errorf("stderr lacks %q:\n%s", sub, r.stderr.String())
 		}
+	}
+}
+
+// On a server without a passkey or sign-in page, login cannot help: the
+// hint says how to store a token.
+func TestTailStoredDeniedTokenOnly(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["token"]}`)
+	a := c.Expect("auth")
+	c.ReplyError(a.ID, -32001, "Token expired")
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: to store a new token: apron-tui tail --token-stdin --save "+srv.URL) || strings.Contains(r.stderr.String(), "apron-tui login") {
+		t.Errorf("stderr:\n%s", r.stderr.String())
+	}
+}
+
+// A passkey that only makes new accounts (webauthn only in signup) does not
+// sign the stored user back in: the hint says how to store a token.
+func TestTailStoredDeniedSignupOnlyPasskey(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["token"],"signup":["webauthn"]}`)
+	a := c.Expect("auth")
+	c.ReplyError(a.ID, -32001, "Token expired")
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: to store a new token: apron-tui tail --token-stdin --save "+srv.URL) || strings.Contains(r.stderr.String(), "apron-tui login") {
+		t.Errorf("stderr:\n%s", r.stderr.String())
+	}
+}
+
+// A server that does not offer token sign-in: login could store nothing
+// (N53), so the hint does not name it.
+func TestTailStoredDeniedNoTokenScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "old"})
+	r := startTailWith(t, tailOpts{stateDir: sd}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "apron-tui login") {
+		t.Errorf("stderr:\n%s", r.stderr.String())
 	}
 }
 

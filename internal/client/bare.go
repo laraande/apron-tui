@@ -231,6 +231,10 @@ func (b *Bare) Server() proto.Server {
 // Done is closed when the connection is lost or closed.
 func (b *Bare) Done() <-chan struct{} { return b.done }
 
+// ErrNoReply: an auth request got no reply within ReadTimeout. Whether
+// the server acted on it is unknown.
+var ErrNoReply = errors.New("no reply to sign-in from the server")
+
 // Auth sends an auth request and waits for its result, at most ReadTimeout.
 // The agent of the connection's config is added. An error reply is a
 // *proto.Error; a connection that ended, also by Close, is ErrLost (with
@@ -251,7 +255,7 @@ func (b *Bare) Auth(ctx context.Context, req proto.Auth) (proto.AuthResult, erro
 		case ctx.Err() != nil:
 			return proto.AuthResult{}, ctx.Err()
 		case cctx.Err() != nil:
-			return proto.AuthResult{}, errors.New("no reply to sign-in from the server")
+			return proto.AuthResult{}, ErrNoReply
 		case errors.Is(err, proto.ErrClosed):
 			if n := b.Notice(); n != nil {
 				return proto.AuthResult{}, fmt.Errorf("%w: %s", ErrLost, n.Message)

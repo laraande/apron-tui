@@ -36,8 +36,8 @@ Print the live messages of a server, one line each:
 prints only that room, named by its id or by its title. A title that more
 than one joined room has is refused; use the room id.
 
-tail signs in with the account stored for the server. For one run, sign in
-instead with a token (--token-stdin, or $APRON_TOKEN), or as a new guest
+tail signs in with the account stored for the server (apron-tui login stores
+one). For one run, sign in instead with a token (--token-stdin, or $APRON_TOKEN), or as a new guest
 (--guest); nothing is stored then, unless --save. --token works too, but other
 processes can read the command line: prefer --token-stdin, as in
 
@@ -286,6 +286,7 @@ type tailer struct {
 	roomID string            // the room_id want resolved to, once listed
 	titles map[string]string // room_id -> title of joined rooms
 	shown  string            // title and version last printed
+	page   bool              // the server offers a passkey or sign-in page
 }
 
 func (t *tailer) event(ev client.Event) {
@@ -336,6 +337,7 @@ func (t *tailer) saved() {
 // address is the name.
 func (t *tailer) server(ev client.ServerChanged) {
 	srv := ev.Server
+	t.page = signsBackIn(srv)
 	title := sanitize.Ident(srv.Title)
 	key := title.String() + "\x00" + strconv.Itoa(srv.Apron)
 	if key == t.shown {
@@ -409,7 +411,12 @@ func (t *tailer) state(ev client.StateChanged) {
 		}
 		t.e.Printf("tail: %s: %s", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason))
 		if ev.State == client.SignedOut && t.storedToken {
-			t.e.Printf("tail: to sign in again: apron-tui tail --token-stdin --save %s", sanitize.Line(t.addr))
+			if t.page {
+				t.e.Printf("tail: to sign in again: apron-tui login %s", sanitize.Line(t.addr))
+			} else {
+				// login has nothing to offer on a server without a page.
+				t.e.Printf("tail: to store a new token: apron-tui tail --token-stdin --save %s", sanitize.Line(t.addr))
+			}
 		}
 	}
 }
