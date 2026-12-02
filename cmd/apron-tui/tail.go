@@ -294,6 +294,10 @@ type tailer struct {
 	titles map[string]string // room_id -> title of joined rooms
 	shown  string            // title and version last printed
 	page   bool              // the server offers a passkey or sign-in page
+
+	history bool // the latest server frame offers history
+	backoff bool // a connection ended: the next live is a reconnect
+	seen    bool // a room list came
 }
 
 func (t *tailer) event(ev client.Event) {
@@ -303,11 +307,18 @@ func (t *tailer) event(ev client.Event) {
 	case client.ServerChanged:
 		t.server(ev)
 	case client.SignedIn:
+		if ev.Previous != "" && ev.Previous == ev.You.UserID {
+			break // signed in again after a reconnect: the same user
+		}
 		line := "tail: signed in as %s (@%s)"
 		if ev.NewIdentity {
 			line += ", a new guest identity"
 		}
 		t.e.Printf(line, sanitize.Name(nameOf(ev.You), ev.You.UserID), sanitize.Ident(ev.You.UserID))
+		if ev.Previous != "" {
+			// docs/DESIGN.md §5.7: a new identity after a reconnect.
+			t.e.Printf("tail: no longer signed in as @%s", sanitize.Ident(ev.Previous))
+		}
 		t.saved()
 	case client.RoomsListed:
 		t.rooms(ev.Joined)
@@ -344,6 +355,7 @@ func (t *tailer) saved() {
 // address is the name.
 func (t *tailer) server(ev client.ServerChanged) {
 	srv := ev.Server
+	t.history = srv.HasCapability("history")
 	t.page = signsBackIn(srv)
 	title := sanitize.Ident(srv.Title)
 	key := title.String() + "\x00" + strconv.Itoa(srv.Apron)
@@ -367,7 +379,22 @@ func (t *tailer) rooms(joined []client.Room) {
 	for _, r := range joined {
 		t.titles[r.ID] = r.Title
 	}
+	again := t.seen
+	t.seen = true
 	if t.want == "" {
+		return
+	}
+	if t.roomID != "" {
+		// Resolved on an earlier connection. A new identity (a guest, D1)
+		// may have lost the room: say so, once per listing.
+		for _, r := range joined {
+			if r.ID == t.roomID {
+				return
+			}
+		}
+		if again {
+			t.e.Printf("tail: #%s is not among your joined rooms now; printing its messages if any arrive", sanitize.Ident(t.label(t.roomID)))
+		}
 		return
 	}
 	var byTitle []string
@@ -400,6 +427,14 @@ func (t *tailer) rooms(joined []client.Room) {
 	}
 }
 
+// roundDelay shows a backoff delay to the second.
+func roundDelay(d time.Duration) string {
+	if d < time.Second {
+		return "under a second"
+	}
+	return d.Round(time.Second).String()
+}
+
 // clock is the local time of a status line, to the second, so that a drop
 // can be matched with the debug log and the server's.
 func (t *tailer) clock() sanitize.Safe {
@@ -414,6 +449,23 @@ func (t *tailer) state(ev client.StateChanged) {
 		}
 	case client.Live:
 		t.e.Printf("tail: live at %s", t.clock())
+		if t.backoff {
+			if t.history {
+				// M2.1b recovers what was sent meanwhile (docs/DESIGN.md §6).
+				t.e.Printf("tail: messages sent while disconnected are not printed")
+			} else {
+				// docs/DESIGN.md §6.7: nothing to recover.
+				t.e.Printf("tail: this server keeps no history; messages sent while disconnected are lost")
+			}
+		}
+		t.backoff = false
+	case client.Backoff:
+		t.backoff = true
+		if ev.RetryAfter > 0 {
+			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
+			return
+		}
+		t.e.Printf("tail: reconnecting in %s at %s: %s", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason))
 	case client.SignedOut, client.Closed:
 		if t.code != 0 {
 			return // the tailer ended the session and said why

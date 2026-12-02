@@ -136,12 +136,11 @@ The `A1`–`A5` in a test ID is the kind of attacker the rule guards against;
 
 Notes you will see, and what they mean:
 
-- "the client did not reconnect by itself; the adapter connected it again"
-  (twice, under `token.shape.latest`): `tail` does not reconnect after a drop
-  until M2.1. The driver connects it again. Expected until then.
-- "the adapter reported: tail ended: tail: disconnected at HH:MM:SS: the
-  server closed the connection (…)" (under `token.shape.latest`): the same drop, as `tail`
-  reports it. Expected until M2.1.
+- `token.shape.latest` drops the connection twice; `tail` reconnects by
+  itself (`tail: reconnecting in …`), and so does the adapter's held
+  connection. A note "the client did not reconnect by itself" is a failure:
+  the Go test fails on it. Look at the adapter's stderr (`-v`) for why the
+  reconnect did not come within 10 s.
 - "redeemed on a new connection to A" (under `external.shape.reconnect`): the
   code went out once, on the new connection. Expected.
 - "the client resumed its session on A with A's token" (under

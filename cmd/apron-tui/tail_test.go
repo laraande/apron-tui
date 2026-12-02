@@ -396,3 +396,62 @@ func TestTailerConnectingReasonAndServerOnce(t *testing.T) {
 		t.Errorf("got %q", eb.String())
 	}
 }
+
+// docs/DESIGN.md §5.5, §9.8: tail says when it reconnects and why; after a
+// reconnect it says that missed messages are not printed (until M2.1b), and
+// a sign-in as the same user prints nothing.
+func TestTailerReconnectLines(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X", Capabilities: []string{"history"}}})
+	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "connection lost (reset)", Delay: 4200 * time.Millisecond})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "busy\x1b[2J", Delay: 30 * time.Second, RetryAfter: 30 * time.Second})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "x", Delay: 300 * time.Millisecond})
+	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}, Previous: "ada"})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.SignedIn{You: proto.User{UserID: "guest_2"}, Previous: "ada", NewIdentity: true})
+	want := "tail: X (wss://x/)\n" +
+		"tail: signed in as ada (@ada)\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: reconnecting in 4s at 09:00:00: connection lost (reset)\n" +
+		"tail: reconnecting in 30s at 09:00:00: busy (the server asks to wait 30s)\n" +
+		"tail: reconnecting in under a second at 09:00:00: x\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: messages sent while disconnected are not printed\n" +
+		"tail: signed in as guest_2 (@guest_2), a new guest identity\n" +
+		"tail: no longer signed in as @ada\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}
+
+// docs/DESIGN.md §6.7: after a reconnect to a server without history, tail
+// says the missed messages are lost; a second Live on one connection (a
+// later server frame, N19) says nothing; a room that a new identity no
+// longer has is named.
+func TestTailerReconnectNoHistoryAndLostRoom(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC, want: "a"}
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X"}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a", Title: "A"}}})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "lost", Delay: 2 * time.Second})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "b"}}})
+	tl.event(client.StateChanged{State: client.Live})
+	want := "tail: X (wss://x/)\n" +
+		"tail: printing #A\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: reconnecting in 2s at 09:00:00: lost\n" +
+		"tail: #A is not among your joined rooms now; printing its messages if any arrive\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: this server keeps no history; messages sent while disconnected are lost\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}

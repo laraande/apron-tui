@@ -116,6 +116,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
+| N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
+| N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
+| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1209,6 +1212,76 @@ client cannot ask beforehand whether the account has a passkey.
   `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`,
   `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`,
   `TestN59_RefusalAfterRedialAfterRefusal`.
+
+### N60. A signal for a planned restart, and where to reconnect (§1, §1.1, §3.1)
+
+A server that restarts (a deploy) drops every connection. The spec gives
+WebSocket close codes no meaning, and its only way to ask for a wait is an
+id-less `retry_after` error (§1.1). It has no way to say "reconnect now,
+nothing is wrong", or "reconnect there".
+
+- Prior art: WebSocket close 1001 (going away), 1012 (service restart),
+  1013 (try again later); Twitch EventSub `session_reconnect` with a
+  `reconnect_url` (the client connects there before the old connection
+  closes); Discord op 7 Reconnect with `resume_gateway_url`; Slack RTM
+  `goodbye`.
+- Question 1: may a client read 1001 and 1012 as a planned restart, and
+  reconnect at once (with jitter) instead of backing off? And an id-less
+  `retry_after: 0`?
+- Question 2: should a server be able to name where to reconnect? Any such
+  location must be the same host over `wss://`: the client sends its token
+  there (§3.2.1), and apron-tui refuses redirects for that reason (S-M6).
+- Observed, 2026-12-02: drops from the demo and from a friend's
+  apron-go/10, both behind Cloudflare, with pings answered right before;
+  one apron-go/10 drop was `write: broken pipe` after 58 minutes. No close
+  code was seen yet (the close logging is newer). The conformance driver
+  closes with 1012 ("conformance driver restart").
+- Interim (docs/DESIGN.md §5.5): 1001, 1012, or an id-less `retry_after` of
+  0 reconnects after a random 0–2 s, without counting as a failure, but
+  only after a connection that reached `Live`, and only once until a
+  connection stays `Live` for 30 s; otherwise the normal backoff runs, so
+  a server that closes every new connection, or every connection soon
+  after `Live`, is not dialed in a loop. 1013 takes the normal backoff. A `retry_after` of 0 is not clamped
+  up to 1 s. No reconnect location is followed.
+- Tests: `TestN60_PlannedRestartReconnectsAtOnce`,
+  `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`,
+  `TestN60_RepeatedRestartBacksOff`.
+
+### N61. How long an id-less `retry_after` applies (§1.1)
+
+§1.1: after an id-less `retry_after` error the server MAY close the
+connection, and "clients wait for the delay before they reconnect". It
+need not close. The spec does not say whether the delay binds a later,
+unrelated drop of the same connection (hours later), which of two such
+errors counts, or whether a reconnect the user asks for (Ctrl+T,
+`/reconnect`) may skip it.
+
+- Question: does the delay count from the error, and does a user's explicit
+  reconnect override it?
+- Interim (docs/DESIGN.md §5.5): the delay counts from the error; when the
+  connection ends, only what is left of it is waited. The latest error
+  wins (a `retry_after: 0` after a `retry_after: 30` is a planned restart,
+  N60). A `retry_after: 0` counts as a planned restart only for a close
+  within 30 s of it. A reconnect the user asks for skips the wait: the
+  user acted, as §1.1 asks after `denied`.
+- Tests: `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`,
+  `TestReconnectNow`.
+
+### N62. A `denied` or `unsupported` reply to `room_list` after sign-in (§1.1, §4.2.1)
+
+§1.1: "After `denied`, clients do not reconnect automatically." The
+sentence sits under id-less errors; whether it covers a `denied` reply to
+a request other than `auth`, such as the listing after sign-in, is not
+said. A reconnect would sign in again and get the same answer (a guest a
+new identity each time).
+
+- Question: does `denied` in any reply stop automatic reconnects, or only
+  an id-less one and the one to `auth`?
+- Interim (docs/DESIGN.md §5.5): `denied` in reply to the listing after
+  sign-in signs out, with no reconnect. `unsupported` goes live without a
+  listing, as a server without `rooms` (§6.7). Other errors reconnect with
+  backoff; a `retry_after` there is the least wait.
+- Test: `TestN62_RoomListDeniedSignsOut`.
 
 ## Closed
 

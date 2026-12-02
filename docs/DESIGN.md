@@ -733,9 +733,28 @@ Rules:
 
 - Backoff with full jitter: base 1 s, factor 2, cap 60 s. It resets after 30 s
   in `Live`.
-- `retry_after` (in a reply to `auth` or an id-less error) sets a minimum
-  delay, clamped to 1 s – 1 h (§1.1, D§9.8).
-- `denied` stops reconnecting until the user acts (§1.1, §5.6).
+- `retry_after` (in a reply to `auth` or `room_list`, or an id-less error)
+  sets a minimum delay, clamped to 1 s – 1 h (§1.1, D§9.8). An id-less one
+  counts from when it came: a drop later waits only what is left, and the
+  latest one wins (N61). An id-less `retry_after` of 0 is a planned
+  restart (below) and is not clamped up.
+- **A planned restart** (N60): a close with 1001 (going away) or 1012
+  (service restart), or an id-less `retry_after` of 0, reconnects after a
+  random 0–2 s, and does not count as a failure. Only after a connection
+  that reached `Live`, and once until a connection stays `Live` for 30 s:
+  a server that closes every connection that way gets the normal backoff,
+  not a loop. 1013 (try again later) takes the normal backoff.
+- **What ends the session.** `SignedOut` always: `denied`, `unsupported`, a
+  rejected value, no identity, an account file that cannot be read, or one
+  of a newer version (§1.1, §5.6, D§7.7), and `denied` in reply to the
+  listing (N62; `unsupported` there goes live without a listing). It stops reconnecting until the
+  user acts. Before the first sign-in of the process, a failure that a
+  retry cannot fix ends it too: a refused redirect, a certificate or TLS
+  mismatch, an HTTP 4xx answer to the upgrade (but 408 and 429), an address
+  that is not an Apron server. Network failures (refused, host not found,
+  a timeout, a 5xx from a proxy) retry, so a Pi that starts before its
+  network keeps trying. After the first sign-in, everything but
+  `SignedOut` retries.
 - **On disconnect:**
   - fail read waiters; mark written outbox entries `unconfirmed`;
   - clear typing indicators;
@@ -745,7 +764,13 @@ Rules:
     recovery completed on that connection;
   - keep the store, the segments, `C`, and the persisted state. The UI keeps
     showing what it has.
-- `Ctrl+T`, or `/reconnect`, skips the wait.
+- `Ctrl+T`, or `/reconnect`, skips the wait (`Session.ReconnectNow`),
+  a `retry_after` too: the user acted (N61).
+- **Rooms after a reconnect.** The listing is full (D§5.2 step 6): a room
+  kept from an earlier connection that is not in `joined` goes with its
+  messages (`ResetRoom`); after a change of identity, every room not in
+  `joined` goes, listed before or not. On a server without `history`, each room gets the
+  "no history" row (D§6.7).
 
 ### 5.6 A later `server` frame
 
@@ -2150,6 +2175,14 @@ something can be stored, N53), otherwise how to store a token.
   without a cap; without it, only live messages print. Across a clean restart
   each change prints once; after a crash, some may print again (I3).
 - Within one run, a reconnect recovers as D§6 says, so nothing is skipped.
+- Status lines go to stderr with the local time: `tail: live at 14:31:35`,
+  `tail: reconnecting in 4s at 14:31:35: connection lost (reset)`. A new
+  identity after a reconnect (a guest, D1) is printed; the same one is not.
+  After a reconnect, `tail` says that missed messages are not printed
+  (until M2.1b), or, without `history`, that they are lost; a `#room` the
+  new identity has not joined is named.
+  `tail` ends only when the session does (D§5.5): exit 1, or 2 for a usage
+  error.
 
 **`apron-tui pipe --room R [--title T] -- <cmd>`** streams a command's output
 into a room as a terminal embed. Security rules are in D§9.7.
@@ -2753,7 +2786,7 @@ in the pre-filter; the fixtures decide, not this table.
 | `render` | Soft break, no HTML, entity-encoded ESC, links, code, lists, width, gutter on every line, reply quote vs block quote | Golden files |
 | `vtembed` | `protocol/tests/fixtures/terminal.json`: every case written **whole** and **one byte at a time**, both screens compared with `expected.screen` (rows without trailing spaces, NFC) and `expected.cells`; the limits of D§9.4 | `MUST` and `SHOULD` cases must pass. `terminal`-level cases are expected to pass; a failure is listed with its reason, not hidden. Extra tests: OSC 52 does nothing; OSC 10–12 change nothing; a device query does not block; `\n` handling under hostile mode changes. The pre-filter's differential fuzz test against a reference `ansi.Parser`, and the screen-equality test (D§9.4). Benchmarks: work per input byte and heap per emulator stay under fixed bounds. |
 | `ui` | Every mode of D§8.2; empty and welcome; loading; live room; unread and mentions in the sidebar; pending and failed rows; gap row; local notices; reconnecting with a reason; the sizes of D§8.1; ASCII and `NO_COLOR` profiles; terminal embed box | `teatest` with a fake `client`, golden output at fixed sizes (120×40, 80×24, 60×20, 40×15). The binding table test (D§8.3). Paste and line-ending tests (`\r`, `\n`, `\r\n`; a burst that ends in a line break) with and without bracketed paste. Mouse events: tap, wheel, toggle. One hostile-data test: every field of every event, **and every path into the input**, set to escape sequences and bidi controls; the frame holds only our own SGR sequences. |
-| Sign-in conformance | `protocol/tests/conformance/conform_client.py`, per `protocol/DEVELOPMENT.md` | `uv run protocol/tests/conformance/conform_client.py --adapter "go run ./cmd/apron-conform-adapter"`. The adapter speaks the driver's JSON lines (`reset`, `connect`, `sign_in`, `redirect`, ...) and drives the real `apron-tui` binary with config and state directories of its own: `connect` runs `tail` with the stored account (with none stored, it holds a bare connection that sends no `auth`, only pings when the server frame asks for them, for the welcome screen of D§7.1; a `login` still running gets a moment to store its account first), `sign_in` runs `login --no-browser`, and the link that `login` prints is reported as `open_url`. A redirect is loaded in `login`'s loopback listener, or with `--paste` pasted on its stdin; `done` is sent before the handover, since the driver counts what the client sends after it (N58). It declares schemes `guest`, `external`, `webauthn`, and an `rp_id` (`--rp-id`, default `localhost`): apron-tui runs no ceremony for any RP ID (D§1), so `webauthn.A1.rp-id` checks that it uses the passkey page (N58). Expected, in both redirect modes: every `token.*`, `external.*`, `webauthn.*`, and `core.shape.schema` check passes, except `external.A1.iss`, which skips (it applies to clients that redeem at a token endpoint; ours redeem on the connection); `email.*` skips; `external.A2.webview` is MANUAL (the link opens in the user's own browser). Until M2.1 `tail` does not reconnect after a drop, and the driver notes that it connected it again. `go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter` runs both modes and fails on any other result: a PASS count other than 13, any other SKIP, MANUAL, WARN, or FAIL, or a `token.A1.per-server` without the note that the session on A resumed with A's token. No CI job runs it yet (docs/BACKLOG.md); run it by hand in a PR that touches sign-in. The developer's guide, with each test and what to do on a failure, is docs/CONFORMANCE.md. |
+| Sign-in conformance | `protocol/tests/conformance/conform_client.py`, per `protocol/DEVELOPMENT.md` | `uv run protocol/tests/conformance/conform_client.py --adapter "go run ./cmd/apron-conform-adapter"`. The adapter speaks the driver's JSON lines (`reset`, `connect`, `sign_in`, `redirect`, ...) and drives the real `apron-tui` binary with config and state directories of its own: `connect` runs `tail` with the stored account (with none stored, it holds a bare connection that sends no `auth`, only pings when the server frame asks for them, for the welcome screen of D§7.1; a `login` still running gets a moment to store its account first), `sign_in` runs `login --no-browser`, and the link that `login` prints is reported as `open_url`. A redirect is loaded in `login`'s loopback listener, or with `--paste` pasted on its stdin; `done` is sent before the handover, since the driver counts what the client sends after it (N58). It declares schemes `guest`, `external`, `webauthn`, and an `rp_id` (`--rp-id`, default `localhost`): apron-tui runs no ceremony for any RP ID (D§1), so `webauthn.A1.rp-id` checks that it uses the passkey page (N58). Expected, in both redirect modes: every `token.*`, `external.*`, `webauthn.*`, and `core.shape.schema` check passes, except `external.A1.iss`, which skips (it applies to clients that redeem at a token endpoint; ours redeem on the connection); `email.*` skips; `external.A2.webview` is MANUAL (the link opens in the user's own browser). After a drop, `tail` reconnects by itself (D§5.5), and so does the held connection, as the welcome screen would: with `tail` when an account is stored by then. `go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter` runs both modes and fails on any other result: a PASS count other than 13, any other SKIP, MANUAL, WARN, or FAIL, a `token.A1.per-server` without the note that the session on A resumed with A's token, or the note that the client did not reconnect by itself. No CI job runs it yet (docs/BACKLOG.md); run it by hand in a PR that touches sign-in. The developer's guide, with each test and what to do on a failure, is docs/CONFORMANCE.md. |
 | Integration | The real server in `../apron-server-go`, started with a memory store | `go test -tags integration ./...`. Skips when the checkout is missing. Covers guest sign-in, send, edit, delete, react, history paging, kill-and-reconnect recovery, a terminal embed written with `pipe` and read back. |
 | Whole tree | `go vet`, `go test -race ./...`, the import-graph test of D§2 | Every milestone |
 

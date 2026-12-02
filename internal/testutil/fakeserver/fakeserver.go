@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,7 @@ type Server struct {
 	mu       sync.Mutex
 	redirect string // non-empty: answer every request with 302 to it
 	hits     int    // HTTP requests seen
+	open     []*Conn
 
 	mem *memListener
 }
@@ -129,9 +131,41 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	c.ws = ws
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	go c.read()
+	s.mu.Lock()
+	s.open = append(s.open, c)
+	s.mu.Unlock()
 	s.conns <- c
 	<-c.ctx.Done()
+	s.mu.Lock()
+	s.open = slices.DeleteFunc(s.open, func(o *Conn) bool { return o == c })
+	s.mu.Unlock()
 }
+
+// openConns returns the connections that are open now, accepted or not.
+func (s *Server) openConns() []*Conn {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.open)
+}
+
+// ConnsDrop drops every open connection without a close frame (a lost
+// network, as the client sees it).
+func (s *Server) ConnsDrop() {
+	for _, c := range s.openConns() {
+		c.Close()
+	}
+}
+
+// ConnsCloseWith closes every open connection with a close frame: code
+// and reason, as a server that restarts.
+func (s *Server) ConnsCloseWith(code websocket.StatusCode, reason string) {
+	for _, c := range s.openConns() {
+		c.CloseWith(code, reason)
+	}
+}
+
+// Pending is the number of connections not taken by Accept yet.
+func (s *Server) Pending() int { return len(s.conns) }
 
 // Accept returns the next connection.
 func (s *Server) Accept() *Conn {

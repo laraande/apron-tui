@@ -384,6 +384,19 @@ func (s *Store) Room(id string) (RoomInfo, bool) {
 	return RoomInfo{Record: r.rec, Log: r.recLog, Latest: r.latest, Head: r.head, Floor: r.floor, MemberCount: r.memberCount}, true
 }
 
+// RoomIDs returns the ids of the rooms the store knows, sorted; with
+// joinedOnly, only those marked joined (SetJoined).
+func (s *Store) RoomIDs(joinedOnly bool) []string {
+	var ids []string
+	for id, r := range s.rooms {
+		if !joinedOnly || r.joined {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 // ApplyRoomList applies a room_list result: every room record in joined and
 // not_joined (§4.2.1). left removes nothing from the store; that is the
 // session's job (docs/DESIGN.md §6.4 "Leaving").

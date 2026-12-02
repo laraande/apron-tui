@@ -38,6 +38,7 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.rand = func() float64 { return 0.5 } // the middle of each backoff range
 	ctx, cancel := context.WithCancel(t.Context())
 	h := &harness{t: t, srv: srv, s: s, events: make(chan Event, 1024), done: make(chan error, 1), cancel: cancel}
 	go func() { h.done <- s.Run(ctx) }()
@@ -73,29 +74,44 @@ func (h *harness) waitState(st State) StateChanged {
 			if sc.State == st {
 				return sc
 			}
-			if sc.State == Closed || sc.State == SignedOut {
+			if sc.State == Closed || sc.State == SignedOut || sc.State == Backoff {
 				h.t.Fatalf("state %v (%s), want %v", sc.State, sc.Reason, st)
 			}
 		}
 	}
 }
 
-// waitEnd waits for Run to return and checks its end state.
+// waitEnd waits for the connection to end with st. For Closed, a Backoff
+// (the session going to reconnect) counts too: the harness then stops the
+// session, and the EndError carries the Backoff's reason.
 func (h *harness) waitEnd(st State) *EndError {
 	h.t.Helper()
-	select {
-	case err := <-h.done:
-		var ee *EndError
-		if !errors.As(err, &ee) {
-			h.t.Fatalf("Run = %v, want an EndError", err)
+	events := h.events
+	for {
+		select {
+		case err := <-h.done:
+			var ee *EndError
+			if !errors.As(err, &ee) {
+				h.t.Fatalf("Run = %v, want an EndError", err)
+			}
+			if ee.State != st {
+				h.t.Fatalf("Run ended %v (%s), want %v", ee.State, ee.Reason, st)
+			}
+			return ee
+		case e, ok := <-events:
+			if !ok {
+				events = nil
+				continue
+			}
+			if sc, isSC := e.(StateChanged); isSC && sc.State == Backoff && st == Closed {
+				h.cancel()
+				<-h.done
+				return &EndError{State: Closed, Reason: sc.Reason, RetryAfter: sc.RetryAfter, Err: sc.Err}
+			}
+		case <-time.After(time.Hour):
+			h.t.Fatal("Run did not return")
+			return nil
 		}
-		if ee.State != st {
-			h.t.Fatalf("Run ended %v (%s), want %v", ee.State, ee.Reason, st)
-		}
-		return ee
-	case <-time.After(time.Hour):
-		h.t.Fatal("Run did not return")
-		return nil
 	}
 }
 
@@ -629,8 +645,9 @@ func TestN43_CapacityErrorThenClose(t *testing.T) {
 		t.Errorf("notice %q", n.Text)
 	}
 	c.Close()
-	if ee := h.waitEnd(Closed); ee.RetryAfter != 30*time.Second {
-		t.Errorf("retry after %v, want 30s", ee.RetryAfter)
+	// N61: what is left of it when the connection closes (real time).
+	if ee := h.waitEnd(Closed); ee.RetryAfter > 30*time.Second || ee.RetryAfter < 25*time.Second {
+		t.Errorf("retry after %v, want about 30s", ee.RetryAfter)
 	}
 }
 

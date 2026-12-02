@@ -20,13 +20,16 @@ const (
 	// SignedOut: auth denied, an id-less denied, or no usable scheme. No
 	// automatic retry (§1.1).
 	SignedOut
-	// Closed: the connection ended for another reason. M2.1 turns this
-	// into Backoff and reconnects.
+	// Closed: the session ended for good: a permanent failure before the
+	// first sign-in (docs/DESIGN.md §5.5).
 	Closed
+	// Backoff: the connection ended; the session waits Delay, then
+	// connects again (docs/DESIGN.md §5.5).
+	Backoff
 )
 
 func (s State) String() string {
-	return [...]string{"idle", "connecting", "connecting", "signing in", "syncing", "live", "signed out", "disconnected"}[s]
+	return [...]string{"idle", "connecting", "connecting", "signing in", "syncing", "live", "signed out", "disconnected", "reconnecting"}[s]
 }
 
 // Event is what the session tells its user (docs/DESIGN.md §3). Strings in
@@ -43,6 +46,8 @@ type StateChanged struct {
 	// Err is the local error behind the state, when there is one, such as
 	// auth.ErrNewerFile.
 	Err error
+	// Delay is how long Backoff waits before the next connection.
+	Delay time.Duration
 }
 
 // ServerChanged carries each server frame (§3.1).
@@ -59,6 +64,10 @@ type SignedIn struct {
 	// NewIdentity is true for a guest without a token: every connection
 	// gets a new identity (decision D1, docs/DESIGN.md §5.7).
 	NewIdentity bool
+	// Previous is the user_id of the previous connection's sign-in; "" on
+	// the first. A different one is an identity change (docs/DESIGN.md
+	// §5.7).
+	Previous string
 }
 
 // Warning is a problem of this client that the user should know about,

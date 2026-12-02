@@ -194,8 +194,15 @@ user stored for that server unless you add `--replace`.
 | `--debug` | Log every frame to `debug.log`, with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
 | `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
-Exit status: 0 after Ctrl-C; 1 when the connection ends, sign-in fails, or a
-config or state file is refused; 2 when the command cannot start: a usage
+When the connection drops, `tail` reconnects by itself and says so on
+stderr (`tail: reconnecting in 4s at 14:31:35: connection lost (reset)`),
+waiting longer after each failure, up to a minute. After a server restart
+it reconnects within two seconds. Messages sent while it was disconnected
+are not printed yet. Before the first sign-in, an address that can never
+work (a bad certificate, not an Apron server) ends it instead.
+
+Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
+the address can never work, or a config or state file is refused; 2 when the command cannot start: a usage
 error, an address that is refused, no account stored for the server, or a
 `'#room'` title that several rooms have.
 
