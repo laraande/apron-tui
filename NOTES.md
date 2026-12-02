@@ -60,7 +60,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
-| N8 | Default port in the server's origin | ours | M1 | — | open, interim |
+| N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
@@ -99,6 +99,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
+| N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
+| N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -257,6 +259,13 @@ address (`wss://chat.example:443/ws`) appears in the origin.
   A `ws://` address on another host, which the client dials only with
   `--insecure`, has the origin `https://host[:port]`, as the spec says; the
   first design refused the sign-in page there. Design §7.3.
+- Code: `auth.Origin` (`internal/auth/oauth.go`), which normalizes the
+  address first. Test: `TestN8_OriginDropsDefaultPort`.
+- A further case, `--insecure` only: a `ws://` address on another host
+  names port 80 by default, yet its origin is `https://host`, which means
+  443. And `ws://host:443` has the origin `https://host`, its default port
+  dropped once the scheme is `https`. §4.12.1 does not say which `resource`
+  the server expects for these; the interim choice stands.
 
 ### N10. No request ends a session (§3.2.1)
 
@@ -896,6 +905,40 @@ exit.
 - Code: `internal/client/session.go` (`authResult`), `cmd/apron-tui/tail.go`.
   Test: `TestN49_EphemeralNewTokenWarns`.
 
+### N50. How `iss` is compared, and a redirect without `iss` (§4.12.1, §4.12.3, §4.12.4)
+
+Two questions that N16 did not settle.
+
+- **The form of `external.issuer`.** §4.12.1 calls it "the authorization
+  server of `url`" and does not say whether it is an origin or an RFC 9207
+  issuer identifier, which may have a path. RFC 9207 §2.4 compares `iss`
+  with the issuer identifier as a simple string, so two issuers on one host
+  differ by path.
+- **A redirect without `iss`.** §4.12.3 says the page redirects "with
+  `code`, `state`, and `iss`". RFC 9207 has a client reject a redirect
+  without `iss` when the authorization server is known to send it.
+- Interim:
+  - An `issuer` without a path (or with only `/`) is an origin, and `iss`
+    is compared by origin, so `https://chat.example/` and
+    `https://chat.example:443` match. An `issuer` with a path is compared as
+    a string, apart from a trailing `/`. The server's origin, when `issuer`
+    is absent, is compared by origin.
+  - A redirect without `iss` is taken: `resource` binds the code to this
+    server (§4.12.2, §4.12.4), and a pasted address may lose its last
+    parameter.
+- Code: `internal/auth/oauth.go` (`Attempt.Check`). Tests:
+  `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted`.
+
+### N51. An unescaped URL in the redirect's query (§4.10.1, §4.12)
+
+The spec's examples put `iss` in the redirect unescaped
+(`…&iss=https://chat.example`), which is legal in a query. A browser may
+also show the query decoded.
+
+- Not a spec question: the paste parser takes a scheme only at the start of
+  the paste, never from `://` in the query.
+- Code: `auth.ParseRedirect`. Test: `TestN51_UnescapedIssInPaste`.
+
 ## Closed
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed
@@ -939,4 +982,5 @@ with `external.issuer` or the server's origin.
   as `external.issuer`, or as the server's origin when `issuer` is absent
   (§4.12.1 "Without it ... the issuer is its origin"). On a mismatch nothing
   is redeemed. If a conforming server turns out to send another `iss`, this
-  entry reopens. Design §7.3 step 8.
+  entry reopens. Design §7.3 step 8. How it compares, and a redirect
+  without `iss`: N50.
