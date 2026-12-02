@@ -55,7 +55,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 ## Git workflow
 
 - Never push to `main`. All changes go through pull requests.
-- One branch per unit of work: `m0/proto`, `m1/login`, `design/<topic>`, `fix/<topic>`.
+- One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
+  `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
 - Every PR gets a **code review** and a **security review** before it is opened,
   on the full branch diff against `main`:
   - Code review: the `/code-review` skill (level `high`). Fix real findings; for
@@ -129,11 +130,11 @@ increment until the current PR is merged.
 | **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` |
 | **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac |
 | **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages |
-| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks (in slices, below) | Run `apron-tui` in rex and watch rooms |
-| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in | Chat for real |
-| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) | Scroll back; drop the connection; tap on the phone |
-| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing | Each feature as it lands |
-| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status | Each feature as it lands |
+| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced, see below | Run `apron-tui` in rex and watch rooms |
+| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in — sliced | Chat for real |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) — sliced | Scroll back; drop the connection; tap on the phone |
+| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands |
+| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands |
 | **M5** | `pipe` | Stream a command into a room |
 
 Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
@@ -145,13 +146,26 @@ spec-architect review, `go test -race`, and a NOTES.md Tracker update.
 Splitting further is fine; merging increments is not. If an increment grows
 past ~800 changed lines of non-test code, split it.
 
-**UI increments (M2.2 onward) are built in small slices** so the UI can be
-iterated on quickly. Before starting an increment that touches `internal/ui`
-or `internal/render`, propose the list of slices (e.g. M2.2a welcome screen,
-M2.2b sidebar, M2.2c message pane, M2.2d unread marks) and get it agreed.
-Each slice is its own PR that runs in rex and says what you should see; check
-in after each one, and let that feedback shape the next slice. Slices still
-meet the testing standard and the review rules above.
+**UI work is built in small slices** so it can be iterated on quickly. This
+applies to every increment from M2.2 on that adds code to `internal/ui` or
+`internal/render` (the rows marked "sliced" above). A small M3.x or M4.x
+feature may be a single slice.
+
+- Before starting such an increment, propose its slice list and get it
+  agreed. The list gives every §12 criterion (and finding ID) of the
+  increment to exactly one slice. Example for M2.2: a `render` + markdown
+  goldens, b welcome screen, c sidebar, d message pane, e unread marks.
+- A criterion whose behavior needs a later increment (e.g. the welcome
+  screen's "Enter runs the sign-in" [UX-1] needs M2.3 sign-in) is split:
+  the slice takes the part its code can meet, and the list names the slice
+  that completes the rest. Never pull a later increment's code forward.
+- Each slice is its own PR that runs in rex and says what you should see.
+  It gets the full increment treatment (above): code, security, and
+  spec-architect reviews, `go test -race`, the NOTES.md Tracker update, the
+  §12 criteria it closes, and the testing standard below.
+- Check in after each slice. Feedback may reshape later slices; when it
+  does, update the list and move criteria, never drop them. The next slice
+  starts once the previous slice's PR is merged, as with increments.
 
 ## Testing standard (every PR)
 
