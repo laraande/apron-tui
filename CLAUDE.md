@@ -53,7 +53,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
     Security rules below.
   - Milestone PRs also get the spec-architect review against the spec.
   - Docs-only PRs still get both reviews (they catch wrong security claims).
-- Before opening a PR, run locally what CI runs: `gofmt -l .`, `go mod tidy`
+- Before opening a PR, run locally what CI runs: `test -z "$(gofmt -l $(git ls-files '*.go'))"`, `go mod tidy`
   (no diff), `go vet ./...`, `go test -race ./...`,
   `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`,
   `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`.
@@ -61,6 +61,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   was tested, what to try by hand in rex, NOTES.md changes, and a **Reviews**
   section summarizing the code, security (and spec) review findings and what
   was done about each.
+- Go: `go.mod` requires the current stable release (now `go 1.27.4`). When a
+  new Go patch or minor release ships, bump it in its own PR (`go mod edit
+  -go=<ver>`); CI's setup-go reads the version from `go.mod`.
 - CI (`.github/workflows/ci.yml`) must be green: tests on Linux and macOS,
   staticcheck, govulncheck, and cross-builds for linux/darwin × amd64/arm64.
   CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA;

@@ -21,3 +21,13 @@ func TestRunUnknownFlag(t *testing.T) {
 		t.Errorf("exit code = %d, want 2", code)
 	}
 }
+
+func TestRunHelp(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run([]string{"--help"}, &out, &errOut); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	if !bytes.Contains(errOut.Bytes(), []byte("-version")) {
+		t.Errorf("usage not printed: %q", errOut.String())
+	}
+}
