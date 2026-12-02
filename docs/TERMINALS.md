@@ -104,9 +104,10 @@ recording shows it.
   - A paste's line breaks are `\r` (Ghostty sends `\n`); in text each is
     one line break (docs/DESIGN.md §8.3).
   - It answers none of the start-up mode queries.
-  - Its documentation says Page Up/Down and Home/End scroll the window's own
-    scrollback, and with Shift reach the program; in the recording they
-    reached the program.
+  - Page Up/Down and Home/End scroll Terminal.app's own scrollback; with
+    Shift held they reach the program, as plain Page Up/Down and Home/End
+    (the recording was made that way). Scroll apron-tui with Shift+Page
+    Up/Down, or with the selection keys.
 - **Mac laptop keyboards** have F1, Page Up/Down, Home and End only with
   fn (fn+F1, fn+Up, fn+Down, fn+Left, fn+Right).
 - **Kitty keyboard protocol.** Ghostty and rex grant it, so Ctrl+letters,
