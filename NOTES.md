@@ -113,7 +113,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
 | N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
-| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; on apron-go/10 an addition first needs a passkey sign-in (N59); the result to observe once that runs |
+| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
@@ -1115,6 +1115,12 @@ returns a sign-in result like any finish.
 - Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
   (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
   `TestN57_AddRedialSignsInFirst`.
+- Observed on a local apron-go/10 (aprond at its last v10 commit),
+  2026-12-02: `login --register` on an account noted `passkey` ran the
+  passkey sign-in, then the registration; the finish returned `you` as the
+  same user and a token, the account then had two passkeys, and the stored
+  token was the account's only live session.
+
 ### N58. The conformance driver's adapter contract (`tests/conformance/conform_client.py`)
 
 Not PROTOCOL.md: the docstring of the spec's sign-in conformance driver,
