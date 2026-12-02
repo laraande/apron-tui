@@ -2440,7 +2440,10 @@ in the pre-filter; the fixtures decide, not this table.
 Delivery is incremental: each milestone below ships as several small PRs
 (M0.1, M0.2, …), listed with what the user can try after each in `CLAUDE.md`
 ("Milestones and increments"). The criteria here are split across those PRs
-by the code each one adds.
+by the code each one adds; every increment PR gets the spec review, race
+tests, and NOTES.md update described below. The primary target is a
+Raspberry Pi 5 (linux/arm64): the time budgets in M4 are re-measured there and
+re-set in the M4 PR if needed; CI checks only work bounds, not wall-clock time.
 
 Each ends with green tests (`go test ./...`, `go test -race ./...`, `go vet`),
 a spec review, a commit, a note of what to try by hand in rex, and new

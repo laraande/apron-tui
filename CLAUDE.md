@@ -22,11 +22,11 @@ Design: `docs/DESIGN.md`. Open spec questions: `NOTES.md`.
   - Pin each interim answer with a test named `TestNxx_<behavior>` and put the
     test name in the Tracker row when it's written.
   - New ambiguity → new entry (next free number, never renumber) + Tracker row.
-  - Every milestone PR: update the Tracker (tests, `observed:` evidence from
+  - Every increment PR: update the Tracker (tests, `observed:` evidence from
     apron-go/10 and the demo for *observe* rows, new rows) and list the changes
     in the PR description.
   - Never post upstream issues to shazow/apron without the user approving the text.
-- Use the `spec-architect` subagent to review each milestone against the spec
+- Use the `spec-architect` subagent to review each increment PR against the spec
   before committing it, and for any bug involving reconnects, history, or snapshots.
 
 ## Commands
@@ -35,7 +35,7 @@ Design: `docs/DESIGN.md`. Open spec questions: `NOTES.md`.
 git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any commit)
-go test -race ./...                 # run before finishing a milestone
+go test -race ./...                 # run before every PR
 go vet ./...
 go run ./cmd/apron-tui --help
 
@@ -60,7 +60,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
     any not fixed, say why in the PR.
   - Security review: the `/security-review` skill, checked against the
     Security rules below.
-  - Milestone PRs also get the spec-architect review against the spec.
+  - Increment PRs (M0.1, M1.2, …) also get the spec-architect review against the spec.
   - Docs-only PRs still get both reviews (they catch wrong security claims).
 - Before opening a PR, run locally what CI runs: `test -z "$(gofmt -l $(git ls-files '*.go'))"`, `go mod tidy`
   (no diff), `go vet ./...`, `go test -race ./...`,
@@ -118,19 +118,25 @@ increment until the current PR is merged.
 
 | Inc | Scope | What the user can try |
 |---|---|---|
-| **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; decoding every PROTOCOL.md example and `tests/fixtures/wire` |
-| **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz | `go test -fuzz` locally; a `sanitize` demo test printing hostile samples safely |
-| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments, display modes | CI; `history.json` + replay fixtures pass |
-| **M1.1** | `internal/testutil/fakeserver`; client connect → `server` frame → `guest` auth → ping; `apron-tui tail --guest <addr> [#room]` | **`tail` on the public demo as a guest** |
-| **M1.2** | Reconnect with backoff + per-room recovery + persisted checkpoint, headless; `tail --resume` | Kill wifi / restart `tail`; no lost or doubled messages |
-| **M1.3** | `internal/auth` token store (file 0600, lock) + `--token`/`--token-stdin` + token auth + `logout` | `tail` with a token from the demo's `/invite-device` |
-| **M1.4** | Passkey `login` (paste-first + loopback), conformance adapter | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail` |
-| **M2.1** | TUI read-only: sidebar + message pane for one server, live messages | Run `apron-tui` in rex and watch rooms |
-| **M2.2** | Input + send + outbox states (pending/failed/retry) | Chat for real |
-| **M2.3** | History paging, gap rows, reconnect states in the status bar, help overlay | Scroll back; drop the connection |
-| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; unread + read cursors; typing | Each feature as it lands |
+| **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; every PROTOCOL.md example and `protocol/tests/fixtures/wire` decodes |
+| **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz targets | `go test -run='^$' -fuzz='^FuzzLine$' -fuzztime=30s ./internal/sanitize` (one target at a time) |
+| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments (I1), display modes | CI; `history.json` + replay fixtures pass |
+| **M1.1** | `internal/testutil/fakeserver`; `config` (`servers.toml`); client connect → `server` frame → `guest` auth → ping; live `apron-tui tail --guest <addr> [#room]`; `--debug` log with redaction | **`tail` on the public demo as a guest** |
+| **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` |
+| **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac |
+| **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages |
+| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks | Run `apron-tui` in rex and watch rooms |
+| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in | Chat for real |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) | Scroll back; drop the connection; tap on the phone |
+| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing | Each feature as it lands |
 | **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status | Each feature as it lands |
 | **M5** | `pipe` | Stream a command into a room |
+
+Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
+the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
+row above goes into the row of the code it touches, never dropped.
+**Every increment PR** gets the full treatment: code review, security review,
+spec-architect review, `go test -race`, and a NOTES.md Tracker update.
 
 Splitting further is fine; merging increments is not. If an increment grows
 past ~800 changed lines of non-test code, split it.
@@ -143,7 +149,8 @@ past ~800 changed lines of non-test code, split it.
 - **Fuzz tests** (`FuzzXxx`) for every parser and every function that takes
   server bytes: frame decoding, sanitize, page validation, paste/redirect
   parsing, the VT pre-filter. Seed corpora are committed so `go test` runs them.
-- **Property tests** for invariants (replay order independence, coverage I1–I4).
+- **Property tests** for invariants (replay order independence; segment and
+  checkpoint invariants I1–I4 in `store` and `client`).
 - **fakeserver integration tests** for client behavior over a real WebSocket:
   scripted frames, dropped connections, reordered and duplicated records.
 - **Spec questions**: each interim answer pinned by a `TestNxx_...` test (see
@@ -159,11 +166,13 @@ past ~800 changed lines of non-test code, split it.
 **Primary target: Raspberry Pi 5** (`linux/arm64`, Raspberry Pi OS 64-bit /
 Debian) running apron-tui inside rex, viewed from a phone or the macOS rex app.
 Build with `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
-Measure performance budgets (VT pre-filter, history paging) on the Pi, not
-only on the Mac; it is several times slower per core.
+Performance budgets (VT pre-filter, history paging) must hold **on the Pi**;
+it is several times slower per core than the Mac. CI asserts work bounds
+(bytes, counts, iterations), not wall-clock time; time budgets are measured on
+the Pi by hand in the PR that adds them (DESIGN §12 M4).
 
 Later (after M5): **distribution** through Homebrew (macOS, Linux) and apt
 (Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×
 amd64/arm64 with `CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
 
-At each milestone, report what to try by hand in rex and any spec ambiguities found.
+At each increment, report what to try by hand in rex and any spec ambiguities found.
