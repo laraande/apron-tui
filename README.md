@@ -226,7 +226,7 @@ first. Without a terminal it does not ask: it exits 1 and removes nothing.
 ## `apron-tui keys`
 
 ```text
-apron-tui keys
+apron-tui keys [--record <file> [--name <terminal>] [--skip <ids>]]
 ```
 
 Shows what your terminal sends, so you can check a terminal, rex on the
@@ -254,6 +254,20 @@ needs `return_key = "lf"`, a setting of the coming UI.
 the terminal). `Ctrl+C` ends it and prints a summary of what arrived and what
 did not. It needs a terminal on stdin and stdout and touches no server or
 file.
+
+### Recording a terminal
+
+`--record <file>` asks for about 40 keys, one at a time, and saves what the
+terminal sent for each to `<file>`, which must not exist yet. The recordings
+in `internal/ui/testdata/terminals/` are tested in CI and listed in
+[docs/TERMINALS.md](docs/TERMINALS.md), which also says how to add one.
+
+- The terminal's name comes from `$TERM_PROGRAM` and `$TERM_PROGRAM_VERSION`;
+  `--name` sets it when those are not set (LXTerminal).
+- `--skip paste,wheel,click` leaves out steps that cannot be done.
+- A key that does nothing for 15 seconds is saved as missing. Ctrl+C quits
+  without saving, except at the step that asks for it.
+- A paste is saved as x's, never its text.
 
 ## Files
 

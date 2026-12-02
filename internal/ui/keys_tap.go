@@ -206,10 +206,14 @@ type tapFile struct {
 	lastRead time.Time
 	now      func() time.Time // time.Now when nil
 	send     func(any)        // set before the program runs
+	raw      func([]byte)     // keys --record: a copy of every read
 }
 
 func (t *tapFile) Read(p []byte) (int, error) {
 	n, err := t.File.Read(p)
+	if n > 0 && t.raw != nil {
+		t.raw(append([]byte(nil), p[:n]...))
+	}
 	if n > 0 {
 		if c, changed := t.observe(p[:n]); changed && t.send != nil {
 			t.send(lineBreaksMsg(c))

@@ -1778,6 +1778,14 @@ A test walks the binding table and fails if an action has only extras.
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
   is checked by hand in M1.
+- **Terminal baseline** (docs/TERMINALS.md). The keys of the "Always
+  arrives" column are required of every supported terminal; the extras are
+  optional. `apron-tui keys --record` saves what a terminal sends for a fixed
+  list of keys, and a test replays each recording through Bubble Tea's
+  decoder: a required key that does not decode as expected fails CI, until a
+  fallback binding is added or the gap is accepted with the user's OK. The
+  supported terminals are rex (phone and macOS app), Terminal.app, Ghostty,
+  and LXTerminal on the Pi; Windows only through WSL.
 - All bindings can be changed in the config. The README notes that zellij's
   default mode takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, and `Ctrl+O`; each of these
   actions also has a slash command or the switcher.
@@ -2576,6 +2584,7 @@ used.
 | UI tests | `github.com/charmbracelet/x/exp/teatest/v2` (no `charm.land` path) | v2.0.0-20261201154430-9873cb51a918 (pseudo-version; no tags) |
 | Golden files for UI tests | `github.com/charmbracelet/x/exp/golden` | v0.0.0-20251109135125-8916d276318f (pseudo-version; teatest's own) |
 | Kitty keyboard flag names | `github.com/charmbracelet/x/ansi` | v0.12.0 (Bubble Tea's own) |
+| Input decoder for terminal recordings | `github.com/charmbracelet/ultraviolet` | v0.0.0-20261008173134-6b8d4baf91b4 (Bubble Tea's own; pseudo-version) |
 | Keychain (optional) | `github.com/zalando/go-keyring` | v0.2.8 |
 | Config file (TOML) | `github.com/BurntSushi/toml` | v1.6.0 |
 | NFC, NFKC, case folding | `golang.org/x/text` | v0.44.0 |
