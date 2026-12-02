@@ -1,0 +1,395 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// method is how login signs in (docs/DESIGN.md §7.2).
+type method string
+
+const (
+	methodPage  method = "page" // a passkey or external page (rows 3–5)
+	methodGuest method = "guest"
+	methodToken method = "token"
+)
+
+// option is one answer of the scheme question (V-UX-11).
+type option struct {
+	key   byte
+	name  string
+	m     method
+	label string // the server's label, if any (§3.2)
+	pg    *page  // methodPage: the page sign-in this choice begins
+}
+
+// options lists the methods that this client can use on srv, in the order
+// of docs/DESIGN.md §7.2: the first is what Enter takes, and what a run
+// without a terminal takes.
+func (s *pageSignIn) options(srv proto.Server) []option {
+	var opts []option
+	for _, p := range s.pagesFor(srv) {
+		o := option{key: 'p', name: "passkey", m: methodPage, pg: &p}
+		if p.scheme == "external" {
+			o.key, o.name = 'e', "sign-in page"
+		}
+		o.label, _ = srv.Label(p.scheme)
+		opts = append(opts, o)
+	}
+	if offers(srv, "guest") {
+		l, _ := srv.Label("guest")
+		opts = append(opts, option{key: 'g', name: "guest", m: methodGuest, label: l})
+	}
+	if offers(srv, "token") {
+		l, _ := srv.Label("token")
+		opts = append(opts, option{key: 't', name: "token", m: methodToken, label: l})
+	}
+	return opts
+}
+
+// pagesFor is pages, or with --register the passkey register page alone
+// (docs/DESIGN.md §7.2 row 4; P-m6).
+func (s *pageSignIn) pagesFor(srv proto.Server) []page {
+	if s.flags.register {
+		if offers(srv, "webauthn") {
+			return []page{{"webauthn", "register"}}
+		}
+		return nil
+	}
+	return pages(srv)
+}
+
+// choose picks the method (docs/DESIGN.md §7.2): a flag, else the one
+// usable method, else the user's answer when there is a terminal, else
+// the first row that applies.
+func (s *pageSignIn) choose(ctx context.Context, srv proto.Server) (method, error) {
+	switch {
+	case s.given != "":
+		if !offers(srv, "token") {
+			return "", errors.New("this server does not offer token sign-in (it offers " + strings.Join(offered(srv), ", ") + ")")
+		}
+		return methodToken, nil
+	case s.flags.guest:
+		if !offers(srv, "guest") {
+			return "", errors.New("this server does not offer guest sign-in (it offers " + strings.Join(offered(srv), ", ") + ")")
+		}
+		return methodGuest, nil
+	case s.flags.register:
+		if !offers(srv, "webauthn") {
+			return "", errors.New("this server offers no passkeys (it offers " + strings.Join(offered(srv), ", ") + ")")
+		}
+		if s.addsPasskey() && !offers(srv, "token") {
+			return "", errors.New("this server does not offer token sign-in, so the stored account cannot be signed in to, to add a passkey")
+		}
+		return methodPage, nil
+	case s.promptToken:
+		if !offers(srv, "token") {
+			return "", errors.New("this server does not offer token sign-in (it offers " + strings.Join(offered(srv), ", ") + ")")
+		}
+		return methodToken, nil
+	}
+	opts := s.options(srv)
+	switch {
+	case len(opts) == 0:
+		return "", errors.New("this server offers no sign-in that apron-tui supports (it offers " + strings.Join(offered(srv), ", ") + ")")
+	case len(opts) == 1 || !s.raw:
+		if opts[0].m == methodToken && !s.raw {
+			return "", errors.New("this server offers only token sign-in: give the token with --token-stdin")
+		}
+		// Without a question, a page sign-in falls through its rows
+		// (docs/DESIGN.md §7.2 rows 3–5).
+		return opts[0].m, nil
+	}
+	return s.ask(ctx, opts)
+}
+
+// ask is the scheme question (V-UX-11). The choices go on a line of their
+// own, which may wrap; the prompt that is redrawn stays short.
+func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
+	var b strings.Builder
+	b.WriteString("Sign in with:")
+	for i, o := range opts {
+		if i > 0 {
+			b.WriteString(" ")
+		}
+		b.WriteString(" [" + string(o.key) + "] " + o.name)
+		if l := strings.TrimSpace(o.label); l != "" && l != o.name {
+			b.WriteString(" (" + l + ")")
+		}
+	}
+	s.e.Printf("")
+	s.e.Printf("%s", sanitize.Line(b.String()))
+	prompt := sanitize.Line("Enter = " + opts[0].name + " > ")
+	s.e.Prompt(prompt)
+	for {
+		var k []byte
+		var ok bool
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case k, ok = <-s.keys:
+		}
+		if !ok {
+			return "", errCancelled
+		}
+		key := strings.ToLower(strings.TrimRight(string(k), "\r\n"))
+		switch {
+		case bytes.ContainsAny(k, "\x03\x04") || string(k) == "\x1b":
+			s.newline()
+			return "", errCancelled
+		case key == "" && len(k) > 0:
+			s.newline()
+			return opts[0].m, nil
+		case len(key) == 1:
+			for _, o := range opts {
+				if key[0] == o.key {
+					s.newline()
+					// A page picked by hand is begun alone: it does not
+					// fall through to one the user did not choose. Enter
+					// falls through, as the table does.
+					s.only = o.pg
+					return o.m, nil
+				}
+			}
+		}
+		// Another key or a paste is not an answer: ask again.
+		s.e.Prompt(prompt)
+	}
+}
+
+// direct signs in with a token or as a guest (docs/DESIGN.md §7.2 rows 1,
+// 2, 6, 7). Nothing is redeemed, so nothing is sent again on another
+// connection.
+func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token string) (signInResult, error) {
+	req := proto.Auth{Scheme: string(m), Name: s.flags.name}
+	if m == methodToken {
+		req.Token = token
+	}
+	s.e.Printf("Signing in...")
+	gctx, end := s.guard(ctx)
+	srv := b.Server()
+	ar, sent, err := s.directAuth(gctx, b, req)
+	end()
+	if err == nil && s.keyCancel.Load() {
+		// The server signed in before the cancel key was read: the
+		// sign-in happened (an invite may be used up, a guest made), so
+		// it is kept rather than lost.
+		s.keyCancel.Store(false)
+		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
+	}
+	if err != nil {
+		var pe *proto.Error
+		if errors.As(err, &pe) {
+			return signInResult{}, errors.New("the server refused the sign-in: " + pe.Message)
+		}
+		return signInResult{}, err
+	}
+	if ar.You == nil || ar.You.UserID == "" {
+		return signInResult{}, errors.New("the server's sign-in result has no identity") // N42
+	}
+	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: m, given: sent}, nil
+}
+
+// directAuth sends req and returns the token it sent. A token that is the
+// stored one is used under the token lock (docs/DESIGN.md §7.6; S-M5):
+// when another process rotated the same user's token meanwhile, the
+// current one is sent, and a token the server rotates is stored before the
+// lock is released. Another user's account, or none, stored meanwhile is
+// not used: the given token is sent as it is.
+func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, string, error) {
+	if req.Scheme != "token" || s.stored.Token == "" || req.Token != s.stored.Token {
+		ar, err := b.Auth(ctx, req)
+		return ar, req.Token, err
+	}
+	h, err := s.store.Lock(ctx, s.addr)
+	if err != nil {
+		return proto.AuthResult{}, "", err
+	}
+	defer h.Unlock()
+	cur, ok, err := h.Load()
+	if err != nil {
+		return proto.AuthResult{}, "", err
+	}
+	same := ok && cur.Scheme == "token" && cur.Token != "" && cur.UserID == s.stored.UserID
+	if same {
+		req.Token = cur.Token
+	}
+	ar, err := b.Auth(ctx, req)
+	if err == nil && same && ar.You != nil && ar.You.UserID == cur.UserID && ar.Token != "" && offers(b.Server(), "token") {
+		cur.Token = ar.Token
+		err = h.Save(cur)
+	}
+	return ar, req.Token, err
+}
+
+// readToken is the token prompt (docs/DESIGN.md §7.2 row 7): raw mode, no
+// echo, so the token stays out of the pane's scrollback. A paste may wrap;
+// the paste reader drops the line breaks of the wrap.
+func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
+	prompt := sanitize.Line("Token (not shown) > ")
+	s.e.Prompt(prompt)
+	var pr auth.PasteReader
+	quiet := time.NewTimer(time.Hour)
+	quiet.Stop()
+	defer quiet.Stop()
+	nonASCII := false // the paste reader drops such bytes: say so instead
+	for {
+		var quietC <-chan time.Time
+		if pr.Pending() {
+			quietC = quiet.C
+		}
+		var st auth.PasteStatus
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-quietC:
+			st = pr.Timeout()
+		case b, ok := <-s.keys:
+			if !ok {
+				st = pr.End()
+				if pr.Text() == "" {
+					s.newline()
+					return "", errCancelled
+				}
+				break
+			}
+			nonASCII = nonASCII || bytes.ContainsFunc(b, func(r rune) bool { return r >= 0x80 })
+			_, st = pr.Feed(b) // never echoed
+			if pr.Pending() {
+				quiet.Reset(auth.QuietTime)
+			}
+		}
+		switch st {
+		case auth.Cancelled:
+			s.newline()
+			return "", errCancelled
+		case auth.Reading:
+			continue
+		}
+		t := pr.Text()
+		pr.Reset()
+		s.newline()
+		bad := nonASCII
+		nonASCII = false
+		switch {
+		case t == "":
+		case len(t) > auth.MaxPaste:
+			s.e.Printf("the token is too long for this prompt; give it with --token-stdin < file")
+		case bad:
+			s.e.Printf("this prompt takes only printable ASCII; give the token with --token-stdin < file")
+		case !validToken(t):
+			s.e.Printf("the token holds control characters")
+		default:
+			return t, nil
+		}
+		s.e.Prompt(prompt)
+	}
+}
+
+// signInStored signs b in with the stored account, for adding a passkey to
+// it (docs/DESIGN.md §7.2 "Adding a passkey to an account"; §4.10.1: the
+// code of an addition works only on a connection signed in to that
+// account). The token lock is held while the token is used, and a token
+// the server rotates is stored (S-M5).
+func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
+	g, err := auth.Stored(s.store, s.addr).Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer g.Release()
+	a := g.Account()
+	switch {
+	case a.Scheme != "token" || a.Token == "":
+		// Changed by another process since the start.
+		return errors.New("the stored account has no token any more, so a passkey cannot be added to it")
+	case !offers(b.Server(), "token"):
+		return errors.New("this server does not offer token sign-in, so the stored account cannot be signed in to, to add a passkey")
+	}
+	ar, err := b.Auth(ctx, proto.Auth{Scheme: "token", Token: a.Token})
+	if err != nil {
+		var pe *proto.Error
+		if errors.As(err, &pe) {
+			msg := "the stored account could not sign in: " + pe.Message
+			if pe.Code == proto.CodeDenied {
+				msg += "; to make a new account with a passkey, log out first (apron-tui logout)"
+			}
+			return errors.New(msg)
+		}
+		return err
+	}
+	if ar.You == nil || ar.You.UserID == "" {
+		return errors.New("the stored account could not sign in: the server's result has no identity") // N42
+	}
+	s.adding = ar.You.UserID
+	return g.Signed(ar.You.UserID, ar.Token, offers(b.Server(), "token"))
+}
+
+// addsPasskey reports whether this run adds a passkey to the stored
+// account: --register with a stored token account.
+func (s *pageSignIn) addsPasskey() bool {
+	return s.flags.register && s.stored.Scheme == "token" && s.stored.Token != ""
+}
+
+// accountFor is the account to store for a sign-in, and whether there is
+// one (docs/DESIGN.md §7.2, §7.3 step 10, §7.6). why says why not.
+func accountFor(res signInResult) (a auth.Account, why string) {
+	tokenOK := offers(res.server, "token")
+	switch res.m {
+	case methodToken:
+		t := res.token // B.3: the result's own token replaces an invite
+		if t == "" {
+			t = res.given
+		}
+		return auth.Account{Scheme: "token", Token: t, UserID: res.you.UserID}, ""
+	case methodGuest:
+		if res.token != "" && tokenOK { // N47
+			return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}, ""
+		}
+		// P-M5, D1: the scheme is stored; later runs sign in as a new
+		// guest.
+		return auth.Account{Scheme: "guest", UserID: res.you.UserID}, ""
+	}
+	// N53: a page sign-in stores a token, or nothing.
+	switch {
+	case res.token == "":
+		return auth.Account{}, "the server gave no token to sign back in with, so nothing was stored"
+	case !tokenOK:
+		return auth.Account{}, "the server does not offer token sign-in, so its token cannot sign back in, and nothing was stored"
+	}
+	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}, ""
+}
+
+// wayBack is what login can say about the token it stored (§3.2.1
+// SHOULD; docs/DESIGN.md §7.2).
+type wayBack int
+
+const (
+	wayBackNone  wayBack = iota
+	wayBackSure          // a guest's token: nothing else signs back in
+	wayBackMaybe         // N55: a token result may be a rotation
+)
+
+// onlyWayBack says whether the stored token may be the only way back into
+// the account: a guest or token sign-in returned it, on a server that
+// offers passkeys to add. A token sign-in of the stored user is a
+// rotation (N55), and gets no hint.
+func onlyWayBack(res signInResult, stored auth.Account) wayBack {
+	if res.token == "" || !offers(res.server, "token") || !offers(res.server, "webauthn") {
+		return wayBackNone
+	}
+	switch {
+	case res.m == methodGuest:
+		return wayBackSure
+	case res.m == methodToken && stored.UserID != res.you.UserID:
+		return wayBackMaybe
+	}
+	return wayBackNone
+}

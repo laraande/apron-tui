@@ -26,13 +26,18 @@ import (
 
 const loginUsage = `usage: apron-tui login [flags] [<address>]
 
-Sign in to a server with a passkey, or with the server's own sign-in page,
-store the account, and add the server to servers.toml.
+Sign in to a server with a passkey (or the server's own sign-in page), as a
+guest, or with a token; store the account; and add the server to
+servers.toml. When the server offers more than one of these and no flag
+picks one, login asks.
 
-login prints a link. Open it in a browser on any device and sign in there.
+For a passkey, login prints a link. Open it in a browser on any device and sign in there.
 The browser then goes to an address on 127.0.0.1, which fails to load when
 the browser is on another machine: that is expected. Copy that address from
 the browser's address bar and paste it into login.
+
+--register makes a new account with a passkey, or, with an account stored,
+adds a passkey to that account.
 
 <address> is a server address such as wss://chat.example/ws, or a host name
 (wss://host/). Without it, the one server in servers.toml is used.
@@ -116,6 +121,8 @@ type loginFlags struct {
 	insecure     bool
 	debug        bool
 	name         string
+	guest        bool
+	register     bool
 }
 
 func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Printer) int {
@@ -128,6 +135,10 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	fs.BoolVar(&f.insecure, "insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
 	fs.BoolVar(&f.debug, "debug", false, "log every frame (redacted) to debug.log in the state directory")
 	fs.StringVar(&f.name, "name", "", "the display name to ask for when a new account is made")
+	fs.BoolVar(&f.guest, "guest", false, "sign in as a new guest")
+	tokenFlag := fs.String("token", "", "sign in with this token (visible to other processes; prefer --token-stdin)")
+	tokenStdin := fs.Bool("token-stdin", false, "read the token to sign in with from stdin; on a terminal, it is asked for and not shown")
+	fs.BoolVar(&f.register, "register", false, "make a new account with a passkey, or add a passkey to the stored account")
 	fs.Usage = func() {
 		io.WriteString(fs.Output(), loginUsage)
 		fs.PrintDefaults()
@@ -153,6 +164,34 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 		return 2
 	}
 	f.name = sanitize.Outgoing(f.name)
+	// An empty --token, such as --token "$T" with T unset, is a mistake;
+	// read as "no token", it would sign in as someone else (as in tail).
+	tokenSet := false
+	fs.Visit(func(fl *flag.Flag) { tokenSet = tokenSet || fl.Name == "token" })
+	if tokenSet && *tokenFlag == "" {
+		e.Printf("login: --token is empty")
+		return 2
+	}
+	if f.register && (f.guest || tokenSet || *tokenStdin) {
+		e.Printf("login: --register signs in with a passkey: not with --guest, --token, or --token-stdin")
+		return 2
+	}
+	// docs/DESIGN.md §7.2: on a terminal, --token-stdin is the token
+	// prompt, in raw mode without echo; otherwise stdin holds the token.
+	promptToken := *tokenStdin && env.term.IsTerminal()
+	fromStdin := *tokenStdin && !promptToken
+	var getenv func(string) string
+	if !f.register && !promptToken {
+		getenv = env.getenv // a flag beats $APRON_TOKEN
+	}
+	given, code := givenAccount("login", getenv, env.term, f.guest, *tokenFlag, fromStdin, e)
+	if code != 0 {
+		return code
+	}
+	if promptToken && (f.guest || *tokenFlag != "") {
+		e.Printf("login: use only one of --guest, --token, and --token-stdin")
+		return 2
+	}
 
 	// V-S-7: the config directory is checked on every run.
 	dir, err := env.configDir()
@@ -201,14 +240,24 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 		e.Printf("login: --debug writes every frame (redacted) to %s", sanitize.Line(l.Path()))
 	}
 
-	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f}
+	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f,
+		store: store, stored: stored, promptToken: promptToken}
+	if given != nil && given.Scheme == "token" {
+		s.given = given.Token
+	}
 	stop, err := s.start()
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
 		return 1
 	}
 	defer stop()
-	if !s.raw && !f.replace && stored.UserID != "" {
+	if s.guestUnstorable() && !s.addsPasskey() {
+		if f.guest {
+			// A guest is always another user, and nothing could store
+			// it: refuse before one is made.
+			e.Printf("login: the stored account of this server is @%s's. Without a terminal a new guest cannot replace it; --replace replaces it.", sanitize.Ident(stored.UserID))
+			return 1
+		}
 		// S-M5: nobody can be asked later, so say it before the code is
 		// used, not after.
 		e.Printf("login: the stored account of this server is @%s's. Without a terminal, a sign-in as another user is stored only with --replace.", sanitize.Ident(stored.UserID))
@@ -230,15 +279,15 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, replace bool, o, e *out.Printer) int {
 	you := res.you
 	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
-	// N53: without a token, or with one from a server that does not offer
-	// the token scheme (N47), nothing can sign back in: nothing is stored
-	// and the server is not added.
-	switch {
-	case res.token == "":
-		e.Printf("login: the server gave no token to sign back in with, so nothing was stored")
-		return 1
-	case !offers(res.server, "token"):
-		e.Printf("login: the server does not offer token sign-in, so its token cannot sign back in, and nothing was stored")
+	if res.added {
+		return finishAdd(ctx, s, store, cfgDir, res, e)
+	}
+	acct, why := accountFor(res)
+	lost := acct.Token != "" && (res.m == methodGuest || (res.m == methodToken && res.token != ""))
+	if why != "" {
+		// N53: nothing can sign back in: nothing is stored and the server
+		// is not added.
+		e.Printf("login: %s", sanitize.Line(why))
 		return 1
 	}
 	// S-M5: another user's account is replaced when the user says so, or
@@ -250,7 +299,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 	case s.raw:
 		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
 	}
-	err := saveAccount(ctx, store, s.addr, auth.Account{Scheme: "token", Token: res.token, UserID: you.UserID}, ask)
+	err := saveAccount(ctx, store, s.addr, acct, ask)
 	var oe *auth.OtherUserError
 	switch {
 	case err != nil && ctx.Err() != nil:
@@ -259,21 +308,71 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 		return 1
 	case errors.As(err, &oe):
 		e.Printf("login: not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
+		warnLost(e, lost, you.UserID)
 		return 1
 	case errors.Is(err, errNotReplaced):
 		e.Printf("login: not stored: the stored account of @%s was kept", sanitize.Ident(s.kept))
+		warnLost(e, lost, you.UserID)
 		return 1
 	case err != nil:
 		e.Printf("login: the account could not be stored: %s", sanitize.Line(err.Error()))
 		return 1
 	}
-	e.Printf("Stored the account for %s.", sanitize.Line(s.addr))
+	if acct.Scheme == "guest" {
+		// P-M5, D1: a guest without a token has no way back.
+		e.Printf("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", sanitize.Line(s.addr))
+	} else {
+		e.Printf("Stored the account for %s.", sanitize.Line(s.addr))
+	}
+	switch onlyWayBack(res, s.stored) {
+	case wayBackSure:
+		// §3.2.1 SHOULD: the token is the only credential of the account.
+		e.Printf("This token is the only way back into this account. Add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+	case wayBackMaybe:
+		// N55: a token result may be a rotation of a device token.
+		e.Printf("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+	}
 	if err := addServer(cfgDir, s.addr); err != nil {
 		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Next: apron-tui tail %s", sanitize.Line(s.addr))
 	return 0
 }
+
+// finishAdd ends a run that added a passkey to the stored account
+// (docs/DESIGN.md §7.2). The account stays; a token the finish returned
+// replaces the stored one.
+func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, e *out.Printer) int {
+	if res.you.UserID != s.adding {
+		// The finish signed in someone else: nothing is changed.
+		// N57.
+		e.Printf("login: the server signed in @%s, not @%s; the stored account was not changed, but a passkey may have been made for @%s", sanitize.Ident(res.you.UserID), sanitize.Ident(s.adding), sanitize.Ident(res.you.UserID))
+		return 1
+	}
+	if res.token != "" && offers(res.server, "token") {
+		a := auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID}
+		if err := saveAccount(ctx, store, s.addr, a, nil); err != nil {
+			e.Printf("login: the new token could not be stored: %s", sanitize.Line(err.Error()))
+			return 1
+		}
+	}
+	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
+	if err := addServer(cfgDir, s.addr); err != nil {
+		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
+	}
+	return 0
+}
+
+// warnLost says that a token that only this run had was not stored.
+func warnLost(e *out.Printer, lost bool, user string) {
+	if lost {
+		e.Printf("login: the token of @%s was not stored; if it was the only way back into that account, that account cannot be signed in to again", sanitize.Ident(user))
+	}
+}
+
+// replaceable reports a stored account with nothing to lose: a guest
+// without a token, which can never be signed back in to (D1).
+func replaceable(a auth.Account) bool { return a.Scheme == "guest" && a.Token == "" }
 
 // errNotReplaced: the user kept the stored account of another user.
 var errNotReplaced = errors.New("the stored account was kept")
@@ -295,7 +394,7 @@ func saveAccount(ctx context.Context, store *auth.Store, addr string, a auth.Acc
 			h.Unlock()
 			return err
 		}
-		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed {
+		if ok && old.UserID != "" && old.UserID != a.UserID && old.UserID != confirmed && !replaceable(old) {
 			h.Unlock()
 			if ask == nil {
 				return &auth.OtherUserError{Stored: old.UserID}
