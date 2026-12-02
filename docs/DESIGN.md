@@ -2437,6 +2437,11 @@ in the pre-filter; the fixtures decide, not this table.
 
 ## 12. Milestones
 
+Delivery is incremental: each milestone below ships as several small PRs
+(M0.1, M0.2, …), listed with what the user can try after each in `CLAUDE.md`
+("Milestones and increments"). The criteria here are split across those PRs
+by the code each one adds.
+
 Each ends with green tests (`go test ./...`, `go test -race ./...`, `go vet`),
 a spec review, a commit, a note of what to try by hand in rex, and new
 NOTES.md entries. The finding IDs in brackets say which review finding a

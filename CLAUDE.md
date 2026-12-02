@@ -108,23 +108,62 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Passkey sign-in: verify OAuth `state`; PKCE S256; loopback redirect plus
   pasted-redirect-URL fallback (§4.12.2).
 
-## Milestones
+## Milestones and increments
 
-Commit after each; tests green before moving on.
+Deliver in **small PRs**. Each increment is one PR that leaves `main` working,
+adds something the user can run or check, and meets the testing standard
+below. The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
+increment takes the §12 criteria for the code it adds. Don't start the next
+increment until the current PR is merged.
 
-- **M0** protocol package + unit tests (frame parsing, replay rule, unknown keys).
-- **M1** `login` (passkey page + paste fallback, guest, `--token`) and headless
-  `apron-tui tail <addr> [#room]`; proven on the demo server as guest and on the
-  user's server with a passkey.
-- **M2** TUI shell: sidebar, message pane, input, send, history paging, reconnect + recovery.
-- **M3** Commands, completion, mentions, replies, edit/delete, reactions, threads,
-  unread + read cursors, typing.
-- **M4** Embeds incl. live terminal rendering; notifications; member list/status.
-- **M5** `apron-tui pipe [--room R] -- <cmd>`: stream a command's output into a room
-  as a terminal embed (§4.8.3/§4.8.6).
+| Inc | Scope | What the user can try |
+|---|---|---|
+| **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; decoding every PROTOCOL.md example and `tests/fixtures/wire` |
+| **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz | `go test -fuzz` locally; a `sanitize` demo test printing hostile samples safely |
+| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments, display modes | CI; `history.json` + replay fixtures pass |
+| **M1.1** | `internal/testutil/fakeserver`; client connect → `server` frame → `guest` auth → ping; `apron-tui tail --guest <addr> [#room]` | **`tail` on the public demo as a guest** |
+| **M1.2** | Reconnect with backoff + per-room recovery + persisted checkpoint, headless; `tail --resume` | Kill wifi / restart `tail`; no lost or doubled messages |
+| **M1.3** | `internal/auth` token store (file 0600, lock) + `--token`/`--token-stdin` + token auth + `logout` | `tail` with a token from the demo's `/invite-device` |
+| **M1.4** | Passkey `login` (paste-first + loopback), conformance adapter | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail` |
+| **M2.1** | TUI read-only: sidebar + message pane for one server, live messages | Run `apron-tui` in rex and watch rooms |
+| **M2.2** | Input + send + outbox states (pending/failed/retry) | Chat for real |
+| **M2.3** | History paging, gap rows, reconnect states in the status bar, help overlay | Scroll back; drop the connection |
+| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; unread + read cursors; typing | Each feature as it lands |
+| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status | Each feature as it lands |
+| **M5** | `pipe` | Stream a command into a room |
+
+Splitting further is fine; merging increments is not. If an increment grows
+past ~800 changed lines of non-test code, split it.
+
+## Testing standard (every PR)
+
+- **Tests come with the code**, in the same PR. No "tests later".
+- **Table tests from the spec**: wherever `protocol/tests/fixtures/` or a
+  PROTOCOL.md example covers the behavior, test against it directly.
+- **Fuzz tests** (`FuzzXxx`) for every parser and every function that takes
+  server bytes: frame decoding, sanitize, page validation, paste/redirect
+  parsing, the VT pre-filter. Seed corpora are committed so `go test` runs them.
+- **Property tests** for invariants (replay order independence, coverage I1–I4).
+- **fakeserver integration tests** for client behavior over a real WebSocket:
+  scripted frames, dropped connections, reordered and duplicated records.
+- **Spec questions**: each interim answer pinned by a `TestNxx_...` test (see
+  the NOTES.md tracker).
+- **UI**: teatest / golden snapshots for each new screen state.
+- **Coverage**: report `go test -cover` per package in the PR description;
+  new logic packages (`proto`, `store`, `sanitize`, `auth`, `client`) aim for
+  ≥ 85% statement coverage, and any gap is explained.
+- Every bug fix starts with a failing test that reproduces it.
+- Manual check: each PR description says exactly what to run by hand in rex
+  and what you should see.
+
+**Primary target: Raspberry Pi 5** (`linux/arm64`, Raspberry Pi OS 64-bit /
+Debian) running apron-tui inside rex, viewed from a phone or the macOS rex app.
+Build with `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
+Measure performance budgets (VT pre-filter, history paging) on the Pi, not
+only on the Mac; it is several times slower per core.
 
 Later (after M5): **distribution** through Homebrew (macOS, Linux) and apt
-(Debian/Ubuntu `.deb` + an apt repository). Builds already cover linux/darwin ×
+(Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×
 amd64/arm64 with `CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
 
 At each milestone, report what to try by hand in rex and any spec ambiguities found.
