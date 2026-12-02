@@ -29,12 +29,19 @@ const LockWait = 30 * time.Second
 // accountLimit bounds the size of account.json.
 const accountLimit = 64 << 10
 
+// accountVersion is the version of account.json this build reads and
+// writes (docs/DESIGN.md §7.7).
+const accountVersion = 1
+
 // Errors of the account store.
 var (
 	// ErrNoAccount: no account is stored for the address.
 	ErrNoAccount = errors.New("no account is stored for this server")
 	// ErrLockBusy: another process kept the token lock for LockWait.
 	ErrLockBusy = errors.New("another apron-tui process is signing in to this server")
+	// ErrNewerFile: account.json was written by a newer apron-tui. It is
+	// neither read nor overwritten (docs/DESIGN.md §7.7).
+	ErrNewerFile = errors.New("written by a newer apron-tui")
 )
 
 // Account is what is stored for one server address (docs/DESIGN.md §7.6).
@@ -145,33 +152,56 @@ func load(dir, addr string) (Account, bool, error) {
 	if err != nil {
 		return Account{}, false, err
 	}
-	a, ok, valid := parseAccount(b, addr)
-	if !valid {
+	a, ok, err := parseAccount(b, addr)
+	if errors.Is(err, ErrNewerFile) {
+		// docs/DESIGN.md §7.7: no logout hint, the file is good.
+		return Account{}, false, fmt.Errorf("%s was %w; update apron-tui to use it", path, err)
+	}
+	if err != nil {
 		return Account{}, false, fmt.Errorf("%s is not a valid account file; apron-tui logout removes it", path)
 	}
 	return a, ok, nil
 }
 
+// errInvalidAccount: the bytes are not an account file.
+var errInvalidAccount = errors.New("not a valid account file")
+
 // parseAccount decodes account.json. ok is false when the file names
-// another address; valid is false when it is not an account file.
-func parseAccount(b []byte, addr string) (a Account, ok, valid bool) {
+// another address. The error is ErrNewerFile for a version above
+// accountVersion, and errInvalidAccount for anything else that is not an
+// account file of this version.
+func parseAccount(b []byte, addr string) (a Account, ok bool, err error) {
+	// The version is read on its own first: a newer file may change any
+	// other key (docs/DESIGN.md §7.7).
+	var v struct {
+		Version int `json:"version"`
+	}
+	// What this build's strict decode refuses elsewhere in a newer file,
+	// a repeated name or bytes that are not UTF-8, must not hide its
+	// version.
+	if err := json.Unmarshal(b, &v, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
+		return Account{}, false, errInvalidAccount
+	}
+	if v.Version > accountVersion {
+		return Account{}, false, fmt.Errorf("%w (version %d)", ErrNewerFile, v.Version)
+	}
 	var f accountFile
-	if err := json.Unmarshal(b, &f); err != nil || f.Version != 1 {
-		return Account{}, false, false
+	if err := json.Unmarshal(b, &f); err != nil || f.Version != accountVersion {
+		return Account{}, false, errInvalidAccount
 	}
 	if f.Address != addr {
-		return Account{}, false, true
+		return Account{}, false, nil
 	}
 	if !f.valid() {
-		return Account{}, false, false
+		return Account{}, false, errInvalidAccount
 	}
-	return f.Account, true, true
+	return f.Account, true, nil
 }
 
 // Save writes a as the account of the held address.
 func (h *Held) Save(a Account) error {
 	a.Address = h.addr
-	b, err := json.Marshal(accountFile{Version: 1, Account: a}, jsontext.Multiline(true), jsontext.WithIndent("  "))
+	b, err := json.Marshal(accountFile{Version: accountVersion, Account: a}, jsontext.Multiline(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err
 	}
@@ -332,6 +362,12 @@ func (c *Credentials) Acquire(ctx context.Context) (*Grant, error) {
 		return nil, err
 	}
 	if mem != nil {
+		// docs/DESIGN.md §7.7: a newer account file is never overwritten.
+		// Checked before the sign-in, which may use up the given token.
+		if _, _, err := held.Load(); errors.Is(err, ErrNewerFile) {
+			held.Unlock()
+			return nil, err
+		}
 		return &Grant{c: c, acct: *mem, held: held}, nil
 	}
 	a, ok, err := held.Load()
