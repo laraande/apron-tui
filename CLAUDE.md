@@ -47,7 +47,7 @@ go test -tags integration ./...
 # Spec conformance for sign-in (needs uv)
 uv run protocol/tests/conformance/conform_client.py \
   --adapter "go run ./cmd/apron-conform-adapter"
-go test -tags conformance ./cmd/apron-conform-adapter   # the same, listener and --paste
+go test -tags conformance ./cmd/apron-conform-adapter   # the same, listener and --paste (docs/CONFORMANCE.md)
 ```
 
 Fixtures used by tests: `protocol/tests/fixtures/terminal.json` (terminal
@@ -70,6 +70,13 @@ renderer: feed each case whole and one byte at a time; screens must match).
   (no diff), `go vet ./...`, `go test -race ./...`,
   `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`,
   `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`.
+- A PR that touches sign-in (`internal/auth`, sign-in in `internal/client`,
+  `login`/`tail`/the sign-in flow in `cmd/apron-tui`, `cmd/apron-conform-adapter`,
+  or the `protocol` submodule) also runs the sign-in conformance tests,
+  `go test -tags conformance ./cmd/apron-conform-adapter` (needs uv; CI does not
+  run it yet), and gives the result line of each mode in "how it was tested".
+  What they check, the expected result, and what to do on a failure:
+  `docs/CONFORMANCE.md`.
 - Open the PR with `gh pr create`; the description lists what changed, how it
   was tested, what to try by hand in rex, NOTES.md changes, and a **Reviews**
   section summarizing the code, security (and spec) review findings and what

@@ -245,17 +245,16 @@ submodule.
 go test -race ./...
 ```
 
-The sign-in conformance tests of the spec (they need
-[uv](https://docs.astral.sh/uv/)) run against `apron-tui` through a test
-adapter, which is not part of the release:
+The spec's sign-in conformance tests check how `apron-tui login` and `tail`
+sign in, including against hostile servers. Run them for any change to
+sign-in (they need [uv](https://docs.astral.sh/uv/)):
 
 ```sh
-uv run protocol/tests/conformance/conform_client.py \
-  --adapter "go run ./cmd/apron-conform-adapter"          # redirect through the loopback listener
-uv run protocol/tests/conformance/conform_client.py \
-  --adapter "go run ./cmd/apron-conform-adapter --paste"  # redirect pasted, as from a phone
-go test -tags conformance ./cmd/apron-conform-adapter      # both, as a Go test
+go test -tags conformance ./cmd/apron-conform-adapter
 ```
+
+[docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to
+run them, the expected result, and what to do when one fails.
 
 ## License
 
