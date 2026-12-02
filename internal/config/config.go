@@ -24,6 +24,16 @@ const (
 	ServersFile = "servers.toml"
 )
 
+// ServersVersion is the version of servers.toml this build reads and
+// writes. A file without a version is version 1. A build writes a version
+// only when it adds a key that an older build would refuse
+// (docs/DESIGN.md §7.7).
+const ServersVersion = 1
+
+// ErrNewerFile wraps a refusal of a servers.toml written by a newer
+// apron-tui. Such a file is neither read nor written (docs/DESIGN.md §7.7).
+var ErrNewerFile = errors.New("written by a newer apron-tui")
+
 // ErrUnsafe wraps a refusal of a config file or directory that another user
 // could change (V-S-7). The error names the path.
 var ErrUnsafe = errors.New("unsafe config")
@@ -64,7 +74,8 @@ type Config struct {
 }
 
 type serversFile struct {
-	Server []Server `toml:"server"`
+	Version int      `toml:"version,omitzero"` // 0: none, which is version 1
+	Server  []Server `toml:"server"`
 }
 
 // Load reads dir. Missing files and a missing directory are an empty
@@ -95,11 +106,17 @@ func Load(dir string) (Config, error) {
 	return c, nil
 }
 
+// fileVersion is the version key alone, read before the rest of the file:
+// a newer version may change any other key (docs/DESIGN.md §7.7).
+type fileVersion struct {
+	Version *int `toml:"version"`
+}
+
 // decode checks and parses one TOML file; a missing file leaves v as it is.
 // The file is checked through the descriptor it is read from, so it cannot
-// be swapped between the check and the read. With strict, a key that v
-// does not know is an error, so a typo such as [[servers]] is not read as
-// an empty list.
+// be swapped between the check and the read. With strict, the file is
+// versioned (ServersVersion) and a key that v does not know is an error,
+// so a typo such as [[servers]] is not read as an empty list.
 func decode(path string, v any, strict bool) error {
 	f, err := os.Open(path) // follows a symlink: the rule is for the target
 	if err != nil {
@@ -119,6 +136,18 @@ func decode(path string, v any, strict bool) error {
 	b, err := io.ReadAll(io.LimitReader(f, 1<<20))
 	if err != nil {
 		return err
+	}
+	if strict {
+		var fv fileVersion
+		// A syntax error is reported by the full decode below.
+		if _, err := toml.Decode(string(b), &fv); err == nil && fv.Version != nil {
+			switch n := *fv.Version; {
+			case n > ServersVersion:
+				return fmt.Errorf("%s was %w (version %d); update apron-tui to use it", path, ErrNewerFile, n)
+			case n < 1:
+				return fmt.Errorf("%s: unknown version %d", path, n)
+			}
+		}
 	}
 	md, err := toml.Decode(string(b), v)
 	if err != nil {
@@ -244,6 +273,7 @@ func WriteServers(dir string, servers []Server) (err error) {
 	}
 	var b strings.Builder
 	b.WriteString("# Servers apron-tui connects to. apron-tui login, logout, and\n# tail --save rewrite this file.\n")
+	// No version key while ServersVersion is 1 (docs/DESIGN.md §7.7).
 	if len(servers) > 0 {
 		b.WriteString("\n")
 		if err := toml.NewEncoder(&b).Encode(serversFile{Server: servers}); err != nil {

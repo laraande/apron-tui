@@ -309,6 +309,27 @@ func TestTailUnsafeAccountFile(t *testing.T) {
 	}
 }
 
+// docs/DESIGN.md §7.7: an account file of a newer apron-tui stops tail with
+// "update", not the logout hint, and tail --save does not overwrite it.
+func TestTailNewerAccountFile(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "t"})
+	newer := []byte(`{"version":2,"address":"` + srv.URL + `","scheme":"later"}`)
+	if err := persist.WritePrivate(path, newer); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{srv.URL}, {"--token", "invite", "--save", srv.URL}, {"--token", "invite", "--save", "--replace", srv.URL}} {
+		r := startTailWith(t, tailOpts{stateDir: sd}, args...)
+		code := r.wait(t)
+		if e := r.stderr.String(); code == 0 || !strings.Contains(e, "newer apron-tui (version 2); update apron-tui") || strings.Contains(e, "logout") {
+			t.Errorf("%v: exit %d: %s", args, code, e)
+		}
+		if b, _ := os.ReadFile(path); !bytes.Equal(b, newer) {
+			t.Fatalf("%v: the newer file was changed: %s", args, b)
+		}
+	}
+}
+
 // logoutRun runs logout with the given environment.
 func logoutRun(t *testing.T, cfg, sd string, interactive bool, stdin string, args ...string) (int, string, string) {
 	t.Helper()

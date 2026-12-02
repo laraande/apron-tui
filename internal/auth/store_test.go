@@ -110,7 +110,9 @@ func TestAccountFileContent(t *testing.T) {
 	p := accountPath(sd)
 	for name, content := range map[string]string{
 		"not JSON":        `{`,
-		"other version":   `{"version":2,"address":"wss://chat.example/","scheme":"token","token":"x"}`,
+		"no version":      `{"address":"wss://chat.example/","scheme":"guest"}`,
+		"version 0":       `{"version":0,"address":"wss://chat.example/","scheme":"guest"}`,
+		"version text":    `{"version":"2","address":"wss://chat.example/","scheme":"guest"}`,
 		"unknown scheme":  `{"version":1,"address":"wss://chat.example/","scheme":"magic"}`,
 		"token without":   `{"version":1,"address":"wss://chat.example/","scheme":"token"}`,
 		"duplicate names": `{"version":1,"address":"wss://chat.example/","scheme":"token","token":"a","token":"b"}`,
@@ -128,6 +130,57 @@ func TestAccountFileContent(t *testing.T) {
 	persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":true}`))
 	if a, ok, err := s.Load(addr); !ok || err != nil || a.Scheme != "guest" {
 		t.Errorf("guest with an unknown key: %+v %v %v", a, ok, err)
+	}
+}
+
+// docs/DESIGN.md §7.7: an account file of a newer version is refused
+// with "update", never with the logout hint, and nothing overwrites it:
+// not a sign-in from the store, not --save, not --save --replace.
+func TestAccountFileNewer(t *testing.T) {
+	s, sd := newStore(t)
+	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
+	p := accountPath(sd)
+	// A newer version may change any key, even the type of address.
+	newer := []byte(`{"version":2,"address":{"url":"wss://chat.example/"},"scheme":"webauthn","later":[1]}`)
+	if err := persist.WritePrivate(p, newer); err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, err error) {
+		t.Helper()
+		if !errors.Is(err, ErrNewerFile) {
+			t.Errorf("%s: %v, want ErrNewerFile", what, err)
+		}
+		if err != nil && bytes.Contains([]byte(err.Error()), []byte("logout")) {
+			t.Errorf("%s: %q suggests logout", what, err)
+		}
+	}
+	_, ok, err := s.Load(addr)
+	check("Load", err)
+	if ok {
+		t.Error("Load: ok")
+	}
+	if err != nil && !bytes.Contains([]byte(err.Error()), []byte("version 2")) {
+		t.Errorf("Load: %q does not name the version", err)
+	}
+	_, err = Stored(s, addr).Acquire(t.Context())
+	check("Stored", err)
+	for _, replace := range []bool{false, true} {
+		g, err := Saving(s, addr, Account{Scheme: "token", Token: "invite"}, replace).Acquire(t.Context())
+		check("Saving", err)
+		if err == nil {
+			g.Signed("ada", "own", true)
+			g.Release()
+		}
+	}
+	if busy(t, s) {
+		t.Error("the lock is still held")
+	}
+	if b, _ := os.ReadFile(p); !bytes.Equal(b, newer) {
+		t.Errorf("the newer file was changed: %s", b)
+	}
+	// logout, asked for by the user, still removes it.
+	if err := s.Remove(addr, false); err != nil || has(t, s) {
+		t.Errorf("Remove: %v", err)
 	}
 }
 

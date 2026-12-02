@@ -11,6 +11,7 @@ func FuzzParseAccount(f *testing.F) {
 		`{"version":1,"address":"wss://other.example/","scheme":"guest"}`,
 		`{"version":1,"address":"wss://chat.example/","scheme":"token"}`,
 		`{"version":2}`,
+		`{"version":2,"address":7}`,
 		`{"version":1,"version":1}`,
 		`[]`,
 		"\xff",
@@ -18,9 +19,9 @@ func FuzzParseAccount(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		a, ok, valid := parseAccount(b, addr)
-		if ok && (!valid || !a.valid() || a.Address != addr) {
-			t.Errorf("parseAccount = %+v, %v, %v", a, ok, valid)
+		a, ok, err := parseAccount(b, addr)
+		if ok && (err != nil || !a.valid() || a.Address != addr) {
+			t.Errorf("parseAccount = %+v, %v, %v", a, ok, err)
 		}
 	})
 }

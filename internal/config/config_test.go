@@ -139,6 +139,64 @@ func TestLoadUnknownServersKey(t *testing.T) {
 	}
 }
 
+// docs/DESIGN.md §7.7: servers.toml of version 1 may say so or not; a newer
+// version is refused with "update" before its keys are looked at, and no
+// change to the list overwrites it.
+func TestServersVersion(t *testing.T) {
+	for _, tt := range []struct {
+		name, body, want string
+	}{
+		{"none", "[[server]]\naddress = \"wss://a.example/\"\n", ""},
+		{"1", "version = 1\n[[server]]\naddress = \"wss://a.example/\"\n", ""},
+		{"1 with a typo", "version = 1\n[[server]]\nadress = \"x\"\n", "unknown key"},
+		{"0", "version = 0\n", "unknown version 0"},
+		{"-1", "version = -1\n", "unknown version -1"},
+		{"text", "version = \"2\"\n", ServersFile},
+		// A newer version may add keys, and change the old ones.
+		{"2", "version = 2\nlater = true\n[server]\naddress = 7\n", "newer apron-tui (version 2); update apron-tui"},
+	} {
+		d := cfgDir(t)
+		p := filepath.Join(d, ServersFile)
+		write(t, p, tt.body, 0o600)
+		c, err := Load(d)
+		if tt.want == "" {
+			if err != nil || len(c.Servers) != 1 {
+				t.Errorf("%s: %+v, %v", tt.name, c, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: %v; want %q", tt.name, err, tt.want)
+		}
+		if tt.name != "2" {
+			continue
+		}
+		if !errors.Is(err, ErrNewerFile) {
+			t.Errorf("%s: %v; want ErrNewerFile", tt.name, err)
+		}
+		err = UpdateServers(d, func(l []Server) ([]Server, bool) { return append(l, Server{"wss://b.example/"}), true })
+		if !errors.Is(err, ErrNewerFile) {
+			t.Errorf("UpdateServers: %v; want ErrNewerFile", err)
+		}
+		if b, _ := os.ReadFile(p); string(b) != tt.body {
+			t.Errorf("the newer file was changed: %s", b)
+		}
+	}
+}
+
+// While ServersVersion is 1, WriteServers writes no version key, so the
+// builds before versioning still read the file.
+func TestWriteServersNoVersion(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	if err := WriteServers(dir, []Server{{Address: "wss://a.example/"}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, ServersFile))
+	if strings.Contains(string(b), "version") {
+		t.Errorf("wrote a version:\n%s", b)
+	}
+}
+
 func TestDirs(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/x/cfg")
 	t.Setenv("XDG_STATE_HOME", "relative") // ignored: XDG paths must be absolute

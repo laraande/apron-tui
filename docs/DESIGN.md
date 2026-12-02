@@ -869,7 +869,8 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 
 `<key>` is the first 16 hex digits of SHA-256 of the normalized server address
 (D§7.6). Each file repeats the address in clear, and a mismatch discards the
-file. File-system checks are in D§9.6.
+file. File-system checks are in D§9.6. A file of another version follows
+D§7.7.
 
 ```jsonc
 {
@@ -1649,6 +1650,51 @@ Decision 5, with S-M5.
 - **Never cached across connections**, except in an ephemeral session: each
   `auth` reads the token from the store under the lock.
 - One account per server address.
+
+### 7.7 Compatibility and upgrades
+
+Two builds of apron-tui share one config and one state directory: after an
+upgrade or a downgrade, and when an old `tail` still runs beside a new
+`login` on the same machine. The rules:
+
+- **A newer build reads older files** and migrates them forward when it
+  next writes them. A missing `version` in `servers.toml` is version 1.
+- **An older build refuses a newer file.** It reads the `version` alone,
+  before any other key, because a newer version may change any of them.
+  It stops with "`<path>` was written by a newer apron-tui (version N);
+  update apron-tui to use it", and never overwrites or deletes the file on
+  its own: not on a sign-in, not on `tail --save` (checked before
+  connecting, and again under the token lock), not on a change to the
+  server list. It never suggests `logout` for such a file, because
+  `logout` deletes it. `logout` asked for by the user still removes a
+  newer `account.json`; with a newer `servers.toml` it stops before
+  removing anything.
+- **A version changes only for a key that an older build would misread.**
+  A key that an older build can ignore is added without one, as `passkey`
+  was (D§7.6). A new version stops every older build on the machine, so it
+  is a last resort, and the release notes say so.
+- **`account.json`**: version 1. A file of version 1 that is not an account
+  file (bad JSON, unknown scheme, no version) is invalid, and the message
+  says that `apron-tui logout` removes it. Unknown keys are ignored.
+- **`servers.toml`**: version 1, written without a `version` key, so that
+  builds from before this rule read it. Keys are only added. A key that
+  this build does not know, in a version it knows, is an error, so a typo
+  such as `[[servers]]` is still caught. A build that adds a key writes
+  the version that has it.
+- **`config.toml`**: no version. The program never writes it, and an unknown
+  setting is ignored, so a setting added later never stops an older build.
+- **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
+  and losing them costs a fetch, never a message. An invalid file is
+  discarded and written again. A newer file is never guessed at: the older
+  build runs as if there were none, with persistence off, and says so.
+  It does not write the file.
+- **The folder of a server** is `servers/<key>`, made from the normalized
+  address (D§6.2, D§7.6). A change to normalization or to the key that
+  would move an existing folder hides the accounts people have: it needs a
+  migration. `TestServerKeyGolden` pins a set of addresses to their folder
+  names, and changes only with such a migration.
+- **Release notes** list every change to a command, a flag, an exit code,
+  a file location, or a file version.
 
 ---
 
