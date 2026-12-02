@@ -1,0 +1,26 @@
+apron-tui keys · Ctrl+C quits · mouse off (Ctrl+Y)
+Press Return, then Alt+x Shift+Enter F1 PgUp, paste, wheel or swipe, sw…
+Return: CR (\r) ×1
+Enhancements: none (legacy keys)
+────────────────────────────────────────────────────────────────────────
+       window 72×30
+       keyboard enhancements: none (legacy keys)
+       text "Hi you"
+  +1ms key enter
+ +2.0s text "x"
++400ms text "y"
+ +1.0s key alt+x
+ +1.0s key shift+enter
+  +0ms key f1
+  +0ms key pgup
+  +0ms key pgdown
+ +1.0s paste 31 bytes, 4 lines (CR LF ×1, CR ×1, LF ×1): "first line"
+ +1.0s mouse wheeldown ×3
+ +20ms mouse wheelup
+ +1.0s mouse click ctrl+left at 10,2
+  +0ms mouse drag left ×2
+  +0ms mouse release left at 12,2
+ +5.0s focus out
+   +1m focus in
+  +0ms key ctrl+y
+       window 72×30

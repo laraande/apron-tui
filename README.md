@@ -27,6 +27,9 @@ go build -o apron-tui ./cmd/apron-tui
 
 For a Raspberry Pi (64-bit): `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
 
+It runs on Linux and macOS. On Windows, run the Linux build in WSL; there is
+no native Windows build.
+
 ## Server addresses
 
 An address is a WebSocket URL such as `wss://chat.example/ws`. A bare host name
@@ -219,6 +222,33 @@ someone added while signed in with the old token.
 While another apron-tui process is signing in to that server, `logout` asks
 first. Without a terminal it does not ask: it exits 1 and removes nothing.
 `--yes` goes on without asking.
+
+## `apron-tui keys`
+
+```text
+apron-tui keys
+```
+
+Shows what your terminal sends, so you can check a terminal, rex on the
+phone, or a multiplexer before you rely on a key binding. It takes the whole
+screen and lists each event as it arrives:
+
+- keys, with their modifiers (`key alt+x`, `key shift+enter`, `key f1`);
+  letters typed together in one burst show as one `text "..."` line;
+- pastes, with their length, line breaks, and the start of the first line
+  (bracketed paste only: without it a paste arrives as typed text);
+- mouse clicks, drags, and wheel events (a swipe on the phone may arrive as
+  wheel events), with repeats counted on one line;
+- focus in and out, when you switch to another app or window and back;
+- the keyboard enhancements the terminal granted.
+
+Each line starts with the time since the previous event (`+21ms`). The header
+shows which bytes Return sent: `CR (\r)`, `LF (\n)`, or `CR LF`.
+
+`Ctrl+Y` turns mouse capture off and on (with it off, you can select text in
+the terminal). `Ctrl+C` ends it and prints a summary of what arrived and what
+did not. It needs a terminal on stdin and stdout and touches no server or
+file.
 
 ## Files
 
