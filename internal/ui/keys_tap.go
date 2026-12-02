@@ -20,8 +20,10 @@ type lineBreaks struct {
 	csi       []byte // parameters of the current CSI, up to csiMax bytes
 	pasteEnd  int    // bytes of pasteEndSeq matched so far
 	pendingCR bool   // a CR whose next byte has not arrived yet
+	text      bool   // printable bytes since the read began or the last Return
 	cr, lf    int
 	crlf      int
+	textRet   int // Returns that followed text in the same read
 }
 
 type scanState uint8
@@ -43,10 +45,10 @@ const (
 
 // lineBreakCounts is a snapshot of the counts. A CR still waiting for its
 // next byte counts as a lone CR.
-type lineBreakCounts struct{ CR, LF, CRLF int }
+type lineBreakCounts struct{ CR, LF, CRLF, TextReturn int }
 
 func (l *lineBreaks) counts() lineBreakCounts {
-	c := lineBreakCounts{CR: l.cr, LF: l.lf, CRLF: l.crlf}
+	c := lineBreakCounts{CR: l.cr, LF: l.lf, CRLF: l.crlf, TextReturn: l.textRet}
 	if l.pendingCR {
 		c.CR++
 	}
@@ -54,12 +56,27 @@ func (l *lineBreaks) counts() lineBreakCounts {
 }
 
 // idle is called when the input paused for burstGap or longer: a pending
-// CR is a lone CR, and a lone ESC was the Esc key, so what comes next is a
-// key of its own (Alt+Enter, ESC CR, arrives in one write).
+// CR is a lone CR, and an unfinished escape sequence was a key of its own
+// (Esc, or Alt+[ Alt+] Alt+O ...), so what comes next starts afresh. A
+// terminal writes a whole sequence at once (Alt+Enter is ESC CR in one
+// write). A bracketed paste is not ended by a pause: a long paste can
+// arrive in several reads.
 func (l *lineBreaks) idle() {
 	l.flushCR()
-	if l.state == scanEsc {
+	if l.state != scanPaste {
 		l.state = scanGround
+	}
+}
+
+// newRead marks a read boundary: text in an earlier read does not make a
+// Return "text with its Return".
+func (l *lineBreaks) newRead() { l.text = false }
+
+// sawReturn counts a Return in ground state.
+func (l *lineBreaks) sawReturn() {
+	if l.text {
+		l.textRet++
+		l.text = false
 	}
 }
 
@@ -84,6 +101,7 @@ func (l *lineBreaks) step(c byte) {
 		case '\r':
 			l.flushCR()
 			l.pendingCR = true
+			l.sawReturn()
 		case '\n':
 			// A \n that directly follows a \r is the same key press (§8.3).
 			if l.pendingCR {
@@ -91,12 +109,16 @@ func (l *lineBreaks) step(c byte) {
 				l.pendingCR = false
 			} else {
 				l.lf++
+				l.sawReturn()
 			}
 		case 0x1b:
 			l.flushCR()
 			l.state = scanEsc
 		default:
 			l.flushCR()
+			if c >= 0x20 && c != 0x7f {
+				l.text = true
+			}
 		}
 	case scanEsc:
 		switch c {
@@ -208,6 +230,7 @@ func (t *tapFile) observe(b []byte) (lineBreakCounts, bool) {
 		t.lb.idle()
 	}
 	t.lastRead = at
+	t.lb.newRead()
 	t.lb.feed(b)
 	c := t.lb.counts()
 	changed := c != t.last

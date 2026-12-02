@@ -38,7 +38,7 @@ func session(c *clock) *KeysModel {
 		send(m, press(r, string(r)))
 		c.step(time.Millisecond)
 	}
-	send(m, press(tea.KeyEnter, ""), lineBreaksMsg{CR: 1})
+	send(m, press(tea.KeyEnter, ""), lineBreaksMsg{CR: 1, TextReturn: 1})
 	c.step(2 * time.Second)
 	send(m, press('x', "x"))
 	c.step(400 * time.Millisecond)
@@ -247,12 +247,12 @@ func TestKeysPhoneWidth(t *testing.T) {
 func TestDescribePasteLines(t *testing.T) {
 	for in, want := range map[string]string{
 		"":          "0 lines",
-		"one":       "1 lines",
-		"one\n":     "1 lines",
+		"one":       "1 line",
+		"one\n":     "1 line",
 		"a\r\nb":    "2 lines",
 		"a\rb\nc\n": "3 lines",
 	} {
-		if got := describePaste(in); !strings.Contains(got, " "+want) {
+		if got := describePaste(in); !strings.Contains(got, " "+want+":") && !strings.Contains(got, " "+want+" (") {
 			t.Errorf("describePaste(%q) = %q, want %q", in, got, want)
 		}
 	}

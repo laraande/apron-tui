@@ -16,7 +16,7 @@ var lineBreakCases = []struct {
 	{"crlf", "\r\n", lineBreakCounts{CRLF: 1}},
 	{"cr cr", "\r\r", lineBreakCounts{CR: 2}},
 	{"lf cr", "\n\r", lineBreakCounts{CR: 1, LF: 1}},
-	{"word and return", "hello\r", lineBreakCounts{CR: 1}},
+	{"word and return", "hello\r", lineBreakCounts{CR: 1, TextReturn: 1}},
 	{"cr then text", "\rab", lineBreakCounts{CR: 1}},
 	{"alt+enter", "\x1b\r", lineBreakCounts{}},
 	{"alt+ctrl+j", "\x1b\n", lineBreakCounts{}},
@@ -122,7 +122,7 @@ func TestTapFileCountsReads(t *testing.T) {
 			t.Fatalf("read %q, want %q", buf[:n], chunk)
 		}
 	}
-	want := []lineBreakCounts{{CR: 1}, {CRLF: 1}, {LF: 1, CRLF: 1}, {CR: 1, LF: 1, CRLF: 1}, {CR: 1, LF: 2, CRLF: 1}}
+	want := []lineBreakCounts{{CR: 1}, {CRLF: 1}, {LF: 1, CRLF: 1, TextReturn: 1}, {CR: 1, LF: 1, CRLF: 1, TextReturn: 1}, {CR: 1, LF: 2, CRLF: 1, TextReturn: 1}}
 	if len(got) != len(want) {
 		t.Fatalf("sent %+v, want %+v", got, want)
 	}
@@ -150,5 +150,43 @@ func TestTapLoneEscThenReturn(t *testing.T) {
 	tap.observe([]byte("\x1b\r")) // Alt+Enter in one write
 	if got := tap.lb.counts(); got != (lineBreakCounts{CR: 1}) {
 		t.Errorf("after Alt+Enter: %+v, want still one CR", got)
+	}
+}
+
+// TestTapIdleEndsEveryEscape: Alt+[, Alt+], Alt+O, Alt+P, Alt+_ typed alone
+// leave the scanner inside what looks like a sequence; after a pause the
+// next Returns count. A paste is not ended by a pause.
+func TestTapIdleEndsEveryEscape(t *testing.T) {
+	for _, start := range []string{"\x1b", "\x1b[", "\x1b[1;", "\x1b]", "\x1bP", "\x1b_", "\x1b^", "\x1bX", "\x1bO", "\x1b]x\x1b"} {
+		c := newClock()
+		tap := &tapFile{now: c.now}
+		tap.observe([]byte(start))
+		c.step(time.Second)
+		tap.observe([]byte("\r"))
+		c.step(time.Second)
+		if got, _ := tap.observe([]byte("\r")); got != (lineBreakCounts{CR: 2}) {
+			t.Errorf("%q, pause, CR, pause, CR: %+v, want two CRs", start, got)
+		}
+	}
+	c := newClock()
+	tap := &tapFile{now: c.now}
+	tap.observe([]byte("\x1b[200~a"))
+	c.step(time.Second)
+	if got, _ := tap.observe([]byte("\r\x1b[201~")); got != (lineBreakCounts{}) {
+		t.Errorf("slow paste: %+v, want nothing counted", got)
+	}
+}
+
+// TestTapTextWithReturn counts reads that hold text and then a Return: a
+// phone keyboard sends a composed word with its Return in one write.
+func TestTapTextWithReturn(t *testing.T) {
+	c := newClock()
+	tap := &tapFile{now: c.now}
+	for _, chunk := range []string{"hello\r", "x", "\r", "\x1b[A\r", "ab\r\ncd\n"} {
+		c.step(time.Second)
+		tap.observe([]byte(chunk))
+	}
+	if got := tap.lb.counts().TextReturn; got != 3 {
+		t.Errorf("TextReturn = %d, want 3 (hello, ab, cd)", got)
 	}
 }

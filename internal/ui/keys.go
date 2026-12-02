@@ -23,9 +23,12 @@ import (
 // rex is checked by hand.
 
 const (
-	// burstGap: events closer than this arrived together, as one write of
-	// the terminal (a phone keyboard sends a composed word and its Return
-	// so). Printable keys of one burst are shown as one text line.
+	// burstGap: input closer than this arrived together. Printable keys
+	// handled this close are shown as one text line; that is timed when
+	// Update runs, so it is approximate (a slow event loop can split or
+	// join lines). The exact count, text and its Return in one read, comes
+	// from the tap. The tap also takes a pause this long as the end of a
+	// key (a lone CR, a lone Esc).
 	burstGap = 10 * time.Millisecond
 	// repeatGap: wheel and motion events of one kind closer than this are
 	// counted on one line.
@@ -60,22 +63,20 @@ type seen struct {
 	alt, shiftEnter, f1, pgUp, pgDown      bool
 	paste, focus, blur, wheel, click, drag bool
 	enter, ctrlJ                           int
-	textWithEnter                          int // bursts with text and their Return
 	enhanceReported                        bool
 	enhanceFlags                           int
 }
 
 // KeysModel is the model of `apron-tui keys`.
 type KeysModel struct {
-	now     func() time.Time
-	last    time.Time // previous input event
-	width   int
-	height  int
-	mouse   bool
-	log     []keyEvent
-	seen    seen
-	breaks  lineBreakCounts
-	inBurst bool // the current burst holds text (for textWithEnter)
+	now    func() time.Time
+	last   time.Time // previous input event
+	width  int
+	height int
+	mouse  bool
+	log    []keyEvent
+	seen   seen
+	breaks lineBreakCounts
 }
 
 // NewKeysModel returns the model with the clock now (time.Now in use).
@@ -177,21 +178,13 @@ func (m *KeysModel) key(msg tea.KeyPressMsg) {
 			e.text += t
 			e.what = "text \"" + e.text + "\""
 			m.last = now
-			m.inBurst = true
 			return
 		}
 		m.addAt(evText, "text \""+t+"\"", "", now)
 		m.log[len(m.log)-1].text = t
-		m.inBurst = true
 		return
 	}
 	m.addAt(evKey, "key "+keyName(k), "", now)
-	if s := msg.Keystroke(); s == "enter" || s == "ctrl+j" {
-		if m.inBurst {
-			m.seen.textWithEnter++
-			m.inBurst = false
-		}
-	}
 }
 
 func (m *KeysModel) add(kind eventKind, what, group string) {
@@ -205,11 +198,8 @@ func (m *KeysModel) addAt(kind eventKind, what, group string, now time.Time) {
 	if !m.last.IsZero() {
 		gap = now.Sub(m.last)
 	}
-	if gap < 0 || gap >= burstGap {
-		m.inBurst = false
-	}
 	if kind == evSize || kind == evEnhance {
-		// Not input: no gap, no burst.
+		// Not input: no gap.
 		gap = -1
 	} else {
 		m.last = now
@@ -413,7 +403,11 @@ func describePaste(s string) string {
 	if s != "" && s[len(s)-1] != '\r' && s[len(s)-1] != '\n' {
 		lines++ // the last line has no break of its own
 	}
-	d := fmt.Sprintf("paste %d bytes, %d lines", len(s), lines)
+	unit := "lines"
+	if lines == 1 {
+		unit = "line"
+	}
+	d := fmt.Sprintf("paste %d bytes, %d %s", len(s), lines, unit)
 	if cr+lf+crlf > 0 {
 		var ends []string
 		for _, p := range []struct {
@@ -449,7 +443,7 @@ func (m *KeysModel) Summary() []string {
 		lines = append(lines, "  if Return sent the LF, this terminal needs return_key = \"lf\" (a setting of the coming UI)")
 	}
 	lines = append(lines,
-		fmt.Sprintf("text and its Return in one burst: %d", s.textWithEnter),
+		fmt.Sprintf("text and its Return in one write: %d", m.breaks.TextReturn),
 		"alt: "+yes(s.alt)+" · shift+enter: "+yes(s.shiftEnter)+" · f1: "+yes(s.f1)+
 			" · pgup: "+yes(s.pgUp)+" · pgdown: "+yes(s.pgDown),
 		"bracketed paste: "+yes(s.paste)+" · focus in: "+yes(s.focus)+" · focus out: "+yes(s.blur),
@@ -458,8 +452,8 @@ func (m *KeysModel) Summary() []string {
 	return lines
 }
 
-// ErrNotTerminal is returned by RunKeys when input or output is not a
-// terminal.
+// ErrNotTerminal is the error for a caller that finds input or output is
+// not a terminal; RunKeys does not check, so the caller must.
 var ErrNotTerminal = errors.New("keys needs a terminal")
 
 // RunKeys runs the keys diagnostic on the terminal in and out until Ctrl+C

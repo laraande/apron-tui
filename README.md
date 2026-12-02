@@ -234,7 +234,7 @@ phone, or a multiplexer before you rely on a key binding. It takes the whole
 screen and lists each event as it arrives:
 
 - keys, with their modifiers (`key alt+x`, `key shift+enter`, `key f1`);
-  letters typed together in one burst show as one `text "..."` line;
+  letters typed together show as one `text "..."` line;
 - pastes, with their length, line breaks, and the start of the first line
   (bracketed paste only: without it a paste arrives as typed text);
 - mouse clicks, drags, and wheel events (a swipe on the phone may arrive as
@@ -242,7 +242,9 @@ screen and lists each event as it arrives:
 - focus in and out, when you switch to another app or window and back;
 - the keyboard enhancements the terminal granted.
 
-Each line starts with the time since the previous event (`+21ms`). The header
+Each line starts with the time since the previous event (`+21ms`). The summary
+counts how often text and its Return came in one write, as a phone keyboard
+sends a composed word. The header
 shows which bytes Return sent: `CR (\r)`, `LF (\n)`, or `CR LF`.
 Without bracketed paste, each line break of a paste counts there too. When
 only `LF` arrived, the summary says so: if that was Return, this terminal
