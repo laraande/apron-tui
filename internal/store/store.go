@@ -54,7 +54,10 @@ type Store struct {
 	view  viewState
 	clock uint64 // SetView calls, for least recently viewed
 	stuck int64  // bytes when the last eviction pass ended still over; 0: not stuck
-	seed  maphash.Seed
+	// roomsStuck is len(rooms) when the last pass could not get under
+	// Limits.Rooms; 0: not stuck.
+	roomsStuck int
+	seed       maphash.Seed
 }
 
 // New returns an empty store.

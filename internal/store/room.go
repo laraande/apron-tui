@@ -32,6 +32,8 @@ type room struct {
 	joined  bool   // the user is in the room (SetJoined)
 	used    uint64 // when it was last in view (SetView); 0: never
 	limited bool   // Evict trimmed it in view: no loading older (CanLoadOlder)
+
+	recovering bool // a recovery runs (SetRecovering)
 }
 
 type membership struct {

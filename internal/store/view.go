@@ -77,6 +77,9 @@ func (s *Store) SetTracked(roomID string, tracked bool) {
 	if r := s.rooms[roomID]; r != nil || tracked {
 		s.room(roomID).mode.tracked = tracked
 	}
+	if !tracked {
+		s.roomsStuck = 0 // the room may go now
+	}
 }
 
 // SetFailed records whether the room's last recovery failed

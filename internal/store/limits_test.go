@@ -560,3 +560,28 @@ func TestNegativeLimitsTakeDefaults(t *testing.T) {
 	}
 	New(Config{Limits: Limits{Moved: -1}}).Evict() // no panic
 }
+
+// While a failed room's retry runs, its forward-fill pages lie above C and
+// are not covered until it completes (docs/DESIGN.md §6.4): eviction must
+// not drop them, or the completing Cover would claim them (I1).
+func TestEvictKeepsForwardFillOfRetry(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 5, RecordBytes: 1}})
+	s.SetTracked("r", true)
+	s.Cover("r", 1, 5)
+	s.SetFailed("r", true)
+	s.SetRecovering("r", true)
+	var recs []record
+	for i := 6; i <= 30; i++ { // pages of the fill, and a reaction set of a message not loaded
+		recs = append(recs, record{log: LogID(i), rooms: []string{"r"}, msgID: LogID(i), raw: msg(i, i, "r"), apply: (*Store).ApplyMessage})
+	}
+	recs = append(recs, record{log: 31, rooms: []string{"r"}, msgID: 2, user: "u", apply: (*Store).ApplyReactions,
+		raw: jsontext.Value(`{"log_id":"31","message_id":"2","room_id":"r","reactions":[{"from":{"user_id":"u"},"emojis":["x"]}]}`)})
+	for _, r := range recs {
+		r.apply(s, r.raw)
+		s.Evict()
+	}
+	s.SetRecovering("r", false)
+	s.SetFailed("r", false)
+	s.Cover("r", 6, 31)
+	checkI1(t, s, recs, "r")
+}

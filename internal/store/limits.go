@@ -111,7 +111,7 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 		r.limited = false
 	}
 	if s.view.room != roomID || s.view.keep != keep {
-		s.stuck = 0 // step 3 may free something new
+		s.stuck, s.roomsStuck = 0, 0 // step 3 may free something new, or a room left view
 	}
 	s.clock++
 	r.used = s.clock
@@ -122,7 +122,7 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 }
 
 // ClearView says no room's pane is in view.
-func (s *Store) ClearView() { s.view, s.stuck = viewState{}, 0 }
+func (s *Store) ClearView() { s.view, s.stuck, s.roomsStuck = viewState{}, 0, 0 }
 
 func (s *Store) inView(roomID string) bool { return s.view.set && s.view.room == roomID }
 
@@ -132,6 +132,9 @@ func (s *Store) inView(roomID string) bool { return s.view.set && s.view.room ==
 func (s *Store) SetJoined(roomID string, joined bool) {
 	if r := s.rooms[roomID]; r != nil || joined {
 		s.room(roomID).joined = joined
+	}
+	if !joined {
+		s.roomsStuck = 0 // the room may go now
 	}
 }
 
@@ -212,9 +215,16 @@ func (s *Store) evictCounts(rep *EvictReport) {
 }
 
 func (s *Store) evictRooms(rep *EvictReport) {
-	if len(s.rooms) <= s.lim.Rooms {
+	if len(s.rooms) <= s.lim.Rooms || len(s.rooms) == s.roomsStuck {
 		return
 	}
+	defer func() {
+		if len(s.rooms) > s.lim.Rooms {
+			s.roomsStuck = len(s.rooms) // nothing more to drop until it changes
+		} else {
+			s.roomsStuck = 0
+		}
+	}()
 	for _, id := range s.lru(func(id string, r *room) bool { return !r.joined && !r.mode.tracked && !s.inView(id) }) {
 		if len(s.rooms) <= s.lim.Rooms {
 			return
@@ -289,12 +299,14 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 	}
 	// 4. Reaction sets of messages that are not loaded (no total shows
 	// them) and that lie in no segment of their room: I1 does not hold them.
+	// Not in a room whose recovery runs: its pages are covered only when it
+	// completes.
 	for id, st := range s.reax {
 		if s.msgs[id] != nil {
 			continue
 		}
 		for uid, set := range st.sets {
-			if r := s.rooms[set.room]; r == nil || !r.cov.closedHolds(set.log) {
+			if r := s.rooms[set.room]; r == nil || !r.recovering && !r.cov.closedHolds(set.log) {
 				delete(st.sets, uid)
 				s.bytes -= set.size
 			}
@@ -374,11 +386,13 @@ func (s *Store) trimNewest(roomID string, n int) bool {
 
 // trimTo is Trim(room, x) for eviction, except that the tip keeps its
 // checkpoint C (docs/DESIGN.md §6.2): Trim stops at C+1. In a covered room C
-// follows the live records, so little lies above it. In a failed room, or
-// one no longer tracked, C does not move (docs/DESIGN.md §6.5), so the
-// messages above C up to x go too, without touching the segments: they lie
-// in none, so I1 holds, and the failure row already says that messages after
-// C may be missing. It reports whether anything changed.
+// follows the live records, so little lies above it. In a failed room C does
+// not move (docs/DESIGN.md §6.5), so the messages above C up to x go too,
+// without touching the segments: they lie in none, so I1 holds, the failure
+// row says that messages after C may be missing, and a retry pages them
+// again. Not while that retry runs (SetRecovering): its pages are above C
+// until its Cover, which would claim what was dropped. It reports whether
+// anything changed.
 func (s *Store) trimTo(roomID string, x LogID) bool {
 	r := s.rooms[roomID]
 	if r == nil {
@@ -387,7 +401,7 @@ func (s *Store) trimTo(roomID string, x LogID) bool {
 	bytes, cov, marks := s.bytes, slices.Clone(r.cov), len(r.mode.marks)
 	if n := len(r.cov); n > 0 && x > r.cov[n-1].Hi+1 {
 		s.Trim(roomID, r.cov[n-1].Hi+1)
-		if !r.mode.tracked || r.mode.failed {
+		if r.mode.tracked && r.mode.failed && !r.recovering {
 			s.dropMessages(roomID, x)
 		}
 	} else {
@@ -422,4 +436,15 @@ func (s *Store) dropMembers(r *room) {
 		s.bytes -= ms.size
 	}
 	r.list, r.listSet, r.listPos, r.listBytes, r.mships = nil, false, 0, 0, nil
+}
+
+// SetRecovering records whether a recovery of the room is running
+// (docs/DESIGN.md §6.3 phase recovering). Its pages lie above C and are
+// covered only when it completes, so eviction keeps every record above C
+// meanwhile (N38). The session sets it when a recovery starts and clears
+// it when it completes or fails.
+func (s *Store) SetRecovering(roomID string, recovering bool) {
+	if r := s.rooms[roomID]; r != nil || recovering {
+		s.room(roomID).recovering = recovering
+	}
 }

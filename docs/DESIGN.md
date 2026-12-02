@@ -482,18 +482,20 @@ running total per server.
 
 `Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
 holds something it dropped; the "older" row or a gap row takes its place.
-Eviction never trims a tracked room above its checkpoint: the tip keeps `C`
-(empty if need be), so recovery resumes from the same position. The session
+Eviction never moves a room's checkpoint: the tip keeps `C` (empty if need
+be), so recovery resumes from the same position. The session
 tells the store which room is in view, the oldest message its viewport and
 one page need, and whether the pane is at the bottom. `store.Evict` runs
 after each frame, **once its records are applied and its coverage is
 recorded**: never between a page and its `Cover`, or the new segment would
-claim records that eviction just dropped. In a failed room, or one no longer
-tracked, `C` does not move, so eviction also drops the oldest messages above
-`C` (they lie in no segment; the failure row already warns). Past the three
-steps of the table, a fourth drops reaction sets of messages that are not
-loaded and lie in no segment, then the scrollback of rooms in direct mode
-that are not in view. Each pass stops at 9/10 of the budget. What is left
+claim records that eviction just dropped. In a failed room `C` does not
+move, so eviction also drops the oldest messages above `C`: they lie in no
+segment, the failure row warns, and a retry pages them again. Not while that
+retry runs: the session tells the store (`SetRecovering`), because recovery
+pages lie above `C` until the recovery's `Cover`. Past the three steps of
+the table, a fourth drops reaction sets of messages that are not loaded and
+lie in no segment (outside a running recovery), then the scrollback of rooms
+in direct mode that are not in view. Each pass stops at 9/10 of the budget. What is left
 past the budget cannot go without breaking I1 (joined room records, records
 above a checkpoint that does not move): `Evict` reports it, and the session
 decides (N38). The reaction-set and member caps below drop records inside a
@@ -502,7 +504,7 @@ segment (N37).
 | Count limit | Limit | Past it |
 |---|---|---|
 | Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops with a notice. |
-| Room records of one server | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
+| Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
 | Kept user objects | 50 000 | Users who are in no kept room and wrote no kept message go first. |
@@ -942,7 +944,7 @@ first (D§8.4).
   room applies live records at once and buffers nothing, so a room that gets
   more than 10 000 records per recovery cannot loop or buffer without bound.
   Its messages above `C` are bounded by eviction (D§4.6), which drops the
-  oldest of them while keeping `C`.
+  oldest of them while keeping `C`, except while a retry runs.
 - A buffered message or reaction record with a `log_id` below `F` is dropped,
   when it arrives and when `F` grows (N5, N15).
 

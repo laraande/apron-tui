@@ -72,7 +72,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
-| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported` | open, interim |
+| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
@@ -621,7 +621,10 @@ for those records the client does not hold "every record" of the segment.
   sent (N35 otherwise clears it). Memberships of further users are not kept,
   so a leave of a user in the cut list is lost and they show as a member
   until the next `members` list. Memberships at or below a list's position
-  are dropped (the list holds them), so they do not fill the cap.
+  are dropped (the list holds them), so they do not fill the cap. Should a
+  later list come with a lower position or none, those memberships are not
+  restored; frames are ordered and `latest_log_id` does not decrease, so this
+  is not expected.
 - Moved messages remembered by `Trim` past 10 000: the oldest are forgotten.
   A stale page of the room a forgotten message left can then install it there
   in its old state (also when it was later deleted), with no row to warn,
@@ -640,17 +643,22 @@ for those records the client does not hold "every record" of the segment.
 ### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
 
 `Evict` can only drop what I1 lets go. Some records can never go: records of
-joined rooms (their number is the server's), and messages above a checkpoint
-that is pinned while its room is `recovering`. A hostile server can also
-spread records so that the steps reach little of them (for example,
-reaction sets of messages that are not loaded inside segments).
+joined rooms (their number is the server's); records above `C` while the
+room's recovery runs (`SetRecovering`: its pages are covered only when it
+completes); reaction sets above `C` of a failed room (only its messages
+above `C` are dropped); and messages above `C` of a room that is no longer
+tracked but keeps its segments (`history` went away, docs/DESIGN.md §5.6),
+where no failure row would mark a hole. A hostile server can also spread
+records so that the steps reach little of them (for example, reaction sets
+of messages that are not loaded inside segments).
 
 - Interim: `Evict` reports `Over` when the store is still past the budget
   after every step, and then skips the budget until it grew by a further
   1/64, so a stuck store does not repeat the work on every frame. The session
   decides what to do (M2.1): show a notice, stop tracking rooms not in view
   (their segments can then go), or reconnect.
-- Test: `TestN38_OverBudgetReported`.
+- Tests: `TestN38_OverBudgetReported`; `TestEvictKeepsForwardFillOfRetry`
+  (nothing above `C` goes while a recovery runs).
 
 ### N39. A room in both `joined` and `left` of one result (§4.2.1, §4.2.3)
 
