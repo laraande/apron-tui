@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -210,8 +211,8 @@ func TestRecordView(t *testing.T) {
 	r.send(tea.WindowSizeMsg{Width: 60, Height: 12})
 	r.start("\x1b[?1u")
 	r.press("\r")
-	r.press("\x08\x08") // Tab arrived as two Ctrl+H
-	r.fire(waitFirst)   // Esc: nothing
+	r.press("\x1b[Z") // Tab arrived as Shift+Tab
+	r.fire(waitFirst) // Esc: nothing
 	r.send(rawMsg("\x1b["))
 	v := r.m.View()
 	golden.RequireEqual(t, v.Content)
@@ -221,4 +222,123 @@ func TestRecordView(t *testing.T) {
 	if got := string(r.m.rec.Startup); got != "\x1b[?1u" {
 		t.Errorf("startup %q", got)
 	}
+}
+
+// TestRecordStrayInput: input of another kind does not end a key step or
+// shift the script (code and spec review).
+func TestRecordStrayInput(t *testing.T) {
+	r := newRecorder(t)
+	r.start("")
+	// At the Return step: a late reply, a focus report, a click, a paste.
+	for _, b := range []string{"\x1b[?2026;2$y", "\x1b[I", "\x1b[<0;3;4M\x1b[<0;3;4m", "\x1b[200~secret\x1b[201~"} {
+		if cmd := r.send(rawMsg(b)); cmd != nil {
+			t.Errorf("%q armed a wait at a key step", b)
+		}
+	}
+	if len(r.m.buf) != 0 {
+		t.Errorf("stray input kept: %q", r.m.buf)
+	}
+	if got := string(r.m.rec.Startup); got != "\x1b[?2026;2$y" {
+		t.Errorf("startup %q, want the late reply only", got)
+	}
+	r.press("\r")
+	if st := r.m.rec.Steps["enter"]; string(st.bytes) != "\r" {
+		t.Errorf("enter = %q", st.bytes)
+	}
+	if bytes.Contains(r.m.rec.Marshal(), []byte("secret")) {
+		t.Error("a paste at a key step was saved")
+	}
+}
+
+// TestRecordSlowTyping: a pause in the middle of a typing step does not
+// end it while the text so far is a prefix of the wanted text.
+func TestRecordSlowTyping(t *testing.T) {
+	var skip []string
+	for _, s := range keySteps {
+		if s.id != "text" {
+			skip = append(skip, s.id)
+		}
+	}
+	r := newRecorder(t, skip...)
+	r.start("")
+	r.send(rawMsg("1jkg"))
+	r.send(rawMsg("G"))
+	r.send(rawMsg("?"))
+	r.send(rawMsg("+"))
+	r.fire(waitGrace)
+	if st := r.m.rec.Steps["text"]; string(st.bytes) != "1jkgG?+" {
+		t.Errorf("text = %q", st.bytes)
+	}
+}
+
+// TestRecordWheelMomentum: wheel events after the wheel step do not reach
+// the click step, and the wheel step ends only once they stop.
+func TestRecordWheelMomentum(t *testing.T) {
+	var skip []string
+	for _, s := range keySteps {
+		if s.id != "wheel" && s.id != "click" {
+			skip = append(skip, s.id)
+		}
+	}
+	r := newRecorder(t, skip...)
+	r.start("")
+	r.send(rawMsg("\x1b[<65;3;4M"))
+	if r.m.current().id != "wheel" {
+		t.Fatal("the wheel step ended on its first event")
+	}
+	r.fire(waitQuiet)
+	if r.send(rawMsg("\x1b[<65;3;4M\x1b[<65;3;4M")) != nil || len(r.m.buf) != 0 {
+		t.Error("wheel momentum reached the click step")
+	}
+	r.send(rawMsg("\x1b[<0;3;4M\x1b[<0;3;4m"))
+	if !isQuit(r.fire(waitGrace)) {
+		t.Error("no quit after the last step")
+	}
+	if got := judge(keySteps[len(keySteps)-1], r.m.rec.Steps["click"], true, ""); got.state != stateOK {
+		t.Errorf("click = %q", r.m.rec.Steps["click"].bytes)
+	}
+}
+
+func TestRecordCtrlCAtStart(t *testing.T) {
+	r := newRecorder(t)
+	if !isQuit(r.send(rawMsg("\x03"))) || !r.m.aborted {
+		t.Error("Ctrl+C while starting does not abort")
+	}
+	if len(r.m.rec.Startup) != 0 {
+		t.Errorf("Ctrl+C saved in startup: %q", r.m.rec.Startup)
+	}
+}
+
+func TestRecordUnknownSkip(t *testing.T) {
+	_, err := RunKeysRecord(t.Context(), os.Stdin, &bytes.Buffer{}, "T", "xterm", []string{"nope"})
+	if !errors.Is(err, ErrUnknownStep) {
+		t.Errorf("err = %v, want ErrUnknownStep", err)
+	}
+}
+
+func TestRecordViewStarting(t *testing.T) {
+	r := newRecorder(t)
+	r.send(tea.WindowSizeMsg{Width: 60, Height: 8})
+	golden.RequireEqual(t, r.m.View().Content)
+}
+
+func TestRecordViewWaiting(t *testing.T) {
+	r := newRecorder(t)
+	r.send(tea.WindowSizeMsg{Width: 60, Height: 8})
+	r.start("")
+	golden.RequireEqual(t, r.m.View().Content)
+}
+
+func TestRecordViewDone(t *testing.T) {
+	var skip []string
+	for _, s := range keySteps {
+		if s.id != "enter" {
+			skip = append(skip, s.id)
+		}
+	}
+	r := newRecorder(t, skip...)
+	r.send(tea.WindowSizeMsg{Width: 60, Height: 8})
+	r.start("")
+	r.press("\r")
+	golden.RequireEqual(t, r.m.View().Content)
 }

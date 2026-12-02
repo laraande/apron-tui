@@ -1757,6 +1757,7 @@ A test walks the binding table and fails if an action has only extras.
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
 | Complete | `Tab` | - |
+| Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Redraw | `Ctrl+L` | - |
 | Quit | `Ctrl+C` (asks when the outbox is not empty), `/quit` | - |
 
@@ -1778,14 +1779,25 @@ A test walks the binding table and fails if an action has only extras.
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
   is checked by hand in M1.
-- **Terminal baseline** (docs/TERMINALS.md). The keys of the "Always
-  arrives" column are required of every supported terminal; the extras are
-  optional. `apron-tui keys --record` saves what a terminal sends for a fixed
-  list of keys, and a test replays each recording through Bubble Tea's
-  decoder: a required key that does not decode as expected fails CI, until a
-  fallback binding is added or the gap is accepted with the user's OK. The
-  supported terminals are rex (phone and macOS app), Terminal.app, Ghostty,
-  and LXTerminal on the Pi; Windows only through WSL.
+- **Terminal baseline** (docs/TERMINALS.md). Every key of the "Always
+  arrives" column is required of every supported terminal: Return, Tab,
+  Esc, the arrows, Backspace, Space, the Ctrl+letters, and the plain keys
+  bound in selection mode, the digits, `?`, `+`, and `/`. The mouse wheel
+  is in that column for scrolling but stays optional, as do the extras.
+  Return sent as `\n` is a gap that `return_key = "lf"` covers; `^H` for
+  Backspace arrives as `Ctrl+H`, which deletes backward by default.
+  `apron-tui keys --record` saves what a terminal sends for a fixed list of
+  keys, and a test replays each recording through Bubble Tea's decoder: a
+  required key that does not decode as expected fails CI, until a fallback
+  binding is added or the gap is accepted with the user's OK. The supported
+  terminals are rex (phone and macOS app), Terminal.app, Ghostty, and
+  LXTerminal on the Pi; Windows only through WSL. When the binding table
+  lands (M2), a test checks that every always-arriving key in it is a
+  required step of the recording script, so the two lists cannot drift.
+- **Settings, not rules.** `return_key` and every binding above are
+  defaults that the config can change. Rebinding `Ctrl+H` in a terminal
+  that sends `^H` for Backspace leaves Backspace without effect: the UI says
+  so when it sees `^H` (M2.3).
 - All bindings can be changed in the config. The README notes that zellij's
   default mode takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, and `Ctrl+O`; each of these
   actions also has a slash command or the switcher.
@@ -2796,6 +2808,9 @@ criterion closes.
   passkey.
 - `apron-tui keys` prints key, paste, mouse, and focus events, and which byte
   Return sends [UX-3, V-UX-3].
+- `apron-tui keys --record` saves what a terminal sends for the recording
+  script; CI replays every recording through Bubble Tea's decoder and fails
+  when a required key does not arrive (docs/TERMINALS.md) [UX-3].
 - **By hand in rex:** `login` from the phone and from the macOS app, pasting
   the redirect URL, on iOS Safari in particular; whether OSC 52 from the
   phone app reaches the clipboard (if not, `--qr` moves into M2). `keys`:

@@ -222,3 +222,17 @@ func TestKeysRecordRealFile(t *testing.T) {
 		t.Errorf("second create: %v, want ErrExist", err)
 	}
 }
+
+// --skip is checked before the file is created: spaces and empty items are
+// fine, an unknown id is a usage error that lists the ids.
+func TestKeysRecordSkipChecked(t *testing.T) {
+	f := newRecordFake(nil)
+	if code, _, _ := keysTest(t, f.env, "--record", "x.txt", "--skip", " paste, wheel,,"); code != 0 || strings.Join(f.gotSkip, ",") != "paste,wheel" {
+		t.Errorf("code %d, skip %q", code, f.gotSkip)
+	}
+	f = newRecordFake(nil)
+	code, _, stderr := keysTest(t, f.env, "--record", "x.txt", "--skip", "paste,nope")
+	if code != 2 || f.created != "" || !strings.Contains(stderr, "unknown step nope") || !strings.Contains(stderr, "ctrl+k") {
+		t.Errorf("code %d, created %q, stderr %q", code, f.created, stderr)
+	}
+}

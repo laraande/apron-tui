@@ -61,6 +61,7 @@ type recordModel struct {
 	width   int
 	height  int
 	skip    map[string]bool // steps left out (not recorded)
+	inPaste bool            // between the paste markers, across reads
 }
 
 func newRecordModel(now func() time.Time, terminal, term string, skip []string) *recordModel {
@@ -137,35 +138,102 @@ func (m *recordModel) firstWait() time.Duration {
 	return stepWait
 }
 
-// raw takes a read of the input.
+// raw takes a read of the input. The read is cut into events first, and
+// the current step keeps only its own kind (filter): a late reply to the
+// start-up queries, a focus report, a click, or wheel momentum cannot fill
+// a key step and shift the rest of the script.
 func (m *recordModel) raw(b []byte) tea.Cmd {
-	if !m.started || m.step == len(keySteps) {
-		m.rec.Startup = append(m.rec.Startup, b...)
-		return nil
-	}
-	s := m.current()
-	if s.id != "ctrl+c" && isCtrlC(b, m.rec.Term) {
+	keep, reply, ctrlC := m.filter(b)
+	m.rec.Startup = append(m.rec.Startup, reply...)
+	if ctrlC && (!m.started || m.current().id != "ctrl+c") {
 		m.aborted = true
 		return tea.Quit
 	}
-	m.buf = append(m.buf, b...)
-	if judge(s, recordedStep{bytes: m.buf}, true, m.rec.Term).state == stateOK {
-		return m.wait(waitGrace, stepGrace)
+	if !m.started || m.step == len(keySteps) || len(keep) == 0 {
+		return nil
 	}
-	if s.kind == stepFocus {
-		// Focus out comes first, focus in maybe much later: wait for both.
+	s := m.current()
+	m.buf = append(m.buf, keep...)
+	ok := judge(s, recordedStep{bytes: m.buf}, true, m.rec.Term).state == stateOK
+	switch {
+	case ok && (s.kind == stepWheel || s.kind == stepFocus):
+		// Wheel momentum and repeated focus reports: end once they stop.
+		return m.wait(waitQuiet, stepQuiet)
+	case ok:
+		return m.wait(waitGrace, stepGrace)
+	case s.kind == stepText && strings.HasPrefix(s.want[0], typedText(m.buf, m.rec.Term)):
+		// Still typing (maybe looking for ? on another keyboard layer).
+		return m.wait(waitQuiet, stepWait)
+	case s.kind == stepFocus:
+		// Focus out comes first, focus in maybe much later.
 		return m.wait(waitQuiet, focusWait)
 	}
 	return m.wait(waitQuiet, stepQuiet)
 }
 
-func isCtrlC(b []byte, term string) bool {
+// typedText is the text of the key presses in b.
+func typedText(b []byte, term string) string {
+	var t strings.Builder
 	for _, ev := range decodeInput(b, term) {
-		if k, ok := ev.(uv.KeyPressEvent); ok && uv.Key(k).Keystroke() == "ctrl+c" {
-			return true
+		if k, ok := ev.(uv.KeyPressEvent); ok {
+			t.WriteString(uv.Key(k).String())
 		}
 	}
-	return false
+	return t.String()
+}
+
+// filter cuts b into events and returns the bytes the current step keeps,
+// the bytes of replies to queries (for Startup), and whether Ctrl+C was
+// pressed (outside a paste). Before the first step and after the last,
+// nothing is kept. A paste is kept only at the paste step: anywhere else
+// its text is dropped, never saved. The paste state lasts across reads.
+func (m *recordModel) filter(b []byte) (keep, reply []byte, ctrlC bool) {
+	kind := stepKind(255) // none
+	if m.started && m.step < len(keySteps) {
+		kind = m.current().kind
+	}
+	var d uv.EventDecoder
+	for len(b) > 0 {
+		n, ev := d.Decode(b)
+		if n <= 0 {
+			n = len(b)
+		}
+		piece := b[:n]
+		b = b[n:]
+		var want bool
+		switch e := ev.(type) {
+		case uv.PasteStartEvent:
+			m.inPaste = true
+			want = kind == stepPaste
+		case uv.PasteEndEvent:
+			m.inPaste = false
+			want = kind == stepPaste
+		case uv.FocusEvent, uv.BlurEvent:
+			want = kind == stepFocus
+		case uv.MouseWheelEvent:
+			want = kind == stepWheel
+		case uv.MouseClickEvent, uv.MouseReleaseEvent:
+			want = kind == stepClick
+		case uv.MouseMotionEvent:
+		case uv.KeyPressEvent, uv.MultiEvent, uv.UnknownEvent, uv.UnknownCsiEvent, uv.UnknownSs3Event, nil:
+			if m.inPaste {
+				want = kind == stepPaste
+				break
+			}
+			if k, ok := e.(uv.KeyPressEvent); ok && uv.Key(k).Keystroke() == "ctrl+c" {
+				ctrlC = true
+			}
+			want = kind == stepKey || kind == stepText || kind == stepPaste
+		default:
+			if !m.inPaste {
+				reply = append(reply, piece...) // mode reports, device attributes, ...
+			}
+		}
+		if want {
+			keep = append(keep, piece...)
+		}
+	}
+	return keep, reply, ctrlC
 }
 
 // finish records the current step and moves to the next.
@@ -189,6 +257,8 @@ func plainCell(r stepResult) string {
 		return "✓"
 	case stateOther:
 		return "arrived as: " + r.got
+	case stateNotRecorded:
+		return "not recorded"
 	}
 	return "missing"
 }
@@ -198,6 +268,9 @@ func (m *recordModel) View() tea.View {
 	var lines []string
 	head := fmt.Sprintf("apron-tui keys --record · step %d of %d · Ctrl+C quits without saving", min(m.step+1, len(keySteps)), len(keySteps))
 	lines = append(lines, wrap(head, w)...)
+	// The name comes from $TERM_PROGRAM, which inside a multiplexer may name
+	// the outer terminal: show it, so a wrong one is caught before the end.
+	lines = append(lines, wrap("Saving as: "+m.rec.Terminal+" (--name changes it)", w)...)
 	switch {
 	case !m.started:
 		lines = append(lines, "Starting…")

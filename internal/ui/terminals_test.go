@@ -122,7 +122,7 @@ func sampleRecording() *Recording {
 		Steps: map[string]recordedStep{
 			"enter":     {bytes: []byte("\r")},
 			"backspace": {bytes: []byte("\x08")},
-			"text":      {bytes: []byte("jkgG?1+")},
+			"text":      {bytes: []byte("1jkgG?+")},
 			"pgup":      {missing: true},
 			"alt+x":     {bytes: []byte("\xc3\xa5\x00\xff")}, // Option+x typing a character; odd bytes
 			"paste":     {bytes: []byte("\x1b[200~xx\r\nxx\x1b[201~")},
@@ -192,6 +192,22 @@ func FuzzParseRecording(f *testing.F) {
 		if !bytes.Equal(r2.Marshal(), out) {
 			t.Fatalf("not stable:\n%q\n%q", out, r2.Marshal())
 		}
+		m := matrix([]*Recording{r})
+		for _, c := range m {
+			if (c < 0x20 && c != '\n') || (c >= 0x7f && c < 0xa0) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) {
+				t.Fatalf("table holds %U", c)
+			}
+		}
+		// Each row of the key table has its cells and no more: Key,
+		// Required, one terminal.
+		for _, row := range strings.Split(strings.SplitN(m, "\n\n", 2)[0], "\n") {
+			if row == "" {
+				continue
+			}
+			if n := cellSeparators(row); n != 4 {
+				t.Fatalf("row %q has %d cell separators, want 4", row, n)
+			}
+		}
 	})
 }
 
@@ -205,14 +221,18 @@ func TestJudge(t *testing.T) {
 	}{
 		{"enter", "\r", "✓"},
 		{"enter", "\n", "arrived as: ctrl+j"},
+		{"enter", "\r\n", "✓"},
+		{"enter", "\r\r", "arrived as: enter"},
 		{"backspace", "\x7f", "✓"},
-		{"backspace", "\x08", "arrived as: ctrl+h"},
+		{"backspace", "\x08", "✓"},
+		{"backspace", "\x1b[3~", "arrived as: delete"},
 		{"esc", "\x1b", "✓"},
 		{"esc", "\x1b[27u", "✓"},
 		{"ctrl+k", "\x0b", "✓"},
 		{"ctrl+k", "\x1b[107;5u", "✓"},
-		{"text", "jkgG?1+", "✓"},
-		{"text", "JkgG?1+", "arrived as: J k g G ? 1 +"},
+		{"text", "1jkgG?+", "✓"},
+		{"text", "1JkgG?+", "arrived as: 1 J k g G ? +"},
+		{"text2", "2bmerdtyovxR/3456789", "✓"},
 		{"alt+x", "\x1bx", "✓"},
 		{"alt+x", "\xe2\x89\x88", "arrived as: ≈"}, // macOS Option+x types ≈
 		{"shift+enter", "\r", "arrived as: enter"},
@@ -220,7 +240,9 @@ func TestJudge(t *testing.T) {
 		{"paste", "\x1b[200~xx\rx\x1b[201~", "✓"},
 		{"paste", "xx\rxx", "arrived as: x enter x"},
 		{"focus", "\x1b[O\x1b[I", "✓"},
+		{"focus", "\x1b[O\x1b[O\x1b[I\x1b[I", "✓"},
 		{"focus", "\x1b[O", "arrived as: focus out"},
+		{"focus", "\x1b[I\x1b[O", "arrived as: focus in focus out"},
 		{"wheel", "\x1b[<65;3;4M", "✓"},
 		{"click", "\x1b[<0;3;4M\x1b[<0;3;4m", "✓"},
 	} {
@@ -239,16 +261,35 @@ func TestJudge(t *testing.T) {
 
 func TestMaskPaste(t *testing.T) {
 	for in, want := range map[string]string{
-		"\x1b[200~secret\r\ntoken\x1b[201~":          "\x1b[200~xxxxxx\r\nxxxxx\x1b[201~",
-		"a\x1b[200~p\x1b[2Jw\x1b[201~b":              "a\x1b[200~xxxxxx\x1b[201~b",
-		"\x1b[200~one\x1b[201~\x1b[200~two\x1b[201~": "\x1b[200~xxx\x1b[201~\x1b[200~xxx\x1b[201~",
-		"\x1b[200~no end":                            "\x1b[200~xxxxxx",
-		"unbracketed\r\ntext \xc3\xa9":               "xxxxxxxxxxx\r\nxxxxxxx",
+		"\x1b[200~secret\r\ntoken\x1b[201~": "\x1b[200~xxxxxx\r\nxxxxx\x1b[201~",
+		"a\x1b[200~p\x1b[2Jw\x1b[201~b":     "x\x1b[200~xxxxxx\x1b[201~x",
+		"\x1b[200~one\x1b[201~two\x1b[201~": "\x1b[200~xxx\x1b[201~xxx\x1b[201~",
+		"\x1b[200~no end":                   "\x1b[200~xxxxxx",
+		"unbracketed\r\ntext \xc3\xa9":      "xxxxxxxxxxx\r\nxxxxxxx",
 	} {
 		if got := string(maskPaste([]byte(in))); got != want {
 			t.Errorf("maskPaste(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// FuzzMaskPaste: the length is kept, and only markers, CR, LF, and x
+// remain.
+func FuzzMaskPaste(f *testing.F) {
+	f.Add([]byte("\x1b[200~secret\r\n\x1b[201~"))
+	f.Add([]byte("\x1b[200\x1b[201~~x"))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		got := maskPaste(b)
+		if len(got) != len(b) {
+			t.Fatalf("length %d, want %d", len(got), len(b))
+		}
+		rest := bytes.ReplaceAll(bytes.ReplaceAll(got, []byte("\x1b[200~"), nil), []byte("\x1b[201~"), nil)
+		for _, c := range rest {
+			if c != 'x' && c != '\r' && c != '\n' {
+				t.Fatalf("byte %q survived in %q", c, got)
+			}
+		}
+	})
 }
 
 // TestMatrixHostileName: a terminal name cannot break the table or reach
@@ -262,9 +303,32 @@ func TestMatrixHostileName(t *testing.T) {
 		t.Errorf("controls in the table: %q", m)
 	}
 	header := strings.SplitN(m, "\n", 2)[0]
-	if got := strings.Count(header, "|") - strings.Count(header, "\\|"); got != 4 {
+	if got := cellSeparators(header); got != 4 {
 		t.Errorf("header %q has %d cell separators, want 4", header, got)
 	}
+	r.Terminal = `back\`
+	if got := cellSeparators(strings.SplitN(matrix([]*Recording{r}), "\n", 2)[0]); got != 4 {
+		t.Errorf("a name ending in a backslash leaves %d separators, want 4", got)
+	}
+}
+
+// cellSeparators counts the | that end Markdown cells: those not escaped
+// by an odd number of backslashes.
+func cellSeparators(row string) int {
+	n := 0
+	for i := 0; i < len(row); i++ {
+		if row[i] != '|' {
+			continue
+		}
+		bs := 0
+		for j := i - 1; j >= 0 && row[j] == '\\'; j-- {
+			bs++
+		}
+		if bs%2 == 0 {
+			n++
+		}
+	}
+	return n
 }
 
 func TestStepIDsUnique(t *testing.T) {

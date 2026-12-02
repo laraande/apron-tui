@@ -55,9 +55,13 @@ var keySteps = []keyStep{
 	{"down", "Press the Down arrow", stepKey, []string{"down"}, true},
 	{"left", "Press the Left arrow", stepKey, []string{"left"}, true},
 	{"right", "Press the Right arrow", stepKey, []string{"right"}, true},
-	{"backspace", "Press Backspace (Delete on a Mac keyboard)", stepKey, []string{"backspace"}, true},
+	// ^H counts as Backspace: the input deletes backward on Ctrl+H too.
+	{"backspace", "Press Backspace (Delete on a Mac keyboard)", stepKey, []string{"backspace", "ctrl+h"}, true},
 	{"space", "Press Space", stepKey, []string{"space"}, true},
-	{"text", "Type these 7 keys: jkgG?1+", stepText, []string{"jkgG?1+"}, true},
+	// Every plain key §8.3 binds; each text starts with a digit, so a phone
+	// keyboard has no first letter to capitalize.
+	{"text", "Type these 7 keys: 1jkgG?+", stepText, []string{"1jkgG?+"}, true},
+	{"text2", "Type these 20 keys: 2bmerdtyovxR/3456789", stepText, []string{"2bmerdtyovxR/3456789"}, true},
 	{"ctrl+j", "Press Ctrl+J", stepKey, []string{"ctrl+j"}, true},
 	{"ctrl+k", "Press Ctrl+K", stepKey, []string{"ctrl+k"}, true},
 	{"ctrl+n", "Press Ctrl+N", stepKey, []string{"ctrl+n"}, true},
@@ -276,7 +280,8 @@ func judge(s keyStep, st recordedStep, recorded bool, term string) stepResult {
 	events := decodeInput(st.bytes, term)
 	var keys []string
 	var text strings.Builder
-	var paste, focus, blur, wheel, click bool
+	var paste, wheel, click bool
+	var focusSeq []bool // focus reports in order: true in, false out
 	for _, ev := range events {
 		switch e := ev.(type) {
 		case uv.KeyPressEvent:
@@ -285,9 +290,9 @@ func judge(s keyStep, st recordedStep, recorded bool, term string) stepResult {
 		case uv.PasteEvent:
 			paste = true
 		case uv.FocusEvent:
-			focus = true
+			focusSeq = append(focusSeq, true)
 		case uv.BlurEvent:
-			blur = true
+			focusSeq = append(focusSeq, false)
 		case uv.MouseWheelEvent:
 			wheel = true
 		case uv.MouseClickEvent:
@@ -298,12 +303,18 @@ func judge(s keyStep, st recordedStep, recorded bool, term string) stepResult {
 	switch s.kind {
 	case stepKey:
 		ok = len(keys) == 1 && slices.Contains(s.want, keys[0])
+		// §8.3: a \n that directly follows a \r is the same key press.
+		if s.id == "enter" && bytes.Equal(st.bytes, []byte("\r\n")) {
+			ok = true
+		}
 	case stepText:
 		ok = text.String() == s.want[0]
 	case stepPaste:
 		ok = paste
 	case stepFocus:
-		ok = focus && blur
+		// Away and back: a focus out, and the last report is focus in.
+		n := len(focusSeq)
+		ok = n >= 2 && focusSeq[n-1] && slices.Contains(focusSeq[:n-1], false)
 	case stepWheel:
 		ok = wheel
 	case stepClick:
@@ -395,45 +406,33 @@ func matrix(recs []*Recording) string {
 	return b.String()
 }
 
-// mdCell is text for a Markdown table cell: sanitized, with | and `
+// mdCell is text for a Markdown table cell: sanitized, with \, |, and `
 // escaped so the text cannot end the cell or open code.
 func mdCell(s string) string {
 	t := sanitize.Line(s).String()
-	return strings.NewReplacer("|", "\\|", "`", "\\`").Replace(t)
+	return strings.NewReplacer("\\", "\\\\", "|", "\\|", "`", "\\`").Replace(t)
 }
 
-// maskPaste replaces every byte of a paste step's text but CR and LF with
-// 'x', so a recording keeps the paste's markers and line breaks but never
-// its text. Bytes outside the markers are kept; with no markers (the
-// terminal has no bracketed paste) every byte but CR and LF is masked.
+// maskPaste keeps only the paste markers, CR, and LF of a paste step and
+// replaces every other byte with 'x', inside the markers or not: the step is
+// judged by its markers alone, so nothing of the text needs to be saved,
+// also when the text holds a marker of its own or the terminal has no
+// bracketed paste.
 func maskPaste(b []byte) []byte {
-	const start, end = "\x1b[200~", "\x1b[201~"
-	out := bytes.Clone(b)
-	mask := func(p []byte) {
-		for i, c := range p {
-			if c != '\r' && c != '\n' {
-				p[i] = 'x'
-			}
+	markers := [][]byte{[]byte("\x1b[200~"), []byte("\x1b[201~")}
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); {
+		if j := slices.IndexFunc(markers, func(m []byte) bool { return bytes.HasPrefix(b[i:], m) }); j >= 0 {
+			out = append(out, markers[j]...)
+			i += len(markers[j])
+			continue
 		}
-	}
-	i := bytes.Index(out, []byte(start))
-	if i < 0 {
-		mask(out)
-		return out
-	}
-	for i >= 0 {
-		from := i + len(start)
-		j := bytes.Index(out[from:], []byte(end))
-		if j < 0 {
-			mask(out[from:])
-			break
+		if b[i] == '\r' || b[i] == '\n' {
+			out = append(out, b[i])
+		} else {
+			out = append(out, 'x')
 		}
-		mask(out[from : from+j])
-		next := bytes.Index(out[from+j+len(end):], []byte(start))
-		if next < 0 {
-			break
-		}
-		i = from + j + len(end) + next
+		i++
 	}
 	return out
 }

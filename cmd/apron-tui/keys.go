@@ -6,6 +6,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -92,8 +93,15 @@ func keysWith(ctx context.Context, env keysEnv, args []string, o, e *out.Printer
 		return 2
 	}
 	var skipIDs []string
-	if *skip != "" {
-		skipIDs = strings.Split(*skip, ",")
+	for _, id := range strings.Split(*skip, ",") {
+		if id = strings.TrimSpace(id); id == "" {
+			continue
+		}
+		if !slices.Contains(ui.StepIDs(), id) {
+			e.Printf("keys: --skip: unknown step %s; the steps are: %s", sanitize.Line(id), sanitize.Line(strings.Join(ui.StepIDs(), ",")))
+			return 2
+		}
+		skipIDs = append(skipIDs, id)
 	}
 	if !env.terminal(stdout) {
 		e.Printf("keys: %s; run it in the terminal to check", sanitize.Line(ui.ErrNotTerminal.Error()))
