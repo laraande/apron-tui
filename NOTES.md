@@ -69,7 +69,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
-| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored` | open, interim; whether apron-go/10 or the demo rotate is not observed yet (no token to test with) |
+| N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
@@ -101,20 +101,21 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin`: pending the M1.3b2 hand check on both (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
-| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
-| N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
+| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) ignores `name` on a token sign-in to an existing account (`you.name` unchanged) and uses it for the account a passkey registration makes, 2026-12-02; the demo ignored `name` for a guest, 2026-12-01 |
+| N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns`, `TestN49_EphemeralSameTokenNoWarning` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim; conform: in `conform_client.py` `external.A1.resource` (`-v` log), a page on another port with `issuer` its origin, without a path, and `iss` equal, is redeemed, 2026-12-02. An issuer with a path and a redirect without `iss` are not exercised; `external.A1.iss` skips (it is for token endpoint clients) |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
 | N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
-| N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; to observe on the demo and apron-go/10 |
-| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim |
+| N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
+| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
+| N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -303,6 +304,14 @@ time, and a long-running process may reconnect hours later.
 
 - Question: does a client that reads the newest token before each `auth` stay
   inside what servers expect, and does apron-go/10 rotate at all?
+- Observed on a local apron-go/10 (aprond at its last v10 commit),
+  2026-12-02: a token sign-in does not rotate; its result carries the token
+  it was given, and the client no longer calls that a new token
+  (`TestN49_EphemeralSameTokenNoWarning`). A passkey sign-in on a
+  connection already signed in with a token does replace it: the old
+  token's session ends ("Session expired; sign in again" afterwards), and
+  the result carries a new token (N59). A client that does not store that
+  token at once can lose the account's only stored token.
 - Interim (owner's decision 5; security review M5): never keep a token in
   memory across connections. A separate lock file per address is held across
   the whole round trip: read the token, send `auth`, receive the result, save
@@ -869,6 +878,8 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   server's `/passkey` page.
 - To observe (M1.3b hand check): a token from a passkey finish with `code`
   must work without `Origin` (§4.10.1); if it does not, that is a server bug.
+  Observed on a local apron-go/10 (aprond at its last v10 commit),
+  2026-12-02: it works; the demo is not observed yet.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
   server's message, and the session is signed out.
 - Code: `internal/client/ws.go` (`dial`), used by the bare connection of
@@ -921,7 +932,14 @@ with an invite. §3.3.2 makes `me` the way to rename.
   §4.12.4). It is not sent when `login --register` adds a passkey to the
   stored account (neither on its token sign-in nor on the begin or finish):
   there it could only rename an account the user did not mean to change.
-- Observed: the demo ignored `name` for a new guest (2026-12-01).
+- Observed: the demo ignored `name` for a new guest (2026-12-01). A local
+  apron-go/10 (aprond at its last v10 commit) ignores `name` on a token
+  sign-in to an existing account and uses it for the account a passkey
+  registration makes (2026-12-02). It is also the passkey's WebAuthn
+  user name, which a password manager shows: without `name`, a new
+  account's first passkey is named "Apron" (1Password showed the host),
+  and a passkey added later carries the account's name or user id
+  (apron-go's `passkey.go`, 2026-12-02).
 - Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
   (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
   `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
@@ -1076,6 +1094,11 @@ signed-in connection adds the passkey to that account.
   alone (docs/DESIGN.md §7.2 row 4; P-m6).
 - To observe on apron-go/10 and the demo: `login --register` with and without
   a stored account.
+- Observed on a local apron-go/10 (aprond at its last v10 commit),
+  2026-12-02: with `webauthn` in `signup`, a registration without an
+  account makes one. With `signup` empty, the begin is refused: "Sign in as
+  a guest, or present an invitation, before adding a passkey". With a
+  stored account, the addition needs a passkey sign-in first (N59).
 - Code: `cmd/apron-tui/schemes.go` (`pagesFor`, `choose`). Test:
   `TestN56_RegisterWithWebauthnInAuth`.
 
@@ -1096,6 +1119,12 @@ returns a sign-in result like any finish.
 - Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
   (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
   `TestN57_AddRedialSignsInFirst`.
+- Observed on a local apron-go/10 (aprond at its last v10 commit),
+  2026-12-02: `login --register` on an account noted `passkey` ran the
+  passkey sign-in, then the registration; the finish returned `you` as the
+  same user and a token, the account then had two passkeys, and the stored
+  token was the account's only live session.
+
 ### N58. The conformance driver's adapter contract (`tests/conformance/conform_client.py`)
 
 Not PROTOCOL.md: the docstring of the spec's sign-in conformance driver,
@@ -1121,6 +1150,65 @@ which `cmd/apron-conform-adapter` implements.
 - Code: `cmd/apron-conform-adapter/adapter.go` (`handle`, `redirect`,
   `serve`). Tests: `TestN58_DoneBeforeHandover`,
   `TestN58_ReadyDeclaresRPID`.
+
+### N59. A passkey addition that needs a recent passkey sign-in (§4.10, §4.10.1, §3.2.1)
+
+§4.10 says that a registration on a signed-in connection adds the passkey to
+that account. apron-go/10 adds a rule of its own: adding a passkey to an
+account that has one needs a passkey sign-in as that account on the same
+connection within the last five minutes, so that a stolen session token
+cannot add a passkey (its SERVER.md, "Managing passkeys"). A token sign-in
+does not count. Otherwise the finish is `denied` with
+`data: {"reauthenticate": true}`. The spec names no such `data`, and a
+client cannot ask beforehand whether the account has a passkey.
+
+- Observed on a local apron-go/10 (aprond at its last v10 commit, default
+  settings), 2026-12-02: `login --register` with a stored token account
+  that had a passkey was refused at the finish, after the browser had made
+  the new passkey; the browser's password manager may keep it, unused.
+- Question 1: should the spec name this refusal (for example a `data` key,
+  as `retry_after` is named), and let a client know before the ceremony
+  that a passkey sign-in is needed, so that no passkey is made in vain?
+- Question 2: what is a `login` finish as the same user on a connection
+  that is already signed in? §3.2.2 defines a sign-in only as the first one
+  or one as another user, and §4.10 leaves "who can authenticate again" to
+  policy. Does its `token` replace the connection's token? Observed on a
+  local apron-go/10, 2026-12-02: yes, and the old token stops working. A
+  hand run with a build that kept that token in memory, and stopped before
+  the end, was left with a dead stored token; hence the interim rule to
+  store it at once.
+- Not detected: a `reauthenticate` refusal at the begin instead of the
+  finish (it is an ordinary refused begin). apron-go/10 refuses at the
+  finish.
+- Interim (owner's decision, 2026-12-02): the stored account notes
+  `passkey: true` when this client signed in to it with a passkey or added
+  one; the note is dropped when the identity changes. An addition to such
+  an account starts with a passkey sign-in on the same connection, then
+  registers (two links). For another account the addition goes ahead; a
+  `denied` with `data.reauthenticate` brings a passkey sign-in on the same
+  connection and the registration once more, with a warning that the
+  browser may keep an unused passkey. A second refusal ends the sign-in,
+  unless the connection was replaced (a redial) since the passkey sign-in:
+  the new connection holds only the token's sign-in, so the passkey sign-in
+  runs once more there: at most once per connection, and three times in
+  all. A passkey sign-in that cannot start (refused, no page) goes on to
+  the registration; a cancel quits (V-UX-1). A redial that finds another
+  user's account stored ends the run before anything is added.
+  The passkey sign-in's token is stored at once, with the note (§3.2.1,
+  S-M5). A passkey sign-in as another user ends it before anything is
+  added. A token sign-in as the same user keeps the note.
+- Code: `cmd/apron-tui/signin.go` (`add`, `round`, `reauthenticate`),
+  `cmd/apron-tui/login.go` (`notePasskey`, `saveAccount`), `internal/auth/store.go`
+  (`Account.Passkey`, `Grant.Signed`), `internal/proto/frame.go`
+  (`Error.DataInto`). Tests: `TestN59_AddToPasskeyAccountSignsInFirst`,
+  `TestN59_AddReauthenticateSignsInAndAddsAgain`,
+  `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`,
+  `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`,
+  `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`,
+  `TestN59_PlainSignInReauthenticateIsRefusal`,
+  `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`,
+  `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`,
+  `TestN59_RefusalAfterRedialAfterRefusal`.
 
 ## Closed
 

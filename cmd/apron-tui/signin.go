@@ -53,6 +53,7 @@ type signInResult struct {
 	token  string
 	server proto.Server
 	m      method
+	pg     page   // the page sign-in that signed in (methodPage)
 	given  string // the token signed in with (methodToken)
 	added  bool   // a passkey was added to the stored account
 }
@@ -193,17 +194,24 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		return s.direct(ctx, b, m, token)
 	}
 
-	gctx, end = s.guard(ctx)
-	if s.addsPasskey() {
-		if err = s.signInStored(gctx, b); err == nil {
-			s.e.Printf("Adding a passkey to @%s (the stored account).", sanitize.Ident(s.adding))
+	if !s.addsPasskey() {
+		ar, srv, pg, _, err := s.round(ctx, &b, nil)
+		if err != nil {
+			return signInResult{}, err
 		}
+		return signInResult{you: *ar.You, token: ar.Token, server: srv, m: methodPage, pg: pg}, nil
 	}
-	var ext auth.External
-	var pg page
-	if err == nil {
-		ext, pg, err = s.begin(gctx, b)
-	}
+	return s.add(ctx, &b)
+}
+
+// add adds a passkey to the stored account on *b (docs/DESIGN.md §7.2):
+// it signs in with the stored token, then registers. N59: a server may
+// want a recent passkey sign-in on the connection first. For an account
+// known to have a passkey, that sign-in comes first; otherwise a refusal
+// with data.reauthenticate brings it, and the registration once more.
+func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, error) {
+	gctx, end := s.guard(ctx)
+	err := s.signInStored(gctx, *b)
 	end()
 	if err == nil && s.keyCancel.Load() {
 		err = errCancelled
@@ -211,17 +219,125 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	if err != nil {
 		return signInResult{}, err
 	}
+	s.e.Printf("Adding a passkey to @%s (the stored account).", sanitize.Ident(s.adding))
+	// signIn runs the passkey sign-in on the connection. Its token is
+	// stored at once, with the note that the account has a passkey
+	// (§3.2.1: the latest token replaces any earlier one; S-M5), so a
+	// redial or another process presents it, whatever happens next.
+	signIn := func(why string) error {
+		s.e.Printf("%s", sanitize.Line(why))
+		ar, srv, _, _, err := s.round(ctx, b, &page{"webauthn", "login"})
+		if err != nil {
+			return err
+		}
+		if ar.You.UserID != s.adding {
+			return errors.New("the passkey signed in @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added, and the stored account was not changed")
+		}
+		if err := notePasskey(ctx, s.store, s.addr, ar.You.UserID, ar.Token, offers(srv, "token")); err != nil {
+			return errors.New("the stored account could not be updated: " + err.Error())
+		}
+		s.e.Printf("Now the new passkey: a second link follows. Finish it within a few minutes; the server may not count the sign-in for longer.")
+		return nil
+	}
+	signedIn := false
+	if s.stored.Passkey {
+		err := signIn("This account has a passkey: sign in with it first, then add the new one (some servers ask for that).")
+		var bf *beginFailed
+		switch {
+		case errors.As(err, &bf):
+			// N59 (owner's decision): a sign-in that cannot start costs
+			// nothing yet; the registration may still be accepted.
+			s.e.Printf("The passkey sign-in could not start (%s); going on to the new passkey.", sanitize.Line(bf.err.Error()))
+		case err != nil:
+			return signInResult{}, err
+		default:
+			signedIn = true
+		}
+	}
+	// A refusal brings the passkey sign-in at most once per connection,
+	// and at most maxSignIns times in all.
+	const maxSignIns = 3
+	signIns := 0
+	if signedIn {
+		signIns = 1
+	}
+	for {
+		ar, srv, pg, fin, err := s.round(ctx, b, nil)
+		var pe *proto.Error
+		if !errors.As(err, &pe) || !reauthenticate(pe) {
+			if err != nil {
+				return signInResult{}, err
+			}
+			return signInResult{you: *ar.You, token: ar.Token, server: srv, m: methodPage, pg: pg, added: true}, nil
+		}
+		// N59: a refusal right after a passkey sign-in on this very
+		// connection is final; one after none, or after a redial (a new
+		// connection holds no sign-in but the token's), brings the
+		// passkey sign-in on the connection it went out on.
+		if signedIn && !fin.redialed || signIns >= maxSignIns {
+			return signInResult{}, finishErrorFor(err, fin.retried, "see whether the server lists the new passkey before you run apron-tui login --register again")
+		}
+		s.e.Printf("The server did not add the passkey: it wants a sign-in with one of the account's passkeys on this connection first. Your browser or password manager may now keep an unused passkey from this attempt; you can delete it there.")
+		if err := signIn("Sign in with one of the account's passkeys, then add the new one again."); err != nil {
+			return signInResult{}, err
+		}
+		signedIn = true
+		signIns++
+	}
+}
+
+// beginFailed is a page sign-in that ended at its begin (refused, or no
+// usable page): no browser step ran.
+type beginFailed struct{ err error }
+
+func (e *beginFailed) Error() string { return e.err.Error() }
+func (e *beginFailed) Unwrap() error { return e.err }
+
+// reauthenticate reports a refusal that asks for a recent sign-in with a
+// passkey on the connection: data.reauthenticate (N59; apron-go, not in
+// the spec).
+func reauthenticate(pe *proto.Error) bool {
+	var d struct {
+		Reauthenticate bool `json:"reauthenticate"`
+	}
+	return pe.Code == proto.CodeDenied && pe.DataInto(&d) && d.Reauthenticate
+}
+
+// finishInfo says how a round's finish went out: on a new connection
+// (redialed), and sent a second time after a lost reply (retried, N54).
+type finishInfo struct{ redialed, retried bool }
+
+// round is one page sign-in on *b: the begin (only, if given, else the
+// first page the server gives), the link, the wait for the redirect, and
+// the finish. A connection that died meanwhile is replaced in *b.
+//
+// A finish refused with data.reauthenticate during an addition's
+// registration comes back unwrapped for add; redialed says whether the
+// finish went out on a new connection.
+func (s *pageSignIn) round(ctx context.Context, b **client.Bare, only *page) (ar proto.AuthResult, srv proto.Server, pg page, fin finishInfo, err error) {
+	gctx, end := s.guard(ctx)
+	ext, pg, err := s.begin(gctx, *b, only)
+	end()
+	if s.keyCancel.Load() {
+		err = errCancelled // whatever the begin returned: a cancel quits
+	}
+	if err != nil {
+		if !errors.Is(err, errCancelled) && ctx.Err() == nil {
+			err = &beginFailed{err}
+		}
+		return proto.AuthResult{}, proto.Server{}, page{}, fin, err
+	}
 
 	l, err := s.env.listen(s.flags.callbackPort)
 	if err != nil {
-		return signInResult{}, err
+		return proto.AuthResult{}, proto.Server{}, page{}, fin, err
 	}
 	defer l.Close()
 
 	a, code, err := s.wait(ctx, ext, l)
 	l.Close()
 	if err != nil {
-		return signInResult{}, err
+		return proto.AuthResult{}, proto.Server{}, page{}, fin, err
 	}
 
 	s.e.Printf("Signing in...")
@@ -232,41 +348,45 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	if s.adding != "" {
 		again = "see whether the server lists the new passkey before you run apron-tui login --register again"
 	}
-	redialed, retried := false, false
-	if s.silent(b) {
+	if s.silent(*b) {
 		// docs/DESIGN.md §7.3 step 9: the connection may have died
 		// without being closed while the user was in the browser; a code
 		// finishes on any connection, so it is sent once, on a new one.
-		b.Close()
-		if b, err = s.redial(gctx); err != nil {
-			return signInResult{}, err
+		(*b).Close()
+		nb, err := s.redial(gctx)
+		if err != nil {
+			return proto.AuthResult{}, proto.Server{}, page{}, fin, err
 		}
-		redialed = true
+		*b, fin.redialed = nb, true
 	}
-	srv := b.Server() // N47: the frame that holds when the finish is sent
-	ar, err := b.Auth(gctx, req)
-	if errors.Is(err, client.ErrLost) && !redialed {
+	srv = (*b).Server() // N47: the frame that holds when the finish is sent
+	ar, err = (*b).Auth(gctx, req)
+	if errors.Is(err, client.ErrLost) && !fin.redialed {
 		// N54: the connection ended with the finish unanswered. The code
 		// is sent once more, on a new bare connection (S-L3); the server
 		// may have used it already, and then refuses it. A code that
 		// already went out on a new connection is not sent again.
-		retried = true
-		b.Close()
+		fin.retried, fin.redialed = true, true
+		(*b).Close()
 		nb, derr := s.redial(gctx)
 		if derr != nil {
-			return signInResult{}, errors.New(derr.Error() + " (the connection was lost after the code was sent; " + again + ")")
+			return proto.AuthResult{}, proto.Server{}, page{}, fin, errors.New(derr.Error() + " (the connection was lost after the code was sent; " + again + ")")
 		}
-		b = nb
-		srv = b.Server()
-		ar, err = b.Auth(gctx, req)
+		*b = nb
+		srv = (*b).Server()
+		ar, err = (*b).Auth(gctx, req)
 	}
 	if err != nil {
-		return signInResult{}, finishErrorFor(err, retried, again)
+		var pe *proto.Error
+		if errors.As(err, &pe) && reauthenticate(pe) && s.adding != "" && pg.action == "register" {
+			return proto.AuthResult{}, proto.Server{}, page{}, fin, err // add decides (N59)
+		}
+		return proto.AuthResult{}, proto.Server{}, page{}, fin, finishErrorFor(err, fin.retried, again)
 	}
 	if ar.You == nil || ar.You.UserID == "" {
-		return signInResult{}, errors.New("the server's sign-in result has no identity")
+		return proto.AuthResult{}, proto.Server{}, page{}, fin, errors.New("the server's sign-in result has no identity")
 	}
-	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: methodPage, added: s.adding != ""}, nil
+	return ar, srv, pg, fin, nil
 }
 
 // name is --name, except on an addition, where it could rename the
@@ -323,10 +443,13 @@ func (s *pageSignIn) redial(ctx context.Context) (*client.Bare, error) {
 }
 
 // begin begins the first page sign-in on b that gives a page.
-func (s *pageSignIn) begin(ctx context.Context, b *client.Bare) (auth.External, page, error) {
+func (s *pageSignIn) begin(ctx context.Context, b *client.Bare, only *page) (auth.External, page, error) {
 	srv := b.Server()
 	ps := s.pagesFor(srv)
-	if s.only != nil {
+	switch {
+	case only != nil:
+		ps = []page{*only}
+	case s.only != nil:
 		ps = []page{*s.only}
 	}
 	if len(ps) == 0 {
