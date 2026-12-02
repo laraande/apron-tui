@@ -32,7 +32,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
-| N1 | Terminal cannot isolate text direction | ours | M1 | — | open, interim |
+| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | — | open, interim |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
@@ -58,6 +58,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
 | N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar` | open, interim |
+| N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -80,6 +81,10 @@ bidirectional algorithm.
   U+2066–U+2069, U+200E, U+200F, U+061C) from every server string and from
   the text that the user sends. A view overlay shows what was removed as
   placeholders such as `⟨U+202E⟩`. Design §9.1, §8.6.
+- Code: `internal/sanitize` (`isBidi`, used by `Line`, `Ident`, `Block`,
+  `Outgoing`, and `Key`). The view overlay's placeholders come with D§8.6 (M3).
+- Known cost: removing U+200E/U+200F from outgoing text can change how a
+  mixed-direction message from this client looks in clients that do isolate.
 
 ### N2. Room records without `log_id` (§2.3, §3.4, §4.3.3)
 
@@ -467,6 +472,23 @@ unrecoverable.
   is. Below the envelope, a repeated name takes its last value, and invalid
   UTF-8 or a lone surrogate becomes U+FFFD when decoded into a string. Raw
   values (`params`, `ext`, embeds) keep the original bytes.
+
+### N30. What "the same name" means (§3.3.1, §5.3)
+
+§3.3.1 and §5.3 say clients show `Name (@user_id)` when two known users
+share a name, but not when two names are the same: byte equality lets
+`Alice` and `Alice` followed by an escape sequence, a fifth combining mark,
+or a Cyrillic `А` pass as different users, although they draw the same or
+nearly the same.
+
+- Question: is "the same name" byte equality, equality as displayed, or
+  something coarser?
+- Interim: equal under the collision key (`sanitize.Key`), which starts
+  from what `sanitize.Ident` draws, so strings that draw the same always
+  share a key, and then adds NFKD, case folding, and a confusables table.
+  This is coarser than the spec asks; a false positive costs only a longer
+  label. Design §4.3, §9.2.
+- Code: `internal/sanitize/key.go`.
 
 ## Closed
 

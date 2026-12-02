@@ -1921,7 +1921,7 @@ not compile into a draw call.
 | Function | For | Keeps |
 |---|---|---|
 | `sanitize.Line(s)` | Error messages, status values, file titles, notification text, labels | No line breaks: `\n`, `\t`, U+2028, U+2029 become one space |
-| `sanitize.Ident(s)` | **Identity fields:** names, titles, `user_id`, `room_id` | As `Line`, and also removes every default-ignorable code point (step 5) |
+| `sanitize.Ident(s)` | **Identity fields:** names, titles, `user_id`, `room_id` | As `Line`, and also removes every default-ignorable code point and format character (step 5), and collapses each run of white space to one space, trimmed |
 | `sanitize.Block(s)` | Message text, descriptions, `welcome`, code blocks | `\n` and `\t`; U+2028/U+2029 become `\n` |
 | `sanitize.URL(s)` | Every URL that is shown, opened, or copied | D§9.3 |
 | `sanitize.Outgoing(s)` | Text that the user sends | Removes only the bidirectional controls of step 4 |
@@ -1944,15 +1944,23 @@ not compile into a draw call.
 5. `Ident` only: remove Unicode `Default_Ignorable_Code_Point` (zero-width
    characters, U+2060–U+2064, Hangul fillers, tag characters, variation
    selectors, U+FFF9–U+FFFB, ...). `Line` and `Block` remove U+FEFF only.
-6. Limit combining marks to four per grapheme cluster. Put U+25CC before a
-   string that starts with a combining mark, so that it cannot attach to our
-   own delimiter (S-L8).
-7. `Line` and `Ident` only: cut to a maximum display width, by grapheme
-   cluster.
+   This breaks some legitimate names: ZWJ emoji sequences fall apart
+   (`👩‍💻` shows as `👩💻`), and Persian or Sinhala names lose a ZWNJ or a
+   conjunct. Identity fields are where invisible characters do harm, so the
+   cost is accepted.
+6. Limit combining marks to four on one base. Put U+25CC before a mark (or
+   ZWJ, ZWNJ, variation selector, tag character) that has no base: at the
+   start of the string, after `\n` or `\t`, or after a zero-width format
+   character, so that it cannot attach to our own delimiter (S-L8). This works
+   on runs of marks by Go's Unicode tables, not on the width table's grapheme
+   clusters: a terminal with newer tables attaches marks that an older width
+   table puts in clusters of their own.
+7. `Line` and `Ident` only: cut to a maximum display width (512 and 64
+   cells), by grapheme cluster, ending in `…`.
 
 Each row is then padded or cut to an exact number of cells from the client's
-own width table, so that a cluster whose width the terminal disagrees about
-cannot shift a border or the gutter.
+own width table (`sanitize.Fit`, with `rivo/uniseg`), so that a cluster whose
+width the terminal disagrees about cannot shift a border or the gutter.
 
 Where it is applied:
 
@@ -1992,7 +2000,9 @@ is an edit: the user edits and sends what they were shown.
 - **Look-alike names** (§5.3; S-M2). The collision key of D§4.3 uses a small
   confusables table in `sanitize` (`golang.org/x/text` has NFKC and case
   folding, but no UTS #39 skeleton). Two users with the same key are both
-  shown with `(@user_id)`.
+  shown with `(@user_id)`. The key uses NFKD, so that a look-alike base with a
+  mark matches too, and maps the whole family `i I l 1 |` to `l`; a false
+  positive costs only a longer label.
 - **Mentions in text** (S-M1) show the `user_id`, not the free-text name. Two
   users cannot have the same `user_id`, but where users choose their IDs, two
   IDs can **look** the same. So IDs are compared under the collision key as
@@ -2019,10 +2029,13 @@ copied.** `sanitize.URL` produces that one string:
    else is shown as text and cannot be opened.
 2. A URL with userinfo (`https://chat.example@evil.example/`) is shown as
    text, marked `[suspicious link]`, and cannot be opened.
-3. The host is converted with `idna.Lookup.ToASCII`. A non-ASCII host is
+3. The host is converted with `idna` lookup mapping, without the STD3 rules
+   that browsers do not apply either (so `dev_box.internal` opens). A non-ASCII host is
    therefore shown as punycode (`xn--…`). If the conversion fails, the URL is
    shown as text.
-4. The result is re-serialized. That string is what is drawn, what `o` lists,
+4. The result is re-serialized, and every byte outside printable ASCII is
+   percent-encoded (`net/url` leaves the query as it came). That string is
+   what is drawn, what `o` lists,
    and what is opened or copied. It is never cut in the `o` view. There it
    starts at column 0 on rows of its own, with nothing of ours before or
    between its characters (D§8.6). In the message pane a long URL wraps behind

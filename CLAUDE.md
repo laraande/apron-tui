@@ -15,6 +15,8 @@ Design: `docs/DESIGN.md`. Open spec questions: `NOTES.md`.
   Never use a capability without checking `server.capabilities`; implement the
   section's fallback.
 - Cite § numbers in comments where code implements a spec rule.
+  Commit messages and PR descriptions don't use §: write "spec 3.2.2" in
+  plain words, and only where the reference helps.
 - Don't edit files under `protocol/`; update the submodule with
   `git submodule update --remote protocol` and note spec changes in NOTES.md.
 - Track spec questions in the `NOTES.md` **Tracker** table throughout:

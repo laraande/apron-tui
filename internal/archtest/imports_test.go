@@ -105,8 +105,19 @@ func TestImportRules(t *testing.T) {
 				}
 			}
 		}
+		// sanitize is a leaf: render, vtembed, notify, out, and ui import it,
+		// so it imports nothing of ours (§2).
+		if name == "sanitize" {
+			for _, imp := range p.Imports {
+				if strings.HasPrefix(imp, module+"/") {
+					t.Errorf("sanitize imports %s; it may import no package of this module (§2)", imp)
+				}
+			}
+		}
 	}
-	if !found["proto"] {
-		t.Error("internal/proto not found; the package list is wrong")
+	for _, want := range []string{"proto", "sanitize"} {
+		if !found[want] {
+			t.Errorf("internal/%s not found; the package list is wrong", want)
+		}
 	}
 }
