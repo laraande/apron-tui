@@ -415,7 +415,7 @@ func TestN56_RegisterWithWebauthnInAuth(t *testing.T) {
 // docs/DESIGN.md §7.2 "Adding a passkey to an account" (§4.10.1): with a
 // token account stored, --register signs in with it first, then registers
 // on that connection. A token the server rotates is stored (S-M5).
-func TestLoginRegisterAddsPasskey(t *testing.T) {
+func TestN48_AddPasskeySendsNoName(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_OLD", UserID: "ada"})
 	r := startLogin(t, loginOpts{stateDir: sd}, "--register", "--name", "Other", srv.URL)
@@ -451,7 +451,7 @@ func TestLoginRegisterAddsPasskey(t *testing.T) {
 
 // The addition's finish after a lost connection: the new connection signs
 // in with the stored token first, then finishes (§4.10.1).
-func TestLoginRegisterAddRedial(t *testing.T) {
+func TestN57_AddRedialSignsInFirst(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
 	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
@@ -789,4 +789,108 @@ func TestLoginAsksExternal(t *testing.T) {
 	}
 	r.term.typeKeys(t, "\x03")
 	r.wait(t)
+}
+
+// The stored account changed after login started (another process): a
+// rotation of the same user's token is followed, another user's or a
+// removed account is not, and the token stored is the one sent.
+func TestLoginStoredTokenChangedMeanwhile(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		now      *auth.Account // nil: removed
+		sent     string
+		reply    string
+		stored   string
+		storedID string
+	}{
+		{"rotated", &auth.Account{Scheme: "token", Token: "st_A2", UserID: "ada"}, "st_A2", `{"you":{"user_id":"ada"}}`, "st_A2", "ada"},
+		{"another user", &auth.Account{Scheme: "token", Token: "st_B", UserID: "bob"}, "st_A", `{"you":{"user_id":"ada"}}`, "", ""},
+		{"removed", nil, "st_A", `{"you":{"user_id":"ada"}}`, "st_A", "ada"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_A", UserID: "ada"})
+			r := startLogin(t, loginOpts{stateDir: sd}, "--token", "st_A", "--replace", srv.URL)
+			c := srv.Accept()
+			store := auth.NewStore(sd)
+			if tt.now == nil {
+				if err := store.Remove(srv.URL, true); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				h, err := store.Lock(t.Context(), srv.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.Save(*tt.now)
+				h.Unlock()
+			}
+			c.SendServer(passkeyServer)
+			f, p := expectAuth(t, c)
+			if p.Token != tt.sent {
+				t.Errorf("sent %q, want %q", p.Token, tt.sent)
+			}
+			c.Reply(f.ID, tt.reply)
+			if code := r.wait(t); code != 0 {
+				t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+			}
+			if tt.stored != "" {
+				if a, _ := storedAccount(t, sd, srv.URL); a.Token != tt.stored || a.UserID != tt.storedID {
+					t.Errorf("stored %+v", a)
+				}
+			}
+		})
+	}
+}
+
+// Without a terminal, a guest that the table picks on its own over another
+// stored account is refused before it is made, as with --guest.
+func TestLoginChosenGuestNoTerminalRefused(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["guest","token"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "--replace") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c.ExpectClosed() // no guest was made
+}
+
+// [p] picked by hand is the passkey alone: it does not fall through to the
+// external page, which the user did not choose.
+func TestLoginPickedPasskeyNoFallthrough(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	waitFor(t, r.stderr, "Enter = passkey > ")
+	r.term.typeKeys(t, "p")
+	f, p := expectAuth(t, c)
+	if p.Scheme != "webauthn" {
+		t.Fatalf("auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"challenge_id":"ch","public_key":{"rpId":"127.0.0.1"}}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "no page for terminal clients") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// After a redial during the question, the choice is checked against the
+// new server frame.
+func TestLoginRedialSchemeGone(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	waitFor(t, r.stderr, "Enter = passkey > ")
+	c.Close()
+	time.Sleep(100 * time.Millisecond)
+	r.term.typeKeys(t, "g")
+	c2 := srv.Accept()
+	c2.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "does not offer guest sign-in") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c2.ExpectClosed()
 }

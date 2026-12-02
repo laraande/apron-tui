@@ -100,7 +100,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin`: pending the M1.3b2 hand check on both (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
-| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestLoginRegisterAddsPasskey` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
+| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
@@ -109,7 +109,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
 | N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; to observe on the demo and apron-go/10 |
-| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestLoginRegisterAddRedial` | open, interim |
+| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -920,8 +920,7 @@ with an invite. §3.3.2 makes `me` the way to rename.
 - Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
   (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
   `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
-  `TestN48_LoginTokenSendsName`; `TestLoginRegisterAddsPasskey` for an
-  addition.
+  `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName`.
 
 ### N49. A session that does not save a returned token (§3.2.1, §5.2, B.3)
 
@@ -1091,7 +1090,7 @@ returns a sign-in result like any finish.
   `login --register` again.
 - Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
   (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
-  `TestLoginRegisterAddRedial`.
+  `TestN57_AddRedialSignsInFirst`.
 ## Closed
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed

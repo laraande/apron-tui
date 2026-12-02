@@ -177,6 +177,17 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		if err != nil {
 			return signInResult{}, err
 		}
+		// The new server frame holds now: the choice must still be
+		// offered.
+		s.server = b.Server()
+		if m != methodPage && !offers(s.server, string(m)) {
+			return signInResult{}, errors.New("this server does not offer " + string(m) + " sign-in any more (it offers " + strings.Join(offered(s.server), ", ") + ")")
+		}
+	}
+	if m == methodGuest && s.guestUnstorable() {
+		// Without a terminal and --replace, a guest could not replace
+		// the stored account: refuse before one is made.
+		return signInResult{}, errors.New("the stored account of this server is @" + sanitize.Ident(s.stored.UserID).String() + "'s. Without a terminal a new guest cannot replace it; --replace replaces it.")
 	}
 	if m != methodPage {
 		return s.direct(ctx, b, m, token)
@@ -276,8 +287,17 @@ func (s *pageSignIn) silent(b *client.Bare) bool {
 	return b.Silent()
 }
 
+// guestUnstorable reports that a new guest could not be stored: no
+// terminal to ask, no --replace, and another account stored that is not a
+// replaceable guest.
+func (s *pageSignIn) guestUnstorable() bool {
+	return !s.raw && !s.flags.replace && s.stored.UserID != "" && !replaceable(s.stored)
+}
+
 // dead reports a connection that ended or went silent, before anything
-// is sent on it.
+// is sent on it. It reads the connection's own silence check: the
+// test hook env.silent stands for a connection that went silent while
+// the user was in the browser, at the finish.
 func (s *pageSignIn) dead(b *client.Bare) bool {
 	select {
 	case <-b.Done():

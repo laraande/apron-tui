@@ -57,8 +57,8 @@ passkey (or with the server's own sign-in page, for a server that offers
   ```
 
   Only what the server offers is listed. Without a terminal `login` takes
-  the passkey, or else the server's sign-in page, a guest, or a token, in
-  that order.
+  the passkey, or else the server's sign-in page, or a guest, in that
+  order; a token then needs `--token-stdin`, `--token`, or `$APRON_TOKEN`.
 - A token is asked for without showing it (`Token (not shown) >`), and may
   be pasted. Without a terminal, `--token-stdin` reads it from the first
   line of stdin. `$APRON_TOKEN` is used when no flag is given (and not with

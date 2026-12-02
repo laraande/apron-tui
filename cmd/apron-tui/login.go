@@ -251,7 +251,7 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 		return 1
 	}
 	defer stop()
-	if !s.raw && !f.replace && stored.UserID != "" && !replaceable(stored) && !s.addsPasskey() {
+	if s.guestUnstorable() && !s.addsPasskey() {
 		if f.guest {
 			// A guest is always another user, and nothing could store
 			// it: refuse before one is made.

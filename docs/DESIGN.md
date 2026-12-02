@@ -1303,7 +1303,13 @@ rendered once `internal/render` exists (M2.2).
   named `sign-in page`), each shown when offered, so a user whose account
   has only the server's sign-in page can pick it; `[t]` asks for the token.
   Enter and a run without a question fall through rows 3–5 as the table
-  says; `[e]` begins the external page alone. Enter takes the first
+  says; a page picked by key (`[p]` or `[e]`) is begun alone, without
+  falling through to one the user did not choose. A connection that died
+  while the question or the token prompt waited is replaced, and the
+  choice is checked against the new `server` frame. A cancel key read
+  after the server already answered a guest or token sign-in does not
+  discard it: an invite may be used up, or a guest made, so the result is
+  kept and `login` says so. Enter takes the first
   row of the table that applies; another key asks again, and the cancel keys
   cancel. Without a terminal, the table decides alone; a server that offers
   only `token` then needs `--token-stdin`.
@@ -1320,7 +1326,10 @@ rendered once `internal/render` exists (M2.2).
   The token prompt refuses what it would change (longer than the paste
   limit, or other than printable ASCII) and asks again. When the given
   token is the stored one, the sign-in holds the token lock and stores a
-  rotated token before releasing it (D§7.6, S-M5).
+  rotated token before releasing it (D§7.6, S-M5). When another process
+  rotated the same user's stored token meanwhile, the current one is sent
+  and stored; another user's account, or none, stored meanwhile is not
+  used, and the given token is sent.
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
@@ -1353,8 +1362,8 @@ rendered once `internal/render` exists (M2.2).
   token, on a server that offers `token`, stores the token instead (N47).
   A stored guest without a token has nothing to lose, so any sign-in
   replaces it without the question of D§7.6. Without a terminal and
-  `--replace`, `login --guest` over another stored account stops before it
-  makes a guest; on a terminal, keeping the stored account says that the
+  `--replace`, a guest sign-in (by `--guest` or picked by the table) over
+  another stored account stops before it makes a guest; on a terminal, keeping the stored account says that the
   new account's token was not stored.
 
 ### 7.3 Passkey page and external sign-in

@@ -127,8 +127,8 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	return r
 }
 
-// pickPage answers the scheme question (V-UX-11) with the page, when
-// login asks it: a terminal, and more than one usable scheme.
+// pickPage answers the scheme question (V-UX-11) with Enter, which takes
+// the page, when login asks it: a terminal, and more than one usable scheme.
 func (r *loginRun) pickPage(t *testing.T, server string) {
 	t.Helper()
 	if !r.term.tty {
@@ -152,7 +152,7 @@ func (r *loginRun) pickPage(t *testing.T, server string) {
 		return
 	}
 	waitFor(t, r.stderr, "Enter = ")
-	r.term.typeKeys(t, "p")
+	r.term.typeKeys(t, "\r") // the first row, falling through rows 3–5
 }
 
 func (r *loginRun) wait(t *testing.T) int {
@@ -1398,12 +1398,16 @@ func TestFinishError(t *testing.T) {
 		{&proto.Error{Code: -32001, Message: "bad code"}, true, "the server refused the sign-in: bad code (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"},
 		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
 		{client.ErrNoReply, false, "no reply to sign-in from the server, and the server may have used the code; run apron-tui login again"},
-		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
+		{client.ErrLost, false, "the connection was lost after the code was sent; run apron-tui login again"},
 		{context.Canceled, false, "context canceled"},
 	} {
 		if got := finishError(tt.err, tt.retried).Error(); got != tt.want {
 			t.Errorf("%v, %v: %q", tt.err, tt.retried, got)
 		}
+	}
+	// N57: an addition names what to check before trying again.
+	if got := finishErrorFor(client.ErrLost, true, "check X").Error(); got != "the connection was lost after the code was sent; check X" {
+		t.Errorf("addition: %q", got)
 	}
 }
 

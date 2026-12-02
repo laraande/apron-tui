@@ -152,11 +152,10 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 			for _, o := range opts {
 				if key[0] == o.key {
 					s.newline()
-					if o.pg != nil && len(opts) > 1 && opts[0].pg != nil && o.pg != opts[0].pg {
-						// [e] when [p] is offered too: begin that page
-						// alone.
-						s.only = o.pg
-					}
+					// A page picked by hand is begun alone: it does not
+					// fall through to one the user did not choose. Enter
+					// falls through, as the table does.
+					s.only = o.pg
 					return o.m, nil
 				}
 			}
@@ -177,11 +176,14 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 	s.e.Printf("Signing in...")
 	gctx, end := s.guard(ctx)
 	srv := b.Server()
-	ar, err := s.directAuth(gctx, b, req)
+	ar, sent, err := s.directAuth(gctx, b, req)
 	end()
 	if err == nil && s.keyCancel.Load() {
-		// A cancel key read as the result came: it still cancels.
-		return signInResult{}, errCancelled
+		// The server signed in before the cancel key was read: the
+		// sign-in happened (an invite may be used up, a guest made), so
+		// it is kept rather than lost.
+		s.keyCancel.Store(false)
+		s.e.Printf("The server had already signed in when the key was pressed: the sign-in is kept.")
 	}
 	if err != nil {
 		var pe *proto.Error
@@ -193,30 +195,39 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 	if ar.You == nil || ar.You.UserID == "" {
 		return signInResult{}, errors.New("the server's sign-in result has no identity") // N42
 	}
-	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: m, given: token}, nil
+	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: m, given: sent}, nil
 }
 
-// directAuth sends req. The stored token is used under the token lock, and
-// a token the server rotates is stored before the lock is released
-// (docs/DESIGN.md §7.6; S-M5): another process may use the same token.
-func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, error) {
+// directAuth sends req and returns the token it sent. A token that is the
+// stored one is used under the token lock (docs/DESIGN.md §7.6; S-M5):
+// when another process rotated the same user's token meanwhile, the
+// current one is sent, and a token the server rotates is stored before the
+// lock is released. Another user's account, or none, stored meanwhile is
+// not used: the given token is sent as it is.
+func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, string, error) {
 	if req.Scheme != "token" || s.stored.Token == "" || req.Token != s.stored.Token {
-		return b.Auth(ctx, req)
+		ar, err := b.Auth(ctx, req)
+		return ar, req.Token, err
 	}
-	g, err := auth.Stored(s.store, s.addr).Acquire(ctx)
+	h, err := s.store.Lock(ctx, s.addr)
 	if err != nil {
-		return proto.AuthResult{}, err
+		return proto.AuthResult{}, "", err
 	}
-	defer g.Release()
-	if a := g.Account(); a.Token != req.Token {
-		// Another process rotated it meanwhile: the stored one is current.
-		req.Token = a.Token
+	defer h.Unlock()
+	cur, ok, err := h.Load()
+	if err != nil {
+		return proto.AuthResult{}, "", err
+	}
+	same := ok && cur.Scheme == "token" && cur.Token != "" && cur.UserID == s.stored.UserID
+	if same {
+		req.Token = cur.Token
 	}
 	ar, err := b.Auth(ctx, req)
-	if err == nil && ar.You != nil && ar.You.UserID != "" && ar.You.UserID == g.Account().UserID {
-		err = g.Signed(ar.You.UserID, ar.Token, offers(b.Server(), "token"))
+	if err == nil && same && ar.You != nil && ar.You.UserID == cur.UserID && ar.Token != "" && offers(b.Server(), "token") {
+		cur.Token = ar.Token
+		err = h.Save(cur)
 	}
-	return ar, err
+	return ar, req.Token, err
 }
 
 // readToken is the token prompt (docs/DESIGN.md §7.2 row 7): raw mode, no
