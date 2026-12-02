@@ -47,10 +47,14 @@ Prints each new, edited, moved, or deleted message as one line, until Ctrl-C:
 14:02 #general <ada> text of the message [upload: report.pdf]
 14:03 #general <ada> new text (edited)
 14:04 #general <bob> (deleted)
+14:05 #general * a notice from the server
+14:06 #general <bot> build log [append: make] (updated)
 ```
 
-Status lines (the server, who you are signed in as, `live`, errors) go to
-stderr, so stdout holds only messages.
+A notice has `*` instead of a name. `(updated)` marks a later version of a
+message that has an upload, append, or terminal embed. Status lines (the
+server, who you are signed in as, `live`, errors) go to stderr, so stdout holds
+only these lines; for scripts, `--json` is easier to parse.
 
 ### Signing in
 
@@ -64,8 +68,8 @@ one, sign in once with a token and `--save`:
 It prompts `token (not shown):`; paste the token and press Return. Where the
 token comes from depends on the server. On the public demo
 (`server.apron.chat`) and on apron-go, sign in with your passkey in the web
-client and send `/invite-device` in a room (apron-go wants a name:
-`/invite-device pi`). Keep the token secret: it signs in as you.
+client and send `/invite-device <name>` in a room, with any name for this
+device, such as `/invite-device pi`. Keep the token secret: it signs in as you.
 
 After that, `./apron-tui tail chat.example/ws` signs in on its own.
 
@@ -75,7 +79,7 @@ For one run, without storing anything:
 |---|---|
 | `--token-stdin` | a token read from stdin: a prompt on a terminal, or `< token.txt` (the file holds a secret: keep it mode 0600, and delete it after `--save`) |
 | `--token <t>` | a token on the command line: other processes can see it, and it lands in your shell history. Prefer `--token-stdin`. |
-| `$APRON_TOKEN` | a token from the environment, when no flag is given. An `export APRON_TOKEN=…` typed at the prompt lands in your shell history too. |
+| `$APRON_TOKEN` | a token from the environment, when none of `--token`, `--token-stdin`, and `--guest` is given. It is then used instead of the stored account, and `tail` says so. An `export APRON_TOKEN=…` typed at the prompt lands in your shell history too. |
 | `--guest` | a new guest identity, on a server that allows guests |
 
 Add `--save` to any of them to store the account for later runs and add the
@@ -92,8 +96,10 @@ user stored for that server unless you add `--replace`.
 | `--debug` | Log every frame to `debug.log`, with tokens redacted. Message text is included. |
 | `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
-Exit status: 0 after Ctrl-C, 1 when the connection ends or sign-in fails, 2
-for a usage error.
+Exit status: 0 after Ctrl-C; 1 when the connection ends, sign-in fails, or a
+config or state file is refused; 2 when the command cannot start: a usage
+error, an address that is refused, no account stored for the server, or a
+`'#room'` title that several rooms have.
 
 ### Examples
 
@@ -122,7 +128,8 @@ the same name, replaces it. That does not remove a passkey or session that
 someone added while signed in with the old token.
 
 While another apron-tui process is signing in to that server, `logout` asks
-first; `--yes` goes on without asking.
+first. Without a terminal it does not ask: it exits 1 and removes nothing.
+`--yes` goes on without asking.
 
 ## Files
 
@@ -141,7 +148,7 @@ config files that other users can write, and state files with any mode but
 
 Contributor and agent instructions are in [CLAUDE.md](CLAUDE.md), the design
 in [docs/DESIGN.md](docs/DESIGN.md), open spec questions in
-[NOTES.md](NOTES.md), and later work in `docs/BACKLOG.md`. The protocol spec
+[NOTES.md](NOTES.md). The protocol spec
 is the `protocol/` submodule.
 
 ```sh
