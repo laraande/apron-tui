@@ -19,6 +19,45 @@ Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
 
+## Tracker
+
+One row per entry. **How** says how the entry can be resolved: *observe*
+(check real behavior on apron-go/10 and the demo; records evidence but does not
+close the entry), *upstream* (needs the spec's authors), or *ours* (the spec
+leaves it to the client; our interim answer stands unless the spec changes).
+**Matters in** is the first milestone whose code depends on it. **Test** names
+the test that pins the interim behavior (`TestNxx_...`), filled in when written.
+
+| ID | Question (short) | How | Matters in | Test | Status |
+|---|---|---|---|---|---|
+| N1 | Terminal cannot isolate text direction | ours | M1 | — | open, interim |
+| N2 | Room records without `log_id` | observe | M0 | — | open, interim |
+| N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
+| N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
+| N5 | Eviction when the lower bound advances | upstream | M2 | — | open, interim |
+| N6 | Default room without `rooms` | ours | M1 | — | open, interim |
+| N7 | Edit vs. other later snapshots ("(edited)") | upstream | M3 | — | open, interim |
+| N8 | Default port in the server's origin | ours | M1 | — | open, interim |
+| N10 | No request ends a session | upstream | M1 | — | open, interim |
+| N11 | Token rotation across processes | upstream | M1 | — | open, interim |
+| N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
+| N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
+| N17 | Where a transient notice sits | ours | M2 | — | open, interim |
+| N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
+| N19 | Later `server` frame changes capabilities? | observe | M2 | — | open, interim |
+| N20 | "Starts again from that bound" | upstream | M2 | — | open, interim |
+| N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
+| N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
+| N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
+| N24 | When a backward history page is invalid | upstream | M0 | — | open, interim |
+| N25 | `reply_to` snapshot as a pane message? | ours | M3 | — | open, interim |
+| N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
+| N9, N14, N16 | — | — | — | — | closed (see Closed) |
+
+Status values: `open, interim` → `observed: <what, where, date>` (evidence
+recorded, still open) → `asked upstream: <issue link>` → `closed: <reason>`.
+
 ## Open
 
 ### N1. A terminal cannot isolate text direction (§3.5.2, §5.4)

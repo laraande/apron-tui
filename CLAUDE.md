@@ -17,6 +17,15 @@ Design: `docs/DESIGN.md`. Open spec questions: `NOTES.md`.
 - Cite § numbers in comments where code implements a spec rule.
 - Don't edit files under `protocol/`; update the submodule with
   `git submodule update --remote protocol` and note spec changes in NOTES.md.
+- Track spec questions in the `NOTES.md` **Tracker** table throughout:
+  - Code that implements an interim answer cites it in a comment (`// N24: ...`).
+  - Pin each interim answer with a test named `TestNxx_<behavior>` and put the
+    test name in the Tracker row when it's written.
+  - New ambiguity → new entry (next free number, never renumber) + Tracker row.
+  - Every milestone PR: update the Tracker (tests, `observed:` evidence from
+    apron-go/10 and the demo for *observe* rows, new rows) and list the changes
+    in the PR description.
+  - Never post upstream issues to shazow/apron without the user approving the text.
 - Use the `spec-architect` subagent to review each milestone against the spec
   before committing it, and for any bug involving reconnects, history, or snapshots.
 
