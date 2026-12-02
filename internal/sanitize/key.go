@@ -1,0 +1,145 @@
+package sanitize
+
+import (
+	"strings"
+	"unicode"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
+)
+
+// Key returns the collision key of a display name or an ID (design §4.3,
+// §9.2; S-M2, V-S-3). Two names or IDs with the same key look alike, so the
+// UI shows `Name (@user_id)` or marks a look-alike ID. Key is for comparison
+// only: it is never drawn.
+//
+// The key is the text after compatibility decomposition (NFKD), removal of
+// controls, bidirectional controls, and default-ignorable code points, white
+// space trimmed and collapsed, and a confusable skeleton in the manner of
+// UTS #39 (a small table below: Cyrillic, Greek, and Armenian letters that
+// look like Latin ones, and the Latin look-alikes i, I, l, 1, |, 0, rn, cl),
+// case-folded. False positives cost only a longer label, so the table errs
+// towards mapping.
+func Key(s string) string {
+	s = strings.ToValidUTF8(s, "\uFFFD")
+	// Twice, because folding and decomposition can each make text that the
+	// other or the table changes again; the second pass reaches a fixed point
+	// for every input the fuzz test has found.
+	for range 2 {
+		s = norm.NFKD.String(s)
+		s = strings.Map(skeletonUpper, s)
+		s = folder.String(s)
+		s = norm.NFKD.String(s)
+		s = keyClean(s)
+	}
+	return s
+}
+
+var folder = cases.Fold()
+
+// keyClean removes what Ident removes, collapses white space, maps the
+// lowercase confusables, and the multi-letter ones.
+func keyClean(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	space := false
+	for _, r := range s {
+		switch {
+		case isControl(r) && !unicode.Is(unicode.White_Space, r):
+			continue
+		case isBidi(r) || isIgnorable(r) || r == '\uFEFF':
+			continue
+		case unicode.Is(unicode.White_Space, r):
+			space = b.Len() > 0
+			continue
+		}
+		if space {
+			b.WriteByte(' ')
+			space = false
+		}
+		if m, ok := confusableLower[r]; ok {
+			r = m
+		}
+		b.WriteRune(r)
+	}
+	return multi.Replace(b.String())
+}
+
+// multi maps a letter to the two letters it looks like (confusables.txt:
+// m → rn, d → cl). The targets contain no source, so one pass is stable.
+var multi = strings.NewReplacer("m", "rn", "d", "cl")
+
+// skeletonUpper maps, before case folding, the capitals whose look-alike
+// differs from that of their lowercase form.
+func skeletonUpper(r rune) rune {
+	if m, ok := confusableUpper[r]; ok {
+		return m
+	}
+	return r
+}
+
+var confusableUpper = map[rune]rune{
+	'\u0397': 'h', // Η GREEK CAPITAL ETA (its lowercase η looks like n)
+	'\u039C': 'm', // Μ GREEK CAPITAL MU
+	'\u039D': 'n', // Ν GREEK CAPITAL NU (its lowercase ν looks like v)
+	'\u03A5': 'y', // Υ GREEK CAPITAL UPSILON
+}
+
+// confusableLower maps, after case folding, letters to the Latin letter or
+// digit they look like. The whole family of i, I, l, 1, and | maps to l: I
+// looks like l, and folds to i.
+var confusableLower = map[rune]rune{
+	'i':      'l',
+	'0':      'o',
+	'1':      'l',
+	'|':      'l',
+	'\u0131': 'l', // ı dotless i
+	'\u0251': 'a', // ɑ
+	'\u0261': 'g', // ɡ
+	'\u01C0': 'l', // ǀ
+	// Cyrillic
+	'\u0430': 'a', // а
+	'\u0432': 'b', // в (capital В looks like B)
+	'\u0433': 'r', // г
+	'\u0435': 'e', // е
+	'\u0437': '3', // з
+	'\u043A': 'k', // к
+	'\u043C': 'm', // м
+	'\u043D': 'h', // н
+	'\u043E': 'o', // о
+	'\u043F': 'n', // п
+	'\u0440': 'p', // р
+	'\u0441': 'c', // с
+	'\u0442': 't', // т
+	'\u0443': 'y', // у
+	'\u0445': 'x', // х
+	'\u044C': 'b', // ь
+	'\u0455': 's', // ѕ
+	'\u0456': 'l', // і
+	'\u0458': 'j', // ј
+	'\u04BB': 'h', // һ
+	'\u04AF': 'y', // ү
+	'\u04CF': 'l', // ӏ
+	'\u051B': 'q', // ԛ
+	'\u051D': 'w', // ԝ
+	// Greek
+	'\u03B1': 'a', // α
+	'\u03B2': 'b', // β
+	'\u03B3': 'y', // γ
+	'\u03B5': 'e', // ε
+	'\u03B6': 'z', // ζ
+	'\u03B7': 'n', // η
+	'\u03B9': 'l', // ι
+	'\u03BA': 'k', // κ
+	'\u03BD': 'v', // ν
+	'\u03BF': 'o', // ο
+	'\u03C1': 'p', // ρ
+	'\u03C4': 't', // τ
+	'\u03C5': 'u', // υ
+	'\u03C7': 'x', // χ
+	// Armenian
+	'\u0570': 'h', // հ
+	'\u0578': 'n', // ո
+	'\u057D': 'u', // ս
+	'\u0585': 'o', // օ
+}

@@ -1,0 +1,260 @@
+package sanitize
+
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/rivo/uniseg"
+)
+
+// Display width limits of Line and Ident, in cells (design §9.1 step 7). The
+// layout cuts further with Fit; these bound what any one string can take.
+const (
+	MaxLineWidth  = 512
+	MaxIdentWidth = 64
+)
+
+// MaxMarks is the most combining marks kept in one grapheme cluster (§9.1
+// step 6, S-L8).
+const MaxMarks = 4
+
+const (
+	escMark    = "\u241B" // ␛: where Block removed an escape sequence (S-M3)
+	dottedBase = "\u25CC" // ◌: base for a string that starts with a mark
+	ellipsis   = "\u2026" // …: where Line or Ident cut the text
+)
+
+type mode int
+
+const (
+	modeLine mode = iota
+	modeIdent
+	modeBlock
+)
+
+// Line makes single-line server text safe: error messages, status values,
+// file titles, labels, notification text. Line breaks and tabs become one
+// space; escape sequences are removed without a trace; the result is at most
+// MaxLineWidth cells wide.
+func Line(s string) Safe { return Safe{clean(s, modeLine, MaxLineWidth)} }
+
+// Ident makes an identity field safe: a name, a title, a user_id, a room_id.
+// It does what Line does, and also removes every default-ignorable code point
+// and format character (zero-width characters, Hangul fillers, tag
+// characters, variation selectors, U+FFF9–U+FFFB), and collapses each run of
+// white space to one space, without leading or trailing space. The result is
+// at most MaxIdentWidth cells wide.
+func Ident(s string) Safe { return Safe{clean(s, modeIdent, MaxIdentWidth)} }
+
+// Block makes multi-line server text safe: message text, descriptions,
+// welcome, code. It keeps \n and \t, turns U+2028 and U+2029 into \n, and
+// leaves one ␛ where it removed an escape sequence, so that a reader can tell
+// that another client may show something different (S-M3). It does not cut.
+func Block(s string) Safe { return Safe{clean(s, modeBlock, 0)} }
+
+// Name is how an author is shown: Ident(name), or Ident(userID) when the name
+// has nothing visible after sanitizing (design §4.3).
+func Name(name, userID string) Safe {
+	if n := Ident(name); visible(n.s) {
+		return n
+	}
+	return Ident(userID)
+}
+
+// IdentUnchanged reports whether Ident leaves s as it is. A user_id or
+// room_id for which it is false holds invisible or removed characters: it is
+// marked as a look-alike and never inserted by completion (design §4.3, §8.8;
+// V-S-3).
+func IdentUnchanged(s string) bool { return Ident(s).s == s }
+
+// Outgoing cleans text that the user sends: it removes the bidirectional
+// controls (N1) and nothing else.
+func Outgoing(s string) string {
+	if strings.IndexFunc(s, isBidi) < 0 {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if isBidi(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// clean runs the pipeline of design §9.1. maxWidth 0 means no cut.
+func clean(s string, m mode, maxWidth int) string {
+	// Step 1: invalid UTF-8 becomes U+FFFD.
+	s = strings.ToValidUTF8(s, "\uFFFD")
+
+	var b strings.Builder
+	b.Grow(len(s))
+	space := false // Ident: a space is pending
+	for i := 0; i < len(s); {
+		// Step 2: escape sequences.
+		if n := escapeLen(s, i); n > 0 {
+			i += n
+			if m == modeBlock {
+				b.WriteString(escMark)
+			}
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(s[i:])
+		i += n
+		switch {
+		case r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029':
+			if m != modeBlock {
+				r = ' '
+			} else if r != '\t' {
+				r = '\n'
+			}
+		case isControl(r): // step 3
+			continue
+		case isBidi(r): // step 4 (N1)
+			continue
+		case r == '\uFEFF': // step 5, Line and Block
+			continue
+		case m == modeIdent && isIgnorable(r): // step 5, Ident
+			continue
+		}
+		if m == modeIdent {
+			if unicode.Is(unicode.White_Space, r) {
+				space = b.Len() > 0
+				continue
+			}
+			if space {
+				b.WriteByte(' ')
+				space = false
+			}
+		}
+		b.WriteRune(r)
+	}
+	out := limitMarks(b.String())
+	if maxWidth > 0 {
+		out = cut(out, maxWidth)
+	}
+	return out
+}
+
+// limitMarks keeps at most MaxMarks combining marks on one base, and puts
+// U+25CC before an attaching code point (a mark, ZWJ, ZWNJ, a variation
+// selector, a tag character) that has no base of its own: at the start of the
+// string, after \n or \t, or after a zero-width format character. So it
+// cannot attach to whatever the layout draws before it (step 6, S-L8).
+//
+// It works on runs of attaching code points rather than on grapheme clusters
+// from the width table, because a terminal with newer Unicode tables than
+// rivo/uniseg attaches marks that uniseg puts in clusters of their own.
+func limitMarks(s string) string {
+	if !hasAttaching(s) {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s) + len(dottedBase))
+	prev := rune(-1) // the last rune written; -1 at the start
+	marks := 0       // marks on the current base
+	for _, r := range s {
+		if !attaches(r) {
+			marks = 0
+			b.WriteRune(r)
+			prev = r
+			continue
+		}
+		if prev == -1 || prev == '\n' || prev == '\t' || (isIgnorable(prev) && !attaches(prev)) {
+			b.WriteString(dottedBase)
+			marks = 0
+		}
+		if unicode.Is(unicode.M, r) {
+			if marks++; marks > MaxMarks {
+				continue
+			}
+		}
+		b.WriteRune(r)
+		prev = r
+	}
+	return b.String()
+}
+
+func hasAttaching(s string) bool {
+	for _, r := range s {
+		if attaches(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// attaches: a code point that joins what comes before it rather than
+// standing alone: a combining mark (by Go's Unicode tables), ZWJ, ZWNJ, a
+// variation selector, or a tag character. Emoji modifiers show on their own.
+func attaches(r rune) bool {
+	if r < 0x300 {
+		return false
+	}
+	return unicode.Is(unicode.M, r) || r == 0x200c || r == 0x200d ||
+		unicode.Is(unicode.Variation_Selector, r) || (r >= 0xe0020 && r <= 0xe007f)
+}
+
+// cut shortens s by whole grapheme clusters to at most max cells, ending it
+// with … when it cut (step 7).
+func cut(s string, max int) string {
+	if uniseg.StringWidth(s) <= max {
+		return s
+	}
+	budget := max - 1 // room for the ellipsis
+	var b strings.Builder
+	w := 0
+	state := -1
+	for rest := s; rest != ""; {
+		var c string
+		var cw int
+		c, rest, cw, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		if w+cw > budget {
+			break
+		}
+		w += cw
+		b.WriteString(c)
+	}
+	b.WriteString(ellipsis)
+	return b.String()
+}
+
+// isControl: C0 controls, DEL, and C1 controls (step 3).
+func isControl(r rune) bool {
+	return r < 0x20 || (r >= 0x7f && r <= 0x9f)
+}
+
+// isBidi: every bidirectional control (step 4, N1): the embeddings and
+// overrides U+202A–U+202E (§3.5.2), the isolates U+2066–U+2069, and the marks
+// U+200E, U+200F, U+061C.
+func isBidi(r rune) bool {
+	return (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) ||
+		r == 0x200e || r == 0x200f || r == 0x061c
+}
+
+// isIgnorable: Default_Ignorable_Code_Point and every other format character
+// (Cf), plus the interlinear annotation characters U+FFF9–U+FFFB, but never
+// white space (step 5). Default_Ignorable_Code_Point is derived from
+// Other_Default_Ignorable_Code_Point, Cf, and Variation_Selector (UAX #44);
+// the derivation's exceptions are all Cf, which Ident removes anyway.
+func isIgnorable(r rune) bool {
+	if r < 0xad {
+		return false
+	}
+	if unicode.Is(unicode.White_Space, r) {
+		return false
+	}
+	return unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Cf, unicode.Variation_Selector) ||
+		(r >= 0xfff9 && r <= 0xfffb)
+}
+
+// visible reports whether an Ident result shows anything: a rune other than
+// white space and the blank-looking U+2800.
+func visible(s string) bool {
+	for _, r := range s {
+		if r != ' ' && r != '\u2800' {
+			return true
+		}
+	}
+	return false
+}

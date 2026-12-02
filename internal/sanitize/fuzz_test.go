@@ -1,0 +1,199 @@
+package sanitize
+
+import (
+	"strings"
+	"testing"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/rivo/uniseg"
+)
+
+// seeds: the table inputs, plus hostile strings of each class.
+func seeds(f *testing.F) {
+	for _, c := range escapeCases {
+		f.Add(c.in)
+	}
+	for _, s := range widthCorpus {
+		f.Add(s)
+	}
+	for _, s := range []string{
+		"\x1b]52;c;" + strings.Repeat("A", 64) + "\x07",
+		"\u009b?25l\u009d0;x\u009c",
+		"a\u202Eexe.txt", "\u2066x\u2069\u200E\u200F\u061C",
+		"\u0301\u0301\u0301\u0301\u0301\u0301", "\n\u0301", "\t\u200D",
+		"\xc2", "\xc2\x9b", "\xff\xfe", "\x1b[" + strings.Repeat("9;", 100),
+		bom + "x", "\u3164", "\U000E0001\U000E0041",
+		"https://chat.example@evil.example/", "https://\u0430pple.com/?q=\u202E",
+	} {
+		f.Add(s)
+	}
+}
+
+// checkSafe asserts the invariants of design §9.1 on an output.
+func checkSafe(t *testing.T, fn string, in, out string, m mode) {
+	t.Helper()
+	if !utf8.ValidString(out) {
+		t.Fatalf("%s(%q) = %q: invalid UTF-8", fn, in, out)
+	}
+	for _, r := range out {
+		switch {
+		case r == '\n' || r == '\t':
+			if m != modeBlock {
+				t.Fatalf("%s(%q) = %q: line break", fn, in, out)
+			}
+		case isControl(r):
+			t.Fatalf("%s(%q) = %q: control %U", fn, in, out, r)
+		case isBidi(r):
+			t.Fatalf("%s(%q) = %q: bidi control %U", fn, in, out, r)
+		case r == 0xFEFF || r == 0x2028 || r == 0x2029:
+			t.Fatalf("%s(%q) = %q: %U", fn, in, out, r)
+		case m == modeIdent && isIgnorable(r):
+			t.Fatalf("%s(%q) = %q: ignorable %U", fn, in, out, r)
+		}
+	}
+	if m == modeIdent && (strings.HasPrefix(out, " ") || strings.HasSuffix(out, " ") || strings.Contains(out, "  ")) {
+		t.Fatalf("%s(%q) = %q: white space not collapsed", fn, in, out)
+	}
+	prev := rune(-1)
+	marks := 0
+	for _, r := range out {
+		if !attaches(r) {
+			prev, marks = r, 0
+			continue
+		}
+		if prev == -1 || prev == '\n' || prev == '\t' || (isIgnorable(prev) && !attaches(prev)) {
+			t.Fatalf("%s(%q) = %q: %U has no base", fn, in, out, r)
+		}
+		if unicode.Is(unicode.M, r) {
+			if marks++; marks > MaxMarks {
+				t.Fatalf("%s(%q) = %q: more than %d marks on one base", fn, in, out, MaxMarks)
+			}
+		}
+		prev = r
+	}
+	switch m {
+	case modeLine:
+		if w := uniseg.StringWidth(out); w > MaxLineWidth {
+			t.Fatalf("%s(%q): width %d", fn, in, w)
+		}
+	case modeIdent:
+		if w := uniseg.StringWidth(out); w > MaxIdentWidth {
+			t.Fatalf("%s(%q): width %d", fn, in, w)
+		}
+	}
+}
+
+// FuzzLine: no control, ESC, or bidirectional control in any output; one
+// line; bounded width; idempotent.
+func FuzzLine(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		out := Line(s).String()
+		checkSafe(t, "Line", s, out, modeLine)
+		if again := Line(out).String(); again != out {
+			t.Fatalf("Line not idempotent: %q -> %q -> %q", s, out, again)
+		}
+	})
+}
+
+// FuzzIdent: as FuzzLine, and no default-ignorable code point; Name never
+// returns something invisible when the user_id is visible.
+func FuzzIdent(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		out := Ident(s).String()
+		checkSafe(t, "Ident", s, out, modeIdent)
+		if again := Ident(out).String(); again != out {
+			t.Fatalf("Ident not idempotent: %q -> %q -> %q", s, out, again)
+		}
+		if IdentUnchanged(s) != (out == s) {
+			t.Fatal("IdentUnchanged disagrees with Ident")
+		}
+		if n := Name(s, "alice").String(); !visible(n) {
+			t.Fatalf("Name(%q, alice) = %q", s, n)
+		}
+	})
+}
+
+// FuzzBlock: as FuzzLine, but \n and \t are kept and nothing is cut.
+func FuzzBlock(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		out := Block(s).String()
+		checkSafe(t, "Block", s, out, modeBlock)
+		if again := Block(out).String(); again != out {
+			t.Fatalf("Block not idempotent: %q -> %q -> %q", s, out, again)
+		}
+		if o := Outgoing(s); strings.IndexFunc(o, isBidi) >= 0 {
+			t.Fatalf("Outgoing(%q) = %q", s, o)
+		}
+	})
+}
+
+// FuzzURL: Text is safe; an openable URL is printable ASCII, http or https,
+// without userinfo; URL is stable on its own output.
+func FuzzURL(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		l := URL(s)
+		text := l.Text().String()
+		checkSafe(t, "URL", s, text, modeBlock)
+		if strings.ContainsAny(text, "\n\t") {
+			t.Fatalf("URL(%q) = %q: line break", s, text)
+		}
+		if l.CanOpen() && l.Suspicious() {
+			t.Fatal("open and suspicious")
+		}
+		if l.CanOpen() || l.Suspicious() {
+			for i := 0; i < len(text); i++ {
+				if text[i] <= 0x20 || text[i] >= 0x7f {
+					t.Fatalf("URL(%q) = %q: byte %#x", s, text, text[i])
+				}
+			}
+			if !strings.HasPrefix(text, "http://") && !strings.HasPrefix(text, "https://") {
+				t.Fatalf("URL(%q) = %q: scheme", s, text)
+			}
+			if l.Host().String() == "" || !strings.Contains(text, l.Host().String()) {
+				t.Fatalf("URL(%q): host %q not in %q", s, l.Host(), text)
+			}
+			again := URL(text)
+			if again.Text() != l.Text() || again.CanOpen() != l.CanOpen() || again.Suspicious() != l.Suspicious() {
+				t.Fatalf("URL not stable: %q -> %q -> %q", s, text, again.Text())
+			}
+		} else if l.Host().String() != "" {
+			t.Fatalf("URL(%q): text with host %q", s, l.Host())
+		}
+	})
+}
+
+// FuzzKey: Key is idempotent and ignores what Ident removes.
+func FuzzKey(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		k := Key(s)
+		if !utf8.ValidString(k) {
+			t.Fatalf("Key(%q) invalid UTF-8", s)
+		}
+		if Key(k) != k {
+			t.Fatalf("Key not idempotent: %q -> %q -> %q", s, k, Key(k))
+		}
+		if strings.IndexFunc(k, func(r rune) bool { return isControl(r) || isBidi(r) || isIgnorable(r) }) >= 0 {
+			t.Fatalf("Key(%q) = %q holds a removed rune", s, k)
+		}
+	})
+}
+
+// FuzzFit: Fit gives exactly the asked width.
+func FuzzFit(f *testing.F) {
+	for _, s := range widthCorpus {
+		f.Add(s, uint8(5))
+	}
+	f.Fuzz(func(t *testing.T, s string, n uint8) {
+		for _, safe := range []Safe{Line(s), Ident(s)} {
+			if got := Fit(safe, int(n)); got.Width() != int(n) {
+				t.Fatalf("Fit(%q, %d) = %q, width %d", safe, n, got, got.Width())
+			}
+		}
+	})
+}

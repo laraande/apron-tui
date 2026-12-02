@@ -32,7 +32,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 
 | ID | Question (short) | How | Matters in | Test | Status |
 |---|---|---|---|---|---|
-| N1 | Terminal cannot isolate text direction | ours | M1 | — | open, interim |
+| N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | — | open, interim |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
@@ -80,6 +80,8 @@ bidirectional algorithm.
   U+2066–U+2069, U+200E, U+200F, U+061C) from every server string and from
   the text that the user sends. A view overlay shows what was removed as
   placeholders such as `⟨U+202E⟩`. Design §9.1, §8.6.
+- Code: `internal/sanitize` (`isBidi`, used by `Line`, `Ident`, `Block`,
+  `Outgoing`, and `Key`). The view overlay's placeholders come with D§8.6 (M3).
 
 ### N2. Room records without `log_id` (§2.3, §3.4, §4.3.3)
 

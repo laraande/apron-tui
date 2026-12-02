@@ -1,0 +1,332 @@
+package sanitize
+
+import (
+	"strings"
+	"testing"
+)
+
+const bom = "\xef\xbb\xbf" // U+FEFF, spelled in bytes
+
+// Escape sequences of every kind (design §9.1 step 2), with what Line and
+// Block make of them.
+var escapeCases = []struct {
+	name, in, line, block string
+}{
+	{"SGR", "a\x1b[31mred\x1b[0mb", "aredb", "a␛red␛b"},
+	{"CSI private", "\x1b[?1049hx", "x", "␛x"},
+	{"OSC title BEL", "x\x1b]0;evil\x07y", "xy", "x␛y"},
+	{"OSC 52 ST", "x\x1b]52;c;ZXZpbA==\x1b\\y", "xy", "x␛y"},
+	{"OSC 8 link", "\x1b]8;;http://evil/\x1b\\click\x1b]8;;\x1b\\", "click", "␛click␛"},
+	{"DCS sixel", "\x1bPq#0;2;0;0;0\x1b\\x", "x", "␛x"},
+	{"APC kitty", "\x1b_Gf=100;AAAA\x1b\\x", "x", "␛x"},
+	{"PM", "\x1b^secret\x1b\\x", "x", "␛x"},
+	{"SOS", "\x1bXsecret\x1b\\x", "x", "␛x"},
+	{"8-bit CSI", "\u009b31mX", "X", "␛X"},
+	{"8-bit OSC ST", "\u009d0;t\u009cX", "X", "␛X"},
+	{"8-bit DCS", "\u0090q\u009cX", "X", "␛X"},
+	{"8-bit APC", "\u009fG\u009cX", "X", "␛X"},
+	{"charset", "a\x1b(Bb", "ab", "a␛b"},
+	{"DECALN", "a\x1b#8b", "ab", "a␛b"},
+	{"DECSC RIS", "a\x1b7\x1bcb", "ab", "a␛␛b"},
+	{"CAN aborts CSI", "\x1b[31\x18m", "m", "␛m"},
+	{"SUB aborts OSC", "\x1b]0;t\x1ax", "x", "␛x"},
+	{"ESC ends OSC", "\x1b]0;t\x1b[31mX", "X", "␛␛X"},
+	{"C0 inside CSI", "\x1b[3\n1mX", "X", "␛X"},
+	{"unterminated OSC", "a\x1b]0;rest of text", "a", "a␛"},
+	{"unterminated CSI", "a\x1b[31", "a", "a␛"},
+	{"lone ESC end", "a\x1b", "a", "a␛"},
+	{"ESC non-ASCII", "\x1bé", "é", "␛é"},
+	{"ESC ESC", "\x1b\x1b[1mx", "x", "␛␛x"},
+	{"ESC DEL", "\x1b\x7fx", "x", "␛x"},
+	{"CSI ends at non-ASCII", "\x1b[3éx", "éx", "␛éx"},
+}
+
+func TestEscapeSequences(t *testing.T) {
+	for _, c := range escapeCases {
+		if got := Line(c.in).String(); got != c.line {
+			t.Errorf("%s: Line(%q) = %q, want %q", c.name, c.in, got, c.line)
+		}
+		if got := Ident(c.in).String(); got != c.line {
+			t.Errorf("%s: Ident(%q) = %q, want %q", c.name, c.in, got, c.line)
+		}
+		if got := Block(c.in).String(); got != c.block {
+			t.Errorf("%s: Block(%q) = %q, want %q", c.name, c.in, got, c.block)
+		}
+	}
+}
+
+func TestControls(t *testing.T) {
+	cases := []struct {
+		name, in, line, ident, block string
+	}{
+		{"C0", "a\x00b\x07c\x08d\x0ce", "abcde", "abcde", "abcde"},
+		{"DEL and C1", "a\x7fb\u0085c\u0084d", "abcd", "abcd", "abcd"},
+		{"invalid UTF-8", "a\xffb", "a�b", "a�b", "a�b"},
+		{"raw 8-bit CSI byte", "\x9b31m", "�31m", "�31m", "�31m"},
+		{"CRLF", "a\r\nb", "a b", "a b", "a\nb"},
+		{"tab", "a\tb", "a b", "a b", "a\tb"},
+		{"line separators", "a\u2028b\u2029c", "a b c", "a b c", "a\nb\nc"},
+		{"BOM", "a" + bom + "b", "ab", "ab", "ab"},
+		{"zero width space", "a\u200Bb", "a\u200Bb", "ab", "a\u200Bb"},
+		{"ZWJ emoji", "👩\u200D💻", "👩\u200D💻", "👩💻", "👩\u200D💻"},
+		{"Hangul filler", "a\u3164b", "a\u3164b", "ab", "a\u3164b"},
+		{"tag character", "a\U000E0041b", "a\U000E0041b", "ab", "a\U000E0041b"},
+		{"variation selector", "a\uFE0Fb", "a\uFE0Fb", "ab", "a\uFE0Fb"},
+		{"interlinear annotation", "a\uFFF9b\uFFFBc", "a\uFFF9b\uFFFBc", "abc", "a\uFFF9b\uFFFBc"},
+		{"white space", "  Ada \u00A0 Lovelace\u3000\t", "  Ada \u00A0 Lovelace\u3000 ", "Ada Lovelace", "  Ada \u00A0 Lovelace\u3000\t"},
+	}
+	for _, c := range cases {
+		if got := Line(c.in).String(); got != c.line {
+			t.Errorf("%s: Line(%q) = %q, want %q", c.name, c.in, got, c.line)
+		}
+		if got := Ident(c.in).String(); got != c.ident {
+			t.Errorf("%s: Ident(%q) = %q, want %q", c.name, c.in, got, c.ident)
+		}
+		if got := Block(c.in).String(); got != c.block {
+			t.Errorf("%s: Block(%q) = %q, want %q", c.name, c.in, got, c.block)
+		}
+	}
+}
+
+// N1: a terminal cannot isolate text direction, so every bidirectional
+// control is removed from every server string and from what the user sends.
+func TestN1_AllBidiControlsRemoved(t *testing.T) {
+	bidi := []rune{0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c}
+	for _, r := range bidi {
+		in := "file" + string(r) + "gpj.exe"
+		for name, got := range map[string]string{
+			"Line":     Line(in).String(),
+			"Ident":    Ident(in).String(),
+			"Block":    Block(in).String(),
+			"Outgoing": Outgoing(in),
+		} {
+			if got != "filegpj.exe" {
+				t.Errorf("%s(%U) = %q", name, r, got)
+			}
+		}
+	}
+	if got := Outgoing("keep\x1b[31m\u200B\n"); got != "keep\x1b[31m\u200B\n" {
+		t.Errorf("Outgoing removed more than bidi controls: %q", got)
+	}
+}
+
+func TestMarks(t *testing.T) {
+	five := "\u0301\u0302\u0303\u0304\u0305"
+	cases := []struct {
+		name, in, line, block string
+	}{
+		{"capped", "e" + five + "\u0306x", "e\u0301\u0302\u0303\u0304x", "e\u0301\u0302\u0303\u0304x"},
+		{"four kept", "e\u0301\u0302\u0303\u0304", "e\u0301\u0302\u0303\u0304", "e\u0301\u0302\u0303\u0304"},
+		{"leading mark", "\u0301abc", "◌\u0301abc", "◌\u0301abc"},
+		{"leading ZWJ", "\u200D\u0301x", "◌\u200D\u0301x", "◌\u200D\u0301x"},
+		{"leading VS", "\uFE0Fx", "◌\uFE0Fx", "◌\uFE0Fx"},
+		{"after newline", "a\n\u0301b", "a \u0301b", "a\n◌\u0301b"},
+		{"after tab", "a\t\u0301b", "a \u0301b", "a\t◌\u0301b"},
+		{"after removed control", "\x00\u0301", "◌\u0301", "◌\u0301"},
+		{"after removed escape", "\x1b[1m\u0301", "◌\u0301", "␛\u0301"},
+		{"after zero width space", "\u200b\u0301x", "\u200b◌\u0301x", "\u200b◌\u0301x"},
+		// U+1AE5 is a mark in Go's tables but not in uniseg's: capped all the same.
+		{"newer marks capped", "e" + strings.Repeat("\u1AE5", 6), "e" + strings.Repeat("\u1AE5", 4), "e" + strings.Repeat("\u1AE5", 4)},
+		{"leading spacing mark", "\u093F\u0915", "◌\u093F\u0915", "◌\u093F\u0915"},
+	}
+	for _, c := range cases {
+		if got := Line(c.in).String(); got != c.line {
+			t.Errorf("%s: Line(%q) = %q, want %q", c.name, c.in, got, c.line)
+		}
+		if got := Block(c.in).String(); got != c.block {
+			t.Errorf("%s: Block(%q) = %q, want %q", c.name, c.in, got, c.block)
+		}
+	}
+	// Ident removes the ZWJ and the variation selector before step 6.
+	if got := Ident("\u200D\u0301x").String(); got != "◌\u0301x" {
+		t.Errorf("Ident = %q", got)
+	}
+	if got := Ident("  \u0301x").String(); got != "◌\u0301x" {
+		t.Errorf("Ident after trimmed space = %q", got)
+	}
+}
+
+func TestWidthLimit(t *testing.T) {
+	long := strings.Repeat("a", 600)
+	got := Line(long)
+	if got.Width() != MaxLineWidth || !strings.HasSuffix(got.String(), "…") {
+		t.Errorf("Line width %d, suffix %q", got.Width(), got.String()[len(got.String())-3:])
+	}
+	if s := Line(strings.Repeat("a", MaxLineWidth)).String(); strings.HasSuffix(s, "…") {
+		t.Error("Line cut text that fit")
+	}
+	wide := Ident(strings.Repeat("字", 100))
+	if w := wide.Width(); w > MaxIdentWidth || w < MaxIdentWidth-1 {
+		t.Errorf("Ident width %d", w)
+	}
+	if !strings.HasSuffix(wide.String(), "字…") {
+		t.Errorf("Ident cut %q", wide.String())
+	}
+	if b := Block(long + "\n" + long).String(); b != long+"\n"+long {
+		t.Error("Block cut")
+	}
+}
+
+func TestName(t *testing.T) {
+	cases := []struct{ name, id, want string }{
+		{"Ada", "ada", "Ada"},
+		{"\u3164", "alice", "alice"},
+		{"  \u200B ", "bob", "bob"},
+		{"\u2800", "carol", "carol"},
+		{"\x1b]0;x\x07", "dave", "dave"},
+		{"", "eve", "eve"},
+		{"\u202E", "\u202Emallory", "mallory"},
+	}
+	for _, c := range cases {
+		if got := Name(c.name, c.id).String(); got != c.want {
+			t.Errorf("Name(%q, %q) = %q, want %q", c.name, c.id, got, c.want)
+		}
+	}
+}
+
+// V-S-3: an ID with a removed character is not equal to its Ident form.
+func TestIdentUnchanged(t *testing.T) {
+	for _, s := range []string{"alice", "guest_1234", "Ada Lovelace", "\u0430lice", "字"} {
+		if !IdentUnchanged(s) {
+			t.Errorf("IdentUnchanged(%q) = false", s)
+		}
+	}
+	for _, s := range []string{"al\u200Bice", "alice\u3164", "a  b", " a", "a\u202E", "a\x1b[1m", "a\uFE0F", "\u0301a", "a" + bom} {
+		if IdentUnchanged(s) {
+			t.Errorf("IdentUnchanged(%q) = true", s)
+		}
+	}
+}
+
+// S-M2 and V-S-3: look-alike names and IDs share a collision key.
+func TestKey(t *testing.T) {
+	same := [][]string{
+		{"Alice", "\u0410lice", "Alice\u3164", "Al\u200Bice", "alice", "ALICE", "AIice", "A1ice", "Ａlice", "\U0001D400lice", " Alice ", "Ali\u0441e", "Al\u202Eice"},
+		{"bob", "Bob", "\u0412ob", "b\u043Eb", "b0b", "ｂｏｂ"},
+		{"mallory", "rnallory", "\u043Callory"},
+		{"dave", "clave"},
+		{"Hank", "\u041Dank", "\u0397ank"},
+		{"Ada Lovelace", "Ada  Lovelace", "Ada\u00A0Lovelace", "Ada\tLovelace"},
+		{"zoë", "zoe\u0308", "zo\u0435\u0308"},
+	}
+	for _, group := range same {
+		k := Key(group[0])
+		for _, s := range group[1:] {
+			if got := Key(s); got != k {
+				t.Errorf("Key(%q) = %q, Key(%q) = %q; want equal", s, got, group[0], k)
+			}
+		}
+	}
+	differ := [][2]string{{"alice", "bob"}, {"alice", "alicia"}, {"Ada Lovelace", "AdaLovelace"}, {"zoe", "zoë"}}
+	for _, p := range differ {
+		if Key(p[0]) == Key(p[1]) {
+			t.Errorf("Key(%q) == Key(%q)", p[0], p[1])
+		}
+	}
+	// The §12 M0 cases by name.
+	for _, s := range []string{"\u0410lice", "Alice\u3164", "Al\u200Bice"} {
+		if Key(s) != Key("Alice") {
+			t.Errorf("Key(%q) != Key(Alice)", s)
+		}
+	}
+	if Key("\u0430lice") != Key("alice") {
+		t.Error("Cyrillic \u0430lice and alice differ")
+	}
+}
+
+func TestURL(t *testing.T) {
+	cases := []struct {
+		in, text, host   string
+		open, suspicious bool
+	}{
+		{"https://example.com/path?q=1#f", "https://example.com/path?q=1#f", "example.com", true, false},
+		{"http://example.com", "http://example.com", "example.com", true, false},
+		{"https://EXAMPLE.com/A", "https://example.com/A", "example.com", true, false},
+		{"https://chat.example@evil.example/", "https://chat.example@evil.example/", "evil.example", false, true},
+		{"https://u:p@evil.example/", "https://u:p@evil.example/", "evil.example", false, true},
+		{"https://\u0430pple.com/", "https://xn--pple-43d.com/", "xn--pple-43d.com", true, false},
+		{"https://bücher.de/", "https://xn--bcher-kva.de/", "xn--bcher-kva.de", true, false},
+		{"http://[::1]:8080/x", "http://[::1]:8080/x", "[::1]:8080", true, false},
+		{"https://127.0.0.1:443/", "https://127.0.0.1:443/", "127.0.0.1:443", true, false},
+		{"https://example.com:/", "https://example.com/", "example.com", true, false},
+		{"https://example.com/?q=\u202E", "https://example.com/?q=%E2%80%AE", "example.com", true, false},
+		{"https://example.com/?q=a b", "https://example.com/?q=a%20b", "example.com", true, false},
+		{"https://example.com/a b/é", "https://example.com/a%20b/%C3%A9", "example.com", true, false},
+		{"https://example.com/#\u202E", "https://example.com/#%E2%80%AE", "example.com", true, false},
+		{"javascript:alert(1)", "javascript:alert(1)", "", false, false},
+		{"file:///etc/passwd", "file:///etc/passwd", "", false, false},
+		{"apron:?room=x", "apron:?room=x", "", false, false},
+		{"https:opaque", "https:opaque", "", false, false},
+		{"https://", "https://", "", false, false},
+		{"/relative", "/relative", "", false, false},
+		{"https://exa\u202Emple.com/", "https://example.com/", "", false, false},
+		{"https://example.com/\x1b[31m", "https://example.com/", "", false, false},
+		{"https://a b.com", "https://a b.com", "", false, false},
+		{"https://[fe80::1%25eth0]/", "https://[fe80::1%25eth0]/", "", false, false},
+	}
+	for _, c := range cases {
+		l := URL(c.in)
+		if l.Text().String() != c.text || l.Host().String() != c.host || l.CanOpen() != c.open || l.Suspicious() != c.suspicious {
+			t.Errorf("URL(%q) = {%q %q open=%v suspicious=%v}, want {%q %q %v %v}",
+				c.in, l.Text(), l.Host(), l.CanOpen(), l.Suspicious(), c.text, c.host, c.open, c.suspicious)
+		}
+	}
+}
+
+// A hostile-width corpus: Fit gives exactly the asked number of cells by the
+// client's own table, whatever the clusters.
+var widthCorpus = []string{
+	"", "abc", "字字字", "👩\u200D👩\u200D👧\u200D👦", "🇺🇸🇺", "e\u0301",
+	"a\u0301\u0302\u0303\u0304\u0305\u0306", "\u1100\u1161\u11A8", "☺\uFE0F", "☺\uFE0E",
+	"Ａ", "\u0B95\u0BCD\u0BB7", "x\u200By", "\u0301", "👍🏽", "#\uFE0F\u20E3",
+	"\U000E0067", "\uFDFA", "\u2E3B", "a\tb\nc", "\u3164\u3164", "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F",
+}
+
+func TestFit(t *testing.T) {
+	for _, s := range widthCorpus {
+		for _, safe := range []Safe{Line(s), Ident(s)} {
+			for n := 0; n <= 12; n++ {
+				f := Fit(safe, n)
+				if f.Width() != n {
+					t.Errorf("Fit(%q, %d) = %q, width %d", safe, n, f, f.Width())
+				}
+			}
+		}
+	}
+	if got := Fit(Line("abcdef"), 4).String(); got != "abc…" {
+		t.Errorf("Fit cut = %q", got)
+	}
+	if got := Fit(Line("字字"), 2).String(); got != "… " {
+		t.Errorf("Fit wide = %q", got)
+	}
+	if got := Fit(Line("ab"), 4).String(); got != "ab  " {
+		t.Errorf("Fit pad = %q", got)
+	}
+}
+
+func TestIdempotent(t *testing.T) {
+	var corpus []string
+	for _, c := range escapeCases {
+		corpus = append(corpus, c.in)
+	}
+	corpus = append(corpus, widthCorpus...)
+	corpus = append(corpus, strings.Repeat("字", 400), strings.Repeat("a\u0301", 600))
+	for _, s := range corpus {
+		for name, f := range map[string]func(string) Safe{"Line": Line, "Ident": Ident, "Block": Block} {
+			once := f(s).String()
+			if twice := f(once).String(); twice != once {
+				t.Errorf("%s not idempotent on %q: %q then %q", name, s, once, twice)
+			}
+		}
+		if k := Key(s); Key(k) != k {
+			t.Errorf("Key not idempotent on %q", s)
+		}
+	}
+}
+
+func TestZeroSafe(t *testing.T) {
+	var s Safe
+	if s.String() != "" || s.Width() != 0 {
+		t.Error("zero Safe is not empty")
+	}
+}

@@ -1,0 +1,22 @@
+// Package sanitize is the only producer of screen-safe text
+// (docs/DESIGN.md §9.1). Every string that came from a server is hostile:
+// before it is drawn, copied, or put into an input it goes through one of
+//
+//   - [Line]: single-line text (errors, status values, labels, file titles);
+//   - [Ident]: identity fields (names, titles, user_id, room_id);
+//   - [Block]: multi-line text (message text, descriptions, welcome);
+//   - [URL]: every URL that is shown, opened, or copied (§9.3).
+//
+// They return [Safe], a type that only this package can construct, so an
+// unsanitized string does not compile into a draw call. [Outgoing] cleans text
+// that the user sends, and [Key] gives the collision key that look-alike names
+// and IDs are compared under (§9.2).
+//
+// The spec asks clients to ignore bidirectional overrides and to isolate the
+// direction of user-written strings (§3.5.2, §5.4). A terminal cannot
+// isolate, so every bidirectional control is removed (N1).
+//
+// This package imports no Charm package: its width table (rivo/uniseg) is the
+// client's own, and the layout pads and cuts with [Fit] so that a cluster whose
+// width the terminal disagrees about cannot shift a border.
+package sanitize
