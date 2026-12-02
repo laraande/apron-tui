@@ -1,7 +1,10 @@
-apron-tui keys --record · step 1 of 39 · Ctrl+C quits
-without saving
+apron-tui keys --record · step 1 of 39 · Ctrl+B back ·
+Ctrl+C quits without saving
 Saving as: Test Term (--name changes it)
 Near the end you paste: copy two lines of any text now.
 » Press Return
+
+   Press ▐[1;7m Return [m▌
+
   waiting (nothing in 15 s counts as missing)
 ────────────────────────────────────────────────────────────

@@ -44,12 +44,26 @@ go build -o apron-tui ./cmd/apron-tui
 Before you start, copy two lines of any text: the paste step near the end
 pastes them (it waits 60 seconds, so you can still copy something then).
 It asks for one key at a time, about 40 in all, and takes 3 to 5 minutes.
-Press each key once and wait for the next prompt. The two typing steps
-show what you typed and the next key; take your time, and after a wrong
-key press Backspace to start the step over. Each step keeps only its own kind of input, so a
-stray click, scroll, or window switch does not end a key step. A key that
-does nothing counts as missing after 15 seconds, which is a result too:
-some terminals keep a key for themselves.
+The key to press is in a box that stays in place; press it once and wait
+for the next prompt. The two typing steps also show the whole text in a
+row, with an arrow under the next key; take your time. Each step keeps
+only its own kind of input, so a stray click, scroll, or window switch
+does not end a key step. A key that does nothing counts as missing after
+15 seconds, which is a result too: some terminals keep a key for
+themselves.
+
+Mistakes can be fixed:
+
+- **Ctrl+B** (no step asks for it) undoes the latest input: it starts the
+  current step over, or, when the current step has nothing yet, goes back
+  to the step before.
+- In a typing step, **Backspace** after a wrong key starts the step over.
+- **At the end**, a review lists every step that did not arrive as
+  expected, all marked. Space unmarks one (a key the terminal really does
+  not deliver), Enter records the marked ones again, and `s` saves as it
+  is. After the redo, the review comes back if a step is still not as
+  expected. A wrong key never shows as ✓, so the review catches every
+  slip.
 
 - The terminal's name comes from `$TERM_PROGRAM` and `$TERM_PROGRAM_VERSION`,
   and the screen shows it. Inside a multiplexer (tmux, or rex started from

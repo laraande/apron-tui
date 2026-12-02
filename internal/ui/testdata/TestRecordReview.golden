@@ -1,0 +1,11 @@
+apron-tui keys --record · review
+Saving as: Test Term (--name changes it)
+Done: 0 of 2 ✓. Not as expected:
+
+> [1m[x] f1           arrived as: 1[m
+  [x] pgup         arrived as: f1
+
+Space marks · Enter records the marked steps again (none
+marked: saves) · s saves as it is · Ctrl+C quits without
+saving
+────────────────────────────────────────────────────────────

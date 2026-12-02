@@ -383,23 +383,42 @@ func onlyStep(id string) []string {
 	return slices.DeleteFunc(StepIDs(), func(s string) bool { return s == id })
 }
 
-// TestRecordTypingProgress: a typing step shows what was typed and the
-// next key, so a skipped key shows at once.
+// TestRecordTypingProgress: a typing step shows the next key in a slot
+// that stays in place, and the text in a fixed row.
 func TestRecordTypingProgress(t *testing.T) {
 	r := newRecorder(t, onlyStep("text")...)
-	r.send(tea.WindowSizeMsg{Width: 80, Height: 10})
+	r.send(tea.WindowSizeMsg{Width: 80, Height: 12})
 	r.start("")
-	if v := r.m.View().Content; !strings.Contains(v, "next: 1") {
+	if v := plain(r.m.View().Content); !strings.Contains(v, "Next ▐ 1 ▌") || !strings.Contains(v, "1 j k g G ? +") {
 		t.Errorf("no next key before typing:\n%s", v)
 	}
 	r.send(rawMsg("1jkgG"))
-	if v := r.m.View().Content; !strings.Contains(v, "typed: 1 j k g G · next: ?") {
-		t.Errorf("progress not shown:\n%s", v)
+	v := r.m.View().Content
+	if !strings.Contains(plain(v), "Next ▐ ? ▌") {
+		t.Errorf("next key not shown:\n%s", plain(v))
+	}
+	if !strings.Contains(v, "\x1b[1;7m ? \x1b[m") {
+		t.Errorf("next key not bold and reversed:\n%q", v)
 	}
 	r.send(rawMsg("+"))
-	if v := r.m.View().Content; !strings.Contains(v, "expected ?") || !strings.Contains(v, "Backspace") {
+	if v := plain(r.m.View().Content); !strings.Contains(v, "Next ▐ Backspace ▌") || !strings.Contains(v, "expected ?, got +") {
 		t.Errorf("wrong key not shown:\n%s", v)
 	}
+}
+
+// plain drops the SGR sequences of a view.
+func plain(v string) string {
+	var b strings.Builder
+	for i := 0; i < len(v); i++ {
+		if v[i] == 0x1b {
+			for i < len(v) && v[i] != 'm' {
+				i++
+			}
+			continue
+		}
+		b.WriteByte(v[i])
+	}
+	return b.String()
 }
 
 // TestRecordTypingBackspace: after a wrong key, Backspace starts the
@@ -423,20 +442,119 @@ func TestRecordTypingBackspace(t *testing.T) {
 	}
 }
 
-func TestTypingProgress(t *testing.T) {
-	for _, c := range []struct {
-		typed []string
-		want  string
-	}{
-		{nil, "typed: nothing yet · next: a · then: b c"},
-		{[]string{"a"}, "typed: a · next: b · then: c"},
-		{[]string{"a", "b"}, "typed: a b · next: c"},
-		{[]string{"a", "b", "c"}, "typed: a b c ✓"},
-		{[]string{"a", "c"}, "typed: a c · expected b where you typed c · Backspace starts this step over"},
-		{[]string{"a", "b", "c", "d"}, "typed: a b c d · expected nothing more where you typed d · Backspace starts this step over"},
-	} {
-		if got := typingProgress("abc", c.typed); got != c.want {
-			t.Errorf("%q: %q, want %q", c.typed, got, c.want)
+// TestRecordBack: Ctrl+B goes back one step and records it again.
+func TestRecordBack(t *testing.T) {
+	for _, ctrlB := range []string{"\x02", "\x1b[98;5u"} {
+		r := newRecorder(t, slices.DeleteFunc(StepIDs(), func(id string) bool { return id == "enter" || id == "tab" })...)
+		r.start("")
+		if r.send(rawMsg(ctrlB)) == nil || r.m.current().id != "enter" || len(r.m.buf) != 0 {
+			t.Fatalf("%q at the first step: step %s, buf %q", ctrlB, r.m.current().id, r.m.buf)
 		}
+		r.press("j") // a typo at the Return step
+		if r.m.current().id != "tab" {
+			t.Fatalf("at %s, want tab", r.m.current().id)
+		}
+		if r.send(rawMsg(ctrlB)) == nil {
+			t.Fatalf("%q: no wait after going back", ctrlB)
+		}
+		if r.m.current().id != "enter" || len(r.m.rec.Steps) != 0 || len(r.m.results) != 0 {
+			t.Fatalf("%q: not back at enter: step %s, steps %v, results %v", ctrlB, r.m.current().id, r.m.rec.Steps, r.m.results)
+		}
+		r.press("\r")
+		if !isQuit(r.press("\t")) {
+			t.Fatalf("%q: no quit after the last step", ctrlB)
+		}
+		if string(r.m.rec.Steps["enter"].bytes) != "\r" || !r.m.done {
+			t.Errorf("%q: enter = %q, done %v", ctrlB, r.m.rec.Steps["enter"].bytes, r.m.done)
+		}
+	}
+}
+
+// TestRecordReview: steps that are not as expected are listed at the end;
+// the marked ones are recorded again, s saves as it is.
+func TestRecordReview(t *testing.T) {
+	r := newRecorder(t, slices.DeleteFunc(StepIDs(), func(id string) bool { return id == "f1" || id == "pgup" })...)
+	r.send(tea.WindowSizeMsg{Width: 60, Height: 14})
+	r.start("")
+	r.press("1")             // F1 step: a typo
+	cmd := r.press("\x1bOP") // F1 arrives at the Page Up step
+	if isQuit(cmd) || !r.m.reviewing {
+		t.Fatal("no review after two wrong steps")
+	}
+	golden.RequireEqual(t, []byte(r.m.View().Content))
+	r.send(tea.KeyPressMsg{Code: tea.KeyDown})
+	r.send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}) // unmark pgup
+	if cmd := r.send(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd == nil || r.m.reviewing || r.m.current().id != "f1" {
+		t.Fatalf("Enter did not start the redo at f1 (reviewing %v)", r.m.reviewing)
+	}
+	if _, ok := r.m.rec.Steps["f1"]; ok {
+		t.Error("the old f1 stays while it is recorded again")
+	}
+	r.press("\x1bOP")
+	if !r.m.reviewing { // pgup is still wrong
+		t.Fatal("no second review")
+	}
+	if !isQuit(r.send(tea.KeyPressMsg{Code: 's', Text: "s"})) || !r.m.done {
+		t.Fatal("s does not save")
+	}
+	if got := string(r.m.rec.Steps["f1"].bytes); got != "\x1bOP" {
+		t.Errorf("f1 = %q", got)
+	}
+	if got := string(r.m.rec.Steps["pgup"].bytes); got != "\x1bOP" {
+		t.Errorf("pgup = %q, want the wrong one kept", got)
+	}
+}
+
+func TestRecordReviewNoneMarkedSaves(t *testing.T) {
+	r := newRecorder(t, onlyStep("f1")...)
+	r.start("")
+	r.press("1")
+	r.send(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if !isQuit(r.send(tea.KeyPressMsg{Code: tea.KeyEnter})) || !r.m.done {
+		t.Error("Enter with nothing marked does not save")
+	}
+}
+
+// Ctrl+C on the review screen quits without saving (and does not panic).
+func TestRecordReviewCtrlC(t *testing.T) {
+	r := newRecorder(t, onlyStep("f1")...)
+	r.start("")
+	r.press("1")
+	if !isQuit(r.send(rawMsg("\x03"))) || !r.m.aborted || r.m.done {
+		t.Error("Ctrl+C on the review screen does not quit without saving")
+	}
+}
+
+func TestKeyLabel(t *testing.T) {
+	for id, want := range map[string]string{
+		"enter": "Return", "ctrl+j": "Ctrl+J", "alt+x": "Alt+X", "alt+up": "Alt+Up",
+		"shift+enter": "Shift+Return", "pgup": "Page Up", "f1": "F1", "space": "Space",
+		"paste": "", "text": "",
+	} {
+		s, _ := stepByID(id)
+		if got := keyLabel(s); got != want {
+			t.Errorf("keyLabel(%s) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+// TestRecordBackUndoesLatest: Ctrl+B while the current step has input
+// starts that step over; it goes to the step before only when the current
+// one has none yet (found driving it in rex).
+func TestRecordBackUndoesLatest(t *testing.T) {
+	r := newRecorder(t, slices.DeleteFunc(StepIDs(), func(id string) bool { return id == "enter" || id == "f1" })...)
+	r.start("")
+	r.press("\r")
+	r.send(rawMsg("1")) // F1 step: a typo, still waiting for quiet
+	r.send(rawMsg("\x02"))
+	if r.m.current().id != "f1" || len(r.m.buf) != 0 {
+		t.Fatalf("at %s with %q, want f1 started over", r.m.current().id, r.m.buf)
+	}
+	if string(r.m.rec.Steps["enter"].bytes) != "\r" {
+		t.Error("the step before was dropped")
+	}
+	r.send(rawMsg("\x02")) // nothing typed now: back to Return
+	if r.m.current().id != "enter" {
+		t.Errorf("at %s, want enter", r.m.current().id)
 	}
 }
