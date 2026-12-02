@@ -158,6 +158,11 @@ func (m *recordModel) raw(b []byte) tea.Cmd {
 		return nil
 	}
 	s := m.current()
+	if s.kind == stepText && slices.ContainsFunc(typedKeys(keep, m.rec.Term), isBackspace) {
+		// A wrong key: Backspace starts the typing step over.
+		m.buf = nil
+		return m.wait(waitFirst, stepWait)
+	}
 	repeats := s.kind == stepWheel || s.kind == stepFocus
 	if repeats && judge(s, recordedStep{bytes: m.buf}, true, m.rec.Term).state == stateOK {
 		// Wheel momentum and repeated focus reports: absorbed, not saved
@@ -171,8 +176,9 @@ func (m *recordModel) raw(b []byte) tea.Cmd {
 		return m.wait(waitQuiet, stepQuiet)
 	case ok:
 		return m.wait(waitGrace, stepGrace)
-	case s.kind == stepText && strings.HasPrefix(s.want[0], typedText(m.buf, m.rec.Term)):
-		// Still typing (maybe looking for ? on another keyboard layer).
+	case s.kind == stepText:
+		// Still typing (maybe looking for ? on another keyboard layer), or
+		// a wrong key and time to press Backspace.
 		return m.wait(waitQuiet, stepWait)
 	case s.kind == stepFocus:
 		// Focus out comes first, focus in maybe much later.
@@ -181,15 +187,44 @@ func (m *recordModel) raw(b []byte) tea.Cmd {
 	return m.wait(waitQuiet, stepQuiet)
 }
 
-// typedText is the text of the key presses in b.
-func typedText(b []byte, term string) string {
-	var t strings.Builder
+// typedKeys is the key presses in b, as uv names them ("j", "?", "enter").
+func typedKeys(b []byte, term string) []string {
+	var keys []string
 	for _, ev := range decodeInput(b, term) {
 		if k, ok := ev.(uv.KeyPressEvent); ok {
-			t.WriteString(uv.Key(k).String())
+			keys = append(keys, uv.Key(k).String())
 		}
 	}
-	return t.String()
+	return keys
+}
+
+func isBackspace(k string) bool { return k == "backspace" || k == "ctrl+h" }
+
+// typingProgress says how far a typing step is: the keys typed so far and
+// the next one, or the first wrong key and how to start over.
+func typingProgress(want string, typed []string) string {
+	keys := strings.Split(want, "")
+	done := "typed: " + strings.Join(typed, " ")
+	if len(typed) == 0 {
+		done = "typed: nothing yet"
+	}
+	for i, k := range typed {
+		if i >= len(keys) || k != keys[i] {
+			exp := "nothing more"
+			if i < len(keys) {
+				exp = keys[i]
+			}
+			return fmt.Sprintf("%s · expected %s where you typed %s · Backspace starts this step over", done, exp, k)
+		}
+	}
+	if len(typed) == len(keys) {
+		return done + " ✓"
+	}
+	p := done + " · next: " + keys[len(typed)]
+	if rest := keys[len(typed)+1:]; len(rest) > 0 {
+		p += " · then: " + strings.Join(rest, " ")
+	}
+	return p
 }
 
 // filter cuts b into events and returns the bytes the current step keeps,
@@ -290,7 +325,9 @@ func (m *recordModel) View() tea.View {
 	case m.step < len(keySteps):
 		s := m.current()
 		lines = append(lines, wrap("» "+s.prompt, w)...)
-		if len(m.buf) > 0 {
+		if s.kind == stepText {
+			lines = append(lines, wrap("  "+typingProgress(s.want[0], typedKeys(m.buf, m.rec.Term)), w)...)
+		} else if len(m.buf) > 0 {
 			lines = append(lines, "  got something; waiting for the rest…")
 		} else {
 			lines = append(lines, fmt.Sprintf("  waiting (nothing in %d s counts as missing)", int(m.firstWait().Seconds())))

@@ -378,3 +378,65 @@ func TestRecordRepeatsNotSaved(t *testing.T) {
 		t.Errorf("wheel saved %d bytes, want the first event only", len(got))
 	}
 }
+
+func onlyStep(id string) []string {
+	return slices.DeleteFunc(StepIDs(), func(s string) bool { return s == id })
+}
+
+// TestRecordTypingProgress: a typing step shows what was typed and the
+// next key, so a skipped key shows at once.
+func TestRecordTypingProgress(t *testing.T) {
+	r := newRecorder(t, onlyStep("text")...)
+	r.send(tea.WindowSizeMsg{Width: 80, Height: 10})
+	r.start("")
+	if v := r.m.View().Content; !strings.Contains(v, "next: 1") {
+		t.Errorf("no next key before typing:\n%s", v)
+	}
+	r.send(rawMsg("1jkgG"))
+	if v := r.m.View().Content; !strings.Contains(v, "typed: 1 j k g G · next: ?") {
+		t.Errorf("progress not shown:\n%s", v)
+	}
+	r.send(rawMsg("+"))
+	if v := r.m.View().Content; !strings.Contains(v, "expected ?") || !strings.Contains(v, "Backspace") {
+		t.Errorf("wrong key not shown:\n%s", v)
+	}
+}
+
+// TestRecordTypingBackspace: after a wrong key, Backspace starts the
+// typing step over, and only the second try is saved.
+func TestRecordTypingBackspace(t *testing.T) {
+	for _, bs := range []string{"\x7f", "\x08", "\x1b[127u"} {
+		r := newRecorder(t, onlyStep("text")...)
+		r.start("")
+		r.send(rawMsg("1jkgG+"))
+		if r.send(rawMsg(bs)) == nil {
+			t.Fatalf("%q: no wait after Backspace", bs)
+		}
+		if len(r.m.buf) != 0 || len(r.m.rec.Steps) != 0 {
+			t.Fatalf("%q: Backspace did not start over: buf %q", bs, r.m.buf)
+		}
+		r.send(rawMsg("1jkgG?+"))
+		r.fire(waitGrace)
+		if got := string(r.m.rec.Steps["text"].bytes); got != "1jkgG?+" {
+			t.Errorf("%q: text saved as %q", bs, got)
+		}
+	}
+}
+
+func TestTypingProgress(t *testing.T) {
+	for _, c := range []struct {
+		typed []string
+		want  string
+	}{
+		{nil, "typed: nothing yet · next: a · then: b c"},
+		{[]string{"a"}, "typed: a · next: b · then: c"},
+		{[]string{"a", "b"}, "typed: a b · next: c"},
+		{[]string{"a", "b", "c"}, "typed: a b c ✓"},
+		{[]string{"a", "c"}, "typed: a c · expected b where you typed c · Backspace starts this step over"},
+		{[]string{"a", "b", "c", "d"}, "typed: a b c d · expected nothing more where you typed d · Backspace starts this step over"},
+	} {
+		if got := typingProgress("abc", c.typed); got != c.want {
+			t.Errorf("%q: %q, want %q", c.typed, got, c.want)
+		}
+	}
+}
