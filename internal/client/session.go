@@ -500,6 +500,11 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 			return l.end(SignedOut, err.Error(), 0)
 		case errors.Is(err, auth.ErrLockBusy):
 			return l.end(Closed, err.Error(), 0)
+		case errors.Is(err, auth.ErrNewerFile):
+			// docs/DESIGN.md §7.7: only an update helps; no retry.
+			l.state = SignedOut
+			l.emit(StateChanged{State: SignedOut, Reason: err.Error(), Err: err})
+			return &EndError{State: SignedOut, Reason: err.Error()}
 		}
 		return l.end(Closed, "cannot read the stored account: "+err.Error(), 0)
 	}

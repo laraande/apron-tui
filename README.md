@@ -292,6 +292,10 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 config files that other users can write, and state files with any mode but
 0600.
 
+After a downgrade, an older apron-tui refuses a file that a newer one wrote,
+and says to update; it does not change or delete the file. Only `logout`,
+when you run it, still removes a newer `account.json`, token included.
+
 ## Development
 
 Contributor and agent instructions are in [CLAUDE.md](CLAUDE.md), the design

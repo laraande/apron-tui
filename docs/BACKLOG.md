@@ -12,8 +12,9 @@ and a Homebrew tap come earlier, with the first release (below).
 The first release waits for a real UX: 0.1.0, once M2 is done and
 apron-tui is a chat client used day to day in rex (the user's call; there
 is no earlier release of `login` and `tail` alone). Later versions follow
-M3, M4, and M5. The name comes first because the release depends on it;
-the compatibility work has its own deadline, before M2.1.
+M3, M4, and M5. The name comes first because the release depends on it.
+The rules for how one version reads another's files are in docs/DESIGN.md
+§7.7.
 
 ### Name the binary (the user decides)
 
@@ -51,29 +52,6 @@ the compatibility work has its own deadline, before M2.1.
   run green. Before switching, run `apron-tui logout` for each server (or
   delete the old state folder), so no valid token is left behind in a
   folder nothing reads.
-
-### Compatibility and upgrades
-
-- **What:** before anything ships, fix how one version reads another's
-  files. Today an older apron-tui that finds an `account.json` with a newer
-  `version` calls it "not a valid account file" and suggests
-  `apron-tui logout`, which deletes it: a downgrade, or an old `tail` still
-  running beside a new `login` on the Pi, would lead to deleting a good
-  token.
-- **Proposal:**
-  - A short "Compatibility and upgrades" section in docs/DESIGN.md: newer
-    versions read older files and migrate them forward; older versions
-    refuse newer files with "made by a newer version" and never overwrite
-    or delete them; an unknown `state.json` (checkpoints) is discarded,
-    never guessed at; `servers.toml` only gains keys; release notes list
-    any change to commands, flags, or exit codes.
-  - The `account.json` fix, with a test.
-  - A golden test that pins the normalized address and the `servers/<key>`
-    folder name for a set of addresses, so a normalization change that
-    would hide existing accounts fails loudly.
-- **When:** before M2.1 writes `state.json`, whatever the release date: the
-  user upgrades their own builds on the Pi long before any release.
-- **Done when:** the section is in DESIGN and both tests are in.
 
 ### Release workflow and 0.1.0
 

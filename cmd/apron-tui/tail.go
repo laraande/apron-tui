@@ -167,7 +167,14 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	storedToken := false // the account comes from the store, by token
 	switch {
 	case given != nil && *save:
-		creds = auth.Saving(auth.NewStore(sd), addr, *given, *replace)
+		store := auth.NewStore(sd)
+		// docs/DESIGN.md §7.7: a newer account file is refused before
+		// connecting; the session checks again under the lock.
+		if _, _, err := store.Load(addr); errors.Is(err, auth.ErrNewerFile) {
+			e.Printf("tail: %s", sanitize.Line(err.Error()))
+			return 1
+		}
+		creds = auth.Saving(store, addr, *given, *replace)
 	case given != nil:
 		// docs/DESIGN.md §7.6: an ephemeral session writes nothing.
 		creds = auth.Ephemeral(addr, *given)
@@ -410,7 +417,8 @@ func (t *tailer) state(ev client.StateChanged) {
 			return
 		}
 		t.e.Printf("tail: %s: %s", sanitize.Line(ev.State.String()), sanitize.Line(ev.Reason))
-		if ev.State == client.SignedOut && t.storedToken {
+		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.
+		if ev.State == client.SignedOut && t.storedToken && !errors.Is(ev.Err, auth.ErrNewerFile) {
 			if t.page {
 				t.e.Printf("tail: to sign in again: apron-tui login %s", sanitize.Line(t.addr))
 			} else {
