@@ -1,0 +1,200 @@
+# Sign-in conformance tests
+
+The Apron spec ships a test driver, `protocol/tests/conformance/conform_client.py`,
+that checks how a client signs in. apron-tui runs it through a small adapter,
+`cmd/apron-conform-adapter`. This page says what the tests check, when to run
+them, how to read the results, and what to do when one fails.
+
+## What it is
+
+The driver pretends to be two Apron servers (A and B) and their sign-in pages.
+It walks the client through normal sign-ins and through hostile ones, such as
+a redirect with the wrong `state`, a sign-in page link that is `javascript:`,
+or a connection dropped in the middle of a sign-in. It checks every frame the
+client sends against the spec's rules and its JSON schema.
+
+The driver cannot type into apron-tui, so it talks to an **adapter**, a
+program that turns its commands into what a user would do:
+
+| Driver command | What the adapter does |
+|---|---|
+| `reset` | Stops apron-tui and empties its config and state folders (the adapter's own temporary ones, never yours) |
+| `connect` | Runs `apron-tui tail <server>` with the stored account. With none stored, the adapter itself opens a connection with `internal/client`'s `Bare` and holds it, sending no sign-in (only pings, if the server asks for them), as the UI's welcome screen will |
+| `sign_in` | Runs `apron-tui login --no-browser --replace [--guest] <server>` |
+| (login prints its link) | Reports the link to the driver as the URL to open |
+| `redirect` | Hands the browser's final URL to `login`: loads it in login's loopback listener, or with `--paste`, writes it to login's stdin as a paste |
+| (login fails) | Reports that the sign-in stopped |
+| (tail ends on its own) | Reports an error with tail's last line, such as after a dropped connection |
+| `type_code`, `open_link` | Answers with an error: apron-tui has no email sign-in |
+
+The adapter runs the **real `apron-tui` binary** for every sign-in. It has no
+sign-in code of its own, so a pass means `login` and `tail` themselves follow
+the spec. A failure is almost always in apron-tui, not in the adapter. The one
+connection the adapter opens itself (the welcome-screen stand-in) sends no
+sign-in, but its frames, if any, still count for `core.shape.schema`.
+
+## When to run it
+
+Before every PR, check whether the branch touches anything that sign-in
+depends on:
+
+```sh
+git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum
+```
+
+If it lists any file, run both modes and give each mode's result line in the
+PR description. It is required, not a judgment call: CI does not run these
+tests yet (docs/BACKLOG.md, "Sign-in conformance in CI"), so this local run is
+the only check. Why each path is on the list:
+
+- `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
+  (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
+- `internal/auth`: addresses, the sign-in URL, the redirect, the listener,
+  the paste parser, the token store.
+- `internal/client`: the connection, `auth`, tokens, `Bare`.
+- `internal/proto`: every frame the driver checks against the schema.
+- `internal/persist`: where the token store writes.
+- `internal/config`: the config and state folders the adapter points at.
+- `internal/sanitize`, `internal/out`: the sign-in link's checks, and the
+  link line the adapter reads from `login`.
+- `protocol`: the driver itself, after `git submodule update --remote protocol`
+  (it may have new tests).
+- `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.
+
+## How to run it
+
+It needs [uv](https://docs.astral.sh/uv/), which installs the driver's Python
+packages on the first run. Run from the repository root.
+
+```sh
+# Both modes, as a Go test that fails on any unexpected result (about 75 s):
+go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+
+# One mode, with the driver's own report:
+uv run protocol/tests/conformance/conform_client.py \
+  --adapter "go run ./cmd/apron-conform-adapter"           # redirect through the listener
+uv run protocol/tests/conformance/conform_client.py \
+  --adapter "go run ./cmd/apron-conform-adapter --paste"   # redirect pasted, as from a phone
+
+# One test, showing every frame and apron-tui's own output:
+uv run protocol/tests/conformance/conform_client.py -v --only 'external.A4.*' \
+  --adapter "go run ./cmd/apron-conform-adapter"
+```
+
+Use the Go test's flags as written:
+
+- `-count=1`: Go caches test results, and the cache does not see changes to
+  `apron-tui` (built separately) or to the driver. Without it, a rerun after
+  editing `login.go` or updating the submodule can print a cached `ok` without
+  running anything.
+- `-v`: the driver's report, with its `13 pass, …` line, is shown only with
+  `-v`. A PR quotes that line for each mode (`listener` and `paste`).
+- Without uv the test fails with "needs uv"; it does not skip.
+
+Other driver options: `--list` lists the tests; `--json PATH` writes a
+report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken
+(only in the `uv run` form: the Go test uses the default ports, and fails
+when they are taken).
+The adapter's own flags: `--paste`; `--bin PATH`, which drives an `apron-tui`
+you built yourself (for example with `-race`) instead of building one; and
+`--rp-id`.
+
+## Reading the results
+
+The driver prints one line per test: **PASS**; **FAIL**, a rule apron-tui
+breaks; **WARN**, a "should" it does not follow; **SKIP**, with the reason;
+**MANUAL**, a rule a person checks. Indented **note** lines add detail and never
+fail a run. The last line counts them.
+
+The expected result, in both modes, is:
+
+```text
+13 pass, 0 fail, 0 warn, 3 skip, 1 manual
+```
+
+| Test | Spec | What it checks | Expected |
+|---|---|---|---|
+| `token.shape.latest` | 3.2.1 | After the server replaces the token, the next sign-in uses the new one | PASS |
+| `token.A1.per-server` | 3.2.1 | Server A's token never goes to server B, or B's to A | PASS |
+| `external.shape.query-kept` | 4.12.1 | The sign-in URL keeps the server's own query, and adds ours | PASS |
+| `external.A3.pkce` | 4.12.2 | PKCE with S256 and a strong verifier | PASS |
+| `external.A4.state` | 4.12.2 | A `state` on every sign-in, a new one each time | PASS |
+| `external.A3.own-client-id` | 4.12.2 | Our own `client_id`, not one the server's URL carries | PASS |
+| `external.A1.resource` | 4.12.2 | `resource` is the server we connected to, even when the page is elsewhere | PASS |
+| `external.A4.wrong-state` | 4.12.2 | A redirect with another `state` redeems nothing | PASS |
+| `external.shape.declined` | 4.12.2 | After the user declines, nothing is sent and the sign-in stops | PASS |
+| `external.shape.reconnect` | 4.12.2 | After a drop in the middle of a sign-in, it reconnects and redeems | PASS |
+| `external.A2.url-scheme` | 4.12.1 | A sign-in page link that is not `https` or loopback `http` is never opened | PASS |
+| `webauthn.A1.rp-id` | 4.10 | No passkey ceremony for the wrong site; the passkey page is used instead | PASS |
+| `core.shape.schema` | 1 | Every frame we send matches the spec's schema | PASS |
+| `external.A1.iss` | ext:oauth | For clients that redeem at a token endpoint | SKIP (the driver: "the client redeems on the connection, and need not read issuer") |
+| `email.A1.link-server`, `email.A1.link-no-server` | 4.11.2 | Email sign-in links | SKIP (the driver: "the adapter cannot drive email"; apron-tui has no email sign-in) |
+| `external.A2.webview` | 4.12.2 | The page opens in a real browser, not an embedded one | MANUAL (a person checks; apron-tui prints the link for your own browser, so it holds by design) |
+
+The `A1`–`A5` in a test ID is the kind of attacker the rule guards against;
+`shape` means plain behavior.
+
+Notes you will see, and what they mean:
+
+- "the client did not reconnect by itself; the adapter connected it again"
+  (twice, under `token.shape.latest`): `tail` does not reconnect after a drop
+  until M2.1. The driver connects it again. Expected until then.
+- "the adapter reported: tail ended: tail: disconnected: the server closed
+  the connection" (under `token.shape.latest`): the same drop, as `tail`
+  reports it. Expected until M2.1.
+- "redeemed on a new connection to A" (under `external.shape.reconnect`): the
+  code went out once, on the new connection. Expected.
+- "the client resumed its session on A with A's token" (under
+  `token.A1.per-server`): required. Without it, the leak check had nothing to
+  catch, and the Go test fails.
+- "waited up to 4.0 s after the redirect …" and "the adapter reported that
+  the client stopped …": how long the driver waited for a frame that should
+  not come, and that `login` ended. Expected.
+
+## When a test fails
+
+1. Run that test alone with `-v` (above). The log shows each frame in order:
+   `frame` is what apron-tui sent, `sent` what the driver answered, `login:` and
+   `tail:` lines are apron-tui's own output, and `adapter` lines are the
+   adapter's events.
+2. Find the rule. The FAIL line names the spec section; the test itself is in
+   `conform_client.py` under its ID (search for `@test("<id>"`).
+3. Decide where the fault is:
+   - **apron-tui breaks the rule.** Fix it with a failing unit test first
+     (CLAUDE.md, "Testing standard"), then run the conformance tests again.
+   - **The spec changed** (after a submodule update). Follow the spec, and
+     note the change in NOTES.md.
+   - **The spec or the driver is unclear.** Add a NOTES.md entry with the
+     interim choice and a `TestNxx_` test, as for any spec question.
+     N58 is one: how the adapter reads the driver's instructions.
+   - **The adapter is wrong.** Rare, since it only starts apron-tui and
+     passes text through. Its tests are in `cmd/apron-conform-adapter`.
+4. A SKIP or MANUAL that the table does not list is a failure too: the Go test
+   reports it. A test that newly passes where the table says SKIP means the
+   table is out of date. Update this page and docs/DESIGN.md section 11
+   together.
+
+## How the adapter works (for whoever changes it)
+
+- `cmd/apron-conform-adapter/main.go` builds `apron-tui` (unless `--bin`),
+  makes a temporary folder, and runs the adapter. Stdout belongs to the
+  driver; logs go to stderr, which the driver shows with `-v`.
+- `adapter.go` carries out one command at a time. Each `apron-tui` run gets
+  its own `HOME`, `XDG_CONFIG_HOME`, and `XDG_STATE_HOME` under that folder,
+  and none of your environment except `PATH` and `TMPDIR`: in particular no
+  `APRON_TOKEN` or `SSH_CONNECTION`, and never your stored accounts.
+- The reply to `redirect` goes out **before** the URL reaches `login`. The
+  driver only counts what the client sends after the reply, and `login`
+  redeems within milliseconds (N58).
+- `ready` declares an RP ID (`localhost`) although apron-tui runs no passkey
+  ceremony at all. Without one, `webauthn.A1.rp-id` would skip, and the
+  passkey page would go unchecked (N58).
+- `connect` gives a running `login` up to 3 s to finish storing its account
+  before it stops it, as a user waits for `login` to end.
+- Everything the adapter writes goes through `internal/out` and
+  `internal/sanitize`, like every command under `cmd/` (the archtest checks
+  this).
+- Unit tests use the test binary as a stand-in for `apron-tui`
+  (`TestMain`, `FAKE_APRON_TUI`). `conform_test.go` (build tag
+  `conformance`) runs the real driver and holds the expected result. Change
+  it together with the table above.

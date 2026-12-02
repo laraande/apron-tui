@@ -1,10 +1,147 @@
 # Backlog
 
-Work that is agreed but scheduled after the milestones of `CLAUDE.md`
-(M0–M5). Each item says why it waits and what done means. When one is
+Work that is agreed but not part of the milestones of `CLAUDE.md`
+(M0–M5): small items that can be done any time, and items scheduled
+after M5. Each item says why it waits and what done means. When one is
 picked up, it becomes a PR like any other: tests, reviews, NOTES.md.
-Distribution (Homebrew, apt) is also after M5; it is described in
-`CLAUDE.md`.
+Distribution through Homebrew core and apt is after M5; release binaries
+and a Homebrew tap come earlier, with the first release (below).
+
+## Before the first release
+
+The first release waits for a real UX: 0.1.0, once M2 is done and
+apron-tui is a chat client used day to day in rex (the user's call; there
+is no earlier release of `login` and `tail` alone). Later versions follow
+M3, M4, and M5. The name comes first because the release depends on it;
+the compatibility work has its own deadline, before M2.1.
+
+### Name the binary (the user decides)
+
+- **What:** `apron-tui` works but is long to type in rex on a phone and is
+  generic. The name is baked into the binary, the module path, the config
+  and state folders, the Homebrew formula and apt package, the `agent`
+  string, and the OAuth `client_id`. Changing it after a release means
+  migrating people's folders, so it is decided before the first release.
+- **Candidates, checked 2026-12-02:**
+  - `smock` (a work apron). Free in Homebrew core, Debian, and on PATH.
+    Two small tools already install a `smock` command
+    (`becheran/smock`, a Go mock generator; `broothie/smock`, from its own
+    Homebrew tap). Drawback: developers read it as "s + mock", and a
+    search for it finds mostly mocking libraries.
+  - `pinny` (British slang for a pinafore). Free in Homebrew core, Debian,
+    crates.io, PyPI, and on PATH; npm has an old UI library. One small,
+    inactive CLI installs `pinny` (`koalalab-inc/pinny`, pins GitHub
+    Actions). Searches well; fewer people know the word, and it can read
+    as "pin".
+  - `apron`: only if the Apron organization wants this to be the official
+    client. Keeping `apron-tui` is also fine.
+  - Ruled out: `pinafore` (a known Mastodon client), `apr` (Apache APR),
+    `strings` (the Unix command).
+- **Also decide:** the OAuth `client_id` (docs/DESIGN.md decision 11, now
+  `io.github.laraande.apron-tui`). It names the GitHub owner, so it would be
+  wrong after a move to the Apron organization; pick one that survives the
+  move, after reading what the spec asks of `client_id`.
+- **Done when:** the user picks a name, and one rename PR changes the
+  binary (`cmd/<name>`), the module path (after the user renames the
+  GitHub repository), the folders (`~/.config/<name>`,
+  `~/.local/state/<name>`; no migration before a release), the `agent`
+  string, the `client_id`, and every doc (README, CLAUDE.md, DESIGN,
+  CONFORMANCE, NOTES, and decision 11 in `docs/reviews/decisions.md`,
+  which fixes both the `client_id` and the `agent`), with the conformance
+  run green. Before switching, run `apron-tui logout` for each server (or
+  delete the old state folder), so no valid token is left behind in a
+  folder nothing reads.
+
+### Compatibility and upgrades
+
+- **What:** before anything ships, fix how one version reads another's
+  files. Today an older apron-tui that finds an `account.json` with a newer
+  `version` calls it "not a valid account file" and suggests
+  `apron-tui logout`, which deletes it: a downgrade, or an old `tail` still
+  running beside a new `login` on the Pi, would lead to deleting a good
+  token.
+- **Proposal:**
+  - A short "Compatibility and upgrades" section in docs/DESIGN.md: newer
+    versions read older files and migrate them forward; older versions
+    refuse newer files with "made by a newer version" and never overwrite
+    or delete them; an unknown `state.json` (checkpoints) is discarded,
+    never guessed at; `servers.toml` only gains keys; release notes list
+    any change to commands, flags, or exit codes.
+  - The `account.json` fix, with a test.
+  - A golden test that pins the normalized address and the `servers/<key>`
+    folder name for a set of addresses, so a normalization change that
+    would hide existing accounts fails loudly.
+- **When:** before M2.1 writes `state.json`, whatever the release date: the
+  user upgrades their own builds on the Pi long before any release.
+- **Done when:** the section is in DESIGN and both tests are in.
+
+### Release workflow and 0.1.0
+
+- **What:** there are no tags and no release workflow. CI already
+  cross-builds linux/darwin × amd64/arm64 with the commit as the version.
+- **Proposal:** a workflow that, on a `v*` tag, builds the four binaries
+  with the tag as `main.version` and attaches them, with checksums, to a
+  GitHub release, and a Homebrew tap; apt stays after M5. Checksums only
+  catch corruption, so the binaries also get build provenance
+  (`actions/attest-build-provenance`, pinned by SHA; checked with
+  `gh attestation verify`); only the release job has `contents: write`;
+  the tap's formula pins each binary's sha256. It can land
+  late in M2 so it is tried before the release that matters.
+- **When:** after the name is chosen, once M2 is near done.
+- **Done when:** `v0.1.0` is tagged, the release has the four binaries
+  and checksums, and the Pi and the Mac install it from the release and the
+  tap, with README saying how.
+
+## Any time (small, independent of the milestones)
+
+### Scheduled vulnerability checks
+
+- **What:** govulncheck runs only on PRs and pushes to `main` (`ci.yml`),
+  so a vulnerability published between pushes, in a module or in the Go
+  standard library of the `go.mod` version, is found only when the next
+  PR happens to fail.
+- **Proposal:** a weekly workflow that runs govulncheck and uploads
+  `govulncheck -format sarif` with `github/codeql-action/upload-sarif`, so
+  findings show under Security → Code scanning (the action adds the
+  `partialFingerprints` that keep alerts from repeating). PRs keep the
+  plain run as the gate.
+- **Why later:** CI already blocks a merge with a known vulnerability; this
+  only closes the gap between pushes.
+- **Done when:** the weekly run uploads to code scanning (seen once in the
+  Security tab), and README's Development section names it.
+
+### Dependabot and vulnerability alerts
+
+- **What:** the repository has vulnerability alerts off and no
+  `.github/dependabot.yml`, so nothing reports a vulnerable module or
+  proposes its fix, and the Actions pinned by SHA are bumped by hand.
+- **Proposal:**
+  - The user turns on vulnerability alerts and Dependabot security
+    updates in the repository settings (Settings → Code security).
+  - `.github/dependabot.yml` for `gomod` and `github-actions`, weekly.
+    Dependabot does not bump the `go` line in `go.mod`; Go bumps stay
+    their own PR (`CLAUDE.md`), flagged by the scheduled govulncheck run.
+  - Dependabot PRs go through CI like any other; the user merges them.
+- **Why later:** the dependencies are few and CI's govulncheck gates every
+  PR; this saves watching for releases by hand.
+- **Done when:** alerts are on, Dependabot opens its first PR or reports
+  none due, and README's Development section says how its PRs are handled.
+
+### Sign-in conformance in CI
+
+- **What:** `go test -tags conformance ./cmd/apron-conform-adapter` runs the
+  spec's `conform_client.py` against `apron-tui` (docs/DESIGN.md §11), but
+  only by hand: CI has no `uv`.
+- **Proposal:** a CI job on Linux that installs uv with
+  `astral-sh/setup-uv` (pinned by commit SHA, like the other Actions) and
+  runs the test on PRs that touch the paths listed in docs/CONFORMANCE.md,
+  "When to run it" (a `paths` filter with the same list), which includes
+  the `protocol` submodule.
+- **Why later:** the run takes about 75 s and needs a new Action. Until
+  then, CLAUDE.md requires the run before every PR that touches the paths
+  in docs/CONFORMANCE.md, "When to run it".
+- **Done when:** the job runs on a PR and fails when a conformance test
+  fails (checked once by breaking a check on a branch).
 
 ## After M5
 

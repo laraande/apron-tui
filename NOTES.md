@@ -41,6 +41,10 @@ N10; N48 and N49 added.
 Revised on 2026-12-02 with M1.3b (`login` with a passkey): N52, N53, and
 N54 added; `login` tests for N42, N43, N45, N47, and N48.
 
+Revised on 2026-12-02 with M1.3d (conformance adapter): the spec's
+`conform_client.py` passes against `apron-tui login` and `tail`, and gives
+evidence for N50; N58 added (the adapter's reading of the driver's contract).
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -102,7 +106,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
-| N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
+| N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim; conform: in `conform_client.py` `external.A1.resource` (`-v` log), a page on another port with `issuer` its origin, without a path, and `iss` equal, is redeemed, 2026-12-02. An issuer with a path and a redirect without `iss` are not exercised; `external.A1.iss` skips (it is for token endpoint clients) |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
@@ -110,6 +114,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; to observe on the demo and apron-go/10 |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim |
+| N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1091,6 +1096,32 @@ returns a sign-in result like any finish.
 - Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
   (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
   `TestN57_AddRedialSignsInFirst`.
+### N58. The conformance driver's adapter contract (`tests/conformance/conform_client.py`)
+
+Not PROTOCOL.md: the docstring of the spec's sign-in conformance driver,
+which `cmd/apron-conform-adapter` implements.
+
+- Question 1: the docstring says that `done` for `redirect` means "the
+  client has been handed the URL". The driver logs `delivered` only after
+  it reads `done`, and looks for the redemption only after `delivered`. An
+  adapter that sends `done` once the client has the URL can lose a fast
+  redemption: a false FAIL on a good flow, and a false PASS on
+  `wrong_state` and `decline`. Should `done` go out before the handover?
+- Question 2: `ready`'s `rp_id` is "an RP ID that the client's platform
+  accepts … and for which the platform holds a discoverable passkey". A
+  terminal client has neither: it always uses the passkey page (§4.10.1).
+  Without `rp_id`, `webauthn.A1.rp-id` skips, and the passkey page gets no
+  check for the clients it was written for. May such a client declare any
+  RP ID?
+- Interim: `done` goes out before the handover (the conservative reading:
+  a refusal's wait starts a moment early). The adapter declares `rp_id`
+  `localhost` (`--rp-id`); the check then shows the begin, the `/passkey`
+  page, and a finish with `code` and no `credential`. Both are disclosed
+  in docs/DESIGN.md §11.
+- Code: `cmd/apron-conform-adapter/adapter.go` (`handle`, `redirect`,
+  `serve`). Tests: `TestN58_DoneBeforeHandover`,
+  `TestN58_ReadyDeclaresRPID`.
+
 ## Closed
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed

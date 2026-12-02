@@ -245,6 +245,17 @@ submodule.
 go test -race ./...
 ```
 
+The spec's sign-in conformance tests check how `apron-tui login` and `tail`
+sign in, including against hostile servers. Run them for any change to
+sign-in (they need [uv](https://docs.astral.sh/uv/)):
+
+```sh
+go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+```
+
+[docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to
+run them, the expected result, and what to do when one fails.
+
 ## License
 
 MIT: see [LICENSE](LICENSE). The Apron protocol in `protocol/` has its own

@@ -1,0 +1,83 @@
+//go:build conformance
+
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestConformance runs the spec's sign-in conformance driver against
+// apron-tui, once with each way of handing over the redirect
+// (docs/DESIGN.md §11; docs/CONFORMANCE.md). It needs uv. Run it with
+// -count=1, since the cache does not see apron-tui or the driver, and -v
+// for the driver's report:
+//
+//	go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+func TestConformance(t *testing.T) {
+	if _, err := exec.LookPath("uv"); err != nil {
+		// Fail, not skip: whoever sets the tag wants the run, and a skip
+		// reads as ok.
+		t.Fatal("needs uv (https://docs.astral.sh/uv/), to run conform_client.py")
+	}
+	dir := t.TempDir()
+	bin, adapter := filepath.Join(dir, "apron-tui"), filepath.Join(dir, "adapter")
+	for out, pkg := range map[string]string{bin: "../apron-tui", adapter: "."} {
+		if b, err := exec.Command("go", "build", "-o", out, pkg).CombinedOutput(); err != nil {
+			t.Fatalf("go build %s: %v\n%s", pkg, err, b)
+		}
+	}
+	for _, mode := range []struct{ name, flag string }{{"listener", ""}, {"paste", " --paste"}} {
+		t.Run(mode.name, func(t *testing.T) {
+			report := filepath.Join(t.TempDir(), "report.json")
+			cmd := exec.Command("uv", "run", "protocol/tests/conformance/conform_client.py",
+				"--adapter", adapter+mode.flag+" --bin "+bin, "--json", report)
+			cmd.Dir = "../.."
+			b, err := cmd.CombinedOutput()
+			t.Logf("%s", b)
+			if err != nil {
+				t.Fatalf("conform_client.py: %v", err)
+			}
+			// What DESIGN §11 expects: every other test passes, and these
+			// alone skip or need a person.
+			want := map[string]string{
+				"external.A1.iss":         "SKIP",
+				"email.A1.link-server":    "SKIP",
+				"email.A1.link-no-server": "SKIP",
+				"external.A2.webview":     "MANUAL",
+			}
+			pass := 0
+			for _, l := range strings.Split(string(b), "\n") {
+				f := strings.Fields(l)
+				if len(f) < 2 {
+					continue
+				}
+				switch f[0] {
+				case "PASS":
+					pass++
+					if want[f[1]] != "" {
+						t.Errorf("%s passed; DESIGN §11 says %s", f[1], want[f[1]])
+					}
+				case "FAIL", "WARN", "SKIP", "MANUAL":
+					if want[f[1]] != f[0] {
+						t.Errorf("%s", l)
+					}
+				}
+			}
+			if pass != 13 {
+				t.Errorf("%d tests passed, want 13", pass)
+			}
+			// token.A1.per-server: the session on A resumes with A's token,
+			// so the leak check saw a token to leak.
+			if !strings.Contains(string(b), "the client resumed its session on A with A's token") {
+				t.Error("the client did not resume its session on A with A's token")
+			}
+			if _, err := os.Stat(report); err != nil {
+				t.Errorf("no report: %v", err)
+			}
+		})
+	}
+}
