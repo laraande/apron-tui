@@ -2,6 +2,9 @@ Sign in to Example Chat (ws://127.0.0.1:SRVPORT/)
 
 Welcome to Example Chat.
 
+Sign in with: [p] passkey  [t] token
+Enter = passkey > 
+
 1. Open this link in a browser on any device
    (it was copied to your clipboard if your terminal allows it):
 

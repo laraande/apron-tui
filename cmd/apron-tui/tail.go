@@ -123,7 +123,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		e.Printf("tail: --token is empty")
 		return 2
 	}
-	given, code := givenAccount(env, *guest, *tokenFlag, *tokenStdin, e)
+	given, code := givenAccount("tail", env.getenv, env.stdin, *guest, *tokenFlag, *tokenStdin, e)
 	if code != 0 {
 		return code
 	}
@@ -428,7 +428,7 @@ const maxToken = 16 << 10
 // --token, --token-stdin, or $APRON_TOKEN, or a guest (docs/DESIGN.md
 // §7.2, rows 1 and 2). nil: use the stored account. A non-zero code ends
 // the command.
-func givenAccount(env tailEnv, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
+func givenAccount(prog string, getenv func(string) string, stdin io.Reader, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
 	n := 0
 	for _, b := range []bool{guest, token != "", fromStdin} {
 		if b {
@@ -436,7 +436,7 @@ func givenAccount(env tailEnv, guest bool, token string, fromStdin bool, e *out.
 		}
 	}
 	if n > 1 {
-		e.Printf("tail: use only one of --guest, --token, and --token-stdin")
+		e.Printf("%s: use only one of --guest, --token, and --token-stdin", sanitize.Line(prog))
 		return nil, 2
 	}
 	switch {
@@ -444,32 +444,36 @@ func givenAccount(env tailEnv, guest bool, token string, fromStdin bool, e *out.
 		return &auth.Account{Scheme: "guest"}, 0
 	case fromStdin:
 		var err error
-		if f, ok := env.stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 			// docs/DESIGN.md §7.2: a token typed or pasted is not echoed,
 			// so it stays out of the pane's scrollback.
 			token, err = readTerminalToken(f, e)
 		} else {
-			token, err = readToken(env.stdin)
+			token, err = readToken(stdin)
 		}
 		if err != nil {
-			e.Printf("tail: --token-stdin: %s", sanitize.Line(err.Error()))
+			e.Printf("%s: --token-stdin: %s", sanitize.Line(prog), sanitize.Line(err.Error()))
 			return nil, 2
 		}
-	case token == "" && env.getenv != nil:
-		token = env.getenv("APRON_TOKEN")
+	case token == "" && getenv != nil:
+		token = getenv("APRON_TOKEN")
 		if token == "" {
 			return nil, 0
 		}
 		// An exported variable outlives the run it was meant for: say
 		// that it is used, and that the stored account is not.
-		e.Printf("tail: signing in with $APRON_TOKEN for this run; a stored account is not used")
+		if prog == "tail" {
+			e.Printf("tail: signing in with $APRON_TOKEN for this run; a stored account is not used")
+		} else {
+			e.Printf("%s: signing in with $APRON_TOKEN", sanitize.Line(prog))
+		}
 	}
 	if token == "" {
 		return nil, 0
 	}
 	token = strings.TrimSpace(token)
 	if !validToken(token) {
-		e.Printf("tail: the token is empty, or holds control characters or invalid UTF-8")
+		e.Printf("%s: the token is empty, or holds control characters or invalid UTF-8", sanitize.Line(prog))
 		return nil, 2
 	}
 	return &auth.Account{Scheme: "token", Token: token}, 0

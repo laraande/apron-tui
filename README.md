@@ -12,8 +12,7 @@ protocol, written in Go. It is built to run inside a terminal multiplexer
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
 
-Coming next: more ways to sign in with `login` (guest, token, and
-`--register` to make an account with a new passkey), then the UI.
+Coming next: the UI.
 The plan is in [docs/DESIGN.md](docs/DESIGN.md) §12.
 
 ## Build
@@ -43,9 +42,30 @@ message in clear text.
 apron-tui login [flags] [<address>]
 ```
 
-Signs in with a passkey (or with the server's own sign-in page, for a server
-that offers `external` sign-in), stores the account, and adds the server to
-`servers.toml`. After that, `apron-tui tail <address>` signs in on its own.
+Signs in, stores the account, and adds the server to `servers.toml`. After
+that, `apron-tui tail <address>` signs in on its own. `login` signs in with a
+passkey (or with the server's own sign-in page, for a server that offers
+`external` sign-in), as a guest, or with a token:
+
+- With `--guest`, `--token-stdin`, or `--token`, it signs in that way.
+- Otherwise, when the server offers more than one of them and stdin is a
+  terminal, it asks:
+
+  ```text
+  Sign in with: [p] passkey  [g] guest  [t] token
+  Enter = passkey >
+  ```
+
+  Without a terminal it takes the passkey, or else the one the server offers.
+- A token is asked for without showing it (`Token (not shown) >`), and may
+  be pasted. Without a terminal, `--token-stdin` reads it from the first
+  line of stdin. `$APRON_TOKEN` is used when no flag is given.
+- A guest without a token is stored as a guest: each later run signs in as
+  a **new** guest, because a guest has no way back into its account. When
+  the server gives a guest or an invite a token, `login` says that the token
+  is the only way back, and how to add a passkey.
+
+### With a passkey
 
 The passkey ceremony runs in a browser, which is usually not on the machine
 that runs apron-tui. So `login` prints a link, and you finish in three steps:
@@ -79,12 +99,21 @@ Logging in as another user than the one stored for the server asks before it
 replaces that account (`--replace` replaces without asking, and is needed
 without a terminal; `login` says so before it prints the link).
 
+`--register` makes a new account with a passkey, on a server that offers
+passkeys. With an account stored, it adds a passkey to that account instead:
+`login` signs in with the stored token first, then registers the passkey on
+that connection, so a guest or token account gets a way back.
+
 | Flag | Effect |
 |---|---|
 | `--callback-port <port>` | Listen for the redirect on this port of 127.0.0.1 (default: any free port). If the port is taken, `login` stops. |
 | `--no-browser` | Never start a browser. |
+| `--guest` | Sign in as a new guest. |
+| `--token-stdin` | Sign in with a token: asked for without showing it, or read from stdin without a terminal. |
+| `--token <token>` | Sign in with this token. Other processes can see it (`ps`): prefer `--token-stdin`. |
+| `--register` | Make a new account with a passkey, or add a passkey to the stored account. |
 | `--replace` | Replace a stored account of another user without asking. |
-| `--name <name>` | The display name to ask for when the passkey makes a new account. |
+| `--name <name>` | The display name to ask for when a new account is made (passkey or guest). |
 | `--debug` | Log every frame to `debug.log`, with tokens, codes, and the sign-in state redacted. |
 | `--insecure` | As for `tail`. |
 

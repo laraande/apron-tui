@@ -127,6 +127,34 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	return r
 }
 
+// pickPage answers the scheme question (V-UX-11) with the page, when
+// login asks it: a terminal, and more than one usable scheme.
+func (r *loginRun) pickPage(t *testing.T, server string) {
+	t.Helper()
+	if !r.term.tty {
+		return
+	}
+	var srv proto.Server
+	if err := json.Unmarshal([]byte(server), &srv); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	if len(pages(srv)) > 0 {
+		n++
+	}
+	if offers(srv, "guest") {
+		n++
+	}
+	if offers(srv, "token") {
+		n++
+	}
+	if n < 2 || len(pages(srv)) == 0 {
+		return
+	}
+	waitFor(t, r.stderr, "Enter = ")
+	r.term.typeKeys(t, "p")
+}
+
 func (r *loginRun) wait(t *testing.T) int {
 	t.Helper()
 	select {
@@ -194,10 +222,11 @@ func expectAuth(t *testing.T, c *fakeserver.Conn) (fakeserver.Frame, authParams)
 }
 
 // begin plays the server up to the begin result.
-func begin(t *testing.T, srv *fakeserver.Server, server string) *fakeserver.Conn {
+func begin(t *testing.T, r *loginRun, srv *fakeserver.Server, server string) *fakeserver.Conn {
 	t.Helper()
 	c := srv.Accept()
 	c.SendServer(server)
+	r.pickPage(t, server)
 	f, p := expectAuth(t, c)
 	if p.Scheme != "webauthn" || p.Action != "login" || p.Step != "begin" || p.Token != "" || p.Code != "" {
 		t.Errorf("begin %s", f.Params)
@@ -237,7 +266,7 @@ func storedAccount(t *testing.T, stateDir, addr string) (auth.Account, bool) {
 func TestLoginPastedRedirect(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	ru := q.Get("redirect_uri")
 	r.term.typeKeys(t, "\x1b[200~"+ru[:20]+"\r\n"+ru[20:]+"?code=C1&sta\nte="+q.Get("state")+"\x1b[201~")
@@ -275,7 +304,7 @@ func TestLoginPastedRedirect(t *testing.T) {
 func TestLoginLoopbackRedirect(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	u, _ := url.Parse(pageURL(srv.URL))
 	resp, err := http.Get(q.Get("redirect_uri") + "?code=C2&state=" + q.Get("state") + "&iss=" + url.QueryEscape("http://"+u.Host))
@@ -307,6 +336,7 @@ func TestN45_PasskeyFinishSendsNoOrigin(t *testing.T) {
 		t.Errorf("Origin %q", c.Header.Get("Origin"))
 	}
 	c.SendServer(passkeyServer)
+	r.pickPage(t, passkeyServer)
 	f, p := expectAuth(t, c)
 	if p.Step != "begin" || p.Token != "" {
 		t.Fatalf("first auth %s", f.Params)
@@ -328,7 +358,7 @@ func TestLoginReconnectsForFinish(t *testing.T) {
 	// token: the finish is the first auth on the new connection.
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 	r := startLogin(t, loginOpts{stateDir: sd}, "--replace", srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	c.Close()
 	time.Sleep(50 * time.Millisecond)
@@ -349,7 +379,7 @@ func TestLoginCancelKeys(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			srv := fakeserver.Start(t)
 			r := startLogin(t, loginOpts{}, srv.URL)
-			c := begin(t, srv, passkeyServer)
+			c := begin(t, r, srv, passkeyServer)
 			q := r.link(t, 1)
 			waitFor(t, r.stderr, "Ctrl+C cancels > ")
 			r.term.typeKeys(t, "http://127"+key)
@@ -377,7 +407,7 @@ func TestLoginCancelKeys(t *testing.T) {
 func TestLoginInterrupted(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	begin(t, srv, passkeyServer)
+	begin(t, r, srv, passkeyServer)
 	r.link(t, 1)
 	r.cancel()
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
@@ -391,7 +421,7 @@ func TestLoginInterrupted(t *testing.T) {
 func TestN52_NewAttemptReusesPageURL(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q1 := r.link(t, 1)
 	r.term.typeKeys(t, q1.Get("redirect_uri")+"?code=OLD&state=from-another-attempt\r")
 	waitFor(t, r.stderr, "this address is from an older sign-in attempt · Enter starts a new one")
@@ -419,7 +449,7 @@ func TestN52_NewAttemptReusesPageURL(t *testing.T) {
 func TestLoginPasteFaults(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	ru, _ := url.Parse(q.Get("redirect_uri"))
 	r.term.typeKeys(t, "http://127.0.0.1:1/callback?code=C&state="+q.Get("state")+"\r")
@@ -445,7 +475,7 @@ func TestLoginPasteFaults(t *testing.T) {
 func TestLoginTimeUp(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{wait: 300 * time.Millisecond}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	r.link(t, 1)
 	waitFor(t, r.stderr, "The time is up · Enter starts a new attempt")
 	r.term.typeKeys(t, "\r")
@@ -468,7 +498,7 @@ func TestLoginRedirectRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := fakeserver.Start(t)
 			r := startLogin(t, loginOpts{}, srv.URL)
-			c := begin(t, srv, passkeyServer)
+			c := begin(t, r, srv, passkeyServer)
 			q := r.link(t, 1)
 			r.term.typeKeys(t, "?"+tt.query+"&state="+q.Get("state")+"\r")
 			if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), tt.msg) {
@@ -484,7 +514,7 @@ func TestLoginRedirectRefusals(t *testing.T) {
 func TestLoginTextGolden(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	begin(t, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"Welcome to Example Chat."}`)
+	begin(t, r, srv, `{"apron":10,"auth":["webauthn","token"],"title":"Example Chat","welcome":"Welcome to Example Chat."}`)
 	r.link(t, 1)
 	waitFor(t, r.stderr, "Ctrl+C cancels > ")
 	got := r.stderr.String()
@@ -525,7 +555,7 @@ func TestLoginTextGolden(t *testing.T) {
 func TestLoginTextSSH(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{env: map[string]string{"SSH_CONNECTION": "10.0.0.2 5555 10.0.0.1 22"}}, "--callback-port", strconv.Itoa(freePort(t)), srv.URL)
-	begin(t, srv, passkeyServer)
+	begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	ru, _ := url.Parse(q.Get("redirect_uri"))
 	p := ru.Port()
@@ -553,7 +583,7 @@ func TestLoginTakenCallbackPort(t *testing.T) {
 	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, "--callback-port", port, srv.URL)
-	begin(t, srv, passkeyServer)
+	begin(t, r, srv, passkeyServer)
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "cannot listen on 127.0.0.1:"+port) {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
@@ -569,6 +599,7 @@ func TestLoginPageHost(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(passkeyServer)
+	r.pickPage(t, passkeyServer)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"https://evil.example/passkey"}}`)
 	waitFor(t, r.stderr, "The page is on: evil.example")
@@ -580,6 +611,7 @@ func TestLoginPageHost(t *testing.T) {
 	r2 := startLogin(t, loginOpts{}, srv2.URL)
 	c2 := srv2.Accept()
 	c2.SendServer(passkeyServer)
+	r2.pickPage(t, passkeyServer)
 	f2, _ := expectAuth(t, c2)
 	c2.Reply(f2.ID, `{"external":{"url":"https://127.0.0.1@evil.example/passkey"}}`)
 	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "user name or password") {
@@ -611,7 +643,7 @@ func TestLoginOtherUserAsks(t *testing.T) {
 			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 			before, _ := os.ReadFile(path)
 			r := startLogin(t, loginOpts{stateDir: sd, noTTY: tt.noTTY}, append(tt.args, srv.URL)...)
-			c := begin(t, srv, passkeyServer)
+			c := begin(t, r, srv, passkeyServer)
 			q := r.link(t, 1)
 			r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 			finish(t, c, q, "C", adaResult)
@@ -644,7 +676,7 @@ func TestLoginSameUserNoQuestion(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "OLD", UserID: "ada"})
 	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", adaResult)
@@ -660,7 +692,7 @@ func TestLoginSameUserNoQuestion(t *testing.T) {
 func TestN53_NoTokenStoresNothing(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", `{"you":{"user_id":"ada"}}`)
@@ -687,7 +719,7 @@ func checkNothingStored(t *testing.T, r *loginRun, addr string) {
 func TestN53_TokenNotOfferedStoresNothing(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, `{"apron":10,"auth":["webauthn"]}`)
+	c := begin(t, r, srv, `{"apron":10,"auth":["webauthn"]}`)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", adaResult)
@@ -702,7 +734,7 @@ func TestN53_TokenNotOfferedStoresNothing(t *testing.T) {
 func TestN42_LoginResultWithoutIdentity(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", `{"token":"st_X"}`)
@@ -715,7 +747,7 @@ func TestN42_LoginResultWithoutIdentity(t *testing.T) {
 func TestLoginFinishDenied(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	f, _ := expectAuth(t, c)
@@ -732,6 +764,7 @@ func TestN48_PageFinishSendsName(t *testing.T) {
 	r := startLogin(t, loginOpts{}, "--name", "Ada\u202e", srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":10,"auth":["token"],"signup":["webauthn"]}`)
+	r.pickPage(t, `{"apron":10,"auth":["token"],"signup":["webauthn"]}`)
 	f, p := expectAuth(t, c)
 	if p.Scheme != "webauthn" || p.Action != "register" || p.Step != "begin" || p.Name != "Ada" {
 		t.Errorf("begin %s", f.Params)
@@ -756,6 +789,7 @@ func TestLoginFallsThroughToExternal(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	r.pickPage(t, `{"apron":10,"auth":["webauthn","external","token"]}`)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"challenge_id":"ch","public_key":{"rpId":"127.0.0.1"}}`)
 	f, p := expectAuth(t, c)
@@ -779,8 +813,8 @@ func TestLoginNoPageScheme(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
-	c.SendServer(`{"apron":10,"auth":["token"],"signup":["guest"]}`)
-	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "offers no passkey or sign-in page (it offers token, guest)") {
+	c.SendServer(`{"apron":10,"auth":["oidc"],"signup":["sms"]}`)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "offers no sign-in that apron-tui supports (it offers oidc, sms)") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
 	c.ExpectClosed()
@@ -805,7 +839,7 @@ func TestN43_LoginServerAtCapacity(t *testing.T) {
 func TestLoginNotATerminal(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C&state="+q.Get("state")+"\n")
 	finish(t, c, q, "C", adaResult)
@@ -837,7 +871,7 @@ func TestLoginStartsBrowser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := fakeserver.Start(t)
 			r := startLogin(t, loginOpts{env: tt.env, goos: tt.goos}, append(tt.args, srv.URL)...)
-			begin(t, srv, passkeyServer)
+			begin(t, r, srv, passkeyServer)
 			q := r.link(t, 1)
 			waitFor(t, r.stderr, "Ctrl+C cancels > ")
 			got := r.browser.String()
@@ -862,6 +896,7 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":10,"auth":["webauthn","token"],"title":"T` + evil + `","welcome":"W` + evil + `","labels":{"webauthn":"L` + evil + `"}}`)
+	r.pickPage(t, `{"apron":10,"auth":["webauthn","token"],"title":"T`+evil+`","welcome":"W`+evil+`","labels":{"webauthn":"L`+evil+`"}}`)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&x=%24(id)%60id%60"}}`)
 	q := r.link(t, 1)
@@ -870,7 +905,7 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 
 	srv2 := fakeserver.Start(t)
 	r2 := startLogin(t, loginOpts{}, srv2.URL)
-	c2 := begin(t, srv2, passkeyServer)
+	c2 := begin(t, r2, srv2, passkeyServer)
 	q2 := r2.link(t, 1)
 	r2.term.typeKeys(t, "?code=C&state="+q2.Get("state")+"\r")
 	f2, _ := expectAuth(t, c2)
@@ -879,7 +914,7 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 
 	srv3 := fakeserver.Start(t)
 	r3 := startLogin(t, loginOpts{}, srv3.URL)
-	c3 := begin(t, srv3, passkeyServer)
+	c3 := begin(t, r3, srv3, passkeyServer)
 	q3 := r3.link(t, 1)
 	r3.term.typeKeys(t, "?code=C&state="+q3.Get("state")+"\r")
 	f3, _ := expectAuth(t, c3)
@@ -915,6 +950,7 @@ func TestLoginDebugLog(t *testing.T) {
 	r := startLogin(t, loginOpts{}, "--debug", srv.URL)
 	c := srv.Accept()
 	c.SendServer(passkeyServer)
+	r.pickPage(t, passkeyServer)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&secret_path_PAGE=1"}}`)
 	q := r.link(t, 1)
@@ -1005,7 +1041,7 @@ func TestLoginPipedStdinEOF(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			srv := fakeserver.Start(t)
 			r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
-			c := begin(t, srv, passkeyServer)
+			c := begin(t, r, srv, passkeyServer)
 			q := r.link(t, 1)
 			r.term.typeKeys(t, q.Get("redirect_uri")+"?code=C&state="+q.Get("state")+end)
 			r.term.w.Close()
@@ -1021,7 +1057,7 @@ func TestLoginPipedStdinEOF(t *testing.T) {
 func TestLoginStdinEndedLoopback(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.w.Close()
 	time.Sleep(200 * time.Millisecond)
@@ -1044,6 +1080,7 @@ func TestLoginCancelWhileWaitingForServer(t *testing.T) {
 		r := startLogin(t, loginOpts{}, srv.URL)
 		c := srv.Accept()
 		c.SendServer(passkeyServer)
+		r.pickPage(t, passkeyServer)
 		c.Expect("auth") // no reply
 		r.term.typeKeys(t, "\x03")
 		if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
@@ -1056,7 +1093,7 @@ func TestLoginCancelWhileWaitingForServer(t *testing.T) {
 	t.Run("finish", func(t *testing.T) {
 		srv := fakeserver.Start(t)
 		r := startLogin(t, loginOpts{}, srv.URL)
-		c := begin(t, srv, passkeyServer)
+		c := begin(t, r, srv, passkeyServer)
 		q := r.link(t, 1)
 		r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 		c.Expect("auth") // no reply
@@ -1074,6 +1111,7 @@ func TestLoginBeginErrorFallsThrough(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	r.pickPage(t, `{"apron":10,"auth":["webauthn","external","token"]}`)
 	f, _ := expectAuth(t, c)
 	c.ReplyError(f.ID, -32001, "This connection sends no Origin")
 	f, p := expectAuth(t, c)
@@ -1094,6 +1132,7 @@ func TestLoginBeginErrorFallsThrough(t *testing.T) {
 	r2 := startLogin(t, loginOpts{}, srv2.URL)
 	c2 := srv2.Accept()
 	c2.SendServer(passkeyServer)
+	r2.pickPage(t, passkeyServer)
 	f, _ = expectAuth(t, c2)
 	c2.ReplyError(f.ID, -32001, "no passkeys here")
 	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "the server refused to start the sign-in: no passkeys here") {
@@ -1106,7 +1145,7 @@ func TestLoginBeginErrorFallsThrough(t *testing.T) {
 func TestLoginLoopbackWithoutCode(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	resp, err := http.Get(q.Get("redirect_uri") + "?state=" + q.Get("state"))
 	if err != nil {
@@ -1128,7 +1167,7 @@ func TestLoginSilentConnectionRedials(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 	r := startLogin(t, loginOpts{stateDir: sd, silent: true}, "--replace", srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	c2 := srv.Accept()
@@ -1149,7 +1188,7 @@ func TestLoginSilentConnectionRedials(t *testing.T) {
 func TestLoginSilentRedialSendsOnce(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{silent: true}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	c2 := srv.Accept()
@@ -1172,7 +1211,7 @@ func TestLoginSilentRedialSendsOnce(t *testing.T) {
 func TestN54_FinishRetriedAfterLostReply(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	expectAuth(t, c)
@@ -1204,7 +1243,7 @@ func TestLoginReplaceQuestionInterrupted(t *testing.T) {
 	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 	before, _ := os.ReadFile(path)
 	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", adaResult)
@@ -1228,7 +1267,7 @@ func TestLoginReplacePromptShort(t *testing.T) {
 	long := strings.Repeat("b", 60)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: long})
 	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", `{"you":{"user_id":"`+strings.Repeat("a", 60)+`"},"token":"st_A"}`)
@@ -1250,6 +1289,7 @@ func TestLoginInvalidPageFallsThrough(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"]}`)
+	r.pickPage(t, `{"apron":10,"auth":["webauthn","external","token"]}`)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"https://127.0.0.1@evil.example/passkey"}}`)
 	f, p := expectAuth(t, c)
@@ -1272,6 +1312,7 @@ func TestLoginNoPageForTerminal(t *testing.T) {
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
 	c.SendServer(passkeyServer)
+	r.pickPage(t, passkeyServer)
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"challenge_id":"ch","public_key":{"rpId":"127.0.0.1"}}`)
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "has no page for terminal clients") {
@@ -1284,7 +1325,7 @@ func TestLoginNoPageForTerminal(t *testing.T) {
 func TestLoginLoopbackDeclined(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	resp, err := http.Get(q.Get("redirect_uri") + "?error=access_denied&state=" + q.Get("state"))
 	if err != nil {
@@ -1303,7 +1344,7 @@ func TestLoginLoopbackDeclined(t *testing.T) {
 func TestLoginStalePasteAtEOF(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{noTTY: true, wait: 300 * time.Millisecond}, srv.URL)
-	begin(t, srv, passkeyServer)
+	begin(t, r, srv, passkeyServer)
 	q1 := r.link(t, 1)
 	waitFor(t, r.stderr, "The time is up")
 	r.term.typeKeys(t, "\n")
@@ -1325,7 +1366,7 @@ func TestLoginNoTerminalStoredOtherWarns(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "BOB", UserID: "bob"})
 	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, srv.URL)
-	begin(t, srv, passkeyServer)
+	begin(t, r, srv, passkeyServer)
 	r.link(t, 1)
 	out := r.stderr.String()
 	note := strings.Index(out, "the stored account of this server is @bob's")
@@ -1338,7 +1379,7 @@ func TestLoginNoTerminalStoredOtherWarns(t *testing.T) {
 func TestLoginShowsLabel(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	begin(t, srv, `{"apron":10,"auth":["webauthn","token"],"labels":{"webauthn":"Passkey of Example"}}`)
+	begin(t, r, srv, `{"apron":10,"auth":["webauthn","token"],"labels":{"webauthn":"Passkey of Example"}}`)
 	r.link(t, 1)
 	waitFor(t, r.stderr, "Sign in with: Passkey of Example")
 	r.term.typeKeys(t, "\x03")
@@ -1370,7 +1411,7 @@ func TestFinishError(t *testing.T) {
 func TestN54_RedialFailsAfterLostReply(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	expectAuth(t, c)
@@ -1394,7 +1435,7 @@ func TestLoginCancelledWhileSaving(t *testing.T) {
 	}
 	defer h.Unlock()
 	r := startLogin(t, loginOpts{stateDir: sd}, srv.URL)
-	c := begin(t, srv, passkeyServer)
+	c := begin(t, r, srv, passkeyServer)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	finish(t, c, q, "C", adaResult)

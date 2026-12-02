@@ -39,12 +39,21 @@ type pageSignIn struct {
 	kept      string        // the user whose stored account was kept
 	server    proto.Server
 	keyCancel atomic.Bool // a cancel key was pressed outside a prompt
+
+	store       *auth.Store
+	stored      auth.Account // the stored account, if any
+	given       string       // a token from --token, --token-stdin, or $APRON_TOKEN
+	promptToken bool         // --token-stdin on a terminal: the token prompt
+	adding      string       // the user a passkey is added to (--register)
 }
 
 type signInResult struct {
 	you    proto.User
 	token  string
 	server proto.Server
+	m      method
+	given  string // the token signed in with (methodToken)
+	added  bool   // a passkey was added to the stored account
 }
 
 // page is the scheme and action of a sign-in through a page.
@@ -132,11 +141,11 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		}
 	}()
 	gctx, end := s.guard(ctx)
-	b, ext, pg, err := s.begin(gctx)
+	b, err := s.dial(gctx)
 	end()
 	if err == nil && s.keyCancel.Load() {
-		// A cancel key read as the begin ended: it still cancels, and
-		// no later error is taken for it.
+		// A cancel key read as the dial ended: it still cancels, and no
+		// later error is taken for it.
 		b.Close()
 		err = errCancelled
 	}
@@ -144,6 +153,33 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		return signInResult{}, err
 	}
 	defer func() { b.Close() }()
+	s.server = b.Server()
+	s.header(s.server)
+
+	m, err := s.choose(ctx, s.server)
+	if err != nil {
+		return signInResult{}, err
+	}
+	if m != methodPage {
+		return s.direct(ctx, b, m)
+	}
+
+	gctx, end = s.guard(ctx)
+	if s.addsPasskey() {
+		err = s.signInStored(gctx, b)
+	}
+	var ext auth.External
+	var pg page
+	if err == nil {
+		ext, pg, err = s.begin(gctx, b)
+	}
+	end()
+	if err == nil && s.keyCancel.Load() {
+		err = errCancelled
+	}
+	if err != nil {
+		return signInResult{}, err
+	}
 
 	l, err := s.env.listen(s.flags.callbackPort)
 	if err != nil {
@@ -171,7 +207,7 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		// without being closed while the user was in the browser; a code
 		// finishes on any connection, so it is sent once, on a new one.
 		b.Close()
-		if b, err = s.dial(gctx); err != nil {
+		if b, err = s.redial(gctx); err != nil {
 			return signInResult{}, err
 		}
 		redialed = true
@@ -185,7 +221,7 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		// already went out on a new connection is not sent again.
 		retried = true
 		b.Close()
-		nb, derr := s.dial(gctx)
+		nb, derr := s.redial(gctx)
 		if derr != nil {
 			return signInResult{}, errors.New(derr.Error() + " (the connection was lost after the code was sent; run apron-tui login again)")
 		}
@@ -199,24 +235,30 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	if ar.You == nil || ar.You.UserID == "" {
 		return signInResult{}, errors.New("the server's sign-in result has no identity")
 	}
-	return signInResult{you: *ar.You, token: ar.Token, server: srv}, nil
+	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: methodPage, added: s.adding != ""}, nil
 }
 
-// begin dials and begins the first page sign-in that gives a page. On
-// error the connection is closed.
-func (s *pageSignIn) begin(ctx context.Context) (*client.Bare, auth.External, page, error) {
+// redial is a new connection for the finish: a bare one (S-L3), or, when a
+// passkey is added to the stored account, one signed in to it first
+// (docs/DESIGN.md §7.2, the one exception).
+func (s *pageSignIn) redial(ctx context.Context) (*client.Bare, error) {
 	b, err := s.dial(ctx)
-	if err != nil {
-		return nil, auth.External{}, page{}, err
+	if err != nil || s.adding == "" {
+		return b, err
 	}
-	srv := b.Server()
-	s.server = srv
-	s.header(srv)
-
-	ps := pages(srv)
-	if len(ps) == 0 {
+	if err := s.signInStored(ctx, b); err != nil {
 		b.Close()
-		return nil, auth.External{}, page{}, errors.New("this server offers no passkey or sign-in page (it offers " + strings.Join(offered(srv), ", ") + "); with a token, use apron-tui tail --token-stdin --save")
+		return nil, err
+	}
+	return b, nil
+}
+
+// begin begins the first page sign-in on b that gives a page.
+func (s *pageSignIn) begin(ctx context.Context, b *client.Bare) (auth.External, page, error) {
+	srv := b.Server()
+	ps := s.pagesFor(srv)
+	if len(ps) == 0 {
+		return auth.External{}, page{}, errors.New("this server offers no passkey or sign-in page (it offers " + strings.Join(offered(srv), ", ") + ")")
 	}
 	var first error
 	for _, p := range ps {
@@ -224,8 +266,7 @@ func (s *pageSignIn) begin(ctx context.Context) (*client.Bare, auth.External, pa
 		if err != nil {
 			var pe *proto.Error
 			if !errors.As(err, &pe) {
-				b.Close()
-				return nil, auth.External{}, page{}, err
+				return auth.External{}, page{}, err
 			}
 			// docs/DESIGN.md §7.2 row 3: a refused begin falls through
 			// to the next page sign-in, as one without external does.
@@ -247,16 +288,15 @@ func (s *pageSignIn) begin(ctx context.Context) (*client.Bare, auth.External, pa
 				s.e.Printf("")
 				s.e.Printf("Sign in with: %s", sanitize.Line(l))
 			}
-			return b, x, p, nil
+			return x, p, nil
 		}
 		// A begin without external falls through too: a terminal cannot
 		// run the ceremony itself.
 	}
-	b.Close()
 	if first != nil {
-		return nil, auth.External{}, page{}, first
+		return auth.External{}, page{}, first
 	}
-	return nil, auth.External{}, page{}, errors.New("the server's passkey sign-in has no page for terminal clients")
+	return auth.External{}, page{}, errors.New("the server's passkey sign-in has no page for terminal clients")
 }
 
 // guard makes the cancel keys work while no prompt reads the keys: the

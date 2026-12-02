@@ -1277,10 +1277,10 @@ address = "wss://chat.example/ws"
 
 Offered schemes are `server.auth` plus `server.signup` (§3.2). `server.labels`
 and `server.welcome` are shown, sanitized. The address is always shown next to
-the `title` (§3.1). Until the scheme question below (V-UX-11) exists, `login`
-shows the label of the scheme it uses (`Sign in with: <label>`), and the
-welcome as plain text: it is CommonMark (§3.2), rendered once
-`internal/render` exists (M2.2).
+the `title` (§3.1). The scheme question (below) shows each label next to its
+choice, and a page sign-in shows the label of its scheme (`Sign in with:
+<label>`). The welcome is shown as plain text: it is CommonMark (§3.2),
+rendered once `internal/render` exists (M2.2).
 
 | Order | Condition | Action |
 |---|---|---|
@@ -1296,29 +1296,49 @@ welcome as plain text: it is CommonMark (§3.2), rendered once
 - **A choice when there is one** (V-UX-11). When no flag picks the scheme, the
   terminal is interactive, and the server offers more than one scheme that
   this client can use, `login` (also from the welcome screen) asks before it
-  starts: `Sign in with: [p] passkey  [g] guest  [t] token   (Enter = passkey)`.
-  Enter takes the first row of the table that applies. Without a terminal, the
-  table decides alone.
+  starts. The choices go on a line of their own, which may wrap, and the
+  prompt that is redrawn stays short (D§7.1):
+  `Sign in with: [p] passkey  [g] guest  [t] token`, then `Enter = passkey >`.
+  `[p]` is a passkey or an `external` page (named `sign-in page` then),
+  whichever row 3–5 gives; `[t]` asks for the token. Enter takes the first
+  row of the table that applies; another key asks again, and the cancel keys
+  cancel. Without a terminal, the table decides alone; a server that offers
+  only `token` then needs `--token-stdin`.
 - A flag beats `$APRON_TOKEN`: `--guest` signs in as a guest even when it
   is set. `--guest`, `--token`, and `--token-stdin` exclude each other, and
   an empty `--token` is an error. A run that uses `$APRON_TOKEN` says so,
   since an exported variable outlives the run it was meant for.
-- `--scheme` overrides the order. `--token` on the command line is visible to
-  other processes (`ps`), so the help text recommends `--token-stdin`, and
-  `pipe` refuses `--token` altogether (D§9.7).
+- `--token` on the command line is visible to other processes (`ps`), so the
+  help text recommends `--token-stdin`, and `pipe` refuses `--token`
+  altogether (D§9.7). On a terminal, `login --token-stdin` is the token
+  prompt: raw mode, no echo, a paste whose wrap the paste reader removes.
+  `--register` excludes the three token and guest flags, and with
+  `--register` `$APRON_TOKEN` is not used.
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
   that is signed in to that account" (§4.10.1). This is the only case in which
-  a login connection sends a token `auth` before a finish (D§7.3 step 9).
+  a login connection sends a token `auth` before a finish (D§7.3 step 9); a
+  redial for the finish signs in with the stored token again first. The token
+  auth runs under the token lock, and a token the server rotates is stored
+  (S-M5). A stored token that is denied ends the run, with how to make a new
+  account instead (`logout`, then `login --register`). A finish that signs in
+  another user than the stored one changes nothing and exits 1.
+  `Added a passkey to @ada.` ends a run that worked. A stored guest account
+  (no token) cannot be signed back in to, so `--register` then makes a new
+  account, and replacing the stored one asks as usual.
 - **A token that is the only way back** (§3.2.1 SHOULD): after a guest or
   token-only sign-in that returned a `token`, on a server that offers
   `webauthn`, `login` prints: `This token is the only way back into this
-  account. Add a passkey with: apron-tui login --register <addr>`.
+  account. Add a passkey with: apron-tui login --register <addr>`. That
+  includes an invite token (B.3), whose result carries the account's own
+  token; that token is stored instead of the invite.
 - **A guest without a token** (P-M5; decision D1): `login --guest` stores the
   scheme. Later connections sign in as a guest again, automatically, and get
-  a new identity each time (D§5.2, D§5.7). `login` says so, and the UI marks
-  it.
+  a new identity each time (D§5.2, D§5.7). `login` says so (`Stored as a
+  guest for <addr>. A guest has no way back into this account: each later
+  run signs in as a new guest.`), and the UI marks it. A guest result with a
+  token, on a server that offers `token`, stores the token instead (N47).
 
 ### 7.3 Passkey page and external sign-in
 
