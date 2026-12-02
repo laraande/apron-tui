@@ -131,15 +131,19 @@ func (l *Log) write(b []byte) {
 	l.size += int64(n)
 }
 
+// rotate keeps one old file. When the rename fails, the log goes on in the
+// current file, past max, rather than stop recording.
 func (l *Log) rotate() {
-	l.f.Close()
-	l.f = nil
 	if err := os.Rename(l.path, l.path+".1"); err != nil {
+		l.size = 0 // try again after another max bytes
 		return
 	}
+	old := l.f
 	if err := l.open(); err != nil {
-		l.f = nil
+		l.f = old // keep writing to the renamed file
+		return
 	}
+	old.Close()
 }
 
 // Close closes the file.

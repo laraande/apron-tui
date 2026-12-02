@@ -27,9 +27,11 @@ func repoRoot(t *testing.T) string {
 // file:
 //
 //   - os.Stdout and os.Stderr appear only in func main, which hands them to
-//     run;
+//     run; os.NewFile and syscall.Write appear nowhere;
 //   - no fmt.Print*, fmt.Fprint*, print, or println;
-//   - no import of log (its default logger writes to stderr).
+//   - no import of log or log/slog (their default loggers write to stderr).
+//
+// Packages are matched by import path, so an alias does not hide a call.
 func TestCmdWritesOnlyThroughOut(t *testing.T) {
 	root := filepath.Join(repoRoot(t), "cmd")
 	var files int
@@ -55,10 +57,21 @@ func checkCmdFile(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	names := map[string]string{} // local name -> import path
 	for _, imp := range f.Imports {
-		if p, _ := strconv.Unquote(imp.Path.Value); p == "log" {
-			t.Errorf("%s imports log; write through internal/out", fset.Position(imp.Pos()))
+		p, _ := strconv.Unquote(imp.Path.Value)
+		if p == "log" || p == "log/slog" {
+			t.Errorf("%s imports %s; write through internal/out", fset.Position(imp.Pos()), p)
 		}
+		name := p[strings.LastIndex(p, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		names[name] = p
+	}
+	pkgIs := func(x ast.Expr, path string) bool {
+		id, ok := x.(*ast.Ident)
+		return ok && names[id.Name] == path
 	}
 	for _, decl := range f.Decls {
 		inMain := false
@@ -71,6 +84,9 @@ func checkCmdFile(t *testing.T, path string) {
 				if pkgIs(n.X, "os") && (n.Sel.Name == "Stdout" || n.Sel.Name == "Stderr") && !inMain {
 					t.Errorf("%s: os.%s outside func main; write through internal/out", fset.Position(n.Pos()), n.Sel.Name)
 				}
+				if (pkgIs(n.X, "os") && n.Sel.Name == "NewFile") || (pkgIs(n.X, "syscall") && n.Sel.Name == "Write") {
+					t.Errorf("%s: %s; write through internal/out", fset.Position(n.Pos()), n.Sel.Name)
+				}
 				if pkgIs(n.X, "fmt") && (strings.HasPrefix(n.Sel.Name, "Print") || strings.HasPrefix(n.Sel.Name, "Fprint")) {
 					t.Errorf("%s: fmt.%s; write through internal/out", fset.Position(n.Pos()), n.Sel.Name)
 				}
@@ -82,9 +98,4 @@ func checkCmdFile(t *testing.T, path string) {
 			return true
 		})
 	}
-}
-
-func pkgIs(x ast.Expr, name string) bool {
-	id, ok := x.(*ast.Ident)
-	return ok && id.Name == name
 }

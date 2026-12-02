@@ -7,6 +7,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -81,11 +82,11 @@ func Load(dir string) (Config, error) {
 		return c, err
 	}
 	var settings map[string]any
-	if err := decode(filepath.Join(dir, ConfigFile), &settings); err != nil {
+	if err := decode(filepath.Join(dir, ConfigFile), &settings, false); err != nil {
 		return c, err
 	}
 	var sf serversFile
-	if err := decode(filepath.Join(dir, ServersFile), &sf); err != nil {
+	if err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
 		return c, err
 	}
 	c.Servers = sf.Server
@@ -93,19 +94,36 @@ func Load(dir string) (Config, error) {
 }
 
 // decode checks and parses one TOML file; a missing file leaves v as it is.
-func decode(path string, v any) error {
-	if err := checkOwned(path, false); err != nil {
+// The file is checked through the descriptor it is read from, so it cannot
+// be swapped between the check and the read. With strict, a key that v
+// does not know is an error, so a typo such as [[servers]] is not read as
+// an empty list.
+func decode(path string, v any, strict bool) error {
+	f, err := os.Open(path) // follows a symlink: the rule is for the target
+	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
-	b, err := os.ReadFile(path)
+	defer f.Close()
+	fi, err := f.Stat()
 	if err != nil {
 		return err
 	}
-	if _, err := toml.Decode(string(b), v); err != nil {
+	if err := checkInfo(path, fi, false); err != nil {
+		return err
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	if err != nil {
+		return err
+	}
+	md, err := toml.Decode(string(b), v)
+	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
+	}
+	if u := md.Undecoded(); strict && len(u) > 0 {
+		return fmt.Errorf("%s: unknown key %s", path, u[0].String())
 	}
 	return nil
 }
@@ -116,6 +134,10 @@ func checkOwned(path string, dir bool) error {
 	if err != nil {
 		return err
 	}
+	return checkInfo(path, fi, dir)
+}
+
+func checkInfo(path string, fi fs.FileInfo, dir bool) error {
 	if dir != fi.IsDir() || (!dir && !fi.Mode().IsRegular()) {
 		return fmt.Errorf("%w: %s is not a %s", ErrUnsafe, path, map[bool]string{true: "directory", false: "regular file"}[dir])
 	}

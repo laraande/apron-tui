@@ -23,6 +23,9 @@ func TestJSON(t *testing.T) {
 		{"\"\xff\"", `"~ufffd"`},
 		{`{"b":1,"a":2,"b":3}`, `{"b":1,"a":2,"b":3}`},
 		{`{"n": 1.50e3}`, `{"n":1.50e3}`},
+		// N29: a lone surrogate escape becomes U+FFFD too.
+		{`"~ud800"`, `"~ufffd"`},
+		{`{"t":"a~udc00b~ud83d~ude00"}`, `{"t":"a~ufffdb~ud83d~ude00"}`},
 		{"{\"k\u00e9y\": \"v\"}", `{"k~u00e9y":"v"}`},
 	}
 	for _, tt := range tests {
@@ -36,7 +39,7 @@ func TestJSON(t *testing.T) {
 }
 
 func TestJSONRejects(t *testing.T) {
-	for _, in := range []string{``, `{`, `{} {}`, `nul`, "{\"a\":\"\x1b\"}", "\"\x1b]0;x\x07\""} {
+	for _, in := range []string{``, `{`, `{} {}`, `{}x`, `1 2`, `{"a":1}]`, `nul`, "{\"a\":\"\x1b\"}", "\"\x1b]0;x\x07\""} {
 		if got, err := JSON([]byte(in)); err == nil {
 			t.Errorf("JSON(%q) = %q; want an error", in, got)
 		}
@@ -44,7 +47,7 @@ func TestJSONRejects(t *testing.T) {
 }
 
 func FuzzJSON(f *testing.F) {
-	for _, s := range []string{"{\"a\":\"\\u001b\"}", "\"\u202e\"", `[1,2,{"x":null}]`, "\"\xc2\x9b\"", `{"a":1,"a":2}`} {
+	for _, s := range []string{"{\"a\":\"\\u001b\"}", "\"\u202e\"", `[1,2,{"x":null}]`, "\"\xc2\x9b\"", `{"a":1,"a":2}`, `"\ud800"`} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, in string) {
@@ -62,6 +65,7 @@ func FuzzJSON(f *testing.F) {
 			t.Fatalf("JSON(%q) = %q: more than one line", in, s)
 		}
 		// Still JSON, and the same value as the input read leniently.
+		// Strictly valid: no invalid UTF-8, no lone surrogate escape.
 		if !jsontext.Value(s).IsValid(jsontext.AllowDuplicateNames(true)) {
 			t.Fatalf("JSON(%q) = %q: not valid JSON", in, s)
 		}
@@ -79,4 +83,18 @@ func FuzzJSON(f *testing.F) {
 			t.Fatalf("JSON(%q) = %q changes the value: %s vs %s", in, s, ja, jb)
 		}
 	})
+}
+
+// N29: invalid UTF-8 and lone surrogates in server strings become U+FFFD in
+// sanitize.JSON, so tail --json and debug.log lines are strict JSON.
+func TestN29_JSONInvalidStringsBecomeReplacementChar(t *testing.T) {
+	for _, in := range []string{"\"\xff\"", `"\ud800"`, `"\udfff"`} {
+		got, err := JSON([]byte(in))
+		if err != nil || got.String() != `"\ufffd"` {
+			t.Errorf("JSON(%q) = %q, %v", in, got, err)
+		}
+		if !jsontext.Value(got.String()).IsValid() {
+			t.Errorf("JSON(%q) is not strict JSON", in)
+		}
+	}
 }

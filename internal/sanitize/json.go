@@ -3,7 +3,10 @@ package sanitize
 import (
 	"bytes"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"io"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -15,13 +18,36 @@ import (
 // become U+FFFD (N29); member order, duplicate names, and numbers are kept
 // as they are.
 func JSON(v []byte) (Safe, error) {
-	val := jsontext.Value(bytes.Clone(v))
-	// Canonical formatting with invalid UTF-8 replaced. Compact does not
-	// sort or deduplicate members.
-	if err := val.Compact(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
-		return Safe{}, fmt.Errorf("sanitize: not one JSON value")
+	// Re-encode token by token: each string is decoded (an invalid byte or
+	// a lone surrogate escape becomes U+FFFD) and written again, so the
+	// output is valid JSON for any strict reader. Member order, duplicate
+	// names, and number text stay as they are.
+	opts := []jsontext.Options{jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)}
+	dec := jsontext.NewDecoder(bytes.NewReader(v), opts...)
+	var buf bytes.Buffer
+	enc := jsontext.NewEncoder(&buf, opts...)
+	bad := fmt.Errorf("sanitize: not one JSON value")
+	done := false // one whole value has been read
+	for {
+		tok, err := dec.ReadToken()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || done {
+			return Safe{}, bad
+		}
+		if tok.Kind() == '"' {
+			tok = jsontext.String(strings.ToValidUTF8(tok.String(), "\uFFFD"))
+		}
+		if err := enc.WriteToken(tok); err != nil {
+			return Safe{}, bad
+		}
+		done = dec.StackDepth() == 0
 	}
-	return Safe{asciiEscape(val)}, nil
+	if buf.Len() == 0 || dec.StackDepth() != 0 {
+		return Safe{}, bad
+	}
+	return Safe{asciiEscape(bytes.TrimRight(buf.Bytes(), "\n"))}, nil
 }
 
 // asciiEscape escapes every byte that is not printable ASCII. In compact

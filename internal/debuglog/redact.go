@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"errors"
+	"io"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -24,18 +25,23 @@ var secretKeys = map[string]bool{
 	"state":         true,
 }
 
-// tokenParam matches token=... in a string, such as an invite link (A.4).
-var tokenParam = regexp.MustCompile(`(?i)(token=)[^&#\s"]*`)
+// secretParam matches a credential in a query or fragment inside a string:
+// token=... in an invite link (A.4), code= and state= in a sign-in redirect
+// (§4.12.2), token= and state= in an email link (§4.11.2).
+var secretParam = regexp.MustCompile(`(?i)\b((?:token|code|state|code_verifier)=)[^&#\s"]*`)
 
 // Redact returns frame as one line of JSON with every secret of
 // docs/DESIGN.md §9.6 removed:
 //
 //   - token, code_verifier, credential, write_url, and state, at any depth,
-//     become "[redacted]"; so does code, unless it is a number (the code of
-//     an error reply, §1.1, is not a secret);
-//   - every url keeps only its origin (hosted embed and og URLs are
-//     capabilities, §4.8.2);
-//   - token=... in any string becomes token=[redacted];
+//     become "[redacted]" (state also where it is not a secret, such as a
+//     setting's value: the rule is by key); so does code, except a number
+//     directly inside an error object (the code of an error, §1.1, is not
+//     a secret);
+//   - every url and avatar keeps only its origin (hosted embed, og, and
+//     avatar URLs are capabilities, §4.8.2, §4.8.7);
+//   - token=, code=, state=, and code_verifier= in any string are
+//     redacted;
 //   - the value of every ext object becomes its key names and sizes.
 //
 // The result is not yet ASCII-escaped. A frame that is not one JSON value
@@ -44,16 +50,17 @@ func Redact(frame []byte) ([]byte, error) {
 	dec := jsontext.NewDecoder(bytes.NewReader(frame), jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
 	var out bytes.Buffer
 	enc := jsontext.NewEncoder(&out, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
-	if err := copyValue(dec, enc); err != nil {
+	if err := copyValue(dec, enc, ""); err != nil {
 		return nil, err
 	}
-	if _, err := dec.ReadToken(); err == nil {
-		return nil, errors.New("debuglog: more than one value")
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("debuglog: more than one value, or trailing bytes")
 	}
 	return bytes.TrimRight(out.Bytes(), "\n"), nil
 }
 
-func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder) error {
+// copyValue copies one value; parent is the member name it is the value of.
+func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder, parent string) error {
 	switch dec.PeekKind() {
 	case '{':
 		if _, err := dec.ReadToken(); err != nil {
@@ -70,7 +77,7 @@ func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder) error {
 			if err := enc.WriteToken(name); err != nil {
 				return err
 			}
-			if err := copyMember(name.String(), dec, enc); err != nil {
+			if err := copyMember(name.String(), parent, dec, enc); err != nil {
 				return err
 			}
 		}
@@ -86,7 +93,7 @@ func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder) error {
 			return err
 		}
 		for dec.PeekKind() != ']' {
-			if err := copyValue(dec, enc); err != nil {
+			if err := copyValue(dec, enc, ""); err != nil {
 				return err
 			}
 		}
@@ -99,7 +106,7 @@ func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder) error {
 		if err != nil {
 			return err
 		}
-		return enc.WriteToken(jsontext.String(tokenParam.ReplaceAllString(tok.String(), "${1}"+redacted)))
+		return enc.WriteToken(jsontext.String(secretParam.ReplaceAllString(tok.String(), "${1}"+redacted)))
 	case 0:
 		_, err := dec.ReadToken() // reports the syntax error
 		if err == nil {
@@ -115,14 +122,14 @@ func copyValue(dec *jsontext.Decoder, enc *jsontext.Encoder) error {
 	}
 }
 
-func copyMember(name string, dec *jsontext.Decoder, enc *jsontext.Encoder) error {
+func copyMember(name, parent string, dec *jsontext.Decoder, enc *jsontext.Encoder) error {
 	switch {
-	case secretKeys[name], name == "code" && dec.PeekKind() != '0':
+	case secretKeys[name], name == "code" && (dec.PeekKind() != '0' || parent != "error"):
 		if err := dec.SkipValue(); err != nil {
 			return err
 		}
 		return enc.WriteToken(jsontext.String(redacted))
-	case name == "url":
+	case name == "url", name == "avatar":
 		v, err := dec.ReadValue()
 		if err != nil {
 			return err
@@ -135,7 +142,7 @@ func copyMember(name string, dec *jsontext.Decoder, enc *jsontext.Encoder) error
 		}
 		return enc.WriteValue(summarize(v))
 	default:
-		return copyValue(dec, enc)
+		return copyValue(dec, enc, name)
 	}
 }
 

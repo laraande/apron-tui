@@ -32,6 +32,10 @@ var secretFrames = []string{
 		`"ext":{"bridge":{"v":"SECRET-EXT"}}}}`,
 	// a url that is not a URL, and ext that is not an object
 	`{"method":"message","params":{"body":{"embeds":[{"url":"SECRET-NOT-A-URL"},{"url":42}]},"ext":"SECRET-EXT-STRING"}}`,
+	// a redirect quoted in a string (§4.12.2), an email link (§4.11.2)
+	`{"x":"http://127.0.0.1:9/cb?code=SECRET-RCODE&state=SECRET-RSTATE&iss=x","y":"https://c.example/#token=SECRET-ETOKEN&state=SECRET-ESTATE"}`,
+	// avatars are hosted uploads (§4.8.7); a numeric code outside an error
+	`{"method":"user","params":{"new":{"user_id":"ada","avatar":"https://cdn.example/SECRET-AVATAR"}},"code":31337}`,
 	// the server's own ext (§4.13)
 	`{"method":"server","params":{"apron":11,"auth":["guest"],"ext":{"settings":{"k":"SECRET-SETTINGS"}}}}`,
 }
@@ -77,17 +81,21 @@ func TestFrameRedaction(t *testing.T) {
 	// An error reply keeps its numeric code.
 	l.Frame("recv", []byte(`{"id":"x","error":{"code":-32001,"message":"Session expired"}}`))
 	// Diagnostics go through the same filter.
-	slog.New(l.Handler()).Debug("dropped", "token", "SECRET-SLOG", "reason", "bad \u202e value")
+	slog.New(l.Handler()).Debug("dropped", "token", "SECRET-SLOG", "code", 424242, "reason", "bad \u202e value")
 
 	log := readLog(t, l.Path())
 	checkClean(t, log)
+	if strings.Contains(log, "31337") || strings.Contains(log, "424242") {
+		t.Error("a numeric code outside an error object was logged")
+	}
 	for _, want := range []string{
 		`"token":"[redacted]"`, `"code":"[redacted]"`, `"code_verifier":"[redacted]"`,
 		`"state":"[redacted]"`, `"credential":"[redacted]"`, `"write_url":"[redacted]"`,
 		`"url":"https://cdn.example"`, `"url":"https://img.example"`, `"url":"[redacted]"`,
 		`token=[redacted]&x=1`, `TOKEN=[redacted]`,
 		`"ext":{"bridge":"[`, `"ext":"[19 bytes]"`, `"ext":{"settings":"[`,
-		`"invalid_frame_bytes":21`, `"code":-32001`, `"redirect_uri":"http://127.0.0.1:1/cb"`,
+		`"invalid_frame_bytes":21`, `"code":-32001`, `"avatar":"https://cdn.example"`,
+		`code=[redacted]&state=[redacted]&iss=x`, `#token=[redacted]&state=[redacted]`, `"redirect_uri":"http://127.0.0.1:1/cb"`,
 		strings.ReplaceAll(`h~u00e9llo ~u202e ~u001b[2J ~u009b`, "~", `\`), `"dir":"recv"`,
 	} {
 		if !strings.Contains(log, want) {
@@ -108,7 +116,7 @@ func TestRedactKeepsShape(t *testing.T) {
 	if err != nil || string(got) != in {
 		t.Errorf("Redact = %s, %v", got, err)
 	}
-	for _, bad := range []string{``, `{`, `{} {}`, `[1,]`} {
+	for _, bad := range []string{``, `{`, `{} {}`, `[1,]`, `{}x`, `{"a":1}]`} {
 		if got, err := Redact([]byte(bad)); err == nil {
 			t.Errorf("Redact(%q) = %s; want an error", bad, got)
 		}
@@ -142,6 +150,28 @@ func TestRotate(t *testing.T) {
 	fi, _ := os.Stat(l.Path())
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("rotated file mode %v", fi.Mode())
+	}
+}
+
+func TestRotateFailureKeepsLogging(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if err := os.Mkdir(l.Path()+".1", 0o700); err != nil { // rename onto a directory fails
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(l.Path()+".1", "x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l.max = 100
+	for range 5 {
+		l.Frame("send", []byte(`{"method":"ping"}`))
+	}
+	if got := strings.Count(readLog(t, l.Path()), "\n"); got != 5 {
+		t.Errorf("%d lines after a failed rotation, want 5", got)
 	}
 }
 

@@ -5,8 +5,13 @@ package main
 import "syscall"
 
 // harden stops core dumps (docs/DESIGN.md §9.6, S-L5). Other systems have
-// no PR_SET_DUMPABLE; RLIMIT_CORE 0 is what is left. pipe (M5) will not
-// call it, because its child would inherit the limit.
+// no PR_SET_DUMPABLE; RLIMIT_CORE 0 is what is left. Only the soft limit is
+// lowered, so that pipe (M5) can restore it for its child, which must dump
+// core as usual.
 func harden() {
-	syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{Cur: 0, Max: 0})
+	var r syscall.Rlimit
+	if syscall.Getrlimit(syscall.RLIMIT_CORE, &r) == nil {
+		r.Cur = 0
+		syscall.Setrlimit(syscall.RLIMIT_CORE, &r)
+	}
 }

@@ -127,6 +127,17 @@ func TestLoadBadTOML(t *testing.T) {
 	}
 }
 
+// A typo in servers.toml is an error, not an empty server list.
+func TestLoadUnknownServersKey(t *testing.T) {
+	for _, body := range []string{"[[servers]]\naddress = \"x\"\n", "[[server]]\nadress = \"x\"\n"} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ServersFile), body, 0o600)
+		if _, err := Load(d); err == nil || !strings.Contains(err.Error(), "unknown key") {
+			t.Errorf("%q: %v", body, err)
+		}
+	}
+}
+
 func TestDirs(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/x/cfg")
 	t.Setenv("XDG_STATE_HOME", "relative") // ignored: XDG paths must be absolute
