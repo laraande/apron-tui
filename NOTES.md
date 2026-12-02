@@ -23,6 +23,9 @@ N25; N5 and N24 updated; N31–N35 added.
 Revised on 2026-12-01 with M0.4 (`internal/store` display modes): second
 test for N25; N36 added.
 
+Revised on 2026-12-01 with M1.1a (address normalization, debug log): N40
+added; a third test for N29 (`sanitize.JSON`).
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -63,7 +66,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
-| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar` | open, interim |
+| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar` | open, interim |
 | N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey` | open, interim |
 | N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
@@ -74,6 +77,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
+| N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -672,6 +676,26 @@ not say whether that can happen, nor which wins. The same question holds for
   `room_update`, `left` wins (a frame reports one change, and the leave is
   the later one when both are present).
 - Test: `TestN39_JoinedWinsOverLeftInRoomList`.
+
+### N40. What "compared after normalization" covers (§1)
+
+§1 says clients identify a server by its address "compared after
+normalization" (RFC 3986 §6.2.2 and §6.2.3). Those sections leave open
+points that decide whether one server gets one key: an international host
+name (U-label or A-label), leading zeros in a port (`:0443`), an empty query
+(`?`), a trailing dot in the host (`chat.example.`), non-ASCII bytes in the
+query, and names that a resolver may read as IP addresses (`127.1`,
+`0x7f.0.0.1`). The same comparison governs `server=` in an email link
+(§4.11.2) and an Apron link (A.4).
+
+- Question: which normal form do clients compare, beyond §6.2.2 and §6.2.3?
+- Interim: the A-label (punycode), and only a host whose A-label maps to
+  itself; port leading zeros folded, then the default port removed (N8);
+  an empty query kept as `?`; non-ASCII, space, and control bytes in the
+  query percent-encoded; a trailing dot, an underscore, and a host whose
+  last label is a number or `0x…` refused. Design §7.6.
+- Code: `internal/auth/addr.go` (`Normalize`). Tests: `TestN40_OneKeyPerServer`, `TestNormalize`,
+  `TestNormalizeRejects`, `FuzzNormalize` (a key normalizes to itself).
 
 ## Closed
 

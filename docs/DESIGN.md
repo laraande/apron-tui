@@ -2297,10 +2297,15 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 - **`--debug`** writes frames to `debug.log`. Redaction works on the decoded
   JSON, before it is written:
   - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
-    `write_url`, and `state` become `"[redacted]"`;
-  - **every** `url` key, at any depth, keeps only its origin (hosted embed and
-    `og` media URLs are unguessable capabilities, §4.8.2);
-  - in every string value, `token=…` inside an Apron link (A.4) is redacted;
+    `write_url`, and `state` become `"[redacted]"`. One exception: a number
+    under `code` directly inside an `error` object is kept, because the code
+    of an error (§1.1) is not a secret and the log is useless without it;
+  - **every** `url` and `avatar` key, at any depth, keeps only its origin
+    (hosted embed, `og` media, and avatar URLs are unguessable capabilities,
+    §4.8.2, §4.8.7);
+  - in every string value, `token=…`, `code=…`, `state=…`, and
+    `code_verifier=…` are redacted (an Apron link, A.4; a sign-in redirect,
+    §4.12.2; an email link, §4.11.2);
   - the value of every `ext` object is replaced by its key names and sizes;
   - the line is written with all non-ASCII characters escaped, so that
     `cat debug.log` cannot inject C1 or bidirectional controls;
