@@ -14,12 +14,15 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -171,6 +174,12 @@ type loop struct {
 	retry   time.Duration // latest retry_after of an id-less error
 	// stopWSPing ends the WebSocket pinger; nil when none runs.
 	stopWSPing context.CancelFunc
+
+	// For the log of how a connection ended (--debug).
+	connAt   time.Time    // when the WebSocket opened; zero before
+	lastRead atomic.Int64 // UnixNano of the latest frame or pong
+	cause    error        // the error that ended the connection, if any
+	pingErr  error        // the latest failed ping write, if any
 }
 
 // errPingTimeout ends a connection whose WebSocket ping got no pong.
@@ -226,12 +235,38 @@ func (l *loop) setState(st State, reason string) {
 }
 
 func (l *loop) end(st State, reason string, retry time.Duration) error {
+	l.logEnd(st, reason)
 	l.state = st
 	l.emit(StateChanged{State: st, Reason: reason, RetryAfter: retry})
 	return &EndError{State: st, Reason: reason, RetryAfter: retry}
 }
 
+// logEnd writes to the debug log how and when the connection ended: the
+// close code and reason or the error, and how long it had been silent. A
+// close reason is server text: the debug log escapes it.
+func (l *loop) logEnd(st State, reason string) {
+	attrs := []any{"state", st.String(), "reason", reason}
+	if !l.connAt.IsZero() {
+		attrs = append(attrs, "connected_for", time.Since(l.connAt).Round(time.Second).String())
+	}
+	if n := l.lastRead.Load(); n != 0 {
+		attrs = append(attrs, "since_last_frame", time.Since(time.Unix(0, n)).Round(time.Millisecond).String())
+	}
+	if l.cause != nil {
+		attrs = append(attrs, "err", l.cause.Error())
+		var ce websocket.CloseError
+		if errors.As(l.cause, &ce) {
+			attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
+		}
+	}
+	if l.pingErr != nil {
+		attrs = append(attrs, "ping_err", l.pingErr.Error())
+	}
+	l.s.log.Info("connection ended", attrs...)
+}
+
 func (l *loop) markAlive() {
+	l.lastRead.Store(time.Now().UnixNano())
 	select {
 	case l.alive <- struct{}{}:
 	default:
@@ -253,6 +288,7 @@ func (l *loop) run() error {
 		return l.end(Closed, "connection failed", 0)
 	}
 	l.ws = ws
+	l.connAt = time.Now()
 	tr := &wsTransport{c: ws, frames: l.s.cfg.Frames, onRead: l.markAlive}
 	l.conn = proto.NewConn(tr, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
 	defer l.conn.Close()
@@ -302,6 +338,7 @@ func (l *loop) run() error {
 			err := l.conn.Notify(wctx, proto.MethodPing, nil)
 			cancel()
 			if err != nil {
+				l.pingErr = err
 				l.s.log.Debug("ping write failed", "err", err.Error())
 			}
 		case m := <-l.msgs:
@@ -321,6 +358,7 @@ func (l *loop) handle(m any) error {
 		}
 		// §1.1: an id-less retry_after followed by a close ("Server at
 		// capacity") tells the caller how long to wait.
+		l.cause = m.err
 		return l.end(Closed, lostReason(m.err), l.retry)
 	case timeoutMsg:
 		return l.timeout(m.id)
@@ -342,14 +380,47 @@ func (l *loop) handle(m any) error {
 	return nil
 }
 
+// lostReason says why a connection ended: with the close code, so that a
+// planned restart (1001, 1012) can be told from a drop, or with what
+// happened to the socket. A close reason is server text: sanitize it
+// before display, as every Reason.
 func lostReason(err error) string {
+	var ce websocket.CloseError
 	switch {
 	case errors.Is(err, websocket.ErrMessageTooBig), websocket.CloseStatus(err) == websocket.StatusMessageTooBig:
 		return "a frame from the server was too large"
-	case websocket.CloseStatus(err) != -1:
-		return "the server closed the connection"
+	case errors.As(err, &ce):
+		s := "the server closed the connection (" + closeName(ce.Code)
+		if ce.Reason != "" {
+			s += ": " + strconv.Quote(ce.Reason)
+		}
+		return s + ")"
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "connection lost (closed without a close frame)"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "connection lost (reset)"
+	case errors.Is(err, syscall.EPIPE):
+		return "connection lost (broken pipe)"
+	case errors.Is(err, syscall.ETIMEDOUT):
+		return "connection lost (timed out)"
 	}
 	return "connection lost"
+}
+
+// closeName is a WebSocket close code with its name (RFC 6455 §7.4.1, and
+// the IANA registry for 1012–1014).
+func closeName(c websocket.StatusCode) string {
+	names := map[websocket.StatusCode]string{
+		1000: "normal closure", 1001: "going away", 1002: "protocol error",
+		1003: "unsupported data", 1005: "no status", 1006: "abnormal closure",
+		1007: "invalid data", 1008: "policy violation", 1009: "message too big",
+		1010: "mandatory extension", 1011: "internal error", 1012: "service restart",
+		1013: "try again later", 1014: "bad gateway", 1015: "TLS handshake",
+	}
+	if n, ok := names[c]; ok {
+		return strconv.Itoa(int(c)) + " " + n
+	}
+	return strconv.Itoa(int(c))
 }
 
 func (l *loop) notification(f proto.Frame) error {

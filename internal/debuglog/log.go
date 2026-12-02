@@ -65,7 +65,9 @@ func (l *Log) open() error {
 func (l *Log) Frame(dir string, frame []byte) {
 	var line bytes.Buffer
 	line.WriteString(`{"time":"`)
-	line.WriteString(l.now().UTC().Format(time.RFC3339Nano))
+	// Local time with its offset, as slog writes the other lines, so that
+	// frames and notes read in one zone.
+	line.WriteString(l.now().Format(time.RFC3339Nano))
 	line.WriteString(`","dir":`)
 	line.WriteString(strconv.Quote(dir))
 	red, err := Redact(frame)

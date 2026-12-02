@@ -209,7 +209,7 @@ func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
 	if strings.ContainsAny(all, "\x1b\x07\u009b\u202e\u2066") {
 		t.Errorf("escape or bidi control in output:\n%q", all)
 	}
-	for _, sub := range []string{"tail: T (", "Apron v12", "## <A> m", "<u> [k: t]", "signed in as G (@guest)", "tail: server: E", "signed out: D"} {
+	for _, sub := range []string{"tail: T (", "Apron v12", "## <A> m", "<u> [k: t]", "signed in as G (@guest)", "tail: server: E", "signed out at 09:00:00: D"} {
 		if !strings.Contains(all, sub) {
 			t.Errorf("output lacks %q:\n%s", sub, all)
 		}
@@ -233,7 +233,7 @@ func TestTailAddressFromServersTOML(t *testing.T) {
 	r := startTail(t, dir, "--guest", "#general")
 	c := srv.Accept()
 	c.SendServer(`{"apron":11,"auth":["token"]}`)
-	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "signed out: this server does not offer guest sign-in") {
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "signed out at 09:00:00: this server does not offer guest sign-in") {
 		t.Errorf("exit %d: %s", code, r.stderr.String())
 	}
 }
