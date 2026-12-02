@@ -560,8 +560,9 @@ notice log. Two additions to the state:
    interval, clamped to 5 s – 10 min (D§9.8), starting now, also before
    authentication (§1). A later `server` frame resets the interval. No frame
    at all for 2 × interval + 10 s means the connection is dead. Without
-   `server.ping`, the client sends WebSocket-level pings every 30 s for the
-   same check.
+   `server.ping`, or with `ping` 0 or less (N41), the client sends
+   WebSocket-level pings every 30 s for the same check: a frame or a pong
+   resets it, and 70 s of silence ends the connection.
 4. **`auth`.** Take the per-address token lock, read the account (D§7.6), and
    send what the account's scheme says:
    - `token`: `auth {scheme:"token", token, agent:"apron-tui/<ver>"}`;
@@ -578,6 +579,10 @@ notice log. Two additions to the state:
    - `denied`: go to `SignedOut`. The UI offers sign-in in place (D§7.1).
    - `retry_after`: wait `data.retry_after` (clamped), then retry.
    - `unsupported` (the server stopped offering the scheme): `SignedOut`.
+   - `invalid_params` or `too_large` (the server rejected a value we sent,
+     such as the guest name, §1.1): `SignedOut` with the server's message.
+     Sending the same request again would fail again.
+   - A result with neither `you` nor an error: `SignedOut` (N42).
 5. **After the result** (a sign-in's notifications come after it, §3.2.2):
    - compare `you.user_id` with the identity of the previous connection; a
      different one is an identity change (D§5.7);
@@ -2375,7 +2380,7 @@ S-L6. Each is clamped before use:
 
 | Value | Clamp |
 |---|---|
-| `server.ping` (§1) | 5 s – 10 min |
+| `server.ping` (§1) | 5 s – 10 min; 0 or less is no `ping` (N41) |
 | `retry_after` (§1.1) | 1 s – 1 h |
 | `typing` seconds (§4.6) | at most 30 s |
 | mute expiry (§4.5.3) | display only; at most the range of a timer |

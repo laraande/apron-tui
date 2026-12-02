@@ -126,7 +126,7 @@ func TestImportRules(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog"} {
+	for _, want := range []string{"proto", "sanitize", "out", "config", "auth", "persist", "debuglog", "client"} {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}
