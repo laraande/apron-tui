@@ -1398,6 +1398,7 @@ func TestFinishError(t *testing.T) {
 		{&proto.Error{Code: -32001, Message: "bad code"}, true, "the server refused the sign-in: bad code (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"},
 		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
 		{client.ErrNoReply, false, "no reply to sign-in from the server, and the server may have used the code; run apron-tui login again"},
+		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
 		{context.Canceled, false, "context canceled"},
 	} {
 		if got := finishError(tt.err, tt.retried).Error(); got != tt.want {

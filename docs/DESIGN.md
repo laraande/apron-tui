@@ -1299,8 +1299,11 @@ rendered once `internal/render` exists (M2.2).
   starts. The choices go on a line of their own, which may wrap, and the
   prompt that is redrawn stays short (D§7.1):
   `Sign in with: [p] passkey  [g] guest  [t] token`, then `Enter = passkey >`.
-  `[p]` is a passkey or an `external` page (named `sign-in page` then),
-  whichever row 3–5 gives; `[t]` asks for the token. Enter takes the first
+  `[p]` is the passkey (rows 3–4) and `[e]` the `external` page (row 5,
+  named `sign-in page`), each shown when offered, so a user whose account
+  has only the server's sign-in page can pick it; `[t]` asks for the token.
+  Enter and a run without a question fall through rows 3–5 as the table
+  says; `[e]` begins the external page alone. Enter takes the first
   row of the table that applies; another key asks again, and the cancel keys
   cancel. Without a terminal, the table decides alone; a server that offers
   only `token` then needs `--token-stdin`.
@@ -1313,7 +1316,11 @@ rendered once `internal/render` exists (M2.2).
   altogether (D§9.7). On a terminal, `login --token-stdin` is the token
   prompt: raw mode, no echo, a paste whose wrap the paste reader removes.
   `--register` excludes the three token and guest flags, and with
-  `--register` `$APRON_TOKEN` is not used.
+  `--register` `$APRON_TOKEN` is not used. An empty `--token` exits 2.
+  The token prompt refuses what it would change (longer than the paste
+  limit, or other than printable ASCII) and asks again. When the given
+  token is the stored one, the sign-in holds the token lock and stores a
+  rotated token before releasing it (D§7.6, S-M5).
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
@@ -1324,21 +1331,31 @@ rendered once `internal/render` exists (M2.2).
   (S-M5). A stored token that is denied ends the run, with how to make a new
   account instead (`logout`, then `login --register`). A finish that signs in
   another user than the stored one changes nothing and exits 1.
-  `Added a passkey to @ada.` ends a run that worked. A stored guest account
+  Before the link, `login` says `Adding a passkey to @ada (the stored
+  account).`; `--name` is not sent on an addition (N48), and an addition's
+  finish result is read as N57 says. `Added a passkey to @ada.` ends a run
+  that worked. A stored guest account
   (no token) cannot be signed back in to, so `--register` then makes a new
   account, and replacing the stored one asks as usual.
 - **A token that is the only way back** (§3.2.1 SHOULD): after a guest or
   token-only sign-in that returned a `token`, on a server that offers
   `webauthn`, `login` prints: `This token is the only way back into this
-  account. Add a passkey with: apron-tui login --register <addr>`. That
-  includes an invite token (B.3), whose result carries the account's own
-  token; that token is stored instead of the invite.
+  account. Add a passkey with: apron-tui login --register <addr>`. After a
+  token sign-in, whose returned token may be an invite's new account (B.3)
+  or a rotation, the hint is conditional (`If this token is the only way
+  back…`), and a token sign-in of the stored user gets none (N55). The
+  result's token is stored instead of the given one.
 - **A guest without a token** (P-M5; decision D1): `login --guest` stores the
   scheme. Later connections sign in as a guest again, automatically, and get
   a new identity each time (D§5.2, D§5.7). `login` says so (`Stored as a
   guest for <addr>. A guest has no way back into this account: each later
   run signs in as a new guest.`), and the UI marks it. A guest result with a
   token, on a server that offers `token`, stores the token instead (N47).
+  A stored guest without a token has nothing to lose, so any sign-in
+  replaces it without the question of D§7.6. Without a terminal and
+  `--replace`, `login --guest` over another stored account stops before it
+  makes a guest; on a terminal, keeping the stored account says that the
+  new account's token was not stored.
 
 ### 7.3 Passkey page and external sign-in
 

@@ -52,18 +52,22 @@ passkey (or with the server's own sign-in page, for a server that offers
   terminal, it asks:
 
   ```text
-  Sign in with: [p] passkey  [g] guest  [t] token
+  Sign in with: [p] passkey  [e] sign-in page  [g] guest  [t] token
   Enter = passkey >
   ```
 
-  Without a terminal it takes the passkey, or else the one the server offers.
+  Only what the server offers is listed. Without a terminal `login` takes
+  the passkey, or else the server's sign-in page, a guest, or a token, in
+  that order.
 - A token is asked for without showing it (`Token (not shown) >`), and may
   be pasted. Without a terminal, `--token-stdin` reads it from the first
-  line of stdin. `$APRON_TOKEN` is used when no flag is given.
+  line of stdin. `$APRON_TOKEN` is used when no flag is given (and not with
+  `--register`).
 - A guest without a token is stored as a guest: each later run signs in as
   a **new** guest, because a guest has no way back into its account. When
-  the server gives a guest or an invite a token, `login` says that the token
-  is the only way back, and how to add a passkey.
+  the server gives a guest a token, `login` says that the token is the only
+  way back, and how to add a passkey (after a token sign-in, it says that it
+  may be).
 
 ### With a passkey
 
@@ -240,3 +244,8 @@ submodule.
 ```sh
 go test -race ./...
 ```
+
+## License
+
+MIT: see [LICENSE](LICENSE). The Apron protocol in `protocol/` has its own
+license files.

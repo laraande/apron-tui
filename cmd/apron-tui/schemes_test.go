@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/config"
@@ -77,7 +78,7 @@ func TestLoginGuestWithTokenOnlyWayBack(t *testing.T) {
 
 // N47: a guest's token from a server without token sign-in is not kept:
 // the guest scheme is.
-func TestLoginGuestTokenNotOffered(t *testing.T) {
+func TestN47_GuestTokenNotOfferedKeepsGuest(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, "--guest", srv.URL)
 	c := srv.Accept()
@@ -134,7 +135,8 @@ func TestLoginTokenInvite(t *testing.T) {
 	if a, _ := storedAccount(t, r.stateDir, srv.URL); a.Token != "st_BEA" || a.UserID != "bea" {
 		t.Errorf("stored %+v", a)
 	}
-	checkOut(t, r, "This token is the only way back")
+	// N55: a token result may be a rotation; the hint is conditional.
+	checkOut(t, r, "If this token is the only way back into this account, add a passkey with: apron-tui login --register "+srv.URL)
 }
 
 // docs/DESIGN.md §7.2 row 7: on a terminal, --token-stdin asks for the
@@ -382,9 +384,10 @@ func TestLoginOneScheme(t *testing.T) {
 	})
 }
 
-// P-m6: --register makes a new account with a passkey when none is stored:
-// the register page on a bare connection.
-func TestLoginRegisterNew(t *testing.T) {
+// P-m6, N56: --register makes a new account with a passkey when none is
+// stored: the register page on a bare connection, also when webauthn is
+// only in server.auth.
+func TestN56_RegisterWithWebauthnInAuth(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, "--register", srv.URL)
 	c := srv.Accept()
@@ -415,23 +418,25 @@ func TestLoginRegisterNew(t *testing.T) {
 func TestLoginRegisterAddsPasskey(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_OLD", UserID: "ada"})
-	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", "--name", "Other", srv.URL)
 	c := srv.Accept()
 	c.SendServer(passkeyServer)
 	f, p := expectAuth(t, c)
-	if p.Scheme != "token" || p.Token != "st_OLD" {
+	if p.Scheme != "token" || p.Token != "st_OLD" || p.Name != "" {
 		t.Fatalf("first auth %s", f.Params)
 	}
 	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_NEW"}`)
 	f, p = expectAuth(t, c)
-	if p.Scheme != "webauthn" || p.Action != "register" || p.Step != "begin" {
+	// N48: no name on an addition, which could rename the account.
+	if p.Scheme != "webauthn" || p.Action != "register" || p.Step != "begin" || p.Name != "" {
 		t.Fatalf("second auth %s", f.Params)
 	}
+	waitFor(t, r.stderr, "Adding a passkey to @ada (the stored account).")
 	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
 	q := r.link(t, 1)
 	r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
 	f, p = expectAuth(t, c)
-	if p.Action != "register" || p.Step != "finish" {
+	if p.Action != "register" || p.Step != "finish" || p.Name != "" {
 		t.Errorf("finish %s", f.Params)
 	}
 	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
@@ -501,7 +506,7 @@ func TestLoginRegisterStoredDenied(t *testing.T) {
 }
 
 // The finish of an addition that signs in someone else changes nothing.
-func TestLoginRegisterAddOtherUser(t *testing.T) {
+func TestN57_AddFinishOtherUserChangesNothing(t *testing.T) {
 	srv := fakeserver.Start(t)
 	sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
 	before, _ := os.ReadFile(path)
@@ -519,14 +524,15 @@ func TestLoginRegisterAddOtherUser(t *testing.T) {
 	if code := r.wait(t); code != 1 {
 		t.Errorf("exit %d", code)
 	}
-	checkOut(t, r, "the server signed in @mallory, not @ada")
+	checkOut(t, r, "the server signed in @mallory, not @ada", "a passkey may have been made for @mallory")
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
 		t.Error("the account changed")
 	}
 }
 
-// A token or guest sign-in that the server refuses stores nothing.
-func TestLoginDirectRefused(t *testing.T) {
+// A token or guest sign-in that the server refuses stores nothing; N42: a
+// result without an identity authenticated nothing.
+func TestN42_LoginDirectRefused(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, "--token", "st_BAD", srv.URL)
 	c := srv.Accept()
@@ -549,4 +555,238 @@ func TestLoginDirectRefused(t *testing.T) {
 	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "has no identity") {
 		t.Errorf("exit %d:\n%s", code, r2.stderr.String())
 	}
+}
+
+// docs/DESIGN.md §7.2: an empty --token is an error; read as no token, it
+// would sign in with $APRON_TOKEN as someone else.
+func TestLoginEmptyTokenFlag(t *testing.T) {
+	r := startLogin(t, loginOpts{noTTY: true, env: map[string]string{"APRON_TOKEN": "st_OTHER"}}, "--token", "", "chat.example")
+	if code := r.wait(t); code != 2 || !strings.Contains(r.stderr.String(), "login: --token is empty") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// A stored guest without a token has nothing to lose: a new guest
+// replaces it without a question, also without a terminal.
+func TestLoginGuestReplacesGuest(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "guest", UserID: "g1"})
+	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"g2"}}`)
+	if code := r.wait(t); code != 0 || strings.Contains(r.stderr.String(), "--replace") {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if a, _ := storedAccount(t, sd, srv.URL); a.UserID != "g2" || a.Scheme != "guest" {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+// Without a terminal and --replace, a guest could not replace a stored
+// account: login refuses before it makes one.
+func TestLoginGuestNoTerminalStoredRefused(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, "--guest", srv.URL)
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "--replace") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if n := srv.Hits(); n != 0 {
+		t.Errorf("%d connections: a guest may have been made", n)
+	}
+}
+
+// A kept stored account loses a new account's token: login says so.
+func TestLoginKeptLosesToken(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","token","guest"]}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"g5"},"token":"st_G5"}`)
+	waitFor(t, r.stderr, "Replace it with @g5? [y/N] ")
+	r.term.typeKeys(t, "n")
+	r.wait(t)
+	checkOut(t, r, "the token of @g5 was not stored")
+}
+
+// The connection that waited through the question is replaced when it
+// died meanwhile.
+func TestLoginRedialsAfterQuestion(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	waitFor(t, r.stderr, "Enter = passkey > ")
+	c.Close()
+	time.Sleep(100 * time.Millisecond)
+	r.term.typeKeys(t, "g")
+	c2 := srv.Accept()
+	c2.SendServer(guestServer)
+	f, p := expectAuth(t, c2)
+	if p.Scheme != "guest" {
+		t.Errorf("auth %s", f.Params)
+	}
+	c2.Reply(f.ID, `{"you":{"user_id":"g"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// The token prompt refuses what it would change: a token longer than the
+// paste limit, or one with bytes other than printable ASCII. It asks again.
+func TestLoginTokenPromptRefuses(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--token-stdin", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	waitFor(t, r.stderr, "Token (not shown) > ")
+	r.term.typeKeys(t, "\x1b[200~"+strings.Repeat("a", auth.MaxPaste+10)+"\x1b[201~")
+	waitFor(t, r.stderr, "the token is too long for this prompt")
+	r.term.typeKeys(t, "t\u00f6k\r")
+	waitFor(t, r.stderr, "only printable ASCII")
+	r.term.typeKeys(t, "st_OK\r")
+	f, p := expectAuth(t, c)
+	if p.Token != "st_OK" {
+		t.Errorf("auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// N55: a token sign-in of the stored user whose result rotates the token
+// is not told that the token is the only way back.
+func TestN55_RotationNoHint(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_A", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--token", "st_A", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	// S-M5: the stored token is used under the token lock.
+	if busy, err := auth.NewStore(sd).Busy(srv.URL); err != nil || !busy {
+		t.Errorf("the token lock is not held during the auth: %v, %v", busy, err)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_A2"}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	if strings.Contains(r.stderr.String(), "only way back") {
+		t.Errorf("output:\n%s", r.stderr.String())
+	}
+	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_A2" {
+		t.Errorf("stored %+v", a)
+	}
+}
+
+// --register adds to the stored account: without a terminal there is no
+// replace warning, since nothing is replaced.
+func TestLoginRegisterNoTerminalNoWarning(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd, noTTY: true}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	f, _ = expectAuth(t, c)
+	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+	r.link(t, 1)
+	r.cancel()
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "--replace") {
+		t.Errorf("output:\n%s", r.stderr.String())
+	}
+}
+
+// Only denied gets the advice to log out; other errors are shown as they
+// are. A stored token on a server without token sign-in is not sent.
+func TestLoginRegisterStoredErrors(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.ReplyError(f.ID, -32603, "database down")
+	r.wait(t)
+	if out := r.stderr.String(); !strings.Contains(out, "database down") || strings.Contains(out, "logout") {
+		t.Errorf("output:\n%s", out)
+	}
+
+	srv2 := fakeserver.Start(t)
+	sd2, _ := storeAccount(t, srv2.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r2 := startLogin(t, loginOpts{stateDir: sd2}, "--register", srv2.URL)
+	c2 := srv2.Accept()
+	c2.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	if code := r2.wait(t); code != 1 || !strings.Contains(r2.stderr.String(), "does not offer token sign-in") {
+		t.Errorf("exit %d:\n%s", code, r2.stderr.String())
+	}
+	c2.ExpectClosed() // the token was not sent
+}
+
+// A key and Ctrl+C in one read cancel the question.
+func TestLoginAskCancelInRead(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	waitFor(t, r.stderr, "Enter = passkey > ")
+	r.term.typeKeys(t, "x\x03")
+	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") {
+		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	c.ExpectClosed()
+}
+
+// N48: login --token --name sends the name (an invite may take it, B.3).
+func TestN48_LoginTokenSendsName(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--token", "inv_X", "--name", "Bea", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, p := expectAuth(t, c)
+	if p.Token != "inv_X" || p.Name != "Bea" {
+		t.Errorf("auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"bea"},"token":"st_B"}`)
+	r.wait(t)
+}
+
+// N46: token only in server.signup is offered, so --token signs in.
+func TestN46_LoginTokenInSignupOnly(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, "--token", "st_X", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn"],"signup":["token"]}`)
+	f, p := expectAuth(t, c)
+	if p.Scheme != "token" {
+		t.Errorf("auth %s", f.Params)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
+// docs/DESIGN.md §7.2: with a passkey and an external page both offered,
+// each is a choice of its own; [e] begins the external page directly.
+func TestLoginAsksExternal(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{}, srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","external","token"],"labels":{"external":"Acme SSO"}}`)
+	waitFor(t, r.stderr, "Sign in with: [p] passkey  [e] sign-in page (Acme SSO)  [t] token")
+	r.term.typeKeys(t, "e")
+	f, p := expectAuth(t, c)
+	if p.Scheme != "external" {
+		t.Errorf("auth %s", f.Params)
+	}
+	r.term.typeKeys(t, "\x03")
+	r.wait(t)
 }

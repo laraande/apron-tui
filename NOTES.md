@@ -94,19 +94,22 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
-| N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity` | open, interim |
+| N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin`: pending the M1.3b2 hand check on both (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
-| N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
-| N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestLoginGuestTokenNotOffered` | open, interim |
-| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
+| N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
+| N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
+| N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestLoginRegisterAddsPasskey` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
 | N49 | A session that does not save a returned token | ours | M1 | `TestN49_EphemeralNewTokenWarns` | open, interim |
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
+| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
+| N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; to observe on the demo and apron-go/10 |
+| N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestLoginRegisterAddRedial` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -910,11 +913,15 @@ with an invite. §3.3.2 makes `me` the way to rename.
 - Interim: `--name` is sent with every scheme, on each sign-in; `you` in the
   result is what counts. `login` sends it on a register begin and on every
   finish, since an account can be made when the code is redeemed (§4.10.1,
-  §4.12.4).
+  §4.12.4). It is not sent when `login --register` adds a passkey to the
+  stored account (neither on its token sign-in nor on the begin or finish):
+  there it could only rename an account the user did not mean to change.
 - Observed: the demo ignored `name` for a new guest (2026-12-01).
 - Code: `internal/client/session.go` (`granted`), `cmd/apron-tui/signin.go`
-  (`page.finish`). Tests: `TestN48_TokenSignInSendsName`,
-  `TestN48_PageFinishSendsName`.
+  (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
+  `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
+  `TestN48_LoginTokenSendsName`; `TestLoginRegisterAddsPasskey` for an
+  addition.
 
 ### N49. A session that does not save a returned token (§3.2.1, §5.2, B.3)
 
@@ -1029,6 +1036,62 @@ whether sending the same code and verifier again gives the same result.
   `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`,
   `TestFinishError`; `TestLoginSilentRedialSendsOnce` for the limit.
 
+
+### N55. When a token is "the only way back" (§3.2.1, §3.2, B.3)
+
+§3.2.1 says a client SHOULD tell the user when a returned token is the only
+way back into the account and the server offers another scheme. A guest's
+token is. A token in the result of `scheme: "token"` may be an invite's new
+account (B.3), or a rotation of a device token on an account that already has
+a passkey (§3.2.1, §5.2): the wire does not tell them apart, and nothing lists
+an account's credentials.
+
+- Question: how does a client know that a token is the only way back? Could
+  the result say so, or say that the token was rotated?
+- Interim: after a guest sign-in whose result has a token, on a server that
+  offers `token` and `webauthn`, `login` says the token is the only way back
+  and how to add a passkey. After a token sign-in whose result has a token, it
+  says so conditionally ("If this token is the only way back…"), and not at
+  all when the stored account is the same user (a rotation). A server that
+  offers only `external` gets no hint, since no passkey can be added there.
+- Code: `cmd/apron-tui/schemes.go` (`onlyWayBack`). Tests:
+  `TestN55_RotationNoHint`, `TestLoginTokenInvite`,
+  `TestLoginGuestWithTokenOnlyWayBack`.
+
+### N56. `action: "register"` and `server.signup` (§3.2, §4.10)
+
+§3.2 says `server.signup` lists the schemes that create an account; §4.10 says
+that server policy decides who may register, and that a registration on a
+signed-in connection adds the passkey to that account.
+
+- Question: is a new-account register allowed when `webauthn` is only in
+  `server.auth`? Is an addition allowed when it is only in `server.signup`?
+- Interim: `login --register` sends `action: "register"` whenever `webauthn`
+  is in either list, and shows the server's refusal as it is. Without
+  `--register`, a register begins only when `webauthn` is in `server.signup`
+  alone (docs/DESIGN.md §7.2 row 4; P-m6).
+- To observe on apron-go/10 and the demo: `login --register` with and without
+  a stored account.
+- Code: `cmd/apron-tui/schemes.go` (`pagesFor`, `choose`). Test:
+  `TestN56_RegisterWithWebauthnInAuth`.
+
+### N57. The finish result of a passkey addition (§4.10.1, §4.12.4, §3.2.1)
+
+A passkey added on a connection signed in to an account (§4.10, §4.10.1)
+returns a sign-in result like any finish.
+
+- Question: may its `you` differ from the account the connection was signed in
+  to? Does a `token` in it replace the stored one, or is it a second session?
+  After a lost reply (N54), was the passkey added?
+- Interim: a `you` that differs changes nothing, and `login` says that a
+  passkey may have been made for that user and exits 1. A `token` replaces the
+  stored one when the server offers `token`. After a lost reply the finish is
+  sent once more (N54) on a connection that signs in with the stored token
+  first, and an error says to check the server's passkey list before running
+  `login --register` again.
+- Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
+  (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
+  `TestLoginRegisterAddRedial`.
 ## Closed
 
 ### N9. `client_id` for a client without a metadata document (§4.12.2, §4.12.3) — closed

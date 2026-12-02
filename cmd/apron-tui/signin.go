@@ -45,6 +45,7 @@ type pageSignIn struct {
 	given       string       // a token from --token, --token-stdin, or $APRON_TOKEN
 	promptToken bool         // --token-stdin on a terminal: the token prompt
 	adding      string       // the user a passkey is added to (--register)
+	only        *page        // the page the scheme question picked, if not the first
 }
 
 type signInResult struct {
@@ -160,13 +161,32 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	if err != nil {
 		return signInResult{}, err
 	}
+	token := s.given
+	if m == methodToken && token == "" {
+		if token, err = s.readToken(ctx); err != nil {
+			return signInResult{}, err
+		}
+	}
+	if s.dead(b) {
+		// The question or the prompt may have taken long: a connection
+		// that died meanwhile is replaced before anything is sent.
+		b.Close()
+		gctx, end = s.guard(ctx)
+		b, err = s.dial(gctx)
+		end()
+		if err != nil {
+			return signInResult{}, err
+		}
+	}
 	if m != methodPage {
-		return s.direct(ctx, b, m)
+		return s.direct(ctx, b, m, token)
 	}
 
 	gctx, end = s.guard(ctx)
 	if s.addsPasskey() {
-		err = s.signInStored(gctx, b)
+		if err = s.signInStored(gctx, b); err == nil {
+			s.e.Printf("Adding a passkey to @%s (the stored account).", sanitize.Ident(s.adding))
+		}
 	}
 	var ext auth.External
 	var pg page
@@ -196,13 +216,13 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 	s.e.Printf("Signing in...")
 	gctx, end = s.guard(ctx)
 	defer end()
-	req := pg.finish(code, a, s.flags.name)
-	silent := s.env.silent
-	if silent == nil {
-		silent = (*client.Bare).Silent
+	req := pg.finish(code, a, s.name())
+	again := "run apron-tui login again"
+	if s.adding != "" {
+		again = "see whether the server lists the new passkey before you run apron-tui login --register again"
 	}
 	redialed, retried := false, false
-	if silent(b) {
+	if s.silent(b) {
 		// docs/DESIGN.md §7.3 step 9: the connection may have died
 		// without being closed while the user was in the browser; a code
 		// finishes on any connection, so it is sent once, on a new one.
@@ -223,19 +243,48 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		b.Close()
 		nb, derr := s.redial(gctx)
 		if derr != nil {
-			return signInResult{}, errors.New(derr.Error() + " (the connection was lost after the code was sent; run apron-tui login again)")
+			return signInResult{}, errors.New(derr.Error() + " (the connection was lost after the code was sent; " + again + ")")
 		}
 		b = nb
 		srv = b.Server()
 		ar, err = b.Auth(gctx, req)
 	}
 	if err != nil {
-		return signInResult{}, finishError(err, retried)
+		return signInResult{}, finishErrorFor(err, retried, again)
 	}
 	if ar.You == nil || ar.You.UserID == "" {
 		return signInResult{}, errors.New("the server's sign-in result has no identity")
 	}
 	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: methodPage, added: s.adding != ""}, nil
+}
+
+// name is --name, except on an addition, where it could rename the
+// account (N48).
+func (s *pageSignIn) name() string {
+	if s.adding != "" {
+		return ""
+	}
+	return s.flags.name
+}
+
+// silent reports a connection that heard nothing for too long
+// (docs/DESIGN.md §7.3 step 9).
+func (s *pageSignIn) silent(b *client.Bare) bool {
+	if s.env.silent != nil {
+		return s.env.silent(b)
+	}
+	return b.Silent()
+}
+
+// dead reports a connection that ended or went silent, before anything
+// is sent on it.
+func (s *pageSignIn) dead(b *client.Bare) bool {
+	select {
+	case <-b.Done():
+		return true
+	default:
+		return b.Silent()
+	}
 }
 
 // redial is a new connection for the finish: a bare one (S-L3), or, when a
@@ -257,12 +306,15 @@ func (s *pageSignIn) redial(ctx context.Context) (*client.Bare, error) {
 func (s *pageSignIn) begin(ctx context.Context, b *client.Bare) (auth.External, page, error) {
 	srv := b.Server()
 	ps := s.pagesFor(srv)
+	if s.only != nil {
+		ps = []page{*s.only}
+	}
 	if len(ps) == 0 {
 		return auth.External{}, page{}, errors.New("this server offers no passkey or sign-in page (it offers " + strings.Join(offered(srv), ", ") + ")")
 	}
 	var first error
 	for _, p := range ps {
-		ar, err := b.Auth(ctx, p.begin(s.flags.name))
+		ar, err := b.Auth(ctx, p.begin(s.name()))
 		if err != nil {
 			var pe *proto.Error
 			if !errors.As(err, &pe) {
@@ -362,7 +414,11 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 // an error that leaves its fate unknown says to run login again: the code
 // is single use (§4.12.3; N54).
 func finishError(err error, retried bool) error {
-	const again = "run apron-tui login again"
+	return finishErrorFor(err, retried, "run apron-tui login again")
+}
+
+// finishErrorFor is finishError with what to do next.
+func finishErrorFor(err error, retried bool, again string) error {
 	var pe *proto.Error
 	switch {
 	case errors.As(err, &pe):
