@@ -94,7 +94,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token not tried yet |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` (`tail --token-stdin --save`, 2026-12-01). apron-go/10 not checked yet |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName` | open, interim; to observe on the demo and apron-go/10 (the demo ignored `name` for a guest, 2026-12-01) |
@@ -824,8 +824,11 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   unknown token gets `denied` with the message "This connection sends no
   Origin; passkeys need a configured origin". That may be the message for
   any bad token on such a connection, or a refusal of every token there.
-- To observe: sign in with a valid `/invite-device` token through
-  `apron-tui tail --token-stdin` (M1.2b), on the demo and on apron-go/10.
+- Observed on the demo, 2026-12-01: a valid `/invite-device` token signs in
+  without `Origin` (`apron-tui tail --token-stdin --save`), so the message
+  above is the demo's answer to an unknown token, not a refusal of tokens
+  from apps.
+- To observe: the same on apron-go/10.
   In M1.3, a token from a passkey finish with `code` must work without
   `Origin`; if it does not, that is a server bug against §4.10.1.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
