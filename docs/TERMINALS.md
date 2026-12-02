@@ -110,9 +110,6 @@ recording shows it.
     Up/Down, or with the selection keys.
 - **Mac laptop keyboards** have F1, Page Up/Down, Home and End only with
   fn (fn+F1, fn+Up, fn+Down, fn+Left, fn+Right).
-- **rex macOS app** (0.1.0-preview.20): a paste of two lines arrived as
-  one line, with no line break in it (being checked; the other terminals
-  keep the breaks).
 - **Kitty keyboard protocol.** Ghostty and rex grant it, so Ctrl+letters,
   Esc, Shift+Return and Alt+key arrive as `CSI u` sequences that cannot be
   confused. Terminal.app and LXTerminal (VTE) are not known to; they send
