@@ -343,7 +343,11 @@ func (l *loop) trackJoined(room string) {
 	}
 	t := l.st.tracks[room]
 	if t == nil {
-		t = &track{}
+		// A room that holds a tip, as one seeded and then untracked on a
+		// connection that went live without a listing, was tipped: history
+		// discarded past it rebuilds (Config.Rebuild).
+		_, tipped := l.tip(room)
+		t = &track{tipped: tipped}
 		l.st.tracks[room] = t
 	}
 	if t.tooLarge {
@@ -359,6 +363,13 @@ func (l *loop) trackJoined(room string) {
 	if t.phase == PhasePending || t.phase == PhaseFailed {
 		l.store.SetTracked(room, true)
 		l.enqueue(room)
+	}
+	if t.phase == PhaseLive {
+		// A listing again on this connection (docs/DESIGN.md §5.6) that
+		// reports a head past C: live delivery missed something.
+		if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
+			l.enqueue(room)
+		}
 	}
 }
 
@@ -956,9 +967,11 @@ func (l *loop) seed() {
 		if !proto.ValidOpaqueID(id) || c0 < 1 || c0 > proto.MaxLogID {
 			continue
 		}
-		_, tipped := l.tip(id)
+		tip, tipped := l.tip(id)
 		if l.st.tracks[id] != nil || tipped {
-			if !l.newIdentity {
+			// A tip already at C0, as after a user_id change of the same
+			// account (N70), is that position: the room keeps its rows.
+			if !l.newIdentity || tipped && tip.Hi == c0 {
 				continue
 			}
 			l.untrack(id, false)

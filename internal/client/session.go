@@ -247,6 +247,9 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
+	// probeID is the history request without room_id that finds the
+	// rooms of a server without rooms (N6); "" when none is in flight.
+	probeID string
 	// newIdentity: this connection signed in as another user than the
 	// last one (a guest, D1).
 	newIdentity bool
@@ -721,6 +724,19 @@ func (l *loop) notification(f proto.Frame) error {
 			return nil
 		}
 		return l.applyServer(srv)
+	case proto.MethodUser:
+		u, err := proto.DecodeParams[proto.UserNotice](f)
+		if err != nil {
+			l.s.log.Debug("dropped invalid user notification", "reason", err.Error())
+			return nil
+		}
+		var raw struct {
+			New jsontext.Value `json:"new"`
+		}
+		proto.Unmarshal(f.Params, &raw)
+		var fields map[string]jsontext.Value
+		removed := raw.New.Kind() == '{' && proto.Unmarshal(raw.New, &fields) == nil && len(fields) == 0
+		return l.userNotice(u, removed)
 	case proto.MethodMessage:
 		l.messageFrame(f.Params)
 	case proto.MethodReactions:
@@ -765,23 +781,16 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.server = &srv
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
 	l.startPing(srv.Ping)
+	if l.st.store == nil {
+		// docs/DESIGN.md §5.5: the store lives across connections.
+		l.st.store = store.New(store.Config{Logger: l.s.log})
+	}
+	l.st.store.SetHistory(srv.HasCapability("history"))
 	if first {
-		if l.st.store == nil {
-			// docs/DESIGN.md §5.5: the store lives across connections.
-			// History is fixed at the first frame for now; the rows of
-			// docs/DESIGN.md §5.6 for history appearing or going are M2.1d.
-			l.st.store = store.New(store.Config{History: srv.HasCapability("history"), Logger: l.s.log})
-		}
 		l.store = l.st.store
 		return l.signIn()
 	}
-	// N19: a later frame may add rooms; list once signed in. The rest of
-	// docs/DESIGN.md §5.6 (history appearing or going) arrives with
-	// recovery in M2.1.
-	if l.state == Live && !l.listed && l.listID == "" && srv.HasCapability("rooms") && !prev.HasCapability("rooms") {
-		return l.list()
-	}
-	return nil
+	return l.serverChanged(prev, &srv)
 }
 
 // startPing (re)starts the liveness check of docs/DESIGN.md §5.2 step 3.
@@ -947,6 +956,12 @@ func (l *loop) stopTimers() {
 
 func (l *loop) timeout(id string) error {
 	switch id {
+	case l.probeID:
+		// N6: as unsupported: the rooms come with their messages.
+		l.conn.Forget(id)
+		l.probeID = ""
+		l.s.log.Debug("no reply to the history request without room_id")
+		return nil
 	case l.authID:
 		l.conn.Forget(id)
 		return l.end(Closed, "no reply to sign-in from the server", 0)
@@ -966,6 +981,10 @@ func (l *loop) reply(call *proto.Call) error {
 		return nil
 	}
 	switch call.ID {
+	case l.probeID:
+		l.probeID = ""
+		l.probeResult(res, err)
+		return nil
 	case l.authID:
 		l.authID = ""
 		return l.authResult(res, err)
@@ -985,7 +1004,10 @@ func (l *loop) reply(call *proto.Call) error {
 					return l.end(SignedOut, "the server refused the room list: "+pe.Message, 0)
 				case proto.CodeUnsupported:
 					// N62: as a server without rooms (docs/DESIGN.md
-					// §6.7): live, without a listing.
+					// §6.7): live, without a listing. A listing again on a
+					// live connection (docs/DESIGN.md §5.6, §5.7) left its
+					// rooms pending: nothing recovers them now.
+					l.untrackAll()
 					l.goLive()
 					return nil
 				}
@@ -1064,18 +1086,18 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		return l.list()
 	}
 	l.goLive()
-	return nil
+	return l.probe()
 }
 
-// goLive enters Live. After a reconnect to a server without history, each
-// room gets the "no history" row (docs/DESIGN.md §6.7): what was sent
-// meanwhile is not shown.
+// goLive enters Live. After a reconnect to a server without history, or
+// without rooms, each room gets the "no history" row (docs/DESIGN.md
+// §6.7): no room recovers, so what was sent meanwhile is not shown.
 //
 // A connection can enter Live twice: a later server frame that adds rooms
 // lists them (N19). Only the first time is a reconnect.
 func (l *loop) goLive() {
 	if l.liveAt.IsZero() {
-		if l.st.wasLive && !l.server.HasCapability("history") {
+		if l.st.wasLive && (!l.server.HasCapability("history") || !l.server.HasCapability("rooms")) {
 			for _, id := range l.store.RoomIDs(l.server.HasCapability("rooms")) {
 				l.store.MarkNoHistory(id)
 			}

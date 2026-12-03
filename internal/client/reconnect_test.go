@@ -382,6 +382,8 @@ func TestNoHistoryKeepsMessagesAcrossReconnect(t *testing.T) {
 	for _, tt := range []struct{ name, server, rooms string }{
 		{"rooms", `{"apron":11,"auth":["guest"],"capabilities":["rooms"]}`, `{"joined":[{"room_id":"r","title":"R"}]}`},
 		{"no rooms", plainServer, ""},
+		// N6: with history but without rooms, nothing recovers either.
+		{"history, no rooms", histOnly, ""},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			srv := fakeserver.StartMem(t)

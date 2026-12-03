@@ -784,11 +784,15 @@ of every `server` frame with the previous one and acts on the difference
 | Change | Action |
 |---|---|
 | `rooms` appears | Send `room_list`; recover the rooms it lists. |
-| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. |
-| `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests. What is shown stays (D§4.4). |
+| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
+| `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests; a reply to one in flight is ignored. What is shown stays (D§4.4). |
 | `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
 | Any other capability | The UI shows or hides its controls. Content already shown stays (§3.1). |
 | `ping`, `status`, `title`, `ext` | Replace. The ping timer restarts. |
+
+A frame that arrives before the `auth` result changes nothing yet: the
+result reads the latest frame. The store's `history` flag (N2's logging)
+follows every frame.
 
 ### 5.7 A change of identity
 
@@ -813,6 +817,19 @@ for the rooms of the new identity" (§3.3.3). One procedure handles all cases
    (`Trim`), because the new identity may not be allowed to see them. The
    others recover as after a reconnect.
 5. Tell the user, with a local notice: `now signed in as @ada`.
+
+A `user` notification counts only after this connection's `auth` result
+(§3.3.3). It changes the identity when its `you` has another `user_id`, or
+when it carries `new` and an `old` that names my `user_id` (N70). In both,
+an `old` that names my previous `user_id` is the same account: step 1
+copies its positions. A `room_list` or a `history` request without
+`room_id` in flight is not applied; step 4 sends its own (N73). `tail` says `now signed in as Ada (@ada)`, then
+either `the server changed this account's user id from @guest_1234` (the
+same account) or `no longer signed in as @guest_1234`. A `user`
+notification with `new` exactly `{}` and `old` naming me means the server removed my
+account (N71): the session ends `signed out` with "your account was removed
+by the server" and does not reconnect, and `tail --resume` forgets the
+account's saved positions.
 
 **A guest without a token** (decision D1) goes through this on every
 reconnect, automatically: stopping at "signed out" after each network blip
@@ -1284,7 +1301,7 @@ The forward rule must never be applied to it.
 | Server lacks | Behavior |
 |---|---|
 | `history` | Session-only scrollback (§4). All rooms are `direct`, and their panes are in direct mode: every delivered message is shown (D§4.4). No `history` requests, no checkpoint, no segments. The store is kept across reconnects, and each room gets the "no history" row at each reconnect. |
-| `rooms` | One room, or rooms learned from the `room_id` of messages (§3.4). No `room_list`. Before any `room_id` is known, the pane is a placeholder that posts without `room_id` (§3.5.1). With `history`: after sign-in, one `history {limit}` without `room_id` finds the rooms (§4.3 says servers SHOULD support it; N6). A room kept from an earlier connection is `pending` and resumes with `history {room_id, after: max(C + 1, F)}` without `before`; `H` is the `latest_log_id` of the first page (as the fixture profile's "Resumes"). |
+| `rooms` | One room, or rooms learned from the `room_id` of messages (§3.4). No `room_list`. Before any `room_id` is known, the pane is a placeholder that posts without `room_id` (§3.5.1). With `history`: after sign-in, one `history {limit}` without `room_id` finds the rooms (§4.3 says servers SHOULD support it; N6); the interactive client applies the page and shows its messages as the newest page; `tail` applies only its room records and prints from now (N63). The page's bound raises no room's floor (N72). An error or no reply leaves the rooms to their messages. The rooms stay `direct`, and each gets the "no history" row at each reconnect, as without `history`. Resuming a known room after a reconnect (`history {room_id, after: max(C + 1, F)}`, with `H` the first page's `latest_log_id`) is in docs/BACKLOG.md: no such server is known. |
 | `rooms` but the server omits `log_id` on room records | The record always replaces (N2). |
 
 ### 6.8 Named deviations from the fixtures' recovery profile
@@ -3128,6 +3145,11 @@ Recovery is built and proven headless first, then the shell on top.
 - A `user` frame that changes `you.user_id` leads to a new `room_list`, the
   old identity's rooms going, checkpoints written under the new `user_id`, and
   a failed outbox [P-M4, P-M2].
+- A `user` frame with `new: {}` and `old` naming me ends the session signed
+  out, without a reconnect, and `tail --resume` forgets my positions (M2.1d1);
+  one naming another user removes that user's messages from the panes and
+  shows one row such as "3 messages from a removed account" in their place
+  (M2.2d) [N71, N74].
 - `room_update.left` during a recovery stops it and drops the buffer [P-m9].
 - Outbox (fake clock): a message queued offline is sent after a 10-minute
   outage; one written 30 s before the reconnect is retried with the same
