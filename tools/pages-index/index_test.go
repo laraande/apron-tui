@@ -573,3 +573,49 @@ func TestOnlyProposed(t *testing.T) {
 		}
 	}
 }
+
+// An open preview links its pull request, the mockup pages it proposes
+// (an edit of a merged one flagged, a removal named without a link), and
+// its preview: not supporting files, nor the guesses of a preview without
+// a list of changes. Both pages with the side column draw them.
+func TestPreviewLinks(t *testing.T) {
+	pv := []Preview{{Num: 47, Path: "pr-preview/pr-47/"}, {Num: 48, Path: "pr-preview/pr-48/"}}
+	linkProposed(pv, []Proposed{
+		{File: "m2.2b-shell.html", PR: Preview{Num: 47}, Kind: "new", Path: "pr-preview/pr-47/mockups/m2.2b-shell.html"},
+		{File: "m2.2-overview.html", PR: Preview{Num: 47}, Kind: "edits", Path: "pr-preview/pr-47/mockups/m2.2-overview.html"},
+		{File: "m2.1-old.html", PR: Preview{Num: 47}, Kind: "removes", Path: "mockups/m2.1-old.html"},
+		{File: "assets/a.css", PR: Preview{Num: 47}, Kind: "new", Support: true, Path: "pr-preview/pr-47/mockups/assets/a.css"},
+		{File: "m2.2c-guess.html", PR: Preview{Num: 48}, Kind: "edits", Guess: true, Path: "pr-preview/pr-48/mockups/m2.2c-guess.html"},
+	})
+	want := "[{m2.2b-shell new pr-preview/pr-47/mockups/m2.2b-shell.html} " +
+		"{m2.2-overview edits pr-preview/pr-47/mockups/m2.2-overview.html} {m2.1-old removes }]"
+	if got := fmt.Sprint(pv[0].Mockups); got != want {
+		t.Errorf("#47: %s", got)
+	}
+	if pv[1].Mockups != nil {
+		t.Errorf("#48: %v", pv[1].Mockups)
+	}
+	for _, page := range []string{"journal", "plan"} {
+		out, err := render(page, Page{Repo: "a/b", Plan: &Plan{}, Journal: &Journal{}, Previews: pv})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			`<a href="https://github.com/a/b/pull/47">#47</a>`,
+			`<a class="mock" href="pr-preview/pr-47/mockups/m2.2b-shell.html">m2.2b-shell</a> · `,
+			`<a class="mock" href="pr-preview/pr-47/mockups/m2.2-overview.html">m2.2-overview</a> <span class="tag warn">edits</span> · `,
+			`<span class="tag warn">removes</span> m2.1-old · `,
+			`<a href="pr-preview/pr-47/">preview</a>`,
+			`<a href="pr-preview/pr-48/">preview</a>`,
+		} {
+			if !bytes.Contains(out, []byte(want)) {
+				t.Errorf("%s: no %s in\n%s", page, want, out)
+			}
+		}
+		for _, not := range []string{"mockups/m2.1-old.html", "assets/a.css", "m2.2c-guess"} {
+			if bytes.Contains(out, []byte(not)) {
+				t.Errorf("%s: %s is listed", page, not)
+			}
+		}
+	}
+}

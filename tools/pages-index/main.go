@@ -127,8 +127,9 @@ func run(args []string) error {
 			return err
 		}
 		// A closed pull request's preview stays when its removal did
-		// not run: its mockups are not proposed. Without the list of
-		// pull requests (its fetch failed), every preview counts.
+		// not run: it is not listed, and its mockups are not proposed.
+		// Without the list of pull requests (its fetch failed), every
+		// preview counts.
 		pv := pg.Previews
 		if len(data.PRs) > 0 {
 			pv = nil
@@ -141,6 +142,8 @@ func run(args []string) error {
 		if pg.Proposed, err = proposedMockups(*site, plan, pv); err != nil {
 			return err
 		}
+		pg.Previews = pv
+		linkProposed(pg.Previews, pg.Proposed)
 	}
 	files := [][2]string{{"journal", "index.html"}, {"plan", "plan.html"}}
 	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
