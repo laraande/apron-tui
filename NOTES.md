@@ -1540,6 +1540,11 @@ was shown; another account was shown nothing.
   changes, and never `old`; connections of others get `new` + `old`. So on
   apron-go nothing is copied: the rooms recover from where they are, and
   their next checkpoints are saved under the new `user_id`. Not run.
+- Where rooms resume after any change of identity (spec 3.3.3 says only
+  "derive per-user state again"): from the new user's saved position when
+  it has one (what it printed in an earlier run may then print again,
+  never less), else from where this process is, since every record up to
+  that `C` was printed (I3). The same as a reconnect with a new identity.
 - Tests: `TestN70_SameAccountCopiesPositions`,
   `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`.
 

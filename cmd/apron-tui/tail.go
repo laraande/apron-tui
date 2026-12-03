@@ -379,7 +379,11 @@ func (t *tailer) event(ev client.Event) {
 		t.identity(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined, ev.Partial)
-		t.resumeListed(ev.Joined)
+		if !ev.Partial {
+			// N6: a probe's rooms are not recovered; a listing that follows
+			// says where they start.
+			t.resumeListed(ev.Joined)
+		}
 	case client.CheckpointMoved:
 		t.checkpoint(ev)
 	case client.Notice:
