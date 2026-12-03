@@ -155,8 +155,8 @@ type recovery struct {
 
 	restarts int         // buffer overflows on this connection (V-P-4)
 	low      store.LogID // the least log_id buffered since the last overflow
-	pages    int  // forward pages of this run, for the cap (I2c)
-	gap      bool // the cap was reached: the newest page is a new segment
+	pages    int         // forward pages of this run, for the cap (I2c)
+	gap      bool        // the cap was reached: the newest page is a new segment
 }
 
 type buffered struct {

@@ -457,30 +457,39 @@ func TestN13_ReportedAfterEarlierFailure(t *testing.T) {
 }
 
 // N13: a room at MinPageLimit recovers alone, so that an oversized reply
-// names it; the other rooms wait for it, and start once it completes.
+// names it: it waits for the rooms that run, and the rooms behind it wait
+// for it.
 func TestN13_MinLimitRunsAlone(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		srv := fakeserver.StartMem(t)
-		h := start(t, srv, nil)
-		c := srv.Accept()
-		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
-		for range 2 {
-			hr := c.Take("history", "")
-			c.Reply(hr.ID, page("", "", false, "10", "1"))
-		}
-		synctest.Wait()
-		onLoop(h, func(*loop) { h.s.st.tracks["a"].limit = MinPageLimit })
-		c.Close()
-		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
-		ha := c.Take("history", `{"room_id":"a","limit":10}`)
-		noRequest(t, c, "history") // b waits: a would not be alone
-		c.Reply(ha.ID, page("11", "20", false, "20", "1"))
-		hb := c.Take("history", `{"room_id":"b"}`)
-		if limitOf(t, hb) != PageLimit {
-			t.Errorf("b limit %d", limitOf(t, hb))
-		}
-	})
+	for _, minRoom := range []string{"a", "b"} {
+		t.Run(minRoom, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
+				for range 2 {
+					hr := c.Take("history", "")
+					c.Reply(hr.ID, page("", "", false, "10", "1"))
+				}
+				synctest.Wait()
+				onLoop(h, func(*loop) { h.s.st.tracks[minRoom].limit = MinPageLimit })
+				c.Close()
+				c = srv.Accept()
+				connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
+				first := c.Take("history", `{"room_id":"a"}`) // room_id order
+				noRequest(t, c, "history")                    // b waits for a
+				c.Reply(first.ID, page("11", "20", false, "20", "1"))
+				hb := c.Take("history", `{"room_id":"b"}`)
+				want := PageLimit
+				if minRoom == "b" {
+					want = MinPageLimit
+				}
+				if limitOf(t, hb) != want {
+					t.Errorf("b limit %d, want %d", limitOf(t, hb), want)
+				}
+			})
+		})
+	}
 }
 
 // docs/DESIGN.md §4.6: eviction also runs after a timer applies a buffer,

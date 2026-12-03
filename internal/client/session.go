@@ -268,8 +268,8 @@ type loop struct {
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
 	// alone: the recovery at MinPageLimit that runs by itself (N13).
-	alone *recovery
-	pumping bool                 // pump runs
+	alone   *recovery
+	pumping bool // pump runs
 	// heads is the latest_log_id of each room in this connection's room
 	// record frames: the H of its recoveries.
 	heads map[string]store.LogID
