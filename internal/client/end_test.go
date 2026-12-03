@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -170,7 +172,32 @@ func TestBareCloseCode(t *testing.T) {
 	if !errors.As(err, &de) || de.Reason != "the server closed the connection (1001 going away)" {
 		t.Errorf("DialBare = %v", err)
 	}
-	if m := endEntry(t, log.String()); m["close_code"] != float64(1001) {
+	if m := endEntry(t, log.String()); m["close_code"] != float64(1001) || m["conn_state"] != "disconnected" {
+		t.Errorf("logged %v", m)
+	}
+}
+
+// docs/DESIGN.md §9.6: the "connection ended" line, written through the
+// real debug log and its redaction, keeps the connection state readable
+// (it was logged as "state", which the log redacts as an OAuth state).
+func TestConnStateReadableInDebugLog(t *testing.T) {
+	srv := fakeserver.Start(t)
+	dl, err := debuglog.Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dl.Close()
+	h := start(t, srv, func(c *Config) { c.Log = dl.Logger() })
+	c := srv.Accept()
+	signIn(t, c, guestServer, `{"joined":[]}`)
+	h.waitState(Live)
+	c.CloseWith(websocket.StatusServiceRestart, "restarting")
+	h.waitEnd(Closed)
+	b, err := os.ReadFile(dl.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := endEntry(t, string(b)); m["conn_state"] != "disconnected" {
 		t.Errorf("logged %v", m)
 	}
 }

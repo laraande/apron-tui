@@ -207,10 +207,10 @@ func TestFrameTimeLocal(t *testing.T) {
 	}
 }
 
-// docs/DESIGN.md §9.6: the client's "connection ended" line goes through
-// the log's redaction: its conn_state stays readable, while a key named
-// state is redacted as an OAuth state would be.
-func TestNoteKeepsConnState(t *testing.T) {
+// docs/DESIGN.md §9.6: a diagnostic line goes through the redaction by
+// key: conn_state stays readable, a key named state is redacted as an
+// OAuth state would be.
+func TestLoggerRedactsStateKey(t *testing.T) {
 	l, err := Open(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
