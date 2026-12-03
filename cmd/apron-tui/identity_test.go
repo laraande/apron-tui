@@ -1,0 +1,119 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// Changes of identity (docs/DESIGN.md §5.7) and a server without a room
+// list (§6.7, N6) in tail.
+
+// N70: the same account under a new user_id: tail says so, and the saved
+// positions move on under the new user_id.
+func TestN70_TailCopiesPositionsToNewUserID(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	opts := tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}
+	bob := `{"user_id":"bob"}`
+	r := startTailWith(t, opts, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("1724803200000"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("1724803200042", "1724803200042", "general", bob, `,"body":{"text":"one"}`))
+	waitFor(t, r.stdout, "one")
+	c.Notify("user", `{"you":{"user_id":"ada2","name":"Ada"},"old":{"user_id":"ada"}}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[`+generalAt("1724803200042")+`]}`)
+	c.Notify("message", msg("1724803300000", "1724803300000", "general", bob, `,"body":{"text":"two"}`))
+	waitFor(t, r.stdout, "two")
+	r.cancel()
+	r.wait(t)
+	for _, line := range []string{
+		"tail: now signed in as Ada (@ada2)",
+		"tail: the server changed this account's user id from @ada",
+	} {
+		if !strings.Contains(r.stderr.String(), line) {
+			t.Errorf("stderr lacks %q:\n%s", line, r.stderr)
+		}
+	}
+	if strings.Count(r.stderr.String(), "no saved position") != 1 {
+		t.Errorf("start reported again for the new user_id:\n%s", r.stderr)
+	}
+	f := tailFile(t, state, srv.URL, "default")
+	if !strings.Contains(f, `"ada2": {`) || !strings.Contains(f, `"checkpoint": "1724803300000"`) {
+		t.Errorf("file:\n%s", f)
+	}
+}
+
+// N71: the server removed the account: tail ends, and the account's saved
+// positions go.
+func TestN71_TailAccountRemoved(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	opts := tailOpts{stateDir: state, env: map[string]string{"APRON_TOKEN": "tok"}}
+	r := startTailWith(t, opts, "--resume", srv.URL)
+	c := srv.Accept()
+	resumeSignIn(c, generalAt("1724803200000"))
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("1724803200042", "1724803200042", "general", `{"user_id":"bob"}`, `,"body":{"text":"one"}`))
+	waitFor(t, r.stdout, "one")
+	c.Notify("user", `{"new":{},"old":{"user_id":"ada"}}`)
+	if code := r.wait(t); code == 0 {
+		t.Errorf("exit 0")
+	}
+	if !strings.Contains(r.stderr.String(), "your account was removed by the server") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	if strings.Contains(r.stderr.String(), "reconnecting") {
+		t.Errorf("reconnects:\n%s", r.stderr)
+	}
+	if f := tailFile(t, state, srv.URL, "default"); strings.Contains(f, `"ada"`) {
+		t.Errorf("file:\n%s", f)
+	}
+}
+
+// A change of identity of another account: tail says it is no longer
+// signed in as the previous user_id.
+func TestTailerIdentityChanged(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
+	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+	tl.event(client.IdentityChanged{You: proto.User{UserID: "bob\x1b[2J"}, Previous: "ada"})
+	want := "tail: signed in as ada (@ada)\n" +
+		"tail: now signed in as bob (@bob)\n" +
+		"tail: no longer signed in as @ada\n"
+	if eb.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", eb.String(), want)
+	}
+	if tl.user != "bob\x1b[2J" {
+		t.Errorf("user %q", tl.user)
+	}
+}
+
+// N6: after a reconnect to a server with history and without a room list,
+// tail says the missed messages are not loaded.
+func TestTailerReconnectNoRoomList(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X", Capabilities: []string{"history"}}})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.StateChanged{State: client.Backoff, Reason: "lost", Delay: 2 * time.Second})
+	tl.event(client.StateChanged{State: client.Live})
+	want := "tail: X (wss://x/)\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: reconnecting in 2s at 09:00:00: lost\n" +
+		"tail: live at 09:00:00\n" +
+		"tail: this server has no room list; messages sent while disconnected are not loaded\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}

@@ -74,6 +74,17 @@ type SignedIn struct {
 	Previous string
 }
 
+// IdentityChanged reports a user notification that changed the
+// connection's identity (§3.3.3, docs/DESIGN.md §5.7): the connection acts
+// as You from now on.
+type IdentityChanged struct {
+	You      proto.User
+	Previous string // the user_id before
+	// SameAccount: old named Previous, so it is the same account under a
+	// new user_id; its positions were copied to You (N70).
+	SameAccount bool
+}
+
 // Warning is a problem of this client that the user should know about,
 // such as a token that could not be saved (docs/DESIGN.md §7.6). The
 // session goes on. Text may hold server data, such as a user_id.
@@ -94,7 +105,9 @@ type Room struct {
 	Title string // "" when the record has none (§3.4: show the room_id)
 }
 
-// RoomsListed reports the joined rooms after a room_list (§4.2.1).
+// RoomsListed reports the joined rooms after a room_list (§4.2.1). On a
+// server without rooms, it reports the rooms that a history request
+// without room_id found (N6); a later one may add more.
 type RoomsListed struct{ Joined []Room }
 
 // Change is what a message event means for a reader (docs/DESIGN.md §8.12).
@@ -168,3 +181,4 @@ func (RoomRecovery) event()    {}
 func (RoomRestarted) event()   {}
 func (CheckpointMoved) event() {}
 func (Warning) event()         {}
+func (IdentityChanged) event() {}

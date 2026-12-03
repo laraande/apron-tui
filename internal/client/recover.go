@@ -360,6 +360,14 @@ func (l *loop) trackJoined(room string) {
 		l.store.SetTracked(room, true)
 		l.enqueue(room)
 	}
+	if t.phase == PhaseLive {
+		// A listing again on this connection (docs/DESIGN.md §5.6) that
+		// reports a head past C: live delivery missed something.
+		// A room without a tip had no head before.
+		if tip, ok := l.tip(room); l.heads[room] > tip.Hi || !ok && l.heads[room] > 0 {
+			l.enqueue(room)
+		}
+	}
 }
 
 // untrack stops tracking a room: its recovery stops and its buffer goes.
@@ -956,9 +964,11 @@ func (l *loop) seed() {
 		if !proto.ValidOpaqueID(id) || c0 < 1 || c0 > proto.MaxLogID {
 			continue
 		}
-		_, tipped := l.tip(id)
+		tip, tipped := l.tip(id)
 		if l.st.tracks[id] != nil || tipped {
-			if !l.newIdentity {
+			// A tip already at C0, as after a user_id change of the same
+			// account (N70), is that position: the room keeps its rows.
+			if !l.newIdentity || tipped && tip.Hi == c0 {
 				continue
 			}
 			l.untrack(id, false)

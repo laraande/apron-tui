@@ -83,6 +83,10 @@ func New(cfg Config) *Store {
 	}
 }
 
+// SetHistory records whether the server has capability history now: a
+// later server frame may add or remove it (docs/DESIGN.md §5.6, N19).
+func (s *Store) SetHistory(on bool) { s.cfg.History = on }
+
 // Message is the winning snapshot of one message (§2.3).
 type Message struct {
 	ID      LogID  // message_id

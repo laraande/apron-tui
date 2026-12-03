@@ -410,7 +410,7 @@ func TestTailerReconnectLines(t *testing.T) {
 	var eb syncBuf
 	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
 	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
-	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X", Capabilities: []string{"history"}}})
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X", Capabilities: []string{"rooms", "history"}}})
 	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
 	tl.event(client.StateChanged{State: client.Live})
 	tl.event(client.StateChanged{State: client.Backoff, Reason: "connection lost (reset)", Delay: 4200 * time.Millisecond})

@@ -374,6 +374,8 @@ func (t *tailer) event(ev client.Event) {
 		}
 		t.saved()
 		t.resumeGuest(ev)
+	case client.IdentityChanged:
+		t.identity(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined)
 		t.resumeListed(ev.Joined)
@@ -399,6 +401,26 @@ func (t *tailer) event(ev client.Event) {
 			t.e.Printf("tail: %s: the server's history for this room restarted; printing from now", sanitize.Ident("#"+t.label(ev.RoomID)))
 		}
 	}
+}
+
+// identity reports a user notification that changed who this connection
+// is (docs/DESIGN.md §5.7). The previous user's positions are saved first
+// (§6.2); with the same account, the client copies them to the new user_id
+// next (N70).
+func (t *tailer) identity(ev client.IdentityChanged) {
+	t.flush()
+	t.user = ev.You.UserID
+	if t.res != nil {
+		// Where the rooms start was said for this run: they go on from
+		// where they are.
+		t.res.told[t.user] = true
+	}
+	t.e.Printf("tail: now signed in as %s (@%s)", sanitize.Name(nameOf(ev.You), ev.You.UserID), sanitize.Ident(ev.You.UserID))
+	if ev.SameAccount {
+		t.e.Printf("tail: the server changed this account's user id from @%s", sanitize.Ident(ev.Previous))
+		return
+	}
+	t.e.Printf("tail: no longer signed in as @%s", sanitize.Ident(ev.Previous))
 }
 
 // recovery says when a room's missed messages could not be loaded, and
@@ -547,9 +569,13 @@ func (t *tailer) state(ev client.StateChanged) {
 		if t.backoff {
 			// With history, each room recovers what was sent meanwhile, and
 			// it prints next (docs/DESIGN.md §6).
-			if !t.history {
+			switch {
+			case !t.history:
 				// docs/DESIGN.md §6.7: nothing to recover.
 				t.e.Printf("tail: this server keeps no history; messages sent while disconnected are lost")
+			case !t.roomsCap:
+				// N6: without a room list, no room recovers.
+				t.e.Printf("tail: this server has no room list; messages sent while disconnected are not loaded")
 			}
 		}
 		t.backoff = false
@@ -571,6 +597,10 @@ func (t *tailer) state(ev client.StateChanged) {
 			return
 		}
 		t.e.Printf("tail: %s at %s: %s", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason))
+		if errors.Is(ev.Err, client.ErrAccountRemoved) {
+			t.accountRemoved()
+			return
+		}
 		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.
 		if ev.State == client.SignedOut && t.storedToken && !errors.Is(ev.Err, auth.ErrNewerFile) {
 			if t.page {

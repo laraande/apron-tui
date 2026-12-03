@@ -232,6 +232,20 @@ func (t *tailer) resumeListed(joined []client.Room) {
 	}
 }
 
+// accountRemoved forgets every saved position of the removed account
+// (N71): it can never resume.
+func (t *tailer) accountRemoved() {
+	r := t.res
+	if r == nil || !r.saving || t.user == "" {
+		return
+	}
+	for room := range r.pos.Rooms(t.user) {
+		r.pos.SetCheckpoint(t.user, room, "")
+		r.dirty = true
+	}
+	t.flush()
+}
+
 // resumeLive says, once, that a server without a room list gives no
 // positions to start from (N6, docs/DESIGN.md §6.7).
 func (t *tailer) resumeLive() {
