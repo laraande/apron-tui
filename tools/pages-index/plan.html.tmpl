@@ -13,7 +13,7 @@
 <div class="wrap">
 <header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
 <p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
-<p class="nav"><a href="./">← The journal</a>{{if .Mockups}} · <a href="mockups/">All mockups</a>{{end}}</p>
+<p class="nav"><a href="./">← The journal</a>{{if or .Mockups .Proposed}} · <a href="mockups/">All mockups</a>{{end}}</p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
 <div class="cols">
 <main>
@@ -48,7 +48,7 @@
 <section>
  <h2>Open previews</h2>
  {{- if .Previews}}
- <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
+ <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Draft}} <span class="tag">draft</span>{{end}}{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
  {{- else}}
  <p>No pull request has a preview now.</p>
  {{- end}}

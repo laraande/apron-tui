@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -19,36 +22,43 @@ import (
 // slice d of M2.1 (the digits after a slice letter name its part).
 var mockupName = regexp.MustCompile(`^m([0-9]+(?:\.(?:[0-9]+|x))?)([a-z]?)[0-9]*-[A-Za-z0-9._-]*\.html$`)
 
+// place finds the increment that mockup page name belongs to, and its
+// slice if the name has a letter the increment has; nil for neither.
+func place(p *Plan, name string) (*Increment, *Slice) {
+	m := mockupName.FindStringSubmatch(name)
+	if m == nil {
+		return nil, nil
+	}
+	var inc *Increment
+	for _, i := range p.Increments {
+		if i.ID == "M"+m[1] {
+			inc = i
+		}
+	}
+	if inc == nil || m[2] == "" {
+		return inc, nil
+	}
+	var slice *Slice
+	for _, s := range inc.Slices {
+		if s.Letter == m[2] {
+			slice = s
+		}
+	}
+	return inc, slice
+}
+
 // attachMockups links each mockup page in names to its increment or slice;
 // the pages that match none are returned.
 func attachMockups(p *Plan, names []string) (loose []string) {
 	sort.Strings(names)
 	for _, name := range names {
-		m := mockupName.FindStringSubmatch(name)
-		var inc *Increment
-		if m != nil {
-			for _, i := range p.Increments {
-				if i.ID == "M"+m[1] {
-					inc = i
-				}
-			}
-		}
-		switch {
+		switch inc, s := place(p, name); {
 		case inc == nil:
 			loose = append(loose, name)
-		case m[2] == "":
+		case s == nil:
 			inc.Mockups = append(inc.Mockups, name)
 		default:
-			found := false
-			for _, s := range inc.Slices {
-				if s.Letter == m[2] {
-					s.Mockups = append(s.Mockups, name)
-					found = true
-				}
-			}
-			if !found {
-				inc.Mockups = append(inc.Mockups, name)
-			}
+			s.Mockups = append(s.Mockups, name)
 		}
 	}
 	return loose
@@ -91,12 +101,14 @@ func mockupList(p *Plan, loose []string) []Mockup {
 type Preview struct {
 	Num         int
 	Title, Path string
+	Draft       bool
 }
 
 var previewDir = regexp.MustCompile(`^pr-([0-9]+)$`)
 
-// previews lists site/pr-preview/pr-<n>, with titles where titles has them.
-func previews(site string, titles map[int]string) ([]Preview, error) {
+// previews lists site/pr-preview/pr-<n>, with the title and draft flag of
+// the pull requests in open.
+func previews(site string, open map[int]ghPR) ([]Preview, error) {
 	entries, err := os.ReadDir(filepath.Join(site, "pr-preview"))
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -115,10 +127,192 @@ func previews(site string, titles map[int]string) ([]Preview, error) {
 		if _, err := os.Stat(filepath.Join(site, path, "index.html")); err != nil {
 			path += "mockups/"
 		}
-		out = append(out, Preview{Num: n, Title: titles[n], Path: path})
+		out = append(out, Preview{Num: n, Title: open[n].Title, Draft: open[n].Draft, Path: path})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Num > out[j].Num })
 	return out, nil
+}
+
+// Proposed is a row of the site's list of proposed mockups: a file an
+// open pull request adds to docs/mockups, or a merged one it changes or
+// removes. A merged mockup is a record of what was chosen and a new design
+// goes in a new file, so a change or removal is flagged, to be noticed.
+// ID and Name come from main's plan, as for a merged mockup. Path is the
+// file's page from the site's root: the preview's copy, or main's for a
+// removal. Support marks a file that is not a mockup page (a stylesheet,
+// an image).
+type Proposed struct {
+	File, ID, Name string
+	PR             Preview
+	Kind           string // "new", "edits" (a merged mockup), "removes" (one)
+	Path           string
+	Support        bool
+}
+
+// mockupChanges is the name of a preview's list of its pull request's
+// changes to docs/mockups, next to its mockups/: GitHub's pull request
+// files, written by .github/workflows/pages.yml.
+const mockupChanges = "mockup-changes.json"
+
+type fileChange struct {
+	Filename         string `json:"filename"`
+	Status           string `json:"status"`
+	PreviousFilename string `json:"previous_filename"`
+}
+
+// mockupFile is the path in docs/mockups of repository file name, or ""
+// for a file outside it or a path that is not plain.
+func mockupFile(name string) string {
+	rel, ok := strings.CutPrefix(name, "docs/mockups/")
+	if !ok || rel == "" || rel == "." || rel == ".." || path.Clean(rel) != rel ||
+		strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, "../") {
+		return ""
+	}
+	return rel
+}
+
+// proposedMockups lists what each preview in pv proposes for the mockups,
+// newest pull request first, by file within one. A preview's
+// mockup-changes.json says what its pull request changes; a preview
+// published before those lists existed is compared with main's mockups
+// (site/mockups) instead.
+func proposedMockups(site string, p *Plan, pv []Preview) ([]Proposed, error) {
+	var out []Proposed
+	for _, pr := range pv {
+		rows, err := previewChanges(site, pr)
+		if err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			r := &rows[i]
+			r.PR = pr
+			r.Support = !strings.HasSuffix(r.File, ".html") || strings.Contains(r.File, "/")
+			if r.Support {
+				continue
+			}
+			if inc, s := place(p, r.File); s != nil {
+				r.ID, r.Name = inc.ID+s.Letter, s.Name
+			} else if inc != nil {
+				r.ID = inc.ID
+			}
+		}
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i].File < rows[j].File })
+		out = append(out, rows...)
+	}
+	return out, nil
+}
+
+// previewChanges lists the rows of one preview, without PR, ID or Name.
+func previewChanges(site string, pr Preview) ([]Proposed, error) {
+	dir := fmt.Sprintf("pr-preview/pr-%d", pr.Num)
+	onMain := func(f string) (bool, error) {
+		_, err := os.Stat(filepath.Join(site, "mockups", filepath.FromSlash(f)))
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	b, err := os.ReadFile(filepath.Join(site, dir, mockupChanges))
+	if os.IsNotExist(err) {
+		return compareWithMain(site, dir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var changes []fileChange
+	if err := json.Unmarshal(b, &changes); err != nil {
+		// One preview must not stop the site's build: its mockups are
+		// compared with main's instead.
+		fmt.Fprintf(os.Stderr, "::warning::%s/%s: %v\n", dir, mockupChanges, err)
+		return compareWithMain(site, dir)
+	}
+	same := func(f string) (bool, error) {
+		a, err := os.ReadFile(filepath.Join(site, dir, "mockups", filepath.FromSlash(f)))
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		b, err := os.ReadFile(filepath.Join(site, "mockups", filepath.FromSlash(f)))
+		return err == nil && bytes.Equal(a, b), err
+	}
+	var out []Proposed
+	for _, c := range changes {
+		if old := mockupFile(c.PreviousFilename); old != "" && old != mockupsIndex && c.Status == "renamed" {
+			if ok, err := onMain(old); err != nil {
+				return nil, err
+			} else if ok {
+				out = append(out, Proposed{File: old, Kind: "removes", Path: urlPath("mockups/" + old)})
+			}
+		}
+		f := mockupFile(c.Filename)
+		if f == "" || f == mockupsIndex {
+			continue
+		}
+		merged, err := onMain(f)
+		if err != nil {
+			return nil, err
+		}
+		row := Proposed{File: f, Kind: "new", Path: urlPath(dir + "/mockups/" + f)}
+		switch {
+		case c.Status == "removed" && merged:
+			row.Kind, row.Path = "removes", urlPath("mockups/"+f)
+		case c.Status == "removed":
+			continue // a file of its base branch, not on main
+		case merged:
+			// A file the list says it adds can reach main first: a
+			// stacked pull request's base merged since it was published.
+			if eq, err := same(f); err != nil {
+				return nil, err
+			} else if eq {
+				continue
+			}
+			row.Kind = "edits"
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// compareWithMain lists the mockup pages of the preview in dir that main's
+// mockups lack (new) or differ from (edits). It cannot tell the pull
+// request's changes from its base's, or from main's since the preview
+// was published.
+func compareWithMain(site, dir string) ([]Proposed, error) {
+	rel := dir + "/mockups"
+	names, err := htmlFiles(filepath.Join(site, rel))
+	if err != nil {
+		return nil, err
+	}
+	var out []Proposed
+	for _, name := range names {
+		b, err := os.ReadFile(filepath.Join(site, rel, name))
+		if err != nil {
+			return nil, err
+		}
+		kind := "new"
+		switch old, err := os.ReadFile(filepath.Join(site, "mockups", name)); {
+		case err == nil && bytes.Equal(old, b):
+			continue
+		case err == nil:
+			kind = "edits"
+		case !os.IsNotExist(err):
+			return nil, err
+		}
+		out = append(out, Proposed{File: name, Kind: kind, Path: urlPath(rel + "/" + name)})
+	}
+	return out, nil
+}
+
+// urlPath escapes each segment of the site path p for a link: a name
+// with "#" or "?" is a file, not a fragment or query.
+func urlPath(p string) string {
+	parts := strings.Split(p, "/")
+	for i, s := range parts {
+		parts[i] = url.PathEscape(s)
+	}
+	return strings.Join(parts, "/")
 }
 
 // mockupsIndex is the list of the mockups this tool writes in their
@@ -228,6 +422,7 @@ type Page struct {
 	Loose    []string
 	Mockups  []Mockup // every mockup, for mockups/index.html
 	Previews []Preview
+	Proposed []Proposed // main's pages only
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }

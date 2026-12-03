@@ -14,6 +14,21 @@
 <header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
 <p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
 <p class="nav"><a href="../">← The journal</a> · <a href="../plan.html">The plan</a></p>
+{{- with .Proposed}}
+<h2>Proposed</h2>
+<p>New or changed in open pull requests. A merged mockup is kept as it was chosen: a new design goes in a new mockup, so a change to a merged one is flagged.</p>
+<ul class="slices mocks">
+{{- range .}}
+ <li>{{if .Support}}<span class="name">Supporting file</span>{{else if .ID}}<span class="id">{{.ID}}</span>{{with .Name}}<span class="name">{{.}}</span>{{end}}{{else}}<span class="name">Not in main's plan</span>{{end}}
+ {{- if eq .Kind "edits"}}<span class="tag warn">edits a merged {{if .Support}}file{{else}}mockup{{end}}</span>{{else if eq .Kind "removes"}}<span class="tag warn">removes a merged {{if .Support}}file{{else}}mockup{{end}}</span>{{end}}
+ <a href="{{prurl .PR.Num}}">#{{.PR.Num}}</a>{{if .PR.Draft}} <span class="tag">draft</span>{{end}} <a class="mock" href="../{{.Path}}">{{.File}}</a></li>
+{{- end}}
+</ul>
+{{- if $.Mockups}}
+<h2>On main</h2>
+{{- end}}
+{{- end}}
+{{- if .Mockups}}
 <ul class="slices mocks">
 {{- range .Mockups}}
  <li>{{if .ID}}<span class="id">{{.ID}}</span>{{with .Name}}<span class="name">{{.}}</span>{{end}}<span class="tag {{class .Status}}">{{.Status}}</span>
@@ -21,6 +36,7 @@
  {{- else}}<span class="name">Not in the plan</span>{{end}} <a class="mock" href="./{{.File}}">{{.File}}</a></li>
 {{- end}}
 </ul>
+{{- end}}
 </div>
 </body>
 </html>

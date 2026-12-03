@@ -7,7 +7,8 @@ name: Pages
 # plan, from docs/PLAN.md; and the list of every mockup:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/plan.html
-#                 https://<owner>.github.io/<repo>/mockups/  (the list)
+#                 https://<owner>.github.io/<repo>/mockups/  (the list, with
+#                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal, plan and mockups)
 # A pull request gets a comment with its links, updated on each push; its
@@ -38,7 +39,8 @@ on:
   # a pull request from a fork gets a read-only token, and the job skips it.
   pull_request:
     # edited: a new title shows in the site's list of previews.
-    types: [opened, synchronize, reopened, edited, closed]
+    # ready_for_review, converted_to_draft: the site marks drafts.
+    types: [opened, synchronize, reopened, edited, closed, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -147,7 +149,16 @@ jobs:
         run: |
           # The list first: grep -q stops reading early, which with
           # pipefail would turn a match into a failed gh.
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | {filename, status, previous_filename}' > "$RUNNER_TEMP/files.lines"
+          files=$(jq -r '.filename, (.previous_filename // empty)' "$RUNNER_TEMP/files.lines")
+          # The pull request's own changes to the mockups, kept with its
+          # preview: the site's list of mockups shows what it proposes,
+          # not what it inherited from its base.
+          jq -s 'map(select((.filename | startswith("docs/mockups/")) or
+            ((.previous_filename // "") | startswith("docs/mockups/"))))' \
+            "$RUNNER_TEMP/files.lines" > "$RUNNER_TEMP/mockup-changes.json"
+          echo "PAGES_CHANGES=$RUNNER_TEMP/mockup-changes.json" >> "$GITHUB_ENV"
           if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
           fi
