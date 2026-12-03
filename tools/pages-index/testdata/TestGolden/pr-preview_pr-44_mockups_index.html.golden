@@ -74,7 +74,7 @@ summary{cursor:pointer;color:var(--mut)}
 <div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/44">pull request #44</a>: its mockups. <a href="../../../">The site from main</a></div>
 <div class="wrap">
 <h1>apron-tui</h1>
-<p class="lede">Terminal client for the Apron chat protocol. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
+<p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
 <p class="nav"><a href="../">← The journal</a> · <a href="../plan.html">The plan</a></p>
 <ul class="slices mocks">
  <li><span class="id">M2.2b</span><span class="name">welcome &#43; shell</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/42">#42</a> <a href="https://github.com/laraande/apron-tui/pull/45">#45</a> <a class="mock" href="./m2.2b-shell.html">m2.2b-shell.html</a></li>

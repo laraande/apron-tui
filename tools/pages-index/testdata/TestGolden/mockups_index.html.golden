@@ -73,7 +73,7 @@ summary{cursor:pointer;color:var(--mut)}
 <body>
 <div class="wrap">
 <h1>apron-tui</h1>
-<p class="lede">Terminal client for the Apron chat protocol. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
+<p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
 <p class="nav"><a href="../">← The journal</a> · <a href="../plan.html">The plan</a></p>
 <ul class="slices mocks">
  <li><span class="id">M2.2</span><span class="tag now">now</span> <a href="https://github.com/laraande/apron-tui/pull/36">#36</a> <a class="mock" href="./m2.2-overview.html">m2.2-overview.html</a></li>
