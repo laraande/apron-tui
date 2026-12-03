@@ -81,7 +81,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	replace := fs.Bool("replace", false, "with --save: replace a stored account of another user")
 	name := fs.String("name", "", "the display name to ask for when signing in")
 	asJSON := fs.Bool("json", false, "print one JSON object per change, all strings ASCII-escaped")
-	debug := fs.Bool("debug", false, "log every frame (redacted) to debug.log in the state directory")
+	debug := fs.Bool("debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
 	roomFlag := fs.String("room", "", "print only this room, by id or title")
 	insecure := fs.Bool("insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
 	fs.Usage = func() {
@@ -199,7 +199,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
 		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	if *debug {
-		l, err := debuglog.Open(sd)
+		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
 			e.Printf("tail: cannot open the debug log: %s", sanitize.Line(err.Error()))
 			return 1

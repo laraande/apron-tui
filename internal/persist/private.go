@@ -31,6 +31,31 @@ func ServerDir(stateDir, addr string) string {
 	return filepath.Join(stateDir, ServersDir, ServerKey(addr))
 }
 
+// LogsDir is the directory under the state directory that holds one
+// directory of debug logs per server (docs/DESIGN.md §6.2, §9.6). It is
+// apart from ServersDir, so logout, which removes a server's directory,
+// leaves the logs alone.
+const LogsDir = "logs"
+
+// LogDir is the debug log directory of the server at the normalized
+// address addr: the same key as ServerDir.
+func LogDir(stateDir, addr string) string {
+	return filepath.Join(stateDir, LogsDir, ServerKey(addr))
+}
+
+// EnsureLogDir creates and checks the state directory, its logs
+// directory, and the log directory of addr, each with mode 0700
+// (docs/DESIGN.md §9.6), and returns the last.
+func EnsureLogDir(stateDir, addr string) (string, error) {
+	dir := LogDir(stateDir, addr)
+	for _, d := range []string{stateDir, filepath.Dir(dir), dir} {
+		if err := EnsureDir(d); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
 // EnsureServerDir creates and checks the state directory, its servers
 // directory, and the directory of addr, each with mode 0700
 // (docs/DESIGN.md §9.6), and returns the last.

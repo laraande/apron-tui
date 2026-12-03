@@ -5,15 +5,20 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
@@ -282,7 +287,7 @@ func TestTailDebugLog(t *testing.T) {
 	if !strings.Contains(r.stderr.String(), "message text included") {
 		t.Errorf("no --debug notice: %s", r.stderr.String())
 	}
-	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	b, err := os.ReadFile(debugLogPath(t, r.stateDir, srv.URL))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,5 +588,67 @@ func TestTailPrintsMissedThreadMessages(t *testing.T) {
 	waitFor(t, r.stdout, "three")
 	if out := r.stdout.String(); strings.Index(out, "two") > strings.Index(out, "three") {
 		t.Errorf("out of order:\n%s", out)
+	}
+}
+
+// debugLogPath is where --debug writes for the server at url: its own
+// directory under logs/ in the state directory (docs/DESIGN.md §6.2, §9.6).
+func debugLogPath(t *testing.T, stateDir, url string) string {
+	t.Helper()
+	addr, err := auth.Normalize(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(persist.LogDir(stateDir, addr), debuglog.FileName)
+}
+
+// Two tails on two servers, one state directory: each writes its own log,
+// says where, names its server on the first line, and marks every line
+// with its run id. Neither mixes the other's lines in.
+func TestTailDebugLogPerServer(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	var paths []string
+	for i := range 2 {
+		srv := fakeserver.Start(t)
+		r := startTailWith(t, tailOpts{stateDir: sd}, "--guest", "--debug", srv.URL)
+		c := srv.Accept()
+		c.SendServer(`{"apron":11,"auth":["guest"]}`)
+		a := c.Expect("auth")
+		c.Reply(a.ID, fmt.Sprintf(`{"you":{"user_id":"guest_%d"}}`, i))
+		waitFor(t, r.stderr, "tail: live")
+		r.cancel()
+		r.wait(t)
+		path := debugLogPath(t, sd, srv.URL)
+		if !strings.Contains(r.stderr.String(), path) {
+			t.Errorf("stderr does not name %s:\n%s", path, r.stderr.String())
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr, err := auth.Normalize(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if !strings.Contains(lines[0], `"msg":"opened"`) || !strings.Contains(lines[0], `"server":"`+addr+`"`) {
+			t.Errorf("first line %s", lines[0])
+		}
+		run := regexp.MustCompile(`"run":"([0-9]+-[0-9a-f]{6})"`).FindStringSubmatch(lines[0])
+		if run == nil {
+			t.Fatalf("no run id: %s", lines[0])
+		}
+		for _, l := range lines {
+			if !strings.Contains(l, `"run":"`+run[1]+`"`) {
+				t.Errorf("a line of another run: %s", l)
+			}
+			if other := fmt.Sprintf("guest_%d", 1-i); strings.Contains(l, other) {
+				t.Errorf("the other server's line: %s", l)
+			}
+		}
+		paths = append(paths, path)
+	}
+	if paths[0] == paths[1] {
+		t.Errorf("one log for two servers: %s", paths[0])
 	}
 }

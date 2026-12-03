@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/laraande/apron-tui/internal/persist"
 )
 
 // One frame of each kind that carries a secret (docs/DESIGN.md §12 M1,
@@ -220,5 +222,169 @@ func TestLoggerRedactsStateKey(t *testing.T) {
 	got := readLog(t, l.Path())
 	if !strings.Contains(got, `"conn_state":"disconnected"`) || strings.Contains(got, "SECRET-STATE") {
 		t.Errorf("log: %s", got)
+	}
+}
+
+// Every line carries the run id: frames, notes, and diagnostics.
+func TestRunOnEveryLine(t *testing.T) {
+	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.run = "4242-abcdef"
+	l.Frame("send", []byte(`{"method":"ping"}`))
+	l.Frame("recv", []byte(`not json`))
+	l.Note("tail started")
+	l.Logger().Info("connection ended", "conn_state", "disconnected")
+	lines := strings.Split(strings.TrimSpace(readLog(t, l.Path())), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	for _, line := range lines {
+		if !strings.Contains(line, `"run":"4242-abcdef"`) {
+			t.Errorf("no run: %s", line)
+		}
+	}
+}
+
+// OpenServer writes into the server's directory, mode 0700, and names the
+// server on its first line.
+func TestOpenServer(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	l, err := OpenServer(sd, "wss://chat.example/ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if want := filepath.Join(persist.LogDir(sd, "wss://chat.example/ws"), FileName); l.Path() != want {
+		t.Errorf("path %s, want %s", l.Path(), want)
+	}
+	fi, err := os.Stat(filepath.Dir(l.Path()))
+	if err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("directory %v %v", fi, err)
+	}
+	if got := readLog(t, l.Path()); !strings.Contains(got, `"msg":"opened"`) || !strings.Contains(got, `"server":"wss://chat.example/ws"`) {
+		t.Errorf("log: %s", got)
+	}
+}
+
+// Two processes share one server's log. When the other one rotates it,
+// this one goes on in the new file, not in the old one.
+func TestFollowsRotationByAnother(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	a, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	b, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	a.run, b.run = "1-a", "2-b"
+	b.max = 1
+	a.Frame("send", []byte(`{"method":"ping"}`))
+	b.Frame("send", []byte(`{"method":"ping"}`))
+	b.Frame("send", []byte(`{"method":"ping"}`)) // b rotates
+	if _, err := os.Stat(a.Path() + ".1"); err != nil {
+		t.Fatal("b did not rotate")
+	}
+	a.writes = checkEvery // the next line checks the path
+	a.Frame("send", []byte(`{"method":"pong"}`))
+	cur := readLog(t, a.Path())
+	if !strings.Contains(cur, `"run":"1-a"`) || !strings.Contains(cur, "pong") {
+		t.Errorf("a's line after b rotated is not in the current file:\ncurrent %s\nold %s", cur, readLog(t, a.Path()+".1"))
+	}
+}
+
+// Two processes both past max: the second finds the file rotated by the
+// first and writes into the new one, rather than rename it over the old
+// one (which would lose the whole rotated log).
+func TestNoDoubleRotation(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	a, _ := Open(dir)
+	defer a.Close()
+	b, _ := Open(dir)
+	defer b.Close()
+	a.max, b.max = 250, 250 // a line is about 110 bytes
+	for range 3 {
+		a.Frame("send", []byte(`{"method":"ping","x":"a"}`))
+	}
+	b.size = 240 // b also thinks it is about to pass max
+	b.Frame("send", []byte(`{"method":"ping","x":"b"}`))
+	// a rotated at its third line: the first two are the rotated log.
+	old := readLog(t, a.Path()+".1")
+	if n := strings.Count(old, `"x":"a"`); n != 2 {
+		t.Errorf("the rotated log holds %d of a's lines, want 2:\n%s", n, old)
+	}
+	if !strings.Contains(readLog(t, a.Path()), `"x":"b"`) {
+		t.Error("b's line is not in the current file")
+	}
+}
+
+// The size counts other writers' lines, so a shared log rotates near max,
+// not at a multiple of it.
+func TestSizeCountsOtherWriters(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	a, _ := Open(dir)
+	defer a.Close()
+	b, _ := Open(dir)
+	defer b.Close()
+	for range 10 {
+		b.Frame("send", []byte(`{"method":"ping"}`))
+	}
+	a.writes = checkEvery
+	a.Frame("send", []byte(`{"method":"ping"}`))
+	fi, _ := os.Stat(a.Path())
+	if a.size != fi.Size() {
+		t.Errorf("a counts %d bytes, the file has %d", a.size, fi.Size())
+	}
+}
+
+// A log removed while the command runs is re-created, rather than written
+// into a deleted file.
+func TestRecreatedAfterRemoval(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	l, err := OpenServer(sd, "wss://chat.example/ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if err := os.RemoveAll(filepath.Dir(l.Path())); err != nil {
+		t.Fatal(err)
+	}
+	l.writes = checkEvery
+	l.Frame("send", []byte(`{"method":"after-logout"}`))
+	if got := readLog(t, l.Path()); !strings.Contains(got, "after-logout") {
+		t.Errorf("log: %s", got)
+	}
+	fi, err := os.Stat(filepath.Dir(l.Path()))
+	if err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("directory %v %v", fi, err)
+	}
+}
+
+// Every file names its server: also the one a rotation starts. The query
+// of the address is left out: it may carry a secret.
+func TestHeaderInEveryFile(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	l, err := OpenServer(sd, "wss://chat.example/ws?key=SECRET-KEY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.max = 400
+	for range 6 {
+		l.Frame("send", []byte(`{"method":"ping"}`))
+	}
+	for _, p := range []string{l.Path(), l.Path() + ".1"} {
+		got := readLog(t, p)
+		first, _, _ := strings.Cut(got, "\n")
+		if !strings.Contains(first, `"msg":"opened"`) || !strings.Contains(first, `"server":"wss://chat.example/ws"`) || !strings.Contains(first, `"run":"`+l.run+`"`) {
+			t.Errorf("%s: first line %s", p, first)
+		}
+		checkClean(t, got)
 	}
 }

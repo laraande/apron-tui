@@ -287,7 +287,7 @@ func TestTailDebugLogNoGivenToken(t *testing.T) {
 	waitFor(t, r.stderr, "tail: live")
 	r.cancel()
 	r.wait(t)
-	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	b, err := os.ReadFile(debugLogPath(t, r.stateDir, srv.URL))
 	if err != nil {
 		t.Fatal(err)
 	}

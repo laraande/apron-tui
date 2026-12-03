@@ -960,7 +960,7 @@ func TestLoginDebugLog(t *testing.T) {
 	if code := r.wait(t); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 	}
-	b, err := os.ReadFile(filepath.Join(r.stateDir, "debug.log"))
+	b, err := os.ReadFile(debugLogPath(t, r.stateDir, srv.URL))
 	if err != nil {
 		t.Fatal(err)
 	}

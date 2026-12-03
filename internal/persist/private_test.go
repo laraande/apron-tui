@@ -53,6 +53,31 @@ func TestEnsureServerDir(t *testing.T) {
 	}
 }
 
+// The log directory uses the server's key, in its own tree, with the same
+// checks as the server directory.
+func TestEnsureLogDir(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := EnsureLogDir(sd, "wss://chat.example/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir != filepath.Join(sd, LogsDir, ServerKey("wss://chat.example/")) || dir == ServerDir(sd, "wss://chat.example/") {
+		t.Errorf("dir %s", dir)
+	}
+	for _, d := range []string{sd, filepath.Join(sd, LogsDir), dir} {
+		fi, err := os.Lstat(d)
+		if err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v, %v", d, fi.Mode(), err)
+		}
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EnsureLogDir(sd, "wss://chat.example/"); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0755 log dir: %v", err)
+	}
+}
+
 func TestWriteReadPrivate(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "f.json")
