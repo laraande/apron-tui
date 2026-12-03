@@ -37,6 +37,7 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 .key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
 .key span{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
 .mock{font-size:14px;font-weight:500}
+.links{display:block;font-size:14px}
 .slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
 .slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .slices .name{font-weight:500}
@@ -115,7 +116,8 @@ summary{cursor:pointer;color:var(--mut)}
 <aside>
 <section>
  <h2>Open previews</h2>
- <ul><li><a href="pr-preview/pr-44/">#44</a> <span class="tag">draft</span> feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)</li><li><a href="pr-preview/pr-43/mockups/">#43</a></li></ul>
+ <ul><li><a href="https://github.com/laraande/apron-tui/pull/44">#44</a> <span class="tag">draft</span> feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)
+ <span class="links"><a class="mock" href="pr-preview/pr-44/mockups/m2.2-overview.html">m2.2-overview</a> <span class="tag warn">edits</span> · <a class="mock" href="pr-preview/pr-44/mockups/m2.2b-shell.html">m2.2b-shell</a> · <a href="pr-preview/pr-44/">preview</a></span></li></ul>
 </section>
 <section>
  <h2>Other mockups</h2>

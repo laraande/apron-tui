@@ -102,6 +102,29 @@ type Preview struct {
 	Num         int
 	Title, Path string
 	Draft       bool
+	Mockups     []Link // the mockups it proposes (main's pages only)
+}
+
+// Link is a mockup page an open pull request proposes: Kind as in
+// Proposed, Path from the site's root (none for a removal).
+type Link struct{ Name, Kind, Path string }
+
+// linkProposed gives each preview in pv the mockup pages it adds, edits or
+// removes, from rows: not supporting files, and not the rows of a preview
+// without a list of changes, which may be its base's or main's.
+func linkProposed(pv []Preview, rows []Proposed) {
+	for i := range pv {
+		for _, r := range rows {
+			if r.PR.Num != pv[i].Num || r.Support || r.Guess {
+				continue
+			}
+			l := Link{Name: strings.TrimSuffix(r.File, ".html"), Kind: r.Kind, Path: r.Path}
+			if r.Kind == "removes" {
+				l.Path = ""
+			}
+			pv[i].Mockups = append(pv[i].Mockups, l)
+		}
+	}
 }
 
 var previewDir = regexp.MustCompile(`^pr-([0-9]+)$`)
@@ -147,6 +170,7 @@ type Proposed struct {
 	Kind           string // "new", "edits" (a merged mockup), "removes" (one)
 	Path           string
 	Support        bool
+	Guess          bool // from comparing a preview with main: see compareWithMain
 }
 
 // mockupChanges is the name of a preview's list of its pull request's
@@ -300,7 +324,7 @@ func compareWithMain(site, dir string) ([]Proposed, error) {
 		case !os.IsNotExist(err):
 			return nil, err
 		}
-		out = append(out, Proposed{File: name, Kind: kind, Path: urlPath(rel + "/" + name)})
+		out = append(out, Proposed{File: name, Kind: kind, Path: urlPath(rel + "/" + name), Guess: true})
 	}
 	return out, nil
 }
