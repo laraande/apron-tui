@@ -64,6 +64,7 @@ ol.esc .later{color:var(--mut)}
 .size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 #ta{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;resize:none}
+.w2{display:inline-block;width:2ch;text-align:center;line-height:inherit;vertical-align:top}
 .b{font-weight:700}.f{opacity:.55}
 .rv,.cu{background:var(--tfg);color:var(--tbg)}
 .bi{background:var(--blu);color:var(--tbg);font-weight:700}
@@ -192,7 +193,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li>Until slices c and d land, the shell shows server names but no rooms or messages. Is a runnable but empty shell useful to try in rex, or should b keep showing the samples behind a flag?</li>
 </ul>
 
-<p class="foot">A hand-written mockup for the pull request of slice M2.2b, <code>docs/mockups/m2.2b-shell.html</code>. The terminal is drawn by a small script in this page, not by apron-tui. A browser may give wide characters (the lock emoji) a slightly different width than a terminal. Server names and addresses are made up.</p>
+<p class="foot">A hand-written mockup for the pull request of slice M2.2b, <code>docs/mockups/m2.2b-shell.html</code>. The terminal is drawn by a small script in this page, not by apron-tui. The lock emoji is drawn in a box of two cells, as a terminal would. Server names and addresses are made up.</p>
 </div></div>
 
 <script>
@@ -227,7 +228,10 @@ function wrap(s,w){
 }
 const sp=n=>[" ".repeat(Math.max(0,n)),""];
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${esc(t)}</span>`:esc(t)).join("")).join("\n");
+// A wide character (an emoji) gets a box of exactly two cells: the browser's emoji font is
+// not as wide as two cells of the terminal font, and the rest of the row would shift.
+const cells=s=>[...esc(s)].map(ch=>cw(ch)===2?`<span class="w2">${ch}</span>`:ch).join("");
+const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${cells(t)}</span>`:cells(t)).join("")).join("\n");
 
 // ---- sample data (made up) ----------------------------------------------
 const MSGS=[
