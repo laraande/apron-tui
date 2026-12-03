@@ -65,7 +65,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
@@ -75,7 +75,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestPM3_HistoryAppearsDuringListing`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
@@ -127,7 +127,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
 | N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open |
-| N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
+| N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
+| N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
+| N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -266,8 +268,11 @@ may reply `unsupported`.
 - M2.1d1 (2026-12-02): the request is sent after each sign-in, and when
   `history` appears on a server without `rooms`. Its rooms are reported as
   listed; they stay direct (nothing recovers them), and after a reconnect
-  each gets the "no history" row. The interactive client shows its messages
-  as the newest page; `tail` keeps them and prints from now (N63). An error
+  each gets the "no history" row. The interactive client applies the page
+  and shows its messages as the newest page; `tail` applies only its room
+  records and prints from now (N63): a message snapshot it held unprinted
+  would keep a later recovery (when `rooms` appears, N19) from printing it.
+  The page's bound raises no room's floor (N72). An error
   or no reply leaves the rooms to their messages. Resuming a known room
   after a reconnect on such a server (`history {room_id, after}`, Design
   §6.7) is in docs/BACKLOG.md: no server without `rooms` is known (the
@@ -484,8 +489,12 @@ whether any server does it.
   in); the `history` rows arrive with recovery in M2.1.
   Test: `TestN19_LaterServerFrameAddsRooms`.
 - M2.1d1 implements every row of Design §5.6. `history` appearing lists
-  again (once more after a listing in flight, whose reply may predate it);
-  a live room whose listed head is past `C` recovers. `history` going makes
+  again at once; a listing in flight is not applied (N73). A live room whose
+  listed head is past `C` recovers. `rooms` appearing drops a probe in
+  flight (N6). Limit: when `rooms` appears after the connection went live
+  without it, `tail` has already said "no room list" for that connection,
+  and each room has the "no history" row; the rooms then recover from
+  their positions all the same. `history` going makes
   every room direct and applies the buffers. A frame before the `auth`
   result changes nothing yet: the result reads the latest frame.
 
@@ -1543,8 +1552,9 @@ say what the connection does next: the server may close it, or keep it open
 with no identity.
 
 - Question: none for the spec; a choice of ours (the user's, 2026-12-02).
-- Interim: the session ends signed out with "your account was removed by
-  the server", and does not reconnect: a sign-in would fail, or make a new
+- Interim: only a `new` that is exactly `{}` counts; any other `new`
+  without a `user_id` is ignored. The session ends signed out with "your
+  account was removed by the server", and does not reconnect: a sign-in would fail, or make a new
   account. `tail --resume` forgets the account's saved positions. The stored
   token stays until `logout`, and `tail` says so; a later run sends it, and
   the server is expected to deny it, which ends that run with how to sign
@@ -1552,6 +1562,40 @@ with no identity.
   Another account's removal (forget its records in the panes) belongs to the
   message pane (M2.2d, Design §12 M2).
 - Tests: `TestN71_AccountRemovedSignsOut`, `TestN71_TailAccountRemoved`.
+
+### N72. The bound of a `history` page without `room_id` (§4.3, §4.3.3)
+
+§4.3.3: "Without `room_id`, the effective lower bound is that of the
+server's log." It does not say whether that bound is also each room's: a
+room's own log may still be readable below it. A client that raises every
+room's floor to it would trim rows it shows and, for a live room, treat
+history between `C` and that bound as discarded and skip it.
+
+- Question: does the bound of a page without `room_id` bound each room's
+  log, or only the merged log?
+- Interim: it bounds nothing but that page. The probe (N6) raises no
+  room's floor; each room's own floor comes from its own records and pages.
+  (`store.ApplyHistory` without `room_id` still raises every floor; nothing
+  calls it that way now.)
+- Test: `TestN6_ProbeFindsRooms` (the floor of a room on the page stays 0).
+
+### N73. A reply in flight across a `server` frame or an identity change (§1.1, §3.1, §3.3.3)
+
+A reply answers the request as the server saw it when it answered. A
+`server` frame that adds `history`, or a `user` notification that changes
+the identity, can arrive while a `room_list` is in flight; nothing says
+whether the reply reflects the state before or after. A listing from
+before `history` lacks `latest_log_id`, so a room would start from an empty
+tip and page through its whole backlog; a listing of the previous identity
+drops the new identity's rooms and their saved positions.
+
+- Question: does a reply that arrives after a `server` frame or a `user`
+  notification reflect the state that frame announced?
+- Interim: it is not applied. The listing in flight is forgotten and
+  `room_list` is sent again at once (Design §5.6, §5.7). A history request
+  without `room_id` in flight is dropped too (N6).
+- Tests: `TestN73_HistoryAppearsDuringListing`,
+  `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks`.
 
 ## Closed
 
