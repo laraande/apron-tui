@@ -64,6 +64,10 @@ type SignedIn struct {
 	// NewIdentity is true for a guest without a token: every connection
 	// gets a new identity (decision D1, docs/DESIGN.md §5.7).
 	NewIdentity bool
+	// TokenIssued: the result carried a token, so later connections can
+	// sign in as the same identity (§3.2.1). A guest without one is new on
+	// every connection (decision D1).
+	TokenIssued bool
 	// Previous is the user_id of the previous connection's sign-in; "" on
 	// the first. A different one is an identity change (docs/DESIGN.md
 	// §5.7).

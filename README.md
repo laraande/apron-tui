@@ -224,6 +224,8 @@ are skipped. A room it has no position for yet prints from now, and says so.
 - It works with the stored account and with `--token`, `--token-stdin`, or
   `$APRON_TOKEN` (the file holds positions, never the token). With
   `--guest` it needs `--save`: an unsaved guest is someone new each run.
+  A server that gives guests no token makes every run a new guest even
+  with `--save`; `tail` says so and saves nothing.
 - Two `tail --resume` with the same name on the same server: the second
   one starts from the saved positions but saves nothing, and says so.
 

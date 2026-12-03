@@ -373,6 +373,7 @@ func (t *tailer) event(ev client.Event) {
 			t.e.Printf("tail: no longer signed in as @%s", sanitize.Ident(ev.Previous))
 		}
 		t.saved()
+		t.resumeGuest(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined)
 		t.resumeListed(ev.Joined)

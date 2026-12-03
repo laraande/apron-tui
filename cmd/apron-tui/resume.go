@@ -159,6 +159,23 @@ func (t *tailer) flush() {
 	r.dirty, r.failed = false, false
 }
 
+// resumeGuest: a guest that the server gives no token is a new identity
+// on every run, also when stored with --save (decision D1), so no saved
+// position can be its own. tail says so and saves nothing, so the file
+// does not collect one dead entry per run (N68).
+func (t *tailer) resumeGuest(ev client.SignedIn) {
+	r := t.res
+	if r == nil || !ev.NewIdentity || ev.TokenIssued || r.told[t.user] {
+		return
+	}
+	r.told[t.user] = true
+	if r.c0 != nil {
+		t.e.Printf("tail: this server gives guests no token, so each run is a new guest: --resume cannot resume it, and saves nothing")
+	}
+	r.dirty = false
+	r.release()
+}
+
 // resumeListed reports, once per user, where the listed rooms start.
 func (t *tailer) resumeListed(joined []client.Room) {
 	r := t.res

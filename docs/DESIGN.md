@@ -2249,7 +2249,8 @@ something can be stored, N53), otherwise how to store a token.
   that is not stored (`--token`, `--token-stdin`, `$APRON_TOKEN`) resumes
   too: the file holds positions, never credentials. `--guest` without
   `--save` is a new identity each run, so `--resume` with it is a usage
-  error (N68). A server without `history` or without `rooms` has no
+  error (N68); so is a guest that the server gives no token, even with
+  `--save` (D1): `tail` says so and saves nothing. A server without `history` or without `rooms` has no
   positions to start from: `tail` says so and prints from now (`rooms`:
   N6, M2.1d).
 - Within one run, a reconnect recovers as D§6 says, so nothing is skipped:

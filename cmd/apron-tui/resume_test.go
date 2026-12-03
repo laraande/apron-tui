@@ -239,3 +239,56 @@ func TestResumeFlag(t *testing.T) {
 		}
 	}
 }
+
+// N68: a guest that the server gives no token is a new identity on every
+// run, even when stored with --save (D1). --resume says so and saves
+// nothing, so the file does not collect one entry per run (found in the
+// rex hand check on a local apron-go/11).
+func TestN68_TokenlessGuestSavesNothing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	r := startTailWith(t, tailOpts{stateDir: state, cfgDir: t.TempDir()}, "--guest", "--save", "--resume", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_3"}}`) // no token
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[`+generalAt("100")+`]}`)
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("200", "200", "general", `{"user_id":"bob"}`, `,"body":{"text":"x"}`))
+	waitFor(t, r.stdout, "x")
+	r.cancel()
+	r.wait(t)
+	if !strings.Contains(r.stderr.String(), "tail: this server gives guests no token, so each run is a new guest: --resume cannot resume it, and saves nothing") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	if strings.Contains(r.stderr.String(), "no saved position") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	if _, err := os.Stat(persist.TailFile(persist.ServerDir(state, srv.URL), "default")); !os.IsNotExist(err) {
+		t.Errorf("file written: %v", err)
+	}
+}
+
+// N68: a guest that the server gives a token is the same identity on the
+// next run: its first --guest --save run saves its positions.
+func TestN68_GuestWithTokenSaves(t *testing.T) {
+	srv := fakeserver.Start(t)
+	state := filepath.Join(t.TempDir(), "state")
+	r := startTailWith(t, tailOpts{stateDir: state, cfgDir: t.TempDir()}, "--guest", "--save", "--resume", srv.URL)
+	c := srv.Accept()
+	c.SendServer(tailServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"guest_3"},"token":"t1"}`)
+	rl := c.Expect("room_list")
+	c.Reply(rl.ID, `{"joined":[`+generalAt("100")+`]}`)
+	waitFor(t, r.stderr, "tail: live")
+	r.cancel()
+	r.wait(t)
+	if strings.Contains(r.stderr.String(), "no token") {
+		t.Errorf("stderr:\n%s", r.stderr)
+	}
+	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"guest_3"`) || !strings.Contains(f, `"checkpoint": "100"`) {
+		t.Errorf("file:\n%s", f)
+	}
+}

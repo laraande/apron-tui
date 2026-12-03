@@ -1040,7 +1040,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	prev := l.st.userID
 	l.newIdentity = prev != "" && prev != ar.You.UserID
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
-	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", Previous: prev})
+	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "", Previous: prev})
 	l.seed()
 	if l.server.HasCapability("rooms") {
 		return l.list()

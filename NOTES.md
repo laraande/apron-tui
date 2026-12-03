@@ -124,7 +124,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail` | open, interim |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
-| N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage` | open, interim |
+| N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1393,9 +1393,13 @@ Two cases the spec leaves to the client:
   `$APRON_TOKEN`) is the same user on every run. Interim: it reads and
   writes the tail file, which holds positions, never credentials. `--guest`
   without `--save` is a new identity each run, so `--resume` with it is a
-  usage error (exit 2).
+  usage error (exit 2). A guest that the server gives no token is new on
+  every run even with `--save` (decision D1): `tail` says so and saves
+  nothing, so the file does not collect one entry per run. Found in the
+  rex hand check on a local apron-go/11, whose guests get no token.
 - Tests: `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`,
-  `TestN68_GuestAndNameUsage`.
+  `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`,
+  `TestN68_GuestWithTokenSaves`.
 
 ## Closed
 
