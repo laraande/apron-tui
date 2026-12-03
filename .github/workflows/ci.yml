@@ -5,19 +5,20 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Weekly, Monday 06:41 UTC: the macOS tests and a fresh govulncheck.
-    # GitHub turns scheduled runs off after 60 days without activity in a
-    # public repository; re-enable the workflow in the Actions tab then.
-    - cron: "41 6 * * 1"
+    # Nightly, 10:41 UTC (02:41 PST, 03:41 PDT): the macOS tests and a
+    # fresh govulncheck. GitHub turns scheduled runs off after 60 days
+    # without activity in a public repository; re-enable the workflow in
+    # the Actions tab then.
+    - cron: "41 10 * * *"
   workflow_dispatch: # run by hand, e.g. for the macOS tests before a release
 
 permissions:
   contents: read
 
 # A newer run cancels an older one of the same event on the same ref, on
-# main too: the newest commit includes everything before it, and a run
-# left waiting behind a queued macOS job held up every later push to main.
-# The event is in the group so that a push does not cancel the weekly or
+# main too: the newest commit includes everything before it. Push runs are
+# Linux only; macOS, whose runners often queue, runs nightly and by hand.
+# The event is in the group so that a push does not cancel the nightly or
 # a hand-started run (each waits for macOS), nor they a push run.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -29,11 +30,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test on Linux amd64 and arm64 (arm64 is the Raspberry
-        # Pi target). macOS runners often queue for 20 minutes or more, and
-        # the local `go test -race` before each PR runs on a Mac (CLAUDE.md), so
-        # macOS runs only on pushes to main, the weekly run, and by hand.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') }}
+        # Pull requests and pushes test on Linux amd64 and arm64 (arm64 is the
+        # Raspberry Pi target). macOS runners are often short: a macOS job
+        # can wait 15 minutes for one and then be cancelled by GitHub, which
+        # marks the whole run as failed. macOS runs nightly and by hand
+        # instead; the local `go test -race` before each PR runs on a Mac
+        # (CLAUDE.md).
+        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,8 +72,9 @@ jobs:
       - name: staticcheck
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: go vet (darwin)
-        # PRs run no macOS tests, so vet the darwin build (harden_other.go
-        # and the other !linux files) here; it needs no macOS runner.
+        # PRs and pushes run no macOS tests, so vet the darwin build
+        # (harden_other.go and the other !linux files) here; it needs no
+        # macOS runner.
         run: GOOS=darwin go vet ./...
       - name: actionlint
         # The workflow files; on this runner it also runs shellcheck on
