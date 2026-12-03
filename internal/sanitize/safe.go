@@ -34,3 +34,40 @@ func Fit(t Safe, cells int) Safe {
 	s := cut(t.s, cells)
 	return Safe{s + strings.Repeat(" ", cells-uniseg.StringWidth(s))}
 }
+
+// Tail makes single-line text safe as Line does, without Line's width cap,
+// and keeps the end of it that fits in cells cells, by grapheme cluster:
+// an input line shows the end of its text, where the cursor is. Its work
+// is linear in the length of s.
+func Tail(s string, cells int) Safe {
+	if cells <= 0 {
+		return Safe{}
+	}
+	t := clean(s, modeLine, 0)
+	if len(t) <= cells*maxBytesPerCell && uniseg.StringWidth(t) <= cells {
+		return Safe{t}
+	}
+	type cluster struct{ end, width int }
+	var cs []cluster
+	state := -1
+	for rest, off := t, 0; rest != ""; {
+		var c string
+		var w int
+		c, rest, w, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		off += len(c)
+		cs = append(cs, cluster{off, w})
+	}
+	start, w := len(t), 0
+	for i := len(cs) - 1; i >= 0; i-- {
+		begin := 0
+		if i > 0 {
+			begin = cs[i-1].end
+		}
+		if w+cs[i].width > cells || len(t)-begin > cells*maxBytesPerCell {
+			break
+		}
+		w += cs[i].width
+		start = begin
+	}
+	return Safe{t[start:]}
+}

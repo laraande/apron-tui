@@ -1376,7 +1376,10 @@ address = "wss://chat.example/ws"
   settings, and the program never rewrites it.
 - **No servers:** the UI opens a welcome screen. It explains what an address
   looks like (`wss://chat.example/ws`, or a host name, which becomes
-  `wss://host/`), accepts one typed in, and runs the sign-in flow. An address
+  `wss://host/`), accepts one typed in, and runs the sign-in flow. The text
+  is left-aligned, at most 64 columns wide; a line under the field says
+  where the address connects, or why it cannot. `Esc` does nothing there:
+  there is nothing to select (M2.2b mockup). An address
   that does not work keeps the typed text for editing and shows why:
   `connection refused`, `no Apron server answered within 10 s`, or `this is
   not an Apron server (unexpected first frame)`.
@@ -1848,14 +1851,20 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 
 - **Status bar**, by priority; what does not fit is dropped from the right:
   mode badge, connection state, server title, outbox count, typing line, key
-  hint.
+  hint. Only the badge has a background, in the mode's color (`INSERT` blue,
+  `SELECT` yellow); without color it is reverse video. The key hint is dim,
+  on the right (M2.2b mockup).
+- **Lines:** a `│` between the sidebar and the pane and a `─` above the
+  input, joined by `┴` (ASCII `|`, `-`, `+`). They cost one column and one
+  row, and work without color (M2.2b mockup).
 - **Input:** grows with its text to at most a third of the pane, then scrolls.
 - **Terminal embed box:** at most `min(12, pane height / 3)` rows. When the
   pane is narrower than 80 columns the right edge is cropped and marked `›`.
   The expanded view pans sideways.
 - **Colors:** every cue that uses color or weight also has a glyph (D§8.4,
   D§8.5). `NO_COLOR` and the detected color profile are honored. An ASCII
-  mode (`ascii = true`, or a non-UTF-8 locale) replaces the glyphs.
+  mode (a non-UTF-8 locale; `ascii = true` or `false` in config.toml
+  overrides the locale) replaces the glyphs.
 - **Mouse** (decision D2; UX-15). Capture is **on by default**
   (`mouse = false` changes the default):
   - wheel, or a swipe that the terminal reports as wheel, scrolls the pane;

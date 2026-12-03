@@ -1,0 +1,61 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/rivo/uniseg"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+)
+
+// FuzzShellView feeds the shell a server title (server bytes), a paste
+// and a draft (the user's), and a size, and checks what it draws: every row
+// is exactly as wide as the screen by the client's own width table
+// (sanitize, docs/DESIGN.md §9.1), and nothing but the shell's own styling
+// reaches the terminal (§3.5.2, §5.4). Bubble Tea's renderer may measure a
+// cluster differently (WcWidth without mode 2027); see docs/BACKLOG.md.
+func FuzzShellView(f *testing.F) {
+	for _, s := range []struct {
+		title, paste, draft string
+		w, h                uint8
+	}{
+		{"Example Chat", "wss://a.example/ws", "hello", 100, 12},
+		{"Evil\x1b]0;pwned\x07\u202eChat\x1b[2J", "a\x1b[31mb\r\nsecond", "x\u202ey", 72, 12},
+		{"中文聊天室中文聊天室", "\u0301\u0301\u0301", "\U0001F468\u200d\U0001F469\u200d\U0001F467", 44, 9},
+		{"\x9b31m\u200b", strings.Repeat("a", 3000), strings.Repeat("中", 700), 30, 8},
+		{"", "", "", 12, 3},
+	} {
+		f.Add(s.title, s.paste, s.draft, s.w, s.h)
+	}
+	f.Fuzz(func(t *testing.T, title, paste, draft string, w, h uint8) {
+		width, height := int(w)%160+1, int(h)%40+1
+		for _, servers := range [][]Server{nil, {{Address: "wss://a.example/", Session: &client.Session{}}, {Address: "wss://b.example/", Problem: title}}} {
+			m := shellWith(Options{}, width, height, servers,
+				serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title}}},
+				tea.PasteMsg{Content: paste})
+			m.draft = []rune(draft)
+			rows := strings.Split(m.View().Content, "\n")
+			if width >= minWidth && height >= minHeight && len(rows) != height {
+				t.Fatalf("%d×%d: %d rows", width, height, len(rows))
+			}
+			for i, r := range rows {
+				plain := ansi.Strip(r)
+				if got := uniseg.StringWidth(plain); got != width {
+					t.Fatalf("%d×%d: row %d is %d cells: %q", width, height, i, got, r)
+				}
+				if j := strings.IndexFunc(plain, unsafeRune); j >= 0 {
+					t.Fatalf("row %d holds %q at %d: %q", i, plain[j:], j, plain)
+				}
+			}
+		}
+	})
+}
+
+// unsafeRune: a C0 or C1 control, or a bidi control.
+func unsafeRune(r rune) bool {
+	return r < 0x20 || (r >= 0x7f && r <= 0x9f) || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069)
+}

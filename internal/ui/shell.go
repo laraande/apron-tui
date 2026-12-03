@@ -1,0 +1,232 @@
+package ui
+
+import (
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+)
+
+// The UI shell (docs/DESIGN.md §8.1, §8.2; slice M2.2b): the layouts by
+// terminal size, the status bar, the stack of modes with its badge and the
+// one rule for Esc, and the welcome screen of a first run. Rooms (M2.2c),
+// messages (M2.2d), sending and sign-in (M2.3) come later; their keys are in
+// the binding table already and do nothing yet.
+
+// Server is one server of servers.toml, in file order.
+type Server struct {
+	// Address is the normalized address (auth.Normalize).
+	Address string
+	// Session is the server's client; nil when no account is stored, which
+	// shows the server as signed out (docs/DESIGN.md §7.1).
+	Session *client.Session
+	// Problem, when not empty, is why the server is not connected though it
+	// may have an account (N79): the shell shows it as "not connected" with
+	// the reason. Session is nil then.
+	Problem string
+}
+
+// Options are the settings the shell draws with.
+type Options struct {
+	// ASCII replaces the shell's glyphs with ASCII (`ascii = true`, or a
+	// locale that is not UTF-8; docs/DESIGN.md §8.1).
+	ASCII bool
+	// NoColor draws with attributes but no color (NO_COLOR): the mode
+	// badge is reverse video.
+	NoColor bool
+}
+
+// mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
+type mode uint8
+
+const (
+	modeInput     mode = iota // INSERT: the default, always at the bottom
+	modeSelection             // SELECT
+)
+
+func (m mode) badge() string { return [...]string{"INSERT", "SELECT"}[m] }
+
+// serverMsg is an event of server i's session.
+type serverMsg struct {
+	i  int
+	ev client.Event
+}
+
+// server is what the shell knows of one server. Its strings are drawn
+// through sanitize.
+type server struct {
+	addr      string
+	session   *client.Session
+	title     string // server.title, raw; "" until the server frame
+	state     client.State
+	signedOut bool   // no stored account, or the session ended signed out
+	problem   string // why it is not connected (Server.Problem), raw
+}
+
+// maxAddress is the most runes the welcome screen's address field holds;
+// an address is far shorter, and a paste may be a whole clipboard.
+const maxAddress = 1024
+
+// Shell is the Bubble Tea model of the UI.
+type Shell struct {
+	opts    Options
+	servers []server
+	width   int
+	height  int
+	stack   []mode // the top receives the keys; never empty
+	draft   []rune // the input's text; one line in this slice
+
+	// The welcome screen, shown when servers.toml lists no server.
+	welcome bool
+	addr    []rune // the address typed on the welcome screen
+	tried   bool   // Enter was pressed on the welcome screen
+}
+
+// NewShell returns the shell for servers; with none, it opens on the
+// welcome screen (docs/DESIGN.md §7.1, UX-1).
+func NewShell(servers []Server, o Options) *Shell {
+	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0}
+	for _, s := range servers {
+		m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
+			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem})
+	}
+	return m
+}
+
+func (m *Shell) Init() tea.Cmd { return nil }
+
+func (m *Shell) top() mode { return m.stack[len(m.stack)-1] }
+
+func (m *Shell) push(md mode) { m.stack = append(m.stack, md) }
+
+func (m *Shell) pop() {
+	if len(m.stack) > 1 {
+		m.stack = m.stack[:len(m.stack)-1]
+	}
+}
+
+func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case tea.KeyPressMsg:
+		return m, m.key(msg)
+	case tea.PasteMsg:
+		if m.welcome {
+			// The first line only: an address has none after it.
+			line, _, _ := strings.Cut(strings.ReplaceAll(msg.Content, "\r", "\n"), "\n")
+			m.addr = append(m.addr, []rune(strings.TrimSpace(line))...)
+			m.addr = m.addr[:min(len(m.addr), maxAddress)]
+			m.tried = false
+		}
+		// Pasting into the input comes with the input (M2.3, UX-9).
+	case serverMsg:
+		m.event(msg)
+	}
+	return m, nil
+}
+
+// event applies what the shell shows of a session event.
+func (m *Shell) event(msg serverMsg) {
+	if msg.i < 0 || msg.i >= len(m.servers) {
+		return
+	}
+	s := &m.servers[msg.i]
+	switch ev := msg.ev.(type) {
+	case client.StateChanged:
+		s.state = ev.State
+		s.signedOut = ev.State == client.SignedOut
+	case client.ServerChanged:
+		s.title = ev.Server.Title
+	}
+}
+
+// key handles a key press through the binding table.
+func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
+	k := msg.String()
+	if m.welcome {
+		return m.welcomeKey(msg, k)
+	}
+	selecting := m.top() == modeSelection
+	switch lookup(k, selecting, len(m.draft) == 0) {
+	case actQuit:
+		// Asking first when the outbox is not empty comes with the outbox
+		// (M2.3).
+		return tea.Quit
+	case actRedraw:
+		return tea.ClearScreen
+	case actSelect:
+		if k == "esc" {
+			m.escape()
+		} else {
+			m.push(modeSelection) // Up in an empty input (decision 1)
+		}
+	case actBack:
+		if k == "esc" {
+			m.escape()
+		} else {
+			m.pop()
+		}
+	case actReconnect:
+		for _, s := range m.servers {
+			if s.session != nil {
+				s.session.ReconnectNow()
+			}
+		}
+	case actDeleteBack:
+		if n := len(m.draft); n > 0 {
+			m.draft = m.draft[:n-1]
+		}
+	case 0:
+		// A key without a binding types its text in the input.
+		if !selecting && msg.Text != "" {
+			m.draft = append(m.draft, []rune(msg.Text)...)
+		}
+	}
+	// Every other action arrives with its slice (docs/PLAN.md).
+	return nil
+}
+
+// escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
+//  1. close the topmost overlay, popup, or confirm (none exist yet: the
+//     switcher comes in M2.2c, confirm in M2.3, help and view in M2.4);
+//  2. otherwise cancel a reply or edit and restore the draft (M3);
+//  3. otherwise, from the input, enter selection mode;
+//  4. in selection mode, return to the input.
+//
+// Esc never discards typed text.
+func (m *Shell) escape() {
+	switch m.top() {
+	case modeInput:
+		m.push(modeSelection)
+	case modeSelection:
+		m.pop()
+	}
+}
+
+// welcomeKey handles the welcome screen's keys: the address field. Esc does
+// nothing: there is nothing to select (agreed on the M2.2b mockup).
+func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	switch k {
+	case "ctrl+c":
+		return tea.Quit
+	case "ctrl+l":
+		return tea.ClearScreen
+	case "enter":
+		// Running the sign-in from here comes in M2.3.
+		m.tried = strings.TrimSpace(string(m.addr)) != ""
+	case "backspace", "ctrl+h":
+		if n := len(m.addr); n > 0 {
+			m.addr = m.addr[:n-1]
+		}
+		m.tried = false
+	default:
+		if msg.Text != "" && k != "esc" {
+			m.addr = append(m.addr, []rune(msg.Text)...)
+			m.addr = m.addr[:min(len(m.addr), maxAddress)]
+			m.tried = false
+		}
+	}
+	return nil
+}

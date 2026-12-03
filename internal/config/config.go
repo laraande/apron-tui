@@ -73,6 +73,10 @@ type Server struct {
 type Config struct {
 	// Servers is the server list, in file order (docs/DESIGN.md §7.1).
 	Servers []Server
+	// ASCII is config.toml's `ascii`: true draws ASCII glyphs in the UI,
+	// false the line glyphs, whatever the locale (docs/DESIGN.md §8.1);
+	// nil when the file does not set it, and the locale decides.
+	ASCII *bool
 }
 
 type serversFile struct {
@@ -87,7 +91,8 @@ type serversFile struct {
 // symlink is followed, and the rule applies to its target.
 //
 // config.toml is checked and parsed; its settings arrive with the code that
-// uses them.
+// uses them. Keys this build does not know are ignored, so a newer file
+// still works.
 func Load(dir string) (Config, error) {
 	var c Config
 	if err := checkOwned(dir, true); err != nil {
@@ -99,6 +104,13 @@ func Load(dir string) (Config, error) {
 	var settings map[string]any
 	if err := decode(filepath.Join(dir, ConfigFile), &settings, false); err != nil {
 		return c, err
+	}
+	if v, ok := settings["ascii"]; ok {
+		b, isBool := v.(bool)
+		if !isBool {
+			return c, fmt.Errorf("%s: ascii must be true or false", filepath.Join(dir, ConfigFile))
+		}
+		c.ASCII = &b
 	}
 	var sf serversFile
 	if err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {

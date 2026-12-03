@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -125,6 +126,38 @@ func TestLoadBadTOML(t *testing.T) {
 	write(t, filepath.Join(d, ServersFile), "[[server]\n", 0o600)
 	if _, err := Load(d); err == nil || !strings.Contains(err.Error(), ServersFile) {
 		t.Errorf("bad TOML: %v", err)
+	}
+}
+
+// config.toml's ascii setting (docs/DESIGN.md §8.1); keys this build does
+// not know are ignored; a wrong type is an error that names the file.
+func TestLoadASCII(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want string // "unset", "true", or "false"
+		err  bool
+	}{
+		{"", "unset", false},
+		{"ascii = true\n", "true", false},
+		{"ascii = false\nlater_setting = 3\n", "false", false},
+		{"ascii = \"yes\"\n", "", true},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err {
+			if err == nil || !strings.Contains(err.Error(), ConfigFile) {
+				t.Errorf("%q: err %v, want one naming %s", tc.body, err, ConfigFile)
+			}
+			continue
+		}
+		got := "unset"
+		if c.ASCII != nil {
+			got = fmt.Sprint(*c.ASCII)
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("%q: ASCII %s, err %v; want %s", tc.body, got, err, tc.want)
+		}
 	}
 }
 

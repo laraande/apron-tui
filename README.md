@@ -4,16 +4,19 @@ A terminal client for the [Apron](https://github.com/shazow/apron) chat
 protocol, written in Go. It is built to run inside a terminal multiplexer
 (such as rex) on a headless machine, viewed from a phone or another computer.
 
-**Status: early.** The full-screen chat UI is not there yet. What works today:
+**Status: early.** The full-screen chat UI is being built: it opens and
+connects, but shows no rooms or messages yet. What works today:
 
 | Command | What it does |
 |---|---|
+| `apron-tui` | Opens the chat UI (an early shell; see below). |
 | `apron-tui login` | Signs in to a server with a passkey and stores the account. |
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
 
-Coming next: the UI.
-The plan is in [docs/DESIGN.md](docs/DESIGN.md) §12.
+Coming next: rooms, messages, and sending, in the UI.
+The plan is in [docs/PLAN.md](docs/PLAN.md); what each step means is in
+[docs/DESIGN.md](docs/DESIGN.md) §12.
 
 ## Build
 
@@ -38,6 +41,49 @@ means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
 machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
 included, needs `wss://`, or `--insecure`, which sends the token and every
 message in clear text.
+
+## `apron-tui` (the UI)
+
+```text
+apron-tui
+```
+
+With no command, apron-tui opens the full-screen UI. It connects to every
+server in `servers.toml` that has a stored account (from `login` or
+`tail --save`), and lists each server in the sidebar; a server without an
+account shows `signed out`. A server it cannot connect shows `not
+connected`, with why in the status bar: a `ws://` address of another
+machine (the UI does not send in clear text; use `tail --insecure`), or an
+account file from a newer apron-tui. With no server at all, it opens a welcome
+screen that explains addresses. Signing in from inside the UI comes later:
+for now, quit and run `apron-tui login <address>`.
+
+So far the UI is a shell: rooms (next), messages, and sending come in the
+next versions. What it has:
+
+- **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
+  narrow one of 14; below 60 no sidebar and a one-line header instead;
+  below 30 columns or 8 rows, only `apron-tui: terminal too small`.
+- **The status bar** (the last row): the mode badge, the connection state
+  of the server (`live`, `reconnecting`, `signed out`, ...), its name, and
+  a key hint. What does not fit on a narrow screen is dropped from the
+  right.
+- **Modes:** `INSERT` (typing in the input) and `SELECT` (selection mode,
+  for moving through messages once they are there). `Esc` switches between
+  them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
+  never deletes what you typed.
+- **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
+  instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
+  Text you type stays in the input; `Enter` does not send yet.
+
+`NO_COLOR` (any value) draws without color: the mode badge is in reverse
+video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
+instead of line and other symbols; `ascii = true` or `ascii = false` in
+`config.toml` overrides the locale.
+
+In tmux, a lone `Esc` arrives only after tmux's `escape-time`
+(`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
+input enters selection mode without the wait.
 
 ## `apron-tui login`
 
@@ -322,7 +368,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings (none yet). The program never writes it. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale. The program never writes it; settings it does not know are ignored. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |

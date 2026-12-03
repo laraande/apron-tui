@@ -1,0 +1,205 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/ui"
+)
+
+// uiRun records what the UI was started with.
+type uiRun struct {
+	called  bool
+	servers []ui.Server
+	opts    ui.Options
+	cfgs    []client.Config
+}
+
+func uiTestEnv(t *testing.T, servers, settings string, stateDir string, env map[string]string, r *uiRun, runErr error) uiEnv {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "apron-tui")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if servers != "" {
+		if err := os.WriteFile(filepath.Join(dir, config.ServersFile), []byte(servers), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if settings != "" {
+		if err := os.WriteFile(filepath.Join(dir, config.ConfigFile), []byte(settings), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if stateDir == "" {
+		stateDir = filepath.Join(t.TempDir(), "state")
+	}
+	return uiEnv{
+		terminal:  func(io.Writer) bool { return true },
+		configDir: func() (string, error) { return dir, nil },
+		stateDir:  func() (string, error) { return stateDir, nil },
+		getenv:    func(k string) string { return env[k] },
+		newSession: func(c client.Config) (*client.Session, error) {
+			r.cfgs = append(r.cfgs, c)
+			return client.New(c)
+		},
+		run: func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, o ui.Options) error {
+			r.called, r.servers, r.opts = true, s, o
+			return runErr
+		},
+	}
+}
+
+func uiTest(t *testing.T, env uiEnv) (int, string) {
+	t.Helper()
+	var o, e bytes.Buffer
+	code := uiWith(t.Context(), env, out.New(&o), out.New(&e), &o)
+	return code, e.String()
+}
+
+func TestUINeedsTerminal(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", nil, &r, nil)
+	env.terminal = func(io.Writer) bool { return false }
+	code, stderr := uiTest(t, env)
+	if code != 1 || r.called || !strings.Contains(stderr, "needs a terminal") {
+		t.Errorf("code %d, ran %v, stderr %q", code, r.called, stderr)
+	}
+}
+
+// No servers: the UI opens on the welcome screen; the state directory is
+// not needed.
+func TestUINoServers(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	env.stateDir = func() (string, error) { return "", errors.New("no state dir") }
+	if code, stderr := uiTest(t, env); code != 0 || !r.called || len(r.servers) != 0 {
+		t.Errorf("code %d, ran %v, servers %v, stderr %q", code, r.called, r.servers, stderr)
+	}
+	if r.opts != (ui.Options{}) {
+		t.Errorf("opts %+v", r.opts)
+	}
+}
+
+// A server with a stored account gets a session that starts at the newest
+// page; one without shows as signed out (no session).
+func TestUIServers(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n[[server]]\naddress = \"wss://B.example:443/\"\n", "", sd,
+		map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d, stderr %q", code, stderr)
+	}
+	if len(r.servers) != 2 || r.servers[0].Address != "wss://a.example/" || r.servers[0].Session == nil ||
+		r.servers[1].Address != "wss://b.example/" || r.servers[1].Session != nil {
+		t.Fatalf("servers %+v", r.servers)
+	}
+	c := r.cfgs[0]
+	if len(r.cfgs) != 1 || c.Start != client.StartNewest || c.Rebuild != client.StartNewest || c.PageCap == nil || c.PageCap("r") != 5 ||
+		c.OpenThreads || c.Credentials == nil || c.Credentials.Address() != "wss://a.example/" {
+		t.Errorf("config %+v", c)
+	}
+}
+
+// N79: one server that cannot connect does not stop the UI. A ws://
+// address of another machine (saved by login --insecure) is not connected
+// in clear text, a newer account file is refused (docs/DESIGN.md §7.7),
+// and each is listed with why; the other servers open as usual. A second
+// entry for the same address is dropped.
+func TestN79_OneServerDoesNotStopTheUI(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	storeAccount2(t, sd, "ws://192.0.2.5/", auth.Account{Scheme: "token", Token: "L", UserID: "ada"})
+	p := filepath.Join(persist.ServerDir(sd, "wss://c.example/"), auth.AccountFile)
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := persist.WritePrivate(p, []byte(`{"version":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"ws://192.0.2.5/\"\n[[server]]\naddress = \"a.example\"\n"+
+		"[[server]]\naddress = \"c.example\"\n[[server]]\naddress = \"wss://a.example:443\"\n", "", sd,
+		map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d, stderr %q", code, stderr)
+	}
+	if len(r.servers) != 3 {
+		t.Fatalf("servers %+v, want 3 (the duplicate dropped)", r.servers)
+	}
+	lan, a, c := r.servers[0], r.servers[1], r.servers[2]
+	if lan.Session != nil || !strings.Contains(lan.Problem, "ws://") {
+		t.Errorf("ws:// server: %+v", lan)
+	}
+	if a.Session == nil || a.Problem != "" {
+		t.Errorf("a.example: %+v", a)
+	}
+	if c.Session != nil || !strings.Contains(c.Problem, "newer") {
+		t.Errorf("newer account file: %+v", c)
+	}
+	if len(r.cfgs) != 1 || r.cfgs[0].Insecure {
+		t.Errorf("sessions %+v: want one, never insecure", r.cfgs)
+	}
+}
+
+func TestUIOptions(t *testing.T) {
+	for _, tc := range []struct {
+		settings string
+		env      map[string]string
+		want     ui.Options
+	}{
+		{"", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{}},
+		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true}},
+		{"", map[string]string{"LANG": "C"}, ui.Options{ASCII: true}},
+		{"", nil, ui.Options{ASCII: true}}, // no locale is C
+		// The setting, when there, overrides the locale.
+		{"ascii = false\n", nil, ui.Options{}},
+		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true}},
+		{"", map[string]string{"LANG": "en_US.UTF-8", "NO_COLOR": "1"}, ui.Options{NoColor: true}},
+	} {
+		var r uiRun
+		env := uiTestEnv(t, "", tc.settings, "", tc.env, &r, nil)
+		if code, stderr := uiTest(t, env); code != 0 || r.opts != tc.want {
+			t.Errorf("%q %v: code %d, opts %+v, want %+v, stderr %q", tc.settings, tc.env, code, r.opts, tc.want, stderr)
+		}
+	}
+}
+
+func TestUIErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name, servers, settings, want string
+		runErr                        error
+	}{
+		{"bad address", "[[server]]\naddress = \"https://x.example\"\n", "", "https://x.example in servers.toml", nil},
+		{"bad setting", "", "ascii = 3\n", "ascii must be true or false", nil},
+		{"run fails", "", "", "boom \x1b[2J", errors.New("boom \x1b[2J")},
+	} {
+		var r uiRun
+		env := uiTestEnv(t, tc.servers, tc.settings, "", nil, &r, tc.runErr)
+		code, stderr := uiTest(t, env)
+		want := strings.ReplaceAll(tc.want, "\x1b[2J", "")
+		if code != 1 || !strings.Contains(stderr, want) || strings.Contains(stderr, "\x1b") {
+			t.Errorf("%s: code %d, stderr %q", tc.name, code, stderr)
+		}
+	}
+}
+
+// Without a command, run opens the UI; through run on a buffer, that is
+// not a terminal.
+func TestRunNoCommandOpensUI(t *testing.T) {
+	var o, e bytes.Buffer
+	if code := run(t.Context(), nil, &o, &e); code != 1 || !strings.Contains(e.String(), "needs a terminal") {
+		t.Errorf("code %d, stderr %q", code, e.String())
+	}
+}

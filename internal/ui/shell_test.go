@@ -1,0 +1,472 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+)
+
+// key is a key press as the decoder reports it, by tea.Key.String's name.
+func key(name string) tea.KeyPressMsg {
+	switch name {
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "up":
+		return tea.KeyPressMsg{Code: tea.KeyUp}
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "backspace":
+		return tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "space":
+		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	}
+	if c, ok := strings.CutPrefix(name, "ctrl+"); ok {
+		return tea.KeyPressMsg{Code: rune(c[0]), Mod: tea.ModCtrl}
+	}
+	if c, ok := strings.CutPrefix(name, "alt+"); ok {
+		return tea.KeyPressMsg{Code: rune(c[0]), Mod: tea.ModAlt}
+	}
+	r := []rune(name)[0]
+	return tea.KeyPressMsg{Code: r, Text: name}
+}
+
+func TestKeyHelper(t *testing.T) {
+	for _, n := range []string{"esc", "up", "enter", "backspace", "space", "ctrl+k", "ctrl+c", "alt+1", "i", "G", "?"} {
+		if got := key(n).String(); got != n {
+			t.Errorf("key(%q).String() = %q", n, got)
+		}
+	}
+}
+
+func feed(m *Shell, msgs ...tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	for _, msg := range msgs {
+		_, cmd = m.Update(msg)
+	}
+	return cmd
+}
+
+func keys(m *Shell, names ...string) tea.Cmd {
+	var cmd tea.Cmd
+	for _, n := range names {
+		_, cmd = m.Update(key(n))
+	}
+	return cmd
+}
+
+func typed(s string) []string {
+	var out []string
+	for _, r := range s {
+		out = append(out, string(r))
+	}
+	return out
+}
+
+func badges(m *Shell) string {
+	var b []string
+	for _, md := range m.stack {
+		b = append(b, md.badge())
+	}
+	return strings.Join(b, ">")
+}
+
+func oneServer() []Server { return []Server{{Address: "wss://chat.example/"}} }
+
+// TestEscRule pins the mode stack and the one rule for Esc
+// (docs/DESIGN.md §8.2, UX-4), as far as slice M2.2b has modes.
+func TestEscRule(t *testing.T) {
+	m := NewShell(oneServer(), Options{})
+	feed(m, tea.WindowSizeMsg{Width: 80, Height: 20})
+	steps := []struct {
+		keys  []string
+		stack string
+		draft string
+	}{
+		{typed("hi"), "INSERT", "hi"},
+		{[]string{"up"}, "INSERT", "hi"},         // not empty: input history is M2.3
+		{[]string{"esc"}, "INSERT>SELECT", "hi"}, // rule 3; the draft stays
+		{[]string{"j", "k", "?"}, "INSERT>SELECT", "hi"},
+		{[]string{"esc"}, "INSERT", "hi"}, // rule 4
+		{[]string{"esc", "i"}, "INSERT", "hi"},
+		{[]string{"backspace", "backspace"}, "INSERT", ""},
+		{[]string{"backspace"}, "INSERT", ""},
+		{[]string{"up"}, "INSERT>SELECT", ""}, // decision 1
+		{[]string{"esc"}, "INSERT", ""},
+		{[]string{"esc", "esc", "esc"}, "INSERT>SELECT", ""},
+		{[]string{"i", "space", "j"}, "INSERT", " j"}, // plain keys type in the input
+		{[]string{"ctrl+h"}, "INSERT", " "},
+	}
+	for i, s := range steps {
+		keys(m, s.keys...)
+		if got := badges(m); got != s.stack {
+			t.Errorf("step %d %q: stack %s, want %s", i, s.keys, got, s.stack)
+		}
+		if string(m.draft) != s.draft {
+			t.Errorf("step %d %q: draft %q, want %q", i, s.keys, string(m.draft), s.draft)
+		}
+	}
+}
+
+func quits(cmd tea.Cmd) bool {
+	if cmd == nil {
+		return false
+	}
+	_, ok := cmd().(tea.QuitMsg)
+	return ok
+}
+
+// Ctrl+C quits in every mode (§8.2); the welcome screen too.
+func TestQuit(t *testing.T) {
+	for _, pre := range [][]string{nil, {"esc"}, typed("text")} {
+		m := NewShell(oneServer(), Options{})
+		keys(m, pre...)
+		if !quits(keys(m, "ctrl+c")) {
+			t.Errorf("after %q: Ctrl+C did not quit", pre)
+		}
+	}
+	w := NewShell(nil, Options{})
+	if !quits(keys(w, "ctrl+c")) {
+		t.Error("welcome: Ctrl+C did not quit")
+	}
+	if quits(keys(NewShell(oneServer(), Options{}), "q")) {
+		t.Error("q quit")
+	}
+}
+
+// The welcome screen's field: typing, Backspace, a paste (first line), and
+// Esc, which does nothing (agreed on the M2.2b mockup).
+func TestWelcomeKeys(t *testing.T) {
+	m := NewShell(nil, Options{})
+	if !m.welcome {
+		t.Fatal("no servers: no welcome screen")
+	}
+	keys(m, typed("chat.examplx")...)
+	keys(m, "backspace", "e", "esc")
+	if string(m.addr) != "chat.example" || badges(m) != "INSERT" {
+		t.Errorf("addr %q, stack %s", string(m.addr), badges(m))
+	}
+	keys(m, "enter")
+	if !m.tried {
+		t.Error("Enter did not note the try")
+	}
+	keys(m, "s")
+	if m.tried {
+		t.Error("an edit did not clear the note")
+	}
+	m.addr = nil
+	feed(m, tea.PasteMsg{Content: "  wss://a.example/ws \r\nsecond line"})
+	if string(m.addr) != "wss://a.example/ws" {
+		t.Errorf("paste: %q", string(m.addr))
+	}
+	keys(m, "enter")
+	feed(m, tea.PasteMsg{Content: "x"})
+	if m.tried {
+		t.Error("a paste did not clear the note")
+	}
+}
+
+// A pasted clipboard far longer than an address is cut to maxAddress, and
+// the screen draws at once (it was O(n²) in the pasted length).
+func TestWelcomePasteCapped(t *testing.T) {
+	m := shellWith(Options{}, 80, 24, nil)
+	feed(m, tea.PasteMsg{Content: strings.Repeat("a", 200<<10)})
+	keys(m, "c") // the field is full: no more typing
+	keys(m, "backspace", "b")
+	if len(m.addr) > maxAddress {
+		t.Errorf("address is %d runes, want at most %d", len(m.addr), maxAddress)
+	}
+	checkGrid(t, m, 80, 24)
+	if !strings.Contains(m.View().Content, "ab") {
+		t.Error("the field does not show the end of the address")
+	}
+}
+
+// The input shows the end of the draft, where the cursor is, whatever its
+// length (sanitize.Line would cut a long draft at 512 cells, showing the
+// start), and never half a grapheme cluster.
+func TestInputShowsTheEnd(t *testing.T) {
+	servers, ev := twoServers()
+	m := shellWith(Options{}, 100, 12, servers, ev...)
+	m.draft = []rune(strings.Repeat("a", 600) + "xyz")
+	rows := strings.Split(ansi.Strip(m.View().Content), "\n")
+	if in := strings.TrimRight(rows[len(rows)-2], " "); !strings.HasSuffix(in, "axyz") {
+		t.Errorf("input row %q does not end in the draft's end", in)
+	}
+	family := "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+	for n := 90; n < 100; n++ {
+		m.draft = []rune(strings.Repeat("a", n) + family + "b")
+		checkGrid(t, m, 100, 12)
+	}
+}
+
+func TestServerEvents(t *testing.T) {
+	m := NewShell([]Server{{Address: "wss://a.example/", Session: &client.Session{}}, {Address: "wss://b.example/"}}, Options{})
+	feed(m,
+		serverMsg{0, client.StateChanged{State: client.Live}},
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat"}}},
+		serverMsg{7, client.StateChanged{State: client.Live}}, // no such server
+	)
+	if s := m.servers[0]; s.state != client.Live || s.title != "Example Chat" || s.signedOut {
+		t.Errorf("server 0: %+v", s)
+	}
+	if !m.servers[1].signedOut {
+		t.Error("server 1 without a session is not signed out")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
+	if !m.servers[0].signedOut {
+		t.Error("SignedOut did not show as signed out")
+	}
+}
+
+// screen is the view as plain text, with its cursor.
+func screen(m *Shell) string {
+	v := m.View()
+	s := v.Content
+	if v.Cursor != nil {
+		s += fmt.Sprintf("\n-- cursor %d,%d", v.Cursor.X, v.Cursor.Y)
+	} else {
+		s += "\n-- no cursor"
+	}
+	return s + "\n"
+}
+
+// checkGrid fails unless every row of the view is exactly w cells wide and
+// there are exactly h rows (one row for "terminal too small").
+func checkGrid(t *testing.T, m *Shell, w, h int) {
+	t.Helper()
+	rows := strings.Split(m.View().Content, "\n")
+	if w >= minWidth && h >= minHeight && len(rows) != h {
+		t.Errorf("%d×%d: %d rows", w, h, len(rows))
+	}
+	for i, r := range rows {
+		if got := ansi.StringWidth(r); got != w {
+			t.Errorf("%d×%d: row %d is %d cells: %q", w, h, i, got, ansi.Strip(r))
+		}
+	}
+}
+
+func shellWith(o Options, w, h int, servers []Server, ev ...tea.Msg) *Shell {
+	m := NewShell(servers, o)
+	feed(m, tea.WindowSizeMsg{Width: w, Height: h})
+	feed(m, ev...)
+	return m
+}
+
+func twoServers() ([]Server, []tea.Msg) {
+	s := []Server{{Address: "wss://chat.example/", Session: &client.Session{}}, {Address: "wss://home.example:8443/ws"}}
+	ev := []tea.Msg{
+		serverMsg{0, client.StateChanged{State: client.Live}},
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat"}}},
+	}
+	return s, ev
+}
+
+// TestShellGolden pins the four layouts of docs/DESIGN.md §8.1 (UX-7) and
+// the input and selection modes (UX-4), with color, without, and in ASCII.
+func TestShellGolden(t *testing.T) {
+	servers, ev := twoServers()
+	for _, tc := range []struct {
+		name string
+		o    Options
+		w, h int
+		keys []string
+	}{
+		{"full", Options{}, 100, 12, typed("on my way")},
+		{"narrow", Options{}, 72, 12, nil},
+		{"narrow60", Options{}, 60, 10, nil},
+		{"none59", Options{}, 59, 10, nil},
+		{"phone", Options{}, 44, 12, typed("hi")},
+		{"select", Options{}, 72, 10, []string{"esc"}},
+		{"nocolor", Options{NoColor: true}, 72, 10, []string{"up"}},
+		{"ascii", Options{ASCII: true}, 72, 10, typed("hi")},
+		{"min30x8", Options{}, 30, 8, nil},
+		{"small29", Options{}, 29, 8, nil},
+		{"small30x7", Options{}, 30, 7, nil},
+		{"tiny", Options{}, 12, 3, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
+			keys(m, tc.keys...)
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// The status bar drops from the right: the hint first, then the items;
+// the badge always stays (§8.1).
+func TestStatusDrops(t *testing.T) {
+	servers, ev := twoServers()
+	m := shellWith(Options{}, 100, 10, servers, ev...)
+	want := map[int][]string{
+		100: {"INSERT", "live", "Example Chat", "Esc select"},
+		50:  {"INSERT", "live", "Example Chat"},
+		20:  {"INSERT", "live"},
+	}
+	for w, parts := range want {
+		got := ansi.Strip(m.status(w).styled(false))
+		if ansi.StringWidth(got) != w {
+			t.Errorf("width %d: %d cells", w, ansi.StringWidth(got))
+		}
+		for _, p := range parts {
+			if !strings.Contains(got, p) {
+				t.Errorf("width %d: %q lacks %q", w, got, p)
+			}
+		}
+		if w < 100 && strings.Contains(got, "Esc select") {
+			t.Errorf("width %d: hint kept: %q", w, got)
+		}
+		if w == 20 && strings.Contains(got, "Example") {
+			t.Errorf("width 20: title kept: %q", got)
+		}
+	}
+}
+
+func TestWelcomeGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		w, h int
+		keys []string
+	}{
+		{"empty", 72, 18, nil},
+		{"typed", 72, 18, typed("chat.example")},
+		{"tried", 72, 18, append(typed("chat.example"), "enter")},
+		{"invalid", 72, 18, typed("https://chat.example")},
+		{"phone", 44, 22, typed("chat.example:9000")},
+		{"short", 72, 9, typed("chat.example")}, // the field is below the screen: no cursor
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := shellWith(Options{}, tc.w, tc.h, nil)
+			keys(m, tc.keys...)
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// Server text is drawn through sanitize: a title with escape sequences and
+// bidi overrides cannot reach the terminal (§9.1); nor can typed text.
+func TestShellSanitizes(t *testing.T) {
+	servers, _ := twoServers()
+	m := shellWith(Options{}, 100, 10, servers,
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Evil\x1b]0;pwned\x07\u202eChat\x1b[2J"}}})
+	keys(m, typed("a\u202eb")...)
+	m.draft = append(m.draft, '\x1b', '[', '2', 'J')
+	v := ansi.Strip(m.View().Content)
+	for _, bad := range []string{"\x1b", "\u202e", "pwned", "\x07"} {
+		if strings.Contains(v, bad) {
+			t.Errorf("view holds %q", bad)
+		}
+	}
+	if !strings.Contains(v, "EvilChat") {
+		t.Errorf("title not shown: %q", v)
+	}
+}
+
+func TestASCIILocale(t *testing.T) {
+	for _, tc := range []struct {
+		env  map[string]string
+		want bool
+	}{
+		{map[string]string{"LANG": "en_US.UTF-8"}, false},
+		{map[string]string{"LANG": "de_DE.utf8"}, false},
+		{map[string]string{"LC_ALL": "C", "LANG": "en_US.UTF-8"}, true},
+		{map[string]string{"LC_CTYPE": "en_US.UTF-8", "LANG": "C"}, false},
+		{map[string]string{"LANG": "POSIX"}, true},
+		{map[string]string{}, true},
+	} {
+		if got := ASCIILocale(func(k string) string { return tc.env[k] }); got != tc.want {
+			t.Errorf("%v: %v, want %v", tc.env, got, tc.want)
+		}
+	}
+}
+
+// The view sets the fixed window title and the alternate screen (§8.1).
+func TestViewFrame(t *testing.T) {
+	m := shellWith(Options{}, 80, 20, oneServer())
+	v := m.View()
+	if !v.AltScreen || v.WindowTitle != "apron-tui" {
+		t.Errorf("AltScreen %v, title %q", v.AltScreen, v.WindowTitle)
+	}
+	keys(m, "esc")
+	if m.View().Cursor != nil {
+		t.Error("selection mode shows the input's cursor")
+	}
+}
+
+// N79 in the shell: a server with a problem shows "not connected" and the
+// reason; a session before its first state shows "connecting" (the design's
+// word, not "idle"); a title of only controls names the server by its host,
+// once.
+func TestServerStates(t *testing.T) {
+	m := shellWith(Options{}, 100, 12, []Server{
+		{Address: "ws://192.0.2.5/", Problem: "ws:// to another machine is not encrypted"},
+		{Address: "wss://b.example/", Session: &client.Session{}},
+	}, serverMsg{1, client.ServerChanged{Server: proto.Server{Title: "\x1b\x07\u202e"}}})
+	got := ansi.Strip(m.View().Content)
+	for _, want := range []string{"not connected · 192.0.2.5 · ws:// to another machine is not encrypted", "192.0.2.5", "not connected  "} {
+		if !strings.Contains(got, want) {
+			t.Errorf("screen lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "signed out") {
+		t.Errorf("a server with a problem shows as signed out:\n%s", got)
+	}
+	if n := strings.Count(got, "b.example"); n != 1 {
+		t.Errorf("b.example drawn %d times:\n%s", n, got)
+	}
+	if s := stateText(m.servers[1]); s != "connecting" {
+		t.Errorf("before the first state: %q, want connecting", s)
+	}
+	checkGrid(t, m, 100, 12)
+}
+
+// N78: the server's address shown is its host. With a title, the host
+// shows under it in the full sidebar (24 columns) and after it in the
+// narrow layout's header; the 14-column sidebar shows the title alone.
+// Without a title, the host is the name.
+func TestN78_HostShownWithTitle(t *testing.T) {
+	servers, ev := twoServers()
+	for _, tc := range []struct {
+		w        int
+		hostRows int // rows where chat.example shows
+	}{
+		{100, 1}, // under the title in the sidebar
+		{72, 0},  // the narrow sidebar: the title alone
+		{50, 1},  // the header: "Example Chat · chat.example"
+	} {
+		m := shellWith(Options{}, tc.w, 12, servers, ev...)
+		got := ansi.Strip(m.View().Content)
+		if n := strings.Count(got, "chat.example"); n != tc.hostRows {
+			t.Errorf("%d columns: chat.example shows %d times, want %d:\n%s", tc.w, n, tc.hostRows, got)
+		}
+		if !strings.Contains(got, "home.examp") && tc.w >= narrowWidth { // cut with … in 14 columns
+			t.Errorf("%d columns: the untitled server is not named by its host", tc.w)
+		}
+	}
+}
+
+// N79: a long reason (a path in it) never pushes the state and the name
+// out of the status bar; it is cut to the room left, or left out.
+func TestStatusLongProblem(t *testing.T) {
+	reason := "/home/ada/.local/state/apron-tui/servers/0123456789abcdef/account.json was written by a newer apron-tui (version 2); update apron-tui to use it"
+	for _, w := range []int{44, 80, 120} {
+		m := shellWith(Options{}, w, 12, []Server{{Address: "wss://c.example/", Problem: reason}})
+		rows := strings.Split(ansi.Strip(m.View().Content), "\n")
+		bar := rows[len(rows)-1]
+		if !strings.Contains(bar, "not connected") || !strings.Contains(bar, "c.example") {
+			t.Errorf("%d columns: status bar %q lacks the state or the name", w, bar)
+		}
+		if w >= 80 && !strings.Contains(bar, "/home/ada") {
+			t.Errorf("%d columns: status bar %q lacks the start of the reason", w, bar)
+		}
+		checkGrid(t, m, w, 12)
+	}
+}
