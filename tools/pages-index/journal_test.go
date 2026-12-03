@@ -87,6 +87,9 @@ func TestRunCauses(t *testing.T) {
 	addRun(d, run(5, "cancelled"), nil)
 	addRun(d, run(6, "skipped"), nil)
 	addRun(d, ghRun{ID: 7, Name: "CI", Status: "queued", PR: 12}, nil)
+	if !d.active {
+		t.Error("a day with failed runs is quiet")
+	}
 	d.finish(nil)
 	w := d.MainCI()
 	if w.Runs != 6 || w.Passed != 1 || w.Cancelled != 1 || w.Going != 1 || w.Median != 5*time.Minute {
@@ -130,8 +133,49 @@ func TestPlanned(t *testing.T) {
 	}
 }
 
+// A day whose only runs are scheduled ones that passed is quiet; a
+// scheduled run that failed is news.
+func TestScheduledRunsQuiet(t *testing.T) {
+	sched := func(concl string) ghRun {
+		return ghRun{Name: "CI", Event: "schedule", Status: "completed", Conclusion: concl}
+	}
+	d := &Day{}
+	addRun(d, sched("success"), nil)
+	if !d.Quiet() || len(d.CI) != 1 {
+		t.Errorf("a passing scheduled run: quiet %v, %d workflows", d.Quiet(), len(d.CI))
+	}
+	addRun(d, sched("failure"), nil)
+	if d.Quiet() {
+		t.Error("a failed scheduled run left the day quiet")
+	}
+}
+
+// A re-run keeps its run id: its jobs are looked up by id and attempt.
+func TestJobsByAttempt(t *testing.T) {
+	r := ghRun{ID: 9, Attempt: 2, Name: "CI", Status: "completed", Conclusion: "failure", CreatedAt: at("2026-12-03T18:00:00Z")}
+	d := Data{Runs: []ghRun{r}, Jobs: map[string][]ghJob{"9-1": {{"lint", "failure"}}, "9-2": {{"test", "failure"}}}}
+	j := buildJournal(at("2026-12-03T20:00:00Z"), time.UTC, nil, d)
+	if f := j.Today.MainCI().Failed; len(f) != 1 || f[0].Jobs != "test" {
+		t.Errorf("got %+v", f)
+	}
+}
+
+func TestFirstSentence(t *testing.T) {
+	for in, want := range map[string]string{
+		"**Spec review (v10 vs. v11)**: no findings. More.": "**Spec review (v10 vs. v11)**: no findings.",
+		"**Code review**: `a. b` fixed. More.":              "**Code review**: `a. b` fixed.",
+		"**x**":                                             "**x**",
+		"**":                                                "**",
+		"**unclosed. label":                                 "**unclosed.",
+	} {
+		if got := firstSentence(in); got != want {
+			t.Errorf("firstSentence(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestReviewLines(t *testing.T) {
-	body := "intro\r\n**Not here**\r\n## Reviews\r\n\r\n**Code review** (`high`): 4 nits, all fixed. Detail.\r\n" +
+	body := "intro\r\n**Not here**\r\n## Reviews\r\n\r\n#45 is not a heading\r\n**Code review** (`high`): 4 nits, all fixed. Detail.\r\n" +
 		"- **Security review:** no findings\r\n  - **nested** no\r\nplain\r\n### Reviews\r\n**Spec review:** " +
 		strings.Repeat("é", 200) + "\r\n## After\r\n**Gone**"
 	got := reviewLines(body)
@@ -154,7 +198,7 @@ func TestDuration(t *testing.T) {
 
 func TestParseNote(t *testing.T) {
 	loc := pacific(t)
-	n, err := parseNote("2026-12-03-pages.md", "# T\nby some-one\n\nA\nb.\n\n## Decisions\n- one\n  more\n- two\nafter\n\n## Next\n- x\n", loc)
+	n, err := parseNote("2026-12-03-pages.md", "# T\nby some-one\n\nA\nb.\n\n## Decisions\n- one\n  more\n- two\nafter \n\n## Next\n- x\n", loc)
 	if err != nil {
 		t.Fatal(err)
 	}

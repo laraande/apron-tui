@@ -23,9 +23,9 @@ on:
       - tools/pages-index/**
       - .github/workflows/pages.yml
       - .github/scripts/pages-publish.sh
-  # Nightly, 12:07 UTC (04:07 PST, 05:07 PDT), after the nightly CI run has
-  # had time to finish, so the journal shows a day's runs even without a
-  # merge; and by hand. GitHub turns scheduled runs off after 60 days
+  # Nightly, 12:07 UTC (04:07 PST, 05:07 PDT), late enough for CI's own
+  # scheduled run to have finished, so the journal shows a day's runs even
+  # without a merge; and by hand, from the default branch. GitHub turns scheduled runs off after 60 days
   # without activity in a public repository; re-enable the workflow in the
   # Actions tab then.
   schedule:
@@ -56,8 +56,11 @@ jobs:
     # An edit runs only for a new title of an open pull request: GitHub
     # also sends edited for closed ones, and a run then would bring the
     # preview back.
+    # A run by hand from another branch would publish that branch's
+    # mockups as the site's.
     if: >-
-      github.event_name != 'pull_request' ||
+      (github.event_name != 'pull_request' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.action != 'edited' ||
         (github.event.pull_request.state == 'open' && github.event.changes.title)))

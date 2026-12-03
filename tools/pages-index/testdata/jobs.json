@@ -1,5 +1,5 @@
 {
- "101": [
+ "101-1": [
   {
    "name": "lint",
    "conclusion": "failure"
@@ -9,7 +9,7 @@
    "conclusion": "success"
   }
  ],
- "102": [
+ "102-1": [
   {
    "name": "test (ubuntu-latest)",
    "conclusion": "success"
@@ -17,6 +17,12 @@
   {
    "name": "test (macos-latest)",
    "conclusion": "cancelled"
+  }
+ ],
+ "102-2": [
+  {
+   "name": "lint",
+   "conclusion": "failure"
   }
  ]
 }

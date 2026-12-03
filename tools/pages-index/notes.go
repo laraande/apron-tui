@@ -132,7 +132,7 @@ func parseNote(name, src string, loc *time.Location) (*Note, error) {
 				cur = &Block{Items: []string{}}
 			}
 			cur.Items = append(cur.Items, strings.TrimSpace(line[2:]))
-		case cur != nil && cur.Items != nil && line != t:
+		case cur != nil && cur.Items != nil && (line[0] == ' ' || line[0] == '\t'):
 			// An indented line continues the item above.
 			cur.Items[len(cur.Items)-1] += " " + t
 		default:

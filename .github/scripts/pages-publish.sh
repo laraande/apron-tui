@@ -23,7 +23,11 @@
 #   PAGES_PRS_REPO       owner/name: fetch the pull requests and workflow
 #                        runs with gh, once, and the jobs of failed runs
 #                        that the site's data/ci-jobs.json does not have
-#                        yet; that file keeps them between runs
+#                        yet; that file keeps them between runs. The
+#                        site's own runs (this workflow, GitHub's Pages
+#                        deploy) are left out. A fetch that fails leaves
+#                        its part of the journal out, with a warning, and
+#                        never stops a publish.
 #   PAGES_ZONE           the time zone of the journal's days (default UTC)
 #   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
 #                        PLAN.md and PAGES_NOTES_PREVIEW its docs/journal:
@@ -79,12 +83,19 @@ cleanup() {
 trap cleanup EXIT
 
 if [ -n "${PAGES_PRS_REPO:-}" ]; then
-	gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=all&per_page=100" \
-		--jq '.[] | {number, title, state, created_at, merged_at, body: (.body // "")}' |
-		jq -s . > "$work/prs.json"
-	gh api --paginate "repos/$PAGES_PRS_REPO/actions/runs?per_page=100" \
-		--jq '.workflow_runs[] | {id, name, head_branch, pr: (.pull_requests[0].number // 0), status, conclusion, created_at, run_started_at, updated_at}' |
-		jq -s . > "$work/runs.json"
+	if ! gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=all&per_page=100" \
+		--jq '.[] | {number, title, state, created_at, merged_at, body: (.body // "")}' > "$work/prs.lines" ||
+		! jq -s . "$work/prs.lines" > "$work/prs.json"; then
+		echo "::warning::could not list the pull requests; the journal leaves them out"
+		echo '[]' > "$work/prs.json"
+	fi
+	if ! gh api --paginate "repos/$PAGES_PRS_REPO/actions/runs?per_page=100" \
+		--jq '.workflow_runs[] | select(.path != ".github/workflows/pages.yml" and (.path | startswith("dynamic/") | not))
+			| {id, run_attempt, name, event, head_branch, pr: (.pull_requests[0].number // 0), status, conclusion, created_at, run_started_at, updated_at}' > "$work/runs.lines" ||
+		! jq -s . "$work/runs.lines" > "$work/runs.json"; then
+		echo "::warning::could not list the workflow runs; the journal leaves them out"
+		echo '[]' > "$work/runs.json"
+	fi
 	echo '{}' > "$work/jobs.json"
 fi
 
@@ -131,12 +142,16 @@ for attempt in 1 2 3 4 5; do
 		[ -f "$cache" ] || echo '{}' > "$cache"
 		jq -s '.[0] * .[1]' "$cache" "$work/jobs.json" > "$work/known.json"
 		mv "$work/known.json" "$work/jobs.json"
-		for id in $(jq -r --slurpfile known "$work/jobs.json" '.[]
+		# Keyed by run id and attempt: a re-run keeps its id.
+		for key in $(jq -r --slurpfile known "$work/jobs.json" '.[]
 			| select(.status == "completed" and (.conclusion | IN("success", "cancelled", "skipped", "neutral") | not))
-			| .id | tostring | select($known[0][.] == null)' "$work/runs.json"); do
-			gh api "repos/$PAGES_PRS_REPO/actions/runs/$id/jobs?per_page=100" \
-				--jq '[.jobs[] | {name, conclusion}]' > "$work/run-jobs.json"
-			jq --arg id "$id" --slurpfile j "$work/run-jobs.json" '.[$id] = $j[0]' "$work/jobs.json" > "$work/known.json"
+			| "\(.id)-\(.run_attempt)" | select($known[0][.] == null)' "$work/runs.json"); do
+			if ! gh api "repos/$PAGES_PRS_REPO/actions/runs/${key%-*}/attempts/${key##*-}/jobs?per_page=100" \
+				--jq '[.jobs[] | {name, conclusion}]' > "$work/run-jobs.json"; then
+				echo "::warning::could not fetch the jobs of run $key; trying again next time"
+				continue
+			fi
+			jq --arg k "$key" --slurpfile j "$work/run-jobs.json" '.[$k] = $j[0]' "$work/jobs.json" > "$work/known.json"
 			mv "$work/known.json" "$work/jobs.json"
 		done
 		cp "$work/jobs.json" "$cache"

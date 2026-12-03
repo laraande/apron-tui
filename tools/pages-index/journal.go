@@ -29,7 +29,9 @@ type ghPR struct {
 // 0 for a push, the nightly run or one started by hand.
 type ghRun struct {
 	ID         int64     `json:"id"`
+	Attempt    int       `json:"run_attempt"`
 	Name       string    `json:"name"`
+	Event      string    `json:"event"`
 	Branch     string    `json:"head_branch"`
 	PR         int       `json:"pr"`
 	Status     string    `json:"status"`
@@ -49,7 +51,7 @@ type ghJob struct {
 type Data struct {
 	PRs   []ghPR
 	Runs  []ghRun
-	Jobs  map[string][]ghJob // by run id
+	Jobs  map[string][]ghJob // by "<run id>-<attempt>"
 	Notes []*Note
 }
 
@@ -98,11 +100,13 @@ type Day struct {
 	MergeMed  time.Duration // open to merge, of the merged ones
 	MergeMax  time.Duration
 	MaxNum    int
+	active    bool // a run that was not a scheduled one that passed
 }
 
-// Quiet reports a day with nothing to show.
+// Quiet reports a day with nothing to show: no pull request, no note,
+// and no run but scheduled ones that passed.
 func (d *Day) Quiet() bool {
-	return len(d.Merged)+len(d.Opened)+len(d.CI)+len(d.Notes) == 0
+	return len(d.Merged)+len(d.Opened)+len(d.Notes) == 0 && !d.active
 }
 
 // MainCI is the CI workflow's summary, or nil.
@@ -203,7 +207,7 @@ func buildJournal(now time.Time, loc *time.Location, plan *Plan, d Data) *Journa
 		}
 	}
 	for _, r := range d.Runs {
-		addRun(day(r.CreatedAt), r, d.Jobs[fmt.Sprint(r.ID)])
+		addRun(day(r.CreatedAt), r, d.Jobs[fmt.Sprintf("%d-%d", r.ID, r.Attempt)])
 	}
 	for _, n := range d.Notes {
 		nd := day(n.Date)
@@ -277,6 +281,9 @@ func current(p *Plan) *Increment {
 func addRun(d *Day, r ghRun, jobs []ghJob) {
 	if r.Conclusion == "skipped" {
 		return
+	}
+	if r.Event != "schedule" || r.Conclusion != "success" {
+		d.active = true
 	}
 	i := slices.IndexFunc(d.CI, func(w *Workflow) bool { return w.Name == r.Name })
 	if i < 0 {
@@ -366,7 +373,10 @@ func median(ts []time.Duration) time.Duration {
 	return (s[len(s)/2-1] + s[len(s)/2]) / 2
 }
 
-var reviewsHead = regexp.MustCompile(`^#{2,3}\s+Reviews\s*$`)
+var (
+	heading     = regexp.MustCompile(`^#{1,6}(\s|$)`)
+	reviewsHead = regexp.MustCompile(`^#{2,3}\s+Reviews\s*$`)
+)
 
 // maxReviewLine bounds one line of a pull request's Reviews summary.
 const maxReviewLine = 240
@@ -379,7 +389,7 @@ func reviewLines(body string) []string {
 	in := false
 	for _, line := range strings.Split(body, "\n") {
 		line = strings.TrimRight(line, "\r")
-		if strings.HasPrefix(line, "#") {
+		if heading.MatchString(line) {
 			in = reviewsHead.MatchString(line)
 			continue
 		}
@@ -392,11 +402,22 @@ func reviewLines(body string) []string {
 	return out
 }
 
-// firstSentence cuts s after its first ". ", or at maxReviewLine bytes on
-// a rune boundary with an ellipsis.
+// firstSentence cuts s after its first ". " past the bold label and
+// outside `code`, or at maxReviewLine bytes on a rune boundary with an
+// ellipsis.
 func firstSentence(s string) string {
-	if i := strings.Index(s, ". "); i >= 0 {
-		s = s[:i+1]
+	start := 0
+	if i := strings.Index(s[min(2, len(s)):], "**"); i >= 0 {
+		start = i + 4
+	}
+	code := false
+	for i := start; i+1 < len(s); i++ {
+		switch {
+		case s[i] == '`':
+			code = !code
+		case !code && s[i] == '.' && s[i+1] == ' ':
+			s = s[:i+1]
+		}
 	}
 	if len(s) <= maxReviewLine {
 		return s
