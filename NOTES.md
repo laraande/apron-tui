@@ -71,7 +71,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit` | open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (kept and applied); `TestN15_BufferedBelowFloorDropped` (below the floor) | open, interim |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
@@ -101,7 +101,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) ignores `name` on a token sign-in to an existing account (`you.name` unchanged) and uses it for the account a passkey registration makes, 2026-12-02; the demo ignored `name` for a guest, 2026-12-01 |
@@ -382,6 +382,11 @@ was too large (the WebSocket library closes the connection).
   retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
   connections before the room fails. Test:
   `TestN13_OversizedPageHalvesLimit`.
+- Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
+  (apron-server-go `3b08304`) does not keep a page under the frame size.
+  `history {limit: 200}` over 250 messages of 8 KB each came back as one
+  frame of about 1.6 MiB; the connection closed on the read limit, the
+  next request asked for 100, and the catch-up printed every record once.
 
 ### N15. Buffered records at or below H (§4.3.5)
 
@@ -916,6 +921,13 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   must work without `Origin` (§4.10.1); if it does not, that is a server bug.
   Observed on a local apron-go/10 (aprond at its last v10 commit),
   2026-12-02: it works; the demo is not observed yet.
+- Observed on a local apron-go/11 (apron-server-go `3b08304`), 2026-12-02
+  (M2.1d2 hand check): a token from an email sign-in (§4.11.3) works only on
+  connections with the `Origin` of the connection that signed in. Made on
+  a connection with `Origin`, it is refused without one ("Session expired;
+  sign in again"), and the other way round. §4.12.4's rule covers tokens
+  from a code sign-in only, so this is server policy. A token for `tail`
+  comes from a sign-in without `Origin`.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
   server's message, and the session is signed out.
 - Code: `internal/client/ws.go` (`dial`), used by the bare connection of
