@@ -111,7 +111,9 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #44 | CI: macOS tests nightly instead of on each push to `main` |
 | #45 | The Pages site's list of every mockup, at `/mockups/` |
 | #46 | A link to the repository on the Pages site's journal, plan and mockups list |
+| #48 | Pages: a description edit no longer drops a waiting preview build |
 | #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
+| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 
 ## Now: M2.2, the read-only UI
 

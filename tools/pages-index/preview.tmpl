@@ -1,0 +1,8 @@
+{{/* An open pull request in the side column's list of previews: #n links
+     the pull request, like every #n on the site; then the mockups it
+     proposes, edits (of a merged one) flagged, removals named, and its
+     preview. */}}
+{{- define "preview"}}<a href="{{prurl .Num}}">#{{.Num}}</a>{{if .Draft}} <span class="tag">draft</span>{{end}}{{if .Title}} {{.Title}}{{end}}
+ <span class="links">{{range .Mockups}}
+  {{- if eq .Kind "removes"}}<span class="tag warn">removes</span> {{.Name}}
+  {{- else}}<a class="mock" href="{{.Path}}">{{.Name}}</a>{{if eq .Kind "edits"}} <span class="tag warn">edits</span>{{end}}{{end}} · {{end}}<a href="{{.Path}}">preview</a></span>{{end}}

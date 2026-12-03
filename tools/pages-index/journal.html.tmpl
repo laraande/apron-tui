@@ -61,7 +61,7 @@
 <section>
  <h2>Open previews</h2>
  {{- if .Previews}}
- <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Draft}} <span class="tag">draft</span>{{end}}{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
+ <ul>{{range .Previews}}<li>{{template "preview" .}}</li>{{end}}</ul>
  {{- else}}
  <p>No pull request has a preview now.</p>
  {{- end}}
