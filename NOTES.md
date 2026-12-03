@@ -71,8 +71,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
-| N15 | Buffered records at or below H | upstream | M2 | `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (kept and applied); `TestN15_BufferedBelowFloorDropped` (below the floor) | open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
+| N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
@@ -119,9 +119,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut` | open, interim |
-| N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest` | open, interim |
+| N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail` | open, interim |
+| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID` | open, interim |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
@@ -380,8 +380,17 @@ was too large (the WebSocket library closes the connection).
   until a recovery of the room completes; then it is 200 again. A room that
   fails at 10 stays failed across reconnects and buffers nothing; only the
   retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
-  connections before the room fails. Test:
-  `TestN13_OversizedPageHalvesLimit`.
+  connections before the room fails.
+- Review fix (M2.1d2): with several requests pending, an innocent room
+  could reach 10 and be marked. A room at 10 now recovers alone (it waits
+  for the running rooms; the others wait for it), and is marked only when
+  its request was the only one pending at the close. The failure is
+  reported at once, also when the room had failed before for another
+  reason. Cost: one room at 10 holds the other rooms back for its whole
+  catch-up; they buffer meanwhile. An oversized frame that is not a
+  `history` reply (a `room_update`) still halves every pending request.
+- Tests: `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`,
+  `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`.
 - Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
   (apron-server-go `3b08304`) does not keep a page under the frame size.
   `history {limit: 200}` over 250 messages of 8 KB each came back as one
@@ -397,9 +406,20 @@ where a buffered record below the bound should not come back.
 
 - The protocol review reads this as an optimization that is equivalent under
   §2.3, not an ambiguity. Kept open only for the cleared-room case.
-- Interim: drop buffered message and reaction records below the bound (the
-  fixture profile: "keep buffered records at or above F"), then apply the
-  rest of the buffer, also records at or below H. Design §6.3, §6.4 step 5.
+- Interim until M2.1d2: drop buffered message and reaction records below
+  the bound (the fixture profile: "keep buffered records at or above F"),
+  then apply the rest of the buffer, also records at or below H.
+- Found in the M2.1d2 spec review: once the session evicts after each frame
+  (Design §4.6), applying them is no longer harmless. A page brings the
+  record, eviction trims it, and the buffered copy applies again at
+  completion: delivered twice (`tail` prints it twice), and held below
+  every segment. The spec's rule prevents that.
+- Interim since M2.1d2: at completion, buffered message and reaction
+  records at or below H are dropped too (step 2 as written). A recovery
+  that fails still applies its whole buffer, since no page covered those
+  records. Design §6.3, §6.4 step 5. Tests:
+  `TestN15_BufferedAtOrBelowHNotRedelivered`,
+  `TestN15_BufferedBelowFloorDropped`.
 
 ### N17. Where a transient notice sits among messages (§3.5.3, A.1)
 
@@ -1345,7 +1365,11 @@ says that without `--resume` only live messages print.
   floor prints what the server kept, from the floor (N20). With `--resume`
   (M2.1c), a room without a saved position starts the same way, with the
   line `no saved position for #room; printing from now`.
-- Test: `TestN63_StartAtHeadNoRequest`.
+- M2.1d2: when such a room's buffer overflows before its recovery starts
+  (Design §6.3, V-P-4), the dropped records came after the start. The
+  recovery pages forward from the least of them to the head, so they still
+  print.
+- Tests: `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped`.
 
 ### N64. Order of live records across kinds (§3.5.3, §4.2.3, §4.7)
 
@@ -1376,8 +1400,12 @@ for up to an hour (the clamp, Design §5.5).
   records, ignores frames and Retry until the wait is over, then recovers
   from `C`. A fourth `retry_after` in a row on one connection fails the
   room. A failure after a reported delay is reported too.
+- M2.1d2: a buffer overflow during a short wait (Design §6.3) restarts the
+  recovery when the wait is over, with a new request under a new `id`: the
+  old `id` belongs to other params (§1.2).
 - Tests: `TestN65_ShortRetryAfterWaitsAndRepeats`,
-  `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`.
+  `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
+  `TestVP4_OverflowDuringWaitTakesNewID`.
 
 ### N66. Live delivery of a move (§4.3.1, §3.5.3)
 
