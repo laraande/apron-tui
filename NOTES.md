@@ -65,7 +65,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | — | open, interim |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
@@ -75,7 +75,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestPM3_HistoryAppearsDuringListing`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
@@ -126,6 +126,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
+| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open |
+| N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_TailAccountRemoved` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -261,6 +263,15 @@ may reply `unsupported`.
   {limit}` without `room_id` after sign-in. Use its records and `room_id`s if
   it succeeds. On `unsupported`, wait for the first live message. To be checked
   against apron-go/10 in M2. Design §6.7.
+- M2.1d1 (2026-12-02): the request is sent after each sign-in, and when
+  `history` appears on a server without `rooms`. Its rooms are reported as
+  listed; they stay direct (nothing recovers them), and after a reconnect
+  each gets the "no history" row. The interactive client shows its messages
+  as the newest page; `tail` keeps them and prints from now (N63). An error
+  or no reply leaves the rooms to their messages. Resuming a known room
+  after a reconnect on such a server (`history {room_id, after}`, Design
+  §6.7) is in docs/BACKLOG.md: no server without `rooms` is known (the
+  user's choice, 2026-12-02).
 
 ### N7. No way to tell an edit from other later snapshots (§2.2, §4.4, §4.8.3, §4.8.5)
 
@@ -472,6 +483,11 @@ whether any server does it.
 - M1.1b implements the `rooms`-appears row of Design §5.6 (list once signed
   in); the `history` rows arrive with recovery in M2.1.
   Test: `TestN19_LaterServerFrameAddsRooms`.
+- M2.1d1 implements every row of Design §5.6. `history` appearing lists
+  again (once more after a listing in flight, whose reply may predate it);
+  a live room whose listed head is past `C` recovers. `history` going makes
+  every room direct and applies the buffers. A frame before the `auth`
+  result changes nothing yet: the result reads the latest frame.
 
 ### N20. "It then starts again from that bound" (§4.3.5)
 
@@ -1489,6 +1505,52 @@ review.
   (N13) is not retried in the run, so it never reprints.
 - Test: `TestN69_FailedRoomEvictsAboveC` (eviction drops the oldest
   messages above `C` of a failed room, and `C` stays).
+
+### N70. `old` in the user's own `user` notification (§3.3.1, §3.3.3)
+
+§3.3.3 sends `you` to the user's own connections and `new` with `old` for a
+`user_id` change "to others who share a room with the user". Its example of
+a `user_id` change carries `new` and `old`, not `you`. So it is unclear
+whether the user's own connections learn that the change is the same
+account (`old`), and whether they may get `new` + `old` instead of `you`.
+The difference matters for saved positions: the same account keeps what it
+was shown; another account was shown nothing.
+
+- Question: does a `you` with a new `user_id` carry `old` when it is the
+  same account? May the user's own connections get `new` + `old` (no `you`)
+  for their own change?
+- Interim: a `you` with another `user_id`, or a `new` + `old` whose `old`
+  names this connection's `user_id`, changes the identity (Design §5.7).
+  When `old` names the previous `user_id`, the new one takes its positions,
+  unless it has its own; `tail` says "the server changed this account's
+  user id". Without `old`, nothing is copied, and `tail` says "no longer
+  signed in as". The stored account keeps the old `user_id` until the next
+  sign-in saves the new one.
+- Observed (source, apron-server-go `3b08304`, apron-go/11, 2026-12-02): the
+  user's own connections get `you`, the whole object when the `user_id`
+  changes, and never `old`; connections of others get `new` + `old`. So on
+  apron-go nothing is copied: the rooms recover from where they are, and
+  their next checkpoints are saved under the new `user_id`. Not run.
+- Tests: `TestN70_SameAccountCopiesPositions`,
+  `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`.
+
+### N71. The removal of the user's own account (§3.3.3)
+
+"A `new` of `{}` with `old` instead means that the server removed the
+account of `old.user_id` and its records. Clients forget the user and the
+user's records." When `old` is the connection's own user, the spec does not
+say what the connection does next: the server may close it, or keep it open
+with no identity.
+
+- Question: none for the spec; a choice of ours (the user's, 2026-12-02).
+- Interim: the session ends signed out with "your account was removed by
+  the server", and does not reconnect: a sign-in would fail, or make a new
+  account. `tail --resume` forgets the account's saved positions. The stored
+  token stays until `logout`; a later run sends it, and the server is
+  expected to deny it, which ends that run with how to sign in.
+  Another account's removal (forget its records in the panes) belongs to the
+  message pane (M2.2d, Design §12 M2).
+- Tests: `TestN71_AccountRemovedSignsOut`, `TestN71_TailAccountRemoved`.
 
 ## Closed
 
