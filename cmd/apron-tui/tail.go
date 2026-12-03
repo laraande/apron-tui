@@ -194,8 +194,10 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	// N63: without a saved position, tail starts from now; after a room was
 	// cleared it prints what the server kept (docs/DESIGN.md §6.8, N20).
+	// tail prints every joined room, threads included, so each joined
+	// thread counts as opened and recovers after a reconnect.
 	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
-		Start: client.StartAtHead, Rebuild: client.StartFromFloor}
+		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	if *debug {
 		l, err := debuglog.Open(sd)
 		if err != nil {

@@ -1148,6 +1148,9 @@ it"):
   it (P-m5). §4.2.3 says messages in a thread do not cause `updated`, so the
   listing and live delivery are the only signals.
 - Opening a thread runs `Recover`. Its checkpoint is `T`, persisted like `C`.
+  `tail` prints every joined room, so it treats each joined thread as
+  opened (`Config.OpenThreads`): a joined thread recovers after a reconnect
+  like a top-level room.
   From then on the thread is tracked like a top-level room for the rest of the
   process, including `pending` after a disconnect. (The fixture profile allows
   this: a client "MAY start that load by itself".)
@@ -2232,7 +2235,8 @@ something can be stored, N53), otherwise how to store a token.
   server delays the history (a long `retry_after`, N65), live messages keep
   printing and `tail` says `the server delayed the messages sent while
   disconnected; catching up in 30s`; the missed ones print when the wait is
-  over. When a room's log starts over (N3), `tail` says `the server's
+  over. Joined threads count as opened, so they recover too. When a room's
+  log starts over (N3), `tail` says `the server's
   history for this room restarted; printing from now`.
 - Status lines go to stderr with the local time: `tail: live at 14:31:35`,
   `tail: reconnecting in 4s at 14:31:35: connection lost (reset)`. A new

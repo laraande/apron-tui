@@ -198,7 +198,7 @@ When the connection drops, `tail` reconnects by itself and says so on
 stderr (`tail: reconnecting in 4s at 14:31:35: connection lost (reset)`),
 waiting longer after each failure, up to a minute. After a server restart
 it reconnects within two seconds. Once live again, it prints what was sent
-while it was disconnected, oldest first, then the new messages; a message
+while it was disconnected (in threads too), oldest first, then the new messages; a message
 edited several times meanwhile prints once, as it is now. If the server
 cannot send what was missed, `tail` says so on stderr and tries again at
 the next reconnect. If the server asks it to wait, the new messages keep

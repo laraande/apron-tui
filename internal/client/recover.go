@@ -221,7 +221,8 @@ func (l *loop) isThread(room string) bool {
 // room (docs/DESIGN.md §6.3). Threads stay direct until the UI opens one
 // (M3).
 func (l *loop) trackable(room string) bool {
-	return l.server.HasCapability("history") && proto.ValidOpaqueID(room) && !l.isThread(room)
+	return l.server.HasCapability("history") && proto.ValidOpaqueID(room) &&
+		(l.s.cfg.OpenThreads || !l.isThread(room))
 }
 
 // trackJoined starts tracking a joined room: it waits for a recovery.

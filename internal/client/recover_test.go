@@ -1005,3 +1005,32 @@ func TestN65_FailureAfterDelayReported(t *testing.T) {
 		}
 	})
 }
+
+// With OpenThreads (tail), a joined thread recovers after a reconnect like
+// a top-level room: what was sent in it meanwhile is fetched. The rex
+// report: a thread under general missed two messages over a reconnect.
+func TestOpenThreadsRecoverJoinedThread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		thread := func(latest string) string {
+			return `{"room_id":"t","log_id":"5","parent_room_id":"general","title":"T","latest_log_id":"` + latest + `","history_log_id":"5"}`
+		}
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) { c.Start, c.Rebuild, c.OpenThreads = StartAtHead, StartFromFloor, true })
+		c := srv.Accept()
+		connect(t, c, listing(thread("100")), nil)
+		noRequest(t, c, "history") // at the head (N63)
+		c.Notify("message", m("100", "100", "t"))
+		applied(h)
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(thread("120")), nil)
+		hr := c.Take("history", `{"room_id":"t","after":"101","before":"120"}`)
+		c.Reply(hr.ID, page("101", "120", false, "120", "5", m("110", "110", "t"), m("120", "120", "t")))
+		if got := applied(h); !slices.Equal(got, []string{"110@110", "120@120"}) {
+			t.Errorf("applied %v", got)
+		}
+		if p := phaseOf(h, "t"); p != PhaseLive {
+			t.Errorf("phase %v", p)
+		}
+	})
+}

@@ -80,6 +80,11 @@ type Config struct {
 	// (docs/DESIGN.md §6.4 step 4, §6.8). The UI: StartNewest for both.
 	// tail: StartAtHead, then StartFromFloor (N63, N20).
 	Start, Rebuild StartMode
+	// OpenThreads treats every joined thread as opened: it is tracked and
+	// recovers like a top-level room (docs/DESIGN.md §6.3). tail sets it,
+	// since it prints every joined room; the UI opens threads one by one
+	// (M3).
+	OpenThreads bool
 }
 
 // EndError is why a connection ended, and why Run returned when the

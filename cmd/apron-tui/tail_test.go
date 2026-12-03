@@ -549,3 +549,39 @@ func TestTailerRecoveryLines(t *testing.T) {
 		t.Errorf("got\n%q\nwant\n%q", eb.String(), want)
 	}
 }
+
+// A hand check in rex: a joined thread (parent_room_id) missed two messages
+// over a reconnect. tail opens every joined thread, so it recovers them.
+func TestTailPrintsMissedThreadMessages(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL)
+	c := srv.Accept()
+	signIn := func(c *fakeserver.Conn, latest string) {
+		c.SendServer(tailServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, `{"joined":[{"room_id":"thread1","parent_room_id":"general","title":"Ideas","log_id":"1","latest_log_id":"`+latest+`","history_log_id":"1"}]}`)
+	}
+	bob := `{"user_id":"bob"}`
+	signIn(c, "1724803200000")
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("1724803200042", "1724803200042", "thread1", bob, `,"body":{"text":"one"}`))
+	waitFor(t, r.stdout, "one")
+	c.Close()
+
+	c = srv.Accept()
+	signIn(c, "1724803400000")
+	hr := c.Expect("history")
+	if !strings.Contains(string(hr.Params), `"room_id":"thread1","after":"1724803200043"`) {
+		t.Errorf("history %s", hr.Params)
+	}
+	c.Reply(hr.ID, `{"messages":[`+
+		msg("1724803260000", "1724803260000", "thread1", bob, `,"body":{"text":"two"}`)+","+
+		msg("1724803400000", "1724803400000", "thread1", bob, `,"body":{"text":"three"}`)+
+		`],"first_log_id":"1724803200043","last_log_id":"1724803400000","more":false,"latest_log_id":"1724803400000","history_log_id":"1"}`)
+	waitFor(t, r.stdout, "three")
+	if out := r.stdout.String(); strings.Index(out, "two") > strings.Index(out, "three") {
+		t.Errorf("out of order:\n%s", out)
+	}
+}
