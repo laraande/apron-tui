@@ -222,6 +222,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
+### Record the terminals again for `i`
+
+- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
+  §8.2) is in the binding table since M2.2b, but the terminals were
+  recorded before the script asked for it. The script has the step
+  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
+  table test assumes `i` arrives (`assumedKeys` in
+  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
+  and `k`, which every recording delivers.
+- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
+  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
+  the step required and remove `i` from `assumedKeys`. While at it, check
+  every binding of the table against the new recordings.
+- **Why later:** the user chose to be optimistic about `i` in M2.2b
+  (2026-12-03) rather than block the slice on new recordings.
+- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
+  the step, it is required, `assumedKeys` is empty, and
+  docs/TERMINALS.md is regenerated.
+
 ### Key profiles: readline/Emacs and vim
 
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
