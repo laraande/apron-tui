@@ -57,9 +57,11 @@ jobs:
     # also sends edited for closed ones, and a run then would bring the
     # preview back.
     # A run by hand from another branch would publish that branch's
-    # mockups as the site's.
+    # mockups as the site's. A scheduled run is always on the default
+    # branch, and its event has no repository to compare with.
     if: >-
-      (github.event_name != 'pull_request' &&
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.action != 'edited' ||
@@ -92,7 +94,8 @@ jobs:
           go-version-file: go.mod
       - name: Build the index tools
         env:
-          MAIN: ${{ github.event.repository.default_branch }}
+          # A scheduled run's event has no repository.
+          MAIN: ${{ github.event.repository.default_branch || 'main' }}
         run: |
           # The site's front page is built only by main's tool (from main's
           # plan, fetched by the script); a pull request's own build writes
