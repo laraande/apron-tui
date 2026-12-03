@@ -19,6 +19,7 @@ import (
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -42,6 +43,12 @@ one). For one run, sign in instead with a token (--token-stdin, or $APRON_TOKEN)
 processes can read the command line: prefer --token-stdin, as in
 
   apron-tui tail --token-stdin --save chat.example < token.txt
+
+With --resume, each room starts where the last --resume run on this server
+stopped: what was sent meanwhile prints first, then the live messages, and
+the position is saved as tail goes. --resume=name keeps a separate set of
+positions (with =, not a space). Without --resume, tail prints from now and
+saves nothing.
 
 flags:
 `
@@ -84,6 +91,8 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	debug := fs.Bool("debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
 	roomFlag := fs.String("room", "", "print only this room, by id or title")
 	insecure := fs.Bool("insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
+	var resume resumeFlag
+	fs.Var(&resume, "resume", "start each room where the last --resume run stopped, and save where this one stops; --resume=name keeps separate positions under name (default: default)")
 	fs.Usage = func() {
 		io.WriteString(fs.Output(), tailUsage)
 		fs.PrintDefaults()
@@ -135,6 +144,16 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		e.Printf("tail: --replace needs --save")
 		return 2
 	}
+	if resume.on && !persist.ValidTailName(resume.name) {
+		e.Printf("tail: --resume=name takes 1 to 32 letters, digits, _ or -")
+		return 2
+	}
+	if resume.on && *guest && !*save {
+		// N68: a guest without --save is a new identity on every run: no saved
+		// position can be its own.
+		e.Printf("tail: --resume needs the same account on every run; a --guest without --save is a new one each time")
+		return 2
+	}
 
 	// V-S-7: the config directory is checked on every run, also when the
 	// address is on the command line.
@@ -157,7 +176,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	// The state directory is needed only to read or write an account, or
 	// for --debug: a run with a token or as a guest works without one.
 	var sd string
-	if given == nil || *save || *debug {
+	if given == nil || *save || *debug || resume.on {
 		if sd, err = env.stateDir(); err != nil {
 			e.Printf("tail: %s", sanitize.Line(err.Error()))
 			return 1
@@ -198,6 +217,16 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	// thread counts as opened and recovers after a reconnect.
 	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
 		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
+	var res *resumer
+	if resume.on {
+		// N68: a run with a token that is not stored resumes too: the file
+		// holds positions, never credentials (docs/DESIGN.md §8.12).
+		if res, code = openResume(sd, addr, resume.name, e); code != 0 {
+			return code
+		}
+		defer res.release()
+		ccfg.Positions, ccfg.Checkpoints = onlyRoom(res.c0, room), res.saving
+	}
 	if *debug {
 		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
@@ -218,12 +247,24 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}}
+	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
-	for ev := range s.Events() {
-		t.event(ev)
+	tick := time.NewTicker(saveEvery)
+	defer tick.Stop()
+	for events := s.Events(); events != nil; {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				events = nil
+				break
+			}
+			t.event(ev)
+		case <-tick.C:
+			t.flush()
+		}
 	}
+	t.flush() // on exit (docs/DESIGN.md §6.2)
 	err = <-done
 	if t.code != 0 {
 		return t.code
@@ -300,9 +341,12 @@ type tailer struct {
 	shown  string            // title and version last printed
 	page   bool              // the server offers a passkey or sign-in page
 
-	history bool // the latest server frame offers history
-	backoff bool // a connection ended: the next live is a reconnect
-	seen    bool // a room list came
+	history  bool // the latest server frame offers history
+	roomsCap bool // the latest server frame offers rooms
+	user     string
+	res      *resumer // --resume; nil without
+	backoff  bool     // a connection ended: the next live is a reconnect
+	seen     bool     // a room list came
 }
 
 func (t *tailer) event(ev client.Event) {
@@ -312,6 +356,10 @@ func (t *tailer) event(ev client.Event) {
 	case client.ServerChanged:
 		t.server(ev)
 	case client.SignedIn:
+		t.user = ev.You.UserID
+		if ev.Previous != "" && ev.Previous != ev.You.UserID {
+			t.flush() // docs/DESIGN.md §6.2: on a change of identity
+		}
 		if ev.Previous != "" && ev.Previous == ev.You.UserID {
 			break // signed in again after a reconnect: the same user
 		}
@@ -325,8 +373,12 @@ func (t *tailer) event(ev client.Event) {
 			t.e.Printf("tail: no longer signed in as @%s", sanitize.Ident(ev.Previous))
 		}
 		t.saved()
+		t.resumeGuest(ev)
 	case client.RoomsListed:
 		t.rooms(ev.Joined)
+		t.resumeListed(ev.Joined)
+	case client.CheckpointMoved:
+		t.checkpoint(ev)
 	case client.Notice:
 		t.e.Printf("tail: server: %s", sanitize.Line(ev.Text))
 	case client.Warning:
@@ -392,6 +444,7 @@ func (t *tailer) saved() {
 func (t *tailer) server(ev client.ServerChanged) {
 	srv := ev.Server
 	t.history = srv.HasCapability("history")
+	t.roomsCap = srv.HasCapability("rooms")
 	t.page = signsBackIn(srv)
 	title := sanitize.Ident(srv.Title)
 	key := title.String() + "\x00" + strconv.Itoa(srv.Apron)
@@ -485,6 +538,7 @@ func (t *tailer) state(ev client.StateChanged) {
 		}
 	case client.Live:
 		t.e.Printf("tail: live at %s", t.clock())
+		t.resumeLive()
 		if t.backoff {
 			// With history, each room recovers what was sent meanwhile, and
 			// it prints next (docs/DESIGN.md §6).
@@ -496,12 +550,14 @@ func (t *tailer) state(ev client.StateChanged) {
 		t.backoff = false
 	case client.Backoff:
 		t.backoff = true
+		t.flush() // docs/DESIGN.md §6.2: on a disconnect
 		if ev.RetryAfter > 0 {
 			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
 			return
 		}
 		t.e.Printf("tail: reconnecting in %s at %s: %s", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason))
 	case client.SignedOut, client.Closed:
+		t.flush()
 		if t.code != 0 {
 			return // the tailer ended the session and said why
 		}

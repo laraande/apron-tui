@@ -1,0 +1,199 @@
+package persist
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"regexp"
+	"slices"
+)
+
+// Positions files: tail-<name>.json, and later state.json (docs/DESIGN.md
+// §6.2). They hold positions only: losing one costs a fetch, never a
+// message (docs/DESIGN.md §7.7).
+
+// PositionsVersion is the version of the positions files this build reads
+// and writes (docs/DESIGN.md §7.7).
+const PositionsVersion = 1
+
+// positionsLimit bounds the size of a positions file.
+const positionsLimit = 4 << 20
+
+// ErrNewerPositions: the file was written by a newer apron-tui. It is
+// neither used nor written (docs/DESIGN.md §7.7).
+var ErrNewerPositions = errors.New("written by a newer apron-tui")
+
+// tailName is the name of a tail --resume (docs/DESIGN.md §8.12).
+var tailName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+// ValidTailName reports whether name may name a tail --resume:
+// [A-Za-z0-9_-]{1,32}, so it is safe in a file name.
+func ValidTailName(name string) bool { return tailName.MatchString(name) }
+
+// TailFile and TailLock are the positions file and its lock of the tail
+// --resume named name, in a server's directory (ServerDir). name must be
+// valid (ValidTailName).
+func TailFile(serverDir, name string) string {
+	return filepath.Join(serverDir, "tail-"+name+".json")
+}
+
+func TailLock(serverDir, name string) string {
+	return filepath.Join(serverDir, "tail-"+name+".lock")
+}
+
+// Load is how a positions file was found.
+type Load int
+
+const (
+	// Loaded: the file was read.
+	Loaded Load = iota
+	// Missing: there was no file.
+	Missing
+	// Discarded: the file was not a positions file of this version, or
+	// named another address. It is replaced at the next Save
+	// (docs/DESIGN.md §6.2, §7.7).
+	Discarded
+)
+
+// Position is what is kept for one room or thread. Values are log_ids as
+// strings; the caller checks them. Read is carried through unchanged by a
+// writer that does not use it.
+type Position struct {
+	Checkpoint string `json:"checkpoint,omitempty"`
+	Read       string `json:"read,omitempty"`
+}
+
+// userPositions is the entry of one user_id: visibility differs per user.
+type userPositions struct {
+	Rooms map[string]Position `json:"rooms"`
+	// ActiveRoom belongs to state.json; carried through.
+	ActiveRoom string `json:"active_room,omitempty"`
+}
+
+type positionsFile struct {
+	Version int                       `json:"version"`
+	Address string                    `json:"address"`
+	Users   map[string]*userPositions `json:"users"`
+}
+
+// Positions is a positions file in memory. It is not safe for concurrent
+// use.
+type Positions struct {
+	path string
+	f    positionsFile
+}
+
+// LoadPositions reads the positions file at path for the normalized
+// address addr. A missing, invalid, or other-address file gives empty
+// Positions (Missing, Discarded). A newer file is an error that matches
+// ErrNewerPositions; so is a file that is unsafe to read (ErrUnsafe) or
+// cannot be read.
+func LoadPositions(path, addr string) (*Positions, Load, error) {
+	p := &Positions{path: path, f: positionsFile{Version: PositionsVersion, Address: addr, Users: map[string]*userPositions{}}}
+	b, err := ReadPrivate(path, positionsLimit)
+	if errors.Is(err, fs.ErrNotExist) {
+		return p, Missing, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	f, ok, err := parsePositions(b, addr)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !ok {
+		return p, Discarded, nil
+	}
+	p.f = f
+	return p, Loaded, nil
+}
+
+// parsePositions decodes a positions file. ok is false for a file that is
+// not a positions file of this version, or names another address.
+func parsePositions(b []byte, addr string) (f positionsFile, ok bool, err error) {
+	// The version is read on its own first: a newer file may change any
+	// other key (docs/DESIGN.md §7.7).
+	var v struct {
+		Version int `json:"version"`
+	}
+	if json.Unmarshal(b, &v, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)) != nil {
+		return f, false, nil
+	}
+	if v.Version > PositionsVersion {
+		return f, false, fmt.Errorf("%w (version %d)", ErrNewerPositions, v.Version)
+	}
+	if json.Unmarshal(b, &f) != nil || f.Version != PositionsVersion || f.Address != addr {
+		return positionsFile{}, false, nil
+	}
+	if f.Users == nil {
+		f.Users = map[string]*userPositions{}
+	}
+	for id, u := range f.Users {
+		if u == nil {
+			delete(f.Users, id)
+			continue
+		}
+		if u.Rooms == nil {
+			u.Rooms = map[string]Position{}
+		}
+	}
+	return f, true, nil
+}
+
+// Users returns the user_ids that have an entry.
+func (p *Positions) Users() []string {
+	var out []string
+	for id := range p.f.Users {
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Rooms returns the positions of user, keyed by room_id. The map is a
+// copy.
+func (p *Positions) Rooms(user string) map[string]Position {
+	out := map[string]Position{}
+	if u := p.f.Users[user]; u != nil {
+		for id, pos := range u.Rooms {
+			out[id] = pos
+		}
+	}
+	return out
+}
+
+// SetCheckpoint sets the checkpoint of a room of user. An empty c forgets
+// it; the room's read cursor stays (docs/DESIGN.md §6.4 "Leaving").
+func (p *Positions) SetCheckpoint(user, room, c string) {
+	u := p.f.Users[user]
+	if u == nil {
+		if c == "" {
+			return
+		}
+		u = &userPositions{Rooms: map[string]Position{}}
+		p.f.Users[user] = u
+	}
+	pos := u.Rooms[room]
+	pos.Checkpoint = c
+	if pos == (Position{}) {
+		delete(u.Rooms, room)
+		if len(u.Rooms) == 0 && u.ActiveRoom == "" {
+			delete(p.f.Users, user)
+		}
+		return
+	}
+	u.Rooms[room] = pos
+}
+
+// Save writes the file: a temp file, synced, then renamed (WritePrivate).
+// The directory must have passed EnsureDir.
+func (p *Positions) Save() error {
+	b, err := json.Marshal(p.f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	return WritePrivate(p.path, append(b, '\n'))
+}
