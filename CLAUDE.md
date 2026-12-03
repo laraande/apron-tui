@@ -74,6 +74,12 @@ renderer: feed each case whole and one byte at a time; screens must match).
   own subjects.
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
   `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
+- Commit layout, checked before opening a PR: one commit per feature or
+  fix, each with its code, tests and docs, and each passing `go test ./...`
+  on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
+  Fixes from the reviews before the PR is opened go in as fixup commits
+  (`git commit --fixup=<sha>`); after the re-check below, fold them in with
+  `git rebase --autosquash main`. Fixes after the PR is open are new commits.
 - Every PR gets a **code review** and a **security review** before it is opened,
   on the full branch diff against `main`:
   - Code review: the `/code-review` skill (level `high`). Fix real findings; for
@@ -82,6 +88,15 @@ renderer: feed each case whole and one byte at a time; screens must match).
     Security rules below.
   - Increment PRs (M0.1, M1.2, …) also get the spec-architect review against the spec.
   - Docs-only PRs still get both reviews (they catch wrong security claims).
+  - Before the reviews, for a PR that changes code: a hand check. Run the
+    change against a local server (aprond from `../apron-server-go`, at its
+    last v10 commit for v10 behavior; in a rex pane if you have rex),
+    exercise what it adds, and say in the PR whether it found anything.
+  - After fixing findings: a short re-check of the fixup commits, before
+    folding them in and opening the PR (fixes can add bugs).
+  - A change made after the reviews gets a short review of its own, or
+    waits for the next PR. Its result goes in the Reviews section, and the
+    CI checks (and the conformance run, if it applies) are run again.
 - Before opening a PR, run locally what CI runs: `test -z "$(gofmt -l $(git ls-files '*.go'))"`, `go mod tidy`
   (no diff), `go vet ./...`, `go test -race ./...`,
   `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`,
@@ -93,10 +108,12 @@ renderer: feed each case whole and one byte at a time; screens must match).
   (needs uv) and give the result line of each mode (`13 pass, 0 fail, …`,
   shown only with `-v`) in "how it was tested". What the tests check, the
   expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
-- Open the PR with `gh pr create`; the description lists what changed, how it
-  was tested, what to try by hand in rex, NOTES.md changes, and a **Reviews**
-  section summarizing the code, security (and spec) review findings and what
-  was done about each.
+- Open the PR with `gh pr create`; the description opens with a
+  plain-English summary, one short paragraph per feature or fix (what it
+  is, why it's needed, whether you'll notice it today), then lists what
+  changed, how it was tested, what to try by hand in rex, NOTES.md
+  changes, and a **Reviews** section summarizing the code, security (and
+  spec) review findings and what was done about each.
 - A PR that adds or changes a command, flag, or file location updates
   `README.md` (the user guide) in the same PR.
 - Go: `go.mod` requires the current stable release (now `go 1.27.4`). When a
@@ -212,6 +229,11 @@ feature may be a single slice.
   new logic packages (`proto`, `store`, `sanitize`, `auth`, `client`) aim for
   ≥ 85% statement coverage, and any gap is explained.
 - Every bug fix starts with a failing test that reproduces it.
+- To check that a test fails without its fix: `git worktree add <scratch
+  dir> <earlier commit>`, run `git submodule update --init` in it, copy the
+  new test in (only it and what it needs), run `go test -timeout 120s
+  -run '^TestX$' ./pkg/`, then `git worktree remove --force <scratch dir>`.
+  Never use `git stash` for this.
 - Manual check: each PR description says exactly what to run by hand in rex
   and what you should see.
 
