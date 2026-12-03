@@ -21,7 +21,7 @@
 <article class="day today">
  <h2><span class="tag">Today</span> {{.Date.Format "Monday 2 January 2006"}}</h2>
  {{- with $.Journal.Now}}
- <p class="now">Now: {{.ID}} {{inline .Scope}}{{range .Slices}} · {{.Letter}} {{.Status}}{{end}}</p>
+ <p class="now">Now: {{.ID}}{{range .Slices}} · {{.Letter}} {{.Status}}{{end}}</p>
  {{- end}}
  {{- if .Quiet}}
  <p class="quiet">Nothing yet today.</p>
@@ -108,11 +108,12 @@
  </dl>
 {{- end}}
 {{- define "runs"}}{{.Runs}} run{{if ne .Runs 1}}s{{end}}: {{.Passed}} passed
- {{- with .Failed}}, <span class="bad">{{len .}} failed</span> ({{range $i, $r := .}}{{if $i}}; {{end}}<a href="{{runurl $r.ID}}">{{$r.Jobs}}</a> on {{$r.Where}}{{end}}){{end}}
- {{- with .JobCancelled}}, {{len .}} with a job cancelled before it ran or finished ({{range $i, $r := .}}{{if $i}}; {{end}}<a href="{{runurl $r.ID}}">{{$r.Jobs}}</a> on {{$r.Where}}{{end}}){{end}}
+ {{- with .Failed}}, <span class="bad">{{len .}} failed</span> ({{template "groups" byjobs .}}){{end}}
+ {{- with .JobCancelled}}, {{len .}} with a job cancelled before it ran or finished ({{template "groups" byjobs .}}){{end}}
  {{- if .Cancelled}}, {{.Cancelled}} cancelled{{end}}
  {{- if .Going}}, {{.Going}} running{{end}}
  {{- if .Median}} · median {{dur .Median}}{{end}}{{end}}
+{{- define "groups"}}{{range $i, $g := .}}{{if $i}}; {{end}}{{$g.Jobs}} on {{range $j, $r := $g.Runs}}{{if $j}}, {{end}}<a href="{{runurl $r.ID}}">{{$r.Where}}</a>{{end}}{{end}}{{end}}
 {{- define "line"}}{{.Date.Format "Mon 2 Jan"}}
  {{- if .Merged}} · merged {{range $i, $p := .Merged}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
  {{- if .Opened}} · opened {{range $i, $p := .Opened}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
@@ -122,10 +123,10 @@
 <div class="note">
  <h3>{{.Title}}</h3>
  <small>{{if .Author}}by {{.Author}} · {{end}}<code>docs/journal/{{.File}}</code></small>
- {{- range .Blocks}}
+ {{- range .Blocks}}{{if not .Decision}}
  {{- if .Heading}}<h4>{{.Heading}}</h4>
  {{- else if .Items}}<ul>{{range .Items}}<li>{{inline .}}</li>{{end}}</ul>
  {{- else}}<p>{{inline .Text}}</p>{{end}}
- {{- end}}
+ {{- end}}{{end}}
 </div>
 {{- end}}

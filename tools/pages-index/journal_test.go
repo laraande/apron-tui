@@ -188,7 +188,7 @@ func TestReviewLines(t *testing.T) {
 func TestDuration(t *testing.T) {
 	for d, want := range map[time.Duration]string{
 		0: "0 min", 6*time.Minute + 20*time.Second: "6 min", 65 * time.Minute: "1 h 5 min",
-		27 * time.Hour: "1 d 3 h",
+		27 * time.Hour: "1 d 3 h", 20 * time.Second: "under 1 min",
 	} {
 		if got := duration(d); got != want {
 			t.Errorf("duration(%v) = %q, want %q", d, got, want)

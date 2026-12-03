@@ -160,6 +160,7 @@ func funcs(repo string) template.FuncMap {
 		"inline": inline,
 		"class":  statusClass,
 		"dur":    duration,
+		"byjobs": byJobs,
 		"prurl":  func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) },
 		"runurl": func(id int64) string { return fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id) },
 	}
@@ -169,6 +170,8 @@ func funcs(repo string) template.FuncMap {
 func duration(d time.Duration) string {
 	m := int(d.Round(time.Minute) / time.Minute)
 	switch {
+	case m == 0 && d > 0:
+		return "under 1 min"
 	case m < 60:
 		return fmt.Sprintf("%d min", m)
 	case m < 24*60:

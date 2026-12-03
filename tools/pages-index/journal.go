@@ -361,6 +361,26 @@ func (d *Day) finish(prs []ghPR) {
 	}
 }
 
+// RunGroup is the failed runs of one set of jobs.
+type RunGroup struct {
+	Jobs string
+	Runs []RunNote
+}
+
+// byJobs groups runs by their jobs, in order of first appearance.
+func byJobs(runs []RunNote) []RunGroup {
+	var out []RunGroup
+	for _, r := range runs {
+		i := slices.IndexFunc(out, func(g RunGroup) bool { return g.Jobs == r.Jobs })
+		if i < 0 {
+			out = append(out, RunGroup{Jobs: r.Jobs})
+			i = len(out) - 1
+		}
+		out[i].Runs = append(out[i].Runs, r)
+	}
+	return out
+}
+
 func median(ts []time.Duration) time.Duration {
 	if len(ts) == 0 {
 		return 0

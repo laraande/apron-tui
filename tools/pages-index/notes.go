@@ -28,11 +28,13 @@ type Note struct {
 	Decisions []string
 }
 
-// Block is a part of a note: a heading, a paragraph or a list.
+// Block is a part of a note: a heading, a paragraph or a list. Decision
+// marks the "## Decisions" section, which the day's Decisions row shows.
 type Block struct {
-	Heading string
-	Text    string
-	Items   []string
+	Heading  string
+	Text     string
+	Items    []string
+	Decision bool
 }
 
 var (
@@ -108,8 +110,9 @@ func parseNote(name, src string, loc *time.Location) (*Note, error) {
 	section := ""
 	flush := func() {
 		if cur != nil {
+			cur.Decision = strings.EqualFold(section, "Decisions")
 			n.Blocks = append(n.Blocks, *cur)
-			if strings.EqualFold(section, "Decisions") {
+			if cur.Decision {
 				n.Decisions = append(n.Decisions, cur.Items...)
 			}
 			cur = nil
@@ -123,7 +126,7 @@ func parseNote(name, src string, loc *time.Location) (*Note, error) {
 		case strings.HasPrefix(line, "## "):
 			flush()
 			section = strings.TrimSpace(line[3:])
-			n.Blocks = append(n.Blocks, Block{Heading: section})
+			n.Blocks = append(n.Blocks, Block{Heading: section, Decision: strings.EqualFold(section, "Decisions")})
 		case strings.HasPrefix(line, "#"):
 			return nil, fmt.Errorf("only \"## \" headings after the title: %q", line)
 		case strings.HasPrefix(line, "- "):
