@@ -58,7 +58,7 @@ func run(args []string) error {
 	// Americas lands on the next day.
 	zone := fs.String("zone", "UTC", "the time zone of the journal's days (IANA name)")
 	preview := fs.Int("preview", 0, "write the index of this pull request's preview")
-	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the pull request links")
+	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the repository and pull request links")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

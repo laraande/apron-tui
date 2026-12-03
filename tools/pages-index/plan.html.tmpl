@@ -11,7 +11,7 @@
 <div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: its plan and mockups. <a href="../../">The site from main</a></div>
 {{- end}}
 <div class="wrap">
-<h1>apron-tui</h1>
+<header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
 <p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
 <p class="nav"><a href="./">← The journal</a>{{if .Mockups}} · <a href="mockups/">All mockups</a>{{end}}</p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
