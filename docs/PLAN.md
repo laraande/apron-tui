@@ -102,6 +102,10 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #30 | Connection state readable in the debug log |
 | #32 | One debug log per server, with a run id |
 | #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
+| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
+| #39 | CI: a newer run on `main` cancels the older one |
+| #41 | Mockup previews on GitHub Pages; actionlint in CI |
 
 ## Now: M2.2, the read-only UI
 
