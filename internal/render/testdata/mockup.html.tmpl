@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui message rendering</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice, for colleagues to give feedback on
+   IDEA a review board: each decision with its options pinned side by side, the chosen one marked
+   PICTURE terminal windows drawn from the real renderer, for chosen and rejected options alike
+   COLOUR aluminium ground, black ink, orange pointer for the chosen option
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; per decision a row of option panes; a gallery below; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.lede{max-width:70ch;margin:0;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:14px 28px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:75ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--paneW)),1fr));gap:18px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--paneW)),1fr));gap:22px;align-items:start;margin-top:18px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane.chosen{border:2px solid var(--acc)}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.chosen .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px}
+.term.light{--tbg:#fbfbfa;--tfg:#1d1f22;--red:#c4271b;--yel:#8a6100;--blu:#1c5fc4;--mag:#8f2fb3}
+.term pre{margin:0;padding:0 14px;font:14px/1.45 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.cols{display:block;color:color-mix(in srgb,var(--tfg) 35%,transparent);user-select:none}
+.b{font-weight:700}.f{opacity:.55}.i{font-style:italic}.u{text-decoration:underline}.s{text-decoration:line-through}.u.s{text-decoration:underline line-through}
+.c31{color:var(--red)}.c33{color:var(--yel)}.c34{color:var(--blu)}.c35{color:var(--mag)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;margin-top:6px;min-width:520px}
+th,td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.chosen td:first-child{box-shadow:inset 3px 0 0 var(--acc);padding-left:10px}
+.foot{font-size:14px;color:var(--mut);margin-top:22px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:10px}.seg button{padding:0 10px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>How apron-tui draws a message</h1>
+<p class="lede">Slice M2.2a: the body of one message row, as <b>internal/render</b> draws it in the terminal. Every window below is real output from the code. Each decision shows the <b>chosen</b> option and the ones we passed on; tell us if you would choose differently. The author and time header comes in the next slices.</p>
+<div class="bar" role="group" aria-label="View options">
+ <div class="ctl"><span id="lw">Width</span><div class="seg" id="width" aria-labelledby="lw"></div></div>
+ <div class="ctl"><span id="lm">Mode</span><div class="seg" id="mode" aria-labelledby="lm"></div></div>
+ <div class="ctl"><span id="lt">Terminal</span><div class="seg" id="theme" aria-labelledby="lt"></div></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2 class="sec">Decisions</h2>
+<div id="decisions"></div>
+
+<div class="dec">
+<h3>Long markdown</h3>
+<p>The markdown parser (goldmark) takes time that grows with the square of the size for some hostile messages. A message may be 256 KiB, so one could hold a core for minutes. Markdown over the limit is shown as plain text, exactly as written.</p>
+<div class="scroll"><table>
+<thead><tr><th>Option</th><th>Worst case measured (Mac)</th><th>Cost</th></tr></thead>
+<tbody>
+<tr class="chosen"><td><b>8 KiB limit</b> (chosen)</td><td class="n">~21 ms</td><td>A long bot report loses its formatting.</td></tr>
+<tr><td>16 KiB limit</td><td class="n">~80 ms</td><td>Several times that on a Raspberry Pi, per message, per redraw.</td></tr>
+<tr><td>Parse each block on its own</td><td class="n">linear</td><td>About 150 more lines and edge cases; in the backlog for later.</td></tr>
+<tr><td>No limit</td><td class="n">74 s for 256 KiB of <code>*a_</code></td><td>One message freezes rendering.</td></tr>
+</tbody></table></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2 class="sec">Gallery</h2>
+<p class="lede">The same renderer on everyday and hostile messages.</p>
+<div class="grid" id="grid"></div>
+<p class="foot">Sample messages. Generated by <code>go test ./internal/render -run TestMockup -update</code> into <code>docs/mockups/m2.2a-render.html</code>. A browser may give wide characters (CJK, emoji) a slightly different width than a terminal.</p>
+</div></section>
+<script>
+{
+const D = /*DATA*/null;
+const state = {width: D.widths[0], mode: D.modes[0].key, theme: "dark"};
+const seg = (id, items, key) => {
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it.label;
+    b.setAttribute("aria-pressed", String(state[key] === it.key));
+    b.addEventListener("click", () => { state[key] = it.key; render(); });
+    el.append(b);
+  }
+};
+const term = (renders) => {
+  const lines = renders[state.width + "|" + state.mode] || [];
+  const t = document.createElement("div");
+  t.className = "term" + (state.theme === "light" ? " light" : "");
+  const pre = document.createElement("pre");
+  const ruler = document.createElement("span");
+  ruler.className = "cols";
+  ruler.textContent = "┈".repeat(state.width);
+  pre.append(ruler);
+  for (const line of lines) {
+    for (const [text, cls] of line) {
+      const s = document.createElement("span");
+      s.textContent = text;
+      s.className = cls;
+      pre.append(s);
+    }
+    pre.append("\n");
+  }
+  t.append(pre);
+  return t;
+};
+const pane = (title, note, renders, tag, chosen) => {
+  const p = document.createElement("article");
+  p.className = "pane" + (chosen ? " chosen" : "");
+  const h = document.createElement("header");
+  const h4 = document.createElement("h4"); h4.textContent = title;
+  h.append(h4);
+  if (tag) { const g = document.createElement("span"); g.className = "tag"; g.textContent = tag; h.append(g); }
+  const n = document.createElement("p"); n.textContent = note;
+  p.append(h, n, term(renders));
+  return p;
+};
+const render = () => {
+  seg("width", D.widths.map(w => ({key: w, label: w + " columns"})), "width");
+  seg("mode", D.modes.map(m => ({key: m.key, label: m.label})), "mode");
+  seg("theme", [{key: "dark", label: "dark"}, {key: "light", label: "light"}], "theme");
+  document.documentElement.style.setProperty("--paneW", (state.width * 8.6 + 60) + "px");
+  const ds = document.getElementById("decisions");
+  ds.innerHTML = "";
+  for (const d of D.decisions) {
+    const box = document.createElement("div");
+    box.className = "dec";
+    const h = document.createElement("h3"); h.textContent = d.title;
+    const q = document.createElement("p"); q.textContent = d.question;
+    const opts = document.createElement("div"); opts.className = "opts";
+    for (const o of d.options) opts.append(pane(o.label, o.why, o.renders, o.chosen ? "chosen" : "not chosen", o.chosen));
+    box.append(h, q, opts);
+    ds.append(box);
+  }
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  for (const c of D.cases) grid.append(pane(c.title, c.note, c.renders, "", false));
+};
+render();
+}
+</script>
+</body>
+</html>
