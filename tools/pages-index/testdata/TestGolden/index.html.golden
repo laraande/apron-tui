@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui plan</title>
+<style>
+ 
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
+.banner a{text-decoration-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.inc{border-top:2px solid var(--ink);padding:12px 0 18px}
+.inc>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.id{font:600 15px ui-monospace,Menlo,monospace}
+.scope{margin:4px 0 0;color:var(--mut);max-width:80ch}
+.tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.done{border-color:var(--ok);color:var(--ok)}
+.tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.prs{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.prs li{color:var(--mut)}
+.prs a{color:var(--ink);font-variant-numeric:tabular-nums}
+.prs li.off{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
+.key span{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.mock{font-size:14px;font-weight:500}
+.slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.slices .name{font-weight:500}
+aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+aside h2{font-size:17px;margin:0 0 8px}
+aside ul{margin:0;padding-left:18px}
+aside p{margin:0;color:var(--mut);font-size:14px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>apron-tui</h1>
+<p class="lede">Terminal client for the Apron chat protocol. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
+<p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
+<div class="cols">
+<main>
+<section class="inc">
+ <header><span class="id">M0.1</span><span class="tag done">done</span></header>
+ <p class="scope"><code>internal/proto</code>: codec</p>
+ <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/5" title="the codec">#5</a></li></ul>
+</section>
+<section class="inc">
+ <header><span class="id">M2.1</span><span class="tag done">done</span></header>
+ <p class="scope">Reconnect | recovery</p>
+ <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/31" title="backoff">#31</a> M2.1a</li><li><a href="https://github.com/laraande/apron-tui/pull/34" title="limits &#34;quoted&#34;">#34</a> M2.1d2</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/35" title="a fix">#35</a> fix</li></ul>
+</section>
+<section class="inc">
+ <header><span class="id">M2.2</span><span class="tag now">now</span> <a class="mock" href="mockups/m2.2-overview.html">mockup</a></header>
+ <p class="scope">Read-only UI — sliced</p>
+ <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/36" title="early">#36</a> fix, ahead of M2.2</li></ul>
+ <ul class="slices">
+  <li><span class="id">a</span><span class="name">render</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a> <a class="mock" href="mockups/m2.2a-render.html">mockup</a></li>
+  <li><span class="id">b</span><span class="name">welcome &#43; shell</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/42">#42</a> <a href="https://github.com/laraande/apron-tui/pull/45">#45</a></li>
+  <li><span class="id">c</span><span class="name">sidebar</span><span class="tag later">planned</span></li>
+ </ul>
+</section>
+<section class="inc">
+ <header><span class="id">M3.x</span><span class="tag later">next</span></header>
+ <p class="scope">Commands &lt;script&gt;alert(1)&lt;/script&gt;</p>
+</section>
+<section class="inc">
+ <header><span class="id">Other work</span></header>
+ <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/1">#1</a> DESIGN revision 3</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/26">#26</a> <code>Conventional</code> Commits &amp; <b>more</b></li></ul>
+</section>
+</main>
+<aside>
+<section>
+ <h2>Open previews</h2>
+ <ul><li><a href="pr-preview/pr-44/">#44</a> feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)</li><li><a href="pr-preview/pr-43/mockups/">#43</a></li></ul>
+</section>
+<section>
+ <h2>Other mockups</h2>
+ <ul><li><a href="mockups/notes.html">notes.html</a></li></ul>
+</section>
+</aside>
+</div>
+</div>
+</body>
+</html>

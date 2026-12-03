@@ -140,6 +140,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/ui` — Bubble Tea models only; talks to client via messages/channels.
 - `internal/testutil/fakeserver` — scripted in-process server (tests only).
 - `cmd/apron-tui` — `login`, `logout`, `tail`, `keys`, `pipe`, default = UI. `cmd/apron-conform-adapter` — conformance driver adapter.
+- `tools/` — repo tooling, not part of apron-tui (`tools/pages-index`: the GitHub Pages index). Standard library only, never an import from this module, in code and tests (archtest enforces it): tools may become their own module.
 - Config: `~/.config/apron-tui/`; state (tokens, checkpoints, logs): `~/.local/state/apron-tui/`.
 
 ## Security rules (non-negotiable)

@@ -20,11 +20,14 @@ type pkg struct {
 	Standard   bool     `json:"Standard"`
 	Imports    []string `json:"Imports"`
 	Deps       []string `json:"Deps"`
+	// Of the package's _test.go files, in the package and in package x_test.
+	TestImports  []string `json:"TestImports"`
+	XTestImports []string `json:"XTestImports"`
 }
 
 func listPackages(t *testing.T) []pkg {
 	t.Helper()
-	cmd := exec.Command("go", "list", "-json=ImportPath,Standard,Imports,Deps", module+"/...")
+	cmd := exec.Command("go", "list", "-json=ImportPath,Standard,Imports,Deps,TestImports,XTestImports", module+"/...")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -133,5 +136,41 @@ func TestImportRules(t *testing.T) {
 		if !found[want] {
 			t.Errorf("internal/%s not found; the package list is wrong", want)
 		}
+	}
+}
+
+// isStandard reports a standard-library import path: its first element has
+// no dot (golang.org/x/... and github.com/... do).
+func isStandard(path string) bool {
+	return !strings.Contains(strings.SplitN(path, "/", 2)[0], ".")
+}
+
+// Tools (docs/DESIGN.md §2) are repo tooling that may move to a module of
+// their own: a package under tools/ uses only the standard library, in
+// its code and its tests, and nothing outside tools/ imports one.
+func TestToolsStandalone(t *testing.T) {
+	tools := module + "/tools/"
+	found := false
+	for _, p := range listPackages(t) {
+		if !strings.HasPrefix(p.ImportPath, tools) {
+			for _, imp := range slices.Concat(p.Deps, p.TestImports, p.XTestImports) {
+				if strings.HasPrefix(imp, tools) {
+					t.Errorf("%s depends on %s: nothing outside tools/ may use a tool", p.ImportPath, imp)
+				}
+			}
+			continue
+		}
+		found = true
+		for _, list := range [][]string{p.Deps, p.TestImports, p.XTestImports} {
+			for _, imp := range list {
+				// A package x_test file imports the package itself.
+				if !isStandard(imp) && imp != p.ImportPath {
+					t.Errorf("%s imports %s: tools use only the standard library (they may move to their own module; DESIGN §2)", p.ImportPath, imp)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Error("no package under tools/: has the directory moved? Update this test and DESIGN §2")
 	}
 }
