@@ -222,6 +222,73 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
+### Record the terminals again for `i`
+
+- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
+  §8.2) is in the binding table since M2.2b, but the terminals were
+  recorded before the script asked for it. The script has the step
+  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
+  table test assumes `i` arrives (`assumedKeys` in
+  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
+  and `k`, which every recording delivers.
+- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
+  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
+  the step required and remove `i` from `assumedKeys`. While at it, check
+  every binding of the table against the new recordings.
+- **Why later:** the user chose to be optimistic about `i` in M2.2b
+  (2026-12-03) rather than block the slice on new recordings.
+- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
+  the step, it is required, `assumedKeys` is empty, and
+  docs/TERMINALS.md is regenerated.
+
+### One width table for the layout and the renderer
+
+- **What:** the layout measures text with the client's own width table
+  (`sanitize`, uniseg, docs/DESIGN.md §9.1). Bubble Tea's renderer
+  measures with `WcWidth` unless the terminal reports Unicode mode 2027
+  (then grapheme widths, close to ours). They disagree on some clusters:
+  the family emoji (man, woman and girl joined by U+200D) is 2 cells for
+  us and 6 for `WcWidth`; a man joined by U+200D to a mahjong tile is 2
+  for uniseg and 3 for `x/ansi`. A row with
+  such a cluster can then be wider than the screen to the renderer, which
+  may shift the sidebar's rule or wrap the row. Found by `FuzzShellView`
+  in M2.2b; any server title, room name, or message can hold one.
+- **Proposal:** check what rex, Ghostty, Terminal.app and LXTerminal draw
+  (and whether they report mode 2027) with a title and a draft holding
+  these clusters. Then choose: make the renderer use our table, or make
+  sanitize replace clusters the methods disagree on (as Fit does for a
+  wide cluster at a cut) so every measure agrees.
+- **When:** before M2.2c puts room names in the sidebar, or with it.
+- **Done when:** a fuzz test measures every row with the renderer's
+  method as well as ours and they agree, and the terminals in
+  docs/TERMINALS.md draw the clusters without moving a rule.
+
+### Key profiles: readline/Emacs and vim
+
+- **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
+  readline and Emacs users type without thinking: `Ctrl+K` (switcher;
+  readline: delete to the end of the line), `Ctrl+Y` (mouse; readline:
+  paste what was deleted), `Ctrl+U`, `Ctrl+H`, `Ctrl+T`. `Ctrl+A`,
+  `Ctrl+E`, `Ctrl+W` and `Ctrl+G` (Emacs's cancel) are unbound. Every
+  binding can already be changed one by one in the config.
+- **Proposal:** a named profile in the config, `keys = "default"`,
+  `"emacs"` or `"vim"`, that sets the whole binding table at once: for
+  `emacs`, readline editing in the input, `Ctrl+G` as a second `Esc` that
+  only closes and cancels (rules 1 and 2 of the `Esc` rule, never entering
+  selection mode), and the actions moved off those keys onto other keys
+  or slash commands; for `vim`, today's table plus vim's habits in
+  selection mode. A profile may also say whether the badge shows while
+  typing (Emacs users expect no `INSERT` badge; asked on the M2.2b
+  mockup, 2026-12-03). Single bindings in the config still override the
+  profile.
+- **Why later:** the user chose to backlog it during the M2.2b mockup
+  review (2026-12-03); the default table comes first (M2.2b), and the input
+  editing keys come in M2.3.
+- **Done when:** each profile is a binding table that passes the binding
+  table test (every action has a binding that always arrives) and the
+  recording-script check; README lists the profiles; a profile is chosen
+  in `config.toml`.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

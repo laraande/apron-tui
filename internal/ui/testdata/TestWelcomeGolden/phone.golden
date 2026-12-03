@@ -1,0 +1,23 @@
+                                            
+ [1mapron-tui[m                                  
+                                            
+ No servers yet. Type the address of an     
+ Apron server and press Enter to sign in.   
+                                            
+ [2mAn address looks like[m                      
+ [2mwss://chat.example/ws. A host name works[m   
+ [2mtoo: chat.example becomes[m                  
+ [2mwss://chat.example/.[m                       
+                                            
+ [1mAddress › [mchat.example:9000                
+           [2mconnects to[m                      
+           [2mwss://chat.example:9000/[m         
+                                            
+ [2mSigning in shows a link to open in a[m       
+ [2mbrowser, on this machine or another one.[m   
+                                            
+                                            
+                                            
+                                            
+[1;44;30m INSERT [m no servers             [2mCtrl+C quits[m
+-- cursor 28,11

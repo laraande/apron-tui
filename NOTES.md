@@ -137,6 +137,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | — (the pane maps the format, M2.2d) | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
+| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle` | open, interim |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1670,6 +1672,47 @@ emphasis.
   found in `body.mentions` (§3.5.5), not the drawn text, so the highlighting
   of M3 must not rely on what is drawn.
 - Tests: `TestN77_IDsFollowCommonMark`.
+
+### N78. Which form of "the server's address" is shown, and where (§3.1)
+
+§3.1: "Without [`title`], clients show the server's address", and
+"Clients SHOULD show the server's address with `title` where the user signs
+in or picks a server." It does not say whether the address is the whole URL
+(`wss://chat.example/ws`) or the host, or whether a sidebar that is always
+on screen counts as a place where the user picks a server. A title is
+server data, so a server can take another's title; the address is what
+tells them apart.
+
+- Question: is the host enough, or the whole URL (two servers on one host
+  differ only by path or scheme)? And does a permanent server list need
+  the address next to every title?
+- Interim: the host. Without a title, the host is the server's name
+  everywhere. With one, the host shows under the title in the full sidebar
+  (24 columns) and after it in the header of the layout without a
+  sidebar; the 14-column sidebar has no room and shows the title alone.
+  The switcher (M2.2c) and the sign-in screen (M2.3) show the whole
+  address with the title, which meets the SHOULD where the user picks or
+  signs in.
+- Tests: `TestN78_HostShownWithTitle`.
+
+### N79. A listed server the UI cannot connect (design §5.2, §7.1, §7.7)
+
+The UI starts a session for every server in `servers.toml` with a stored
+account. Some cannot start: a `ws://` address of another machine (saved by
+`login --insecure` or `tail --save --insecure`) needs `--insecure` (design
+§5.2 step 1), which the UI does not take; an `account.json` written by a
+newer version is refused (§7.7); `client.New` may refuse a config. M2.2b
+first stopped the whole UI for any of them.
+
+- Question (ours): should the UI connect such a server, refuse to start, or
+  start without it?
+- Interim: start without it. The server is listed as `not connected`, the
+  status bar gives the reason, and the other servers connect as usual.
+  The UI never connects in clear text to another machine; a per-server
+  `insecure` setting in `servers.toml` is the likely answer, and is the
+  user's decision. Two entries that normalize to one address get one
+  session.
+- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`.
 
 ## Closed
 

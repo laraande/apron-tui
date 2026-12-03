@@ -72,6 +72,12 @@ var keySteps = []keyStep{
 	{"ctrl+r", "Press Ctrl+R", stepKey, []string{"ctrl+r"}, true},
 	{"ctrl+l", "Press Ctrl+L", stepKey, []string{"ctrl+l"}, true},
 	{"ctrl+c", "Press Ctrl+C (here it does not quit)", stepKey, []string{"ctrl+c"}, true},
+	// i (back to the input from selection mode, docs/DESIGN.md §8.2) came
+	// with the binding table (M2.2b), after the terminals were recorded. Not
+	// required until they are recorded again (docs/BACKLOG.md "Record the
+	// terminals again for i"); until then the binding table test lists it as
+	// assumed (TestBindingTable).
+	{"text3", "Type these 2 keys: 4i", stepText, []string{"4i"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},

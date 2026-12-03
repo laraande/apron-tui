@@ -402,3 +402,32 @@ func TestLinkExposesOnlyText(t *testing.T) {
 		t.Error("Host is not part of Text")
 	}
 }
+
+// Tail keeps the end of the text that fits, cut by grapheme cluster, with
+// no width cap of its own: the input line shows where the cursor is.
+func TestTail(t *testing.T) {
+	long := strings.Repeat("a", 600) + "xyz"
+	family := "\U0001F468\u200d\U0001F469\u200d\U0001F467" // one cluster, 2 cells
+	for _, tc := range []struct {
+		in    string
+		cells int
+		want  string
+	}{
+		{"hello", 10, "hello"},
+		{"hello", 3, "llo"},
+		{"hello", 0, ""},
+		{long, 5, "aaxyz"},
+		{"a\x1b[2Jb\u202ec", 2, "bc"},
+		{"x" + family + "y", 3, family + "y"},
+		{"x" + family + "y", 2, "y"}, // never half a cluster
+		{"中文", 3, "文"},
+	} {
+		got := Tail(tc.in, tc.cells)
+		if got.String() != tc.want {
+			t.Errorf("Tail(%q, %d) = %q, want %q", tc.in, tc.cells, got, tc.want)
+		}
+		if got.Width() > max(tc.cells, 0) {
+			t.Errorf("Tail(%q, %d) is %d cells", tc.in, tc.cells, got.Width())
+		}
+	}
+}

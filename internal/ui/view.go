@@ -1,0 +1,461 @@
+package ui
+
+import (
+	"net/url"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// Sizes of docs/DESIGN.md §8.1.
+const (
+	minWidth     = 30 // narrower: "terminal too small"
+	minHeight    = 8
+	fullWidth    = 90 // from here, the full sidebar
+	narrowWidth  = 60 // from here, the narrow sidebar; below, none
+	sidebarFull  = 24
+	sidebarSmall = 14
+	hostWidth    = 20 // a sidebar this wide also shows each server's host
+	welcomeWidth = 64 // the welcome screen's text is at most this wide
+)
+
+// glyphs are the shell's own marks; ASCII mode replaces them (§8.1).
+type glyphs struct {
+	vrule, hrule, tee, prompt, sep string
+}
+
+var (
+	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · "}
+	asciiShell   = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - "}
+)
+
+func (m *Shell) glyphs() glyphs {
+	if m.opts.ASCII {
+		return asciiShell
+	}
+	return unicodeShell
+}
+
+// style is how a seg is drawn.
+type style uint8
+
+const (
+	stPlain style = iota
+	stBold
+	stFaint
+	badgeInput  // the INSERT badge
+	badgeSelect // the SELECT badge
+)
+
+// seg is a run of text in one style. Its text is sanitize.Safe text or one
+// of the shell's own glyphs, so the only escape sequences on screen are the
+// shell's SGR (docs/DESIGN.md §9.1).
+type seg struct {
+	text sanitize.Safe
+	st   style
+}
+
+// line is one screen row.
+type line []seg
+
+func sp(s sanitize.Safe, st style) seg { return seg{s, st} }
+func glyph(s string, st style) seg     { return seg{sanitize.Line(s), st} }
+
+func (l line) width() int {
+	w := 0
+	for _, s := range l {
+		w += s.text.Width()
+	}
+	return w
+}
+
+// fit cuts l to w cells, ending a cut in …, and pads it to exactly w.
+// Cutting goes through sanitize.Fit, by grapheme cluster, so a cluster the
+// terminal measures differently cannot move a rule (§9.1).
+func (l line) fit(w int) line {
+	var out line
+	used := 0
+	for _, s := range l {
+		sw := s.text.Width()
+		if used+sw > w {
+			out = append(out, seg{sanitize.Fit(s.text, w-used), s.st})
+			return out
+		}
+		out = append(out, s)
+		used += sw
+	}
+	if used < w {
+		out = append(out, glyph(strings.Repeat(" ", w-used), stPlain))
+	}
+	return out
+}
+
+// styled is the line with the shell's SGR sequences.
+func (l line) styled(noColor bool) string {
+	var b strings.Builder
+	for _, s := range l {
+		if s.st == stPlain {
+			b.WriteString(s.text.String())
+			continue
+		}
+		b.WriteString(styleOf(s.st, noColor).Styled(s.text.String()))
+	}
+	return b.String()
+}
+
+// styleOf maps a style to SGR, in the terminal's own 16-color palette, so
+// it follows the user's light or dark scheme. Without color the badge is
+// reverse video (agreed on the M2.2b mockup).
+func styleOf(st style, noColor bool) ansi.Style {
+	var a ansi.Style
+	switch st {
+	case stBold:
+		return a.Bold()
+	case stFaint:
+		return a.Faint()
+	case badgeInput, badgeSelect:
+		a = a.Bold()
+		if noColor {
+			return a.Reverse(true)
+		}
+		bg := ansi.Blue
+		if st == badgeSelect {
+			bg = ansi.Yellow
+		}
+		return a.BackgroundColor(bg).ForegroundColor(ansi.Black)
+	}
+	return a
+}
+
+func (m *Shell) View() tea.View {
+	lines, cursor := m.lines()
+	var b strings.Builder
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(l.styled(m.opts.NoColor))
+	}
+	v := tea.NewView(b.String())
+	v.AltScreen = true
+	v.WindowTitle = "apron-tui" // fixed: never server data (§8.1)
+	v.Cursor = cursor
+	return v
+}
+
+// lines draws the screen at the current size, and says where the cursor
+// goes (nil: hidden).
+func (m *Shell) lines() ([]line, *tea.Cursor) {
+	w, h := m.width, m.height
+	if w < minWidth || h < minHeight {
+		// One line until the terminal grows (§8.1).
+		l := line{glyph("apron-tui: terminal too small", stPlain)}
+		if w < l.width() {
+			l = line{glyph("terminal too small", stPlain)}
+		}
+		return []line{l.fit(max(w, 0))}, nil
+	}
+	if m.welcome {
+		return m.welcomeLines(w, h)
+	}
+	return m.shellLines(w, h)
+}
+
+// sidebarWidth is the sidebar's width at terminal width w; 0 for none.
+func sidebarWidth(w int) int {
+	switch {
+	case w >= fullWidth:
+		return sidebarFull
+	case w >= narrowWidth:
+		return sidebarSmall
+	}
+	return 0
+}
+
+// shellLines draws sidebar | pane, a rule, the input, and the status bar
+// (§8.1; the rules are the M2.2b mockup's option A).
+func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
+	g := m.glyphs()
+	side := sidebarWidth(w)
+	body := h - 3 // the rule, the input, the status bar
+	var out []line
+	if side > 0 {
+		sl := m.sidebar(side, body)
+		for i := range body {
+			// The pane is empty until messages arrive (M2.2d).
+			out = append(out, append(sl[i], glyph(g.vrule, stFaint)).fit(w))
+		}
+		out = append(out, line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, max(w-side-1, 0)), stFaint)})
+	} else {
+		// No sidebar: a one-line header names where the pane is (§8.1).
+		out = append(out, m.header().fit(w))
+		for range body - 1 {
+			out = append(out, line{}.fit(w))
+		}
+		out = append(out, line{glyph(strings.Repeat(g.hrule, w), stFaint)})
+	}
+	in, cx := m.input(w)
+	out = append(out, in, m.status(w))
+	var cur *tea.Cursor
+	if m.top() == modeInput {
+		cur = tea.NewCursor(cx, h-2)
+	}
+	return out, cur
+}
+
+// name is how server s is named: its title, or the host of its address.
+func (s server) name() sanitize.Safe {
+	if s.titled() {
+		return sanitize.Ident(s.title)
+	}
+	return s.host()
+}
+
+// titled reports whether the server has a title that shows: one of only
+// controls does not, and then the host is its name (and not drawn twice).
+func (s server) titled() bool { return sanitize.Ident(s.title).Width() > 0 }
+
+func (s server) host() sanitize.Safe {
+	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
+		return sanitize.Ident(u.Host)
+	}
+	return sanitize.Ident(s.addr)
+}
+
+// sidebar draws n rows of width w: each server's name, its host when there
+// is room, and "signed out" for a server without an account. Rooms come in
+// M2.2c. The last column is left blank, before the rule.
+func (m *Shell) sidebar(w, n int) []line {
+	var rows []line
+	for i, s := range m.servers {
+		if i > 0 {
+			rows = append(rows, line{})
+		}
+		rows = append(rows, line{sp(s.name(), stBold)})
+		if w >= hostWidth && s.titled() {
+			rows = append(rows, line{sp(s.host(), stFaint)})
+		}
+		switch {
+		case s.problem != "":
+			// The reason is in the status bar; a row for it in the pane
+			// comes with the pane's state rows (M2.2e).
+			rows = append(rows, line{glyph("not connected", stFaint)})
+		case s.signedOut:
+			// "· Enter to sign in" comes with the sign-in (M2.3).
+			rows = append(rows, line{glyph("signed out", stFaint)})
+		}
+	}
+	out := make([]line, n)
+	for i := range out {
+		var l line
+		if i < len(rows) {
+			l = rows[i]
+		}
+		out[i] = l.fit(w - 1).append(glyph(" ", stPlain))
+	}
+	return out
+}
+
+func (l line) append(s seg) line { return append(l, s) }
+
+// current is the server the status bar and the header are about: the
+// first, until rooms can be chosen (M2.2c).
+func (m *Shell) current() *server {
+	if len(m.servers) == 0 {
+		return nil
+	}
+	return &m.servers[0]
+}
+
+// header is the room header of the narrow layout. Without rooms yet, it
+// names the current server.
+func (m *Shell) header() line {
+	s := m.current()
+	if s == nil {
+		return line{}
+	}
+	l := line{sp(s.name(), stBold)}
+	if s.titled() {
+		l = append(l, glyph(m.glyphs().sep, stFaint), sp(s.host(), stFaint))
+	}
+	return l
+}
+
+// input draws the input line, the end of the draft in view, and returns
+// the cursor's column.
+func (m *Shell) input(w int) (line, int) {
+	g := m.glyphs()
+	pst := stFaint
+	if m.top() == modeInput {
+		pst = stBold
+	}
+	p := glyph(g.prompt, pst)
+	room := w - p.text.Width() - 1 // a cell for the cursor
+	d := sanitize.Tail(string(m.draft), room)
+	l := line{p, sp(d, stPlain)}
+	return l.fit(w), p.text.Width() + d.Width()
+}
+
+// status draws the status bar: the badge (always leftmost), then by
+// priority the connection state and the server, and the key hint on the
+// right. What does not fit is dropped from the right; the hint goes first
+// (§8.1). The outbox count and the typing line come later (M2.3, M3).
+func (m *Shell) status(w int) line {
+	g := m.glyphs()
+	top := m.top()
+	st := badgeInput
+	if top == modeSelection {
+		st = badgeSelect
+	}
+	badge := glyph(" "+top.badge()+" ", st)
+	var items []sanitize.Safe
+	var hint string
+	var reason sanitize.Safe // why the server is not connected (N79)
+	if m.welcome {
+		items = append(items, sanitize.Line("no servers"))
+		hint = "Ctrl+C quits"
+	} else {
+		if s := m.current(); s != nil {
+			items = append(items, sanitize.Line(stateText(*s)), s.name())
+			reason = sanitize.Line(s.problem)
+		}
+		hint = "Esc select" + g.sep + "Ctrl+C quits"
+		if top == modeSelection {
+			hint = "i or Esc back"
+		}
+	}
+	sepW := sanitize.Line(g.sep).Width()
+	need := func(n int, withHint bool) int {
+		t := badge.text.Width()
+		for i, it := range items[:n] {
+			t += it.Width()
+			if i == 0 {
+				t++
+			} else {
+				t += sepW
+			}
+		}
+		if withHint {
+			t += 2 + sanitize.Line(hint).Width()
+		}
+		return t
+	}
+	n, withHint := len(items), true
+	if need(n, true)+reasonWidth(reason, sepW) > w {
+		withHint = false
+	}
+	for n > 0 && need(n, false) > w {
+		n--
+	}
+	l := line{badge}
+	for i, it := range items[:n] {
+		if i == 0 {
+			l = append(l, glyph(" ", stPlain))
+		} else {
+			l = append(l, glyph(g.sep, stFaint))
+		}
+		l = append(l, sp(it, stPlain))
+	}
+	// The reason comes last, cut to the room left: it can be long (a path),
+	// and must not push the state and the name out.
+	if left := w - l.width() - sepW; reason.Width() > 0 && n == len(items) && left >= minReason {
+		l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(reason, min(left, reason.Width())), stPlain))
+	}
+	if withHint {
+		gap := w - l.width() - sanitize.Line(hint).Width()
+		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, stFaint))
+	}
+	return l.fit(w)
+}
+
+// minReason is the fewest cells worth showing of a reason in the status
+// bar.
+const minReason = 12
+
+// reasonWidth is the width the reason adds to the status bar, separator
+// included.
+func reasonWidth(r sanitize.Safe, sepW int) int {
+	if r.Width() == 0 {
+		return 0
+	}
+	return sepW + r.Width()
+}
+
+// stateText is a server's connection state in words; the reason for "not
+// connected" is the status bar's last item.
+func stateText(s server) string {
+	switch {
+	case s.problem != "":
+		return "not connected"
+	case s.signedOut:
+		return "signed out"
+	case s.session == nil || s.state == client.Idle:
+		// Before the session's first state: it is about to connect.
+		return client.Connecting.String()
+	}
+	return s.state.String()
+}
+
+// welcomeLines draws the welcome screen (docs/DESIGN.md §7.1; the M2.2b
+// mockup's option A): short paragraphs at the top left, at most 64
+// columns wide, the address field, and a line under it saying where the
+// address connects, or why it cannot.
+func (m *Shell) welcomeLines(w, h int) ([]line, *tea.Cursor) {
+	g := m.glyphs()
+	tw := min(w-2, welcomeWidth)
+	var rows []line
+	para := func(s string, st style) {
+		for _, l := range wrap(s, tw) {
+			rows = append(rows, line{glyph(l, st)})
+		}
+	}
+	rows = append(rows, line{}, line{glyph("apron-tui", stBold)}, line{})
+	para("No servers yet. Type the address of an Apron server and press Enter to sign in.", stPlain)
+	rows = append(rows, line{})
+	para("An address looks like wss://chat.example/ws. A host name works too: chat.example becomes wss://chat.example/.", stFaint)
+	rows = append(rows, line{})
+	label := glyph("Address "+g.prompt, stBold)
+	lw := label.text.Width()
+	a := sanitize.Tail(string(m.addr), tw-lw-1)
+	fieldRow := len(rows)
+	rows = append(rows, line{label, sp(a, stPlain)})
+	indent := glyph(strings.Repeat(" ", lw), stPlain)
+	under := func(s string, st style) {
+		for _, l := range wrap(s, tw-lw) {
+			rows = append(rows, line{indent, glyph(l, st)})
+		}
+	}
+	typed := strings.TrimSpace(string(m.addr))
+	switch norm, err := auth.Normalize(typed); {
+	case typed == "":
+		under("for example chat.example", stFaint)
+	case err != nil:
+		under("not an address: "+err.Error(), stFaint)
+	case m.tried:
+		// The sign-in runs from here in M2.3.
+		under("Signing in from this screen comes in a later version. For now, quit (Ctrl+C) and run: apron-tui login "+norm, stPlain)
+	default:
+		under("connects to "+norm, stFaint)
+	}
+	rows = append(rows, line{})
+	para("Signing in shows a link to open in a browser, on this machine or another one.", stFaint)
+
+	out := make([]line, 0, h)
+	for i := 0; i < h-1; i++ {
+		var l line
+		if i < len(rows) {
+			l = append(line{glyph(" ", stPlain)}, rows[i]...)
+		}
+		out = append(out, l.fit(w))
+	}
+	out = append(out, m.status(w))
+	if fieldRow >= h-1 {
+		return out, nil
+	}
+	return out, tea.NewCursor(1+lw+a.Width(), fieldRow)
+}

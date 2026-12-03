@@ -136,10 +136,10 @@ the phone are checked once, at the end of M2.2.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | done | #40 |
-| **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | planned | |
+| **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | in review | #47 |
 | **c** sidebar + switcher | Rooms grouped by server, threads nested, `🔒`, numbers 1–9, `Ctrl+N`/`Ctrl+P`, `Ctrl+K` among joined rooms, `…` counts; rooms learned from messages without `rooms` | `Ctrl+K` switches among joined rooms; [UX-19] `…` counts; [V-UX-14] `Ctrl+C` quits and `Ctrl+K` closes the switcher (asks when the outbox is not empty, and `Up` reaching pending rows → M2.3); [UX-4] switcher golden; works without `rooms` (UI) | planned | |
 | **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling; `render.Body` cached per message snapshot and width (up to ~20 ms each for hostile 8 KiB markdown); `body.format` mapped to `Markdown` (N76) | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
-| **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI) | planned | |
+| **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room; a row for a server that is not connected and why (N79); the server's warnings: another protocol version (spec 3.1, DESIGN §1, as `tail` prints it) and a token that could not be saved (`Warning`, DESIGN §7.6) | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI); version and token warnings in the UI (found in the M2.2b spec review) | planned | |
 | **f** unread | Local cursor, `●` and bold, mention counts, the "new messages" divider, bell on mentions and private rooms, focus and idle rule | [UX-25]; [UX-6, V-UX-6]; [V-UX-5] divider in view; by hand: phone app in the background does not mark read | planned | |
 
 Not in M2.2: joining a room that is not joined from the switcher (M3.x,
@@ -226,10 +226,10 @@ places lists each part.
 19. Works without `history` and without `rooms`: done #12, #29, #35 (client and `tail`). UI: planned (M2.2c without `rooms`, M2.2e without `history`).
 20. Markdown goldens, gutter and reply marker [S-M3]: done #40.
 21. The shell:
-    - sidebar, pane, input and status bar at four sizes [UX-7]: planned (M2.2b); the growing input: open (M2.3);
-    - welcome screen [UX-1]: planned (M2.2b); Enter runs the sign-in and keeps the draft: open (M2.3);
-    - mode goldens and the `Esc` rule [UX-4]: planned (M2.2b stack and `Esc`, M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help and view: open (M2.4);
-    - binding table test [UX-3, decision 9]: planned (M2.2b);
+    - sidebar, pane, input and status bar at four sizes [UX-7]: in review #47 (`TestShellGolden`); the growing input: open (M2.3);
+    - welcome screen [UX-1]: in review #47 (`TestWelcomeGolden`); Enter runs the sign-in and keeps the draft: open (M2.3);
+    - mode goldens and the `Esc` rule [UX-4]: in review #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); planned (M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help and view: open (M2.4);
+    - binding table test [UX-3, decision 9]: in review #47 (`TestBindingTable`; `i` assumed until the terminals are recorded again, docs/BACKLOG.md);
     - `Ctrl+K` among joined rooms: planned (M2.2c);
     - loading rows and `…` counts [UX-19]: planned (M2.2c counts, M2.2e rows);
     - reconnect status shows the reason [UX-23]: open (M2.4).
@@ -240,7 +240,7 @@ places lists each part.
 26. Guest reconnects on its own: done #29 (`TestGuestNewIdentityDropsRooms`). `guest (new identity)` in the status bar and the notice per room [D1]: planned (M2.2e).
 27. `Alt+k` as `Esc`, `k` [V-UX-8]: open (M2.3). `Ctrl+C` with the switcher open asks to quit [V-UX-14]: planned (M2.2c: `Ctrl+C` quits, `Ctrl+K` closes the switcher); the question when the outbox is not empty, and `Up` reaching pending rows first: open (M2.3).
 28. Hostile-data UI test [S-M11]: planned (M2.2d; b and c test what they draw); input paths: open (M2.3).
-29. By hand in rex: 60-column split (M2.2b); phone app in the background, room not read (M2.2f); network down for two minutes and a day, swipe and tap (M2.4); sign in and cancel, phone keyboard (M2.3).
+29. By hand in rex: 60-column split: in review #47 (60 and 59 columns in rex, on a local aprond); phone app in the background, room not read (M2.2f); network down for two minutes and a day, swipe and tap (M2.4); sign in and cancel, phone keyboard (M2.3).
 
 ### M3
 

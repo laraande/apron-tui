@@ -95,7 +95,7 @@ func TestKeysArgs(t *testing.T) {
 
 func TestRunKeysListed(t *testing.T) {
 	var o, e bytes.Buffer
-	run(t.Context(), nil, &o, &e)
+	run(t.Context(), []string{"--help"}, &o, &e)
 	if !strings.Contains(e.String(), "keys    show what this terminal sends") {
 		t.Errorf("usage does not list keys: %q", e.String())
 	}

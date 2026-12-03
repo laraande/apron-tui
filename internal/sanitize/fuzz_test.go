@@ -205,3 +205,21 @@ func FuzzFit(f *testing.F) {
 		}
 	})
 }
+
+// FuzzTail: as FuzzLine, the end of Line's text without its cap, and never
+// wider than asked.
+func FuzzTail(f *testing.F) {
+	seeds(f)
+	f.Fuzz(func(t *testing.T, s string) {
+		for _, cells := range []int{0, 1, 2, 7, 80} {
+			out := Tail(s, cells).String()
+			checkSafe(t, "Tail", s, out, modeLine)
+			if w := uniseg.StringWidth(out); w > cells {
+				t.Fatalf("Tail(%q, %d) = %q, %d cells", s, cells, out, w)
+			}
+			if full := clean(s, modeLine, 0); !strings.HasSuffix(full, out) {
+				t.Fatalf("Tail(%q, %d) = %q, not an end of %q", s, cells, out, full)
+			}
+		}
+	})
+}
