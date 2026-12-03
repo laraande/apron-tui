@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly, Monday 06:41 UTC: the macOS tests and a fresh govulncheck.
+    # GitHub turns scheduled runs off after 60 days without activity in a
+    # public repository; re-enable the workflow in the Actions tab then.
+    - cron: "41 6 * * 1"
+  workflow_dispatch: # run by hand, e.g. for the macOS tests before a release
 
 permissions:
   contents: read
@@ -18,7 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Pull requests test on Linux amd64 and arm64 (arm64 is the Raspberry
+        # Pi target). macOS runners often queue for 20 minutes or more, and
+        # the local `go test -race` before each PR runs on a Mac (CLAUDE.md), so
+        # macOS runs only on pushes to main, the weekly run, and by hand.
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +63,10 @@ jobs:
           go-version-file: go.mod
       - name: staticcheck
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: go vet (darwin)
+        # PRs run no macOS tests, so vet the darwin build (harden_other.go
+        # and the other !linux files) here; it needs no macOS runner.
+        run: GOOS=darwin go vet ./...
 
   vulncheck:
     runs-on: ubuntu-latest
