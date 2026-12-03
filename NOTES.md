@@ -71,7 +71,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit` | open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (kept and applied); `TestN15_BufferedBelowFloorDropped` (below the floor) | open, interim |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
@@ -94,7 +94,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
-| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry` | open, interim |
+| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
@@ -374,6 +374,14 @@ was too large (the WebSocket library closes the connection).
   larger than the read limit: the room is marked failed, and the position is
   not requested again on its own (otherwise the client would reconnect in a
   loop). Design §6.5.
+- Implemented (M2.1d2): the close does not say which reply was too large, so
+  every `history` request pending at the close halves its room's limit. The
+  smaller limit stays for the room's next requests, across reconnects,
+  until a recovery of the room completes; then it is 200 again. A room that
+  fails at 10 stays failed across reconnects and buffers nothing; only the
+  retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
+  connections before the room fails. Test:
+  `TestN13_OversizedPageHalvesLimit`.
 
 ### N15. Buffered records at or below H (§4.3.5)
 
@@ -768,8 +776,12 @@ of messages that are not loaded inside segments).
   1/64, so a stuck store does not repeat the work on every frame. The session
   decides what to do (M2.1): show a notice, stop tracking rooms not in view
   (their segments can then go), or reconnect.
+- M2.1d2: the session calls `Evict` after each frame and reply, once its
+  records are applied and covered. Until the UI has a view (M2.2), it only
+  writes `Over` to the log when it changes; the notice and the choices
+  above come with the UI.
 - Tests: `TestN38_OverBudgetReported`; `TestEvictKeepsForwardFillOfRetry`
-  (nothing above `C` goes while a recovery runs).
+  (nothing above `C` goes while a recovery runs); `TestEvictAfterFrames`.
 
 ### N39. A room in both `joined` and `left` of one result (§4.2.1, §4.2.3)
 

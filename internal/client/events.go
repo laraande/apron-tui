@@ -133,6 +133,9 @@ type RoomRecovery struct {
 	// RetryIn: the server asked to wait (retry_after, N65); the room shows
 	// live records meanwhile and recovers by itself after RetryIn.
 	RetryIn time.Duration
+	// NoRetry: the room is not recovered on its own, not even after a
+	// reconnect; only Session.Retry runs it again (N13, P-m8).
+	NoRetry bool
 }
 
 // RoomRestarted reports a room whose log started over (N3): its messages

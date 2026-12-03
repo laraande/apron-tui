@@ -162,7 +162,7 @@ func TestN13_OversizedPageHalvesLimit(t *testing.T) {
 			t.Errorf("limits %s", got)
 		}
 		rr := waitFor[RoomRecovery](h)
-		if rr.Phase != PhaseFailed || rr.Reason != TooLargeReason {
+		if rr.Phase != PhaseFailed || rr.Reason != TooLargeReason || !rr.NoRetry {
 			t.Fatalf("event %+v", rr)
 		}
 		c.Notify("room_update", `{"updated":[`+roomRec("a", "130", "1")+`]}`)

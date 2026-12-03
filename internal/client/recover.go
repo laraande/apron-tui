@@ -335,7 +335,7 @@ func (l *loop) trackJoined(room string) {
 		l.store.SetTracked(room, true)
 		if !t.failed {
 			t.phase = PhaseFailed
-			l.failWith(&recovery{room: room}, RoomRecovery{RoomID: room, Phase: PhaseFailed, Reason: TooLargeReason})
+			l.failWith(&recovery{room: room}, RoomRecovery{RoomID: room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
 		}
 		return
 	}

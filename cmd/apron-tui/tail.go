@@ -418,6 +418,11 @@ func (t *tailer) recovery(ev client.RoomRecovery) {
 		t.e.Printf("tail: %s: the server delayed the messages sent while disconnected; catching up in %s", room, sanitize.Line(ev.RetryIn.Round(time.Second).String()))
 		return
 	}
+	if ev.Phase == client.PhaseFailed && ev.NoRetry {
+		// N13: tail has no retry key; a later run starts over.
+		t.e.Printf("tail: %s: messages sent while disconnected may be missing (%s); not retried in this run", room, sanitize.Line(ev.Reason))
+		return
+	}
 	if ev.Phase == client.PhaseFailed {
 		t.e.Printf("tail: %s: messages sent while disconnected may be missing (%s); retrying at the next reconnect", room, sanitize.Line(ev.Reason))
 		return
