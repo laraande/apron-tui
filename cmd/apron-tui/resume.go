@@ -1,0 +1,214 @@
+package main
+
+import (
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// saveEvery is how often a tail --resume writes its positions at most
+// (docs/DESIGN.md §6.2). It also writes on a disconnect, on a change of
+// identity, and on exit.
+const saveEvery = 2 * time.Second
+
+// resumeFlag is --resume[=name]: alone it names "default". As a boolean
+// flag it takes no separate word: --resume name reads name as the
+// address.
+type resumeFlag struct {
+	on   bool
+	name string
+}
+
+func (f *resumeFlag) String() string {
+	if f == nil || !f.on {
+		return ""
+	}
+	return f.name
+}
+
+func (f *resumeFlag) Set(v string) error {
+	switch v {
+	case "true":
+		f.on, f.name = true, "default"
+	case "false":
+		f.on, f.name = false, ""
+	default:
+		f.on, f.name = true, v
+	}
+	return nil
+}
+
+func (f *resumeFlag) IsBoolFlag() bool { return true }
+
+// resumer keeps the positions of one tail --resume (docs/DESIGN.md §6.2,
+// §8.12).
+type resumer struct {
+	name string
+	path string
+	pos  *persist.Positions // nil: nothing is used or saved (a newer file)
+	lock *persist.FileLock  // held while saving
+	// c0 is the saved checkpoint of each room, by user_id: where each room
+	// starts (client.Config.Positions).
+	c0     map[string]map[string]proto.LogID
+	saving bool
+	dirty  bool
+	last   time.Time
+	failed bool            // the last write failed, and it was said
+	told   map[string]bool // user_ids whose start was reported
+}
+
+// openResume takes the lock of the named tail and reads its positions
+// (docs/DESIGN.md §6.2, §7.7). A non-zero code ends tail.
+func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
+	dir, err := persist.EnsureServerDir(sd, addr)
+	if err != nil {
+		e.Printf("tail: %s", sanitize.Line(err.Error()))
+		return nil, 1
+	}
+	r := &resumer{name: name, path: persist.TailFile(dir, name), told: map[string]bool{}}
+	lock, ok, err := persist.TryLock(persist.TailLock(dir, name))
+	if err != nil {
+		e.Printf("tail: %s", sanitize.Line(err.Error()))
+		return nil, 1
+	}
+	if !ok {
+		// docs/DESIGN.md §6.2: one writer per file.
+		e.Printf("tail: another tail --resume=%s runs for this server; this one starts from the saved positions but saves none", sanitize.Line(name))
+	}
+	r.lock, r.saving = lock, ok
+	pos, how, err := persist.LoadPositions(r.path, addr)
+	switch {
+	case errors.Is(err, persist.ErrNewerPositions):
+		// docs/DESIGN.md §7.7: a newer file is never guessed at, nor
+		// written.
+		e.Printf("tail: %s was written by a newer apron-tui; printing from now, and saving no positions (update apron-tui to use it)", sanitize.Line(r.path))
+		r.release()
+		return r, 0
+	case err != nil:
+		r.release()
+		e.Printf("tail: %s", sanitize.Line(err.Error()))
+		return nil, 1
+	case how == persist.Discarded:
+		e.Printf("tail: %s is not a positions file of this server; it will be replaced", sanitize.Line(r.path))
+	}
+	r.pos = pos
+	r.c0 = map[string]map[string]proto.LogID{}
+	for _, u := range pos.Users() {
+		rooms := map[string]proto.LogID{}
+		for id, p := range pos.Rooms(u) {
+			// A value that is not a log_id is no position.
+			if c, err := proto.ParseLogID(p.Checkpoint); err == nil && proto.ValidOpaqueID(id) {
+				rooms[id] = c
+			}
+		}
+		r.c0[u] = rooms
+	}
+	return r, 0
+}
+
+// release stops saving and lets the lock go.
+func (r *resumer) release() {
+	r.saving = false
+	if r.lock != nil {
+		r.lock.Unlock()
+		r.lock = nil
+	}
+}
+
+// checkpoint records a room's new checkpoint (client.CheckpointMoved).
+// With --room only that room's moves: the others keep their saved
+// positions for a run that prints them.
+func (t *tailer) checkpoint(ev client.CheckpointMoved) {
+	r := t.res
+	if r == nil || !r.saving || !t.wants(ev.RoomID) {
+		return
+	}
+	c := ""
+	if ev.C > 0 {
+		c = ev.C.String()
+	}
+	r.pos.SetCheckpoint(ev.UserID, ev.RoomID, c)
+	r.dirty = true
+	if t.now().Sub(r.last) >= saveEvery {
+		t.flush()
+	}
+}
+
+// flush writes the positions when they changed. Lines are printed
+// unbuffered, so every line up to a saved checkpoint was written before
+// it (I3).
+func (t *tailer) flush() {
+	r := t.res
+	if r == nil || !r.saving || !r.dirty {
+		return
+	}
+	r.last = t.now()
+	if err := r.pos.Save(); err != nil {
+		if !r.failed {
+			t.e.Printf("tail: warning: could not save the positions: %s", sanitize.Line(err.Error()))
+		}
+		r.failed = true
+		return
+	}
+	r.dirty, r.failed = false, false
+}
+
+// resumeListed reports, once per user, where the listed rooms start.
+func (t *tailer) resumeListed(joined []client.Room) {
+	r := t.res
+	if r == nil || r.c0 == nil || r.told[t.user] {
+		return
+	}
+	r.told[t.user] = true
+	if !t.history {
+		t.e.Printf("tail: this server keeps no history; --resume prints from now")
+		return
+	}
+	saved := r.c0[t.user]
+	n := 0
+	var missing []string
+	for _, room := range joined {
+		if !t.wants(room.ID) {
+			continue
+		}
+		if _, ok := saved[room.ID]; ok {
+			n++
+		} else {
+			missing = append(missing, room.ID)
+		}
+	}
+	if n > 0 {
+		t.e.Printf("tail: resuming %s from the positions saved by --resume=%s", sanitize.Line(plural(n, "room")), sanitize.Line(r.name))
+	}
+	if n == 0 && len(missing) > 1 {
+		t.e.Printf("tail: no saved positions for --resume=%s; printing from now", sanitize.Line(r.name))
+		return
+	}
+	for _, id := range missing {
+		t.e.Printf("tail: no saved position for %s; printing from now", sanitize.Ident("#"+t.label(id)))
+	}
+}
+
+// resumeLive says, once, that a server without a room list gives no
+// positions to start from (N6, docs/DESIGN.md §6.7).
+func (t *tailer) resumeLive() {
+	r := t.res
+	if r == nil || r.c0 == nil || t.roomsCap || r.told[t.user] {
+		return
+	}
+	r.told[t.user] = true
+	t.e.Printf("tail: this server has no room list; --resume prints from now")
+}
+
+func plural(n int, s string) string {
+	if n == 1 {
+		return "1 " + s
+	}
+	return strconv.Itoa(n) + " " + s + "s"
+}

@@ -93,6 +93,8 @@ type track struct {
 	// seen is the greatest log_id of a live record counted while failed on
 	// this connection: a retry's C reaches it, as a buffer's top does.
 	seen store.LogID
+	// reported is the C last reported in CheckpointMoved.
+	reported store.LogID
 }
 
 // recovery is one room's Recover on one connection.
@@ -277,8 +279,11 @@ func (l *loop) trackListed(joined map[string]bool) {
 	for _, id := range sortedKeys(l.st.tracks) {
 		if !joined[id] {
 			// The listing reset it (docs/DESIGN.md §5.7 step 4): its
-			// buffer goes with it, as when leaving (P-m9).
+			// buffer goes with it, as when leaving (P-m9). A room seeded
+			// from a saved position (G7) loses its tip here too.
 			l.untrack(id, false)
+			l.store.ResetRoom(id)
+			l.forget(id)
 		}
 	}
 	for _, id := range sortedKeys(joined) {
@@ -653,6 +658,15 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 		l.complete(t, r)
 		return
 	}
+	// I2d (G5): C moves to the page's last_log_id. Every record of the
+	// slice [after, last] is applied, and the buffered ones lie above H, so
+	// I1 holds up to it; a run that ends now resumes from the next page.
+	lo := r.lo
+	if tip, ok := l.tip(r.room); ok {
+		lo = tip.Hi + 1
+	}
+	l.store.Cover(r.room, lo, p.Last)
+	l.moved(r.room)
 	// §4.3.2: the next position comes from last_log_id, never from a
 	// record.
 	l.forward(r, p.Last+1)
@@ -692,6 +706,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed = PhaseLive, true, nil, false, 0, false
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, false)
+	l.moved(room)
 	if wasFailed {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
 	}
@@ -701,6 +716,59 @@ func (l *loop) complete(t *track, r *recovery) {
 		l.enqueue(room)
 	}
 	l.pump()
+}
+
+// moved reports the room's C when it changed (Config.Checkpoints). A
+// room without a tip reports nothing: a saved value that lags is safe
+// (I3).
+func (l *loop) moved(room string) {
+	t := l.tracked(room)
+	if !l.s.cfg.Checkpoints || t == nil {
+		return
+	}
+	tip, ok := l.tip(room)
+	if !ok || tip.Hi == t.reported {
+		return
+	}
+	t.reported = tip.Hi
+	l.emit(CheckpointMoved{UserID: l.st.userID, RoomID: room, C: tip.Hi})
+}
+
+// forget reports that the room's position is gone: the user left it, or
+// it is not joined now.
+func (l *loop) forget(room string) {
+	if l.s.cfg.Checkpoints {
+		l.emit(CheckpointMoved{UserID: l.st.userID, RoomID: room})
+	}
+}
+
+// seed gives each room of the signed-in user with a saved checkpoint C0
+// (Config.Positions) an empty tip [C0+1, C0], and tracks it from the auth
+// result on (G7): its live records buffer, so none prints ahead of the
+// catch-up, and its recovery pages forward from C0+1 (docs/DESIGN.md
+// §6.2, §6.4 step 3). The empty tip says nothing about records up to C0,
+// so I1 holds. Step 1 (N3) and step 2 then apply to C0 as to any C. Once
+// per user per process: afterwards the process's own C is the better one.
+func (l *loop) seed() {
+	user := l.st.userID
+	if l.st.seeded == user || len(l.s.cfg.Positions[user]) == 0 || !l.server.HasCapability("history") {
+		return
+	}
+	l.st.seeded = user
+	for _, id := range sortedKeys(l.s.cfg.Positions[user]) {
+		c0 := l.s.cfg.Positions[user][id]
+		if !proto.ValidOpaqueID(id) || c0 < 1 || c0 > proto.MaxLogID || l.st.tracks[id] != nil {
+			continue
+		}
+		if _, ok := l.tip(id); ok {
+			continue
+		}
+		l.store.Cover(id, c0+1, c0)
+		// tipped: history discarded past C0 rebuilds from the floor
+		// (Config.Rebuild), as after any clear.
+		l.st.tracks[id] = &track{phase: PhasePending, tipped: true, reported: c0, rec: &recovery{room: id}}
+		l.store.SetTracked(id, true)
+	}
 }
 
 // fail is the failure outcome of docs/DESIGN.md §6.5: the buffer applies,
@@ -759,6 +827,7 @@ func (l *loop) counted(room string, lg store.LogID) {
 	case PhaseLive:
 		if tip, ok := l.tip(room); ok && lg > tip.Hi {
 			l.store.Cover(room, tip.Hi+1, lg)
+			l.moved(room)
 		}
 	case PhasePending, PhaseRecovering:
 		if r := l.buffering(room); r != nil {
@@ -888,9 +957,13 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// docs/DESIGN.md §6.4 "Leaving": stop the recovery, drop the
 		// buffer, and forget its messages, segments, and C; a later join
 		// starts as a new room.
+		tracked := l.tracked(id) != nil
 		l.untrack(id, false)
 		l.store.ResetRoom(id)
 		delete(l.heads, id)
+		if tracked {
+			l.forget(id)
+		}
 	}
 	if l.listed {
 		for _, id := range roomIDs(u.Joined) {

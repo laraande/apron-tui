@@ -1,0 +1,169 @@
+package persist
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const addr = "wss://chat.example/ws"
+
+func positionsPath(t *testing.T) string {
+	t.Helper()
+	dir, err := EnsureServerDir(filepath.Join(t.TempDir(), "state"), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return TailFile(dir, "default")
+}
+
+func TestTailNames(t *testing.T) {
+	for _, ok := range []string{"default", "a", "phone_2", "x-y", strings.Repeat("a", 32)} {
+		if !ValidTailName(ok) {
+			t.Errorf("%q refused", ok)
+		}
+	}
+	for _, bad := range []string{"", strings.Repeat("a", 33), "../x", "a/b", "a.b", "a b", "é", "a\n"} {
+		if ValidTailName(bad) {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if got := TailFile("/s", "n"); got != "/s/tail-n.json" {
+		t.Errorf("file %s", got)
+	}
+	if got := TailLock("/s", "n"); got != "/s/tail-n.lock" {
+		t.Errorf("lock %s", got)
+	}
+}
+
+// docs/DESIGN.md §6.2: a round trip keeps each user's rooms apart, carries
+// read cursors and other users through, and forgets a checkpoint without
+// losing the read cursor.
+func TestPositionsRoundTrip(t *testing.T) {
+	path := positionsPath(t)
+	p, how, err := LoadPositions(path, addr)
+	if err != nil || how != Missing {
+		t.Fatalf("%v, %v", how, err)
+	}
+	p.SetCheckpoint("ada", "general", "100")
+	p.SetCheckpoint("ada", "ops", "200")
+	p.SetCheckpoint("bob", "general", "50")
+	p.SetCheckpoint("ada", "nothing", "") // nothing to forget: no entry
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("%v, %v", fi.Mode(), err)
+	}
+	// A read cursor written by another build (the UI, later) is kept.
+	b, _ := os.ReadFile(path)
+	b = []byte(strings.Replace(string(b), `"checkpoint": "200"`, `"checkpoint": "200", "read": "150"`, 1))
+	if err := WritePrivate(path, b); err != nil {
+		t.Fatal(err)
+	}
+	p, how, err = LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	if got := p.Users(); len(got) != 2 || got[0] != "ada" || got[1] != "bob" {
+		t.Errorf("users %v", got)
+	}
+	want := map[string]Position{"general": {Checkpoint: "100"}, "ops": {Checkpoint: "200", Read: "150"}}
+	if got := p.Rooms("ada"); !maps.Equal(got, want) {
+		t.Errorf("ada %v", got)
+	}
+	p.SetCheckpoint("ada", "ops", "")
+	p.SetCheckpoint("ada", "general", "")
+	want = map[string]Position{"ops": {Read: "150"}}
+	if got := p.Rooms("ada"); !maps.Equal(got, want) {
+		t.Errorf("after forgetting: %v", got)
+	}
+	if got := p.Rooms("carol"); len(got) != 0 {
+		t.Errorf("carol %v", got)
+	}
+}
+
+// docs/DESIGN.md §7.7: an invalid file or one of another address is
+// discarded (and replaced at the next Save); a newer one is an error and is
+// left alone; an unsafe one is refused.
+func TestPositionsFileRules(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		how        Load
+		newer      bool
+	}{
+		{"not JSON", "{", Discarded, false},
+		{"no version", `{"address":"` + addr + `","users":{}}`, Discarded, false},
+		{"other address", `{"version":1,"address":"wss://other/","users":{"ada":{"rooms":{"a":{"checkpoint":"5"}}}}}`, Discarded, false},
+		{"users not an object", `{"version":1,"address":"` + addr + `","users":[]}`, Discarded, false},
+		{"duplicate key", `{"version":1,"version":1,"address":"` + addr + `"}`, Discarded, false},
+		{"null user", `{"version":1,"address":"` + addr + `","users":{"ada":null}}`, Loaded, false},
+		{"unknown keys", `{"version":1,"address":"` + addr + `","later":true,"users":{"ada":{"rooms":{"a":{"checkpoint":"5","x":1}}}}}`, Loaded, false},
+		{"newer", `{"version":2,"anything":"else"}`, 0, true},
+		{"newer, invalid UTF-8 elsewhere", "{\"version\":3,\"x\":\"\xff\"}", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := positionsPath(t)
+			if err := WritePrivate(path, []byte(tc.body)); err != nil {
+				t.Fatal(err)
+			}
+			p, how, err := LoadPositions(path, addr)
+			if tc.newer {
+				if !errors.Is(err, ErrNewerPositions) {
+					t.Errorf("err %v", err)
+				}
+				return
+			}
+			if err != nil || how != tc.how {
+				t.Fatalf("%v, %v", how, err)
+			}
+			if how == Discarded && len(p.Users()) != 0 {
+				t.Errorf("discarded file kept users %v", p.Users())
+			}
+		})
+	}
+	path := positionsPath(t)
+	if err := os.WriteFile(path, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("0644 file: %v", err)
+	}
+	os.Remove(path)
+	if err := os.Symlink("/etc/hosts", path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadPositions(path, addr); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("symlink: %v", err)
+	}
+}
+
+func FuzzParsePositions(f *testing.F) {
+	f.Add([]byte(`{"version":1,"address":"` + addr + `","users":{"ada":{"rooms":{"a":{"checkpoint":"5","read":"4"}},"active_room":"a"}}}`))
+	f.Add([]byte(`{"version":2}`))
+	f.Add([]byte(`{"version":1,"address":"` + addr + `","users":{"ada":null,"bob":{"rooms":null}}}`))
+	f.Add([]byte(`[]`))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		pf, ok, err := parsePositions(b, addr)
+		if err != nil && !errors.Is(err, ErrNewerPositions) {
+			t.Fatalf("error %v", err)
+		}
+		if !ok {
+			return
+		}
+		// What loads can be used and written back.
+		p := &Positions{path: filepath.Join(t.TempDir(), "p.json"), f: pf}
+		for _, u := range p.Users() {
+			for id := range p.Rooms(u) {
+				p.SetCheckpoint(u, id, "")
+			}
+		}
+		if err := p.Save(); err != nil {
+			t.Fatalf("save: %v", err)
+		}
+	})
+}

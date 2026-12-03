@@ -85,6 +85,15 @@ type Config struct {
 	// since it prints every joined room; the UI opens threads one by one
 	// (M3).
 	OpenThreads bool
+	// Positions holds the saved checkpoint C0 of each room, by user_id
+	// then room_id: where tail --resume starts (docs/DESIGN.md §6.2). At
+	// the first sign-in of a user, each of that user's rooms takes C0 as
+	// an empty tip [C0+1, C0] and waits for its recovery, which pages
+	// forward from C0+1 without a cap (G7). Read only; nil for none.
+	Positions map[string]map[string]proto.LogID
+	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
+	// the caller can save it (docs/DESIGN.md §6.2).
+	Checkpoints bool
 }
 
 // EndError is why a connection ended, and why Run returned when the
@@ -204,6 +213,9 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
+	// seeded is the user_id whose Config.Positions were seeded; a later
+	// sign-in of the same user keeps the C of this process.
+	seeded string
 }
 
 // loop is the state of one connection.
@@ -1029,6 +1041,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	l.newIdentity = prev != "" && prev != ar.You.UserID
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", Previous: prev})
+	l.seed()
 	if l.server.HasCapability("rooms") {
 		return l.list()
 	}

@@ -135,15 +135,29 @@ type RoomRecovery struct {
 // were cleared, and it recovers as a new room (Config.Start).
 type RoomRestarted struct{ RoomID string }
 
+// CheckpointMoved reports a tracked room's new checkpoint C, for the
+// caller to save (Config.Checkpoints, docs/DESIGN.md §6.2). C moves under
+// I2 only, so a saved value never runs ahead of what was applied (I3). C
+// is 0 when the room's position is forgotten: the user left it, or it is
+// not among the user's joined rooms now. A position that was cleared
+// meanwhile (history discarded, N3) is not reported until the room has a
+// new one: a saved value that lags is always safe.
+type CheckpointMoved struct {
+	UserID string
+	RoomID string
+	C      proto.LogID
+}
+
 // Notice is a connection-level error that did not end the session (§1.1).
 type Notice struct{ Text string }
 
-func (StateChanged) event()   {}
-func (ServerChanged) event()  {}
-func (SignedIn) event()       {}
-func (RoomsListed) event()    {}
-func (MessageApplied) event() {}
-func (Notice) event()         {}
-func (RoomRecovery) event()   {}
-func (RoomRestarted) event()  {}
-func (Warning) event()        {}
+func (StateChanged) event()    {}
+func (ServerChanged) event()   {}
+func (SignedIn) event()        {}
+func (RoomsListed) event()     {}
+func (MessageApplied) event()  {}
+func (Notice) event()          {}
+func (RoomRecovery) event()    {}
+func (RoomRestarted) event()   {}
+func (CheckpointMoved) event() {}
+func (Warning) event()         {}

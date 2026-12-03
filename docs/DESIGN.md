@@ -863,9 +863,10 @@ The invariants:
   exceptions (N37).
 - **I2.** `C` advances only (a) when a recovery completes, to the greatest of
   `H` and the buffered records, (b) in phase `live`, by a live record of
-  that room, or (c) when the page cap ends a forward fill, to the
-  `last_log_id` of the last validated page (D§6.4 step 3). In each case I1
-  holds up to the new value.
+  that room, (c) when the page cap ends a forward fill, to the
+  `last_log_id` of the last validated page (D§6.4 step 3), or (d) during a
+  forward fill, to the `last_log_id` of each validated page once its records
+  are applied (D§6.4 step 3, N67). In each case I1 holds up to the new value.
 - **I3.** The persisted checkpoint is never greater than a value that `C` held
   while I1 was true. Lagging behind is always safe. Running ahead loses
   messages.
@@ -888,7 +889,8 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
   servers/<key>/token.lock            lock held across an auth round trip (D§7.6)
   servers/<key>/state.json     0600   checkpoints and read cursors
   servers/<key>/state.lock            advisory lock: one writer of state.json
-  servers/<key>/tail-<name>.json 0600 checkpoints of a named `tail`
+  servers/<key>/tail-<name>.json 0600 checkpoints of a named `tail --resume`
+  servers/<key>/tail-<name>.lock      advisory lock: one writer of tail-<name>.json
   logs/<key>/debug.log, .1     0600   only with --debug; one per server, rotated (D§9.6)
 ```
 
@@ -919,11 +921,24 @@ D§7.7.
   same directory (`os.CreateTemp`), mode 0600, `fsync`, `rename`.
 - **Single writer:** the UI process takes `state.lock`. A second UI process on
   the same server runs with persistence off, and says so. `tail` writes only
-  its own file.
+  its own file, `tail-<name>.json`, which has the shape above without
+  `active_room`; it carries `read` through unchanged (G11). It takes
+  `tail-<name>.lock` with a non-blocking try; a second `tail --resume` with
+  the same name starts from the saved positions, saves none, and says so.
+  The client reports each move of `C` (`CheckpointMoved`, after the records
+  it covers), and `tail` writes them with the same timing as above. Its
+  lines go to stdout unbuffered, so a saved checkpoint never passes a line
+  that was not written (I3).
 - **What it is used for.** The store is not persisted, so after a restart `C0`
   is a position, not a checkpoint in the sense of I1. It is used as:
   1. the resume point of `apron-tui tail --resume` (everything after `C0`,
-     paged forward, no cap), where nothing but the position matters;
+     paged forward, no cap), where nothing but the position matters. At
+     the `auth` result of the first sign-in of a user in the process, each
+     of that user's rooms with a `C0` gets the empty tip `[C0+1, C0]` and is
+     `pending` (G7): its live records buffer, so none prints ahead of the
+     catch-up, and its recovery runs steps 1 to 3 against `C0` as against
+     any `C`. The empty tip claims no record, so I1 holds. A room with a
+     `C0` that the listing does not show as joined loses it;
   2. the fallback for the read cursor when the server keeps none (D§6.4
      step 7);
   3. the "changed" mark of a thread that is not open (D§6.4);
@@ -1037,6 +1052,7 @@ Recover(room):
            Trim(room, F); add the "discarded" row; goto 4
          apply every record of page.rooms/messages/reactions/memberships
          if !page.more: break
+         tip.hi := page.last_log_id                      -- I2d (N67); a tip from F when there was none
          after := page.last_log_id + 1                   -- never from a record (§4.3.2)
          if pages >= cap:
            tip.hi := page.last_log_id                    -- I2c. The old tip becomes an older segment;
@@ -1223,7 +1239,7 @@ The forward rule must never be applied to it.
 | Outcome | Action |
 |---|---|
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
-| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
+| Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is unchanged; the room is `pending`. Pages already applied are harmless (replay rule). The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. The next request for that position uses half the `limit`, down to 10. If it still fails at 10, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, and that position is not requested again on its own (P-m8). |
 
@@ -2222,8 +2238,20 @@ something can be stored, N53), otherwise how to store a token.
   all strings ASCII-escaped, for scripts.
 - `--resume[=name]` starts from the persisted checkpoint, paged forward
   without a cap; without it, only live messages print: each room starts at
-  its head (N63). Across a clean restart each change prints once; after a
-  crash, some may print again (I3).
+  its head (N63), and nothing is saved. Across a clean restart each change
+  prints once; after a crash, some may print again (I3). `name` (default
+  `default`) is `[A-Za-z0-9_-]{1,32}` and picks the file
+  `tail-<name>.json` (D§6.2); it takes `=`, since `--resume name` reads
+  `name` as the address. A room without a saved position says `no saved
+  position for #room; printing from now`; rooms with one say `resuming N
+  rooms from the positions saved by --resume=name`. With `--room`, only
+  that room's position is saved; the others keep theirs (N68). An account
+  that is not stored (`--token`, `--token-stdin`, `$APRON_TOKEN`) resumes
+  too: the file holds positions, never credentials. `--guest` without
+  `--save` is a new identity each run, so `--resume` with it is a usage
+  error (N68). A server without `history` or without `rooms` has no
+  positions to start from: `tail` says so and prints from now (`rooms`:
+  N6, M2.1d).
 - Within one run, a reconnect recovers as D§6 says, so nothing is skipped:
   the changes made while it was disconnected print after `live`, in `log_id`
   order, then the live ones. A page may be compacted (§4.3.4): a message

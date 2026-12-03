@@ -191,6 +191,7 @@ user stored for that server unless you add `--replace`.
 | `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
+| `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
 | `--debug` | Log every frame to the server's `debug.log` (tail prints where), with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
 | `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
@@ -209,6 +210,23 @@ never work (a bad certificate, not an Apron server) ends it instead.
 `tail` starts at the present: it prints messages sent after it started, not
 the room's history.
 
+With `--resume`, `tail` saves where it is in each room, and the next run
+with `--resume` starts there: what was sent in between prints first, oldest
+first, then the new messages. Across a clean stop (Ctrl-C) every message
+prints once; after a crash or a power cut a few may print again, but none
+are skipped. A room it has no position for yet prints from now, and says so.
+
+- `--resume=name` keeps a separate set of positions, for example one per
+  machine or per script (letters, digits, `_` and `-`, up to 32). Write it
+  with `=`: in `--resume name`, `name` is read as the server address.
+- With `'#room'`, only that room's position is saved; the other rooms keep
+  theirs for a run that prints them.
+- It works with the stored account and with `--token`, `--token-stdin`, or
+  `$APRON_TOKEN` (the file holds positions, never the token). With
+  `--guest` it needs `--save`: an unsaved guest is someone new each run.
+- Two `tail --resume` with the same name on the same server: the second
+  one starts from the saved positions but saves nothing, and says so.
+
 Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
 the address can never work, or a config or state file is refused; 2 when the command cannot start: a usage
 error, an address that is refused, no account stored for the server, or a
@@ -225,6 +243,9 @@ error, an address that is refused, no account stored for the server, or a
 
 # Without an address: the one server in servers.toml
 ./apron-tui tail
+
+# Pick up where the last --resume run stopped
+./apron-tui tail --resume chat.example/ws
 ```
 
 ## `apron-tui logout`
@@ -301,6 +322,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | Settings (none yet). The program never writes it. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
+| `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
 
 `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME` move these. The program refuses

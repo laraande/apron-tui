@@ -123,6 +123,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
 | N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail` | open, interim |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
+| N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
+| N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1361,6 +1363,39 @@ once, with the destination `room_id` and `prev_room_id`.
   the destination resets (N3) in between, the copy applies as new and
   `tail` prints the message twice.
 - Test: `TestN66_MoveIntoBufferingRoomApplies`.
+
+### N67. A checkpoint during a forward fill (§4.3.5, §4.3.2)
+
+§4.3.5 step 3 pages forward from `C + 1` until `more: false`, and step 4
+says "the checkpoint is now H". Nothing says whether C may move before
+that.
+
+- Question: may a client advance its checkpoint to a page's
+  `last_log_id` once the page is applied, before the recovery completes?
+- Interim: yes (Design §6.1, I2d). Every record of the slice
+  `[after, last_log_id]` is applied (§4.3.2: the bounds describe the slice
+  before compaction), and buffered live records lie above H, so the room is
+  complete up to `last_log_id`. A `tail --resume` stopped during a long
+  catch-up then resumes at the next page, and a failure after some pages
+  keeps them. The fixtures' profile moves C only at completion; no fixture
+  checks C between pages.
+- Tests: `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty`.
+
+### N68. What `tail --resume` saves (ours)
+
+Two cases the spec leaves to the client:
+
+- With `--room`, `tail` still recovers every joined room, but prints one.
+  Interim: only the printed room's checkpoint is saved; the others keep
+  their saved values, so a later run without `--room` prints what they got
+  meanwhile.
+- An account that is not stored (`--token`, `--token-stdin`,
+  `$APRON_TOKEN`) is the same user on every run. Interim: it reads and
+  writes the tail file, which holds positions, never credentials. `--guest`
+  without `--save` is a new identity each run, so `--resume` with it is a
+  usage error (exit 2).
+- Tests: `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`,
+  `TestN68_GuestAndNameUsage`.
 
 ## Closed
 

@@ -50,6 +50,8 @@ type model struct {
 	floor  store.LogID // F: the server keeps the records from it on (§4.3.3)
 	signed bool        // the current connection's auth was answered
 	seen   map[string]int
+	// onEvent, when set, sees every event in order, before the checks.
+	onEvent func(Event)
 }
 
 func (m *model) head() store.LogID {
@@ -184,6 +186,9 @@ func (m *model) check(step int, atRest bool) {
 	for {
 		select {
 		case e := <-m.h.events:
+			if m.onEvent != nil {
+				m.onEvent(e)
+			}
 			if ma, ok := e.(MessageApplied); ok {
 				k := ma.Message.MessageID + "@" + ma.Message.LogID
 				m.seen[k]++
