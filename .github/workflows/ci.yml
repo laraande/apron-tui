@@ -14,9 +14,14 @@ on:
 permissions:
   contents: read
 
+# A newer run cancels an older one of the same event on the same ref, on
+# main too: the newest commit includes everything before it, and a run
+# left waiting behind a queued macOS job held up every later push to main.
+# The event is in the group so that a push does not cancel the weekly or
+# a hand-started run (each waits for macOS), nor they a push run.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
