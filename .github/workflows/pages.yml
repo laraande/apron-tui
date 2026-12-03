@@ -1,11 +1,14 @@
 name: Pages
 
 # Publishes docs/mockups to the gh-pages branch, which GitHub Pages serves
-# (Settings → Pages: deploy from branch gh-pages, folder /), with an index
-# page built from docs/PLAN.md by tools/pages-index:
-#   main          https://<owner>.github.io/<repo>/  (the index)
+# (Settings → Pages: deploy from branch gh-pages, folder /), with front
+# pages built by tools/pages-index: the project journal, from GitHub's
+# pull requests and workflow runs and the notes in docs/journal, and the
+# plan, from docs/PLAN.md:
+#   main          https://<owner>.github.io/<repo>/  (the journal)
+#                 https://<owner>.github.io/<repo>/plan.html
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
-#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/mockups/<page>.html
+#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal, plan and mockups)
 # A pull request gets a comment with its links, updated on each push; its
 # preview is deleted when it closes. Pages copies of mockups are public,
 # like the repository.
@@ -16,9 +19,18 @@ on:
     paths:
       - docs/mockups/**
       - docs/PLAN.md
+      - docs/journal/**
       - tools/pages-index/**
       - .github/workflows/pages.yml
       - .github/scripts/pages-publish.sh
+  # Nightly, 12:07 UTC (04:07 PST, 05:07 PDT), after the nightly CI run has
+  # had time to finish, so the journal shows a day's runs even without a
+  # merge; and by hand. GitHub turns scheduled runs off after 60 days
+  # without activity in a public repository; re-enable the workflow in the
+  # Actions tab then.
+  schedule:
+    - cron: "7 12 * * *"
+  workflow_dispatch:
   # Every pull request event runs, without a paths filter: a closed pull
   # request must remove its preview even if its last diff no longer touches
   # the mockups. The job looks at the files itself. Not pull_request_target:
@@ -45,7 +57,7 @@ jobs:
     # also sends edited for closed ones, and a run then would bring the
     # preview back.
     if: >-
-      github.event_name == 'push' ||
+      github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.action != 'edited' ||
         (github.event.pull_request.state == 'open' && github.event.changes.title)))
@@ -53,12 +65,15 @@ jobs:
     permissions:
       contents: write # push gh-pages
       pull-requests: write # the preview comment
+      actions: read # the workflow runs, for the journal
     defaults:
       run:
         shell: bash # bash -eo pipefail: a failing command in a pipe fails the step
     env:
       PR: ${{ github.event.pull_request.number }}
       ACTION: ${{ github.event.action }}
+      # The journal's days: the project's working day, not GitHub's UTC.
+      PAGES_ZONE: America/Los_Angeles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,18 +99,26 @@ jobs:
             git worktree add -q --detach "$RUNNER_TEMP/main" FETCH_HEAD
             (cd "$RUNNER_TEMP/main" && go build -o "$RUNNER_TEMP/pages-index-main" ./tools/pages-index)
             echo "PAGES_INDEX=$RUNNER_TEMP/pages-index-main" >> "$GITHUB_ENV"
+            # Until the journal is on main, main's tool takes only -prs.
+            if git cat-file -e FETCH_HEAD:tools/pages-index/journal.go 2>/dev/null; then
+              echo "PAGES_JOURNAL_MAIN=1" >> "$GITHUB_ENV"
+            fi
           fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             go build -o "$RUNNER_TEMP/pages-index-pr" ./tools/pages-index
-            echo "PAGES_INDEX_PREVIEW=$RUNNER_TEMP/pages-index-pr" >> "$GITHUB_ENV"
-            echo "PAGES_PLAN_PREVIEW=$PWD/docs/PLAN.md" >> "$GITHUB_ENV"
+            {
+              echo "PAGES_INDEX_PREVIEW=$RUNNER_TEMP/pages-index-pr"
+              echo "PAGES_PLAN_PREVIEW=$PWD/docs/PLAN.md"
+              echo "PAGES_NOTES_PREVIEW=$PWD/docs/journal"
+            } >> "$GITHUB_ENV"
           fi
           {
             echo "PAGES_MAIN=$MAIN"
             echo "PAGES_PRS_REPO=$GITHUB_REPOSITORY"
           } >> "$GITHUB_ENV"
       - name: Publish main
-        if: github.event_name == 'push'
+        # A push to main, the nightly run, or by hand.
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/pages-publish.sh publish mockups docs/mockups
@@ -108,7 +131,7 @@ jobs:
           # The list first: grep -q stops reading early, which with
           # pipefail would turn a match into a failed gh.
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
-          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
+          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Publish the preview
@@ -137,12 +160,12 @@ jobs:
           if [ "$ACTION" = closed ]; then
             body="$marker"$'\n'"Preview removed: the pull request is closed."
           elif [ "$TOUCHED" != true ]; then
-            body="$marker"$'\n'"Preview removed: the pull request no longer changes the mockups, the plan or the Pages files."
+            body="$marker"$'\n'"Preview removed: the pull request no longer changes the mockups, the plan, the journal or the Pages files."
           elif [ -z "$(ls -A docs/mockups 2>/dev/null)" ]; then
             # The script removed the preview: there is no page to link.
             body="$marker"$'\n'"No preview: there are no mockups."
           else
-            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the plan]($root/)"$'\n'
+            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html)"$'\n'
             for f in "${pages[@]}"; do
               name=$(basename "$f")
               body+=$'\n'"- [$name]($base/$(jq -rn --arg s "$name" '$s|@uri'))"

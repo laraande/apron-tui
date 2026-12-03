@@ -88,7 +88,7 @@ internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell gri
 internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
 internal/ui/         Bubble Tea models only
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
-tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages index from docs/PLAN.md
+tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md)
 ```
 
 Dependency direction (an arrow means "imports"; nothing imports upward):

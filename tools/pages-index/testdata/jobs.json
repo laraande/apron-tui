@@ -1,0 +1,22 @@
+{
+ "101": [
+  {
+   "name": "lint",
+   "conclusion": "failure"
+  },
+  {
+   "name": "test (ubuntu-latest)",
+   "conclusion": "success"
+  }
+ ],
+ "102": [
+  {
+   "name": "test (ubuntu-latest)",
+   "conclusion": "success"
+  },
+  {
+   "name": "test (macos-latest)",
+   "conclusion": "cancelled"
+  }
+ ]
+}

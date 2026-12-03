@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview of #44: apron-tui plan</title>
+<title>Preview of #44: apron-tui journal</title>
 <style>
  
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
@@ -42,46 +42,135 @@ aside p{margin:0;color:var(--mut);font-size:14px}
 code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 details{margin-top:6px;font-size:14px}
 summary{cursor:pointer;color:var(--mut)}
+.nav{font-size:15px;margin:-16px 0 24px}
+.day{border-top:2px solid var(--ink);padding:12px 0 18px}
+.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
+.day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.day h2 .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.now{margin:8px 0 4px;font-weight:500}
+.day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
+.day dt{color:var(--mut);font-size:14px;padding-top:2px}
+.day dd{margin:0}
+.day dd ul{margin:0;padding-left:18px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.chips li{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px}
+.chips li.off{border-style:dashed;border-color:var(--mut)}
+.quiet{color:var(--mut);margin:8px 0 0}
+.ok{color:var(--ok)}
+.bad{color:light-dark(#b3261e,#ff8a80)}
+.note{border-left:3px solid var(--acc);padding:6px 12px;margin-top:12px;background:light-dark(#fff,#202226);border-radius:0 6px 6px 0}
+.note h3{font-size:16px;margin:0}
+.note h4{font-size:14px;margin:10px 0 2px}
+.note p,.note ul{margin:4px 0 0}
+.note small{color:var(--mut)}
+.month h2{font-size:17px;margin:18px 0 6px}
+.month ul{list-style:none;margin:0;padding:0;font-size:14px}
+.month li{padding:3px 0;border-bottom:1px solid var(--line)}
+.plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
-<div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/44">pull request #44</a>: its plan and mockups. <a href="../../">The site from main</a></div>
+<div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/44">pull request #44</a>: the journal with its notes, its plan and mockups. <a href="../../">The site from main</a></div>
 <div class="wrap">
 <h1>apron-tui</h1>
-<p class="lede">Terminal client for the Apron chat protocol. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
+<p class="lede">Terminal client for the Apron chat protocol. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the America/Los_Angeles time zone.</p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
 <div class="cols">
 <main>
-<section class="inc">
- <header><span class="id">M0.1</span><span class="tag done">done</span></header>
- <p class="scope"><code>internal/proto</code>: codec</p>
- <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/5" title="the codec">#5</a></li></ul>
+<article class="day today">
+ <h2><span class="tag">Today</span> Thursday 3 December 2026</h2>
+ <p class="now">Now: M2.2 Read-only UI — sliced · a done · b in review · c planned</p>
+ <dl>
+  <dt>Merged</dt><dd><ul class="chips"><li class="off" title="docs(plan): the plan"><a href="https://github.com/laraande/apron-tui/pull/37">#37</a> the plan</li><li title="feat(render): markdown (M2.2a)"><a href="https://github.com/laraande/apron-tui/pull/40">#40</a> <span class="id">M2.2a</span> markdown</li></ul></dd>
+  <dt>To plan</dt><dd>1 of 2 in the plan</dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="ci: closed without merge"><a href="https://github.com/laraande/apron-tui/pull/39">#39</a> closed without merge</li><li class="off" title="feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)"><a href="https://github.com/laraande/apron-tui/pull/44">#44</a> shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)</li></ul></dd>
+  <dt>Decisions</dt><dd><ul><li>Days run in Pacific time.</li><li>CodeQL stays in CI, not in a local hook.</li></ul></dd>
+  <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
+   <p><a href="https://github.com/laraande/apron-tui/pull/40">#40</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 4 nits, all fixed.</li><li><b>Security review:</b> no findings &lt;script&gt;alert(1)&lt;/script&gt;</li></ul>
+  </details></dd>
+  <dt>CI</dt><dd>6 runs: 2 passed, <span class="bad">1 failed</span> (<a href="https://github.com/laraande/apron-tui/actions/runs/101">lint</a> on #41), 1 with a job cancelled before it ran or finished (<a href="https://github.com/laraande/apron-tui/actions/runs/102">test (macos-latest)</a> on main), 1 cancelled, 1 running · median 5 min</dd>
+  <dt>CodeQL</dt><dd>1 run: 1 passed · median 4 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 1 h 35 min, longest 2 h 39 min (<a href="https://github.com/laraande/apron-tui/pull/40">#40</a>)</dd>
+ </dl>
+<div class="note">
+ <h3>Mockups on GitHub Pages</h3>
+ <small>by laraande · <code>docs/journal/2026-12-03-pages.md</code></small><p>Mockups now live on <b>GitHub Pages</b>, with a preview per pull request. A second line of the same paragraph, with <code>&lt;script&gt;</code> as text.</p><h4>Decisions</h4><ul><li>Days run in Pacific time.</li><li>CodeQL stays in CI, not in a local hook.</li></ul><h4>Next</h4><ul><li>The journal.</li></ul>
+</div>
+</article>
+<article class="day">
+ <h2>Wednesday 2 December</h2>
+ <dl>
+  <dt>Merged</dt><dd><ul class="chips"><li title="feat(client): backoff (M2.1a)"><a href="https://github.com/laraande/apron-tui/pull/31">#31</a> <span class="id">M2.1a</span> backoff</li><li class="off" title="fix(tail): close code"><a href="https://github.com/laraande/apron-tui/pull/35">#35</a> close code</li></ul></dd>
+  <dt>To plan</dt><dd>1 of 2 in the plan</dd>
+  <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/35">#35</a> close code</dd>
+  <dt>CI</dt><dd>2 runs: 2 passed · median 4 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 3 h 45 min, longest 6 h 30 min (<a href="https://github.com/laraande/apron-tui/pull/35">#35</a>)</dd>
+ </dl>
+ <details><summary>1 note: Recovery edges</summary>
+<div class="note">
+ <h3>Recovery edges</h3>
+ <small><code>docs/journal/2026-12-02-recovery.md</code></small><p>No author line here.</p>
+</div>
+ </details>
+</article>
+<article class="day">
+ <h2>Tuesday 1 December</h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
+ </dl>
+</article>
+<article class="day">
+ <h2>Monday 30 November</h2>
+ <dl>
+  <dt>CI</dt><dd>2 runs: 1 passed, <span class="bad">1 failed</span> (<a href="https://github.com/laraande/apron-tui/actions/runs/103">failure</a> on #33) · median 4 min</dd>
+ </dl>
+</article>
+<article class="day">
+ <h2>Friday 27 November</h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
+ </dl>
+</article>
+<article class="day">
+ <h2>Thursday 26 November</h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
+ </dl>
+</article>
+<article class="day">
+ <h2>Wednesday 25 November</h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
+ </dl>
+</article>
+<article class="day">
+ <h2>Tuesday 24 November</h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
+ </dl>
+</article>
+<section class="month">
+ <h2>November 2026</h2>
+ <ul><li>Fri 20 Nov · opened <a href="https://github.com/laraande/apron-tui/pull/50">#50</a></li></ul>
 </section>
-<section class="inc">
- <header><span class="id">M2.1</span><span class="tag done">done</span></header>
- <p class="scope">Reconnect | recovery</p>
- <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/31" title="backoff">#31</a> M2.1a</li><li><a href="https://github.com/laraande/apron-tui/pull/34" title="limits &#34;quoted&#34;">#34</a> M2.1d2</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/35" title="a fix">#35</a> fix</li></ul>
+<section class="month">
+ <h2>October 2026</h2>
+ <ul><li>Thu 1 Oct · merged <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
 </section>
-<section class="inc">
- <header><span class="id">M2.2</span><span class="tag now">now</span></header>
- <p class="scope">Read-only UI — sliced</p>
- <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/36" title="early">#36</a> fix, ahead of M2.2</li></ul>
- <ul class="slices">
-  <li><span class="id">a</span><span class="name">render</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a></li>
-  <li><span class="id">b</span><span class="name">welcome &#43; shell</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/42">#42</a> <a href="https://github.com/laraande/apron-tui/pull/45">#45</a> <a class="mock" href="mockups/m2.2b-shell.html">mockup</a></li>
-  <li><span class="id">c</span><span class="name">sidebar</span><span class="tag later">planned</span></li>
- </ul>
-</section>
-<section class="inc">
- <header><span class="id">M3.x</span><span class="tag later">next</span></header>
- <p class="scope">Commands &lt;script&gt;alert(1)&lt;/script&gt;</p>
-</section>
-<section class="inc">
- <header><span class="id">Other work</span></header>
- <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/1">#1</a> DESIGN revision 3</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/26">#26</a> <code>Conventional</code> Commits &amp; <b>more</b></li></ul>
+<section class="month">
+ <h2>September 2026</h2>
+ <ul><li>Wed 30 Sep · opened <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
 </section>
 </main>
 <aside>
+<section>
+ <h2>The plan</h2>
+ <div class="plan-row"><span class="id">M0.1</span><span class="tag done">done</span></div>
+ <div class="plan-row"><span class="id">M2.1</span><span class="tag done">done</span></div>
+ <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b in review</span> <span>c planned</span></div>
+ <div class="plan-row"><span class="id">M3.x</span><span class="tag later">next</span></div>
+ <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
+</section>
 </aside>
 </div>
 </div>

@@ -1,0 +1,240 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func pacific(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loc
+}
+
+func at(s string) time.Time {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// A day is a Pacific day, in winter and in summer time: GitHub's UTC
+// evening belongs to the day before.
+func TestDayBoundary(t *testing.T) {
+	loc := pacific(t)
+	for _, c := range []struct{ utc, day string }{
+		{"2026-12-03T07:59:00Z", "2026-12-02"}, // 23:59 PST
+		{"2026-12-03T08:00:00Z", "2026-12-03"}, // 00:00 PST
+		{"2026-07-01T06:59:00Z", "2026-06-30"}, // 23:59 PDT
+		{"2026-07-01T07:00:00Z", "2026-07-01"}, // 00:00 PDT
+	} {
+		d := Data{PRs: []ghPR{{Number: 1, Title: "x", CreatedAt: at(c.utc), MergedAt: ptr(at(c.utc))}}}
+		j := buildJournal(at("2027-01-01T20:00:00Z"), loc, nil, d)
+		if len(j.Recent) != 1 || j.Recent[0].Date.Format(time.DateOnly) != c.day {
+			t.Errorf("%s: got %+v, want the day %s", c.utc, j.Recent, c.day)
+		}
+	}
+}
+
+// Today is always shown, even with nothing in it; quiet days before it
+// are not; after RecentDays days the rest go by month.
+func TestJournalTiers(t *testing.T) {
+	loc := pacific(t)
+	var d Data
+	for i := range 10 {
+		day := at("2026-11-01T20:00:00Z").AddDate(0, 0, i*4)
+		d.Runs = append(d.Runs, ghRun{ID: int64(i), Name: "CI", Status: "completed", Conclusion: "success", CreatedAt: day})
+	}
+	d.PRs = []ghPR{{Number: 9, Title: "open, only created", CreatedAt: at("2026-08-01T20:00:00Z")}}
+	j := buildJournal(at("2026-12-25T20:00:00Z"), loc, nil, d)
+	if !j.Today.Quiet() || j.Today.Date.Format(time.DateOnly) != "2026-12-25" {
+		t.Errorf("today: %+v", j.Today)
+	}
+	if len(j.Recent) != RecentDays || j.Recent[0].Date.Format(time.DateOnly) != "2026-12-07" {
+		t.Errorf("recent: %d days, first %v", len(j.Recent), j.Recent[0].Date)
+	}
+	var months []string
+	for _, m := range j.Months {
+		months = append(months, m.Name+":"+string(rune('0'+len(m.Days))))
+	}
+	if got := strings.Join(months, " "); got != "November 2026:3 August 2026:1" {
+		t.Errorf("months: %s", got)
+	}
+}
+
+// Failed runs are split by cause: a failed job, a job cancelled (GitHub
+// gave up waiting for a runner), or no jobs on record.
+func TestRunCauses(t *testing.T) {
+	d := &Day{}
+	run := func(id int64, concl string) ghRun {
+		return ghRun{ID: id, Name: "CI", Branch: "main", Status: "completed", Conclusion: concl,
+			StartedAt: at("2026-12-03T18:00:00Z"), UpdatedAt: at("2026-12-03T18:05:00Z")}
+	}
+	addRun(d, run(1, "success"), nil)
+	addRun(d, run(2, "failure"), []ghJob{{"lint", "failure"}, {"test (macos-latest)", "cancelled"}})
+	addRun(d, run(3, "failure"), []ghJob{{"test (ubuntu-latest)", "success"}, {"test (macos-latest)", "cancelled"}})
+	addRun(d, run(4, "failure"), nil)
+	addRun(d, run(5, "cancelled"), nil)
+	addRun(d, run(6, "skipped"), nil)
+	addRun(d, ghRun{ID: 7, Name: "CI", Status: "queued", PR: 12}, nil)
+	d.finish(nil)
+	w := d.MainCI()
+	if w.Runs != 6 || w.Passed != 1 || w.Cancelled != 1 || w.Going != 1 || w.Median != 5*time.Minute {
+		t.Errorf("counts: %+v", w)
+	}
+	want := []RunNote{{ID: 2, Jobs: "lint", Where: "main"}, {ID: 4, Jobs: "failure", Where: "main"}}
+	if !slices.Equal(w.Failed, want) {
+		t.Errorf("failed: %+v", w.Failed)
+	}
+	if len(w.JobCancelled) != 1 || w.JobCancelled[0].Jobs != "test (macos-latest)" {
+		t.Errorf("job cancelled: %+v", w.JobCancelled)
+	}
+}
+
+// Planned is what the plan lists under an increment or a slice; the rest,
+// and the plan's own off-plan rows, are dashed.
+func TestPlanned(t *testing.T) {
+	src, err := os.ReadFile("testdata/plan.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := ParsePlan(string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged := at("2026-12-03T18:00:00Z")
+	var d Data
+	for _, n := range []int{5, 35, 40, 26, 77} {
+		d.PRs = append(d.PRs, ghPR{Number: n, Title: "feat(x): y", CreatedAt: merged, MergedAt: &merged})
+	}
+	j := buildJournal(merged, pacific(t), p, d)
+	var got []string
+	for _, m := range j.Today.Merged {
+		got = append(got, strings.TrimSpace(m.Inc+" "+map[bool]string{true: "off", false: "on"}[m.Unplanned]))
+	}
+	if want := "M0.1 on|off|off|M2.2a on|off"; strings.Join(got, "|") != want {
+		t.Errorf("got %s, want %s", strings.Join(got, "|"), want)
+	}
+	if j.Today.Planned != 2 || j.Now == nil || j.Now.ID != "M2.2" {
+		t.Errorf("planned %d, now %+v", j.Today.Planned, j.Now)
+	}
+}
+
+func TestReviewLines(t *testing.T) {
+	body := "intro\r\n**Not here**\r\n## Reviews\r\n\r\n**Code review** (`high`): 4 nits, all fixed. Detail.\r\n" +
+		"- **Security review:** no findings\r\n  - **nested** no\r\nplain\r\n### Reviews\r\n**Spec review:** " +
+		strings.Repeat("é", 200) + "\r\n## After\r\n**Gone**"
+	got := reviewLines(body)
+	if len(got) != 3 || got[0] != "**Code review** (`high`): 4 nits, all fixed." ||
+		got[1] != "**Security review:** no findings" || !strings.HasSuffix(got[2], "…") || len(got[2]) > maxReviewLine+len("…") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestDuration(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "0 min", 6*time.Minute + 20*time.Second: "6 min", 65 * time.Minute: "1 h 5 min",
+		27 * time.Hour: "1 d 3 h",
+	} {
+		if got := duration(d); got != want {
+			t.Errorf("duration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+func TestParseNote(t *testing.T) {
+	loc := pacific(t)
+	n, err := parseNote("2026-12-03-pages.md", "# T\nby some-one\n\nA\nb.\n\n## Decisions\n- one\n  more\n- two\nafter\n\n## Next\n- x\n", loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Title != "T" || n.Author != "some-one" || n.Date.Format(time.DateOnly) != "2026-12-03" ||
+		!slices.Equal(n.Decisions, []string{"one more", "two"}) || len(n.Blocks) != 6 || n.Blocks[0].Text != "A b." {
+		t.Errorf("got %+v", n)
+	}
+	for name, c := range map[string][2]string{
+		"bad name":   {"pages.md", "# T\n"},
+		"upper case": {"2026-12-03-Pages.md", "# T\n"},
+		"bad date":   {"2026-13-03-x.md", "# T\n"},
+		"no title":   {"2026-12-03-x.md", "T\n"},
+		"empty":      {"2026-12-03-x.md", ""},
+		"bad login":  {"2026-12-03-x.md", "# T\nby <b>\n"},
+		"h3":         {"2026-12-03-x.md", "# T\n### x\n"},
+		"too long":   {"2026-12-03-x.md", "# T\n" + strings.Repeat("a", maxNote)},
+	} {
+		if _, err := parseNote(c[0], c[1], loc); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestLoadNotesErrors(t *testing.T) {
+	loc := pacific(t)
+	if n, err := loadNotes(filepath.Join(t.TempDir(), "none"), loc); n != nil || err != nil {
+		t.Errorf("a missing dir: %v %v", n, err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Notes.md"), []byte("# T\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadNotes(dir, loc); err == nil || !strings.Contains(err.Error(), "Notes.md") {
+		t.Errorf("a bad name: %v", err)
+	}
+}
+
+// The repository's own notes must parse: a broken note fails here, in CI,
+// rather than the site's build.
+func TestRealNotes(t *testing.T) {
+	if _, err := loadNotes("../../docs/journal", pacific(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func FuzzParseNote(f *testing.F) {
+	for _, p := range []string{"testdata/journal/2026-12-03-pages.md", "testdata/journal/2026-12-02-recovery.md"} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(string(b))
+	}
+	f.Fuzz(func(t *testing.T, src string) {
+		n, err := parseNote("2026-12-03-x.md", src, time.UTC)
+		if err != nil {
+			return
+		}
+		d := Data{Notes: []*Note{n}}
+		out, err := render("journal", Page{Repo: "a/b", Journal: buildJournal(at("2026-12-03T20:00:00Z"), time.UTC, nil, d)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(out), "<script") {
+			t.Fatalf("unescaped markup in %q", out)
+		}
+	})
+}
+
+func FuzzReviewLines(f *testing.F) {
+	f.Add("## Reviews\n**Code review**: fine. More.\n- **x** <script>\n")
+	f.Fuzz(func(t *testing.T, body string) {
+		for _, l := range reviewLines(body) {
+			if !strings.HasPrefix(l, "**") || len(l) > maxReviewLine+len("…") || strings.Contains(l, "\n") {
+				t.Fatalf("line %q", l)
+			}
+			stripped := strings.NewReplacer("<code>", "", "</code>", "", "<b>", "", "</b>", "").Replace(string(inline(l)))
+			if strings.ContainsAny(stripped, "<>") {
+				t.Fatalf("inline(%q) = %q", l, stripped)
+			}
+		}
+	})
+}

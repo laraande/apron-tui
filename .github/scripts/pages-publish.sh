@@ -11,17 +11,25 @@
 # the first run. Two runs at once (a merge and a closed PR) both fetch the
 # tip and push; the one that loses refetches and tries again.
 # Env: PAGES_REMOTE (default origin), PAGES_BRANCH (default gh-pages).
-# Indexes (tools/pages-index), each optional:
+# The front pages (tools/pages-index: the journal and the plan), each
+# optional:
 #   PAGES_INDEX          main's build of the tool: rewrite the site's
-#                        index.html from main's docs/PLAN.md, fetched from
-#                        branch PAGES_MAIN (default main) in every attempt,
-#                        so a retry never pushes an older plan
-#   PAGES_PRS_REPO       owner/name: fetch the open pull requests' titles
-#                        with gh in every attempt, for the root index
-#   PAGES_INDEX_PREVIEW  the pull request's build, and PAGES_PLAN_PREVIEW
-#                        its PLAN.md: a preview publish writes the preview's
-#                        own index (a pull request's tool never writes the
-#                        site's front page)
+#                        index.html and plan.html from main's docs/PLAN.md
+#                        and docs/journal, fetched from branch PAGES_MAIN
+#                        (default main) in every attempt, so a retry never
+#                        pushes an older plan
+#   PAGES_JOURNAL_MAIN   set when main's tool builds the journal (an older
+#                        one takes only -prs)
+#   PAGES_PRS_REPO       owner/name: fetch the pull requests and workflow
+#                        runs with gh, once, and the jobs of failed runs
+#                        that the site's data/ci-jobs.json does not have
+#                        yet; that file keeps them between runs
+#   PAGES_ZONE           the time zone of the journal's days (default UTC)
+#   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
+#                        PLAN.md and PAGES_NOTES_PREVIEW its docs/journal:
+#                        a preview publish writes the preview's own pages
+#                        (a pull request's tool never writes the site's
+#                        front pages)
 set -euo pipefail
 
 remote=${PAGES_REMOTE:-origin}
@@ -70,6 +78,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [ -n "${PAGES_PRS_REPO:-}" ]; then
+	gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=all&per_page=100" \
+		--jq '.[] | {number, title, state, created_at, merged_at, body: (.body // "")}' |
+		jq -s . > "$work/prs.json"
+	gh api --paginate "repos/$PAGES_PRS_REPO/actions/runs?per_page=100" \
+		--jq '.workflow_runs[] | {id, name, head_branch, pr: (.pull_requests[0].number // 0), status, conclusion, created_at, run_started_at, updated_at}' |
+		jq -s . > "$work/runs.json"
+	echo '{}' > "$work/jobs.json"
+fi
+
 for attempt in 1 2 3 4 5; do
 	git worktree remove --force "$site" 2>/dev/null || true
 	rm -rf "$site"
@@ -103,19 +121,48 @@ for attempt in 1 2 3 4 5; do
 		parent=$(dirname "$dir")
 		[ "$parent" != . ] && rm -rf "${site:?}/$parent"
 	fi
+	journal=()
+	if [ -f "$work/runs.json" ]; then
+		# The jobs of failed runs, which tell a failed job from one GitHub
+		# cancelled: the site keeps those it has, and only new ones are
+		# fetched (jobs.json holds an earlier attempt's).
+		cache=$site/data/ci-jobs.json
+		mkdir -p "$site/data"
+		[ -f "$cache" ] || echo '{}' > "$cache"
+		jq -s '.[0] * .[1]' "$cache" "$work/jobs.json" > "$work/known.json"
+		mv "$work/known.json" "$work/jobs.json"
+		for id in $(jq -r --slurpfile known "$work/jobs.json" '.[]
+			| select(.status == "completed" and (.conclusion | IN("success", "cancelled", "skipped", "neutral") | not))
+			| .id | tostring | select($known[0][.] == null)' "$work/runs.json"); do
+			gh api "repos/$PAGES_PRS_REPO/actions/runs/$id/jobs?per_page=100" \
+				--jq '[.jobs[] | {name, conclusion}]' > "$work/run-jobs.json"
+			jq --arg id "$id" --slurpfile j "$work/run-jobs.json" '.[$id] = $j[0]' "$work/jobs.json" > "$work/known.json"
+			mv "$work/known.json" "$work/jobs.json"
+		done
+		cp "$work/jobs.json" "$cache"
+		journal=(-prs "$work/prs.json" -runs "$work/runs.json" -jobs "$cache" -zone "${PAGES_ZONE:-UTC}")
+	fi
 	if [ -n "${PAGES_INDEX_PREVIEW:-}" ] && [ "$cmd" = publish ] && [[ $dir =~ ^pr-preview/pr-([0-9]+)/ ]]; then
-		"$PAGES_INDEX_PREVIEW" -site "$site" -plan "$PAGES_PLAN_PREVIEW" -preview "${BASH_REMATCH[1]}"
+		notes=()
+		[ -n "${PAGES_NOTES_PREVIEW:-}" ] && notes=(-notes "$PAGES_NOTES_PREVIEW")
+		"$PAGES_INDEX_PREVIEW" -site "$site" -plan "$PAGES_PLAN_PREVIEW" -preview "${BASH_REMATCH[1]}" \
+			${journal[@]+"${journal[@]}"} ${notes[@]+"${notes[@]}"} # bash 3.2: an empty array is unset
 	fi
 	if [ -n "${PAGES_INDEX:-}" ]; then
 		git fetch -q --depth=1 "$remote" "${PAGES_MAIN:-main}"
 		git show FETCH_HEAD:docs/PLAN.md > "$work/plan-main.md"
-		prs=()
-		if [ -n "${PAGES_PRS_REPO:-}" ]; then
-			gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=open&per_page=100" \
-				--jq '.[] | {number, title}' | jq -s . > "$work/prs.json"
-			prs=(-prs "$work/prs.json")
+		args=()
+		if [ -n "${PAGES_JOURNAL_MAIN:-}" ]; then
+			rm -rf "$work/main"
+			mkdir "$work/main"
+			if git cat-file -e FETCH_HEAD:docs/journal 2>/dev/null; then
+				git archive FETCH_HEAD docs/journal | tar -x -C "$work/main"
+			fi
+			args=(${journal[@]+"${journal[@]}"} -notes "$work/main/docs/journal")
+		elif [ -f "$work/prs.json" ]; then
+			args=(-prs "$work/prs.json") # the previews' titles
 		fi
-		"$PAGES_INDEX" -site "$site" -plan "$work/plan-main.md" ${prs[@]+"${prs[@]}"} # bash 3.2: an empty array is unset
+		"$PAGES_INDEX" -site "$site" -plan "$work/plan-main.md" ${args[@]+"${args[@]}"}
 	fi
 	# Serve the files as they are, without a Jekyll build.
 	touch "$site/.nojekyll"

@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"fmt"
 	"html/template"
 	"os"
@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // mockupName is docs/mockups/<id><slice>-<words>.html: m2.2a-render.html
@@ -147,28 +148,57 @@ func statusClass(s string) string {
 	}
 }
 
-//go:embed index.html.tmpl
-var pageTmpl string
+//go:embed *.tmpl
+var tmplFS embed.FS
 
-var page = template.Must(template.New("index").Funcs(template.FuncMap{
-	"inline": inline,
-	"class":  statusClass,
-}).Parse(pageTmpl))
+// pages are the site's two pages; the functions that need the repository
+// are set for each render.
+var pages = template.Must(template.New("").Funcs(funcs("")).ParseFS(tmplFS, "*.tmpl"))
 
-// Page is what the template draws.
+func funcs(repo string) template.FuncMap {
+	return template.FuncMap{
+		"inline": inline,
+		"class":  statusClass,
+		"dur":    duration,
+		"prurl":  func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) },
+		"runurl": func(id int64) string { return fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id) },
+	}
+}
+
+// duration writes d to the minute: "6 min", "2 h 5 min", "3 d 4 h".
+func duration(d time.Duration) string {
+	m := int(d.Round(time.Minute) / time.Minute)
+	switch {
+	case m < 60:
+		return fmt.Sprintf("%d min", m)
+	case m < 24*60:
+		return fmt.Sprintf("%d h %d min", m/60, m%60)
+	default:
+		return fmt.Sprintf("%d d %d h", m/(24*60), m%(24*60)/60)
+	}
+}
+
+// Page is what the templates draw.
 type Page struct {
 	Repo     string
 	Preview  int // the pull request this page previews; 0 for main
 	Plan     *Plan
+	Journal  *Journal
+	Zone     string // where the journal's days start
 	Loose    []string
 	Previews []Preview
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }
 
-func render(p Page) ([]byte, error) {
+// render draws page name ("journal" or "plan") of p.
+func render(name string, p Page) ([]byte, error) {
+	t, err := pages.Clone()
+	if err != nil {
+		return nil, err
+	}
 	var b bytes.Buffer
-	if err := page.Execute(&b, p); err != nil {
+	if err := t.Funcs(funcs(p.Repo)).ExecuteTemplate(&b, name+".html.tmpl", p); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

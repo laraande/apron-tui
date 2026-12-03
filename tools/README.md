@@ -3,8 +3,10 @@
 Repo tooling: programs that help build, check or publish this project but
 are not part of apron-tui.
 
-- `pages-index`: the index page of the GitHub Pages site, from
-  `docs/PLAN.md` (run by `.github/workflows/pages.yml`).
+- `pages-index`: the front pages of the GitHub Pages site (run by
+  `.github/workflows/pages.yml`): the project journal, from GitHub's pull
+  requests and workflow runs and the notes in `docs/journal`, and the plan,
+  from `docs/PLAN.md`.
 
 A tool may move to a module of its own and serve other projects, so:
 
