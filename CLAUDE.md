@@ -123,8 +123,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   new Go patch or minor release ships, bump it in its own PR (`go mod edit
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
 - CI (`.github/workflows/ci.yml`) must be green: tests on Linux amd64 and
-  arm64 (macOS on pushes to `main`, weekly, and by hand; PRs rely on the
-  local run on a Mac), staticcheck, govulncheck, and cross-builds for
+  arm64 (macOS nightly and by hand; PRs and pushes rely on the local run
+  on a Mac), staticcheck, govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
   CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA;
   bump them deliberately.
