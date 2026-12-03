@@ -206,3 +206,19 @@ func TestFrameTimeLocal(t *testing.T) {
 		t.Errorf("log: %s", got)
 	}
 }
+
+// docs/DESIGN.md §9.6: a diagnostic line goes through the redaction by
+// key: conn_state stays readable, a key named state is redacted as an
+// OAuth state would be.
+func TestLoggerRedactsStateKey(t *testing.T) {
+	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.Logger().Info("connection ended", "conn_state", "disconnected", "state", "SECRET-STATE")
+	got := readLog(t, l.Path())
+	if !strings.Contains(got, `"conn_state":"disconnected"`) || strings.Contains(got, "SECRET-STATE") {
+		t.Errorf("log: %s", got)
+	}
+}

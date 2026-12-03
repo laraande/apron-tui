@@ -2594,7 +2594,12 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   - a frame that does not parse is logged as its length only;
   - the log is rotated at 10 MiB, one old file kept;
   - every line carries local time with its offset;
-  - each end of a connection writes a `connection ended` line: the state,
+  - the redaction is by key, so the client's own diagnostics never use a
+    secret key (`state`, `token`, `code`, `code_verifier`, `credential`,
+    `write_url`), nor `url`, `avatar` or `ext`, which are rewritten, for a
+    value it means to show: the connection state is `conn_state`;
+  - each end of a connection writes a `connection ended` line: the state
+    (`conn_state`),
     the reason, the socket error or the WebSocket close code and reason,
     how long the connection lasted, and how long since the last frame or
     pong. The reason shown to the user names the close code

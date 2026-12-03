@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -102,7 +104,7 @@ func TestCloseCodeLoggedAndShown(t *testing.T) {
 		t.Errorf("reason %q; want %q", ee.Reason, want)
 	}
 	m := endEntry(t, log.String())
-	if m["close_code"] != float64(1012) || m["close_reason"] != "restarting" || m["state"] != "disconnected" {
+	if m["close_code"] != float64(1012) || m["close_reason"] != "restarting" || m["conn_state"] != "disconnected" {
 		t.Errorf("logged %v", m)
 	}
 	for _, k := range []string{"time", "connected_for", "since_last_frame", "err"} {
@@ -146,7 +148,7 @@ func TestStopLogged(t *testing.T) {
 	h.cancel()
 	<-h.done
 	m := endEntry(t, log.String())
-	if m["state"] != "stopped" || m["connected_for"] == nil {
+	if m["conn_state"] != "stopped" || m["connected_for"] == nil {
 		t.Errorf("logged %v", m)
 	}
 	if n := strings.Count(log.String(), `"connection ended"`); n != 1 {
@@ -170,7 +172,32 @@ func TestBareCloseCode(t *testing.T) {
 	if !errors.As(err, &de) || de.Reason != "the server closed the connection (1001 going away)" {
 		t.Errorf("DialBare = %v", err)
 	}
-	if m := endEntry(t, log.String()); m["close_code"] != float64(1001) {
+	if m := endEntry(t, log.String()); m["close_code"] != float64(1001) || m["conn_state"] != "disconnected" {
+		t.Errorf("logged %v", m)
+	}
+}
+
+// docs/DESIGN.md §9.6: the "connection ended" line, written through the
+// real debug log and its redaction, keeps the connection state readable
+// (it was logged as "state", which the log redacts as an OAuth state).
+func TestConnStateReadableInDebugLog(t *testing.T) {
+	srv := fakeserver.Start(t)
+	dl, err := debuglog.Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dl.Close()
+	h := start(t, srv, func(c *Config) { c.Log = dl.Logger() })
+	c := srv.Accept()
+	signIn(t, c, guestServer, `{"joined":[]}`)
+	h.waitState(Live)
+	c.CloseWith(websocket.StatusServiceRestart, "restarting")
+	h.waitEnd(Closed)
+	b, err := os.ReadFile(dl.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := endEntry(t, string(b)); m["conn_state"] != "disconnected" {
 		t.Errorf("logged %v", m)
 	}
 }

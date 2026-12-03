@@ -135,7 +135,7 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 		b.runErr = b.conn.Run(rctx)
 		if rctx.Err() == nil {
 			// docs/DESIGN.md §9.6: how the connection ended, for --debug.
-			attrs := []any{"reason", lostReason(b.runErr, nil), "err", fmt.Sprint(b.runErr)}
+			attrs := []any{"conn_state", "disconnected", "reason", lostReason(b.runErr, nil), "err", fmt.Sprint(b.runErr)}
 			var ce websocket.CloseError
 			if errors.As(b.runErr, &ce) {
 				attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
