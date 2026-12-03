@@ -94,6 +94,13 @@ type Config struct {
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
 	// the caller can save it (docs/DESIGN.md §6.2).
 	Checkpoints bool
+	// PageCap is the most forward pages one recovery of the room loads
+	// before it loads the newest page instead, leaving a gap between
+	// (docs/DESIGN.md §6.4 step 3, I2c, decision 3). nil or 0: no cap.
+	// The UI: 20 for the room in view, 5 for others. tail: nil, since it
+	// prints every change. C then reaches H (step 5), past the gap, so a
+	// caller that resumes from saved checkpoints (Positions) sets no cap.
+	PageCap func(roomID string) int
 }
 
 // EndError is why a connection ended, and why Run returned when the
@@ -202,6 +209,8 @@ func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
 // (docs/DESIGN.md §5.5 "keep the store").
 type sessionState struct {
 	store *store.Store
+	// over: the last Evict left the store past its budget (N38).
+	over bool
 	// userID is the identity of the latest sign-in; "" before the first.
 	userID string
 	// signedIn: a connection signed in once. After it, every end but
@@ -258,7 +267,9 @@ type loop struct {
 	byReq   map[string]*recovery // history request id -> its recovery
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
-	pumping bool                 // pump runs
+	// alone: the recovery at MinPageLimit that runs by itself (N13).
+	alone   *recovery
+	pumping bool // pump runs
 	// heads is the latest_log_id of each room in this connection's room
 	// record frames: the H of its recoveries.
 	heads map[string]store.LogID
@@ -579,11 +590,16 @@ func (l *loop) run() error {
 				l.pingErr = nil
 			}
 		case m := <-l.msgs:
-			if err := l.handle(m); err != nil {
+			err := l.handle(m)
+			if err != nil {
 				return err
 			}
+			// docs/DESIGN.md §4.6: after each frame, and after timers and
+			// commands, which can apply a whole buffer.
+			l.evict()
 		case f := <-l.s.cmds:
 			f(l)
+			l.evict()
 		}
 	}
 }

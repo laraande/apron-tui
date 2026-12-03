@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -60,6 +62,18 @@ const Slots = 4
 // PageLimit is the limit of each history request (docs/DESIGN.md §6.4).
 const PageLimit = 200
 
+// MinPageLimit is the least limit that halving reaches (N13,
+// docs/DESIGN.md §6.5).
+const MinPageLimit = 10
+
+// BufferMax is the most records a room's buffer holds. One more drops the
+// buffer and restarts the recovery; the recovery fails after MaxRestarts
+// restarts (docs/DESIGN.md §6.3, V-P-4).
+const (
+	BufferMax   = 10000
+	MaxRestarts = 3
+)
+
 // N65: a retry_after wait up to ShortWait keeps the room buffering; a
 // longer one shows its live records meanwhile. After MaxWaits replies in a
 // row without a completion the room fails.
@@ -95,6 +109,22 @@ type track struct {
 	seen store.LogID
 	// reported is the C last reported in CheckpointMoved.
 	reported store.LogID
+	// minH is the least H of the next recovery on this connection: the
+	// greatest log_id of the records a full buffer dropped (V-P-4). The
+	// new pages bring them back, and C cannot pass them.
+	minH store.LogID
+	// dropLo is the least log_id a full buffer dropped on this connection:
+	// a room without a tip that starts from its head pages forward from
+	// it, so the dropped records still come (V-P-4).
+	dropLo store.LogID
+	// limit is the limit of the room's history requests until a recovery
+	// completes; 0 is PageLimit. It halves when the connection closes on
+	// an oversized frame while one of them is pending (N13).
+	limit int
+	// tooLarge: that happened at MinPageLimit. The room stays failed and is
+	// not requested again on its own, across reconnects; Retry clears it
+	// (N13, P-m8).
+	tooLarge bool
 }
 
 // recovery is one room's Recover on one connection.
@@ -122,10 +152,16 @@ type recovery struct {
 	lastID  string // the id of the request a retry_after answered
 	resend  bool   // started again after a wait: send req, do not start over
 	slot    bool   // holds one of the Slots
+
+	restarts int         // buffer overflows on this connection (V-P-4)
+	low      store.LogID // the least log_id buffered since the last overflow
+	pages    int         // forward pages of this run, for the cap (I2c)
+	gap      bool        // the cap was reached: the newest page is a new segment
 }
 
 type buffered struct {
 	reactions bool // a reactions record; else a message
+	lg        store.LogID
 	raw       jsontext.Value
 }
 
@@ -179,6 +215,11 @@ func (l *loop) beginBuffering() {
 	// One auth per connection: a second sign-in on the same connection
 	// (M2.3) must not replace a recovery that holds a slot.
 	for id, t := range l.st.tracks {
+		if t.tooLarge {
+			// N13: not requested on its own; its live records apply.
+			t.phase, t.rec = PhaseFailed, nil
+			continue
+		}
 		t.phase = PhasePending
 		t.rec = &recovery{room: id}
 	}
@@ -188,6 +229,11 @@ func (l *loop) beginBuffering() {
 // buffers go, and every tracked room is pending (docs/DESIGN.md §6.5
 // "Disconnect during recovery"). C is unchanged.
 func (l *loop) endConnection() {
+	if errors.Is(l.cause, websocket.ErrMessageTooBig) {
+		for _, id := range sortedKeys(l.byReq) {
+			l.halve(l.byReq[id], len(l.byReq))
+		}
+	}
 	for id, t := range l.st.tracks {
 		if t.rec != nil && t.rec.timer != nil {
 			t.rec.timer.Stop()
@@ -196,14 +242,74 @@ func (l *loop) endConnection() {
 			t.delay.Stop()
 			t.delay = nil
 		}
-		t.rec, t.seen, t.waits = nil, 0, 0
+		t.rec, t.seen, t.waits, t.minH, t.dropLo = nil, 0, 0, 0, 0
 		t.phase = PhasePending
+		if t.tooLarge {
+			t.phase = PhaseFailed // N13: not recovered on its own
+		}
 		if l.store != nil {
 			l.store.SetRecovering(id, false)
 		}
 	}
 	l.queue, l.running = nil, 0
 	clear(l.byReq)
+}
+
+// evict enforces the store's limits after each frame (docs/DESIGN.md
+// §4.6), once the frame's records are applied and covered: every handler
+// covers a page in the same step that applies it. Records past the budget
+// that cannot go without breaking I1 stay; the debug log says so once
+// (N38). The session has no view yet: every room counts as not in view.
+func (l *loop) evict() {
+	if l.store == nil {
+		return
+	}
+	rep := l.store.Evict()
+	if len(rep.Trimmed) > 0 || len(rep.Dropped) > 0 {
+		l.s.log.Debug("evicted", "trimmed", len(rep.Trimmed), "dropped", len(rep.Dropped))
+	}
+	if rep.Over != l.st.over {
+		l.st.over = rep.Over
+		l.s.log.Info("memory budget", "over", rep.Over)
+	}
+}
+
+// halve runs for each history request pending when the connection closed
+// on a frame above the read limit (N13, docs/DESIGN.md §6.5): the room's
+// next requests ask for half as many records, down to MinPageLimit. Every
+// pending request is a suspect, since the close does not say which reply
+// was too large. One at MinPageLimit marks the room tooLarge: a single
+// record is larger than ReadLimit (P-m8).
+//
+// Since every pending request is a suspect, a room at MinPageLimit
+// recovers alone (pump): it is marked only when its request was the only
+// one pending, so a room that shared the connection with the oversized
+// reply is not. The failure is reported at once, also when the room had
+// failed before for another reason: the room is no longer retried.
+func (l *loop) halve(r *recovery, pending int) {
+	t := l.st.tracks[r.room]
+	if t == nil || t.rec != r {
+		return
+	}
+	if r.req.Limit <= MinPageLimit {
+		if pending > 1 {
+			return // stays at MinPageLimit, and recovers alone next time
+		}
+		t.tooLarge = true
+		l.s.log.Info("history record too large", "room_id", r.room, "limit", r.req.Limit)
+		l.failWith(r, RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: TooLargeReason, NoRetry: true})
+		return
+	}
+	t.limit = max(r.req.Limit/2, MinPageLimit)
+	l.s.log.Info("history limit halved", "room_id", r.room, "limit", t.limit)
+}
+
+// pageLimit is the limit of the room's next history request.
+func pageLimit(t *track) int {
+	if t != nil && t.limit > 0 {
+		return t.limit
+	}
+	return PageLimit
 }
 
 // isThread reports whether the room's record has a parent_room_id.
@@ -240,6 +346,13 @@ func (l *loop) trackJoined(room string) {
 		t = &track{}
 		l.st.tracks[room] = t
 	}
+	if t.tooLarge {
+		// N13: failed until Retry; reported when it was marked (halve).
+		t.phase = PhaseFailed
+		l.store.SetTracked(room, true)
+		l.store.SetFailed(room, true)
+		return
+	}
 	if t.phase == PhaseDirect {
 		t.phase = PhasePending
 	}
@@ -260,7 +373,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if r := t.rec; r != nil {
 		l.stopRequest(r)
 		if apply {
-			l.applyBuffer(r)
+			l.applyBuffer(r, 0)
 		}
 	}
 	if t.delay != nil {
@@ -310,7 +423,10 @@ func (s *Session) Retry(room string) {
 	select {
 	case s.cmds <- func(l *loop) {
 		// enqueue holds a room the server asked to wait (N65).
-		if l != nil && l.phase(room) == PhaseFailed {
+		// Not before this connection's listing: the auth result and the
+		// listing start the recoveries (beginBuffering, trackListed).
+		if l != nil && l.listed && l.phase(room) == PhaseFailed {
+			l.st.tracks[room].tooLarge = false
 			l.enqueue(room)
 			l.pump()
 		}
@@ -326,7 +442,7 @@ func (l *loop) enqueue(room string) {
 	t := l.st.tracks[room]
 	// A room the server asked to wait recovers when the wait is over
 	// (N65): delayOver clears delay first.
-	if t == nil || t.phase == PhaseRecovering || t.delay != nil {
+	if t == nil || t.phase == PhaseRecovering || t.delay != nil || t.tooLarge {
 		return
 	}
 	if t.rec == nil {
@@ -349,13 +465,22 @@ func (l *loop) pump() {
 	}
 	l.pumping = true
 	defer func() { l.pumping = false }()
-	for l.running < Slots && len(l.queue) > 0 && l.state != Closed {
+	for l.running < Slots && len(l.queue) > 0 && l.state != Closed && l.alone == nil {
 		id := l.queue[0]
-		l.queue = l.queue[1:]
 		t := l.st.tracks[id]
 		if t == nil || t.rec == nil || !t.rec.queued {
+			l.queue = l.queue[1:]
 			continue
 		}
+		if pageLimit(t) == MinPageLimit {
+			// N13: a suspect of an oversized reply at the least limit runs
+			// alone, so that a close names it.
+			if l.running > 0 {
+				return
+			}
+			l.alone = t.rec
+		}
+		l.queue = l.queue[1:]
 		r := t.rec
 		r.queued = false
 		r.slot = true
@@ -374,6 +499,9 @@ func (l *loop) release(r *recovery) {
 	if r.slot {
 		r.slot = false
 		l.running--
+	}
+	if l.alone == r {
+		l.alone = nil
 	}
 }
 
@@ -396,6 +524,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	// ones do: every record above the frame's H arrived live since.
 	r.top = max(r.top, t.seen)
 	t.seen = 0
+	r.pages, r.gap = 0, false
 	ri, _ := l.store.Room(room)
 	// H: the latest_log_id of the newest room record frame on this
 	// connection; without one, the head (§4.3.5 step 2). A latest_log_id
@@ -409,12 +538,18 @@ func (l *loop) recover(t *track, r *recovery) {
 	tip, ok := l.tip(room)
 	// Step 1 (N3): a frame's head below C is another log. The room starts
 	// over as a new one.
-	if ok && framed && r.h < tip.Hi {
+	// After an overflow H is the head (V-P-4), and forward pages may have
+	// moved C past the frame's H (I2d): the check would reset a room that
+	// is fine. It applies only to an H that a frame gave.
+	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
 	}
+	// V-P-4: H reaches every record a full buffer dropped, so the pages
+	// bring them back. Raised after step 1, which compares the frame's H.
+	r.h = max(r.h, t.minH)
 	// Step 2: history between C and F was discarded (§4.3.5).
 	if ok && f > tip.Hi+1 {
 		l.store.Trim(room, f)
@@ -449,6 +584,11 @@ func (l *loop) fromNothing(t *track, r *recovery) {
 		// live record or a frame gives one.
 		r.lo = 1
 		l.complete(t, r)
+	case mode == StartAtHead && t.dropLo > 0 && t.dropLo <= r.h:
+		// V-P-4: the records a full buffer dropped came after the start;
+		// they are paged forward, as they would have applied.
+		r.lo = t.dropLo
+		l.forward(r, r.lo)
 	case mode == StartAtHead:
 		r.lo = r.h + 1 // N63
 		l.complete(t, r)
@@ -457,7 +597,7 @@ func (l *loop) fromNothing(t *track, r *recovery) {
 		l.forward(r, r.lo)
 	default:
 		r.newest = true
-		l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: PageLimit})
+		l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: pageLimit(t)})
 	}
 }
 
@@ -469,7 +609,7 @@ func (l *loop) forward(r *recovery, after store.LogID) {
 		return
 	}
 	r.newest = false
-	l.send(r, proto.History{RoomID: r.room, After: after.String(), Before: r.h.String(), Limit: PageLimit})
+	l.send(r, proto.History{RoomID: r.room, After: after.String(), Before: r.h.String(), Limit: pageLimit(l.st.tracks[r.room])})
 }
 
 // send writes a history request; a reply or a timeout continues.
@@ -610,12 +750,14 @@ func (l *loop) delayOver(m delayOverMsg) {
 // free, ahead of rooms that did not start yet.
 func (l *loop) retryWait(m retryWaitMsg) {
 	r := m.rec
-	r.timer = nil
 	t := l.st.tracks[r.room]
 	if t == nil || t.rec != r || !r.waiting {
 		return
 	}
-	r.waiting, r.resend, r.queued = false, true, true
+	r.timer = nil
+	// An overflow during the wait cleared lastID: the room starts over
+	// with a new request, now that the wait is over (V-P-4).
+	r.waiting, r.resend, r.queued = false, r.lastID != "", true
 	l.queue = append([]string{r.room}, l.queue...)
 	l.pump()
 }
@@ -668,6 +810,18 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 	}
 	l.store.Cover(r.room, lo, p.Last)
 	l.moved(r.room)
+	r.pages++
+	if cp := l.s.cfg.PageCap; cp != nil {
+		if n := cp(r.room); n > 0 && r.pages >= n {
+			// I2c (decision 3): the forward fill ends at this page's
+			// last_log_id, which C reached (I2d). The newest page becomes a
+			// new tip [lo, H], and C reaches H at completion (step 5). A gap
+			// lies between the two segments until the UI loads it.
+			r.newest, r.gap = true, true
+			l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: pageLimit(t)})
+			return
+		}
+	}
 	// §4.3.2: the next position comes from last_log_id, never from a
 	// record.
 	l.forward(r, p.Last+1)
@@ -678,10 +832,13 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 func (l *loop) complete(t *track, r *recovery) {
 	room := r.room
 	l.release(r)
-	l.applyBuffer(r)
+	// §4.3.5 step 2, N15: only buffered records above H apply. The pages
+	// brought the rest, and eviction may have trimmed them since: applying
+	// them again would deliver them twice, below every segment.
+	l.applyBuffer(r, r.h)
 	ri, _ := l.store.Room(room)
 	c := max(r.h, r.top)
-	if tip, ok := l.tip(room); ok {
+	if tip, ok := l.tip(room); ok && !r.gap {
 		c = max(c, tip.Hi)
 		l.store.Cover(room, tip.Hi+1, c)
 	} else {
@@ -705,6 +862,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	}
 	wasFailed := t.failed
 	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed = PhaseLive, true, nil, false, 0, false
+	t.minH, t.dropLo, t.limit = 0, 0, 0
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, false)
 	l.moved(room)
@@ -814,6 +972,15 @@ func (l *loop) seed() {
 	}
 }
 
+// Reasons of RoomRecovery failures that tests and callers may compare.
+const (
+	// OverflowReason: a fourth buffer overflow (docs/DESIGN.md §6.3).
+	OverflowReason = "too many changes arrive to catch up"
+	// TooLargeReason: a page at MinPageLimit was above the read limit
+	// (N13, P-m8).
+	TooLargeReason = "a history record is too large for this client"
+)
+
 // fail is the failure outcome of docs/DESIGN.md §6.5: the buffer applies,
 // C stays, and the room is failed until a frame, Retry, or a reconnect
 // runs Recover again.
@@ -826,13 +993,13 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 	t := l.st.tracks[r.room]
 	reason := ev.Reason
 	l.release(r)
-	l.applyBuffer(r)
+	l.applyBuffer(r, 0)
 	again := t.failed
 	t.phase, t.rec, t.failed = PhaseFailed, nil, true
 	l.store.SetRecovering(r.room, false)
 	l.store.SetFailed(r.room, true)
 	l.s.log.Info("recovery failed", "room_id", r.room, "reason", reason)
-	if !again || (t.delayed && ev.RetryIn == 0) {
+	if !again || ev.NoRetry || (t.delayed && ev.RetryIn == 0) {
 		// Reported once until a recovery completes; each room record frame
 		// tries again, and a repeat goes to the debug log only. A failure
 		// after a reported delay is reported too.
@@ -844,12 +1011,16 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 	l.pump()
 }
 
-// applyBuffer applies the buffered records in arrival order. Records below
+// applyBuffer applies the buffered records in arrival order, except the
+// message and reaction records at or below upTo (0: none). Records below
 // the floor are dropped by the store (N5, N15).
-func (l *loop) applyBuffer(r *recovery) {
+func (l *loop) applyBuffer(r *recovery, upTo store.LogID) {
 	buf := r.buf
 	r.buf = nil
 	for _, b := range buf {
+		if b.lg > 0 && b.lg <= upTo {
+			continue
+		}
 		if b.reactions {
 			l.store.ApplyReactions(b.raw)
 		} else {
@@ -915,8 +1086,10 @@ func (l *loop) floors() {
 func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 	lg, _ := proto.ParseLogID(m.LogID)
 	moved := m.PrevRoomID != "" && m.PrevRoomID != m.RoomID
-	if r := l.buffering(m.RoomID); r != nil {
-		r.buf = append(r.buf, buffered{raw: raw})
+	r := l.buffering(m.RoomID)
+	if r != nil {
+		r.buf = append(r.buf, buffered{lg: lg, raw: raw})
+		r.noteLow(lg)
 		if moved {
 			// N66: the move counts for the room it left too, which may be
 			// live: it applies now, or that room's C passes a record it
@@ -930,6 +1103,9 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 	if moved {
 		l.counted(m.PrevRoomID, lg)
 	}
+	if r != nil && len(r.buf) > BufferMax {
+		l.overflow(r)
+	}
 }
 
 // liveReactions routes a reactions notification (§4.7).
@@ -942,12 +1118,63 @@ func (l *loop) liveReactions(raw jsontext.Value) {
 		return
 	}
 	lg, _ := proto.ParseLogID(h.LogID)
-	if r := l.buffering(h.RoomID); r != nil {
-		r.buf = append(r.buf, buffered{reactions: true, raw: raw})
+	r := l.buffering(h.RoomID)
+	if r != nil {
+		r.buf = append(r.buf, buffered{reactions: true, lg: lg, raw: raw})
+		r.noteLow(lg)
 	} else {
 		l.store.ApplyReactions(raw)
 	}
 	l.counted(h.RoomID, lg)
+	if r != nil && len(r.buf) > BufferMax {
+		l.overflow(r)
+	}
+}
+
+// noteLow keeps the least log_id buffered since the last overflow.
+func (r *recovery) noteLow(lg store.LogID) {
+	if lg > 0 && (r.low == 0 || lg < r.low) {
+		r.low = lg
+	}
+}
+
+// overflow drops a buffer past BufferMax records and restarts the room's
+// recovery from its unchanged C, with H at or above every dropped record
+// (docs/DESIGN.md §6.3, V-P-4): r.top counted them, also the dropped ones.
+// The room stays buffering, so C cannot pass them before the pages bring
+// them back. The fourth overflow fails the recovery; a failed room
+// buffers nothing.
+func (l *loop) overflow(r *recovery) {
+	t := l.st.tracks[r.room]
+	t.minH = max(t.minH, r.top)
+	if r.low > 0 && (t.dropLo == 0 || r.low < t.dropLo) {
+		t.dropLo = r.low
+	}
+	r.low = 0
+	r.restarts++
+	if r.restarts > MaxRestarts {
+		l.stopRequest(r)
+		r.waiting, r.resend, r.lastID = false, false, ""
+		// docs/DESIGN.md §6.5: the buffer applies, and C stays.
+		l.fail(r, OverflowReason)
+		return
+	}
+	r.buf = nil
+	l.s.log.Info("recovery restarted", "room_id", r.room, "reason", "buffer full", "restarts", r.restarts)
+	if r.waiting {
+		// The server asked to wait (N65): the restart waits too. Its
+		// request is new, so it does not repeat the old id (§1.2).
+		r.lastID = ""
+		return
+	}
+	if t.phase != PhaseRecovering {
+		return // pending: its recovery starts later, with H >= minH
+	}
+	l.stopRequest(r)
+	r.resend, r.lastID = false, ""
+	r.queued = true
+	l.queue = append([]string{r.room}, l.queue...)
+	l.pump()
 }
 
 // noteHeads remembers the latest_log_id of each room record in a frame of

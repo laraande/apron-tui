@@ -1022,6 +1022,12 @@ first (D§8.4).
   more than 10 000 records per recovery cannot loop or buffer without bound.
   Its messages above `C` are bounded by eviction (D§4.6), which drops the
   oldest of them while keeping `C`, except while a retry runs.
+- A restart keeps its room's state: during a `retry_after` wait (N65) it
+  waits too, then sends a new request with a new `id` (§1.2). Step 1 (N3) is
+  skipped after an overflow, since `H` is then the head, and forward pages
+  may have moved `C` past the frame's `H` (I2d). A room without a tip that
+  starts at its head (N63) pages forward from the least dropped `log_id`:
+  those records came after the start, and would have printed.
 - A buffered message or reaction record with a `log_id` below `F` is dropped,
   when it arrives and when `F` grows (N5, N15).
 
@@ -1077,7 +1083,8 @@ Recover(room):
          else:          lo := F                          -- also for an empty slice
        tip := [lo, H]; merge it with the segment below if they touch or overlap
 
-  5. Drop buffered message and reaction records below F. Apply the buffer, in arrival order.
+  5. Drop buffered message and reaction records below F, and those at or below H (§4.3.5 step 2, N15).
+     Apply the rest of the buffer, in arrival order.
      C := max(H, greatest buffered log_id)               -- §4.3.5 step 4
      phase := live;  mark the state file dirty
 
@@ -1249,7 +1256,7 @@ The forward rule must never be applied to it.
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
 | Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
-| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. The next request for that position uses half the `limit`, down to 10. If it still fails at 10, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, and that position is not requested again on its own (P-m8). |
+| The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. Every room with a request pending at the close asks with half its last `limit`, down to 10, until one of its recoveries completes. A room at 10 recovers alone: it waits for the running rooms, and the others wait for it. If it still fails at 10 with its request the only one pending, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, reported at once, buffers nothing, and is not requested again on its own, across reconnects too, until the retry key (P-m8). |
 
 ### 6.6 Why nothing is lost or duplicated
 
@@ -2269,7 +2276,12 @@ something can be stored, N53), otherwise how to store a token.
   A room whose history was discarded meanwhile prints what the server
   kept, from its floor (D§6.8). A room whose recovery fails says so on stderr
   (`tail: #general: messages sent while disconnected may be missing (…)`),
-  and `tail: #general: caught up` when a later recovery succeeds. When the
+  and `tail: #general: caught up` when a later recovery succeeds. A failed
+  room that gets more than 5 000 live messages before it recovers (or hits
+  the byte budget) loses the oldest of them to eviction (D§4.6); its
+  recovery pages them again, and they print a second time (N69). A room
+  that failed as too large (N13) is not retried in the run, and prints
+  `not retried in this run`. When the
   server delays the history (a long `retry_after`, N65), live messages keep
   printing and `tail` says `the server delayed the messages sent while
   disconnected; catching up in 30s`; the missed ones print when the wait is

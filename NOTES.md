@@ -71,8 +71,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
-| N15 | Buffered records at or below H | upstream | M2 | `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (kept and applied); `TestN15_BufferedBelowFloorDropped` (below the floor) | open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
+| N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
@@ -94,14 +94,14 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount` | open, interim |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
-| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry` | open, interim |
+| N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
-| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`) |
+| N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
 | N48 | `name` on a sign-in to an existing identity | upstream | M1 | `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`, `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) ignores `name` on a token sign-in to an existing account (`you.name` unchanged) and uses it for the account a passkey registration makes, 2026-12-02; the demo ignored `name` for a guest, 2026-12-01 |
@@ -119,12 +119,13 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut` | open, interim |
-| N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest` | open, interim |
+| N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail` | open, interim |
+| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID` | open, interim |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
+| N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -374,6 +375,28 @@ was too large (the WebSocket library closes the connection).
   larger than the read limit: the room is marked failed, and the position is
   not requested again on its own (otherwise the client would reconnect in a
   loop). Design §6.5.
+- Implemented (M2.1d2): the close does not say which reply was too large, so
+  every `history` request pending at the close halves its room's limit. The
+  smaller limit stays for the room's next requests, across reconnects,
+  until a recovery of the room completes; then it is 200 again. A room that
+  fails at 10 stays failed across reconnects and buffers nothing; only the
+  retry key asks again (at 10). Halving goes 200, 100, 50, 25, 12, 10: six
+  connections before the room fails.
+- Review fix (M2.1d2): with several requests pending, an innocent room
+  could reach 10 and be marked. A room at 10 now recovers alone (it waits
+  for the running rooms; the others wait for it), and is marked only when
+  its request was the only one pending at the close. The failure is
+  reported at once, also when the room had failed before for another
+  reason. Cost: one room at 10 holds the other rooms back for its whole
+  catch-up; they buffer meanwhile. An oversized frame that is not a
+  `history` reply (a `room_update`) still halves every pending request.
+- Tests: `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`,
+  `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`.
+- Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
+  (apron-server-go `3b08304`) does not keep a page under the frame size.
+  `history {limit: 200}` over 250 messages of 8 KB each came back as one
+  frame of about 1.6 MiB; the connection closed on the read limit, the
+  next request asked for 100, and the catch-up printed every record once.
 
 ### N15. Buffered records at or below H (§4.3.5)
 
@@ -384,9 +407,20 @@ where a buffered record below the bound should not come back.
 
 - The protocol review reads this as an optimization that is equivalent under
   §2.3, not an ambiguity. Kept open only for the cleared-room case.
-- Interim: drop buffered message and reaction records below the bound (the
-  fixture profile: "keep buffered records at or above F"), then apply the
-  rest of the buffer, also records at or below H. Design §6.3, §6.4 step 5.
+- Interim until M2.1d2: drop buffered message and reaction records below
+  the bound (the fixture profile: "keep buffered records at or above F"),
+  then apply the rest of the buffer, also records at or below H.
+- Found in the M2.1d2 spec review: once the session evicts after each frame
+  (Design §4.6), applying them is no longer harmless. A page brings the
+  record, eviction trims it, and the buffered copy applies again at
+  completion: delivered twice (`tail` prints it twice), and held below
+  every segment. The spec's rule prevents that.
+- Interim since M2.1d2: at completion, buffered message and reaction
+  records at or below H are dropped too (step 2 as written). A recovery
+  that fails still applies its whole buffer, since no page covered those
+  records. Design §6.3, §6.4 step 5. Tests:
+  `TestN15_BufferedAtOrBelowHNotRedelivered`,
+  `TestN15_BufferedBelowFloorDropped`.
 
 ### N17. Where a transient notice sits among messages (§3.5.3, A.1)
 
@@ -768,8 +802,12 @@ of messages that are not loaded inside segments).
   1/64, so a stuck store does not repeat the work on every frame. The session
   decides what to do (M2.1): show a notice, stop tracking rooms not in view
   (their segments can then go), or reconnect.
+- M2.1d2: the session calls `Evict` after each frame and reply, once its
+  records are applied and covered. Until the UI has a view (M2.2), it only
+  writes `Over` to the log when it changes; the notice and the choices
+  above come with the UI.
 - Tests: `TestN38_OverBudgetReported`; `TestEvictKeepsForwardFillOfRetry`
-  (nothing above `C` goes while a recovery runs).
+  (nothing above `C` goes while a recovery runs); `TestEvictAfterFrames`.
 
 ### N39. A room in both `joined` and `left` of one result (§4.2.1, §4.2.3)
 
@@ -904,6 +942,13 @@ sign-in because of `Origin`. Other tokens, such as one from the demo's
   must work without `Origin` (§4.10.1); if it does not, that is a server bug.
   Observed on a local apron-go/10 (aprond at its last v10 commit),
   2026-12-02: it works; the demo is not observed yet.
+- Observed on a local apron-go/11 (apron-server-go `3b08304`), 2026-12-02
+  (M2.1d2 hand check): a token from an email sign-in (§4.11.3) works only on
+  connections with the `Origin` of the connection that signed in. Made on
+  a connection with `Origin`, it is refused without one ("Session expired;
+  sign in again"), and the other way round. §4.12.4's rule covers tokens
+  from a code sign-in only, so this is server policy. A token for `tail`
+  comes from a sign-in without `Origin`.
 - Interim: send no `Origin`, for every scheme. A `denied` is shown with the
   server's message, and the session is signed out.
 - Code: `internal/client/ws.go` (`dial`), used by the bare connection of
@@ -1321,7 +1366,11 @@ says that without `--resume` only live messages print.
   floor prints what the server kept, from the floor (N20). With `--resume`
   (M2.1c), a room without a saved position starts the same way, with the
   line `no saved position for #room; printing from now`.
-- Test: `TestN63_StartAtHeadNoRequest`.
+- M2.1d2: when such a room's buffer overflows before its recovery starts
+  (Design §6.3, V-P-4), the dropped records came after the start. The
+  recovery pages forward from the least of them to the head, so they still
+  print.
+- Tests: `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped`.
 
 ### N64. Order of live records across kinds (§3.5.3, §4.2.3, §4.7)
 
@@ -1352,8 +1401,12 @@ for up to an hour (the clamp, Design §5.5).
   records, ignores frames and Retry until the wait is over, then recovers
   from `C`. A fourth `retry_after` in a row on one connection fails the
   room. A failure after a reported delay is reported too.
+- M2.1d2: a buffer overflow during a short wait (Design §6.3) restarts the
+  recovery when the wait is over, with a new request under a new `id`: the
+  old `id` belongs to other params (§1.2).
 - Tests: `TestN65_ShortRetryAfterWaitsAndRepeats`,
-  `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`.
+  `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
+  `TestVP4_OverflowDuringWaitTakesNewID`.
 
 ### N66. Live delivery of a move (§4.3.1, §3.5.3)
 
@@ -1416,6 +1469,26 @@ Two cases the spec leaves to the client:
 - Tests: `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`,
   `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`,
   `TestN68_GuestWithTokenSaves`.
+
+### N69. A failed room's evicted messages print again in `tail` (ours)
+
+A room whose recovery failed keeps `C`, and its live messages apply and
+print. Eviction (Design §4.6) bounds them: past 5 000 messages, or the byte
+budget, it drops the oldest above `C`, which lie in no segment. The next
+recovery (a room record frame or a reconnect) pages from `C + 1`, brings
+them back, and `tail` prints them a second time. Found in the M2.1d2 spec
+review.
+
+- Question: none for the spec; a choice of ours, which the user made
+  (2026-12-02).
+- Interim: a documented limit of `tail` (Design §8). It needs a failed
+  recovery and more than 5 000 live messages in that room before the next
+  one; it duplicates, it never loses. Keeping every message above `C` in a
+  failed room would grow memory without bound on the Pi; skipping reprints
+  in `tail` would not cover a reconnect. A room that failed as too large
+  (N13) is not retried in the run, so it never reprints.
+- Test: `TestN69_FailedRoomEvictsAboveC` (eviction drops the oldest
+  messages above `C` of a failed room, and `C` stays).
 
 ## Closed
 

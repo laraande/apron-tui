@@ -547,9 +547,11 @@ func TestTailerRecoveryLines(t *testing.T) {
 	tl.event(client.RoomRestarted{RoomID: "a"})
 	tl.event(client.RoomRestarted{RoomID: "b"})
 	tl.event(client.RoomRecovery{RoomID: "a", Phase: client.PhaseLive})
+	tl.event(client.RoomRecovery{RoomID: "a", Phase: client.PhaseFailed, Reason: client.TooLargeReason, NoRetry: true})
 	want := "tail: #General: the server delayed the messages sent while disconnected; catching up in 30s\n" +
 		"tail: #General: the server's history for this room restarted; printing from now\n" +
-		"tail: #General: caught up\n"
+		"tail: #General: caught up\n" +
+		"tail: #General: messages sent while disconnected may be missing (a history record is too large for this client); not retried in this run\n"
 	if eb.String() != want {
 		t.Errorf("got\n%q\nwant\n%q", eb.String(), want)
 	}
