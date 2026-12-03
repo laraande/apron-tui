@@ -3147,8 +3147,9 @@ Recovery is built and proven headless first, then the shell on top.
   a failed outbox [P-M4, P-M2].
 - A `user` frame with `new: {}` and `old` naming me ends the session signed
   out, without a reconnect, and `tail --resume` forgets my positions (M2.1d1);
-  one naming another user removes that user's messages from the panes
-  (M2.2d) [N71].
+  one naming another user removes that user's messages from the panes and
+  shows one row such as "3 messages from a removed account" in their place
+  (M2.2d) [N71, N74].
 - `room_update.left` during a recovery stops it and drops the buffer [P-m9].
 - Outbox (fake clock): a message queued offline is sent after a 10-minute
   outage; one written 30 s before the reconnect is retried with the same

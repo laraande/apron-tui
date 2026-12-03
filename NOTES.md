@@ -130,6 +130,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
+| N74 | Does removing an account erase what it wrote? | upstream | M2 | — | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1601,6 +1602,25 @@ drops the new identity's rooms and their saved positions.
   without `room_id` in flight is dropped too (N6).
 - Tests: `TestN73_HistoryAppearsDuringListing`,
   `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks`.
+
+### N74. Does removing an account erase what it wrote? (§3.3.3)
+
+"A `new` of `{}` with `old` instead means that the server removed the
+account of `old.user_id` and its records. Clients forget the user and the
+user's records." So a removal always erases the user's messages, reactions
+and other records for everyone. Other people's replies then lose what they
+answered, and history people have read changes under them. Some chat
+systems keep a removed user's messages under a "deleted user" instead; the
+spec offers no such choice.
+
+- Question: should removing an account always erase what it wrote? Could
+  the spec tell the two apart, so a server can remove an account and keep
+  its messages shown under a "deleted user"?
+- Interim: follow the spec and forget the records (N71). The message pane
+  (M2.2d) shows the gap instead of closing it silently: one row such as
+  "3 messages from a removed account" where they were, without their
+  content.
+- Tests: none yet; the pane's tests come with M2.2d.
 
 ## Closed
 
