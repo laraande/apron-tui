@@ -106,6 +106,9 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
 | #39 | CI: a newer run on `main` cancels the older one |
 | #41 | Mockup previews on GitHub Pages; actionlint in CI |
+| #42 | The Pages site's index of the plan; `tools/` standard library only |
+| #43 | The project journal on the Pages site |
+| #44 | CI: macOS tests nightly instead of on each push to `main` |
 
 ## Now: M2.2, the read-only UI
 
@@ -114,9 +117,10 @@ interactive mockup that can be shared for feedback; code starts once the
 mockup is agreed. A mockup is an HTML page in `docs/mockups/`; the Pages
 workflow (`.github/workflows/pages.yml`) publishes it on GitHub Pages and
 comments a preview link on the pull request, so reviewers open it in a
-browser. The site's index (https://laraande.github.io/apron-tui/) is built
-from this file by `tools/pages-index`: keep the tables' shape (a test reads
-them), name a mockup `m<increment><slice>-<words>.html` so it is linked
+browser. The site (https://laraande.github.io/apron-tui/) opens on the
+project journal, built by `tools/pages-index` from GitHub's pull requests
+and workflow runs and the notes in `docs/journal`; its plan page is built
+from this file: keep the tables' shape (a test reads them), name a mockup `m<increment><slice>-<words>.html` so it is linked
 from its row, and write the increment of work that was not in the plan in
 parentheses, `(fix)` or `(M1.3e follow-up)`. Hand checks in every slice: rex (macOS app) and Ghostty.
 Slices a, b and d are also checked in LXTerminal on the Pi. Terminal.app and

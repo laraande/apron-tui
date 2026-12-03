@@ -1,26 +1,30 @@
-// Command pages-index writes the index page of the GitHub Pages site
-// (docs/PLAN.md and docs/mockups, published by .github/workflows/pages.yml):
-// every increment with its status, pull requests and mockups, and the open
-// pull requests' previews. It is repo tooling, not part of apron-tui.
+// Command pages-index writes the front pages of the GitHub Pages site
+// (published by .github/workflows/pages.yml): index.html, the project
+// journal, today first and then the days before it, built from GitHub's
+// pull requests and workflow runs and the notes in docs/journal; and
+// plan.html, every increment of docs/PLAN.md with its status, pull
+// requests and mockups. It is repo tooling, not part of apron-tui.
 //
-//	pages-index -site <dir> -plan <PLAN.md> [-prs <open.json>]
-//	pages-index -site <dir> -plan <PLAN.md> -preview <n>
+//	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-zone <name>]
+//	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
 //
-// Without -preview it writes <dir>/index.html, with the mockups of
-// <dir>/mockups and the previews under <dir>/pr-preview. With -preview n it
-// writes <dir>/pr-preview/pr-n/index.html for that pull request's plan and
-// mockups. -prs is the JSON of open pull requests ([{"number":1,"title":"…"}]),
-// for the previews' titles.
+// Without -preview it writes <dir>/index.html and <dir>/plan.html, with the
+// mockups of <dir>/mockups and the previews under <dir>/pr-preview. With
+// -preview n it writes them in <dir>/pr-preview/pr-n for that pull
+// request's plan, notes and mockups. The JSON files are GitHub's, cut down
+// by .github/scripts/pages-publish.sh: -prs the pull requests
+// ([{"number":1,"title":"…","state":"open","created_at":"…","merged_at":null,"body":"…"}]),
+// -runs the workflow runs, -jobs the jobs of failed runs by run id.
 package main
 
 import (
-	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"time"
 )
 
 func main() {
@@ -43,14 +47,22 @@ func run(args []string) error {
 	fs.SetOutput(io.Discard) // errors come back to report
 	site := fs.String("site", "", "the site directory (a gh-pages checkout)")
 	planFile := fs.String("plan", "", "docs/PLAN.md")
-	prsFile := fs.String("prs", "", "JSON of the open pull requests, for the previews' titles")
+	prsFile := fs.String("prs", "", "JSON of the pull requests")
+	runsFile := fs.String("runs", "", "JSON of the workflow runs")
+	jobsFile := fs.String("jobs", "", "JSON of the failed runs' jobs, by run id")
+	notesDir := fs.String("notes", "", "the journal notes (docs/journal)")
+	nowFlag := fs.String("now", "", "the time to build for (RFC 3339; default now)")
+	// The journal's days run midnight to midnight here: the project's
+	// working day. GitHub's times are UTC, where an evening's work in the
+	// Americas lands on the next day.
+	zone := fs.String("zone", "UTC", "the time zone of the journal's days (IANA name)")
 	preview := fs.Int("preview", 0, "write the index of this pull request's preview")
 	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the pull request links")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *site == "" || *planFile == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-preview <n>]")
+		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-preview <n>]")
 	}
 	if !repoName.MatchString(*repo) {
 		return fmt.Errorf("-repo %q is not owner/name", *repo)
@@ -63,7 +75,30 @@ func run(args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", *planFile, err)
 	}
-	pg := Page{Repo: *repo, Preview: *preview, Plan: plan}
+	now := time.Now()
+	if *nowFlag != "" {
+		if now, err = time.Parse(time.RFC3339, *nowFlag); err != nil {
+			return fmt.Errorf("-now: %w", err)
+		}
+	}
+	loc, err := time.LoadLocation(*zone)
+	if err != nil {
+		return fmt.Errorf("-zone: %w", err)
+	}
+	var data Data
+	if err := readJSON(*prsFile, &data.PRs); err != nil {
+		return err
+	}
+	if err := readJSON(*runsFile, &data.Runs); err != nil {
+		return err
+	}
+	if err := readJSON(*jobsFile, &data.Jobs); err != nil {
+		return err
+	}
+	if data.Notes, err = loadNotes(*notesDir, loc); err != nil {
+		return err
+	}
+	pg := Page{Repo: *repo, Preview: *preview, Plan: plan, Journal: buildJournal(now, loc, plan, data), Zone: loc.String()}
 	dir := *site
 	if *preview > 0 {
 		dir = filepath.Join(*site, "pr-preview", fmt.Sprintf("pr-%d", *preview))
@@ -77,19 +112,8 @@ func run(args []string) error {
 	pg.Loose = attachMockups(plan, names)
 	if *preview == 0 {
 		titles := map[int]string{}
-		if *prsFile != "" {
-			b, err := os.ReadFile(*prsFile)
-			if err != nil {
-				return err
-			}
-			var prs []struct {
-				Number int    `json:"number"`
-				Title  string `json:"title"`
-			}
-			if err := json.Unmarshal(b, &prs); err != nil {
-				return fmt.Errorf("%s: %w", *prsFile, err)
-			}
-			for _, p := range prs {
+		for _, p := range data.PRs {
+			if p.State == "" || p.State == "open" {
 				titles[p.Number] = p.Title
 			}
 		}
@@ -97,12 +121,17 @@ func run(args []string) error {
 			return err
 		}
 	}
-	out, err := render(pg)
-	if err != nil {
-		return err
-	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "index.html"), out, 0o644)
+	for name, file := range map[string]string{"journal": "index.html", "plan": "plan.html"} {
+		out, err := render(name, pg)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, file), out, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }

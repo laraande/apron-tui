@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Preview}}Preview of #{{.Preview}}: {{end}}apron-tui journal</title>
+{{template "style"}}
+</head>
+<body>
+{{- if .Preview}}
+<div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: the journal with its notes, its plan and mockups. <a href="../../">The site from main</a></div>
+{{- end}}
+<div class="wrap">
+<h1>apron-tui</h1>
+<p class="lede">Terminal client for the Apron chat protocol. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the {{.Zone}} time zone.</p>
+<p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
+<div class="cols">
+<main>
+{{- with .Journal}}
+{{- with .Today}}
+<article class="day today">
+ <h2><span class="tag">Today</span> {{.Date.Format "Monday 2 January 2006"}}</h2>
+ {{- with $.Journal.Now}}
+ <p class="now">Now: {{.ID}}{{range .Slices}} · {{.Letter}} {{.Status}}{{end}}</p>
+ {{- end}}
+ {{- if .Quiet}}
+ <p class="quiet">Nothing yet today.</p>
+ {{- else}}{{template "day" .}}{{end}}
+ {{- range .Notes}}{{template "note" .}}{{end}}
+</article>
+{{- end}}
+{{- range .Recent}}
+<article class="day">
+ <h2>{{.Date.Format "Monday 2 January"}}</h2>{{template "day" .}}
+ {{- if .Notes}}
+ <details><summary>{{len .Notes}} note{{if gt (len .Notes) 1}}s{{end}}: {{range $i, $n := .Notes}}{{if $i}}, {{end}}{{$n.Title}}{{end}}</summary>
+ {{- range .Notes}}{{template "note" .}}{{end}}
+ </details>
+ {{- end}}
+</article>
+{{- end}}
+{{- range .Months}}
+<section class="month">
+ <h2>{{.Name}}</h2>
+ <ul>{{range .Days}}<li>{{template "line" .}}</li>{{end}}</ul>
+</section>
+{{- end}}
+{{- end}}
+</main>
+<aside>
+{{- if .Plan}}
+<section>
+ <h2>The plan</h2>
+ {{- range .Plan.Increments}}
+ <div class="plan-row"><span class="id">{{.ID}}</span><span class="tag {{class .Status}}">{{.Status}}</span>{{if eq (class .Status) "now"}}{{range .Slices}} <span>{{.Letter}} {{.Status}}</span>{{end}}{{end}}</div>
+ {{- end}}
+ <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
+</section>
+{{- end}}
+{{- if not .Preview}}
+<section>
+ <h2>Open previews</h2>
+ {{- if .Previews}}
+ <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
+ {{- else}}
+ <p>No pull request has a preview now.</p>
+ {{- end}}
+</section>
+{{- end}}
+{{- if .Loose}}
+<section>
+ <h2>Other mockups</h2>
+ <ul>{{range .Loose}}<li><a href="mockups/{{.}}">{{.}}</a></li>{{end}}</ul>
+</section>
+{{- end}}
+</aside>
+</div>
+</div>
+</body>
+</html>
+{{- define "pr"}}<li{{if .Unplanned}} class="off"{{end}} title="{{.Title}}"><a href="{{prurl .Num}}">#{{.Num}}</a>{{if .Inc}} <span class="id">{{.Inc}}</span>{{end}} {{.What}}</li>{{end}}
+{{- define "day"}}
+ <dl>
+ {{- if .Merged}}
+  <dt>Merged</dt><dd><ul class="chips">{{range .Merged}}{{template "pr" .}}{{end}}</ul></dd>
+  <dt>To plan</dt><dd>{{.Planned}} of {{len .Merged}} in the plan</dd>
+ {{- end}}
+ {{- if .Opened}}
+  <dt>Opened</dt><dd><ul class="chips">{{range .Opened}}{{template "pr" .}}{{end}}</ul></dd>
+ {{- end}}
+ {{- if .Decisions}}
+  <dt>Decisions</dt><dd><ul>{{range .Decisions}}<li>{{inline .Text}}</li>{{end}}</ul></dd>
+ {{- end}}
+ {{- if .Fixes}}
+  <dt>Fixes</dt><dd>{{range $i, $p := .Fixes}}{{if $i}} · {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a> {{$p.What}}{{end}}</dd>
+ {{- end}}
+ {{- if .Reviews}}
+  <dt>Reviews</dt><dd><details><summary>what the reviews of {{len .Reviews}} merged PR{{if gt (len .Reviews) 1}}s{{end}} found</summary>{{range .Reviews}}
+   <p><a href="{{prurl .Num}}">#{{.Num}}</a></p><ul>{{range .Lines}}<li>{{inline .}}</li>{{end}}</ul>{{end}}
+  </details></dd>
+ {{- end}}
+ {{- range .CI}}
+  <dt>{{.Name}}</dt><dd>{{template "runs" .}}</dd>
+ {{- end}}
+ {{- if .Merged}}
+  <dt>PRs</dt><dd>open to merge: median {{dur .MergeMed}}, longest {{dur .MergeMax}} (<a href="{{prurl .MaxNum}}">#{{.MaxNum}}</a>)</dd>
+ {{- end}}
+ </dl>
+{{- end}}
+{{- define "runs"}}{{.Runs}} run{{if ne .Runs 1}}s{{end}}: {{.Passed}} passed
+ {{- with .Failed}}, <span class="bad">{{len .}} failed</span> ({{template "groups" byjobs .}}){{end}}
+ {{- with .JobCancelled}}, {{len .}} with a job cancelled before it ran or finished ({{template "groups" byjobs .}}){{end}}
+ {{- if .Cancelled}}, {{.Cancelled}} cancelled{{end}}
+ {{- if .Going}}, {{.Going}} running{{end}}
+ {{- if .Median}} · median {{dur .Median}}{{end}}{{end}}
+{{- define "groups"}}{{range $i, $g := .}}{{if $i}}; {{end}}{{$g.Jobs}} on {{range $j, $r := $g.Runs}}{{if $j}}, {{end}}<a href="{{runurl $r.ID}}">{{$r.Where}}</a>{{end}}{{end}}{{end}}
+{{- define "line"}}{{.Date.Format "Mon 2 Jan"}}
+ {{- if .Merged}} · merged {{range $i, $p := .Merged}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
+ {{- if .Opened}} · opened {{range $i, $p := .Opened}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
+ {{- with .MainCI}} · CI {{.Runs}} run{{if ne .Runs 1}}s{{end}}{{with .Failed}}, <span class="bad">{{len .}} failed</span>{{end}}{{end}}
+ {{- range .Notes}} · note: {{.Title}}{{end}}{{end}}
+{{- define "note"}}
+<div class="note">
+ <h3>{{.Title}}</h3>
+ <small>{{if .Author}}by {{.Author}} · {{end}}<code>docs/journal/{{.File}}</code></small>
+ {{- range .Blocks}}{{if not .Decision}}
+ {{- if .Heading}}<h4>{{.Heading}}</h4>
+ {{- else if .Items}}<ul>{{range .Items}}<li>{{inline .}}</li>{{end}}</ul>
+ {{- else}}<p>{{inline .Text}}</p>{{end}}
+ {{- end}}{{end}}
+</div>
+{{- end}}

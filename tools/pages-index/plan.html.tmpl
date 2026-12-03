@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Preview}}Preview of #{{.Preview}}: {{end}}apron-tui plan</title>
+{{template "style"}}
+</head>
+<body>
+{{- if .Preview}}
+<div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: its plan and mockups. <a href="../../">The site from main</a></div>
+{{- end}}
+<div class="wrap">
+<h1>apron-tui</h1>
+<p class="lede">Terminal client for the Apron chat protocol. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
+<p class="nav"><a href="./">← The journal</a></p>
+<p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
+<div class="cols">
+<main>
+{{- range .Plan.Increments}}{{$inc := .}}
+<section class="inc">
+ <header><span class="id">{{.ID}}</span><span class="tag {{class .Status}}">{{.Status}}</span>
+ {{- range .Mockups}} <a class="mock" href="mockups/{{.}}">mockup</a>{{end}}</header>
+ <p class="scope">{{inline .Scope}}</p>
+ {{- if .PRs}}
+ <ul class="prs">{{range .PRs}}<li{{if .Unplanned}} class="off"{{end}}><a href="{{$.PRURL .Num}}" title="{{.What}}">#{{.Num}}</a>{{if ne .Inc $inc.ID}} {{.Inc}}{{end}}</li>{{end}}</ul>
+ {{- end}}
+ {{- if .Slices}}
+ <ul class="slices">
+ {{- range .Slices}}
+  <li><span class="id">{{.Letter}}</span><span class="name">{{.Name}}</span><span class="tag {{class .Status}}">{{.Status}}</span>
+  {{- range .PRs}} <a href="{{$.PRURL .}}">#{{.}}</a>{{end}}
+  {{- range .Mockups}} <a class="mock" href="mockups/{{.}}">mockup</a>{{end}}</li>
+ {{- end}}
+ </ul>
+ {{- end}}
+</section>
+{{- end}}
+{{- if .Plan.Other}}
+<section class="inc">
+ <header><span class="id">Other work</span></header>
+ <ul class="prs">{{range .Plan.Other}}<li class="off"><a href="{{$.PRURL .Num}}">#{{.Num}}</a> {{inline .What}}</li>{{end}}</ul>
+</section>
+{{- end}}
+</main>
+<aside>
+{{- if not .Preview}}
+<section>
+ <h2>Open previews</h2>
+ {{- if .Previews}}
+ <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
+ {{- else}}
+ <p>No pull request has a preview now.</p>
+ {{- end}}
+</section>
+{{- end}}
+{{- if .Loose}}
+<section>
+ <h2>Other mockups</h2>
+ <ul>{{range .Loose}}<li><a href="mockups/{{.}}">{{.}}</a></li>{{end}}</ul>
+</section>
+{{- end}}
+</aside>
+</div>
+</div>
+</body>
+</html>

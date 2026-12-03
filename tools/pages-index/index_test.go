@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The standard library only, here too: tools may move to their own module
@@ -199,14 +200,16 @@ func TestGolden(t *testing.T) {
 	if err := os.CopyFS(site, os.DirFS("testdata/site")); err != nil {
 		t.Fatal(err)
 	}
-	base := []string{"-site", site, "-plan", "testdata/plan.md", "-repo", "laraande/apron-tui"}
-	if err := run(append(base, "-prs", "testdata/prs.json")); err != nil {
+	base := []string{"-site", site, "-plan", "testdata/plan.md", "-repo", "laraande/apron-tui",
+		"-prs", "testdata/prs.json", "-runs", "testdata/runs.json", "-jobs", "testdata/jobs.json",
+		"-notes", "testdata/journal", "-now", "2026-12-03T20:00:00Z", "-zone", "America/Los_Angeles"}
+	if err := run(base); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(append(base, "-preview", "44")); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"index.html", "pr-preview/pr-44/index.html"} {
+	for _, f := range []string{"index.html", "plan.html", "pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
 			t.Fatal(err)
@@ -225,6 +228,11 @@ func TestRunErrors(t *testing.T) {
 		"bad prs":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-prs", "testdata/plan.md"},
 		"neg preview":  {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-preview", "-1"},
 		"extra arg":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "x"},
+		"bad runs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-runs", "testdata/plan.md"},
+		"bad jobs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-jobs", "testdata/runs.json"},
+		"missing runs": {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-runs", "nope.json"},
+		"bad now":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-now", "today"},
+		"bad zone":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-zone", "Mars/Olympus"},
 	} {
 		if err := run(args); err == nil {
 			t.Errorf("%s: no error", name)
@@ -253,13 +261,16 @@ func FuzzParsePlan(f *testing.F) {
 		if err != nil {
 			return
 		}
-		out, err := render(Page{Repo: "a/b", Plan: p})
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Plan text is escaped: no tag the template did not write.
-		if strings.Contains(string(out), "<script") {
-			t.Fatalf("unescaped markup in %q", out)
+		pg := Page{Repo: "a/b", Plan: p, Journal: buildJournal(time.Now(), time.UTC, p, Data{})}
+		for _, name := range []string{"plan", "journal"} {
+			out, err := render(name, pg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Plan text is escaped: no tag the template did not write.
+			if strings.Contains(string(out), "<script") {
+				t.Fatalf("unescaped markup in %q", out)
+			}
 		}
 	})
 }
