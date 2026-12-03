@@ -29,7 +29,7 @@ h2{font-size:22px;margin:0 0 4px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start}
 @media(max-width:900px){.cols{grid-template-columns:1fr}}
 .day{border-top:2px solid var(--ink);padding:12px 0 20px}
-.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card)}
+.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
 .day h3{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .day h3 .tag{font-size:13px;font-weight:500;background:var(--acc);color:#fff;border-radius:99px;padding:0 9px}
 .now{margin:8px 0 12px;font-weight:500}
@@ -59,6 +59,7 @@ aside h4{margin:0 0 8px;font-size:16px}
 /* layouts */
 body.L-plan .journal-main{display:none} body:not(.L-plan) .plan-main{display:none}
 body.L-plan .journal-aside{display:block} body:not(.L-plan) .journal-aside{display:none}
+body.L-plan .plan-aside{display:none}
 body.L-timeline aside{display:none} body.L-timeline .cols{grid-template-columns:1fr}
 body:not(.L-timeline) .inline-plan{display:none}
 .journal-aside .day{padding:8px 0 10px}.journal-aside dl{grid-template-columns:1fr}.journal-aside dt{padding:0}
@@ -144,7 +145,7 @@ body:not(.L-timeline) .inline-plan{display:none}
   <div class="day"><b>2 Dec</b> · 8 merged (4 to plan) · 49 CI runs</div>
   <div class="day"><b>1 Dec</b> · 35 CI runs</div>
  </section>
- <section>
+ <section class="plan-aside">
   <h4>The plan</h4>
   <div class="plan-row"><span class="k">M2.1</span><span class="st done">done</span></div>
   <div class="plan-row"><span class="k">M2.2</span><span class="st now">now</span> a done · b next</div>
