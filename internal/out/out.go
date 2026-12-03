@@ -17,7 +17,16 @@ import (
 type Printer struct {
 	mu  sync.Mutex
 	w   io.Writer
-	raw bool // the terminal is in raw mode: a line ends with \r\n
+	raw bool  // the terminal is in raw mode: a line ends with \r\n
+	err error // the first write that failed
+}
+
+// Err returns the first error of a line write, or nil: a line that was
+// not written, such as on a full disk.
+func (p *Printer) Err() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.err
 }
 
 // SetRaw tells the printer whether the terminal is in raw mode, where a
@@ -124,7 +133,9 @@ func (p *Printer) write(line string) {
 	defer p.mu.Unlock()
 	// The final pass is belt and braces: the parts are safe already, and
 	// the program's own text holds no escape.
-	io.WriteString(p.w, p.lineEnds(sanitize.Block(line).String()+"\n"))
+	if _, err := io.WriteString(p.w, p.lineEnds(sanitize.Block(line).String()+"\n")); err != nil && p.err == nil {
+		p.err = err
+	}
 }
 
 // lineEnds turns each \n into \r\n in raw mode. Call it with mu held.

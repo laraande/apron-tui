@@ -149,7 +149,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		return 2
 	}
 	if resume.on && *guest && !*save {
-		// A guest without --save is a new identity on every run: no saved
+		// N68: a guest without --save is a new identity on every run: no saved
 		// position can be its own.
 		e.Printf("tail: --resume needs the same account on every run; a --guest without --save is a new one each time")
 		return 2
@@ -219,13 +219,13 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	var res *resumer
 	if resume.on {
-		// A run with a token that is not stored resumes too: the file holds
-		// positions, never credentials (docs/DESIGN.md §8.12).
+		// N68: a run with a token that is not stored resumes too: the file
+		// holds positions, never credentials (docs/DESIGN.md §8.12).
 		if res, code = openResume(sd, addr, resume.name, e); code != 0 {
 			return code
 		}
 		defer res.release()
-		ccfg.Positions, ccfg.Checkpoints = res.c0, res.saving
+		ccfg.Positions, ccfg.Checkpoints = onlyRoom(res.c0, room), res.saving
 	}
 	if *debug {
 		l, err := debuglog.OpenServer(sd, addr)

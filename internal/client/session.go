@@ -213,9 +213,11 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
-	// seeded is the user_id whose Config.Positions were seeded; a later
-	// sign-in of the same user keeps the C of this process.
-	seeded string
+	// known is the latest position of each room, by user_id: the saved
+	// C0 of Config.Positions, then each C reported in this process. A
+	// sign-in seeds the user's untracked rooms from it (G7), so an
+	// identity that comes back resumes where it was in this process.
+	known map[string]map[string]proto.LogID
 }
 
 // loop is the state of one connection.
@@ -1040,7 +1042,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	prev := l.st.userID
 	l.newIdentity = prev != "" && prev != ar.You.UserID
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
-	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "", Previous: prev})
+	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})
 	l.seed()
 	if l.server.HasCapability("rooms") {
 		return l.list()

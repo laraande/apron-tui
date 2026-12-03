@@ -658,9 +658,10 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 		l.complete(t, r)
 		return
 	}
-	// I2d (G5): C moves to the page's last_log_id. Every record of the
-	// slice [after, last] is applied, and the buffered ones lie above H, so
-	// I1 holds up to it; a run that ends now resumes from the next page.
+	// N67, I2d (G5): C moves to the page's last_log_id. Every record of the
+	// slice [after, last] is applied: §4.3.2, the slice runs forward
+	// without a hole and its bounds are taken before compaction. So I1
+	// holds up to it; a run that ends now resumes from the next page.
 	lo := r.lo
 	if tip, ok := l.tip(r.room); ok {
 		lo = tip.Hi + 1
@@ -721,9 +722,13 @@ func (l *loop) complete(t *track, r *recovery) {
 // moved reports the room's C when it changed (Config.Checkpoints). A
 // room without a tip reports nothing: a saved value that lags is safe
 // (I3).
+//
+// Once the session's context is done, emit may have dropped a
+// MessageApplied, so nothing is reported: a checkpoint must never pass a
+// record that was not delivered (I3).
 func (l *loop) moved(room string) {
 	t := l.tracked(room)
-	if !l.s.cfg.Checkpoints || t == nil {
+	if t == nil || l.ctx.Err() != nil {
 		return
 	}
 	tip, ok := l.tip(room)
@@ -731,13 +736,35 @@ func (l *loop) moved(room string) {
 		return
 	}
 	t.reported = tip.Hi
-	l.emit(CheckpointMoved{UserID: l.st.userID, RoomID: room, C: tip.Hi})
+	if l.st.known != nil {
+		l.knownOf(l.st.userID)[room] = tip.Hi
+	}
+	if l.s.cfg.Checkpoints {
+		l.emit(CheckpointMoved{UserID: l.st.userID, RoomID: room, C: tip.Hi})
+	}
+}
+
+// knownOf returns the user's latest positions, starting from the saved
+// ones (Config.Positions).
+func (l *loop) knownOf(user string) map[string]proto.LogID {
+	k := l.st.known[user]
+	if k == nil {
+		k = map[string]proto.LogID{}
+		for id, c := range l.s.cfg.Positions[user] {
+			k[id] = c
+		}
+		l.st.known[user] = k
+	}
+	return k
 }
 
 // forget reports that the room's position is gone: the user left it, or
 // it is not joined now.
 func (l *loop) forget(room string) {
-	if l.s.cfg.Checkpoints {
+	if l.st.known != nil {
+		delete(l.knownOf(l.st.userID), room)
+	}
+	if l.s.cfg.Checkpoints && l.ctx.Err() == nil {
 		l.emit(CheckpointMoved{UserID: l.st.userID, RoomID: room})
 	}
 }
@@ -747,21 +774,37 @@ func (l *loop) forget(room string) {
 // result on (G7): its live records buffer, so none prints ahead of the
 // catch-up, and its recovery pages forward from C0+1 (docs/DESIGN.md
 // §6.2, §6.4 step 3). The empty tip says nothing about records up to C0,
-// so I1 holds. Step 1 (N3) and step 2 then apply to C0 as to any C. Once
-// per user per process: afterwards the process's own C is the better one.
+// so I1 holds. Step 1 (N3) and step 2 then apply to C0 as to any C.
+//
+// C0 is the latest position of the user in this process (known): a room
+// still tracked for the same user keeps its own C. After a change of
+// identity, a room tracked for the previous user starts again from the new
+// user's position, since the previous one's C says nothing of what the new
+// user was shown.
 func (l *loop) seed() {
-	user := l.st.userID
-	if l.st.seeded == user || len(l.s.cfg.Positions[user]) == 0 || !l.server.HasCapability("history") {
+	if l.s.cfg.Positions == nil && !l.s.cfg.Checkpoints {
 		return
 	}
-	l.st.seeded = user
-	for _, id := range sortedKeys(l.s.cfg.Positions[user]) {
-		c0 := l.s.cfg.Positions[user][id]
-		if !proto.ValidOpaqueID(id) || c0 < 1 || c0 > proto.MaxLogID || l.st.tracks[id] != nil {
+	if l.st.known == nil {
+		l.st.known = map[string]map[string]proto.LogID{}
+	}
+	user := l.st.userID
+	pos := l.knownOf(user)
+	if len(pos) == 0 || !l.server.HasCapability("history") {
+		return
+	}
+	for _, id := range sortedKeys(pos) {
+		c0 := pos[id]
+		if !proto.ValidOpaqueID(id) || c0 < 1 || c0 > proto.MaxLogID {
 			continue
 		}
-		if _, ok := l.tip(id); ok {
-			continue
+		_, tipped := l.tip(id)
+		if l.st.tracks[id] != nil || tipped {
+			if !l.newIdentity {
+				continue
+			}
+			l.untrack(id, false)
+			l.store.ResetRoom(id)
 		}
 		l.store.Cover(id, c0+1, c0)
 		// tipped: history discarded past C0 rebuilds from the floor

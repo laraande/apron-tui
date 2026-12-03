@@ -255,3 +255,24 @@ func TestTryLockAfterRemove(t *testing.T) {
 		t.Error("TryLock holds a file that is not at the path")
 	}
 }
+
+// Holds is false once the lock file is removed or replaced (a logout).
+func TestFileLockHolds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	l, ok, err := TryLock(path)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	defer l.Unlock()
+	if !l.Holds(path) {
+		t.Error("a fresh lock does not hold")
+	}
+	os.Remove(path)
+	if l.Holds(path) {
+		t.Error("holds after removal")
+	}
+	var nl *FileLock
+	if nl.Holds(path) {
+		t.Error("nil holds")
+	}
+}

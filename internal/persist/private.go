@@ -235,6 +235,17 @@ func isPath(f *os.File, path string) (bool, error) {
 	return os.SameFile(a, b), nil
 }
 
+// Holds reports whether the lock is still a lock on path: false once the
+// lock file was removed or replaced, as by a logout, after which another
+// process may take a lock on the new file.
+func (l *FileLock) Holds(path string) bool {
+	if l == nil || l.f == nil {
+		return false
+	}
+	same, err := isPath(l.f, path)
+	return err == nil && same
+}
+
 // Unlock releases the lock. It may be called more than once.
 func (l *FileLock) Unlock() {
 	if l == nil || l.f == nil {

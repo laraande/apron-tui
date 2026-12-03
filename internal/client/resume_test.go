@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -337,5 +338,63 @@ func TestN67_CheckpointMovesPageByPage(t *testing.T) {
 		c = srv.Accept()
 		connect(t, c, listing(roomRec("a", "300", "1")), nil)
 		c.Take("history", `{"room_id":"a","after":"151","before":"300"}`)
+	})
+}
+
+// I3 at shutdown: once the session's context is done, emit may drop a
+// MessageApplied, so no CheckpointMoved may follow it (a saved C past a
+// record that never printed). Found by the code review.
+func TestCheckpointNotReportedAfterCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s := &Session{cfg: Config{Checkpoints: true}, events: make(chan Event, 4)}
+	l := &loop{s: s, ctx: ctx, store: store.New(store.Config{}),
+		st: &sessionState{userID: "ada", tracks: map[string]*track{"a": {phase: PhaseLive}}}}
+	l.store.Cover("a", 1, 10)
+	l.moved("a")
+	l.forget("a")
+	if len(s.events) != 0 {
+		t.Errorf("%d events after cancel: %v", len(s.events), <-s.events)
+	}
+}
+
+// identityHarness signs in as user with a listing of room a at head.
+func signInAs(t *testing.T, c *fakeserver.Conn, user, head string) {
+	t.Helper()
+	c.SendServer(histServer)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"`+user+`"}}`)
+	rl := c.Take("room_list", "")
+	c.Reply(rl.ID, listing(roomRec("a", head, "1")))
+}
+
+// A new identity resumes a shared room from its own saved position, not
+// from the previous identity's C; and an identity that comes back resumes
+// from the C it reached in this process, not from the file read at start.
+// Found by the code review.
+func TestResumeAcrossIdentityChanges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, resumeCfg(map[string]map[string]proto.LogID{"ada": {"a": 100}, "bob": {"a": 50}}))
+		c := srv.Accept()
+		signInAs(t, c, "ada", "200")
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"200"}`)
+		c.Reply(hr.ID, page("101", "200", false, "200", "1"))
+		c.Notify("message", m("300", "300", "a"))
+		if tip := tipOf(t, h, "a"); tip.Hi != 300 {
+			t.Fatalf("ada's C %d", tip.Hi)
+		}
+		c.Close()
+
+		c = srv.Accept()
+		signInAs(t, c, "bob", "400")
+		hr = c.Take("history", `{"room_id":"a","after":"51","before":"400"}`)
+		c.Reply(hr.ID, page("51", "400", false, "400", "1"))
+		drain(h)
+		c.Close()
+
+		c = srv.Accept()
+		signInAs(t, c, "ada", "500")
+		c.Take("history", `{"room_id":"a","after":"301","before":"500"}`)
 	})
 }

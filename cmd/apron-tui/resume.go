@@ -49,10 +49,11 @@ func (f *resumeFlag) IsBoolFlag() bool { return true }
 // resumer keeps the positions of one tail --resume (docs/DESIGN.md §6.2,
 // §8.12).
 type resumer struct {
-	name string
-	path string
-	pos  *persist.Positions // nil: nothing is used or saved (a newer file)
-	lock *persist.FileLock  // held while saving
+	name     string
+	path     string
+	lockPath string
+	pos      *persist.Positions // nil: nothing is used or saved (a newer file)
+	lock     *persist.FileLock  // held while saving
 	// c0 is the saved checkpoint of each room, by user_id: where each room
 	// starts (client.Config.Positions).
 	c0     map[string]map[string]proto.LogID
@@ -71,8 +72,8 @@ func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
 		e.Printf("tail: %s", sanitize.Line(err.Error()))
 		return nil, 1
 	}
-	r := &resumer{name: name, path: persist.TailFile(dir, name), told: map[string]bool{}}
-	lock, ok, err := persist.TryLock(persist.TailLock(dir, name))
+	r := &resumer{name: name, path: persist.TailFile(dir, name), lockPath: persist.TailLock(dir, name), told: map[string]bool{}}
+	lock, ok, err := persist.TryLock(r.lockPath)
 	if err != nil {
 		e.Printf("tail: %s", sanitize.Line(err.Error()))
 		return nil, 1
@@ -94,8 +95,10 @@ func openResume(sd, addr, name string, e *out.Printer) (*resumer, int) {
 		r.release()
 		e.Printf("tail: %s", sanitize.Line(err.Error()))
 		return nil, 1
-	case how == persist.Discarded:
+	case how == persist.Discarded && r.saving:
 		e.Printf("tail: %s is not a positions file of this server; it will be replaced", sanitize.Line(r.path))
+	case how == persist.Discarded:
+		e.Printf("tail: %s is not a positions file of this server; it is ignored", sanitize.Line(r.path))
 	}
 	r.pos = pos
 	r.c0 = map[string]map[string]proto.LogID{}
@@ -122,7 +125,7 @@ func (r *resumer) release() {
 }
 
 // checkpoint records a room's new checkpoint (client.CheckpointMoved).
-// With --room only that room's moves: the others keep their saved
+// N68: with --room only that room's moves: the others keep their saved
 // positions for a run that prints them.
 func (t *tailer) checkpoint(ev client.CheckpointMoved) {
 	r := t.res
@@ -149,6 +152,21 @@ func (t *tailer) flush() {
 		return
 	}
 	r.last = t.now()
+	if err := t.o.Err(); err != nil {
+		// A line was not written (a full disk): a saved position would
+		// pass it (I3). Nothing more is saved.
+		t.e.Printf("tail: output failed (%s); --resume saves no more positions", sanitize.Line(err.Error()))
+		r.release()
+		return
+	}
+	if !r.lock.Holds(r.lockPath) {
+		// The lock file went, as with a logout: another tail may own the
+		// new file now, and two writers could each save a position past
+		// what the other printed.
+		t.e.Printf("tail: the positions of --resume=%s were removed (by a logout?); saving stopped", sanitize.Line(r.name))
+		r.release()
+		return
+	}
 	if err := r.pos.Save(); err != nil {
 		if !r.failed {
 			t.e.Printf("tail: warning: could not save the positions: %s", sanitize.Line(err.Error()))
@@ -159,7 +177,7 @@ func (t *tailer) flush() {
 	r.dirty, r.failed = false, false
 }
 
-// resumeGuest: a guest that the server gives no token is a new identity
+// resumeGuest (N68): a guest that the server gives no token is a new identity
 // on every run, also when stored with --save (decision D1), so no saved
 // position can be its own. tail says so and saves nothing, so the file
 // does not collect one dead entry per run (N68).
@@ -172,6 +190,8 @@ func (t *tailer) resumeGuest(ev client.SignedIn) {
 	if r.c0 != nil {
 		t.e.Printf("tail: this server gives guests no token, so each run is a new guest: --resume cannot resume it, and saves nothing")
 	}
+	// Each reconnect is another guest: said once, nothing to resume.
+	r.c0 = nil
 	r.dirty = false
 	r.release()
 }
@@ -228,4 +248,27 @@ func plural(n int, s string) string {
 		return "1 " + s
 	}
 	return strconv.Itoa(n) + " " + s + "s"
+}
+
+// onlyRoom keeps, with --room given as a room id, only that room's saved
+// positions (N68): the other rooms' positions are not saved by this run,
+// so seeding them would page through their whole backlog on every run
+// and print none of it. A room given by title is resolved only by the
+// listing, after the positions are seeded: every room is seeded then.
+func onlyRoom(c0 map[string]map[string]proto.LogID, room string) map[string]map[string]proto.LogID {
+	if room == "" || c0 == nil {
+		return c0
+	}
+	out := map[string]map[string]proto.LogID{}
+	found := false
+	for u, rooms := range c0 {
+		if c, ok := rooms[room]; ok {
+			out[u] = map[string]proto.LogID{room: c}
+			found = true
+		}
+	}
+	if !found {
+		return c0
+	}
+	return out
 }

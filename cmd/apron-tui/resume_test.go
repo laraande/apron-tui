@@ -6,8 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -290,5 +294,100 @@ func TestN68_GuestWithTokenSaves(t *testing.T) {
 	}
 	if f := tailFile(t, state, srv.URL, "default"); !strings.Contains(f, `"guest_3"`) || !strings.Contains(f, `"checkpoint": "100"`) {
 		t.Errorf("file:\n%s", f)
+	}
+}
+
+// N68: --room by id seeds only that room; by a title, or an id with no
+// saved position, every room.
+func TestN68_OnlyRoomSeedsTheRoomByID(t *testing.T) {
+	c0 := map[string]map[string]proto.LogID{"ada": {"general": 1, "ops": 2}, "bob": {"ops": 3}}
+	if got := onlyRoom(c0, "general"); len(got) != 1 || len(got["ada"]) != 1 || got["ada"]["general"] != 1 {
+		t.Errorf("by id: %v", got)
+	}
+	if got := onlyRoom(c0, "General"); len(got) != 2 {
+		t.Errorf("by title: %v", got)
+	}
+	if got := onlyRoom(c0, ""); len(got) != 2 {
+		t.Errorf("no room: %v", got)
+	}
+}
+
+// N68: a token-less guest's line is said once, not again on each
+// reconnect (each reconnect is another guest).
+func TestN68_TokenlessGuestSaidOnce(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), titles: map[string]string{}, res: &resumer{c0: map[string]map[string]proto.LogID{}, told: map[string]bool{}}}
+	for _, u := range []string{"guest_1", "guest_2", "guest_3"} {
+		tl.event(client.SignedIn{You: proto.User{UserID: u}, NewIdentity: true})
+		tl.event(client.RoomsListed{Joined: []client.Room{{ID: "general"}}})
+	}
+	if n := strings.Count(eb.String(), "gives guests no token"); n != 1 {
+		t.Errorf("said %d times:\n%s", n, eb.String())
+	}
+	if strings.Contains(eb.String(), "no saved position") {
+		t.Errorf("stderr:\n%s", eb.String())
+	}
+}
+
+// A logout removes the lock file while tail runs: saving stops, and says
+// so, instead of a second writer appearing (code review).
+func TestTailResumeStopsSavingAfterLogout(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var eb syncBuf
+	r := &resumer{name: "default", path: persist.TailFile(dir, "default"), lockPath: persist.TailLock(dir, "default"), told: map[string]bool{}}
+	l, ok, err := persist.TryLock(r.lockPath)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	r.lock, r.saving = l, true
+	r.pos, _, _ = persist.LoadPositions(r.path, "wss://x/")
+	tl := &tailer{o: out.New(&syncBuf{}), e: out.New(&eb), now: time.Now, res: r}
+	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 5})
+	if _, err := os.Stat(r.path); err != nil {
+		t.Fatalf("first save: %v", err)
+	}
+	os.RemoveAll(dir) // logout
+	os.MkdirAll(dir, 0o700)
+	tl.res.last = time.Time{}
+	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 6})
+	if !strings.Contains(eb.String(), "were removed (by a logout?); saving stopped") {
+		t.Errorf("stderr:\n%s", eb.String())
+	}
+	if _, err := os.Stat(r.path); !os.IsNotExist(err) {
+		t.Errorf("saved after the logout: %v", err)
+	}
+}
+
+// errWriter fails every write, as a full disk does.
+type errWriter struct{}
+
+func (errWriter) Write([]byte) (int, error) { return 0, os.ErrClosed }
+
+// I3: once a line could not be written, no position is saved past it
+// (spec review).
+func TestTailResumeStopsSavingAfterOutputFails(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var eb syncBuf
+	r := &resumer{name: "default", path: persist.TailFile(dir, "default"), lockPath: persist.TailLock(dir, "default"), told: map[string]bool{}}
+	l, ok, err := persist.TryLock(r.lockPath)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	r.lock, r.saving = l, true
+	r.pos, _, _ = persist.LoadPositions(r.path, "wss://x/")
+	tl := &tailer{o: out.New(errWriter{}), e: out.New(&eb), now: time.Now, loc: time.UTC, titles: map[string]string{}, res: r}
+	tl.event(client.MessageApplied{Message: proto.Message{MessageID: "5", LogID: "5", RoomID: "general"}})
+	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 5})
+	if !strings.Contains(eb.String(), "output failed") {
+		t.Errorf("stderr:\n%s", eb.String())
+	}
+	if _, err := os.Stat(r.path); !os.IsNotExist(err) {
+		t.Errorf("saved past a lost line: %v", err)
 	}
 }

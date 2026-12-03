@@ -928,7 +928,15 @@ D§7.7.
   The client reports each move of `C` (`CheckpointMoved`, after the records
   it covers), and `tail` writes them with the same timing as above. Its
   lines go to stdout unbuffered, so a saved checkpoint never passes a line
-  that was not written (I3).
+  that was not written (I3); once a line fails to write (a full disk), or
+  the lock file is gone (a logout), nothing more is saved. Once the
+  session ends, the client reports no move: a record dropped at shutdown
+  must not be passed by a saved checkpoint. The client keeps the latest
+  `C` of each user it saw in the process; a sign-in seeds from it, so an
+  identity that comes back resumes where it was, and after a change of
+  identity a room the previous user tracked starts again from the new
+  user's position. With `--room` given by id, only that room is seeded
+  (N68).
 - **What it is used for.** The store is not persisted, so after a restart `C0`
   is a position, not a checkpoint in the sense of I1. It is used as:
   1. the resume point of `apron-tui tail --resume` (everything after `C0`,
@@ -1240,7 +1248,7 @@ The forward rule must never be applied to it.
 |---|---|
 | `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
 | Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c and I2d). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
-| Disconnect during recovery | Discard the buffer. `C` is unchanged; the room is `pending`. Pages already applied are harmless (replay rule). The next connection starts again from `C + 1`. |
+| Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. The next request for that position uses half the `limit`, down to 10. If it still fails at 10, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, and that position is not requested again on its own (P-m8). |
 
 ### 6.6 Why nothing is lost or duplicated
@@ -1284,7 +1292,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 | `auth`, the listing, and the resumes are sent back to back | Waits for the `auth` result, then lists, then recovers | A simple `denied` path; one identity check before any listing (D§5.7) | `auth-barrier`, `reconnect-history`, `room-list-delta` |
 | The listing uses `latest_log_id` on a token resume | Always a full listing | A server may ignore the filter | `room-list-delta` |
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
-| After a failure, the next room record frame rebuilds | Resumes from the unchanged `C` | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
+| After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
 | `retry_after`: apply the pages so far and the buffer, not failed, ask again by itself | A short wait keeps buffering; a long one is `failed` with a delay until the wait is over (D§6.5, N65) | Live records stay visible during a long wait; a short one costs no state change | `history-recovery-failure` (`rate-limited`) |
 | Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | `thread-recovery` runs; the reconnect variant differs |
 | A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
@@ -2238,8 +2246,9 @@ something can be stored, N53), otherwise how to store a token.
   all strings ASCII-escaped, for scripts.
 - `--resume[=name]` starts from the persisted checkpoint, paged forward
   without a cap; without it, only live messages print: each room starts at
-  its head (N63), and nothing is saved. Across a clean restart each change
-  prints once; after a crash, some may print again (I3). `name` (default
+  its head (N63), and nothing is saved. Across a restart no change is
+  skipped; the few that printed after the last save (at most 2 s, or the
+  rest of a page) print again (I3). `name` (default
   `default`) is `[A-Za-z0-9_-]{1,32}` and picks the file
   `tail-<name>.json` (D§6.2); it takes `=`, since `--resume name` reads
   `name` as the address. A room without a saved position says `no saved

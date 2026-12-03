@@ -194,6 +194,11 @@ another server took over the address. §4.3.5 does not cover it.
   log change a room record with a lower `log_id` (title, topic) is refused
   until the new log passes the old one. From the M0 store; revisit if N3
   is answered "yes".
+- With `tail --resume` (M2.1c) a saved C0 keeps this check working across
+  runs: a head below C0 restarts the room. A log that restarted with a head
+  at or above C0 is not detectable; with `log_id` as commit time (§2.1)
+  its records lie above C0 unless the server's clock went back, so nothing
+  it kept is skipped.
 
 ### N4. How long a server remembers a request `id` (§1.2)
 
@@ -1372,13 +1377,19 @@ that.
 
 - Question: may a client advance its checkpoint to a page's
   `last_log_id` once the page is applied, before the recovery completes?
-- Interim: yes (Design §6.1, I2d). Every record of the slice
-  `[after, last_log_id]` is applied (§4.3.2: the bounds describe the slice
-  before compaction), and buffered live records lie above H, so the room is
-  complete up to `last_log_id`. A `tail --resume` stopped during a long
-  catch-up then resumes at the next page, and a failure after some pages
-  keeps them. The fixtures' profile moves C only at completion; no fixture
-  checks C between pages.
+- Interim: yes (Design §6.1, I2d). The room is complete up to
+  `last_log_id` by §4.3.2 alone: the slice runs forward without a hole from
+  the oldest change at or after `after`, and its bounds describe it before
+  compaction (§4.3.4: a compacted page gives the same final state). A page
+  whose bound passed `after` (overtaken) is not applied. A `tail --resume`
+  stopped during a long catch-up then resumes at the next page, and a
+  failure after some pages keeps them.
+- The fixtures' profile does the same in two places: after a `retry_after`
+  refusal, C becomes "the position before the refused page's `after`, as
+  far as its pages reached", and a thread's T "advances to each page's
+  `last_log_id`". It differs on a failure, where it "leaves C unchanged"
+  and rebuilds; Design §6.8 already resumes from C after a failure, and that
+  C now includes the pages applied. No fixture asserts C between pages.
 - Tests: `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty`.
 
 ### N68. What `tail --resume` saves (ours)
@@ -1390,13 +1401,18 @@ Two cases the spec leaves to the client:
   their saved values, so a later run without `--room` prints what they got
   meanwhile.
 - An account that is not stored (`--token`, `--token-stdin`,
-  `$APRON_TOKEN`) is the same user on every run. Interim: it reads and
-  writes the tail file, which holds positions, never credentials. `--guest`
+  `$APRON_TOKEN`) is usually the same user on every run. Interim: it reads
+  and writes the tail file, which holds positions, never credentials. `--guest`
   without `--save` is a new identity each run, so `--resume` with it is a
   usage error (exit 2). A guest that the server gives no token is new on
   every run even with `--save` (decision D1): `tail` says so and saves
   nothing, so the file does not collect one entry per run. Found in the
   rex hand check on a local apron-go/11, whose guests get no token.
+- Limit: an invite token (Appendix B.3, §3.2.1) given without `--save`
+  makes a new identity on each use. Such a run never resumes and adds one
+  entry per run; nothing resumes wrongly, since positions are keyed by
+  `user_id`. `--save` stores the token the invite returns, after which
+  runs are the same user.
 - Tests: `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`,
   `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`,
   `TestN68_GuestWithTokenSaves`.

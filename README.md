@@ -212,9 +212,9 @@ the room's history.
 
 With `--resume`, `tail` saves where it is in each room, and the next run
 with `--resume` starts there: what was sent in between prints first, oldest
-first, then the new messages. Across a clean stop (Ctrl-C) every message
-prints once; after a crash or a power cut a few may print again, but none
-are skipped. A room it has no position for yet prints from now, and says so.
+first, then the new messages. No message is skipped across a stop, a
+crash, or a power cut; the last few that printed before it (up to two
+seconds' worth) may print again. A room it has no position for yet prints from now, and says so.
 
 - `--resume=name` keeps a separate set of positions, for example one per
   machine or per script (letters, digits, `_` and `-`, up to 32). Write it

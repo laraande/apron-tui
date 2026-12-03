@@ -82,6 +82,10 @@ func TestPositionsRoundTrip(t *testing.T) {
 	if got := p.Rooms("ada"); !maps.Equal(got, want) {
 		t.Errorf("after forgetting: %v", got)
 	}
+	p.SetCheckpoint("bob", "general", "")
+	if got := p.Users(); len(got) != 1 || got[0] != "ada" {
+		t.Errorf("a user without rooms stays: %v", got)
+	}
 	if got := p.Rooms("carol"); len(got) != 0 {
 		t.Errorf("carol %v", got)
 	}

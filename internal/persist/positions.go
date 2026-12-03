@@ -180,6 +180,9 @@ func (p *Positions) SetCheckpoint(user, room, c string) {
 	pos.Checkpoint = c
 	if pos == (Position{}) {
 		delete(u.Rooms, room)
+		if len(u.Rooms) == 0 && u.ActiveRoom == "" {
+			delete(p.f.Users, user)
+		}
 		return
 	}
 	u.Rooms[room] = pos
