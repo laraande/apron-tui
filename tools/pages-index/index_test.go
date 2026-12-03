@@ -367,3 +367,209 @@ func FuzzInline(f *testing.F) {
 		}
 	})
 }
+
+// writeFiles writes each path of files under dir with its contents.
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for path, body := range files {
+		full := filepath.Join(dir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// rowLines writes rows for comparing in a test.
+func rowLines(rows []Proposed) string {
+	var lines []string
+	for _, m := range rows {
+		lines = append(lines, fmt.Sprintf("#%d draft=%v %s id=%q name=%q %s support=%v %s",
+			m.PR.Num, m.PR.Draft, m.File, m.ID, m.Name, m.Kind, m.Support, m.Path))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// A preview published before the lists of changes: its mockups are
+// proposed when main lacks them and flagged when they differ from main's;
+// a copy of main's mockup is not listed. Newest pull request first, then
+// by name.
+func TestProposedWithoutChanges(t *testing.T) {
+	site := t.TempDir()
+	writeFiles(t, site, map[string]string{
+		"mockups/m2.2a-render.html":                     "a",
+		"mockups/m2.2-overview.html":                    "o",
+		"mockups/index.html":                            "list",
+		"pr-preview/pr-47/mockups/m2.2a-render.html":    "a",
+		"pr-preview/pr-47/mockups/m2.2b-shell.html":     "b",
+		"pr-preview/pr-47/mockups/m2.2-overview.html":   "o2",
+		"pr-preview/pr-47/mockups/notes.html":           "n",
+		"pr-preview/pr-47/mockups/index.html":           "preview list",
+		"pr-preview/pr-47/mockups/m2.2z-noslice.html":   "z",
+		"pr-preview/pr-12/mockups/m9.1a-elsewhere.html": "e",
+		"pr-preview/pr-13/index.html":                   "no mockups",
+	})
+	p := &Plan{Increments: []*Increment{{ID: "M2.2", Slices: []*Slice{{Letter: "b", Name: "shell"}}}}}
+	pv, err := previews(site, map[int]ghPR{47: {Title: "shell", Draft: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := proposedMockups(site, p, pv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		`#47 draft=true m2.2-overview.html id="M2.2" name="" edits support=false pr-preview/pr-47/mockups/m2.2-overview.html`,
+		`#47 draft=true m2.2b-shell.html id="M2.2b" name="shell" new support=false pr-preview/pr-47/mockups/m2.2b-shell.html`,
+		`#47 draft=true m2.2z-noslice.html id="M2.2" name="" new support=false pr-preview/pr-47/mockups/m2.2z-noslice.html`,
+		`#47 draft=true notes.html id="" name="" new support=false pr-preview/pr-47/mockups/notes.html`,
+		`#12 draft=false m9.1a-elsewhere.html id="" name="" new support=false pr-preview/pr-12/mockups/m9.1a-elsewhere.html`,
+	}, "\n")
+	if g := rowLines(got); g != want {
+		t.Errorf("got\n%s\nwant\n%s", g, want)
+	}
+	// Placing a proposed mockup leaves main's plan as it was.
+	if p.Increments[0].Mockups != nil || p.Increments[0].Slices[0].Mockups != nil {
+		t.Errorf("plan changed: %+v %+v", p.Increments[0], p.Increments[0].Slices[0])
+	}
+}
+
+// A preview with its pull request's changes lists those, and only those:
+// what it inherited from its base, or what main changed since it was
+// published, is not its proposal. A change to or removal of a merged
+// mockup is flagged; a rename is both a new file and a removal.
+func TestProposedFromChanges(t *testing.T) {
+	site := t.TempDir()
+	writeFiles(t, site, map[string]string{
+		"mockups/m2.2a-render.html":                   "a",
+		"mockups/m2.2-overview.html":                  "o",
+		"mockups/journal.html":                        "j",
+		"mockups/m2.1-old.html":                       "old",
+		"mockups/assets/site.css":                     "css",
+		"pr-preview/pr-50/mockups/m2.2a-render.html":  "a, stale",
+		"pr-preview/pr-50/mockups/m2.2b-shell.html":   "b, its base's",
+		"pr-preview/pr-50/mockups/m2.2c-side.html":    "c",
+		"pr-preview/pr-50/mockups/m2.2-overview.html": "o2",
+		"pr-preview/pr-50/mockups/m2.1-new.html":      "old",
+		"mockups/m2.2d-landed.html":                   "d",
+		"pr-preview/pr-50/mockups/m2.2d-landed.html":  "d",
+		"pr-preview/pr-50/mockups/x#1.html":           "x",
+		"pr-preview/pr-50/mockups/assets/site.css":    "css2",
+		"pr-preview/pr-50/mockup-changes.json": `[
+ {"filename": "docs/mockups/m2.2c-side.html", "status": "added"},
+ {"filename": "docs/mockups/m2.2-overview.html", "status": "modified"},
+ {"filename": "docs/mockups/journal.html", "status": "removed"},
+ {"filename": "docs/mockups/m2.2x-unmerged.html", "status": "removed"},
+ {"filename": "docs/mockups/m2.1-new.html", "status": "renamed", "previous_filename": "docs/mockups/m2.1-old.html"},
+ {"filename": "docs/mockups/assets/site.css", "status": "modified"},
+ {"filename": "docs/mockups/index.html", "status": "added"},
+ {"filename": "docs/mockups/m2.2d-landed.html", "status": "added"},
+ {"filename": "docs/mockups/x#1.html", "status": "added"},
+ {"filename": "docs/mockups/other.html", "status": "renamed", "previous_filename": "docs/mockups/index.html"},
+ {"filename": "docs/mockups/../../x.html", "status": "added"},
+ {"filename": "docs/PLAN.md", "status": "modified"}
+]`,
+	})
+	p := &Plan{Increments: []*Increment{{ID: "M2.2", Slices: []*Slice{{Letter: "c", Name: "sidebar"}}}}}
+	got, err := proposedMockups(site, p, []Preview{{Num: 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{
+		`#50 draft=false assets/site.css id="" name="" edits support=true pr-preview/pr-50/mockups/assets/site.css`,
+		`#50 draft=false journal.html id="" name="" removes support=false mockups/journal.html`,
+		`#50 draft=false m2.1-new.html id="" name="" new support=false pr-preview/pr-50/mockups/m2.1-new.html`,
+		`#50 draft=false m2.1-old.html id="" name="" removes support=false mockups/m2.1-old.html`,
+		`#50 draft=false m2.2-overview.html id="M2.2" name="" edits support=false pr-preview/pr-50/mockups/m2.2-overview.html`,
+		`#50 draft=false m2.2c-side.html id="M2.2c" name="sidebar" new support=false pr-preview/pr-50/mockups/m2.2c-side.html`,
+		`#50 draft=false other.html id="" name="" new support=false pr-preview/pr-50/mockups/other.html`,
+		`#50 draft=false x#1.html id="" name="" new support=false pr-preview/pr-50/mockups/x%231.html`,
+	}, "\n")
+	if g := rowLines(got); g != want {
+		t.Errorf("got\n%s\nwant\n%s", g, want)
+	}
+	// A broken list: the preview is compared with main's mockups.
+	writeFiles(t, site, map[string]string{"pr-preview/pr-50/mockup-changes.json": "{"})
+	got, err = proposedMockups(site, p, []Preview{{Num: 50}})
+	if err != nil || len(got) == 0 || got[0].File != "m2.1-new.html" {
+		t.Errorf("broken list: got %s, %v", rowLines(got), err)
+	}
+}
+
+func TestMockupFile(t *testing.T) {
+	for in, want := range map[string]string{
+		"docs/mockups/m2.2a-render.html": "m2.2a-render.html",
+		"docs/mockups/assets/a.css":      "assets/a.css",
+		"docs/mockups/":                  "",
+		"docs/mockups/../x.html":         "",
+		"docs/mockups/./x.html":          "",
+		"docs/mockups/a//b.html":         "",
+		"docs/mockups/..":                "",
+		"docs/mockups/.":                 "",
+		"docs/mockups//x.html":           "",
+		"docs/PLAN.md":                   "",
+		"":                               "",
+	} {
+		if got := mockupFile(in); got != want {
+			t.Errorf("mockupFile(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A closed pull request's preview that was never removed proposes
+// nothing; without the list of pull requests every preview counts.
+func TestProposedOnlyOpen(t *testing.T) {
+	for name, tc := range map[string]struct {
+		prs  string
+		want bool
+	}{
+		"closed":     {`[{"number": 47, "state": "closed"}, {"number": 1, "state": "open"}]`, false},
+		"open":       {`[{"number": 47, "state": "open"}]`, true},
+		"no PR list": {"", true},
+	} {
+		site := t.TempDir()
+		writeFiles(t, site, map[string]string{"pr-preview/pr-47/mockups/m2.2b-shell.html": "b"})
+		args := []string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}
+		if tc.prs != "" {
+			f := filepath.Join(t.TempDir(), "prs.json")
+			writeFiles(t, filepath.Dir(f), map[string]string{"prs.json": tc.prs})
+			args = append(args, "-prs", f)
+		}
+		if err := run(args); err != nil {
+			t.Fatal(err)
+		}
+		_, err := os.Stat(filepath.Join(site, "mockups", mockupsIndex))
+		if got := err == nil; got != tc.want {
+			t.Errorf("%s: list written = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// Only proposed mockups: the list is written, and the journal and plan
+// link it.
+func TestOnlyProposed(t *testing.T) {
+	site := t.TempDir()
+	writeFiles(t, site, map[string]string{"pr-preview/pr-47/mockups/m2.2b-shell.html": "b"})
+	if err := run([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := os.ReadFile(filepath.Join(site, "mockups", mockupsIndex))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(list, []byte(`href="../pr-preview/pr-47/mockups/m2.2b-shell.html"`)) ||
+		bytes.Contains(list, []byte("On main")) || bytes.Count(list, []byte("<ul")) != 1 {
+		t.Errorf("list:\n%s", list)
+	}
+	for _, f := range []string{"index.html", "plan.html"} {
+		b, err := os.ReadFile(filepath.Join(site, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(b, []byte(`href="mockups/"`)) {
+			t.Errorf("%s does not link the mockups list", f)
+		}
+	}
+}

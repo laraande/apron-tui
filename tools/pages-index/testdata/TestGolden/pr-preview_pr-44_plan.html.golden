@@ -28,6 +28,8 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 .tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .tag.done{border-color:var(--ok);color:var(--ok)}
 .tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
+.wrap>h2{font-size:19px;margin:24px 0 6px}
 .prs{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
 .prs li{color:var(--mut)}
 .prs a{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -93,11 +95,11 @@ summary{cursor:pointer;color:var(--mut)}
  <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/31" title="backoff">#31</a> M2.1a</li><li><a href="https://github.com/laraande/apron-tui/pull/34" title="limits &#34;quoted&#34;">#34</a> M2.1d2</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/35" title="a fix">#35</a> fix</li></ul>
 </section>
 <section class="inc">
- <header><span class="id">M2.2</span><span class="tag now">now</span></header>
+ <header><span class="id">M2.2</span><span class="tag now">now</span> <a class="mock" href="mockups/m2.2-overview.html">mockup</a></header>
  <p class="scope">Read-only UI — sliced</p>
  <ul class="prs"><li class="off"><a href="https://github.com/laraande/apron-tui/pull/36" title="early">#36</a> fix, ahead of M2.2</li></ul>
  <ul class="slices">
-  <li><span class="id">a</span><span class="name">render</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a></li>
+  <li><span class="id">a</span><span class="name">render</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a> <a class="mock" href="mockups/m2.2a-render.html">mockup</a></li>
   <li><span class="id">b</span><span class="name">welcome &#43; shell</span><span class="tag now">in review</span> <a href="https://github.com/laraande/apron-tui/pull/42">#42</a> <a href="https://github.com/laraande/apron-tui/pull/45">#45</a> <a class="mock" href="mockups/m2.2b-shell.html">mockup</a></li>
   <li><span class="id">c</span><span class="name">sidebar</span><span class="tag later">planned</span></li>
  </ul>
