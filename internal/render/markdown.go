@@ -483,9 +483,9 @@ func reference(v []byte) (string, int) {
 	if err != nil {
 		return "", 0
 	}
-	r := rune(n)
-	if r == 0 || !utf8.ValidRune(r) {
-		r = utf8.RuneError
+	r := utf8.RuneError
+	if n != 0 && n <= utf8.MaxRune && utf8.ValidRune(rune(n)) {
+		r = rune(n)
 	}
 	return string(r), end + 1
 }

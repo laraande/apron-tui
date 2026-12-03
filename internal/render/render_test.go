@@ -191,6 +191,11 @@ func TestUnescape(t *testing.T) {
 		{"&#xD800;", "�"},
 		{"&#x110000;", "\uFFFD"},       // above U+10FFFF (CommonMark 6.2)
 		{"&#x1100000;", "&#x1100000;"}, // 7 hex digits: not a reference
+		{"&#xFFFFFF;", "\uFFFD"},       // the most hex digits
+		{"&#9999999;", "\uFFFD"},       // the most decimal digits
+		{"&#1114111;", "\U0010FFFF"},   // U+10FFFF itself
+		{"&#55296;", "\uFFFD"},         // a surrogate
+		{"&#0;", "\uFFFD"},
 		{"&#99999999;", "&#99999999;"},
 		{"&nosuch;", "&nosuch;"},
 		{"&;", "&;"},
