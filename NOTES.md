@@ -62,9 +62,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 |---|---|---|---|---|---|
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
-| N3 | `latest_log_id` below our checkpoint | upstream | M1 | — | open, interim |
+| N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
-| N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost` | open, interim |
+| N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | — | open, interim |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
@@ -72,11 +72,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | — | open, interim |
-| N15 | Buffered records at or below H | upstream | M2 | — | open, interim |
+| N15 | Buffered records at or below H | upstream | M2 | `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (kept and applied); `TestN15_BufferedBelowFloorDropped` (below the floor) | open, interim |
 | N17 | Where a transient notice sits | ours | M2 | — | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
-| N20 | "Starts again from that bound" | upstream | M2 | — | open, interim |
+| N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
 | N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
@@ -119,6 +119,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut` | open, interim |
+| N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest` | open, interim |
+| N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
+| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail` | open, interim |
+| N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -179,6 +183,15 @@ another server took over the address. §4.3.5 does not cover it.
   checkpoint. If it is lower, drop the checkpoint and the coverage, clear the
   room, and recover as a new room. Keep the read cursor: it is a
   `message_id`, which is a time, and stays meaningful. Design §6.4 step 1.
+- Only a frame on the current connection counts (M2.1b): a `latest_log_id`
+  kept from an earlier connection may lie below `C`, which live records
+  moved since. `tail` prints `the server's history for this room
+  restarted; printing from now` (the user's choice, 2026-12-02) and starts
+  the room at its head (N63).
+- Known limit: the reset keeps the room record's `log_id`, so after a real
+  log change a room record with a lower `log_id` (title, topic) is refused
+  until the new log passes the old one. From the M0 store; revisit if N3
+  is answered "yes".
 
 ### N4. How long a server remembers a request `id` (§1.2)
 
@@ -431,8 +444,9 @@ demand. The shared fixtures (`history.json` `overtaken-checkpoint`,
 - Question: after such a clear, must a client page forward from the bound, or
   may it load the newest page, with the bound as its floor?
 - Interim: the interactive client loads the newest page, and older pages on
-  demand, so that a room with a long retained history shows at once. `tail
-  --resume` pages forward from the bound. Design §6.4, §6.8.
+  demand, so that a room with a long retained history shows at once. `tail`
+  (with or without `--resume`) pages forward from the bound, so it prints
+  what the server kept. Design §6.4, §6.8. `TestN20_FloorPastCheckpoint`.
 
 ### N21. Who expands `@&role` into `body.mentions`? (A.3, §3.5.5)
 
@@ -1282,6 +1296,71 @@ new identity each time).
   listing, as a server without `rooms` (§6.7). Other errors reconnect with
   backoff; a `retry_after` there is the least wait.
 - Test: `TestN62_RoomListDeniedSignsOut`.
+
+### N63. Where `tail` starts a room without a saved position (§4.3.5 step 3)
+
+§4.3.5 step 3 gives a client without a checkpoint two starts: page forward
+from the bound, or load the newest page with older ones on demand. Both
+print old messages: `tail` would print up to a page of each room's history
+on every start, or all of it, before the first live message. Design §8.12
+says that without `--resume` only live messages print.
+
+- Question: none for the spec; a choice of ours, which the user made
+  (2026-12-02).
+- Interim (Design §6.4, §8.12): `tail` starts such a room at its head `H`,
+  with no request: the tip is the empty `[H+1, H]`, and only what comes
+  after it prints. Later reconnects fill forward from `C + 1`, so nothing
+  sent while `tail` was disconnected is skipped. A room cleared for a moved
+  floor prints what the server kept, from the floor (N20). With `--resume`
+  (M2.1c), a room without a saved position starts the same way, with the
+  line `no saved position for #room; printing from now`.
+- Test: `TestN63_StartAtHeadNoRequest`.
+
+### N64. Order of live records across kinds (§3.5.3, §4.2.3, §4.7)
+
+§3.5.3 promises ascending `log_id` per room for message snapshots. I2b and
+the fixture profile ("each live record moves C") assume one ascending
+sequence across all of a room's live records: snapshots, reactions (§4.7),
+memberships, and room records in `room_update` (§4.2.3). Only the wire
+fixtures' README says so.
+
+- Question: are all of a room's live records, of every kind, delivered in
+  ascending `log_id` on one connection?
+- Interim: yes. Every live record moves `C` (Design §6.3).
+- Test: `TestReactionsAndMembershipsMoveC`.
+
+### N65. `retry_after` on `history` during a recovery (§1.1, §4.3.5)
+
+Neither section says what a recovering room does while it waits. The
+fixture profile applies the pages so far and the buffer, is not failed, and
+asks again by itself. Waiting while buffering hides the room's live records
+for up to an hour (the clamp, Design §5.5).
+
+- Question: none for the spec; a choice of ours, which the user made
+  (2026-12-02).
+- Interim (Design §6.5): a wait up to 5 s keeps the room buffering and
+  repeats the request with the same `id` (§1.2). A longer wait applies the
+  buffer, marks the room failed with the delay (`tail`: `the server delayed
+  the messages sent while disconnected; catching up in 30s`), shows live
+  records, ignores frames and Retry until the wait is over, then recovers
+  from `C`. A fourth `retry_after` in a row on one connection fails the
+  room. A failure after a reported delay is reported too.
+- Tests: `TestN65_ShortRetryAfterWaitsAndRepeats`,
+  `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`.
+
+### N66. Live delivery of a move (§4.3.1, §3.5.3)
+
+A move puts the snapshot in both rooms' logs (§4.3.1), but it is delivered
+once, with the destination `room_id` and `prev_room_id`.
+
+- Questions: does a connection that sees only the source room get the
+  snapshot? May the source room's checkpoint move on it?
+- Interim: yes to both. The snapshot applies at once even when the
+  destination buffers, and its `log_id` counts for both rooms; the
+  buffered copy applies again as a no-op (Design §6.3). Known limit: if
+  the destination resets (N3) in between, the copy applies as new and
+  `tail` prints the message twice.
+- Test: `TestN66_MoveIntoBufferingRoomApplies`.
 
 ## Closed
 

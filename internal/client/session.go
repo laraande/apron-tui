@@ -75,6 +75,11 @@ type Config struct {
 	DialContext func(ctx context.Context, network, addr string) (net.Conn, error)
 	// RootCAs replaces the system roots (tests). nil: the system's.
 	RootCAs *x509.CertPool
+	// Start is where a room's first recovery starts when the room has no
+	// tip; Rebuild, where it starts again after the room was cleared
+	// (docs/DESIGN.md §6.4 step 4, §6.8). The UI: StartNewest for both.
+	// tail: StartAtHead, then StartFromFloor (N63, N20).
+	Start, Rebuild StartMode
 }
 
 // EndError is why a connection ended, and why Run returned when the
@@ -100,6 +105,9 @@ type Session struct {
 	events chan Event
 	ran    atomic.Bool
 	now    chan struct{} // ReconnectNow
+	// cmds runs a function on the session loop (Retry); with nil between
+	// connections.
+	cmds chan func(*loop)
 	// rand returns a number in [0, 1) for the jitter; tests replace it.
 	rand func() float64
 	// st is the state kept across connections, for tests: read it only
@@ -133,7 +141,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), rand: rand.Float64}, nil
 }
 
 // Events delivers the session's events. It is closed when Run returns.
@@ -188,6 +196,9 @@ type sessionState struct {
 	// wasLive: a connection reached Live once; the next one is a
 	// reconnect.
 	wasLive bool
+	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
+	// one is direct.
+	tracks map[string]*track
 }
 
 // loop is the state of one connection.
@@ -224,6 +235,15 @@ type loop struct {
 	// stopWSPing ends the WebSocket pinger; nil when none runs.
 	stopWSPing context.CancelFunc
 
+	// Recoveries on this connection (recover.go).
+	byReq   map[string]*recovery // history request id -> its recovery
+	queue   []string             // rooms waiting for a slot, in order
+	running int                  // slots in use
+	pumping bool                 // pump runs
+	// heads is the latest_log_id of each room in this connection's room
+	// record frames: the H of its recoveries.
+	heads map[string]store.LogID
+
 	// For the log of how a connection ended (--debug).
 	connAt   time.Time    // when the WebSocket opened; zero before
 	lastRead atomic.Int64 // UnixNano of the latest frame or pong
@@ -243,14 +263,15 @@ func (s *Session) Run(ctx context.Context) error {
 		return errors.New("client: Run called twice on one Session")
 	}
 	defer close(s.events)
-	st := &sessionState{}
+	st := &sessionState{tracks: map[string]*track{}}
 	s.st = st
 	var bo backoff
 	for {
 		cctx, cancel := context.WithCancel(ctx)
-		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), alive: make(chan struct{}, 1)}
+		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), alive: make(chan struct{}, 1), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
+		l.endConnection()
 		l.releaseAll(cancel)
 		if ctx.Err() != nil {
 			if !l.connAt.IsZero() {
@@ -286,17 +307,23 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 }
 
-// wait sleeps d, or until ReconnectNow; false when ctx ended.
+// wait sleeps d, or until ReconnectNow; false when ctx ended. Commands
+// run meanwhile, without a connection.
 func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()
-	select {
-	case <-t.C:
-	case <-s.now:
-	case <-ctx.Done():
-		return false
+	for {
+		select {
+		case <-t.C:
+			return true
+		case <-s.now:
+			return true
+		case f := <-s.cmds:
+			f(nil)
+		case <-ctx.Done():
+			return false
+		}
 	}
-	return true
 }
 
 func (s *Session) emit(ctx context.Context, e Event) {
@@ -536,6 +563,8 @@ func (l *loop) run() error {
 			if err := l.handle(m); err != nil {
 				return err
 			}
+		case f := <-l.s.cmds:
+			f(l)
 		}
 	}
 }
@@ -553,6 +582,12 @@ func (l *loop) handle(m any) error {
 		return l.end(Closed, lostReason(m.err, l.pingErr), l.retryLeft())
 	case timeoutMsg:
 		return l.timeout(m.id)
+	case historyTimeoutMsg:
+		l.historyTimeout(m)
+	case retryWaitMsg:
+		l.retryWait(m)
+	case delayOverMsg:
+		l.delayOver(m)
 	case grantMsg:
 		return l.granted(m.g, m.err)
 	case connErrMsg:
@@ -652,16 +687,39 @@ func (l *loop) notification(f proto.Frame) error {
 		}
 		return l.applyServer(srv)
 	case proto.MethodMessage:
-		l.applyMessage(f.Params)
+		l.messageFrame(f.Params)
+	case proto.MethodReactions:
+		if l.store != nil {
+			l.liveReactions(f.Params)
+		}
 	case proto.MethodRoomUpdate:
 		if l.store == nil {
 			return nil
 		}
 		if u, err := proto.DecodeParams[proto.RoomUpdate](f); err == nil {
-			l.store.ApplyRoomUpdate(u)
+			l.liveRoomUpdate(u)
 		}
 	}
 	return nil
+}
+
+// messageFrame handles a message notification: a transient notice is
+// shown at once and never buffered (docs/DESIGN.md §6.3); a record goes
+// by its room's phase.
+func (l *loop) messageFrame(raw jsontext.Value) {
+	if l.store == nil || raw.Kind() != '{' {
+		return
+	}
+	var m proto.Message
+	if err := proto.Unmarshal(raw, &m); err != nil {
+		l.s.log.Debug("dropped invalid message", "reason", err.Error())
+		return
+	}
+	if m.Transient() {
+		l.emit(MessageApplied{Change: ChangeNotice, Message: m, Raw: raw, RoomTitle: l.roomTitle(m.RoomID)})
+		return
+	}
+	l.liveMessage(&m, raw)
 }
 
 // applyServer stores a server frame. Each one fully replaces the previous
@@ -821,6 +879,8 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 	}
 	l.authID = call.ID
 	l.after(ReadTimeout, call.ID)
+	// §4.3.5 step 1: buffering starts when auth is written.
+	l.beginBuffering()
 	return nil
 }
 
@@ -866,6 +926,10 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
+	if r, ok := l.byReq[call.ID]; ok {
+		l.historyReply(r, res, err)
+		return nil
+	}
 	switch call.ID {
 	case l.authID:
 		l.authID = ""
@@ -982,6 +1046,11 @@ func (l *loop) goLive() {
 		}
 		l.st.wasLive = true
 		l.liveAt = time.Now()
+		if !l.listed {
+			// No listing on this connection (no rooms, or N62): nothing
+			// will recover the rooms tracked before, so they stop buffering.
+			l.untrackAll()
+		}
 	}
 	l.setState(Live, "")
 }
@@ -1009,6 +1078,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
 	before := l.store.RoomIDs(!l.newIdentity)
 	l.store.ApplyRoomList(rl)
+	l.noteHeads(rl.Joined)
 	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an
 	// earlier connection that is not in joined goes, with its messages: a
 	// new identity (a guest, D1) may not see it (§5.7 step 4, N39).
@@ -1040,6 +1110,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.listed = true
 	l.emit(RoomsListed{Joined: joined})
 	l.goLive()
+	l.trackListed(inJoined)
 	return nil
 }
 

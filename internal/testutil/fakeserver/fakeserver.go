@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -188,6 +189,9 @@ type Conn struct {
 	cancel context.CancelFunc
 	in     chan []byte
 	noPong atomic.Bool
+	// queued holds requests that Take passed over, oldest first.
+	queued []Frame
+	closed bool // in is closed and drained
 }
 
 // StopPongs makes the connection ignore WebSocket pings from now on.
@@ -223,21 +227,26 @@ func (c *Conn) Next() (f Frame, ok bool) {
 		if !ok {
 			return Frame{}, false
 		}
-		f.Raw = b
-		if err := json.Unmarshal(b, &f); err != nil {
-			c.t.Fatalf("fakeserver: client sent invalid JSON %q: %v", b, err)
-		}
-		var top map[string]jsontext.Value
-		json.Unmarshal(b, &top)
-		f.Keys = map[string]bool{}
-		for k := range top {
-			f.Keys[k] = true
-		}
-		return f, true
+		return c.decode(b), true
 	case <-time.After(Wait):
 		c.t.Fatal("fakeserver: no frame from the client")
 		return Frame{}, false
 	}
+}
+
+func (c *Conn) decode(b []byte) (f Frame) {
+	c.t.Helper()
+	f.Raw = b
+	if err := json.Unmarshal(b, &f); err != nil {
+		c.t.Fatalf("fakeserver: client sent invalid JSON %q: %v", b, err)
+	}
+	var top map[string]jsontext.Value
+	json.Unmarshal(b, &top)
+	f.Keys = map[string]bool{}
+	for k := range top {
+		f.Keys[k] = true
+	}
+	return f
 }
 
 // Expect returns the next frame that is not a ping and fails the test
@@ -257,6 +266,134 @@ func (c *Conn) Expect(method string) Frame {
 		}
 		return f
 	}
+}
+
+// Take returns the oldest request from the client whose method is method
+// and whose params contain params, a JSON object matched as a recursive
+// subset: objects by the keys listed, arrays and scalars exactly (wire
+// README, "Request matching"). Requests passed over stay queued for a
+// later Take; pings are skipped. It fails the test when none comes.
+func (c *Conn) Take(method, params string) Frame {
+	c.t.Helper()
+	if f, ok := c.take(method, params, true); ok {
+		return f
+	}
+	c.t.Fatalf("fakeserver: no %s request matching %s; queued: %s", method, params, c.queuedRaw())
+	return Frame{}
+}
+
+// TryTake is Take without waiting: ok is false when no request that the
+// client has sent so far matches. Under synctest, call synctest.Wait first.
+func (c *Conn) TryTake(method, params string) (Frame, bool) {
+	c.t.Helper()
+	return c.take(method, params, false)
+}
+
+func (c *Conn) take(method, params string, wait bool) (Frame, bool) {
+	var want any
+	if params != "" {
+		if err := json.Unmarshal([]byte(params), &want); err != nil {
+			c.t.Fatalf("fakeserver: match params %q: %v", params, err)
+		}
+	}
+	match := func(f Frame) bool {
+		if f.Method != method || !f.Keys["id"] {
+			return false
+		}
+		if want == nil {
+			return true
+		}
+		var got any
+		json.Unmarshal(f.Params, &got)
+		return Subset(want, got)
+	}
+	for i, f := range c.queued {
+		if match(f) {
+			c.queued = slices.Delete(c.queued, i, i+1)
+			return f, true
+		}
+	}
+	for {
+		f, ok := c.read1(wait)
+		if !ok {
+			return Frame{}, false
+		}
+		if f.Method == "ping" && !f.Keys["id"] {
+			continue
+		}
+		if match(f) {
+			return f, true
+		}
+		c.queued = append(c.queued, f)
+	}
+}
+
+// read1 returns the next frame; without wait, only one already received.
+func (c *Conn) read1(wait bool) (Frame, bool) {
+	if c.closed {
+		return Frame{}, false
+	}
+	if wait {
+		f, ok := c.Next()
+		c.closed = !ok
+		return f, ok
+	}
+	select {
+	case b, ok := <-c.in:
+		if !ok {
+			c.closed = true
+			return Frame{}, false
+		}
+		return c.decode(b), true
+	default:
+		return Frame{}, false
+	}
+}
+
+func (c *Conn) queuedRaw() string {
+	var s []string
+	for _, f := range c.queued {
+		s = append(s, string(f.Raw))
+	}
+	return "[" + strings.Join(s, ", ") + "]"
+}
+
+// Subset reports whether want is a recursive subset of got: objects match
+// by the keys of want, arrays and scalars exactly (wire README, "Request
+// matching").
+func Subset(want, got any) bool {
+	switch w := want.(type) {
+	case map[string]any:
+		g, ok := got.(map[string]any)
+		if !ok {
+			return false
+		}
+		for k, wv := range w {
+			gv, ok := g[k]
+			if !ok || !Subset(wv, gv) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		g, ok := got.([]any)
+		if !ok || len(g) != len(w) {
+			return false
+		}
+		for i := range w {
+			if !equal(w[i], g[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return equal(want, got)
+}
+
+func equal(a, b any) bool {
+	x, _ := json.Marshal(a, json.Deterministic(true))
+	y, _ := json.Marshal(b, json.Deterministic(true))
+	return string(x) == string(y)
 }
 
 // ExpectClosed waits until the client closes the connection, skipping

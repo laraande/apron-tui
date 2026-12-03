@@ -398,8 +398,9 @@ func TestTailerConnectingReasonAndServerOnce(t *testing.T) {
 }
 
 // docs/DESIGN.md §5.5, §9.8: tail says when it reconnects and why; after a
-// reconnect it says that missed messages are not printed (until M2.1b), and
-// a sign-in as the same user prints nothing.
+// reconnect to a server with history it adds nothing (the missed messages
+// print as their rooms recover), and a sign-in as the same user prints
+// nothing.
 func TestTailerReconnectLines(t *testing.T) {
 	var eb syncBuf
 	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
@@ -420,7 +421,6 @@ func TestTailerReconnectLines(t *testing.T) {
 		"tail: reconnecting in 30s at 09:00:00: busy (the server asks to wait 30s)\n" +
 		"tail: reconnecting in under a second at 09:00:00: x\n" +
 		"tail: live at 09:00:00\n" +
-		"tail: messages sent while disconnected are not printed\n" +
 		"tail: signed in as guest_2 (@guest_2), a new guest identity\n" +
 		"tail: no longer signed in as @ada\n"
 	if eb.String() != want {
@@ -453,5 +453,99 @@ func TestTailerReconnectNoHistoryAndLostRoom(t *testing.T) {
 		"tail: this server keeps no history; messages sent while disconnected are lost\n"
 	if eb.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}
+
+// docs/DESIGN.md §8.12, N63: tail starts at the head (no history request);
+// after a reconnect it prints what was sent meanwhile, once each and in
+// order, then the live messages. A room whose recovery fails says so, and
+// says when a later one catches up.
+func TestTailPrintsMissedMessages(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", srv.URL)
+	c := srv.Accept()
+	room := func(latest string) string {
+		return `{"joined":[{"room_id":"general","title":"General","log_id":"1","latest_log_id":"` + latest + `","history_log_id":"1"}]}`
+	}
+	signIn := func(c *fakeserver.Conn, latest string) {
+		c.SendServer(tailServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"guest_7"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, room(latest))
+	}
+	bob := `{"user_id":"bob"}`
+	signIn(c, "1724803200000")
+	waitFor(t, r.stderr, "tail: live")
+	c.Notify("message", msg("1724803200042", "1724803200042", "general", bob, `,"body":{"text":"one"}`))
+	waitFor(t, r.stdout, "one")
+	c.Close()
+
+	c = srv.Accept()
+	signIn(c, "1724803400000")
+	hr := c.Expect("history")
+	if !strings.Contains(string(hr.Params), `"after":"1724803200043","before":"1724803400000"`) {
+		t.Errorf("history %s", hr.Params)
+	}
+	c.Notify("message", msg("1724803500000", "1724803500000", "general", bob, `,"body":{"text":"four"}`)) // live, buffered
+	c.Reply(hr.ID, `{"messages":[`+
+		msg("1724803300000", "1724803300000", "general", bob, `,"body":{"text":"three"}`)+","+
+		msg("1724803260000", "1724803260000", "general", bob, `,"body":{"text":"two"}`)+
+		`],"first_log_id":"1724803200043","last_log_id":"1724803400000","more":false,"latest_log_id":"1724803500000","history_log_id":"1"}`)
+	waitFor(t, r.stdout, "four")
+	c.Close()
+
+	c = srv.Accept()
+	signIn(c, "1724803600000")
+	hr = c.Expect("history")
+	c.ReplyError(hr.ID, -32603, "db down")
+	waitFor(t, r.stderr, "may be missing")
+	c.Close()
+
+	c = srv.Accept()
+	signIn(c, "1724803600000")
+	hr = c.Expect("history")
+	c.Reply(hr.ID, `{"messages":[],"first_log_id":"1724803500001","last_log_id":"1724803600000","more":false,"latest_log_id":"1724803600000","history_log_id":"1"}`)
+	waitFor(t, r.stderr, "caught up")
+	r.cancel()
+	r.wait(t)
+	want := strings.Join([]string{
+		"00:00 #General <bob> one",
+		"00:01 #General <bob> two",
+		"00:01 #General <bob> three",
+		"00:05 #General <bob> four",
+	}, "\n") + "\n"
+	if got := r.stdout.String(); got != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", got, want)
+	}
+	errOut := r.stderr.String()
+	for _, sub := range []string{
+		"tail: #General: messages sent while disconnected may be missing (the server refused a history request: db down); retrying at the next reconnect",
+		"tail: #General: caught up",
+	} {
+		if !strings.Contains(errOut, sub) {
+			t.Errorf("stderr lacks %q:\n%s", sub, errOut)
+		}
+	}
+	if strings.Contains(errOut, "not printed") {
+		t.Errorf("the M2.1a limit line is still printed:\n%s", errOut)
+	}
+}
+
+// N65 and N3: a delayed history and a restarted log each print one line,
+// filtered by #room, with server text sanitized.
+func TestTailerRecoveryLines(t *testing.T) {
+	var eb syncBuf
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{"a": "General\x1b[2J"}, want: "a", roomID: "a"}
+	tl.event(client.RoomRecovery{RoomID: "a", Phase: client.PhaseFailed, Reason: "history delayed by the server", RetryIn: 30 * time.Second})
+	tl.event(client.RoomRecovery{RoomID: "b", Phase: client.PhaseFailed, Reason: "x"})
+	tl.event(client.RoomRestarted{RoomID: "a"})
+	tl.event(client.RoomRestarted{RoomID: "b"})
+	tl.event(client.RoomRecovery{RoomID: "a", Phase: client.PhaseLive})
+	want := "tail: #General: the server delayed the messages sent while disconnected; catching up in 30s\n" +
+		"tail: #General: the server's history for this room restarted; printing from now\n" +
+		"tail: #General: caught up\n"
+	if eb.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", eb.String(), want)
 	}
 }

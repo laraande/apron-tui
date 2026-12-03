@@ -1,0 +1,528 @@
+package client
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// The session fixtures of protocol/tests/fixtures/wire/session, run
+// against the real session over fakeserver (docs/DESIGN.md §6.8, §11, §12
+// M2; P-m1). Our frame order differs from the profile's (docs/DESIGN.md
+// §6.8 row 1): we wait for the auth result before listing and for the listing
+// before recovering. The runner bridges it, and nothing else:
+//
+//   - A request step that the client has not sent yet runs the later reply
+//     steps for requests already captured first, as our client waits for
+//     them. Only request steps and finished replies may lie between: a
+//     receive, expect, or disconnect stops the run, since moving a reply
+//     past it would change what the step tests.
+//   - A resume sent behind auth (history with after and no before) is
+//     optional: our client asks only when the listing shows a head above C
+//     ("a room kept from a lost connection whose head has not moved past C
+//     needs no request"). When none comes, the step and its reply are
+//     skipped, and the client must send no history request for that room
+//     on that connection (a resume from another C would be a bug).
+//
+// Every client request must be taken by a step: one left at a disconnect
+// or at the end fails the variant (a later request step may take one sent
+// before an expect). The state is the client's: you
+// from SignedIn, the capabilities from ServerChanged, and the rooms from the
+// store's joined set once the connection listed them.
+//
+// A variant that needs an operation or a part of the session state that
+// arrives in a later increment is skipped with the reason, and so is each
+// fixture that depends on a named deviation.
+
+// fixtureSkips are the fixtures (or file/variant) that do not run, and why.
+// A fixture that is skipped without being listed fails the test, so that
+// coverage cannot drop silently; one that is listed but runs fails too.
+var fixtureSkips = map[string]string{
+	"auth-barrier.json":                                      "docs/DESIGN.md §6.8 row 1: auth, the listing, and the resumes are not sent back to back",
+	"room-list-delta.json":                                   "docs/DESIGN.md §6.8 rows 1 and 2: always a full listing, after the auth result",
+	"reconnect-history.json":                                 "docs/DESIGN.md §6.8 row 1; its identity, listing, and checkpoint assertions are TestReconnectHistoryOurOrder",
+	"history-boundaries.json":                                "docs/DESIGN.md §6.8 row 3: overtaken and floor past C load the newest page",
+	"history-recovery-failure.json":                          "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
+	"live-checkpoint.json/thread-live-records-move-its-load": "threads: loadRoom arrives with M3",
+	"thread-recovery.json":                                   "threads: loadRoom arrives with M3",
+	"commands.json":                                          "the command operation: M3",
+	"core-session.json":                                      "send and activity: M2.3 and M3; without rooms, the visible set from messages",
+	"ext-merge.json":                                         "saves (edit, move, delete): M3",
+	"ext-without-capability.json":                            "saves: M3",
+	"membership.json":                                        "join and leave operations, members state: M3",
+	"message-saves.json":                                     "saves: M3",
+	"reactions.json":                                         "the react operation: M3",
+	"request-errors.json":                                    "operations: M2.3 and M3",
+	"rooms.json":                                             "room operations: M3",
+	"sign-in.json":                                           "users state and the token resume: M2.4 and M3",
+	"status-seen.json":                                       "status, seen, and users state: M4",
+	"status.json":                                            "status and mute: M4",
+	"users.json":                                             "users state: M3",
+}
+
+type fixture struct {
+	Name     string                    `json:"name"`
+	Variants []fixtureVariant          `json:"variants"`
+	Expected map[string]jsontext.Value `json:"expected"`
+}
+
+type fixtureVariant struct {
+	Name  string                      `json:"name"`
+	Steps []map[string]jsontext.Value `json:"steps"`
+}
+
+// supportedSteps and supportedState are what the runner can drive and
+// check in this increment.
+var (
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true}
+	supportedState = map[string]bool{"you": true, "capabilities": true, "rooms": true}
+)
+
+func TestSessionFixtures(t *testing.T) {
+	dir := filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session")
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no session fixtures in %s (git submodule update --init)", dir)
+	}
+	ran := 0
+	for _, path := range files {
+		file := filepath.Base(path)
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fx fixture
+		if err := json.Unmarshal(b, &fx); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		for _, v := range fx.Variants {
+			key := file + "/" + v.Name
+			reason, listed := fixtureSkips[key]
+			if !listed {
+				reason, listed = fixtureSkips[file]
+			}
+			need := v.unsupported(fx.Expected)
+			switch {
+			case need != "" && !listed:
+				t.Errorf("%s: needs %s and is not listed in fixtureSkips", key, need)
+				continue
+			case listed && need == "" && !strings.Contains(reason, "§6.8"):
+				t.Errorf("%s: listed as skipped (%s), but the runner can drive it", key, reason)
+				continue
+			case listed:
+				t.Logf("skip %s: %s", key, reason)
+				continue
+			}
+			for _, rpc := range []bool{false, true} {
+				name := strings.TrimSuffix(file, ".json") + "/" + v.Name
+				if rpc {
+					name += "/jsonrpc"
+				}
+				t.Run(name, func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) { runVariant(t, v, fx.Expected, rpc) })
+				})
+				ran++
+			}
+		}
+	}
+	if ran < 8 {
+		t.Errorf("ran %d variants, want at least 8 (history-live-boundary and live-checkpoint, twice each)", ran)
+	}
+}
+
+// unsupported names an operation step or state key the runner cannot
+// handle yet, or "".
+func (v fixtureVariant) unsupported(expected map[string]jsontext.Value) string {
+	for _, st := range v.Steps {
+		for op, arg := range st {
+			if !supportedSteps[op] {
+				return "operation " + op
+			}
+			if op == "expect" {
+				if k := unsupportedKey(arg); k != "" {
+					return "state " + k
+				}
+			}
+		}
+	}
+	for k := range expected {
+		if !supportedState[k] {
+			return "state " + k
+		}
+	}
+	return ""
+}
+
+func unsupportedKey(raw jsontext.Value) string {
+	var m map[string]jsontext.Value
+	json.Unmarshal(raw, &m)
+	for k := range m {
+		if !supportedState[k] {
+			return k
+		}
+	}
+	return ""
+}
+
+// fxRun is the state of one variant run.
+type fxRun struct {
+	t       *testing.T
+	h       *harness
+	c       *fakeserver.Conn
+	rpc     bool
+	steps   []map[string]jsontext.Value
+	done    []bool
+	ids     map[string]string // capture label -> request id
+	skipped map[string]bool   // capture labels of optional resumes not sent
+	// skipRooms are the rooms of the optional resumes skipped on this
+	// connection: the client must not ask for their history.
+	skipRooms []string
+	// The connection's session state, from the client's events (wire
+	// README, "Session state").
+	you    any // SignedIn.You
+	caps   []string
+	listed bool // RoomsListed on this connection
+	signIn *SignedIn
+}
+
+func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Value, rpc bool) *fxRun {
+	srv := fakeserver.StartMem(t)
+	h := start(t, srv, func(c *Config) { c.Start, c.Rebuild = StartFromFloor, StartFromFloor })
+	r := &fxRun{t: t, h: h, rpc: rpc, steps: v.Steps, done: make([]bool, len(v.Steps)), ids: map[string]string{}, skipped: map[string]bool{}, caps: []string{}}
+	for i := range v.Steps {
+		if r.done[i] {
+			continue
+		}
+		r.step(i)
+	}
+	synctest.Wait()
+	r.drain()
+	r.untaken("the end")
+	r.check(expected, "expected")
+	h.cancel()
+	<-h.done
+	return r
+}
+
+// untaken fails on a client request that no step took (wire README: the
+// steps hold every frame), and on a resume for a room whose optional
+// resume was skipped.
+func (r *fxRun) untaken(where string) {
+	r.t.Helper()
+	if r.c == nil {
+		return
+	}
+	synctest.Wait()
+	for _, room := range r.skipRooms {
+		if f, ok := r.c.TryTake("history", `{"room_id":"`+room+`"}`); ok {
+			r.t.Fatalf("%s: the resume of %s was skipped, but the client sent %s", where, room, f.Raw)
+		}
+	}
+	for _, method := range []string{"auth", "room_list", "history"} {
+		if f, ok := r.c.TryTake(method, ""); ok {
+			r.t.Fatalf("%s: no step took %s", where, f.Raw)
+		}
+	}
+}
+
+func (r *fxRun) step(i int) {
+	r.t.Helper()
+	r.done[i] = true
+	for op, arg := range r.steps[i] {
+		switch op {
+		case "receive":
+			r.receive(arg)
+		case "request":
+			r.request(i, arg)
+		case "reply":
+			r.reply(arg)
+		case "disconnect":
+			r.untaken("step " + fmt.Sprint(i))
+			r.c.Close()
+			r.c = nil
+			synctest.Wait()
+			r.drain()
+			// A new connection's state starts empty (wire README).
+			r.you, r.caps, r.listed, r.skipRooms = nil, []string{}, false, nil
+		case "expect":
+			synctest.Wait()
+			r.drain()
+			var m map[string]jsontext.Value
+			json.Unmarshal(arg, &m)
+			r.check(m, "step "+string(rune('0'+i/10))+string(rune('0'+i%10)))
+		}
+	}
+}
+
+// conn returns the current connection, accepting the next one after a
+// disconnect.
+func (r *fxRun) conn() *fakeserver.Conn {
+	if r.c == nil {
+		r.c = r.h.srv.Accept()
+	}
+	return r.c
+}
+
+func (r *fxRun) send(frame jsontext.Value) {
+	if r.rpc {
+		var m map[string]jsontext.Value
+		json.Unmarshal(frame, &m)
+		m["jsonrpc"] = jsontext.Value(`"2.0"`)
+		frame, _ = json.Marshal(m)
+	}
+	r.conn().Send(string(frame))
+}
+
+func (r *fxRun) receive(frame jsontext.Value) {
+	r.send(frame)
+}
+
+func (r *fxRun) request(i int, arg jsontext.Value) {
+	r.t.Helper()
+	var q struct {
+		As    string `json:"as"`
+		Match struct {
+			Method string                    `json:"method"`
+			Params map[string]jsontext.Value `json:"params"`
+		} `json:"match"`
+	}
+	json.Unmarshal(arg, &q)
+	params, _ := json.Marshal(q.Match.Params)
+	c := r.conn()
+	for {
+		synctest.Wait()
+		if f, ok := c.TryTake(q.Match.Method, string(params)); ok {
+			r.ids[q.As] = f.ID
+			return
+		}
+		// Our order: the client waits for a reply before it sends this.
+		if j := r.pendingReply(i); j >= 0 {
+			for k := i + 1; k < j; k++ {
+				if _, ok := r.steps[k]["request"]; !ok && !r.done[k] {
+					r.t.Fatalf("step %d: its reply (step %d) would move past step %d", i, j, k)
+				}
+			}
+			r.step(j)
+			continue
+		}
+		_, hasBefore := q.Match.Params["before"]
+		if q.Match.Method == "history" && !hasBefore {
+			// A resume behind auth that we need not send; then none at all.
+			r.skipped[q.As] = true
+			var room string
+			json.Unmarshal(q.Match.Params["room_id"], &room)
+			r.skipRooms = append(r.skipRooms, room)
+			return
+		}
+		r.t.Fatalf("step %d: no %s request matching %s", i, q.Match.Method, params)
+	}
+}
+
+// pendingReply returns the first later reply step to a captured request
+// that has not run, or -1.
+func (r *fxRun) pendingReply(i int) int {
+	for j := i + 1; j < len(r.steps); j++ {
+		arg, ok := r.steps[j]["reply"]
+		if !ok || r.done[j] {
+			continue
+		}
+		var p struct {
+			To string `json:"to"`
+		}
+		json.Unmarshal(arg, &p)
+		if _, ok := r.ids[p.To]; ok {
+			return j
+		}
+	}
+	return -1
+}
+
+func (r *fxRun) reply(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		To     string         `json:"to"`
+		Result jsontext.Value `json:"result"`
+		Error  jsontext.Value `json:"error"`
+	}
+	json.Unmarshal(arg, &p)
+	if r.skipped[p.To] {
+		return
+	}
+	id, ok := r.ids[p.To]
+	if !ok {
+		r.t.Fatalf("reply to %s, which was not captured", p.To)
+	}
+	m := map[string]jsontext.Value{"id": jsontext.Value(`"` + id + `"`)}
+	if p.Error != nil {
+		m["error"] = p.Error
+	} else {
+		m["result"] = p.Result
+	}
+	frame, _ := json.Marshal(m)
+	r.send(frame)
+}
+
+// drain reads the events so far: the sign-in and the listing.
+func (r *fxRun) drain() {
+	for {
+		select {
+		case e := <-r.h.events:
+			switch e := e.(type) {
+			case ServerChanged:
+				r.caps = slices.Sorted(slices.Values(append([]string{}, e.Server.Capabilities...)))
+			case SignedIn:
+				var you any
+				b, _ := json.Marshal(e.You)
+				json.Unmarshal(b, &you)
+				r.you, r.signIn = you, &e
+			case RoomsListed:
+				r.listed = true
+			}
+		default:
+			return
+		}
+	}
+}
+
+// check compares the given keys of the session state.
+func (r *fxRun) check(want map[string]jsontext.Value, where string) {
+	r.t.Helper()
+	got := r.state()
+	for k, w := range want {
+		var wv, gv any
+		json.Unmarshal(w, &wv)
+		gb, _ := json.Marshal(got[k])
+		json.Unmarshal(gb, &gv)
+		if !fakeserver.Subset(wv, gv) || !fakeserver.Subset(gv, wv) {
+			r.t.Errorf("%s: %s:\n got %s\nwant %s", where, k, gb, w)
+		}
+	}
+}
+
+// inspect runs fn on the session loop, or between connections on Run's
+// goroutine, so that it reads the store without a race.
+func inspect(h *harness, fn func(*store.Store)) {
+	done := make(chan struct{})
+	h.s.cmds <- func(*loop) {
+		fn(h.s.st.store)
+		close(done)
+	}
+	<-done
+}
+
+// state is the normalized session state (wire README, "Session state").
+func (r *fxRun) state() map[string]any {
+	st := map[string]any{"you": r.you, "capabilities": r.caps}
+	rooms := []any{}
+	inspect(r.h, func(s *store.Store) {
+		if !r.listed {
+			return
+		}
+		for _, id := range s.RoomIDs(true) {
+			rooms = append(rooms, projectRoom(s, id))
+		}
+	})
+	st["rooms"] = rooms
+	return st
+}
+
+// projectRoom is the room projection, without members (wire README, "Room
+// projection").
+func projectRoom(s *store.Store, id string) map[string]any {
+	p := map[string]any{}
+	if ri, ok := s.Room(id); ok && ri.Record != nil {
+		json.Unmarshal(ri.Record, &p)
+	}
+	p["room_id"] = id
+	msgs := []any{}
+	for _, m := range s.Homed(id) {
+		msgs = append(msgs, projectMessage(s, m))
+	}
+	p["messages"] = msgs
+	return p
+}
+
+// projectMessage is the message projection (wire README).
+func projectMessage(s *store.Store, m store.Message) map[string]any {
+	var all map[string]jsontext.Value
+	json.Unmarshal(m.Raw, &all)
+	p := map[string]any{}
+	for _, k := range []string{"message_id", "log_id", "room_id", "from", "body", "deleted", "ext"} {
+		if v, ok := all[k]; ok {
+			p[k] = v
+		}
+	}
+	if v, ok := all["reply_to"]; ok {
+		var rt proto.Message
+		json.Unmarshal(v, &rt)
+		p["reply_to"] = map[string]string{"message_id": rt.MessageID}
+	}
+	if rs := s.Reactions(m.ID); len(rs) > 0 {
+		slices.SortFunc(rs, func(a, b store.Reaction) int { return cmp.Compare(a.Emoji, b.Emoji) })
+		var out []any
+		for _, x := range rs {
+			out = append(out, map[string]any{"emoji": x.Emoji, "user_ids": x.UserIDs})
+		}
+		p["reactions"] = out
+	}
+	return p
+}
+
+// V-P-10: reconnect-history is skipped for docs/DESIGN.md §6.8 row 1. Its
+// identity, listing, and checkpoint assertions run here in our frame order:
+// the fixture's steps up to its send (M2.3), without the one expect that
+// sits between the auth result and the listing result ("rooms are empty
+// until listed": we list before we take more steps, so that state is never
+// at rest). The new guest identity keeps the room's records and its
+// checkpoint: the resume asks from 103, after the live 102.
+func TestReconnectHistoryOurOrder(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", "reconnect-history.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx fixture
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	v := fx.Variants[0]
+	var steps []map[string]jsontext.Value
+	dropped := 0
+	for _, st := range v.Steps {
+		if _, ok := st["send"]; ok {
+			break
+		}
+		if e, ok := st["expect"]; ok && strings.Contains(string(e), `"rooms":[]`) && strings.Contains(string(e), "guest_2") {
+			dropped++
+			continue
+		}
+		steps = append(steps, st)
+	}
+	if dropped != 1 {
+		t.Fatalf("dropped %d expect steps, want 1: the fixture changed", dropped)
+	}
+	v.Steps = steps
+	want := map[string]jsontext.Value{
+		"you":          jsontext.Value(`{"user_id":"guest_2"}`),
+		"capabilities": jsontext.Value(`["history","rooms"]`),
+	}
+	for _, rpc := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			r := runVariant(t, v, want, rpc)
+			// P-M4, P-M5: the client saw the identity change.
+			if si := r.signIn; si == nil || si.You.UserID != "guest_2" || si.Previous != "guest_1" || !si.NewIdentity {
+				t.Errorf("sign-in %+v", si)
+			}
+		})
+	}
+}

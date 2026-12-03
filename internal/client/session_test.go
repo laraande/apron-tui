@@ -138,6 +138,18 @@ func signIn(t *testing.T, c *fakeserver.Conn, server string, rooms string) {
 	}
 }
 
+// answerEmpty answers the next history request with an empty last page:
+// the room has nothing before H, and its recovery completes.
+func answerEmpty(t *testing.T, c *fakeserver.Conn) {
+	t.Helper()
+	hr := c.Expect("history")
+	var p struct {
+		Before string `json:"before"`
+	}
+	json.Unmarshal(hr.Params, &p)
+	c.Reply(hr.ID, `{"more":false,"latest_log_id":"`+p.Before+`","history_log_id":"1"}`)
+}
+
 func TestGuestSignInAndLive(t *testing.T) {
 	srv := fakeserver.Start(t)
 	h := start(t, srv, func(c *Config) { c.Name = "Ada" })
@@ -161,6 +173,7 @@ func TestGuestSignInAndLive(t *testing.T) {
 		t.Errorf("room_list params %s", rl.Params)
 	}
 	c.Reply(rl.ID, `{"joined":[{"room_id":"general","title":"General","log_id":"100","latest_log_id":"100","history_log_id":"1"}]}`)
+	answerEmpty(t, c)
 
 	if sc := waitFor[ServerChanged](h); sc.Server.Title != "Fake" || sc.OtherVersion {
 		t.Errorf("server %+v", sc)
@@ -589,6 +602,7 @@ func TestRoomUpdateTitle(t *testing.T) {
 	signIn(t, c, guestServer, `{"joined":[]}`)
 	h.waitState(Live)
 	c.Notify("room_update", `{"joined":[{"room_id":"new","title":"New Room","log_id":"50"}]}`)
+	answerEmpty(t, c)
 	c.Notify("message", `{"message_id":"60","log_id":"60","room_id":"new","from":{"user_id":"a"},"body":{"text":"x"}}`)
 	if m := waitFor[MessageApplied](h); m.RoomTitle != "New Room" {
 		t.Errorf("title %q", m.RoomTitle)
@@ -701,6 +715,7 @@ func TestReplyToSnapshotEvents(t *testing.T) {
 	h := start(t, srv, nil)
 	c := srv.Accept()
 	signIn(t, c, guestServer, `{"joined":[{"room_id":"r","title":"R","log_id":"1"}]}`)
+	answerEmpty(t, c)
 	h.waitState(Live)
 	a := `{"message_id":"100","log_id":"100","room_id":"r","from":{"user_id":"u"},"body":{"text":"a"}}`
 	a2 := `{"message_id":"100","log_id":"250","room_id":"r","from":{"user_id":"u"},"body":{"text":"a, edited"}}`

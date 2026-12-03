@@ -127,7 +127,7 @@ func receive(t *testing.T, s *Store, raw jsontext.Value) {
 			if _, err := ValidatePage(&res, proto.History{}); err != nil {
 				t.Fatal(err)
 			}
-			s.applyRecords(&res)
+			s.applyRecords(&res, nil)
 			return
 		}
 		res, err := proto.DecodeResult[proto.RoomListResult](f.Result)
