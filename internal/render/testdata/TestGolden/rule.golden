@@ -1,0 +1,18 @@
+── color, width 20 ─
+[2m▏ [mabove
+[2m▏[m
+[2m▏ [m[2m──────────────────[m
+[2m▏[m
+[2m▏ [mbelow
+── NO_COLOR, width 20 
+[2m▏ [mabove
+[2m▏[m
+[2m▏ [m[2m──────────────────[m
+[2m▏[m
+[2m▏ [mbelow
+── ascii, NO_COLOR, width 20 
+[2m: [mabove
+[2m:[m
+[2m: [m[2m------------------[m
+[2m:[m
+[2m: [mbelow

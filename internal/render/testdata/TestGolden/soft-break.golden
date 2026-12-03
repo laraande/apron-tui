@@ -1,0 +1,21 @@
+── color, width 40 ─────────────────────
+[2m▏ [mline one
+[2m▏ [mline two
+[2m▏[m
+[2m▏ [mnew paragraph
+[2m▏ [mafter two spaces
+[2m▏ [mafter a backslash
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [mline one
+[2m▏ [mline two
+[2m▏[m
+[2m▏ [mnew paragraph
+[2m▏ [mafter two spaces
+[2m▏ [mafter a backslash
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [mline one
+[2m: [mline two
+[2m:[m
+[2m: [mnew paragraph
+[2m: [mafter two spaces
+[2m: [mafter a backslash

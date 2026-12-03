@@ -1,0 +1,9 @@
+── color, width 40 ─────────────────────
+[2;3m↪ [m[2;3mBob: [m[2;3mcan we [m[2;3mship[m[2;3m today?[m[2;3m…[m
+[2m▏ [myes, ship it
+── NO_COLOR, width 40 ──────────────────
+[2;3m↪ [m[2;3mBob: [m[2;3mcan we [m[2;3mship[m[2;3m today?[m[2;3m…[m
+[2m▏ [myes, ship it
+── ascii, NO_COLOR, width 40 ───────────
+[2;3m> [m[2;3mBob: [m[2;3mcan we [m[2;3mship[m[2;3m today?[m[2;3m...[m
+[2m: [myes, ship it

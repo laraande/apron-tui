@@ -1,0 +1,31 @@
+package render
+
+import (
+	"testing"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// FuzzBody renders server text as markdown and as plain text, as a message
+// and as a reply target: every line fits, starts with the gutter, and holds
+// no control character but our own SGR, in every mode.
+func FuzzBody(f *testing.F) {
+	for _, c := range goldenCases {
+		f.Add(c.msg.Text, uint8(40))
+	}
+	f.Add("&#27;[2J\x1b]8;;https://e.example\x07x\x1b]8;;\x07", uint8(12))
+	f.Add("| a | b |\n|---|---|\n| 1 | 2 |", uint8(5))
+	f.Add("> - > - > 1. ```\ncode\n```", uint8(7))
+	f.Fuzz(func(t *testing.T, text string, width uint8) {
+		for _, mode := range goldenModes {
+			o := mode.o
+			o.Width = int(width)
+			for _, markdown := range []bool{true, false} {
+				m := Message{Text: text, Markdown: markdown, Reply: &Reply{Author: sanitize.Ident("x"), Text: text, Markdown: markdown}}
+				for _, l := range Body(m, o) {
+					checkLine(t, l, o)
+				}
+			}
+		}
+	})
+}

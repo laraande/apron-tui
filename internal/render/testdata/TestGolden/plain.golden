@@ -1,0 +1,78 @@
+── color, width 40 ─────────────────────
+[2m▏ [mhello *not markdown*
+[2m▏ [msecond line after a tab
+[2m▏[m
+[2m▏ [ma long line that wraps at the edge of
+[2m▏ [mthe pane, word by word
+[2m▏ [maveryveryveryverylongwordwithoutanypla
+[2m▏ [mcetobreakit
+[2m▏ [m日本語のテキストは文字の間で折り返す
+[2m▏ [m👩‍💻 ok
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [mhello *not markdown*
+[2m▏ [msecond line after a tab
+[2m▏[m
+[2m▏ [ma long line that wraps at the edge of
+[2m▏ [mthe pane, word by word
+[2m▏ [maveryveryveryverylongwordwithoutanypla
+[2m▏ [mcetobreakit
+[2m▏ [m日本語のテキストは文字の間で折り返す
+[2m▏ [m👩‍💻 ok
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [mhello *not markdown*
+[2m: [msecond line after a tab
+[2m:[m
+[2m: [ma long line that wraps at the edge of
+[2m: [mthe pane, word by word
+[2m: [maveryveryveryverylongwordwithoutanypla
+[2m: [mcetobreakit
+[2m: [m日本語のテキストは文字の間で折り返す
+[2m: [m👩‍💻 ok
+── color, width 20 ─
+[2m▏ [mhello *not
+[2m▏ [mmarkdown*
+[2m▏ [msecond line after
+[2m▏ [ma tab
+[2m▏[m
+[2m▏ [ma long line that
+[2m▏ [mwraps at the edge
+[2m▏ [mof the pane, word
+[2m▏ [mby word
+[2m▏ [maveryveryveryveryl
+[2m▏ [mongwordwithoutanyp
+[2m▏ [mlacetobreakit
+[2m▏ [m日本語のテキストは
+[2m▏ [m文字の間で折り返す
+[2m▏ [m👩‍💻 ok
+── NO_COLOR, width 20 
+[2m▏ [mhello *not
+[2m▏ [mmarkdown*
+[2m▏ [msecond line after
+[2m▏ [ma tab
+[2m▏[m
+[2m▏ [ma long line that
+[2m▏ [mwraps at the edge
+[2m▏ [mof the pane, word
+[2m▏ [mby word
+[2m▏ [maveryveryveryveryl
+[2m▏ [mongwordwithoutanyp
+[2m▏ [mlacetobreakit
+[2m▏ [m日本語のテキストは
+[2m▏ [m文字の間で折り返す
+[2m▏ [m👩‍💻 ok
+── ascii, NO_COLOR, width 20 
+[2m: [mhello *not
+[2m: [mmarkdown*
+[2m: [msecond line after
+[2m: [ma tab
+[2m:[m
+[2m: [ma long line that
+[2m: [mwraps at the edge
+[2m: [mof the pane, word
+[2m: [mby word
+[2m: [maveryveryveryveryl
+[2m: [mongwordwithoutanyp
+[2m: [mlacetobreakit
+[2m: [m日本語のテキストは
+[2m: [m文字の間で折り返す
+[2m: [m👩‍💻 ok

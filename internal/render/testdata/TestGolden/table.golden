@@ -1,0 +1,42 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[1mname[m       [2m │ [m[1mvalue[m
+[2m▏ [m[2m───────────[m[2m─┼─[m[2m────────────────────────[m
+[2m▏ [ma          [2m │ [m1
+[2m▏ [mlonger name[2m │ [ma value that has to wrap
+[2m▏ [m           [2m │ [min its cell
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[1mname[m       [2m │ [m[1mvalue[m
+[2m▏ [m[2m───────────[m[2m─┼─[m[2m────────────────────────[m
+[2m▏ [ma          [2m │ [m1
+[2m▏ [mlonger name[2m │ [ma value that has to wrap
+[2m▏ [m           [2m │ [min its cell
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[1mname[m       [2m | [m[1mvalue[m
+[2m: [m[2m-----------[m[2m-+-[m[2m------------------------[m
+[2m: [ma          [2m | [m1
+[2m: [mlonger name[2m | [ma value that has to wrap
+[2m: [m           [2m | [min its cell
+── color, width 24 ─────
+[2m▏ [m[1mname[m     [2m │ [m[1mvalue[m
+[2m▏ [m[2m─────────[m[2m─┼─[m[2m──────────[m
+[2m▏ [ma        [2m │ [m1
+[2m▏ [mlonger   [2m │ [ma value
+[2m▏ [mname     [2m │ [mthat has
+[2m▏ [m         [2m │ [mto wrap in
+[2m▏ [m         [2m │ [mits cell
+── NO_COLOR, width 24 ──
+[2m▏ [m[1mname[m     [2m │ [m[1mvalue[m
+[2m▏ [m[2m─────────[m[2m─┼─[m[2m──────────[m
+[2m▏ [ma        [2m │ [m1
+[2m▏ [mlonger   [2m │ [ma value
+[2m▏ [mname     [2m │ [mthat has
+[2m▏ [m         [2m │ [mto wrap in
+[2m▏ [m         [2m │ [mits cell
+── ascii, NO_COLOR, width 24 
+[2m: [m[1mname[m     [2m | [m[1mvalue[m
+[2m: [m[2m---------[m[2m-+-[m[2m----------[m
+[2m: [ma        [2m | [m1
+[2m: [mlonger   [2m | [ma value
+[2m: [mname     [2m | [mthat has
+[2m: [m         [2m | [mto wrap in
+[2m: [m         [2m | [mits cell

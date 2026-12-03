@@ -1,0 +1,9 @@
+── color, width 40 ─────────────────────
+[2;3m↪ [m[2;3mmessage unavailable[m
+[2m▏ [mreplying to something gone
+── NO_COLOR, width 40 ──────────────────
+[2;3m↪ [m[2;3mmessage unavailable[m
+[2m▏ [mreplying to something gone
+── ascii, NO_COLOR, width 40 ───────────
+[2;3m> [m[2;3mmessage unavailable[m
+[2m: [mreplying to something gone
