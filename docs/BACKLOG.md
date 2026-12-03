@@ -241,6 +241,28 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the step, it is required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
+### One width table for the layout and the renderer
+
+- **What:** the layout measures text with the client's own width table
+  (`sanitize`, uniseg, docs/DESIGN.md §9.1). Bubble Tea's renderer
+  measures with `WcWidth` unless the terminal reports Unicode mode 2027
+  (then grapheme widths, close to ours). They disagree on some clusters:
+  the family emoji (man, woman and girl joined by U+200D) is 2 cells for
+  us and 6 for `WcWidth`; a man joined by U+200D to a mahjong tile is 2
+  for uniseg and 3 for `x/ansi`. A row with
+  such a cluster can then be wider than the screen to the renderer, which
+  may shift the sidebar's rule or wrap the row. Found by `FuzzShellView`
+  in M2.2b; any server title, room name, or message can hold one.
+- **Proposal:** check what rex, Ghostty, Terminal.app and LXTerminal draw
+  (and whether they report mode 2027) with a title and a draft holding
+  these clusters. Then choose: make the renderer use our table, or make
+  sanitize replace clusters the methods disagree on (as Fit does for a
+  wide cluster at a cut) so every measure agrees.
+- **When:** before M2.2c puts room names in the sidebar, or with it.
+- **Done when:** a fuzz test measures every row with the renderer's
+  method as well as ours and they agree, and the terminals in
+  docs/TERMINALS.md draw the clusters without moving a rule.
+
 ### Key profiles: readline/Emacs and vim
 
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
