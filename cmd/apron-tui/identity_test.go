@@ -117,3 +117,30 @@ func TestTailerReconnectNoRoomList(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
 	}
 }
+
+// N6: the rooms of a history page without room_id are not a full listing:
+// a room missing from a later one is not reported as left. Found by the
+// code review.
+func TestTailerPartialListingNoLostRoom(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC, want: "a"}
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a"}}, Partial: true})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "b"}}, Partial: true})
+	if want := "tail: printing #a\n"; eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}
+
+// N71: with a stored account, tail says how to remove its dead token.
+func TestTailerAccountRemovedHint(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC, storedToken: true}
+	tl.event(client.StateChanged{State: client.SignedOut, Reason: client.AccountRemovedReason, Err: client.ErrAccountRemoved})
+	want := "tail: signed out at 09:00:00: your account was removed by the server\n" +
+		"tail: to remove the stored account and this server's local state: apron-tui logout wss://x/\n"
+	if eb.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
+	}
+}

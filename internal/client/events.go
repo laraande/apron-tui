@@ -107,8 +107,13 @@ type Room struct {
 
 // RoomsListed reports the joined rooms after a room_list (§4.2.1). On a
 // server without rooms, it reports the rooms that a history request
-// without room_id found (N6); a later one may add more.
-type RoomsListed struct{ Joined []Room }
+// without room_id found (N6), with Partial set.
+type RoomsListed struct {
+	Joined []Room
+	// Partial: the rooms of a history page without room_id (N6), not a
+	// full listing: a room missing from it may still be joined.
+	Partial bool
+}
 
 // Change is what a message event means for a reader (docs/DESIGN.md §8.12).
 type Change int

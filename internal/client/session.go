@@ -1001,7 +1001,11 @@ func (l *loop) reply(call *proto.Call) error {
 					return l.end(SignedOut, "the server refused the room list: "+pe.Message, 0)
 				case proto.CodeUnsupported:
 					// N62: as a server without rooms (docs/DESIGN.md
-					// §6.7): live, without a listing.
+					// §6.7): live, without a listing. A listing again on a
+					// live connection (docs/DESIGN.md §5.6, §5.7) left its
+					// rooms pending: nothing recovers them now.
+					l.relist = false
+					l.untrackAll()
 					l.goLive()
 					return nil
 				}

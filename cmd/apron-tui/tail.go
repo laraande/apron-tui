@@ -346,6 +346,7 @@ type tailer struct {
 	user     string
 	res      *resumer // --resume; nil without
 	backoff  bool     // a connection ended: the next live is a reconnect
+	live     bool     // Live was printed for this connection
 	seen     bool     // a room list came
 }
 
@@ -377,7 +378,7 @@ func (t *tailer) event(ev client.Event) {
 	case client.IdentityChanged:
 		t.identity(ev)
 	case client.RoomsListed:
-		t.rooms(ev.Joined)
+		t.rooms(ev.Joined, ev.Partial)
 		t.resumeListed(ev.Joined)
 	case client.CheckpointMoved:
 		t.checkpoint(ev)
@@ -491,7 +492,10 @@ func (t *tailer) server(ev client.ServerChanged) {
 
 // rooms resolves #room against the joined rooms (N44): a room_id wins; a
 // title counts only when exactly one joined room has it.
-func (t *tailer) rooms(joined []client.Room) {
+//
+// partial: the rooms of a history page without room_id (N6), which may
+// leave out a joined room.
+func (t *tailer) rooms(joined []client.Room, partial bool) {
 	for _, r := range joined {
 		t.titles[r.ID] = r.Title
 	}
@@ -508,7 +512,7 @@ func (t *tailer) rooms(joined []client.Room) {
 				return
 			}
 		}
-		if again {
+		if again && !partial {
 			t.e.Printf("tail: #%s is not among your joined rooms now; printing its messages if any arrive", sanitize.Ident(t.label(t.roomID)))
 		}
 		return
@@ -564,6 +568,12 @@ func (t *tailer) state(ev client.StateChanged) {
 			t.e.Printf("tail: connecting at %s: %s", t.clock(), sanitize.Line(ev.Reason))
 		}
 	case client.Live:
+		if t.live {
+			// A listing again on the same connection (docs/DESIGN.md §5.6,
+			// §5.7): nothing dropped.
+			return
+		}
+		t.live = true
 		t.e.Printf("tail: live at %s", t.clock())
 		t.resumeLive()
 		if t.backoff {
@@ -580,7 +590,7 @@ func (t *tailer) state(ev client.StateChanged) {
 		}
 		t.backoff = false
 	case client.Backoff:
-		t.backoff = true
+		t.backoff, t.live = true, false
 		t.flush() // docs/DESIGN.md §6.2: on a disconnect
 		if ev.RetryAfter > 0 {
 			t.e.Printf("tail: reconnecting in %s at %s: %s (the server asks to wait %s)", sanitize.Line(roundDelay(ev.Delay)), t.clock(), sanitize.Line(ev.Reason), sanitize.Line(ev.RetryAfter.String()))
@@ -599,6 +609,10 @@ func (t *tailer) state(ev client.StateChanged) {
 		t.e.Printf("tail: %s at %s: %s", sanitize.Line(ev.State.String()), t.clock(), sanitize.Line(ev.Reason))
 		if errors.Is(ev.Err, client.ErrAccountRemoved) {
 			t.accountRemoved()
+			if t.storedToken {
+				// N71: the stored token belongs to the removed account.
+				t.e.Printf("tail: to remove the stored account and this server's local state: apron-tui logout %s", sanitize.Line(t.addr))
+			}
 			return
 		}
 		// docs/DESIGN.md §7.7: for a newer account file, only an update helps.

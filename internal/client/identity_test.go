@@ -471,3 +471,75 @@ func TestN6_ProbeFollowsServerFrames(t *testing.T) {
 		}
 	})
 }
+
+// N62 after a listing again on a live connection: an identity change left
+// the rooms pending; an unsupported reply untracks them, so their live
+// records apply instead of buffering for good. Found by the code review.
+func TestRelistUnsupportedUntracks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("user", `{"you":{"user_id":"bob"}}`)
+		rl := c.Take("room_list", "")
+		c.ReplyError(rl.ID, -32601, "unsupported")
+		applied(h)
+		c.Notify("message", m("130", "130", "a"))
+		if got := applied(h); !slices.Equal(got, []string{"130@130"}) {
+			t.Errorf("applied %v", got)
+		}
+		if got := tracksOf(h); len(got) != 0 {
+			t.Errorf("tracks %v", got)
+		}
+	})
+}
+
+// N6: rooms that appear drop a probe in flight: its page would apply
+// records unreported while a recovery runs, and tail would never print
+// them. Found by the code review.
+func TestN6_ProbeDroppedWhenRoomsAppear(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) { c.Start = StartAtHead })
+		c := srv.Accept()
+		c.SendServer(histOnly)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		hp := c.Take("history", "")
+		c.SendServer(histServer)
+		rl := c.Take("room_list", "")
+		c.Reply(hp.ID, page("110", "110", false, "110", "1", m("110", "110", "x")))
+		c.Reply(rl.ID, listing(roomRec("x", "110", "1")))
+		for _, rs := range eventsOf[RoomsListed](collect(h)) {
+			if rs.Partial {
+				t.Errorf("the probe reported rooms %+v", rs)
+			}
+		}
+		inspect(h, func(s *store.Store) {
+			if _, ok := s.Message(110); ok {
+				t.Error("the probe's page was applied")
+			}
+		})
+	})
+}
+
+// docs/DESIGN.md §5.7 without rooms: nothing recovers the rooms, so an
+// identity change applies their buffers rather than dropping them. Found
+// by the code review.
+func TestIdentityChangeWithoutRoomsAppliesBuffers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"updated":[`+roomRec("a", "120", "1")+`]}`)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		c.SendServer(histOnly)
+		c.Notify("message", m("130", "130", "a"))
+		if got := applied(h); len(got) != 0 {
+			t.Fatalf("applied before %v", got)
+		}
+		c.Notify("user", `{"you":{"user_id":"bob"}}`)
+		if got := applied(h); !slices.Equal(got, []string{"130@130"}) {
+			t.Errorf("applied %v", got)
+		}
+		if got := tracksOf(h); len(got) != 0 {
+			t.Errorf("tracks %v", got)
+		}
+	})
+}

@@ -435,7 +435,7 @@ func TestTailerReconnectLines(t *testing.T) {
 
 // docs/DESIGN.md §6.7: after a reconnect to a server without history, tail
 // says the missed messages are lost; a second Live on one connection (a
-// later server frame, N19) says nothing; a room that a new identity no
+// later server frame, N19) prints nothing; a room that a new identity no
 // longer has is named.
 func TestTailerReconnectNoHistoryAndLostRoom(t *testing.T) {
 	var eb syncBuf
@@ -450,7 +450,6 @@ func TestTailerReconnectNoHistoryAndLostRoom(t *testing.T) {
 	tl.event(client.StateChanged{State: client.Live})
 	want := "tail: X (wss://x/)\n" +
 		"tail: printing #A\n" +
-		"tail: live at 09:00:00\n" +
 		"tail: live at 09:00:00\n" +
 		"tail: reconnecting in 2s at 09:00:00: lost\n" +
 		"tail: #A is not among your joined rooms now; printing its messages if any arrive\n" +

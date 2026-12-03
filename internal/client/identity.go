@@ -38,6 +38,11 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 		l.dropProbe()
 	}
 	gained := hasH && !hadH
+	if hasR {
+		// The listing finds the rooms now; a probe's page would apply
+		// records without reporting them while a recovery runs.
+		l.dropProbe()
+	}
 	switch {
 	case hasR && (!hadR || gained):
 		// rooms appears: list and recover. history appears: the rooms
@@ -113,6 +118,12 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		}
 	}
 	// Step 2 (the outbox) is M2.3; step 3 (per-user state) is the UI's.
+	if !l.server.HasCapability("rooms") {
+		// Nothing lists the rooms, so none recovers: buffers apply now,
+		// since no recovery would bring their records back.
+		l.untrackAll()
+		return l.probe()
+	}
 	// Step 4: every tracked room waits for a recovery as the new identity,
 	// and what it buffered goes; the recovery brings it again. Rooms that
 	// are not tracked stay direct (P-B2, V-P-3).
@@ -139,18 +150,13 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	}
 	l.queue = nil
 	l.seed()
-	if l.server.HasCapability("rooms") {
-		// A full room_list; the rooms the new identity is not in go
-		// (applyList, step 4).
-		if l.listID != "" {
-			l.relist = true
-			return nil
-		}
-		return l.list()
+	// A full room_list; the rooms the new identity is not in go
+	// (applyList, step 4).
+	if l.listID != "" {
+		l.relist = true
+		return nil
 	}
-	// Nothing lists the rooms: none recovers.
-	l.untrackAll()
-	return l.probe()
+	return l.list()
 }
 
 // accountRemoved ends the session for good when the server removed this
@@ -225,5 +231,5 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 	for i, id := range ids {
 		rooms[i] = Room{ID: id, Title: l.roomTitle(id)}
 	}
-	l.emit(RoomsListed{Joined: rooms})
+	l.emit(RoomsListed{Joined: rooms, Partial: true})
 }
