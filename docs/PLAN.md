@@ -110,6 +110,7 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #43 | The project journal on the Pages site |
 | #44 | CI: macOS tests nightly instead of on each push to `main` |
 | #45 | The Pages site's list of every mockup, at `/mockups/` |
+| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
 
 ## Now: M2.2, the read-only UI
 

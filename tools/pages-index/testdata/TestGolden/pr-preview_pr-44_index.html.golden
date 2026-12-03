@@ -13,6 +13,9 @@ a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
 a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.top h1{margin:0}
+.repo{font-size:15px;font-weight:500}
 .lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
 .banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
 .banner a{text-decoration-color:#fff}
@@ -73,7 +76,7 @@ summary{cursor:pointer;color:var(--mut)}
 <body>
 <div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/44">pull request #44</a>: the journal with its notes, its plan and mockups. <a href="../../">The site from main</a></div>
 <div class="wrap">
-<h1>apron-tui</h1>
+<header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
 <p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the America/Los_Angeles time zone.</p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
 <div class="cols">
