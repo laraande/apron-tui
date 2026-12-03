@@ -338,7 +338,8 @@ when you run it, still removes a newer `account.json`, token included.
 ## Development
 
 Contributor and agent instructions are in [CLAUDE.md](CLAUDE.md), the design
-in [docs/DESIGN.md](docs/DESIGN.md), open spec questions in
+in [docs/DESIGN.md](docs/DESIGN.md), the plan and its status in
+[docs/PLAN.md](docs/PLAN.md), open spec questions in
 [NOTES.md](NOTES.md), and what comes after the milestones in
 [docs/BACKLOG.md](docs/BACKLOG.md). The protocol spec is the `protocol/`
 submodule.

@@ -3,7 +3,7 @@
 Terminal chat client for the Apron chat protocol, in Go. Runs inside terminal
 multiplexers (rex), where the browser may be on a different machine from the shell.
 
-Design: `docs/DESIGN.md`. Open spec questions: `NOTES.md`.
+Design: `docs/DESIGN.md`. Plan and status: `docs/PLAN.md`. Open spec questions: `NOTES.md`.
 
 ## The spec is in `protocol/`
 
@@ -162,27 +162,12 @@ below. The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
 increment takes the §12 criteria for the code it adds. Don't start the next
 increment until the current PR is merged.
 
-| Inc | Scope | What the user can try |
-|---|---|---|
-| **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; every PROTOCOL.md example and `protocol/tests/fixtures/wire` decodes |
-| **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz targets | `go test -run='^$' -fuzz='^FuzzLine$' -fuzztime=30s ./internal/sanitize` (one target at a time) |
-| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments (I1), `Trim` | CI; `history.json` + replay fixtures pass; `go test -run='^$' -fuzz='^FuzzApplyHistory$' -fuzztime=30s ./internal/store` |
-| **M0.4** | `internal/store`: display modes (direct, loading, covered, failed) and local rows | CI; display-mode tests from DESIGN §12 M0 |
-| **M0.5** | `internal/store`: byte accounting and eviction (DESIGN §4.6) | CI; I1 holds after eviction |
-| **M1.1** | `internal/testutil/fakeserver`; `config` (`servers.toml`); client connect → `server` frame → `guest` auth → ping; live `apron-tui tail --guest <addr> [#room]`; `--debug` log with redaction | **`tail` on the public demo as a guest** |
-| **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` |
-| **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac |
-| **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages |
-| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced, see below | Run `apron-tui` in rex and watch rooms |
-| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in — sliced | Chat for real |
-| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) — sliced | Scroll back; drop the connection; tap on the phone |
-| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands |
-| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands |
-| **M5** | `pipe` | Stream a command into a room |
+The increments (M0.1 … M5), what the user can try after each, and their
+status are in `docs/PLAN.md`.
 
 Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
 the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
-row above goes into the row of the code it touches, never dropped.
+row in `docs/PLAN.md` goes into the row of the code it touches, never dropped.
 **Every increment PR** gets the full treatment: code review, security review,
 spec-architect review, `go test -race`, and a NOTES.md Tracker update.
 
@@ -191,13 +176,16 @@ past ~800 changed lines of non-test code, split it.
 
 **UI work is built in small slices** so it can be iterated on quickly. This
 applies to every increment from M2.2 on that adds code to `internal/ui` or
-`internal/render` (the rows marked "sliced" above). A small M3.x or M4.x
-feature may be a single slice.
+`internal/render` (the rows marked "sliced" in `docs/PLAN.md`). A small M3.x
+or M4.x feature may be a single slice.
 
 - Before starting such an increment, propose its slice list and get it
   agreed. The list gives every §12 criterion (and finding ID) of the
   increment to exactly one slice. Example for M2.2: a `render` + markdown
-  goldens, b welcome screen, c sidebar, d message pane, e unread marks.
+  goldens, b welcome screen and shell, c sidebar and switcher, d message
+  pane, e pane state rows, f unread marks.
+- The agreed slice list goes into `docs/PLAN.md`; each slice PR updates its
+  row (status, PR, criteria closed).
 - A criterion whose behavior needs a later increment (e.g. the welcome
   screen's "Enter runs the sign-in" [UX-1] needs M2.3 sign-in) is split:
   the slice takes the part its code can meet, and the list names the slice

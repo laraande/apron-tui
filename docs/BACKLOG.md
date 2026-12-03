@@ -1,6 +1,6 @@
 # Backlog
 
-Work that is agreed but not part of the milestones of `CLAUDE.md`
+Work that is agreed but not part of the milestones of `docs/PLAN.md`
 (M0–M5): small items that can be done any time, and items scheduled
 after M5. Each item says why it waits and what done means. When one is
 picked up, it becomes a PR like any other: tests, reviews, NOTES.md.
@@ -180,6 +180,22 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   in docs/CONFORMANCE.md, "When to run it".
 - **Done when:** the job runs on a PR and fails when a conformance test
   fails (checked once by breaking a check on a branch).
+
+### tmux as a tested terminal
+
+- **What:** apron-tui is designed to work inside tmux (DESIGN §8.2 `Esc`
+  delay, §8.3 keys that always arrive, §4.5 focus and recent input, §8.11
+  `notify_passthrough = "tmux"`), but tmux is not one of the tested
+  terminals in `docs/TERMINALS.md`.
+- **Proposal:** a `keys --record` recording of tmux inside Ghostty,
+  replayed in CI; a hand check of OSC 52 copy (`set-clipboard`), focus
+  events (`focus-events`), extended keys (`extended-keys`), mouse, and
+  notifications; README setup lines for those options; possibly detect
+  `$TMUX` to wrap notifications without the setting.
+- **Why later:** agreed 2026-12-03: rex comes first; tmux stays designed
+  for but untested until then.
+- **Done when:** the recording is in CI, TERMINALS.md lists tmux, and the
+  README names the tmux options.
 
 ## When the phone can reach the Pi
 

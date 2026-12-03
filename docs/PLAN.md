@@ -1,0 +1,272 @@
+# apron-tui plan
+
+What is done, what is being built now, and what comes next, measured against
+`docs/DESIGN.md` §12. The documents divide the work like this:
+
+- `docs/DESIGN.md` §12 says what "done" means: the acceptance criteria.
+- This file says who does it, when, and the status of each criterion.
+- `NOTES.md` holds the spec questions. `docs/BACKLOG.md` holds the work after M5.
+- `CLAUDE.md` holds the rules for doing the work.
+
+**Keeping it current.** Before an increment that is built in slices starts,
+its agreed slice list goes into "Now". Each slice PR updates its own row and
+the "Design coverage" lines of the criteria it closes. When the last slice
+merges, the increment moves to "Done" and the next one is sliced. A session
+that starts a slice sets its status to `in progress (<branch>)` first, so
+other sessions and agents can see that it is taken. A criterion
+that moves to another slice is moved, never dropped, and "Changes" records it.
+
+Criterion tags: `(M2.2c)` = planned for that slice; `#31` = closed by that PR;
+"done (reconstructed)" = the PR did not record it, and the named tests show
+it; "open" = no evidence yet.
+
+## Increments
+
+Each increment is one PR (or several, when split), leaves `main` working,
+and adds something the user can run or check.
+
+| Inc | Scope | What the user can try | Status |
+|---|---|---|---|
+| **M0.1** | `internal/proto`: envelope codec, string ids, unknown keys/methods ignored, request/response matcher, dispatch | CI; every PROTOCOL.md example and `protocol/tests/fixtures/wire` decodes | done |
+| **M0.2** | `internal/sanitize` (Line, Block, Ident, URL) + fuzz targets | `go test -run='^$' -fuzz='^FuzzLine$' -fuzztime=30s ./internal/sanitize` (one target at a time) | done |
+| **M0.3** | `internal/store`: replay rule, page validation (N24), coverage segments (I1), `Trim` | CI; `history.json` + replay fixtures pass; `go test -run='^$' -fuzz='^FuzzApplyHistory$' -fuzztime=30s ./internal/store` | done |
+| **M0.4** | `internal/store`: display modes (direct, loading, covered, failed) and local rows | CI; display-mode tests from DESIGN §12 M0 | done |
+| **M0.5** | `internal/store`: byte accounting and eviction (DESIGN §4.6) | CI; I1 holds after eviction | done |
+| **M1.1** | `internal/testutil/fakeserver`; `config` (`servers.toml`); client connect → `server` frame → `guest` auth → ping; live `apron-tui tail --guest <addr> [#room]`; `--debug` log with redaction | **`tail` on the public demo as a guest** | done |
+| **M1.2** | `internal/auth` token store (file 0600, lock); token auth; `--token` / `--token-stdin` / `--save`; `logout` | `tail` on the demo with a token from `/invite-device`; `logout` | done |
+| **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac | done |
+| **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages | done |
+| **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | **now** |
+| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in — sliced | Chat for real | next |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) — sliced | Scroll back; drop the connection; tap on the phone | next |
+| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
+| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
+| **M5** | `pipe` | Stream a command into a room | next |
+
+After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
+
+## Done
+
+### M0: `proto`, `store`, `sanitize`
+
+| PR | Inc | What landed | §12 criteria closed |
+|---|---|---|---|
+| #5 | M0.1 | `internal/proto`: envelope codec (`encoding/json/v2`), string ids, request/response matcher, dispatch; the import-rule archtest | M0 "Every PROTOCOL.md example decodes…"; "No Charm import outside…" |
+| #6 | M0.2 | `internal/sanitize` (`Line`, `Block`, `Ident`, `URL`) with fuzz targets | Sanitizer table and fuzz [decision 6, S-M2, V-S-3, S-M3, S-L8] (look-alike marking → M3); `sanitize.URL` [S-M4] |
+| #7 | M0.3 | `internal/store`: replay rule, embedded `reply_to`, reaction totals, `ValidatePage` by direction, floor F, coverage segments, `Trim` | Replay fixtures + property; `history.json` (retained part); segment property [P-M1, S-M9]; `ValidatePage` [P-m2, V-P-2]; reaction order [P-n3]; room record without `log_id` [N2] |
+| #8 | M0.4 | Display modes (direct, loading, covered, failed) and local rows | Display modes [V-P-1]; message 700 shown, moved message shown [P-M1] |
+| #10 | M0.5 | Byte accounting per server and eviction (DESIGN §4.6) | Byte accounting and eviction, I1 after [S-M9, V-S-6] |
+
+### M1: sign-in, `tail`, `logout`, `login`, `keys`
+
+| PR | Inc | What landed | §12 criteria closed |
+|---|---|---|---|
+| #11 | M1.1a | Address normalization, `config`, `out`, debug log with redaction, `persist` file rules, Linux hardening | [V-S-7]; [S-L5] dumpable and file rules; [S-L12]; [S-M7] debug log (GET/PUT error part → M4); [V-S-5] "only through `out`" |
+| #12 | M1.1b | `internal/client`: connect, guest sign-in, ping; `fakeserver` | Dial rules, redirect refused [S-M6, S-L12]; ping and `retry_after` clamps [S-L6]; no guest offered → no `auth` [V-P-9]; `room_list` timeout closes [V-P-9]; fakeserver without `rooms` |
+| #13 | M1.1c | `apron-tui tail --guest` | [UX-27] line format and `--json`; [V-S-5] `tail` half; [V-S-7] checked on every `tail` |
+| #14 | M1.2a | Account and token store, token sign-in | [S-L5] files; [S-M5] concurrent rotation; ephemeral writes nothing; [P-M5, D1] guest signs in again; [V-P-9] token half |
+| #15 | M1.2b | `tail` with tokens and a stored account; `logout` | [S-M5, decision 5] `--token` leaves the store byte-identical, `--save` changes it; [UX-1, decision 10] `logout` half |
+| #18 | M1.3a | OAuth/PKCE pieces: paste parser, listener, attempt URL | [UX-2, V-UX-2] parser; [S-L1]; [S-L2]; [S-L4]; [S-M4] URL half; [decision 11] URL half |
+| #19 | M1.3b1 | Building blocks for passkey `login` | none (parts only) |
+| #20 | M1.3b2 | `apron-tui login` with a passkey | [S-L3]; [S-M4] host warning; [S-M5] asks before replacing; [S-M7] for `login`; [UX-1] `login` adds the server; [UX-2] sign-in text; [V-UX-1]; [V-UX-2]; [V-S-5] `login` half |
+| #21 | M1.3c | `login --guest`, `--token`, `--register`, the scheme question; MIT license | [P-m6] login schemes; [V-UX-11] stand-alone; [P-M5, D1] `login` part |
+| #22 | M1.3d | Sign-in conformance adapter | "`conform_client.py` passes as listed in D§11" |
+| #23 | M1.3e | `apron-tui keys` | [UX-3, V-UX-3] `keys` prints events and the Return byte; Mac by-hand items |
+| #24 | (M1.3e follow-up) | `keys --record`, recordings replayed in CI, `docs/TERMINALS.md` | [UX-3] `--record` criterion (added to §12 here) |
+| #25 | (fix) | `login --register` signs in with a passkey first (N59); no false "new token" | N59 criterion (`TestN59_*`); N11/N49 ephemeral no warning (`TestN49_EphemeralSameTokenNoWarning`) |
+
+### M2.1: reconnect, recovery, `tail --resume`
+
+| PR | Slice | What landed | §12 criteria closed |
+|---|---|---|---|
+| #28 | (fix, ahead of M2.1) | Close code and error in `tail` and the debug log | none |
+| #29 | M2.1a | Reconnect with backoff | Conformance `token.shape.latest` without the note; [V-P-9] backoff after the room-list timeout; [V-P-1] no-history part across a reconnect |
+| #31 | M2.1b | Per-room recovery in one process | [P-B1]; [P-B2]; §6.6 rows and session fixtures minus §6.8 [P-m1]; `reconnect-history` [V-P-10]; [V-P-1] client part; [V-P-2]; [V-P-7]; [P-m3] history timeout/error; [P-m9] |
+| #33 | M2.1c | `tail --resume`, persisted checkpoints | "`tail --resume` across a restart prints each message once"; [P-B1] checkpoint part |
+| #34 | M2.1d2 | Recovery limits: buffer overflow, page halving, page cap, eviction | [V-P-4]; [P-m8] page halving; I2c page cap (gap row → M2.4) |
+| #35 | M2.1d1 | Later `server` frames, identity changes, account removal, history without `rooms` | [P-M3]; [V-P-3]; [P-M4] (failed outbox → M2.3); [N71] own account (other account → M2.2e); "works without `rooms`", history case |
+
+### Other work
+
+| PR | What landed |
+|---|---|
+| #1 | DESIGN revision 3 and the PR-based workflow |
+| #2 | NOTES.md Tracker |
+| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
+| #4 | Increment plan, testing standard, Pi 5 target |
+| #9 | CLAUDE.md: UI work in small slices |
+| #16 | `docs/BACKLOG.md` |
+| #17 | `README.md` user guide |
+| #26 | Conventional Commits |
+| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
+| #30 | Connection state readable in the debug log |
+| #32 | One debug log per server, with a run id |
+| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+
+## Now: M2.2, the read-only UI
+
+Agreed 2026-12-03. Each slice is one PR. Slices b–f start with an
+interactive mockup that can be shared for feedback; code starts once the
+mockup is agreed. Hand checks in every slice: rex (macOS app) and Ghostty.
+Slices a, b and d are also checked in LXTerminal on the Pi. Terminal.app and
+the phone are checked once, at the end of M2.2.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | next | |
+| **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | planned | |
+| **c** sidebar + switcher | Rooms grouped by server, threads nested, `🔒`, numbers 1–9, `Ctrl+N`/`Ctrl+P`, `Ctrl+K` among joined rooms, `…` counts; rooms learned from messages without `rooms` | `Ctrl+K` switches among joined rooms; [UX-19] `…` counts; [V-UX-14] `Ctrl+C` quits and `Ctrl+K` closes the switcher (asks when the outbox is not empty, and `Up` reaching pending rows → M2.3); [UX-4] switcher golden; works without `rooms` (UI) | planned | |
+| **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
+| **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI) | planned | |
+| **f** unread | Local cursor, `●` and bold, mention counts, the "new messages" divider, bell on mentions and private rooms, focus and idle rule | [UX-25]; [UX-6, V-UX-6]; [V-UX-5] divider in view; by hand: phone app in the background does not mark read | planned | |
+
+Not in M2.2: joining a room that is not joined from the switcher (M3.x,
+commands); the help and `v` view overlays, gaps and mouse (M2.4); input,
+paste, confirm and sign-in (M2.3).
+
+**Changes:** the first proposal had five slices; the message pane was split
+into d (message rows) and e (state rows) on 2026-12-03. The removed-account row [N71, N74], which DESIGN and NOTES had given to M2.2d, moved with the state rows to M2.2e.
+
+## Next
+
+- **M2.3** Input, send, outbox states, paste, in-UI sign-in, confirm. Sliced when M2.2 is done.
+- **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), help and view overlays, mouse (D2).
+- **M3.x** Commands and completion; mentions; replies; edit and delete; reactions; threads; read cursor sync; typing.
+- **M4.x** Upload and append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
+- **M5** `pipe`.
+
+After M5: `docs/BACKLOG.md`.
+
+## Design coverage
+
+Every criterion of DESIGN §12, in order. A criterion with parts in several
+places lists each part.
+
+### M0
+
+1. PROTOCOL.md examples decode; unknown keys and methods ignored: done #5.
+2. 19 replay fixtures in both forms; replay property: done #7.
+3. `history.json`, message 700 shown with F = 850; old message moved into a later tip [P-M1]: done #7 (retained), #8 (shown).
+4. Segment property test, I1 [P-M1, S-M9]: done #7.
+5. `ValidatePage` table by direction [P-m2, V-P-2]: done #7.
+6. Display modes [V-P-1]: done #8.
+7. Byte accounting and eviction, I1 after [S-M9, V-S-6]: done #10.
+8. Reaction totals by least `log_id` [P-n3]: done #7.
+9. Room record without `log_id` replaces [N2]: done #7.
+10. Sanitizer table and fuzz [decision 6, S-M2, V-S-3, S-M3, S-L8]: done #6, except "both marked look-alikes" [V-S-3], which needs the known users: open (M3, item 6).
+11. `sanitize.URL` [S-M4]: done #6.
+12. No Charm import outside `ui`, `render`, `vtembed`, `notify`: done #5.
+
+### M1
+
+1. `login` by pasted URL and loopback; `--guest`, `--token`, `--register` [P-m6]; `conform_client.py`: done #20, #21, #22.
+2. Passkey addition and `reauthenticate` (N59): done #25.
+3. Sign-in text golden and the `127.0.0.1` line; paste parser [UX-2, V-UX-2]; iPhone line: done #18 (parser), #20 (text).
+4. Cancel at the waiting prompt [V-UX-1]; after a stale paste, Enter starts a new attempt: done #20 (`TestN52_NewAttemptReusesPageURL`).
+5. `webauthn` and `guest` offered → `login` asks [V-UX-11]: done #21.
+6. `client_id` in the page URL and the finish [decision 11]: done #18 (URL); done (reconstructed) for the finish: the login fakeserver checks it (`cmd/apron-tui/login_test.go`, the `p.ClientID != auth.ClientID` check).
+7. Listener 404/400, taken port [S-L1]; foreign `iss` [S-L2]; bare finish [S-L3]; query encoding [S-L4]; page host warning, userinfo [S-M4]: done #18, #20, #21.
+8. `login` adds to `servers.toml`; `logout` removes it [UX-1, decision 10]: done #15, #20.
+9. Account files [S-L5]; concurrent sign-ins [S-M5]; ephemeral without a warning (N11, N49); `--token` byte-identical, `--save` [S-M5, decision 5]; `login` over another user asks [S-M5]: done #14, #15, #20, #25.
+10. 302 on dial [S-M6]; `nip.io` and `localhost.evil` [S-L12]: done #11, #12.
+11. Guest without a token signs in again, identity change reported [P-M5, D1]; no `guest` offered → `SignedOut` [V-P-9]: done #12, #13 (`TestTailPrintsLiveMessages` prints "a new guest identity"), #14, #21.
+12. `room_list` timeout closes and backs off [V-P-9]: done #12, #29.
+13. `config.toml` checks [V-S-7]; `PR_GET_DUMPABLE` 0 [S-L5]: done #11.
+14. `cmd/` writes only through `out`; hostile fakeserver for `tail` and `login` [V-S-5]: done #11, #13, #20.
+15. `ping: 0.01` and `retry_after: 0` [S-L6]: done #12.
+16. `--debug` log test [S-M7]: done #11. A failed GET or PUT error holds no URL path or query: open (M4, `livetext`).
+17. A request without a reply for 30 s: read fails, write's late result resolves [P-m3]: done (reconstructed): `TestCallTimeoutForgets`, `TestStartWaitTimeoutKeepsCall` (#5), and `TestPm3_TimeoutAndErrorFailRetryFromC` (#31) with the 30 s `ReadTimeout` on a fake clock.
+18. `tail` format and `--json` [UX-27]: done #13. Proven on the demo as a guest: done #13. Proven on the user's server with a passkey: open (no recorded hand check).
+19. `apron-tui keys` [UX-3, V-UX-3]: done #23.
+20. `keys --record` and CI replay [UX-3]: done #24.
+21. By hand in rex: Mac `keys` items done #23, #24. Phone items (`login` on iOS Safari, OSC 52 from the phone, Return byte, capitalization, focus, swipe): open (BACKLOG "When the phone can reach the Pi").
+
+### M2
+
+1. [P-B1]: done #31, #33 (checkpoint).
+2. [P-B2]: done #31.
+3. Every §6.6 row; session fixtures minus §6.8 [P-m1]; `reconnect-history` [V-P-10]: done #31 (`TestReconnectHistoryOurOrder`).
+4. [V-P-2] newest page with `more: true`: done #31.
+5. [V-P-1] without `history`, messages kept across a reconnect: done #29, #31 (client). In the pane above the "no history" row, under the failure row, and `R`: planned (M2.2e).
+6. [V-P-3]: done #35.
+7. [V-P-4]: done #34.
+8. [V-P-7]: done #31.
+9. More than 20/5 pages behind: newest page and the cap: done #34. Gap row, Enter loads, forward/backward, tombstone and `may be out of date` [decision 3, UX-8, V-UX-5, V-P-5], opening a capped room sends nothing: open (M2.4).
+10. Unread room opens with the divider in view: planned (M2.2f). `R` does not move past a gap; `/read` [V-UX-5]: open (M2.4).
+11. `history` timeout and error → failed, `R` from unchanged C [P-m3, UX-10]: done #31 (client); retry notice and `R`: planned (M2.2e). Oversized page halves, fails at 10 [P-m8]: done #34.
+12. Later `server` frame adds or removes `history` [P-M3]: done #35.
+13. `you.user_id` changes [P-M4, P-M2]: done #35. Failed outbox: open (M2.3).
+14. Account removed: own [N71]: done #35. Another user's messages → one row [N71, N74]: planned (M2.2e).
+15. `room_update.left` during recovery [P-m9]: done #31.
+16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: open (M2.3).
+17. `tail --resume` prints each message once: done #33.
+18. Conformance `token.shape.latest` without the note: done #29.
+19. Works without `history` and without `rooms`: done #12, #29, #35 (client and `tail`). UI: planned (M2.2c without `rooms`, M2.2e without `history`).
+20. Markdown goldens, gutter and reply marker [S-M3]: planned (M2.2a).
+21. The shell:
+    - sidebar, pane, input and status bar at four sizes [UX-7]: planned (M2.2b); the growing input: open (M2.3);
+    - welcome screen [UX-1]: planned (M2.2b); Enter runs the sign-in and keeps the draft: open (M2.3);
+    - mode goldens and the `Esc` rule [UX-4]: planned (M2.2b stack and `Esc`, M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help and view: open (M2.4);
+    - binding table test [UX-3, decision 9]: planned (M2.2b);
+    - `Ctrl+K` among joined rooms: planned (M2.2c);
+    - loading rows and `…` counts [UX-19]: planned (M2.2c counts, M2.2e rows);
+    - reconnect status shows the reason [UX-23]: open (M2.4).
+22. Paste and line endings [UX-9, V-UX-3]: open (M2.3).
+23. Unread `●`, bell; focus and idle rule [UX-25, UX-6, V-UX-6]: planned (M2.2f).
+24. Mouse [D2]: open (M2.4).
+25. In-UI sign-in cancelled [V-UX-1]; unreachable address on the welcome screen [V-UX-11]: open (M2.3).
+26. Guest reconnects on its own: done #29 (`TestGuestNewIdentityDropsRooms`). `guest (new identity)` in the status bar and the notice per room [D1]: planned (M2.2e).
+27. `Alt+k` as `Esc`, `k` [V-UX-8]: open (M2.3). `Ctrl+C` with the switcher open asks to quit [V-UX-14]: planned (M2.2c: `Ctrl+C` quits, `Ctrl+K` closes the switcher); the question when the outbox is not empty, and `Up` reaching pending rows first: open (M2.3).
+28. Hostile-data UI test [S-M11]: planned (M2.2d; b and c test what they draw); input paths: open (M2.3).
+29. By hand in rex: 60-column split (M2.2b); phone app in the background, room not read (M2.2f); network down for two minutes and a day, swipe and tap (M2.4); sign in and cancel, phone keyboard (M2.3).
+
+### M3
+
+All open, for the M3.x PRs (sliced when M3 starts):
+
+1. D§8.6–D§8.9 rows with fallbacks.
+2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
+3. `@mallory` shown as `@mallory` [S-M1].
+4. Edit sends no `ext`; `ext:settings` ignored [P-m7].
+5. Queued edit and reaction against the current state; a lost edit result [P-M2, V-P-6].
+6. Completion with zero-width and look-alike IDs; look-alikes marked in the popup, the member list, and message text (also the M0 "both marked look-alikes" part) [V-S-3].
+7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13].
+8. `o` view and copy limits [V-S-7, V-UX-9].
+9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
+10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4, S-L9].
+11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14]; thread mark from `T` [P-m5].
+12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13, decision 1, UX-N-e].
+13. By hand: OSC 52 from `y` and `o`; `Esc` delay.
+
+### M4
+
+All open, for the M4.x PRs:
+
+1. `terminal.json` with the pre-filter.
+2. Pre-filter bounds [S-H1, V-S-1].
+3. Out-of-view renders cancelled [V-S-2].
+4. OSC 0–2, 52, 10–12 change nothing [S-L11].
+5. Live terminal and `append` embeds [UX-17, S-M9].
+6. Unknown kinds show `og` or the card.
+7. No fetch to another origin or over `http`.
+8. Bell and OSC 9/777 rules [S-L7, UX-22].
+9. `Ctrl+U` members or delete line [decision 9].
+10. `tail` sends `status {idle: 0}` (D§8.9).
+11. Memory limits under load [S-M9, V-S-6].
+12. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.
+
+Also from M1: an error from a failed GET or PUT holds no URL path or query [S-M7].
+
+### M5
+
+All open, for M5:
+
+1. `pipe` live output; final snapshot has `output`.
+2. No `APRON_` variables in the PUT body [S-H2].
+3. `--token` refused; descriptors; dumpable [V-S-4, S-L5].
+4. `write_url` origin rules [D3].
+5. `--room`, title, redirects, fences, stdin [S-M8].
+6. Without `embed:terminal`, a code block.
+7. `write_url` never shown [S-M7].
+8. Retry with the same `id`; delete-and-repost [P-m10, N18].
+9. Output copied locally; `Ctrl+C`; exit status [UX-26].
