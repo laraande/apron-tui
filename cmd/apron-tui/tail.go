@@ -199,7 +199,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
 		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	if *debug {
-		l, err := debuglog.Open(sd)
+		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
 			e.Printf("tail: cannot open the debug log: %s", sanitize.Line(err.Error()))
 			return 1

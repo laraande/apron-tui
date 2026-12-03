@@ -228,7 +228,7 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 
 	ccfg := client.Config{Address: addr, Insecure: f.insecure, Agent: "apron-tui/" + version}
 	if f.debug {
-		l, err := debuglog.Open(sd)
+		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
 			e.Printf("login: cannot open the debug log: %s", sanitize.Line(err.Error()))
 			return 1

@@ -127,7 +127,7 @@ passkey from that attempt, which you can delete.
 | `--register` | Make a new account with a passkey, or add a passkey to the stored account. |
 | `--replace` | Replace a stored account of another user without asking. |
 | `--name <name>` | The display name to ask for when a new account is made (passkey or guest). |
-| `--debug` | Log every frame to `debug.log`, with tokens, codes, and the sign-in state redacted. |
+| `--debug` | Log every frame to the server's `debug.log` (login prints where), with tokens, codes, and the sign-in state redacted. |
 | `--insecure` | As for `tail`. |
 
 Exit status: 0 when the account is stored; 1 when the sign-in is cancelled or
@@ -191,7 +191,7 @@ user stored for that server unless you add `--replace`.
 | `'#room'` or `--room <room>` | Print only one room, by id or title. Quote `'#room'`: an unquoted `#` starts a shell comment. |
 | `--name <name>` | The display name to ask for. |
 | `--json` | One JSON object per change, for scripts. |
-| `--debug` | Log every frame to `debug.log`, with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
+| `--debug` | Log every frame to the server's `debug.log` (tail prints where), with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
 | `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
 When the connection drops, `tail` reconnects by itself and says so on
@@ -301,7 +301,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | Settings (none yet). The program never writes it. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
-| `~/.local/state/apron-tui/debug.log` | Only with `--debug`. |
+| `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each run names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
 
 `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME` move these. The program refuses
 config files that other users can write, and state files with any mode but

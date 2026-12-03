@@ -889,7 +889,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
   servers/<key>/state.json     0600   checkpoints and read cursors
   servers/<key>/state.lock            advisory lock: one writer of state.json
   servers/<key>/tail-<name>.json 0600 checkpoints of a named `tail`
-  debug.log, debug.log.1       0600   only with --debug; rotated (D§9.6)
+  logs/<key>/debug.log, .1     0600   only with --debug; one per server, rotated (D§9.6)
 ```
 
 `<key>` is the first 16 hex digits of SHA-256 of the normalized server address
@@ -2638,7 +2638,19 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   print a capability URL. One helper in `livetext` unwraps `*url.Error` and
   replaces the URL with its origin. Every error from `livetext` passes through
   it before it is shown, printed, or logged.
-- **`--debug`** writes frames to `debug.log`. Redaction works on the decoded
+- **`--debug`** writes frames to the server's `debug.log`
+  (`logs/<key>/debug.log`, D§6.2: the same key as `servers/<key>/`, in its
+  own tree, so `logout` leaves it and it is never taken for a stored
+  account). Two commands on two servers never mix their lines, and each log
+  rotates on its own. Each run's first line (`opened`) names the server's
+  normalized address. Every line carries `run`: the process id and six
+  random hex digits, which tell apart two commands on one server (a pid
+  alone repeats across runs and PID namespaces). The file is shared by the
+  commands on one server: every 64 lines, and before a rotation, a command
+  checks the path; one rotated by another process is reopened (never
+  renamed again, which would lose the rotated log), a removed one is
+  re-created, and the size counts every writer's lines. Two processes that
+  rotate in the same instant can still lose a few lines; there is no lock. Redaction works on the decoded
   JSON, before it is written:
   - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
     `write_url`, and `state` become `"[redacted]"`. One exception: a number
