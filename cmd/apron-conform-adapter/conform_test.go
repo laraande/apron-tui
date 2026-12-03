@@ -75,6 +75,12 @@ func TestConformance(t *testing.T) {
 			if !strings.Contains(string(b), "the client resumed its session on A with A's token") {
 				t.Error("the client did not resume its session on A with A's token")
 			}
+			// docs/DESIGN.md §12 M2: token.shape.latest passes with tail
+			// reconnecting by itself, and the held connection too
+			// (docs/DESIGN.md §5.5).
+			if strings.Contains(string(b), "did not reconnect by itself") {
+				t.Error("the client did not reconnect by itself; the driver connected it")
+			}
 			if _, err := os.Stat(report); err != nil {
 				t.Errorf("no report: %v", err)
 			}

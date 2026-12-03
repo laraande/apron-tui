@@ -3,9 +3,9 @@
 // One session loop goroutine owns all state; the UI and the CLI commands
 // read Events.
 //
-// M1.1 runs one connection; M1.2 signs it in with the account store
-// (docs/DESIGN.md §7.6). Reconnect with backoff and recovery (M2.1), and the
-// outbox (M2.3) build on it.
+// A session reconnects with backoff after a connection ends
+// (docs/DESIGN.md §5.5) and keeps its store across connections. Per-room
+// recovery (M2.1b) and the outbox (M2.3) build on it.
 package client
 
 import (
@@ -17,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"math/rand/v2"
 	"net"
 	"slices"
 	"strconv"
@@ -76,11 +77,18 @@ type Config struct {
 	RootCAs *x509.CertPool
 }
 
-// EndError is why Run returned when the context did not end it.
+// EndError is why a connection ended, and why Run returned when the
+// context did not end it.
 type EndError struct {
 	State      State // SignedOut or Closed
 	Reason     string
 	RetryAfter time.Duration
+	// Err is the local error behind it, such as auth.ErrNewerFile.
+	Err error
+	// Permanent: a retry cannot help (DialError.Permanent, or an address
+	// that is not an Apron server). It ends the session before the first
+	// sign-in (docs/DESIGN.md §5.5).
+	Permanent bool
 }
 
 func (e *EndError) Error() string { return e.State.String() + ": " + e.Reason }
@@ -91,6 +99,21 @@ type Session struct {
 	log    *slog.Logger
 	events chan Event
 	ran    atomic.Bool
+	now    chan struct{} // ReconnectNow
+	// rand returns a number in [0, 1) for the jitter; tests replace it.
+	rand func() float64
+	// st is the state kept across connections, for tests: read it only
+	// after Run returned.
+	st *sessionState
+}
+
+// ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
+// Ctrl+T). It does nothing at other times.
+func (s *Session) ReconnectNow() {
+	select {
+	case s.now <- struct{}{}:
+	default:
+	}
 }
 
 // New checks cfg and returns a Session. The address must be normalized.
@@ -110,7 +133,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64)}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // Events delivers the session's events. It is closed when Run returns.
@@ -153,9 +176,24 @@ func (h handler) Notification(f proto.Frame) { h.post(frameMsg{f}) }
 func (h handler) ConnError(e *proto.Error)   { h.post(connErrMsg{e}) }
 func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
 
+// sessionState is what a session keeps across connections
+// (docs/DESIGN.md §5.5 "keep the store").
+type sessionState struct {
+	store *store.Store
+	// userID is the identity of the latest sign-in; "" before the first.
+	userID string
+	// signedIn: a connection signed in once. After it, every end but
+	// SignedOut reconnects (docs/DESIGN.md §5.5).
+	signedIn bool
+	// wasLive: a connection reached Live once; the next one is a
+	// reconnect.
+	wasLive bool
+}
+
 // loop is the state of one connection.
 type loop struct {
 	s     *Session
+	st    *sessionState
 	ctx   context.Context
 	conn  *proto.Conn
 	ws    *websocket.Conn
@@ -164,17 +202,25 @@ type loop struct {
 
 	state   State
 	server  *proto.Server
-	store   *store.Store
+	store   *store.Store // st.store, once the first server frame came
 	authID  string
 	grant   *auth.Grant // held from the lock to the auth result
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
-	timers  []*time.Timer
-	ping    *time.Ticker
-	pingDur time.Duration
-	dead    *time.Timer
-	retry   time.Duration // latest retry_after of an id-less error
+	// newIdentity: this connection signed in as another user than the
+	// last one (a guest, D1).
+	newIdentity bool
+	timers      []*time.Timer
+	ping        *time.Ticker
+	pingDur     time.Duration
+	dead        *time.Timer
+	retry       time.Duration // latest retry_after of an id-less error
+	retryAt     time.Time     // when it came
+	// retryNow: an id-less error asked to retry at once (retry_after 0,
+	// §1.1), as before a planned restart (N60).
+	retryNow bool
+	liveAt   time.Time // when the connection reached Live; zero before
 	// stopWSPing ends the WebSocket pinger; nil when none runs.
 	stopWSPing context.CancelFunc
 
@@ -188,24 +234,135 @@ type loop struct {
 }
 
 // Run connects, signs in, and delivers events until ctx ends or the
-// connection ends. It returns ctx.Err() or an *EndError. Events is closed on
-// return.
+// session ends for good: signed out, or a permanent failure before the
+// first sign-in. After any other end it waits with backoff and connects
+// again (docs/DESIGN.md §5.5). It returns ctx.Err() or an *EndError.
+// Events is closed on return.
 func (s *Session) Run(ctx context.Context) error {
 	if !s.ran.CompareAndSwap(false, true) {
 		return errors.New("client: Run called twice on one Session")
 	}
 	defer close(s.events)
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	l := &loop{s: s, ctx: ctx, msgs: make(chan any, 256), alive: make(chan struct{}, 1)}
-	defer l.stopTimers()
-	defer l.releaseAll(cancel)
-	err := l.run()
-	if !l.connAt.IsZero() && ctx.Err() != nil {
-		// Ended by the program (Ctrl-C, or the caller stopped it).
-		l.logEnd("stopped", "stopped by the program")
+	st := &sessionState{}
+	s.st = st
+	var bo backoff
+	for {
+		cctx, cancel := context.WithCancel(ctx)
+		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), alive: make(chan struct{}, 1)}
+		err := l.run()
+		l.stopTimers()
+		l.releaseAll(cancel)
+		if ctx.Err() != nil {
+			if !l.connAt.IsZero() {
+				// Ended by the program (Ctrl-C, or the caller stopped it).
+				l.logEnd("stopped", "stopped by the program")
+			}
+			return ctx.Err()
+		}
+		var ee *EndError
+		if !errors.As(err, &ee) {
+			return err
+		}
+		if ee.State == SignedOut || (ee.Permanent && !st.signedIn) {
+			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, RetryAfter: ee.RetryAfter, Err: ee.Err})
+			return ee
+		}
+		var live time.Duration
+		if !l.liveAt.IsZero() {
+			live = time.Since(l.liveAt)
+		}
+		d := bo.next(s.rand, live, ee.RetryAfter, l.planned())
+		s.log.Info("reconnecting", "delay", d.String(), "attempt", bo.n, "reason", ee.Reason)
+		// A request from before this wait is stale. Drained before the
+		// event goes out: a request made in answer to it counts.
+		select {
+		case <-s.now:
+		default:
+		}
+		s.emit(ctx, StateChanged{State: Backoff, Reason: ee.Reason, RetryAfter: ee.RetryAfter, Err: ee.Err, Delay: d})
+		if !s.wait(ctx, d) {
+			return ctx.Err()
+		}
 	}
-	return err
+}
+
+// wait sleeps d, or until ReconnectNow; false when ctx ended.
+func (s *Session) wait(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-s.now:
+	case <-ctx.Done():
+		return false
+	}
+	return true
+}
+
+func (s *Session) emit(ctx context.Context, e Event) {
+	select {
+	case s.events <- e:
+	case <-ctx.Done():
+	}
+}
+
+// planned reports an end that announced a restart: a close with 1001
+// (going away) or 1012 (service restart), or an id-less retry_after of 0
+// (§1.1). N60: the client connects again at once, but only after a
+// connection that reached Live (and backoff.next allows it once per 30 s
+// in Live), so that a server that closes every connection is not dialed
+// in a loop.
+func (l *loop) planned() bool {
+	if l.liveAt.IsZero() {
+		return false
+	}
+	// N61: a retry_after 0 announces the close that follows it, not a
+	// drop long after.
+	if l.retryNow && time.Since(l.retryAt) < BackoffReset {
+		return true
+	}
+	var ce websocket.CloseError
+	return errors.As(l.cause, &ce) && (ce.Code == websocket.StatusGoingAway || ce.Code == websocket.StatusServiceRestart)
+}
+
+// Backoff of docs/DESIGN.md §5.5: full jitter, base 1 s, factor 2, cap
+// 60 s, reset after 30 s in Live.
+const (
+	BackoffBase  = time.Second
+	BackoffCap   = 60 * time.Second
+	BackoffReset = 30 * time.Second
+	// PlannedJitter spreads the reconnects after a planned restart (N60).
+	PlannedJitter = 2 * time.Second
+)
+
+// backoff counts failed connections in a row.
+type backoff struct {
+	n int
+	// planned: the shortcut of a planned restart was taken, and no
+	// connection has stayed Live for BackoffReset since (N60).
+	planned bool
+}
+
+// next returns the wait before the next connection. live is how long the
+// ended connection was Live; least is the server's retry_after, already
+// clamped (0 when none). A planned restart (N60) waits only the jitter,
+// and does not count as a failure; but only once until a connection stays
+// Live for BackoffReset, so that a server that restarts every few seconds
+// is not dialed in a loop.
+func (b *backoff) next(rnd func() float64, live, least time.Duration, planned bool) time.Duration {
+	if live >= BackoffReset {
+		b.n, b.planned = 0, false
+	}
+	if planned && least == 0 && !b.planned {
+		b.planned = true
+		return time.Duration(rnd() * float64(PlannedJitter))
+	}
+	ceil := BackoffCap
+	if b.n < 6 { // 2^6 s is past the cap
+		ceil = min(BackoffBase<<b.n, BackoffCap)
+	}
+	b.n++
+	return max(time.Duration(rnd()*float64(ceil)), least)
 }
 
 // releaseAll releases the token lock on the way out, also one that the
@@ -243,11 +400,21 @@ func (l *loop) setState(st State, reason string) {
 	l.emit(StateChanged{State: st, Reason: reason})
 }
 
+// end ends the connection. Run decides what follows: a reconnect, or the
+// end of the session.
 func (l *loop) end(st State, reason string, retry time.Duration) error {
-	l.logEnd(st.String(), reason)
-	l.state = st
-	l.emit(StateChanged{State: st, Reason: reason, RetryAfter: retry})
-	return &EndError{State: st, Reason: reason, RetryAfter: retry}
+	return l.endWith(&EndError{State: st, Reason: reason, RetryAfter: retry})
+}
+
+// endPermanent ends the connection with a failure that a retry cannot fix.
+func (l *loop) endPermanent(reason string) error {
+	return l.endWith(&EndError{State: Closed, Reason: reason, Permanent: true})
+}
+
+func (l *loop) endWith(e *EndError) error {
+	l.logEnd(e.State.String(), e.Reason)
+	l.state = e.State
+	return e
 }
 
 // logEnd writes to the debug log how and when the connection ended: the
@@ -303,7 +470,7 @@ func (l *loop) run() error {
 		var de *DialError
 		if errors.As(err, &de) {
 			l.s.log.Debug("dial failed", "reason", de.Reason)
-			return l.end(Closed, de.Reason, 0)
+			return l.endWith(&EndError{State: Closed, Reason: de.Reason, RetryAfter: de.RetryAfter, Permanent: de.Permanent})
 		}
 		return l.end(Closed, "connection failed", 0)
 	}
@@ -350,7 +517,7 @@ func (l *loop) run() error {
 				continue
 			default:
 			}
-			return l.end(Closed, "the server stopped answering", l.retry)
+			return l.end(Closed, "the server stopped answering", l.retryLeft())
 		case <-pingC:
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
@@ -381,7 +548,7 @@ func (l *loop) handle(m any) error {
 		// §1.1: an id-less retry_after followed by a close ("Server at
 		// capacity") tells the caller how long to wait.
 		l.cause, l.endAt = m.err, m.at
-		return l.end(Closed, lostReason(m.err, l.pingErr), l.retry)
+		return l.end(Closed, lostReason(m.err, l.pingErr), l.retryLeft())
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case grantMsg:
@@ -390,12 +557,12 @@ func (l *loop) handle(m any) error {
 		return l.connError(m.e)
 	case replyMsg:
 		if l.server == nil {
-			return l.end(Closed, "this is not an Apron server (unexpected first frame)", 0)
+			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
 		return l.reply(m.call)
 	case frameMsg:
 		if l.server == nil && m.f.Method != proto.MethodServer {
-			return l.end(Closed, "this is not an Apron server (unexpected first frame)", 0)
+			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
 		return l.notification(m.f)
 	}
@@ -476,7 +643,7 @@ func (l *loop) notification(f proto.Frame) error {
 		srv, err := proto.DecodeParams[proto.Server](f)
 		if err != nil {
 			if l.server == nil {
-				return l.end(Closed, "this is not an Apron server (invalid server frame)", 0)
+				return l.endPermanent("this is not an Apron server (invalid server frame)")
 			}
 			l.s.log.Debug("dropped invalid server frame", "reason", err.Error())
 			return nil
@@ -504,9 +671,13 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
 	l.startPing(srv.Ping)
 	if first {
-		// History is fixed at the first frame for now; M2.1's "history
-		// appears/goes" rows (docs/DESIGN.md §5.6) need a store setter.
-		l.store = store.New(store.Config{History: srv.HasCapability("history"), Logger: l.s.log})
+		if l.st.store == nil {
+			// docs/DESIGN.md §5.5: the store lives across connections.
+			// History is fixed at the first frame for now; the rows of
+			// docs/DESIGN.md §5.6 for history appearing or going are M2.1d.
+			l.st.store = store.New(store.Config{History: srv.HasCapability("history"), Logger: l.s.log})
+		}
+		l.store = l.st.store
 		return l.signIn()
 	}
 	// N19: a later frame may add rooms; list once signed in. The rest of
@@ -620,11 +791,10 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 			return l.end(Closed, err.Error(), 0)
 		case errors.Is(err, auth.ErrNewerFile):
 			// docs/DESIGN.md §7.7: only an update helps; no retry.
-			l.state = SignedOut
-			l.emit(StateChanged{State: SignedOut, Reason: err.Error(), Err: err})
-			return &EndError{State: SignedOut, Reason: err.Error()}
+			return l.endWith(&EndError{State: SignedOut, Reason: err.Error(), Err: err})
 		}
-		return l.end(Closed, "cannot read the stored account: "+err.Error(), 0)
+		// A file that cannot be read (mode, owner) needs the user.
+		return l.endWith(&EndError{State: SignedOut, Reason: "cannot read the stored account: " + err.Error(), Err: err})
 	}
 	l.grant = g
 	a := g.Account()
@@ -704,9 +874,19 @@ func (l *loop) reply(call *proto.Call) error {
 			var pe *proto.Error
 			if errors.As(err, &pe) {
 				var retry time.Duration
-				if pe.Code == proto.CodeRetryAfter {
+				switch pe.Code {
+				case proto.CodeRetryAfter:
 					d, _ := pe.RetryAfter()
 					retry = ClampRetryAfter(d) // §1.1, docs/DESIGN.md §5.5
+				case proto.CodeDenied:
+					// N62: §1.1 "after denied, clients do not reconnect
+					// automatically"; a reconnect would get it again.
+					return l.end(SignedOut, "the server refused the room list: "+pe.Message, 0)
+				case proto.CodeUnsupported:
+					// N62: as a server without rooms (docs/DESIGN.md
+					// §6.7): live, without a listing.
+					l.goLive()
+					return nil
 				}
 				return l.end(Closed, "the server refused the room list: "+pe.Message, retry)
 			}
@@ -774,12 +954,34 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 			l.emit(Warning{Text: "the new token could not be saved (" + serr.Error() + "); it is kept for this run only"})
 		}
 	}
-	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest"})
+	prev := l.st.userID
+	l.newIdentity = prev != "" && prev != ar.You.UserID
+	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", Previous: prev})
 	if l.server.HasCapability("rooms") {
 		return l.list()
 	}
-	l.setState(Live, "")
+	l.goLive()
 	return nil
+}
+
+// goLive enters Live. After a reconnect to a server without history, each
+// room gets the "no history" row (docs/DESIGN.md §6.7): what was sent
+// meanwhile is not shown.
+//
+// A connection can enter Live twice: a later server frame that adds rooms
+// lists them (N19). Only the first time is a reconnect.
+func (l *loop) goLive() {
+	if l.liveAt.IsZero() {
+		if l.st.wasLive && !l.server.HasCapability("history") {
+			for _, id := range l.store.RoomIDs(l.server.HasCapability("rooms")) {
+				l.store.MarkNoHistory(id)
+			}
+		}
+		l.st.wasLive = true
+		l.liveAt = time.Now()
+	}
+	l.setState(Live, "")
 }
 
 // list sends room_list after sign-in (docs/DESIGN.md §5.2 step 6).
@@ -801,7 +1003,28 @@ func (l *loop) applyList(res jsontext.Value) error {
 	if err != nil {
 		return l.end(Closed, "the server's room list is invalid", 0)
 	}
+	// After a change of identity, every room the new one has not joined
+	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
+	before := l.store.RoomIDs(!l.newIdentity)
 	l.store.ApplyRoomList(rl)
+	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an
+	// earlier connection that is not in joined goes, with its messages: a
+	// new identity (a guest, D1) may not see it (§5.7 step 4, N39).
+	inJoined := map[string]bool{}
+	for _, raw := range rl.Joined {
+		var r struct {
+			RoomID string `json:"room_id"`
+		}
+		if proto.Unmarshal(raw, &r) == nil {
+			inJoined[r.RoomID] = true
+		}
+	}
+	for _, id := range before {
+		if !inJoined[id] {
+			l.store.SetJoined(id, false)
+			l.store.ResetRoom(id)
+		}
+	}
 	var joined []Room
 	for _, raw := range rl.Joined {
 		var r struct {
@@ -814,8 +1037,18 @@ func (l *loop) applyList(res jsontext.Value) error {
 	}
 	l.listed = true
 	l.emit(RoomsListed{Joined: joined})
-	l.setState(Live, "")
+	l.goLive()
 	return nil
+}
+
+// retryLeft is what is left of the latest id-less retry_after. N61: it
+// counts from when the error came, so an unrelated drop hours later does
+// not wait for it.
+func (l *loop) retryLeft() time.Duration {
+	if l.retry == 0 {
+		return 0
+	}
+	return max(l.retry-time.Since(l.retryAt), 0)
 }
 
 // connError handles an error without an id (§1.1). N43: one that arrives
@@ -826,8 +1059,15 @@ func (l *loop) connError(e *proto.Error) error {
 	case proto.CodeDenied:
 		return l.end(SignedOut, e.Message, 0)
 	case proto.CodeRetryAfter:
-		d, _ := e.RetryAfter()
-		l.retry = ClampRetryAfter(d)
+		d, ok := e.RetryAfter()
+		// N60: retry_after 0 asks for a reconnect at once (a planned
+		// restart); it is not clamped up to 1 s.
+		// N61: the latest one wins.
+		l.retryNow = ok && d == 0
+		l.retry, l.retryAt = 0, time.Now()
+		if !l.retryNow {
+			l.retry = ClampRetryAfter(d)
+		}
 	}
 	l.emit(Notice{Text: e.Message})
 	return nil

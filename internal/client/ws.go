@@ -98,7 +98,7 @@ func dial(ctx context.Context, cfg *Config, onPong func()) (*websocket.Conn, err
 		resp.Body.Close()
 	}
 	if err != nil {
-		return nil, &DialError{Reason: dialReason(err, resp), Err: err}
+		return nil, &DialError{Reason: dialReason(err, resp), Err: err, Permanent: dialPermanent(err, resp)}
 	}
 	c.SetReadLimit(ReadLimit)
 	return c, nil
@@ -112,10 +112,36 @@ type DialError struct {
 	// RetryAfter is the server's retry_after (§1.1), clamped, when it sent
 	// one before the connection ended (N43); 0 otherwise.
 	RetryAfter time.Duration
+	// Permanent: trying again cannot help, such as a certificate that is
+	// not valid or an address that is not an Apron server. Before the first
+	// sign-in, a permanent failure ends a session instead of a retry
+	// (docs/DESIGN.md §5.5).
+	Permanent bool
 }
 
 func (e *DialError) Error() string { return e.Reason }
 func (e *DialError) Unwrap() error { return e.Err }
+
+// dialPermanent reports a dial failure that a retry cannot fix: a refused
+// redirect, a certificate or TLS mismatch, an HTTP 4xx answer to the
+// upgrade (other than 408 and 429). A refused connection, a missing host,
+// a timeout, and a 5xx answer (a proxy whose server is down) are not.
+func dialPermanent(err error, resp *http.Response) bool {
+	var certErr *tls.CertificateVerificationError
+	var unknownAuth x509.UnknownAuthorityError
+	var hostErr x509.HostnameError
+	var recErr tls.RecordHeaderError
+	switch {
+	case errors.Is(err, errRedirect),
+		errors.As(err, &certErr), errors.As(err, &unknownAuth), errors.As(err, &hostErr),
+		errors.As(err, &recErr), strings.Contains(err.Error(), "server gave HTTP response to HTTPS client"):
+		return true
+	case resp != nil:
+		c := resp.StatusCode
+		return c >= 400 && c < 500 && c != http.StatusRequestTimeout && c != http.StatusTooManyRequests
+	}
+	return false
+}
 
 func dialReason(err error, resp *http.Response) string {
 	var dnsErr *net.DNSError

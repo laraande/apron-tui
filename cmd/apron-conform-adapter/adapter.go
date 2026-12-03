@@ -33,9 +33,10 @@ import (
 //     pings, when the server frame asks for them): it stands for the UI's
 //     welcome screen (docs/DESIGN.md §7.1), which shows the server's title
 //     before anyone signs in. A login still running gets a moment to store
-//     its account first, as a user waits for login to end. Before M2.1 tail
-//     does not reconnect after a drop: the driver connects it again, and
-//     notes it.
+//     its account first, as a user waits for login to end. After a drop,
+//     tail reconnects by itself (docs/DESIGN.md §5.5), and so does the
+//     held connection, as the UI's welcome screen would: with tail when
+//     an account is stored by then, bare otherwise (watchHeld).
 //   - sign_in: run login with --guest for guest, and with no scheme flag for
 //     external and webauthn: login then takes the server's first page
 //     sign-in (docs/DESIGN.md §7.2), the passkey page when both are offered.
@@ -74,6 +75,7 @@ type adapter struct {
 	tail  *proc
 	login *proc
 	held  *client.Bare // the bare connection of a connect without an account
+	gen   int          // bumped by stopAll: a reconnect of an older one is stale
 	addr  string       // the normalized address of the last connect
 
 	http *http.Client
@@ -286,6 +288,92 @@ func (a *adapter) connect(ctx context.Context, raw *string) error {
 	a.mu.Lock()
 	a.held = b
 	a.mu.Unlock()
+	go a.watchHeld(b, addr)
+	return nil
+}
+
+// watchHeld stands for the UI's welcome screen across a drop
+// (docs/DESIGN.md §5.5): when the server ends the held connection, the
+// adapter connects again on its own, as the UI would. With an account
+// stored meanwhile (a login that just ended), that is tail, which signs in
+// with it; otherwise a bare connection again. A login that runs is left
+// alone: it reconnects by itself.
+func (a *adapter) watchHeld(b *client.Bare, addr string) {
+	<-b.Done()
+	a.mu.Lock()
+	mine := a.held == b
+	if mine {
+		a.held = nil
+	}
+	gen := a.gen
+	a.mu.Unlock()
+	if !mine {
+		return // closed by the adapter, not by the server
+	}
+	a.settle()
+	// A few tries within the driver's 10 s, as the UI's first backoff
+	// steps: a restarting server may refuse the first one.
+	for _, d := range []time.Duration{client.BackoffBase / 2, client.BackoffBase, 2 * client.BackoffBase, 4 * client.BackoffBase} {
+		time.Sleep(d)
+		if !a.current(gen, addr) {
+			return // the driver connected or reset meanwhile
+		}
+		err := a.reconnect(gen, addr)
+		if err == nil {
+			return
+		}
+		a.logf("reconnect: " + err.Error())
+	}
+}
+
+// current reports that nothing has happened since watchHeld began: the
+// same generation and address, and no tail or held connection.
+func (a *adapter) current(gen int, addr string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.gen == gen && a.addr == addr && a.held == nil && a.tail == nil
+}
+
+// reconnect connects once for watchHeld: tail with a stored account, a
+// bare connection without. What it starts is installed only if the
+// adapter is still current; otherwise it is stopped.
+func (a *adapter) reconnect(gen int, addr string) error {
+	_, stored, err := auth.NewStore(a.stateDir()).Load(addr)
+	if err != nil {
+		return err
+	}
+	if stored {
+		p, err := a.start("tail", "tail", addr)
+		if err != nil {
+			return err
+		}
+		a.mu.Lock()
+		if a.gen == gen && a.addr == addr && a.tail == nil && a.held == nil {
+			a.tail, p = p, nil
+		}
+		a.mu.Unlock()
+		if p != nil {
+			a.stop(&p) // the driver connected meanwhile
+		}
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), client.DialTimeout+client.ServerTimeout)
+	defer cancel()
+	nb, err := client.DialBare(ctx, client.Config{Address: addr})
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	ok := a.gen == gen && a.addr == addr && a.held == nil && a.tail == nil
+	if ok {
+		a.held = nb
+	}
+	a.mu.Unlock()
+	if !ok {
+		nb.Close() // the driver connected meanwhile
+		return nil
+	}
+	go a.watchHeld(nb, addr)
 	return nil
 }
 
@@ -505,6 +593,9 @@ func (a *adapter) stop(slot **proc) {
 
 // stopAll ends tail, login, and the held connection.
 func (a *adapter) stopAll() {
+	a.mu.Lock()
+	a.gen++
+	a.mu.Unlock()
 	a.stop(&a.login)
 	a.stop(&a.tail)
 	a.mu.Lock()
