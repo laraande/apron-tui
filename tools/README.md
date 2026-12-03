@@ -5,8 +5,8 @@ are not part of apron-tui.
 
 - `pages-index`: the front pages of the GitHub Pages site (run by
   `.github/workflows/pages.yml`): the project journal, from GitHub's pull
-  requests and workflow runs and the notes in `docs/journal`, and the plan,
-  from `docs/PLAN.md`.
+  requests and workflow runs and the notes in `docs/journal`; the plan,
+  from `docs/PLAN.md`; and the list of every mockup in `docs/mockups`.
 
 A tool may move to a module of its own and serve other projects, so:
 

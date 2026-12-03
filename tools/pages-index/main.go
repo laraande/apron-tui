@@ -3,17 +3,18 @@
 // journal, today first and then the days before it, built from GitHub's
 // pull requests and workflow runs and the notes in docs/journal; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
-// requests and mockups. It is repo tooling, not part of apron-tui.
+// requests and mockups; and mockups/index.html, the list of every mockup,
+// when there are any. It is repo tooling, not part of apron-tui.
 //
 //	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
 //
-// Without -preview it writes <dir>/index.html and <dir>/plan.html, with the
-// mockups of <dir>/mockups and the previews under <dir>/pr-preview. With
-// -preview n it writes them in <dir>/pr-preview/pr-n for that pull
-// request's plan, notes and mockups. The JSON files are GitHub's, cut down
-// by .github/scripts/pages-publish.sh: -prs the pull requests
-// ([{"number":1,"title":"…","state":"open","created_at":"…","merged_at":null,"body":"…"}]),
+// Without -preview it writes <dir>/index.html, <dir>/plan.html and
+// <dir>/mockups/index.html, with the mockups of <dir>/mockups and the
+// previews under <dir>/pr-preview. With -preview n it writes them in
+// <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups.
+// The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
+// -prs the pull requests ([{"number":1,"title":"…","state":"open","created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
 package main
 
@@ -110,6 +111,7 @@ func run(args []string) error {
 		return err
 	}
 	pg.Loose = attachMockups(plan, names)
+	pg.Mockups = mockupList(plan, pg.Loose)
 	if *preview == 0 {
 		titles := map[int]string{}
 		for _, p := range data.PRs {
@@ -124,12 +126,16 @@ func run(args []string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	for name, file := range map[string]string{"journal": "index.html", "plan": "plan.html"} {
-		out, err := render(name, pg)
+	files := [][2]string{{"journal", "index.html"}, {"plan", "plan.html"}}
+	if len(pg.Mockups) > 0 {
+		files = append(files, [2]string{"mockups", filepath.Join("mockups", mockupsIndex)})
+	}
+	for _, p := range files {
+		out, err := render(p[0], pg)
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, file), out, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, p[1]), out, 0o644); err != nil {
 			return err
 		}
 	}

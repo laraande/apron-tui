@@ -67,10 +67,10 @@
  {{- end}}
 </section>
 {{- end}}
-{{- if .Loose}}
+{{- with .Mockups}}
 <section>
- <h2>Other mockups</h2>
- <ul>{{range .Loose}}<li><a href="mockups/{{.}}">{{.}}</a></li>{{end}}</ul>
+ <h2>Mockups</h2>
+ <p><a href="mockups/">{{if eq (len .) 1}}The mockup{{else}}All {{len .}} mockups{{end}} →</a></p>
 </section>
 {{- end}}
 </aside>

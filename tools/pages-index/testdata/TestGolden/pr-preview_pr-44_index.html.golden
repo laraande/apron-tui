@@ -35,6 +35,7 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 .slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
 .slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .slices .name{font-weight:500}
+.mocks{max-width:820px}
 aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
 aside h2{font-size:17px;margin:0 0 8px}
 aside ul{margin:0;padding-left:18px}
@@ -170,6 +171,10 @@ summary{cursor:pointer;color:var(--mut)}
  <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b in review</span> <span>c planned</span></div>
  <div class="plan-row"><span class="id">M3.x</span><span class="tag later">next</span></div>
  <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
+</section>
+<section>
+ <h2>Mockups</h2>
+ <p><a href="mockups/">The mockup →</a></p>
 </section>
 </aside>
 </div>

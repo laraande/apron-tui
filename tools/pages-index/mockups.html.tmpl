@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Preview}}Preview of #{{.Preview}}: {{end}}apron-tui mockups</title>
+{{template "style"}}
+</head>
+<body>
+{{- if .Preview}}
+<div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: its mockups. <a href="../../../">The site from main</a></div>
+{{- end}}
+<div class="wrap">
+<h1>apron-tui</h1>
+<p class="lede">Terminal client for the Apron chat protocol. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
+<p class="nav"><a href="../">← The journal</a> · <a href="../plan.html">The plan</a></p>
+<ul class="slices mocks">
+{{- range .Mockups}}
+ <li>{{if .ID}}<span class="id">{{.ID}}</span>{{with .Name}}<span class="name">{{.}}</span>{{end}}<span class="tag {{class .Status}}">{{.Status}}</span>
+ {{- range .PRs}} <a href="{{prurl .}}">#{{.}}</a>{{end}}
+ {{- else}}<span class="name">Not in the plan</span>{{end}} <a class="mock" href="./{{.File}}">{{.File}}</a></li>
+{{- end}}
+</ul>
+</div>
+</body>
+</html>

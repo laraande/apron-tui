@@ -3,10 +3,11 @@ name: Pages
 # Publishes docs/mockups to the gh-pages branch, which GitHub Pages serves
 # (Settings → Pages: deploy from branch gh-pages, folder /), with front
 # pages built by tools/pages-index: the project journal, from GitHub's
-# pull requests and workflow runs and the notes in docs/journal, and the
-# plan, from docs/PLAN.md:
+# pull requests and workflow runs and the notes in docs/journal; the
+# plan, from docs/PLAN.md; and the list of every mockup:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/plan.html
+#                 https://<owner>.github.io/<repo>/mockups/  (the list)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal, plan and mockups)
 # A pull request gets a comment with its links, updated on each push; its
@@ -171,7 +172,11 @@ jobs:
             # The script removed the preview: there is no page to link.
             body="$marker"$'\n'"No preview: there are no mockups."
           else
-            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html)"$'\n'
+            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html)"
+            if [ ${#pages[@]} -gt 0 ]; then
+              body+=" · [all mockups]($base/)"
+            fi
+            body+=$'\n'
             for f in "${pages[@]}"; do
               name=$(basename "$f")
               body+=$'\n'"- [$name]($base/$(jq -rn --arg s "$name" '$s|@uri'))"
