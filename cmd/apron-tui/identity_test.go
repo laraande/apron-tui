@@ -157,6 +157,10 @@ func TestTailerRoomsAfterNoRoomList(t *testing.T) {
 	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
 	tl.event(client.StateChanged{State: client.Live})
 	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a"}}, Partial: true})
+	if strings.Contains(eb.String(), "resuming") {
+		// N6: nothing recovers the probe's rooms.
+		t.Errorf("resuming said for a probe's rooms:\n%s", eb.String())
+	}
 	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}})
 	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a"}}})
 	got := eb.String()
@@ -167,9 +171,5 @@ func TestTailerRoomsAfterNoRoomList(t *testing.T) {
 		if strings.Count(got, line) != 1 {
 			t.Errorf("not once %q:\n%s", line, got)
 		}
-	}
-	// The probe's rooms said nothing: the line comes after the listing.
-	if i := strings.Index(got, "tail: resuming"); i < strings.Index(got, "no room list") {
-		t.Errorf("order:\n%s", got)
 	}
 }
