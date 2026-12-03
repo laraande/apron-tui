@@ -343,7 +343,11 @@ func (l *loop) trackJoined(room string) {
 	}
 	t := l.st.tracks[room]
 	if t == nil {
-		t = &track{}
+		// A room that holds a tip, as one seeded and then untracked on a
+		// connection that went live without a listing, was tipped: history
+		// discarded past it rebuilds (Config.Rebuild).
+		_, tipped := l.tip(room)
+		t = &track{tipped: tipped}
 		l.st.tracks[room] = t
 	}
 	if t.tooLarge {
@@ -363,8 +367,7 @@ func (l *loop) trackJoined(room string) {
 	if t.phase == PhaseLive {
 		// A listing again on this connection (docs/DESIGN.md §5.6) that
 		// reports a head past C: live delivery missed something.
-		// A room without a tip had no head before.
-		if tip, ok := l.tip(room); l.heads[room] > tip.Hi || !ok && l.heads[room] > 0 {
+		if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
 			l.enqueue(room)
 		}
 	}

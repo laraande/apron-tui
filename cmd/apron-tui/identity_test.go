@@ -144,3 +144,27 @@ func TestTailerAccountRemovedHint(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", eb.String(), want)
 	}
 }
+
+// N19: "no room list" at Live does not keep the listing that follows on
+// the same connection from saying where the rooms start. Found by the
+// spec review.
+func TestTailerRoomsAfterNoRoomList(t *testing.T) {
+	var eb syncBuf
+	at := func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) }
+	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC,
+		res: &resumer{name: "default", c0: map[string]map[string]proto.LogID{"ada": {"a": 5}}, told: map[string]bool{}}}
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"history"}}})
+	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+	tl.event(client.StateChanged{State: client.Live})
+	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Capabilities: []string{"rooms", "history"}}})
+	tl.event(client.RoomsListed{Joined: []client.Room{{ID: "a"}}})
+	got := eb.String()
+	for _, line := range []string{
+		"tail: this server has no room list; --resume prints from now\n",
+		"tail: resuming 1 room from the positions saved by --resume=default\n",
+	} {
+		if !strings.Contains(got, line) {
+			t.Errorf("lacks %q:\n%s", line, got)
+		}
+	}
+}

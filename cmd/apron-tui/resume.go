@@ -62,6 +62,8 @@ type resumer struct {
 	last   time.Time
 	failed bool            // the last write failed, and it was said
 	told   map[string]bool // user_ids whose start was reported
+	// toldNoList: "no room list" was said (resumeLive).
+	toldNoList bool
 }
 
 // openResume takes the lock of the named tail and reads its positions
@@ -250,10 +252,12 @@ func (t *tailer) accountRemoved() {
 // positions to start from (N6, docs/DESIGN.md §6.7).
 func (t *tailer) resumeLive() {
 	r := t.res
-	if r == nil || r.c0 == nil || t.roomsCap || r.told[t.user] {
+	if r == nil || r.c0 == nil || t.roomsCap || r.told[t.user] || r.toldNoList {
 		return
 	}
-	r.told[t.user] = true
+	// Not told[t.user]: a later server frame may add rooms (N19), and the
+	// listing then says where each room starts.
+	r.toldNoList = true
 	t.e.Printf("tail: this server has no room list; --resume prints from now")
 }
 

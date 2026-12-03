@@ -131,25 +131,58 @@ func TestPM3_HistoryAppearsListsAgain(t *testing.T) {
 	})
 }
 
-// docs/DESIGN.md §5.6: history that appears while a listing is in flight
-// lists once more after it: the reply may predate it.
-func TestPM3_HistoryAppearsDuringListing(t *testing.T) {
+// N73, docs/DESIGN.md §5.6: history that appears while a listing is in
+// flight lists again at once, and the first reply, which may predate it,
+// is not applied: tail (StartAtHead) starts the room at the new listing's
+// head, not at an empty tip that would page through the backlog. Found by
+// the spec review.
+func TestN73_HistoryAppearsDuringListing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
-		start(t, srv, nil)
+		h := start(t, srv, func(c *Config) { c.Start = StartAtHead })
 		c := srv.Accept()
 		c.SendServer(roomsServer)
 		a := c.Expect("auth")
 		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
 		rl := c.Take("room_list", "")
 		c.SendServer(histServer)
-		noRequest(t, c, "room_list")
+		rl2 := c.Take("room_list", "")
 		c.Reply(rl.ID, listing(`{"room_id":"a","log_id":"1"}`))
-		// History is on now: a recovers, from its newest page.
-		c.Take("history", `{"room_id":"a"}`)
-		rl = c.Take("room_list", "")
-		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		c.Reply(rl2.ID, listing(roomRec("a", "100", "1")))
+		noRequest(t, c, "history")
 		noRequest(t, c, "room_list")
+		if tip := tipOf(t, h, "a"); tip.Hi != 100 {
+			t.Errorf("tip %+v", tip)
+		}
+	})
+}
+
+// N73: an identity change while a listing is in flight lists again at
+// once; the previous identity's listing is not applied, so a room of the
+// new identity keeps its saved position. Found by the spec review.
+func TestN73_IdentityChangeDuringListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) {
+			c.Start, c.Rebuild = StartAtHead, StartFromFloor
+			c.Checkpoints = true
+			c.Positions = map[string]map[string]proto.LogID{"bob": {"x": 50}}
+		})
+		c := srv.Accept()
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Take("room_list", "")
+		c.Notify("user", `{"you":{"user_id":"bob"}}`)
+		rl2 := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "10", "1")))
+		c.Reply(rl2.ID, listing(roomRec("x", "100", "1")))
+		c.Take("history", `{"room_id":"x","after":"51","before":"100"}`)
+		for _, cm := range eventsOf[CheckpointMoved](collect(h)) {
+			if cm.RoomID == "x" && cm.C == 0 {
+				t.Errorf("bob's position was forgotten: %+v", cm)
+			}
+		}
 	})
 }
 
@@ -418,8 +451,17 @@ func TestN6_ProbeFindsRooms(t *testing.T) {
 				t.Errorf("tracks %v", got)
 			}
 			inspect(h, func(s *store.Store) {
-				if _, ok := s.Message(110); !ok {
-					t.Error("the page was not kept")
+				// tail (StartAtHead) applies only the room records: a held
+				// snapshot would keep a later recovery from reporting it.
+				if _, ok := s.Message(110); ok != (mode == StartNewest) {
+					t.Errorf("mode %d: message kept %v", mode, ok)
+				}
+				if ri, ok := s.Room("y"); !ok || ri.Record == nil {
+					t.Error("the room record was not applied")
+				}
+				// N72: the page's bound raises no room's floor.
+				if ri, _ := s.Room("x"); ri.Floor != 0 {
+					t.Errorf("floor of x %d", ri.Floor)
 				}
 			})
 			noRequest(t, c, "history")
@@ -541,5 +583,70 @@ func TestIdentityChangeWithoutRoomsAppliesBuffers(t *testing.T) {
 		if got := tracksOf(h); len(got) != 0 {
 			t.Errorf("tracks %v", got)
 		}
+	})
+}
+
+// N6, N19: on a server whose rooms appear after sign-in, tail with a saved
+// position prints every message after it: the probe's page did not hold
+// them back from the recovery. Found by the spec review.
+func TestN6_ProbeThenRoomsResumes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, resumeCfg(map[string]map[string]proto.LogID{"ada": {"x": 100}}))
+		c := srv.Accept()
+		c.SendServer(histOnly)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		hp := c.Take("history", "")
+		c.Reply(hp.ID, page("105", "108", false, "110", "1", m("105", "105", "x"), m("108", "108", "x")))
+		c.SendServer(histServer)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("x", "110", "1")))
+		hr := c.Take("history", `{"room_id":"x","after":"101","before":"110"}`)
+		c.Reply(hr.ID, page("105", "108", false, "110", "1", m("105", "105", "x"), m("108", "108", "x")))
+		if d := drain(h); !slices.Equal(d.all, []string{"105@105", "108@108", "x=110"}) {
+			t.Errorf("events %v", d.all)
+		}
+	})
+}
+
+// N71: only a new of exactly {} removes the account; another new without
+// a user_id is ignored. Found by the spec review.
+func TestN71_OnlyEmptyNewRemoves(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("user", `{"new":{"name":"x"},"old":{"user_id":"ada"}}`)
+		c.Notify("message", m("130", "130", "a"))
+		if got := applied(h); !slices.Equal(got, []string{"130@130"}) {
+			t.Errorf("applied %v", got)
+		}
+		noRequest(t, c, "room_list")
+	})
+}
+
+// N19: a room seeded at the auth result and untracked when the
+// connection went live without rooms is still tipped when rooms appear:
+// history discarded past its position rebuilds from the floor
+// (Config.Rebuild), not from the head. Found by the spec review.
+func TestRoomsAppearKeepTipped(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, resumeCfg(map[string]map[string]proto.LogID{"ada": {"x": 100}}))
+		c := srv.Accept()
+		c.SendServer(histOnly)
+		a := c.Expect("auth")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		c.Take("history", "")
+		c.SendServer(histServer)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("x", "300", "200")))
+		// F = 200 > C + 1: discarded; tipped rebuilds from the floor.
+		c.Take("history", `{"room_id":"x","after":"200","before":"300"}`)
+		synctest.Wait()
+		onLoop(h, func(*loop) {
+			if tr := h.s.st.tracks["x"]; tr == nil || !tr.tipped {
+				t.Errorf("track %+v", tr)
+			}
+		})
 	})
 }

@@ -247,9 +247,6 @@ type loop struct {
 	acquire sync.WaitGroup
 	listID  string
 	listed  bool
-	// relist: history appeared while a room_list was in flight; its reply
-	// may predate it, so list again (docs/DESIGN.md §5.6).
-	relist bool
 	// probeID is the history request without room_id that finds the
 	// rooms of a server without rooms (N6); "" when none is in flight.
 	probeID string
@@ -733,7 +730,13 @@ func (l *loop) notification(f proto.Frame) error {
 			l.s.log.Debug("dropped invalid user notification", "reason", err.Error())
 			return nil
 		}
-		return l.userNotice(u)
+		var raw struct {
+			New jsontext.Value `json:"new"`
+		}
+		proto.Unmarshal(f.Params, &raw)
+		var fields map[string]jsontext.Value
+		removed := raw.New.Kind() == '{' && proto.Unmarshal(raw.New, &fields) == nil && len(fields) == 0
+		return l.userNotice(u, removed)
 	case proto.MethodMessage:
 		l.messageFrame(f.Params)
 	case proto.MethodReactions:
@@ -1004,7 +1007,6 @@ func (l *loop) reply(call *proto.Call) error {
 					// §6.7): live, without a listing. A listing again on a
 					// live connection (docs/DESIGN.md §5.6, §5.7) left its
 					// rooms pending: nothing recovers them now.
-					l.relist = false
 					l.untrackAll()
 					l.goLive()
 					return nil
@@ -1167,12 +1169,6 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.emit(RoomsListed{Joined: joined})
 	l.goLive()
 	l.trackListed(inJoined)
-	if l.relist {
-		// docs/DESIGN.md §5.6: history appeared while this listing was in
-		// flight; the next one carries the records' log_ids.
-		l.relist = false
-		return l.list()
-	}
 	return nil
 }
 

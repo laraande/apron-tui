@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // Later server frames (docs/DESIGN.md §5.6), changes of identity (§5.7),
@@ -51,11 +52,7 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 		if gained {
 			l.seed()
 		}
-		if l.listID != "" {
-			l.relist = l.relist || gained
-			return nil
-		}
-		return l.list()
+		return l.listAgain()
 	case !hasR && gained:
 		return l.probe()
 	}
@@ -67,13 +64,15 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 // userNotice handles a user notification (§3.3.3). Only the rows that
 // change this connection's identity act here; profiles are kept by the UI
 // (M3).
-func (l *loop) userNotice(u proto.UserNotice) error {
+//
+// removed: new is the empty object {} (§3.3.3), which no other shape is.
+func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	if !l.signedIn() {
 		return nil // §3.3.3: "after authentication"
 	}
 	me := l.st.userID
 	oldIsMe := u.Old != nil && u.Old.UserID == me
-	if oldIsMe && u.New != nil && u.New.UserID == "" {
+	if oldIsMe && removed {
 		// N71: "new": {} with old: the account and its records are gone.
 		return l.accountRemoved()
 	}
@@ -122,6 +121,8 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// Nothing lists the rooms, so none recovers: buffers apply now,
 		// since no recovery would bring their records back.
 		l.untrackAll()
+		// N73: a probe in flight read the rooms of the previous identity.
+		l.dropProbe()
 		return l.probe()
 	}
 	// Step 4: every tracked room waits for a recovery as the new identity,
@@ -152,9 +153,16 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.seed()
 	// A full room_list; the rooms the new identity is not in go
 	// (applyList, step 4).
+	return l.listAgain()
+}
+
+// listAgain sends room_list. N73: a listing in flight may predate the
+// change that asks for this one (a server frame, an identity change): its
+// reply is not applied.
+func (l *loop) listAgain() error {
 	if l.listID != "" {
-		l.relist = true
-		return nil
+		l.conn.Forget(l.listID)
+		l.listID = ""
 	}
 	return l.list()
 }
@@ -198,10 +206,12 @@ func (l *loop) dropProbe() {
 
 // probeResult applies the probe's page and reports the rooms it names
 // (N6). The rooms stay direct: nothing recovers them. With StartNewest
-// its messages are reported as the newest page; otherwise (tail, N63)
-// they are kept and not reported, since only what comes after is shown.
-// An error, such as unsupported (§4.3), leaves the rooms to be learned
-// from their messages (§3.4).
+// its records apply and its messages are reported as the newest page.
+// Otherwise (tail, N63) only its room records apply: only what comes
+// after is shown, and a held snapshot would keep a later recovery from
+// reporting its message. N72: the page's bound does not raise any room's
+// floor. An error, such as unsupported (§4.3), leaves the rooms to be
+// learned from their messages (§3.4).
 func (l *loop) probeResult(res jsontext.Value, err error) {
 	if err != nil {
 		l.s.log.Debug("history without room_id refused", "reason", err.Error())
@@ -212,15 +222,24 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 		l.s.log.Debug("invalid history page", "reason", derr.Error())
 		return
 	}
-	msg := func(raw jsontext.Value) { l.store.ApplyMessage(raw) }
-	if l.s.cfg.Start == StartNewest {
-		msg = l.applyMessage
-	}
-	if _, _, err := l.store.ApplyHistoryWith(&hr, proto.History{Limit: PageLimit}, msg); err != nil {
+	if _, err := store.ValidatePage(&hr, proto.History{Limit: PageLimit}); err != nil {
 		l.s.log.Debug("invalid history page", "reason", err.Error())
 		return
 	}
-	l.floors()
+	for _, raw := range hr.Rooms.V {
+		l.store.ApplyRoom(raw, store.FromHistory) // §4.3.3: delivery fields ignored
+	}
+	if l.s.cfg.Start == StartNewest {
+		for _, raw := range hr.Messages.V {
+			l.applyMessage(raw)
+		}
+		for _, raw := range hr.Reactions.V {
+			l.store.ApplyReactions(raw)
+		}
+		for _, raw := range hr.Memberships.V {
+			l.store.ApplyMembership(raw)
+		}
+	}
 	ids := roomIDs(slices.Concat(hr.Rooms.V, hr.Messages.V, hr.Reactions.V, hr.Memberships.V))
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
