@@ -133,7 +133,7 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	fs.BoolVar(&f.noBrowser, "no-browser", false, "do not start a browser, even when one is on this machine")
 	fs.BoolVar(&f.replace, "replace", false, "replace a stored account of another user without asking")
 	fs.BoolVar(&f.insecure, "insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
-	fs.BoolVar(&f.debug, "debug", false, "log every frame (redacted) to debug.log in the state directory")
+	fs.BoolVar(&f.debug, "debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
 	fs.StringVar(&f.name, "name", "", "the display name to ask for when a new account is made")
 	fs.BoolVar(&f.guest, "guest", false, "sign in as a new guest")
 	tokenFlag := fs.String("token", "", "sign in with this token (visible to other processes; prefer --token-stdin)")

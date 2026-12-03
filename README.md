@@ -301,7 +301,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | Settings (none yet). The program never writes it. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
-| `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each run names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
+| `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
 
 `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME` move these. The program refuses
 config files that other users can write, and state files with any mode but

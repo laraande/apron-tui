@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -39,13 +40,21 @@ type Log struct {
 	// ensure re-creates the log's directory when it went away (removed by
 	// hand while the command runs); nil for Open.
 	ensure func() error
-	// writes counts lines since the path was last checked (follow).
-	writes int
+	// writes and written count the lines and bytes since the path was last
+	// checked (follow).
+	writes  int
+	written int64
+	// server is the address the first line of each file names; "" for Open.
+	server string
 }
 
-// checkEvery is how many lines go by between two checks of the path for a
-// rotation or removal by another process; also checked before a rotation.
-const checkEvery = 64
+// The path is checked for a rotation or removal by another process every
+// checkEvery lines or checkBytes bytes, whichever comes first, and before a
+// rotation.
+const (
+	checkEvery = 64
+	checkBytes = 64 << 10
+)
 
 func runID() string {
 	var b [3]byte
@@ -69,7 +78,16 @@ func OpenServer(stateDir, addr string) (*Log, error) {
 		return nil, err
 	}
 	l.ensure = func() error { _, err := persist.EnsureLogDir(stateDir, addr); return err }
-	l.Note("opened", "server", addr)
+	// Without the query: it may carry a secret, and no redaction rule
+	// covers an address.
+	l.server = addr
+	if u, err := url.Parse(addr); err == nil {
+		u.RawQuery, u.ForceQuery = "", false
+		l.server = u.String()
+	}
+	l.mu.Lock()
+	l.header()
+	l.mu.Unlock()
 	return l, nil
 }
 
@@ -80,6 +98,7 @@ func Open(dir string) (*Log, error) {
 		return nil, err
 	}
 	l := &Log{path: filepath.Join(dir, FileName), max: MaxSize, now: time.Now, run: runID()}
+	l.ensure = func() error { return persist.EnsureDir(dir) }
 	if err := l.open(); err != nil {
 		return nil, err
 	}
@@ -101,6 +120,27 @@ func (l *Log) open() error {
 	}
 	l.f, l.size = f, fi.Size()
 	return nil
+}
+
+// header writes the line that names the server into the open file: when
+// the log is opened, and when a rotation or a removal starts a new file, so
+// that every file says whose it is. l.mu is held.
+func (l *Log) header() {
+	if l.server == "" || l.f == nil {
+		return
+	}
+	var buf bytes.Buffer
+	slog.New(slog.NewJSONHandler(&buf, nil)).Info("opened", "run", l.run, "server", l.server)
+	red, err := Redact(buf.Bytes())
+	var safe sanitize.Safe
+	if err == nil {
+		safe, err = sanitize.JSON(red)
+	}
+	if err != nil {
+		return
+	}
+	n, _ := l.f.Write([]byte(safe.String() + "\n"))
+	l.size += int64(n)
 }
 
 // Frame logs one frame. dir is "send" or "recv". The frame is redacted and
@@ -176,9 +216,10 @@ func (l *Log) write(b []byte) {
 		return
 	}
 	l.writes++
+	l.written += int64(len(b))
 	over := l.size > 0 && l.size+int64(len(b)) > l.max
-	if over || l.writes >= checkEvery {
-		l.writes = 0
+	if over || l.writes >= checkEvery || l.written >= checkBytes {
+		l.writes, l.written = 0, 0
 		l.follow()
 		over = l.size > 0 && l.size+int64(len(b)) > l.max
 	}
@@ -215,6 +256,7 @@ func (l *Log) follow() {
 }
 
 // reopen opens the file at the path again; on failure the open file stays.
+// A new, empty file gets the header.
 func (l *Log) reopen() {
 	old := l.f
 	if err := l.open(); err != nil {
@@ -222,6 +264,9 @@ func (l *Log) reopen() {
 		return
 	}
 	old.Close()
+	if l.size == 0 {
+		l.header()
+	}
 }
 
 // rotate keeps one old file. When the rename fails, the log goes on in the
@@ -236,7 +281,9 @@ func (l *Log) rotate() {
 		}
 	}
 	if err := os.Rename(l.path, l.path+".1"); err != nil {
-		l.size = 0 // try again after another max bytes
+		// Tried again at the next check of the path (follow restores the
+		// size), so at most every checkEvery lines.
+		l.size = 0
 		return
 	}
 	old := l.f
@@ -245,6 +292,7 @@ func (l *Log) rotate() {
 		return
 	}
 	old.Close()
+	l.header()
 }
 
 // Close closes the file.

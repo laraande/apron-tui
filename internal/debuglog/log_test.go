@@ -365,3 +365,26 @@ func TestRecreatedAfterRemoval(t *testing.T) {
 		t.Errorf("directory %v %v", fi, err)
 	}
 }
+
+// Every file names its server: also the one a rotation starts. The query
+// of the address is left out: it may carry a secret.
+func TestHeaderInEveryFile(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	l, err := OpenServer(sd, "wss://chat.example/ws?key=SECRET-KEY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.max = 400
+	for range 6 {
+		l.Frame("send", []byte(`{"method":"ping"}`))
+	}
+	for _, p := range []string{l.Path(), l.Path() + ".1"} {
+		got := readLog(t, p)
+		first, _, _ := strings.Cut(got, "\n")
+		if !strings.Contains(first, `"msg":"opened"`) || !strings.Contains(first, `"server":"wss://chat.example/ws"`) || !strings.Contains(first, `"run":"`+l.run+`"`) {
+			t.Errorf("%s: first line %s", p, first)
+		}
+		checkClean(t, got)
+	}
+}

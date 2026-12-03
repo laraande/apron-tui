@@ -2642,15 +2642,18 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   (`logs/<key>/debug.log`, D§6.2: the same key as `servers/<key>/`, in its
   own tree, so `logout` leaves it and it is never taken for a stored
   account). Two commands on two servers never mix their lines, and each log
-  rotates on its own. Each run's first line (`opened`) names the server's
-  normalized address. Every line carries `run`: the process id and six
+  rotates on its own. The first line of each file, at the start of a run
+  and after a rotation (`opened`), names the server's normalized address
+  without its query, which may carry a secret. Every line carries `run`: the process id and six
   random hex digits, which tell apart two commands on one server (a pid
   alone repeats across runs and PID namespaces). The file is shared by the
-  commands on one server: every 64 lines, and before a rotation, a command
+  commands on one server: every 64 lines or 64 KiB, and before a rotation, a command
   checks the path; one rotated by another process is reopened (never
   renamed again, which would lose the rotated log), a removed one is
-  re-created, and the size counts every writer's lines. Two processes that
-  rotate in the same instant can still lose a few lines; there is no lock. Redaction works on the decoded
+  re-created, and the size counts every writer's lines. There is no lock: lines
+  that a command writes into a file another one just rotated (until its
+  next check) are lost if the other one rotates again before then, and two
+  that rotate in the same instant can lose a few lines. Redaction works on the decoded
   JSON, before it is written:
   - by key, at any depth: `token`, `code`, `code_verifier`, `credential`,
     `write_url`, and `state` become `"[redacted]"`. One exception: a number
