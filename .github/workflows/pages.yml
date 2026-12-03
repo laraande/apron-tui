@@ -48,17 +48,27 @@ permissions:
 # One queue per pull request (and one for main), so that its runs land in
 # order: a publish cannot follow its own removal. Runs for different pull
 # requests go side by side; the script retries a push that loses a race,
-# and each run changes only its own directory. A newer waiting run replaces
-# an older waiting one of the same queue, which is what it would publish.
+# and each run changes only its own directory. GitHub keeps one waiting run
+# per queue: a newer one replaces it. Runs that publish or remove may
+# replace each other, since the newer one acts on the pull request as it
+# is now. An edit the job skips (any edit but a new title on an open pull
+# request: the job's if below) does nothing, so it gets a queue of its own:
+# in the shared one it would replace a waiting run, so that a push was
+# never published or a closed pull request's preview never removed.
+# The condition here must match the job's.
 concurrency:
-  group: pages-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    pages-${{ github.event.pull_request.number || github.ref }}${{
+    github.event.action == 'edited' &&
+    !(github.event.pull_request.state == 'open' && github.event.changes.title) &&
+    format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
   publish:
     # An edit runs only for a new title of an open pull request: GitHub
     # also sends edited for closed ones, and a run then would bring the
-    # preview back.
+    # preview back. The concurrency group above must match this condition.
     # A run by hand from another branch would publish that branch's
     # mockups as the site's. A scheduled run is always on the default
     # branch, and its event has no repository to compare with.
