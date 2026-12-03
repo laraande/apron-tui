@@ -134,17 +134,18 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 ### Scheduled vulnerability checks
 
-- **What:** govulncheck runs only on PRs and pushes to `main` (`ci.yml`),
-  so a vulnerability published between pushes, in a module or in the Go
-  standard library of the `go.mod` version, is found only when the next
-  PR happens to fail.
+- **What:** govulncheck runs on PRs, pushes to `main` and nightly
+  (`ci.yml`), and its result shows only in the Actions log, so a
+  vulnerability published between runs, in a module or in the Go standard
+  library of the `go.mod` version, is noticed only when a run fails and
+  someone looks.
 - **Proposal:** a weekly workflow that runs govulncheck and uploads
   `govulncheck -format sarif` with `github/codeql-action/upload-sarif`, so
   findings show under Security → Code scanning (the action adds the
   `partialFingerprints` that keep alerts from repeating). PRs keep the
   plain run as the gate.
 - **Why later:** CI already blocks a merge with a known vulnerability; this
-  only closes the gap between pushes.
+  only makes a nightly finding visible without opening the Actions log.
 - **Done when:** the weekly run uploads to code scanning (seen once in the
   Security tab), and README's Development section names it.
 
