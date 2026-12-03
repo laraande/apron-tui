@@ -98,15 +98,25 @@ func phaseOf(h *harness, room string) Phase {
 
 // applied collects the MessageApplied events so far: "id@log" each.
 func applied(h *harness) []string {
-	synctest.Wait()
 	var out []string
 	for {
-		select {
-		case e := <-h.events:
-			if ma, ok := e.(MessageApplied); ok {
-				out = append(out, ma.Message.MessageID+"@"+ma.Message.LogID)
+		synctest.Wait()
+		read := 0
+	pass:
+		for {
+			select {
+			case e := <-h.events:
+				read++
+				if ma, ok := e.(MessageApplied); ok {
+					out = append(out, ma.Message.MessageID+"@"+ma.Message.LogID)
+				}
+			default:
+				break pass
 			}
-		default:
+		}
+		// The session may have waited on a full channel: read until a
+		// pass finds nothing.
+		if read == 0 {
 			return out
 		}
 	}
@@ -190,7 +200,7 @@ func TestPagesAgainstLiveRecords(t *testing.T) {
 		c.Close()
 		c = srv.Accept()
 		connect(t, c, listing(roomRec("a", "160", "1"), roomRec("b", "1", "1")), func() {
-			c.Notify("message", m("105", "150", "a")) // the newer edit, live
+			c.Notify("message", m("105", "170", "a")) // the newer edit, live, above H
 		})
 		hb := c.Take("history", `{"room_id":"b"}`)
 		c.Reply(hb.ID, page("", "", false, "1", "1"))
@@ -205,8 +215,8 @@ func TestPagesAgainstLiveRecords(t *testing.T) {
 			m("107", "155", "a")))
 		synctest.Wait()
 		inspect(h, func(s *store.Store) {
-			if msg, _ := s.Message(105); msg.Log != 150 {
-				t.Errorf("105 at %d, want the live 150", msg.Log)
+			if msg, _ := s.Message(105); msg.Log != 170 {
+				t.Errorf("105 at %d, want the live 170", msg.Log)
 			}
 			if msg, _ := s.Message(106); msg.RoomID != "b" {
 				t.Errorf("106 in %q, want b", msg.RoomID)
@@ -215,8 +225,8 @@ func TestPagesAgainstLiveRecords(t *testing.T) {
 				t.Error("107: the redaction at the same log_id lost")
 			}
 		})
-		if tip := tipOf(t, h, "a"); tip.Hi != 160 {
-			t.Errorf("C %d, want 160", tip.Hi)
+		if tip := tipOf(t, h, "a"); tip.Hi != 170 {
+			t.Errorf("C %d, want 170 (the buffered record above H)", tip.Hi)
 		}
 	})
 }

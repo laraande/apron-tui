@@ -22,14 +22,22 @@ import (
 func flood(h *harness, c *fakeserver.Conn, room string, from, to int) []Event {
 	var other []Event
 	drain := func() {
-		synctest.Wait()
 		for {
-			select {
-			case e := <-h.events:
-				if _, ok := e.(MessageApplied); !ok {
-					other = append(other, e)
+			synctest.Wait()
+			read := 0
+		pass:
+			for {
+				select {
+				case e := <-h.events:
+					read++
+					if _, ok := e.(MessageApplied); !ok {
+						other = append(other, e)
+					}
+				default:
+					break pass
 				}
-			default:
+			}
+			if read == 0 {
 				return
 			}
 		}
@@ -114,6 +122,12 @@ func TestVP4_FourthOverflowFails(t *testing.T) {
 		if len(evs) != 1 {
 			t.Fatalf("events %+v", evs)
 		}
+		// docs/DESIGN.md §6.5: the fourth overflow applies the buffer.
+		inspect(h, func(s *store.Store) {
+			if _, ok := s.Message(store.LogID(top)); !ok {
+				t.Errorf("message %d of the last buffer is not applied", top)
+			}
+		})
 		if rr, ok := evs[0].(RoomRecovery); !ok || rr.Phase != PhaseFailed || rr.Reason != OverflowReason {
 			t.Fatalf("event %+v", evs[0])
 		}
@@ -305,5 +319,255 @@ func TestVP4_OverflowWhilePending(t *testing.T) {
 		if tip := tipOf(t, h, "r4"); tip.Hi.String() != top {
 			t.Errorf("C %d, want %s", tip.Hi, top)
 		}
+	})
+}
+
+// V-P-4, N65, and §1.2: an overflow during a short retry_after wait
+// restarts the recovery once the wait is over, with a new request under a
+// new id: the old id belongs to other params.
+func TestVP4_OverflowDuringWaitTakesNewID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		first := c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		c.Send(`{"id":"` + first.ID + `","error":{"code":-32002,"message":"slow down","data":{"retry_after":3}}}`)
+		synctest.Wait()
+		flood(h, c, "a", 121, 121+BufferMax)
+		noRequest(t, c, "history") // the restart waits too (N65)
+		time.Sleep(3 * time.Second)
+		again := c.Take("history", `{"room_id":"a","after":"101","before":"`+strconv.Itoa(121+BufferMax)+`"}`)
+		if again.ID == first.ID {
+			t.Errorf("the restart reused id %s for other params", again.ID)
+		}
+		time.Sleep(5 * time.Second)
+		noRequest(t, c, "history") // no repeat of the old request
+	})
+}
+
+// V-P-4 for a room without a tip that starts at its head (tail without
+// --resume): the dropped records came after the start, so the restart
+// pages forward from the least of them. Four rooms with a position hold
+// every slot; the new room r4 waits for one and overflows meanwhile.
+func TestVP4_OverflowAtHeadPagesDropped(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(cfg *Config) { cfg.Start = StartAtHead })
+		c := srv.Accept()
+		var rooms []string
+		for i := range Slots {
+			rooms = append(rooms, roomRec(fmt.Sprint("r", i), "10", "1"))
+		}
+		connect(t, c, listing(rooms...), nil)
+		noRequest(t, c, "history") // at their heads
+		c.Close()
+		c = srv.Accept()
+		rooms = rooms[:0]
+		for i := range Slots {
+			rooms = append(rooms, roomRec(fmt.Sprint("r", i), "20", "1"))
+		}
+		connect(t, c, listing(append(rooms, roomRec("r4", "10", "1"))...), nil)
+		var held []fakeserver.Frame
+		for range Slots {
+			held = append(held, c.Take("history", `{"after":"11","before":"20"}`))
+		}
+		flood(h, c, "r4", 11, 11+BufferMax)
+		noRequest(t, c, "history")
+		c.Reply(held[0].ID, page("11", "20", false, "20", "1"))
+		top := strconv.Itoa(11 + BufferMax)
+		hr := c.Take("history", `{"room_id":"r4","after":"11","before":"`+top+`"}`)
+		c.Reply(hr.ID, page("11", top, false, top, "1", m("11", "11", "r4"), m(top, top, "r4")))
+		if got := applied(h); strings.Join(got, " ") != "11@11 "+top+"@"+top {
+			t.Errorf("applied %v", got)
+		}
+		if tip := tipOf(t, h, "r4"); tip.Hi.String() != top || tip.Lo != 11 {
+			t.Errorf("tip %+v", tip)
+		}
+	})
+}
+
+// tooLargeAt100 is liveAt100 with room a marked too large (N13): six
+// oversized replies, then the reconnect that reports it.
+func tooLargeAt100(t *testing.T, mut func(*Config)) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+	t.Helper()
+	srv, h, c := liveAt100(t, mut)
+	c = reconnectAt120(t, srv, c)
+	for {
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("101", "120", false, "120", "1", big("110")))
+		c.ExpectClosed()
+		c = srv.Accept()
+		if limitOf(t, hr) <= MinPageLimit {
+			return srv, h, c
+		}
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+	}
+}
+
+// N13: Retry before this connection's listing sends nothing; the room
+// stays failed after the listing, and Retry then asks again.
+func TestN13_RetryWaitsForListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := tooLargeAt100(t, nil)
+		c.SendServer(histServer)
+		a := c.Expect("auth")
+		h.s.Retry("a")
+		noRequest(t, c, "history")
+		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Take("room_list", "")
+		h.s.Retry("a")
+		noRequest(t, c, "history")
+		c.Reply(rl.ID, listing(roomRec("a", "120", "1")))
+		noRequest(t, c, "history")
+		if phaseOf(h, "a") != PhaseFailed {
+			t.Fatalf("phase %v", phaseOf(h, "a"))
+		}
+		h.s.Retry("a")
+		c.Take("history", `{"room_id":"a","limit":10}`)
+	})
+}
+
+// N13: a room that failed before for another reason still reports that it
+// is no longer retried.
+func TestN13_ReportedAfterEarlierFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		if rr := waitFor[RoomRecovery](h); rr.NoRetry {
+			t.Fatalf("event %+v", rr)
+		}
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		for {
+			hr := c.Take("history", `{"room_id":"a"}`)
+			c.Reply(hr.ID, page("101", "120", false, "120", "1", big("110")))
+			c.ExpectClosed()
+			if limitOf(t, hr) <= MinPageLimit {
+				break
+			}
+			c = srv.Accept()
+			connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		}
+		if rr := waitFor[RoomRecovery](h); !rr.NoRetry || rr.Reason != TooLargeReason {
+			t.Errorf("event %+v", rr)
+		}
+	})
+}
+
+// N13: a room at MinPageLimit recovers alone, so that an oversized reply
+// names it; the other rooms wait for it, and start once it completes.
+func TestN13_MinLimitRunsAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1")), nil)
+		for range 2 {
+			hr := c.Take("history", "")
+			c.Reply(hr.ID, page("", "", false, "10", "1"))
+		}
+		synctest.Wait()
+		onLoop(h, func(*loop) { h.s.st.tracks["a"].limit = MinPageLimit })
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1")), nil)
+		ha := c.Take("history", `{"room_id":"a","limit":10}`)
+		noRequest(t, c, "history") // b waits: a would not be alone
+		c.Reply(ha.ID, page("11", "20", false, "20", "1"))
+		hb := c.Take("history", `{"room_id":"b"}`)
+		if limitOf(t, hb) != PageLimit {
+			t.Errorf("b limit %d", limitOf(t, hb))
+		}
+	})
+}
+
+// docs/DESIGN.md §4.6: eviction also runs after a timer applies a buffer,
+// without a frame after it.
+func TestEvictAfterTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a"}`)
+		lim := store.DefaultLimits()
+		flood(h, c, "a", 121, 121+lim.RoomMessages)
+		time.Sleep(ReadTimeout)
+		synctest.Wait()
+		applied(h)
+		synctest.Wait()
+		inspect(h, func(s *store.Store) {
+			if n := len(s.Homed("a")); n > lim.RoomMessages {
+				t.Errorf("%d messages kept, limit %d", n, lim.RoomMessages)
+			}
+		})
+	})
+}
+
+// V-P-4: a second overflow, after a forward page moved C past the
+// listing's head (I2d), restarts from C; step 1 (N3) does not take the
+// listing's head for another log.
+func TestVP4_SecondOverflowAfterPageNoReset(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		c.Take("history", `{"room_id":"a","after":"101","before":"120"}`)
+		flood(h, c, "a", 121, 121+BufferMax)
+		top := strconv.Itoa(121 + BufferMax)
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"`+top+`"}`)
+		c.Reply(hr.ID, page("101", "5000", true, top, "1"))
+		c.Take("history", `{"room_id":"a","after":"5001","before":"`+top+`"}`)
+		evs := flood(h, c, "a", 122+BufferMax, 122+2*BufferMax)
+		for _, e := range evs {
+			if _, ok := e.(RoomRestarted); ok {
+				t.Fatalf("the room was reset: %+v", evs)
+			}
+		}
+		top = strconv.Itoa(122 + 2*BufferMax)
+		c.Take("history", `{"room_id":"a","after":"5001","before":"`+top+`"}`)
+		if tip := tipOf(t, h, "a"); tip.Hi != 5000 {
+			t.Errorf("C %d, want 5000", tip.Hi)
+		}
+	})
+}
+
+// N15, §4.3.5 step 2: buffered records at or below H do not apply at
+// completion. The pages brought them, and eviction may have trimmed them
+// since: applying them again would deliver them twice.
+func TestN15_BufferedAtOrBelowHNotRedelivered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Close()
+		c = srv.Accept()
+		lim := store.DefaultLimits()
+		last := 101 + lim.RoomMessages + 100
+		head := strconv.Itoa(last + 50)
+		connect(t, c, listing(roomRec("a", head, "1")), func() {
+			c.Notify("message", m("101", "101", "a")) // buffered, also in the page
+		})
+		hr := c.Take("history", `{"room_id":"a","after":"101","before":"`+head+`"}`)
+		msgs := make([]string, 0, last-100)
+		for i := 101; i <= last; i++ {
+			msgs = append(msgs, m(strconv.Itoa(i), strconv.Itoa(i), "a"))
+		}
+		c.Reply(hr.ID, page("101", strconv.Itoa(last), true, head, "1", msgs...))
+		applied(h)
+		hr = c.Take("history", `{"room_id":"a","after":"`+strconv.Itoa(last+1)+`","before":"`+head+`"}`)
+		c.Reply(hr.ID, page(strconv.Itoa(last+1), head, false, head, "1"))
+		for _, a := range applied(h) {
+			if a == "101@101" {
+				t.Errorf("101 delivered again at completion")
+			}
+		}
+		var segs []store.Segment
+		inspect(h, func(s *store.Store) { segs = s.Segments("a") })
+		if len(segs) == 0 || segs[0].Lo <= 101 {
+			t.Fatalf("segments %+v: the test needs 101 trimmed", segs)
+		}
+		inspect(h, func(s *store.Store) {
+			if _, ok := s.Message(101); ok {
+				t.Error("101 is held below every segment")
+			}
+		})
 	})
 }

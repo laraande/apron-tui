@@ -98,7 +98,8 @@ type Config struct {
 	// before it loads the newest page instead, leaving a gap between
 	// (docs/DESIGN.md §6.4 step 3, I2c, decision 3). nil or 0: no cap.
 	// The UI: 20 for the room in view, 5 for others. tail: nil, since it
-	// prints every change.
+	// prints every change. C then reaches H (step 5), past the gap, so a
+	// caller that resumes from saved checkpoints (Positions) sets no cap.
 	PageCap func(roomID string) int
 }
 
@@ -266,6 +267,8 @@ type loop struct {
 	byReq   map[string]*recovery // history request id -> its recovery
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
+	// alone: the recovery at MinPageLimit that runs by itself (N13).
+	alone *recovery
 	pumping bool                 // pump runs
 	// heads is the latest_log_id of each room in this connection's room
 	// record frames: the H of its recoveries.
@@ -587,11 +590,16 @@ func (l *loop) run() error {
 				l.pingErr = nil
 			}
 		case m := <-l.msgs:
-			if err := l.handle(m); err != nil {
+			err := l.handle(m)
+			if err != nil {
 				return err
 			}
+			// docs/DESIGN.md §4.6: after each frame, and after timers and
+			// commands, which can apply a whole buffer.
+			l.evict()
 		case f := <-l.s.cmds:
 			f(l)
+			l.evict()
 		}
 	}
 }
@@ -623,16 +631,12 @@ func (l *loop) handle(m any) error {
 		if l.server == nil {
 			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
-		err := l.reply(m.call)
-		l.evict()
-		return err
+		return l.reply(m.call)
 	case frameMsg:
 		if l.server == nil && m.f.Method != proto.MethodServer {
 			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
-		err := l.notification(m.f)
-		l.evict()
-		return err
+		return l.notification(m.f)
 	}
 	return nil
 }
