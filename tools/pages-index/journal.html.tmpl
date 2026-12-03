@@ -61,16 +61,16 @@
 <section>
  <h2>Open previews</h2>
  {{- if .Previews}}
- <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
+ <ul>{{range .Previews}}<li><a href="{{.Path}}">#{{.Num}}</a>{{if .Draft}} <span class="tag">draft</span>{{end}}{{if .Title}} {{.Title}}{{end}}</li>{{end}}</ul>
  {{- else}}
  <p>No pull request has a preview now.</p>
  {{- end}}
 </section>
 {{- end}}
-{{- with .Mockups}}
+{{- if or .Mockups .Proposed}}
 <section>
  <h2>Mockups</h2>
- <p><a href="mockups/">{{if eq (len .) 1}}The mockup{{else}}All {{len .}} mockups{{end}} →</a></p>
+ <p><a href="mockups/">{{with .Mockups}}{{if eq (len .) 1}}The mockup{{else}}All {{len .}} mockups{{end}}{{else}}The mockups{{end}}{{with .Proposed}}, {{len .}} proposed {{if eq (len .) 1}}change{{else}}changes{{end}}{{end}} →</a></p>
 </section>
 {{- end}}
 </aside>

@@ -30,6 +30,11 @@
 #                        its part of the journal out, with a warning, and
 #                        never stops a publish.
 #   PAGES_ZONE           the time zone of the journal's days (default UTC)
+#   PAGES_CHANGES        a preview publish: the pull request's changes to
+#                        docs/mockups (GitHub's pull request files:
+#                        filename, status, previous_filename), kept as
+#                        pr-preview/pr-<n>/mockup-changes.json for the
+#                        site's list of proposed mockups
 #   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
 #                        PLAN.md and PAGES_NOTES_PREVIEW its docs/journal:
 #                        a preview publish writes the preview's own pages
@@ -90,7 +95,7 @@ trap cleanup EXIT
 
 if [ -n "${PAGES_PRS_REPO:-}" ]; then
 	if ! gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=all&per_page=100" \
-		--jq '.[] | {number, title, state, created_at, merged_at, body: (.body // "")}' > "$work/prs.lines" ||
+		--jq '.[] | {number, title, state, draft, created_at, merged_at, body: (.body // "")}' > "$work/prs.lines" ||
 		! jq -s . "$work/prs.lines" > "$work/prs.json"; then
 		echo "::warning::could not list the pull requests; the journal leaves them out"
 		echo '[]' > "$work/prs.json"
@@ -133,6 +138,9 @@ for attempt in 1 2 3 4 5; do
 	if [ "$cmd" = publish ]; then
 		mkdir -p "$site/$dir"
 		cp -R "$src/." "$site/$dir/"
+		if [ -n "${PAGES_CHANGES:-}" ] && [[ $dir =~ ^pr-preview/pr-[0-9]+/ ]]; then
+			cp "$PAGES_CHANGES" "$site/$(dirname "$dir")/mockup-changes.json"
+		fi
 	else
 		# Drop the emptied pr-preview/pr-<n> directory too.
 		parent=$(dirname "$dir")

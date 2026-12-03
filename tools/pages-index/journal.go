@@ -23,6 +23,7 @@ type ghPR struct {
 	CreatedAt time.Time  `json:"created_at"`
 	MergedAt  *time.Time `json:"merged_at"`
 	Body      string     `json:"body"`
+	Draft     bool       `json:"draft"`
 }
 
 // ghRun is a workflow run of actions/runs. PR is the run's pull request,

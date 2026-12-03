@@ -7,7 +7,8 @@ name: Pages
 # plan, from docs/PLAN.md; and the list of every mockup:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/plan.html
-#                 https://<owner>.github.io/<repo>/mockups/  (the list)
+#                 https://<owner>.github.io/<repo>/mockups/  (the list, with
+#                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal, plan and mockups)
 # A pull request gets a comment with its links, updated on each push; its
@@ -38,7 +39,8 @@ on:
   # a pull request from a fork gets a read-only token, and the job skips it.
   pull_request:
     # edited: a new title shows in the site's list of previews.
-    types: [opened, synchronize, reopened, edited, closed]
+    # ready_for_review, converted_to_draft: the site marks drafts.
+    types: [opened, synchronize, reopened, edited, closed, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
@@ -46,17 +48,27 @@ permissions:
 # One queue per pull request (and one for main), so that its runs land in
 # order: a publish cannot follow its own removal. Runs for different pull
 # requests go side by side; the script retries a push that loses a race,
-# and each run changes only its own directory. A newer waiting run replaces
-# an older waiting one of the same queue, which is what it would publish.
+# and each run changes only its own directory. GitHub keeps one waiting run
+# per queue: a newer one replaces it. Runs that publish or remove may
+# replace each other, since the newer one acts on the pull request as it
+# is now. An edit the job skips (any edit but a new title on an open pull
+# request: the job's if below) does nothing, so it gets a queue of its own:
+# in the shared one it would replace a waiting run, so that a push was
+# never published or a closed pull request's preview never removed.
+# The condition here must match the job's.
 concurrency:
-  group: pages-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    pages-${{ github.event.pull_request.number || github.ref }}${{
+    github.event.action == 'edited' &&
+    !(github.event.pull_request.state == 'open' && github.event.changes.title) &&
+    format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
   publish:
     # An edit runs only for a new title of an open pull request: GitHub
     # also sends edited for closed ones, and a run then would bring the
-    # preview back.
+    # preview back. The concurrency group above must match this condition.
     # A run by hand from another branch would publish that branch's
     # mockups as the site's. A scheduled run is always on the default
     # branch, and its event has no repository to compare with.
@@ -137,7 +149,16 @@ jobs:
         run: |
           # The list first: grep -q stops reading early, which with
           # pipefail would turn a match into a failed gh.
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | {filename, status, previous_filename}' > "$RUNNER_TEMP/files.lines"
+          files=$(jq -r '.filename, (.previous_filename // empty)' "$RUNNER_TEMP/files.lines")
+          # The pull request's own changes to the mockups, kept with its
+          # preview: the site's list of mockups shows what it proposes,
+          # not what it inherited from its base.
+          jq -s 'map(select((.filename | startswith("docs/mockups/")) or
+            ((.previous_filename // "") | startswith("docs/mockups/"))))' \
+            "$RUNNER_TEMP/files.lines" > "$RUNNER_TEMP/mockup-changes.json"
+          echo "PAGES_CHANGES=$RUNNER_TEMP/mockup-changes.json" >> "$GITHUB_ENV"
           if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
           fi

@@ -4,17 +4,21 @@
 // pull requests and workflow runs and the notes in docs/journal; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
 // requests and mockups; and mockups/index.html, the list of every mockup,
-// when there are any. It is repo tooling, not part of apron-tui.
+// when there are any, with the ones open pull requests propose. It is repo tooling, not part of apron-tui.
 //
 //	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
 //
 // Without -preview it writes <dir>/index.html, <dir>/plan.html and
 // <dir>/mockups/index.html, with the mockups of <dir>/mockups and the
-// previews under <dir>/pr-preview. With -preview n it writes them in
+// previews under <dir>/pr-preview: what each open pull request's preview
+// changes in the mockups, from its mockup-changes.json (its pull request's
+// files, written by the workflow), or for a preview without one, its
+// mockups that <dir>/mockups lacks or differs from. A closed pull
+// request's leftover preview proposes nothing, when -prs lists them. With -preview n it writes them in
 // <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups.
 // The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
-// -prs the pull requests ([{"number":1,"title":"…","state":"open","created_at":"…","merged_at":null,"body":"…"}]),
+// -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
 package main
 
@@ -113,26 +117,42 @@ func run(args []string) error {
 	pg.Loose = attachMockups(plan, names)
 	pg.Mockups = mockupList(plan, pg.Loose)
 	if *preview == 0 {
-		titles := map[int]string{}
+		open := map[int]ghPR{}
 		for _, p := range data.PRs {
 			if p.State == "" || p.State == "open" {
-				titles[p.Number] = p.Title
+				open[p.Number] = p
 			}
 		}
-		if pg.Previews, err = previews(*site, titles); err != nil {
+		if pg.Previews, err = previews(*site, open); err != nil {
+			return err
+		}
+		// A closed pull request's preview stays when its removal did
+		// not run: its mockups are not proposed. Without the list of
+		// pull requests (its fetch failed), every preview counts.
+		pv := pg.Previews
+		if len(data.PRs) > 0 {
+			pv = nil
+			for _, p := range pg.Previews {
+				if _, ok := open[p.Num]; ok {
+					pv = append(pv, p)
+				}
+			}
+		}
+		if pg.Proposed, err = proposedMockups(*site, plan, pv); err != nil {
 			return err
 		}
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
 	files := [][2]string{{"journal", "index.html"}, {"plan", "plan.html"}}
-	if len(pg.Mockups) > 0 {
+	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
 		files = append(files, [2]string{"mockups", filepath.Join("mockups", mockupsIndex)})
 	}
 	for _, p := range files {
 		out, err := render(p[0], pg)
 		if err != nil {
+			return err
+		}
+		// mockups/ may be missing: main has none, a pull request proposes one.
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p[1])), 0o755); err != nil {
 			return err
 		}
 		if err := os.WriteFile(filepath.Join(dir, p[1]), out, 0o644); err != nil {
