@@ -107,7 +107,10 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
 Agreed 2026-12-03. Each slice is one PR. Slices b–f start with an
 interactive mockup that can be shared for feedback; code starts once the
-mockup is agreed. Hand checks in every slice: rex (macOS app) and Ghostty.
+mockup is agreed. A mockup is an HTML page in `docs/mockups/`; the Pages
+workflow (`.github/workflows/pages.yml`) publishes it on GitHub Pages and
+comments a preview link on the pull request, so reviewers open it in a
+browser. Hand checks in every slice: rex (macOS app) and Ghostty.
 Slices a, b and d are also checked in LXTerminal on the Pi. Terminal.app and
 the phone are checked once, at the end of M2.2.
 

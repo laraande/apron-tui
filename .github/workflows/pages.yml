@@ -1,0 +1,113 @@
+name: Pages
+
+# Publishes docs/mockups to the gh-pages branch, which GitHub Pages serves
+# (Settings → Pages: deploy from branch gh-pages, folder /):
+#   main          https://<owner>.github.io/<repo>/mockups/<page>.html
+#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/mockups/<page>.html
+# A pull request gets a comment with its links, updated on each push; its
+# preview is deleted when it closes. Pages copies of mockups are public,
+# like the repository.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/mockups/**
+      - .github/workflows/pages.yml
+      - .github/scripts/pages-publish.sh
+  # Every pull request event runs, without a paths filter: a closed pull
+  # request must remove its preview even if its last diff no longer touches
+  # the mockups. The job looks at the files itself. Not pull_request_target:
+  # a pull request from a fork gets a read-only token, and the job skips it.
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+# One queue per pull request (and one for main), so that its runs land in
+# order: a publish cannot follow its own removal. Runs for different pull
+# requests go side by side; the script retries a push that loses a race,
+# and each run changes only its own directory. A newer waiting run replaces
+# an older waiting one of the same queue, which is what it would publish.
+concurrency:
+  group: pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push gh-pages
+      pull-requests: write # the preview comment
+    defaults:
+      run:
+        shell: bash # bash -eo pipefail: a failing command in a pipe fails the step
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      ACTION: ${{ github.event.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A closed pull request's merge ref may be gone; main has the script.
+          ref: ${{ github.event.action == 'closed' && github.event.repository.default_branch || '' }}
+          # The script pushes gh-pages with this checkout's token. For an
+          # open pull request the workflow and script are the pull
+          # request's own, so this token is as safe as the branch: only
+          # someone with write access can push one (forks are skipped).
+          persist-credentials: true
+      - name: Publish main
+        if: github.event_name == 'push'
+        run: .github/scripts/pages-publish.sh publish mockups docs/mockups
+      - name: Does the pull request change the mockups?
+        id: touched
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The list first: grep -q stops reading early, which with
+          # pipefail would turn a match into a failed gh.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if grep -qE '^(docs/mockups/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish the preview
+        if: steps.touched.outputs.yes == 'true'
+        run: .github/scripts/pages-publish.sh publish "pr-preview/pr-$PR/mockups" docs/mockups
+      - name: Remove the preview
+        # On close, and when a later push no longer changes the mockups.
+        if: github.event_name == 'pull_request' && steps.touched.outputs.yes != 'true'
+        run: .github/scripts/pages-publish.sh remove "pr-preview/pr-$PR/mockups"
+      - name: Comment the links
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOUCHED: ${{ steps.touched.outputs.yes }}
+        run: |
+          marker='<!-- pages-preview -->'
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          base="https://$owner.github.io/${GITHUB_REPOSITORY#*/}/pr-preview/pr-$PR/mockups"
+          if [ "$ACTION" = closed ]; then
+            body="$marker"$'\n'"Mockup preview removed: the pull request is closed."
+          elif [ "$TOUCHED" != true ]; then
+            body="$marker"$'\n'"Mockup preview removed: the pull request no longer changes the mockups."
+          else
+            body="$marker"$'\n'"**Mockup preview** (Pages may take a minute to update after a push):"$'\n'
+            shopt -s nullglob
+            pages=(docs/mockups/*.html)
+            for f in "${pages[@]}"; do
+              name=$(basename "$f")
+              body+=$'\n'"- [$name]($base/$(jq -rn --arg s "$name" '$s|@uri'))"
+            done
+            [ ${#pages[@]} -gt 0 ] || body+=$'\n'"No pages: the pull request removes them all."
+          fi
+          # One id per page of comments at most; the first is ours.
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          elif [ "$TOUCHED" = true ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
