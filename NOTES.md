@@ -45,6 +45,9 @@ Revised on 2026-12-02 with M1.3d (conformance adapter): the spec's
 `conform_client.py` passes against `apron-tui login` and `tail`, and gives
 evidence for N50; N58 added (the adapter's reading of the driver's contract).
 
+Revised on 2026-12-03 with M2.2a (`internal/render`): N75, N76, and N77
+added.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
@@ -131,6 +134,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
 | N74 | Does removing an account erase what it wrote? | upstream | M2 | — | open, interim |
+| N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
+| N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | — (the pane maps the format, M2.2d) | open, interim |
+| N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1621,6 +1627,49 @@ spec offers no such choice.
   "3 messages from a removed account" where they were, without their
   content.
 - Tests: none yet; the pane's tests come with M2.2e.
+
+### N75. Markdown shown as written when it is long (§3.5.2, A.3)
+
+goldmark, the parser in design §10.1, takes time that grows with the square
+of the size for some shapes: 256 KiB of `*a_` takes over a minute, `[a](`
+19 s, `>` 15 s (Mac, goldmark v1.8.7). A message may be that long.
+
+- Question: may a client show `format: "markdown"` text unrendered? §3.5.2
+  states its rules for "Clients that render CommonMark", and A.3 says how
+  `text` renders is up to the client, so we read it as allowed.
+- Interim: markdown over 8 KiB (`render.MaxMarkdownBytes`) is shown as
+  plain text, as written: line breaks kept, HTML as text, URLs drawn as
+  `sanitize.URL` gives them. So is markdown whose tables could have more
+  than 16 384 cells (the most `|` on a line times the lines): goldmark pads
+  every table row to the header's columns, and 8 KiB made 4 million cells
+  and 470 MB. A reply quote follows its target's row. Parsing each block on
+  its own is in docs/BACKLOG.md.
+- Code: `internal/render` (`MaxMarkdownBytes`, `parseAsMarkdown`).
+- Tests: `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten`.
+
+### N76. A `body.format` other than `plain` or `markdown` (§3.5)
+
+§3.5 lists `"plain" | "markdown"` with `plain` as the default, and says
+nothing of other values, which a later version could add.
+
+- Question: how does a client show a format it does not know?
+- Interim: as `plain`, the default: shown as written. `render` takes a
+  `Markdown` flag; the message pane sets it only for `"markdown"`.
+- Tests: none yet; the pane's mapping is tested in M2.2d.
+
+### N77. IDs that CommonMark emphasis consumes (A.3, §3.5.2, §3.5.5)
+
+A.3 lets an ID start and end with `_` and says unknown IDs render as
+written. In markdown text `@_bob_` is drawn `@bob` in italics, and
+`@__init__` as `@init` in bold: CommonMark reads the underscores as
+emphasis.
+
+- Question: should composers escape such IDs in markdown, or should
+  renderers keep A.3 IDs out of emphasis?
+- Interim: CommonMark wins, as the spec's markdown rule says. Mentions are
+  found in `body.mentions` (§3.5.5), not the drawn text, so the highlighting
+  of M3 must not rely on what is drawn.
+- Tests: `TestN77_IDsFollowCommonMark`.
 
 ## Closed
 
