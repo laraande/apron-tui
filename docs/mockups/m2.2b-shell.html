@@ -108,7 +108,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="band"><div class="wrap">
 <h1>The UI shell and the welcome screen</h1>
 <p class="lede">Slice <b>M2.2b</b> of apron-tui: running <code>apron-tui</code> with no command opens the UI. This slice builds the frame that the later slices fill in: the <b>four layouts</b> by terminal size, the <b>status bar</b>, the <b>mode stack</b> with its badge and the one rule for <kbd>Esc</kbd>, the <b>welcome screen</b> on a first run, and the <b>binding table</b>. Rooms (slice c) and messages (slice d) are drawn here as samples so you can judge the proportions; their look is decided in their own slices.</p>
-<p class="lede">The orange frame marks the option proposed. Each decision also shows the options passed over, so you can argue for one of them. <b>Comment on the pull request</b>; nothing here is built yet.</p>
+<p class="lede">The orange frame marks the option chosen (agreed 2026-12-03: option A of each decision). Each decision also shows the options passed over and why. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Screen</span><div class="seg" data-k="screen"><button data-v="shell">Shell</button><button data-v="welcome">Welcome (first run)</button></div></div>
@@ -186,11 +186,11 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>Not in b:</b> rooms, the switcher and room numbers (c); messages and scrolling (d); the mouse and <kbd>Ctrl+Y</kbd> (M2.4, shown here because the hint will name it); sending, newlines and the quit question when the outbox is not empty (M2.3).</li>
 </ul>
 
-<h2 class="sec">Questions for you</h2>
+<h2 class="sec">Questions, answered 2026-12-03</h2>
 <ul class="plain">
-<li><kbd>Esc</kbd> on the welcome screen does nothing, since there is nothing to select. Fine, or should it be a no-op with a hint (<code>Ctrl+C quits</code>)?</li>
-<li>The badge words come from the design (<code>INSERT</code>, <code>SELECT</code>, vim's words). Keep them, or plainer ones?</li>
-<li>Until slices c and d land, the shell shows server names but no rooms or messages. Is a runnable but empty shell useful to try in rex, or should b keep showing the samples behind a flag?</li>
+<li><kbd>Esc</kbd> on the welcome screen does nothing, since there is nothing to select.</li>
+<li>The badge words stay <code>INSERT</code> and <code>SELECT</code>, as in the design. Key profiles for readline/Emacs and vim users (which may hide the badge while typing) are in <code>docs/BACKLOG.md</code>.</li>
+<li>Slice b ships the empty shell: server names, an empty pane, the input and the status bar, with no sample rooms or messages.</li>
 </ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2b, <code>docs/mockups/m2.2b-shell.html</code>. The terminal is drawn by a small script in this page, not by apron-tui. The lock emoji is drawn in a box of two cells, as a terminal would. Server names and addresses are made up.</p>
@@ -590,7 +590,7 @@ function pane(host,{title,chosen,why,o,small,nocolor,wide}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"")+(wide?" wide":"");
   const t=document.createElement("div");t.className="term"+(small?" small":"");termClass(t,{nocolor});
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}${nocolor?"  NO_COLOR":""}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4><span class="tag">${chosen?"proposed":"passed over"}</span></header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4><span class="tag">${chosen?"chosen":"passed over"}</span></header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 const base=over=>Object.assign({screen:"shell",content:"sample",ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"on my way",addr:"",addrState:null,sel:MSG_IDX.length-1,mouse:true,conn:"connected",quit:false},PROPOSED,over);
