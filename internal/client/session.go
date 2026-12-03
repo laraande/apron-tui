@@ -94,6 +94,12 @@ type Config struct {
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
 	// the caller can save it (docs/DESIGN.md §6.2).
 	Checkpoints bool
+	// PageCap is the most forward pages one recovery of the room loads
+	// before it loads the newest page instead, leaving a gap between
+	// (docs/DESIGN.md §6.4 step 3, I2c, decision 3). nil or 0: no cap.
+	// The UI: 20 for the room in view, 5 for others. tail: nil, since it
+	// prints every change.
+	PageCap func(roomID string) int
 }
 
 // EndError is why a connection ended, and why Run returned when the
@@ -202,6 +208,8 @@ func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
 // (docs/DESIGN.md §5.5 "keep the store").
 type sessionState struct {
 	store *store.Store
+	// over: the last Evict left the store past its budget (N38).
+	over bool
 	// userID is the identity of the latest sign-in; "" before the first.
 	userID string
 	// signedIn: a connection signed in once. After it, every end but
@@ -615,12 +623,16 @@ func (l *loop) handle(m any) error {
 		if l.server == nil {
 			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
-		return l.reply(m.call)
+		err := l.reply(m.call)
+		l.evict()
+		return err
 	case frameMsg:
 		if l.server == nil && m.f.Method != proto.MethodServer {
 			return l.endPermanent("this is not an Apron server (unexpected first frame)")
 		}
-		return l.notification(m.f)
+		err := l.notification(m.f)
+		l.evict()
+		return err
 	}
 	return nil
 }
