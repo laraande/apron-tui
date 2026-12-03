@@ -72,6 +72,10 @@ jobs:
         # PRs run no macOS tests, so vet the darwin build (harden_other.go
         # and the other !linux files) here; it needs no macOS runner.
         run: GOOS=darwin go vet ./...
+      - name: actionlint
+        # The workflow files; on this runner it also runs shellcheck on
+        # their run: blocks.
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
 
   vulncheck:
     runs-on: ubuntu-latest
