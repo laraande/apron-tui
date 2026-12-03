@@ -1566,7 +1566,7 @@ with no identity.
   the server is expected to deny it, which ends that run with how to sign
   in.
   Another account's removal (forget its records in the panes) belongs to the
-  message pane (M2.2d, Design §12 M2).
+  message pane's state rows (M2.2e, Design §12 M2).
 - Tests: `TestN71_AccountRemovedSignsOut`, `TestN71_TailAccountRemoved`.
 
 ### N72. The bound of a `history` page without `room_id` (§4.3, §4.3.3)
@@ -1617,10 +1617,10 @@ spec offers no such choice.
   the spec tell the two apart, so a server can remove an account and keep
   its messages shown under a "deleted user"?
 - Interim: follow the spec and forget the records (N71). The message pane
-  (M2.2d) shows the gap instead of closing it silently: one row such as
+  (M2.2e) shows the gap instead of closing it silently: one row such as
   "3 messages from a removed account" where they were, without their
   content.
-- Tests: none yet; the pane's tests come with M2.2d.
+- Tests: none yet; the pane's tests come with M2.2e.
 
 ## Closed
 

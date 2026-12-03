@@ -2944,8 +2944,8 @@ in the pre-filter; the fixtures decide, not this table.
 ## 12. Milestones
 
 Delivery is incremental: each milestone below ships as several small PRs
-(M0.1, M0.2, …), listed with what the user can try after each in `CLAUDE.md`
-("Milestones and increments"). The criteria here are split across those PRs
+(M0.1, M0.2, …), listed with what the user can try after each, and the
+status of every criterion below, in `docs/PLAN.md`. The criteria here are split across those PRs
 by the code each one adds; every increment PR gets the spec review, race
 tests, and NOTES.md update described below. The primary target is a
 Raspberry Pi 5 (linux/arm64): the time budgets in M4 are re-measured there and
@@ -3149,7 +3149,7 @@ Recovery is built and proven headless first, then the shell on top.
   out, without a reconnect, and `tail --resume` forgets my positions (M2.1d1);
   one naming another user removes that user's messages from the panes and
   shows one row such as "3 messages from a removed account" in their place
-  (M2.2d) [N71, N74].
+  (M2.2e) [N71, N74].
 - `room_update.left` during a recovery stops it and drops the buffer [P-m9].
 - Outbox (fake clock): a message queued offline is sent after a 10-minute
   outage; one written 30 s before the reconnect is retried with the same
