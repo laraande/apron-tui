@@ -429,7 +429,9 @@ func (l *loop) logEnd(st, reason string) {
 	if at.IsZero() {
 		at = time.Now()
 	}
-	attrs := []any{"state", st, "reason", reason}
+	// conn_state, not state: the debug log redacts every key named state
+	// (an OAuth state, docs/DESIGN.md §9.6).
+	attrs := []any{"conn_state", st, "reason", reason}
 	if !l.endAt.IsZero() {
 		attrs = append(attrs, "ended_at", at.Format(time.RFC3339Nano))
 	}

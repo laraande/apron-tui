@@ -102,7 +102,7 @@ func TestCloseCodeLoggedAndShown(t *testing.T) {
 		t.Errorf("reason %q; want %q", ee.Reason, want)
 	}
 	m := endEntry(t, log.String())
-	if m["close_code"] != float64(1012) || m["close_reason"] != "restarting" || m["state"] != "disconnected" {
+	if m["close_code"] != float64(1012) || m["close_reason"] != "restarting" || m["conn_state"] != "disconnected" {
 		t.Errorf("logged %v", m)
 	}
 	for _, k := range []string{"time", "connected_for", "since_last_frame", "err"} {
@@ -146,7 +146,7 @@ func TestStopLogged(t *testing.T) {
 	h.cancel()
 	<-h.done
 	m := endEntry(t, log.String())
-	if m["state"] != "stopped" || m["connected_for"] == nil {
+	if m["conn_state"] != "stopped" || m["connected_for"] == nil {
 		t.Errorf("logged %v", m)
 	}
 	if n := strings.Count(log.String(), `"connection ended"`); n != 1 {
