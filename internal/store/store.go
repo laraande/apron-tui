@@ -1,9 +1,11 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"hash/maphash"
 	"log/slog"
+	"slices"
 
 	"github.com/laraande/apron-tui/internal/proto"
 )
@@ -267,6 +269,18 @@ func (s *Store) Message(id LogID) (Message, bool) {
 		return Message{}, false
 	}
 	return *m, true
+}
+
+// Homed returns the messages whose winning snapshot is homed in the room,
+// delivered or only embedded, in message_id order: the fixtures' room
+// projection (wire README, "Room projection"). View gives the pane's rows.
+func (s *Store) Homed(roomID string) []Message {
+	out := make([]Message, 0, len(s.homed[roomID]))
+	for _, m := range s.homed[roomID] {
+		out = append(out, *m)
+	}
+	slices.SortFunc(out, func(a, b Message) int { return cmp.Compare(a.ID, b.ID) })
+	return out
 }
 
 func (s *Store) drop(kind, reason string) {

@@ -197,9 +197,17 @@ user stored for that server unless you add `--replace`.
 When the connection drops, `tail` reconnects by itself and says so on
 stderr (`tail: reconnecting in 4s at 14:31:35: connection lost (reset)`),
 waiting longer after each failure, up to a minute. After a server restart
-it reconnects within two seconds. Messages sent while it was disconnected
-are not printed yet. Before the first sign-in, an address that can never
-work (a bad certificate, not an Apron server) ends it instead.
+it reconnects within two seconds. Once live again, it prints what was sent
+while it was disconnected (in threads too), oldest first, then the new messages; a message
+edited several times meanwhile prints once, as it is now. If the server
+cannot send what was missed, `tail` says so on stderr and tries again at
+the next reconnect. If the server asks it to wait, the new messages keep
+printing and the missed ones follow when the wait is over. A server without history cannot send it: `tail` says
+that those messages are lost. Before the first sign-in, an address that can
+never work (a bad certificate, not an Apron server) ends it instead.
+
+`tail` starts at the present: it prints messages sent after it started, not
+the room's history.
 
 Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
 the address can never work, or a config or state file is refused; 2 when the command cannot start: a usage

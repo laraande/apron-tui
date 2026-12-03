@@ -838,7 +838,7 @@ All values are `log_id`s, compared as numbers. All are per room.
 | Name | Meaning | Source |
 |---|---|---|
 | `head` | Greatest known `latest_log_id` of the room | room record frames, history results, `log_id` of live records |
-| `H` | The head that a recovery works toward. Fixed for that recovery. It is the `latest_log_id` of the room record frame that started it; without a frame, and after a buffer overflow (D§6.3), `head`. | §4.3.5 step 2 |
+| `H` | The head that a recovery works toward. Fixed for that recovery. It is the `latest_log_id` of the newest room record frame of the room **on this connection**; without one, and after a buffer overflow (D§6.3), `head`. Step 1 (N3) applies only when a frame gave `H`. | §4.3.5 step 2 |
 | `F` (floor) | Effective lower bound: `history_log_id`, or `latest_log_id + 1` of the same frame when it is `null`. Never decreases. | §4.3.3 |
 | segment | An interval `[lo, hi]` in which the client holds every record of the room's log | D§4.4 |
 | tip | The newest segment | D§4.4 |
@@ -959,6 +959,12 @@ that were never delivered. Opening such a thread from the switcher joins it
 first (D§8.4).
 
 - Buffering starts when `auth` is written on a connection (§4.3.5 step 1).
+- Only message and reaction records wait in the buffer. A room record in
+  `room_update` and a membership apply at once in every phase: nothing that
+  a recovery does can undo them (a reset and `Trim` keep room records and
+  member state, and the replay rule orders them), so a buffer would change
+  nothing. Their `log_id`s count as buffered ones: `C` reaches them when the
+  recovery completes.
 - **Only `pending` and `recovering` rooms buffer** (P-B2). A record for any
   other room is applied at once. The replay rule makes that safe, and no
   checkpoint depends on it. So a snapshot that moved into a thread I did not
@@ -969,10 +975,16 @@ first (D§8.4).
   `room_list` result of the first connection, is `direct`. That is safe: the
   `room_list` result includes the effect of every notification sent before it
   (§1), so the recovery that follows covers those records again.
-- A move snapshot is in the logs of both rooms (§4.3.1). It is buffered or
-  applied by the phase of its `room_id`. Its `log_id` also counts for
-  `prev_room_id`: it moves that room's `C` when the room is `live`, and counts
-  as a buffered `log_id` when the room is `pending` or `recovering`.
+- A move snapshot is in the logs of both rooms (§4.3.1). It is buffered by
+  the phase of its `room_id`, and **also applied at once** (N66): its
+  `log_id` counts for `prev_room_id` too, which moves that room's `C` when
+  it is `live`, and `C` must not pass a record the store does not hold.
+  The buffered copy applies again later as a no-op (replay rule). As a
+  buffered `log_id` it counts when `prev_room_id` is `pending` or
+  `recovering`.
+- A failed room counts its live records too: the next recovery's `C`
+  reaches the greatest one counted on this connection, as a buffer's top
+  does.
 - Notices without `message_id` are never buffered. They are shown at once.
 - A buffer holds at most 10 000 records. On overflow the buffer is dropped
   and the room's recovery **restarts** from the unchanged `C`, with
@@ -1111,6 +1123,21 @@ How the steps map to §4.3.5:
   pages.
 - After a room is cleared (steps 2 and 3), the client loads the newest page
   and not every page from the bound (N20; D§6.8).
+- **Where a room without a tip starts** is a setting of the session
+  (`client.Config.Start` for a room that never had a tip in this process,
+  `Rebuild` for one that was cleared): the newest page (step 4, the UI); at
+  its head, with no request, so that the tip is the empty `[H+1, H]` (`tail`,
+  N63); or forward from `F` to `H` (`tail` after a clear, and the fixtures'
+  profile). A head below `C` (step 1, N3) starts the room as a new one.
+- `H` is the `latest_log_id` of the newest room record frame of the room
+  **on this connection**; without one, `head`, and step 1 is skipped: a
+  `latest_log_id` from an earlier connection may lie below `C`, which live
+  records moved since, and is no sign of another log (N3). A room that
+  waited for a slot takes the newer value: every record above it arrived
+  live after buffering started, so it is in the buffer.
+- A tracked room stops being tracked, and its buffer applies, when a
+  connection goes live without `history` or without a listing; a room
+  missing from a full listing is reset, and its buffer goes with it.
 
 **Threads** (`parent_room_id`; §4.3.5 "a thread loads when the user opens
 it"):
@@ -1121,6 +1148,9 @@ it"):
   it (P-m5). §4.2.3 says messages in a thread do not cause `updated`, so the
   listing and live delivery are the only signals.
 - Opening a thread runs `Recover`. Its checkpoint is `T`, persisted like `C`.
+  `tail` prints every joined room, so it treats each joined thread as
+  opened (`Config.OpenThreads`): a joined thread recovers after a reconnect
+  like a top-level room.
   From then on the thread is tracked like a top-level room for the rest of the
   process, including `pending` after a disconnect. (The fixture profile allows
   this: a client "MAY start that load by itself".)
@@ -1192,7 +1222,7 @@ The forward rule must never be applied to it.
 
 | Outcome | Action |
 |---|---|
-| `retry_after` | Wait the delay (clamped), then repeat the same request. Not a failure. |
+| `retry_after` | N65. A wait up to 5 s: the room stays `recovering` and buffering, gives its slot to the next room, and when the wait is over repeats the same request, with the same `id` (§1.2), ahead of the rooms that have not started. A longer wait: the buffer applies and the room is `failed` with `RetryIn` (live records show, `tail` says the server delayed the missed ones); frames and Retry do not recover it until the wait is over, then Recover runs again from `C`. A fourth `retry_after` in a row on one connection, without a completion between, fails the room; a failure after a reported delay is reported. |
 | Any other error, an invalid page, a timeout (D§5.3), or a fourth buffer overflow (D§6.3) | Apply the buffer. Leave `C` unchanged (but see I2c). `phase := failed`. Live records still apply, but do not advance `C`. **The pane switches to failed mode** (D§4.4): the records above `C` are shown, and the failure row at `C` says `history unavailable: messages after 14:02 may be missing · R retry`, with the server's `message` in the notice log. A room without a tip shows everything that was delivered, under the failure row. The next room record frame, the retry key, or a reconnect runs `Recover` again from the unchanged `C`. Not retried on a timer. After a disconnect the room is `pending`, and its pane stays in failed mode until a recovery completes. |
 | Disconnect during recovery | Discard the buffer. `C` is unchanged; the room is `pending`. Pages already applied are harmless (replay rule). The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. The next request for that position uses half the `limit`, down to 10. If it still fails at 10, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, and that position is not requested again on its own (P-m8). |
@@ -1239,11 +1269,30 @@ fixture that depends on one of these is skipped in the test, with this reason
 | The listing uses `latest_log_id` on a token resume | Always a full listing | A server may ignore the filter | `room-list-delta` |
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from the unchanged `C` | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
+| `retry_after`: apply the pages so far and the buffer, not failed, ask again by itself | A short wait keeps buffering; a long one is `failed` with a delay until the wait is over (D§6.5, N65) | Live records stay visible during a long wait; a short one costs no state change | `history-recovery-failure` (`rate-limited`) |
 | Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | `thread-recovery` runs; the reconnect variant differs |
 | A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
 
 `tail --resume` pages forward from the bound without a cap, so it matches the
 profile in the third row.
+
+The runner (`internal/client/fixture_test.go`, M2.1b) bridges our frame
+order and nothing else: a request step that our client has not sent yet
+runs the later replies to requests already captured first, and a resume
+behind `auth` (`history` with `after` and no `before`) is optional, since
+our client asks only when the listing shows a head above `C`. A reply is
+moved only past request steps; a skipped resume means the client sends no
+history request for the room on that connection, and every client request
+must be taken by a step. The state it checks is the client's (`you` from
+the sign-in event, the capabilities from the `server` event, the rooms from
+the store once the connection listed them); at a `disconnect` the runner
+empties it, as a new connection's state starts empty. Fixtures that
+need an operation or a part of the session state that arrives later are
+skipped with the increment that unskips them: `send` (M2.3); the saves,
+`react`, room operations, `command`, `loadRoom` and threads, and the
+`users` and `members` state (M3); `status`, `mute`, and `seen` (M4). A
+fixture that needs nothing missing but is skipped, or one that is skipped
+without a reason, fails the test.
 
 Five of the 21 session fixtures are skipped for these reasons (`auth-barrier`,
 `reconnect-history`, `room-list-delta`, `history-boundaries`,
@@ -2172,15 +2221,28 @@ something can be stored, N53), otherwise how to store a token.
 - `--json` prints one JSON object per change, with the record as received and
   all strings ASCII-escaped, for scripts.
 - `--resume[=name]` starts from the persisted checkpoint, paged forward
-  without a cap; without it, only live messages print. Across a clean restart
-  each change prints once; after a crash, some may print again (I3).
-- Within one run, a reconnect recovers as D§6 says, so nothing is skipped.
+  without a cap; without it, only live messages print: each room starts at
+  its head (N63). Across a clean restart each change prints once; after a
+  crash, some may print again (I3).
+- Within one run, a reconnect recovers as D§6 says, so nothing is skipped:
+  the changes made while it was disconnected print after `live`, in `log_id`
+  order, then the live ones. A page may be compacted (§4.3.4): a message
+  edited three times while `tail` was away prints once, as its last state.
+  A room whose history was discarded meanwhile prints what the server
+  kept, from its floor (D§6.8). A room whose recovery fails says so on stderr
+  (`tail: #general: messages sent while disconnected may be missing (…)`),
+  and `tail: #general: caught up` when a later recovery succeeds. When the
+  server delays the history (a long `retry_after`, N65), live messages keep
+  printing and `tail` says `the server delayed the messages sent while
+  disconnected; catching up in 30s`; the missed ones print when the wait is
+  over. Joined threads count as opened, so they recover too. When a room's
+  log starts over (N3), `tail` says `the server's
+  history for this room restarted; printing from now`.
 - Status lines go to stderr with the local time: `tail: live at 14:31:35`,
   `tail: reconnecting in 4s at 14:31:35: connection lost (reset)`. A new
   identity after a reconnect (a guest, D1) is printed; the same one is not.
-  After a reconnect, `tail` says that missed messages are not printed
-  (until M2.1b), or, without `history`, that they are lost; a `#room` the
-  new identity has not joined is named.
+  After a reconnect without `history`, `tail` says that missed messages are
+  lost; a `#room` the new identity has not joined is named.
   `tail` ends only when the session does (D§5.5): exit 1, or 2 for a usage
   error.
 

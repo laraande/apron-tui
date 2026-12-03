@@ -1,0 +1,932 @@
+package client
+
+import (
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Per-room recovery (docs/DESIGN.md §6, §4.3.5): phases, buffers, and
+// Recover, driven by the session loop. Every function here runs on the
+// loop goroutine.
+
+// Phase is what a room does with a live record (docs/DESIGN.md §6.3).
+type Phase int
+
+const (
+	// PhaseDirect: not tracked; live records apply at once. The default.
+	PhaseDirect Phase = iota
+	// PhasePending: tracked, waiting for a recovery; live records buffer.
+	PhasePending
+	// PhaseRecovering: Recover runs; live records buffer.
+	PhaseRecovering
+	// PhaseLive: recovered on this connection; live records apply and
+	// move C (I2b).
+	PhaseLive
+	// PhaseFailed: the last recovery failed; live records apply, C stays.
+	PhaseFailed
+)
+
+func (p Phase) String() string {
+	return [...]string{"direct", "pending", "recovering", "live", "failed"}[p]
+}
+
+// StartMode is where a recovery starts for a room without a tip
+// (docs/DESIGN.md §6.4 step 4).
+type StartMode int
+
+const (
+	// StartNewest loads the newest page, older pages on demand
+	// (docs/DESIGN.md §6.4 step 4). The interactive client.
+	StartNewest StartMode = iota
+	// StartAtHead takes the room's head as its position, with no request:
+	// the tip [H+1, H]. Only what comes after it is shown. tail without a
+	// saved position (N63).
+	StartAtHead
+	// StartFromFloor pages forward from the floor F to H: every retained
+	// record (the fixtures' recovery profile; tail after a clear, N20,
+	// docs/DESIGN.md §6.8).
+	StartFromFloor
+)
+
+// Slots is how many rooms recover at once (docs/DESIGN.md §6.4).
+const Slots = 4
+
+// PageLimit is the limit of each history request (docs/DESIGN.md §6.4).
+const PageLimit = 200
+
+// N65: a retry_after wait up to ShortWait keeps the room buffering; a
+// longer one shows its live records meanwhile. After MaxWaits replies in a
+// row without a completion the room fails.
+const (
+	ShortWait = 5 * time.Second
+	MaxWaits  = 3
+)
+
+// track is what the session keeps about a tracked room across
+// connections.
+type track struct {
+	phase Phase
+	// tipped: the room had a tip once in this process. A room without a
+	// tip now was cleared, and recovers with Config.Rebuild.
+	tipped bool
+	// rec is the room's recovery on the current connection, while it is
+	// pending or recovering; nil otherwise.
+	rec *recovery
+	// failed: the last recovery failed and none has completed since. The
+	// store's failed flag can be cleared by a reset meanwhile.
+	failed bool
+	// delay runs Recover again when a long retry_after wait is over; while
+	// it runs, frames and Retry do not (N65).
+	delay *time.Timer
+	// waits counts the retry_after replies on this connection since the
+	// last completion (N65).
+	waits int
+	// delayed: the last report was a long wait (RetryIn); a failure after
+	// it is reported, since the wait promised a catch-up.
+	delayed bool
+	// seen is the greatest log_id of a live record counted while failed on
+	// this connection: a retry's C reaches it, as a buffer's top does.
+	seen store.LogID
+}
+
+// recovery is one room's Recover on one connection.
+type recovery struct {
+	room string
+	// buf holds the live message and reaction records that arrived while
+	// the room was pending or recovering, in arrival order.
+	buf []buffered
+	// top is the greatest log_id of a live record of the room counted
+	// while buffering, including the room records and memberships that
+	// applied at once (docs/DESIGN.md §6.3): C reaches it at completion.
+	top store.LogID
+
+	h      store.LogID // H, fixed once Recover starts
+	lo     store.LogID // the new tip's lo, when the room had no tip
+	newest bool        // the request is the newest page (step 4)
+	req    proto.History
+	reqID  string
+	timer  *time.Timer
+	queued bool // in loop.queue
+	// waiting: a short retry_after wait; the room gave up its slot and
+	// asks again with req, and the same id (§1.2), when the wait is over
+	// (docs/DESIGN.md §6.5, N65).
+	waiting bool
+	lastID  string // the id of the request a retry_after answered
+	resend  bool   // started again after a wait: send req, do not start over
+	slot    bool   // holds one of the Slots
+}
+
+type buffered struct {
+	reactions bool // a reactions record; else a message
+	raw       jsontext.Value
+}
+
+// Messages into the loop for recoveries.
+type (
+	historyTimeoutMsg struct {
+		rec *recovery
+		id  string
+	}
+	retryWaitMsg struct{ rec *recovery }
+	// delayOverMsg ends a long retry_after wait of a failed room (N65).
+	delayOverMsg struct {
+		room string
+		t    *track
+	}
+)
+
+// tracked reports the room's track, or nil for a direct room.
+func (l *loop) tracked(room string) *track {
+	if room == "" {
+		return nil
+	}
+	return l.st.tracks[room]
+}
+
+// phase is the room's phase; PhaseDirect when it has none.
+func (l *loop) phase(room string) Phase {
+	if t := l.tracked(room); t != nil {
+		return t.phase
+	}
+	return PhaseDirect
+}
+
+// buffering returns the room's recovery when its live records buffer
+// (pending or recovering), else nil.
+func (l *loop) buffering(room string) *recovery {
+	t := l.tracked(room)
+	if t == nil || (t.phase != PhasePending && t.phase != PhaseRecovering) {
+		return nil
+	}
+	if t.rec == nil {
+		t.rec = &recovery{room: room}
+	}
+	return t.rec
+}
+
+// beginBuffering runs when auth is written: every tracked room waits for
+// its recovery, and buffers from now on (§4.3.5 step 1, docs/DESIGN.md
+// §6.3).
+func (l *loop) beginBuffering() {
+	// One auth per connection: a second sign-in on the same connection
+	// (M2.3) must not replace a recovery that holds a slot.
+	for id, t := range l.st.tracks {
+		t.phase = PhasePending
+		t.rec = &recovery{room: id}
+	}
+}
+
+// endConnection runs when a connection ends: recoveries stop, their
+// buffers go, and every tracked room is pending (docs/DESIGN.md §6.5
+// "Disconnect during recovery"). C is unchanged.
+func (l *loop) endConnection() {
+	for id, t := range l.st.tracks {
+		if t.rec != nil && t.rec.timer != nil {
+			t.rec.timer.Stop()
+		}
+		if t.delay != nil {
+			t.delay.Stop()
+			t.delay = nil
+		}
+		t.rec, t.seen, t.waits = nil, 0, 0
+		t.phase = PhasePending
+		if l.store != nil {
+			l.store.SetRecovering(id, false)
+		}
+	}
+	l.queue, l.running = nil, 0
+	clear(l.byReq)
+}
+
+// isThread reports whether the room's record has a parent_room_id.
+func (l *loop) isThread(room string) bool {
+	ri, ok := l.store.Room(room)
+	if !ok || ri.Record == nil {
+		return false
+	}
+	var r struct {
+		Parent string `json:"parent_room_id"`
+	}
+	proto.Unmarshal(ri.Record, &r)
+	return r.Parent != ""
+}
+
+// trackable: the server has history and the room is a joined top-level
+// room (docs/DESIGN.md §6.3). Threads stay direct until the UI opens one
+// (M3).
+func (l *loop) trackable(room string) bool {
+	return l.server.HasCapability("history") && proto.ValidOpaqueID(room) &&
+		(l.s.cfg.OpenThreads || !l.isThread(room))
+}
+
+// trackJoined starts tracking a joined room: it waits for a recovery.
+func (l *loop) trackJoined(room string) {
+	if !l.trackable(room) {
+		// A room tracked before, on a server that has no history now: it
+		// must not stay pending, buffering what never applies.
+		l.untrack(room, true)
+		return
+	}
+	t := l.st.tracks[room]
+	if t == nil {
+		t = &track{}
+		l.st.tracks[room] = t
+	}
+	if t.phase == PhaseDirect {
+		t.phase = PhasePending
+	}
+	if t.phase == PhasePending || t.phase == PhaseFailed {
+		l.store.SetTracked(room, true)
+		l.enqueue(room)
+	}
+}
+
+// untrack stops tracking a room: its recovery stops and its buffer goes.
+// With apply, the buffer is applied first (a room that is merely not
+// joined now); without, it is dropped (a room the user left, P-m9).
+func (l *loop) untrack(room string, apply bool) {
+	t := l.st.tracks[room]
+	if t == nil {
+		return
+	}
+	if r := t.rec; r != nil {
+		l.stopRequest(r)
+		if apply {
+			l.applyBuffer(r)
+		}
+	}
+	if t.delay != nil {
+		t.delay.Stop()
+	}
+	delete(l.st.tracks, room)
+	l.queue = slices.DeleteFunc(l.queue, func(id string) bool { return id == room })
+	l.store.SetTracked(room, false)
+	l.store.SetRecovering(room, false)
+}
+
+// trackListed runs after a full room listing: joined top-level rooms are
+// tracked and recover, in room_id order; a tracked room that is not
+// joined now goes (docs/DESIGN.md §6.4).
+func (l *loop) trackListed(joined map[string]bool) {
+	for _, id := range sortedKeys(l.st.tracks) {
+		if !joined[id] {
+			// The listing reset it (docs/DESIGN.md §5.7 step 4): its
+			// buffer goes with it, as when leaving (P-m9).
+			l.untrack(id, false)
+		}
+	}
+	for _, id := range sortedKeys(joined) {
+		l.trackJoined(id)
+	}
+	l.pump()
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	slices.Sort(ks)
+	return ks
+}
+
+// Retry runs the recovery of a failed room again, from its unchanged C
+// (docs/DESIGN.md §6.5, the R key). It does nothing for a room in another
+// phase, or between connections: a reconnect recovers every room. It never
+// blocks: a Retry made while 16 commands wait is dropped, and the user
+// presses the key again.
+func (s *Session) Retry(room string) {
+	select {
+	case s.cmds <- func(l *loop) {
+		// enqueue holds a room the server asked to wait (N65).
+		if l != nil && l.phase(room) == PhaseFailed {
+			l.enqueue(room)
+			l.pump()
+		}
+	}:
+	default:
+	}
+}
+
+// enqueue puts a room in line for a slot. It buffers from now on. A room
+// whose recovery runs, or waits for a retry_after, is not queued again
+// (§4.3.5: a frame during a recovery never starts another).
+func (l *loop) enqueue(room string) {
+	t := l.st.tracks[room]
+	// A room the server asked to wait recovers when the wait is over
+	// (N65): delayOver clears delay first.
+	if t == nil || t.phase == PhaseRecovering || t.delay != nil {
+		return
+	}
+	if t.rec == nil {
+		t.rec = &recovery{room: room}
+	}
+	if t.rec.queued {
+		return
+	}
+	t.phase = PhasePending
+	t.rec.queued = true
+	l.queue = append(l.queue, room)
+}
+
+// pump starts recoveries while slots are free. A recovery that completes
+// at once calls pump again; that call returns, and the outer loop goes
+// on, so the stack does not grow with the number of rooms.
+func (l *loop) pump() {
+	if l.pumping {
+		return
+	}
+	l.pumping = true
+	defer func() { l.pumping = false }()
+	for l.running < Slots && len(l.queue) > 0 && l.state != Closed {
+		id := l.queue[0]
+		l.queue = l.queue[1:]
+		t := l.st.tracks[id]
+		if t == nil || t.rec == nil || !t.rec.queued {
+			continue
+		}
+		r := t.rec
+		r.queued = false
+		r.slot = true
+		l.running++
+		if r.resend {
+			r.resend = false
+			l.send(r, r.req)
+			continue
+		}
+		l.recover(t, r)
+	}
+}
+
+// release gives the recovery's slot back.
+func (l *loop) release(r *recovery) {
+	if r.slot {
+		r.slot = false
+		l.running--
+	}
+}
+
+// tip returns the room's newest segment.
+func (l *loop) tip(room string) (store.Segment, bool) {
+	segs := l.store.Segments(room)
+	if len(segs) == 0 {
+		return store.Segment{}, false
+	}
+	return segs[len(segs)-1], true
+}
+
+// recover is Recover(room) of docs/DESIGN.md §6.4, steps 1 to 4; the
+// replies continue it in page.
+func (l *loop) recover(t *track, r *recovery) {
+	room := r.room
+	t.phase = PhaseRecovering
+	l.store.SetRecovering(room, true)
+	// Live records applied while the room was failed count, as buffered
+	// ones do: every record above the frame's H arrived live since.
+	r.top = max(r.top, t.seen)
+	t.seen = 0
+	ri, _ := l.store.Room(room)
+	// H: the latest_log_id of the newest room record frame on this
+	// connection; without one, the head (§4.3.5 step 2). A latest_log_id
+	// from an earlier frame may lie below C, which live records moved.
+	framed := false
+	r.h, framed = l.heads[room]
+	if !framed {
+		r.h = ri.Head
+	}
+	f := ri.Floor
+	tip, ok := l.tip(room)
+	// Step 1 (N3): a frame's head below C is another log. The room starts
+	// over as a new one.
+	if ok && framed && r.h < tip.Hi {
+		l.store.ResetRoom(room)
+		t.tipped = false
+		ok = false
+		l.emit(RoomRestarted{RoomID: room})
+	}
+	// Step 2: history between C and F was discarded (§4.3.5).
+	if ok && f > tip.Hi+1 {
+		l.store.Trim(room, f)
+		l.store.MarkDiscarded(room)
+		ok = false
+	}
+	switch {
+	case ok && tip.Hi < r.h:
+		// Step 3: forward from C + 1 to H.
+		l.forward(r, max(tip.Hi+1, f))
+	case ok:
+		l.complete(t, r)
+	default:
+		l.fromNothing(t, r)
+	}
+}
+
+// fromNothing starts a room without a tip, by the start mode (step 4).
+func (l *loop) fromNothing(t *track, r *recovery) {
+	ri, _ := l.store.Room(r.room)
+	f := ri.Floor
+	mode := l.s.cfg.Start
+	if t.tipped {
+		mode = l.s.cfg.Rebuild
+	}
+	switch {
+	case f > r.h:
+		r.lo = f // nothing retrievable (history_log_id null)
+		l.complete(t, r)
+	case r.h == 0:
+		// No head is known: nothing to ask for. The tip is empty until a
+		// live record or a frame gives one.
+		r.lo = 1
+		l.complete(t, r)
+	case mode == StartAtHead:
+		r.lo = r.h + 1 // N63
+		l.complete(t, r)
+	case mode == StartFromFloor:
+		r.lo = max(f, 1)
+		l.forward(r, r.lo)
+	default:
+		r.newest = true
+		l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: PageLimit})
+	}
+}
+
+// forward requests the next forward page, or completes when after is
+// past H.
+func (l *loop) forward(r *recovery, after store.LogID) {
+	if after > r.h {
+		l.complete(l.st.tracks[r.room], r)
+		return
+	}
+	r.newest = false
+	l.send(r, proto.History{RoomID: r.room, After: after.String(), Before: r.h.String(), Limit: PageLimit})
+}
+
+// send writes a history request; a reply or a timeout continues.
+func (l *loop) send(r *recovery, req proto.History) {
+	r.req = req
+	wctx, cancel := l.writeCtx()
+	defer cancel()
+	// A repeat after retry_after keeps the id (§1.2).
+	id := r.lastID
+	r.lastID = ""
+	call, err := l.conn.Start(wctx, id, proto.MethodHistory, req)
+	if err != nil {
+		// The connection is going; its end returns the room to pending.
+		return
+	}
+	r.reqID = call.ID
+	l.byReq[call.ID] = r
+	h := handler{ch: l.msgs, done: l.ctx.Done()}
+	id = call.ID
+	r.timer = time.AfterFunc(ReadTimeout, func() { h.post(historyTimeoutMsg{r, id}) })
+}
+
+// stopRequest forgets the recovery's request in flight, its timer, and its
+// slot.
+func (l *loop) stopRequest(r *recovery) {
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
+	if r.reqID != "" {
+		delete(l.byReq, r.reqID)
+		l.conn.Forget(r.reqID)
+		r.reqID = ""
+	}
+	r.queued = false
+	l.release(r)
+}
+
+// current reports whether r is still its room's running recovery.
+func (l *loop) current(r *recovery) bool {
+	t := l.st.tracks[r.room]
+	return t != nil && t.rec == r && t.phase == PhaseRecovering
+}
+
+// historyTimeout: no reply within ReadTimeout fails the room (P-m3).
+func (l *loop) historyTimeout(m historyTimeoutMsg) {
+	if m.rec.reqID != m.id || !l.current(m.rec) {
+		return
+	}
+	l.stopRequest(m.rec)
+	l.fail(m.rec, "no reply to a history request")
+}
+
+// historyReply continues a recovery with the reply to its request.
+func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
+	delete(l.byReq, r.reqID)
+	reqID := r.reqID
+	r.reqID = ""
+	if !l.current(r) {
+		return
+	}
+	if err != nil {
+		var pe *proto.Error
+		if errors.As(err, &pe) && pe.Code == proto.CodeRetryAfter {
+			d, _ := pe.RetryAfter()
+			l.retryAfter(r, reqID, ClampRetryAfter(d))
+			return
+		}
+		reason := "a history request failed"
+		if pe != nil {
+			reason = "the server refused a history request"
+			if pe.Message != "" {
+				reason += ": " + pe.Message
+			}
+		}
+		l.release(r)
+		l.fail(r, reason)
+		return
+	}
+	hr, derr := proto.DecodeResult[proto.HistoryResult](res)
+	if derr != nil {
+		l.release(r)
+		l.fail(r, "invalid history page")
+		return
+	}
+	l.page(r, &hr)
+}
+
+// N65: a retry_after reply to a history request. A short wait keeps the
+// room buffering and asks again with the same request; a long one shows
+// the room's live records meanwhile (the room is failed with a "delayed"
+// reason) and runs Recover again when it is over. After MaxWaits replies
+// in a row the room fails.
+func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
+	t := l.st.tracks[r.room]
+	t.waits++
+	if t.waits > MaxWaits {
+		t.waits = 0
+		l.fail(r, fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1))
+		return
+	}
+	h := handler{ch: l.msgs, done: l.ctx.Done()}
+	if d > ShortWait {
+		room := r.room
+		l.failWith(r, RoomRecovery{RoomID: room, Phase: PhaseFailed,
+			Reason: "history delayed by the server", RetryIn: d})
+		t.delayed = true
+		if t.delay != nil {
+			t.delay.Stop()
+		}
+		t.delay = time.AfterFunc(d, func() { h.post(delayOverMsg{room, t}) })
+		return
+	}
+	// The slot goes to another room meanwhile.
+	l.release(r)
+	r.waiting, r.lastID = true, reqID
+	r.timer = time.AfterFunc(d, func() { h.post(retryWaitMsg{r}) })
+	l.pump()
+}
+
+// delayOver ends a long retry_after wait: a room still failed recovers.
+func (l *loop) delayOver(m delayOverMsg) {
+	if m.t.delay == nil || l.st.tracks[m.room] != m.t {
+		return
+	}
+	m.t.delay = nil
+	if m.t.phase == PhaseFailed {
+		l.enqueue(m.room)
+		l.pump()
+	}
+}
+
+// retryWait ends a retry_after wait: the room asks again when a slot is
+// free, ahead of rooms that did not start yet.
+func (l *loop) retryWait(m retryWaitMsg) {
+	r := m.rec
+	r.timer = nil
+	t := l.st.tracks[r.room]
+	if t == nil || t.rec != r || !r.waiting {
+		return
+	}
+	r.waiting, r.resend, r.queued = false, true, true
+	l.queue = append([]string{r.room}, l.queue...)
+	l.pump()
+}
+
+// page applies one valid page and takes the next step (docs/DESIGN.md
+// §6.4 steps 3 and 4).
+func (l *loop) page(r *recovery, res *proto.HistoryResult) {
+	t := l.st.tracks[r.room]
+	p, err := store.ValidatePage(res, r.req)
+	if err != nil {
+		l.release(r)
+		l.fail(r, err.Error())
+		return
+	}
+	if !r.newest {
+		after, _ := proto.ParseLogID(r.req.After)
+		if p.Bound > after {
+			// Overtaken (step 3): the history from after on was discarded.
+			// The page is ignored; the room is cleared and starts again.
+			l.store.RaiseFloor(r.room, p.Bound)
+			l.store.Trim(r.room, p.Bound)
+			l.store.MarkDiscarded(r.room)
+			l.fromNothing(t, r)
+			return
+		}
+	}
+	l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
+	l.floors()
+	if r.newest {
+		ri, _ := l.store.Room(r.room)
+		if p.More {
+			r.lo = p.First
+		} else {
+			r.lo = max(ri.Floor, 1) // also for an empty slice
+		}
+		l.complete(t, r)
+		return
+	}
+	if !p.More {
+		l.complete(t, r)
+		return
+	}
+	// §4.3.2: the next position comes from last_log_id, never from a
+	// record.
+	l.forward(r, p.Last+1)
+}
+
+// complete is step 5 and 6: the buffer applies, C becomes the greatest
+// of H and the buffered log_ids, and the room is live.
+func (l *loop) complete(t *track, r *recovery) {
+	room := r.room
+	l.release(r)
+	l.applyBuffer(r)
+	ri, _ := l.store.Room(room)
+	c := max(r.h, r.top)
+	if tip, ok := l.tip(room); ok {
+		c = max(c, tip.Hi)
+		l.store.Cover(room, tip.Hi+1, c)
+	} else {
+		lo := max(r.lo, 1)
+		if c >= lo || c+1 == lo {
+			l.store.Cover(room, lo, c)
+		} else {
+			// F above H + 1: an empty tip at F.
+			l.store.Cover(room, lo, lo-1)
+		}
+	}
+	// Step 6 (N5): records below a floor that grew meanwhile go. A floor
+	// past C (a frame during the recovery) leaves an empty tip at F, so
+	// live records keep moving C.
+	ri, _ = l.store.Room(room)
+	if ri.Floor > 0 {
+		l.store.Trim(room, ri.Floor)
+		if _, ok := l.tip(room); !ok {
+			l.store.Cover(room, ri.Floor, ri.Floor-1)
+		}
+	}
+	wasFailed := t.failed
+	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed = PhaseLive, true, nil, false, 0, false
+	l.store.SetRecovering(room, false)
+	l.store.SetFailed(room, false)
+	if wasFailed {
+		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
+	}
+	// A frame during the recovery reported a head past C: the records
+	// between were not delivered live. Recover again.
+	if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
+		l.enqueue(room)
+	}
+	l.pump()
+}
+
+// fail is the failure outcome of docs/DESIGN.md §6.5: the buffer applies,
+// C stays, and the room is failed until a frame, Retry, or a reconnect
+// runs Recover again.
+func (l *loop) fail(r *recovery, reason string) {
+	l.failWith(r, RoomRecovery{RoomID: r.room, Phase: PhaseFailed, Reason: reason})
+}
+
+// failWith fails the room and reports ev, once until a recovery completes.
+func (l *loop) failWith(r *recovery, ev RoomRecovery) {
+	t := l.st.tracks[r.room]
+	reason := ev.Reason
+	l.release(r)
+	l.applyBuffer(r)
+	again := t.failed
+	t.phase, t.rec, t.failed = PhaseFailed, nil, true
+	l.store.SetRecovering(r.room, false)
+	l.store.SetFailed(r.room, true)
+	l.s.log.Info("recovery failed", "room_id", r.room, "reason", reason)
+	if !again || (t.delayed && ev.RetryIn == 0) {
+		// Reported once until a recovery completes; each room record frame
+		// tries again, and a repeat goes to the debug log only. A failure
+		// after a reported delay is reported too.
+		l.emit(ev)
+	}
+	if ev.RetryIn == 0 {
+		t.delayed = false
+	}
+	l.pump()
+}
+
+// applyBuffer applies the buffered records in arrival order. Records below
+// the floor are dropped by the store (N5, N15).
+func (l *loop) applyBuffer(r *recovery) {
+	buf := r.buf
+	r.buf = nil
+	for _, b := range buf {
+		if b.reactions {
+			l.store.ApplyReactions(b.raw)
+		} else {
+			l.applyMessage(b.raw)
+		}
+	}
+	l.floors()
+}
+
+// counted notes a live record of the room at lg: in phase live it moves C
+// (I2b); while buffering it raises the C that completion reaches.
+func (l *loop) counted(room string, lg store.LogID) {
+	t := l.tracked(room)
+	if t == nil || lg == 0 {
+		return
+	}
+	switch t.phase {
+	case PhaseLive:
+		if tip, ok := l.tip(room); ok && lg > tip.Hi {
+			l.store.Cover(room, tip.Hi+1, lg)
+		}
+	case PhasePending, PhaseRecovering:
+		if r := l.buffering(room); r != nil {
+			r.top = max(r.top, lg)
+		}
+	case PhaseFailed:
+		t.seen = max(t.seen, lg)
+	}
+}
+
+// floors trims each room whose floor rose (N5). A live room whose floor
+// passed C + 1 lost history it had not seen: it is cleared and recovers
+// again (§4.3.5 last paragraph). A buffering room trims when its recovery
+// completes.
+func (l *loop) floors() {
+	for _, id := range l.store.FloorsRaised() {
+		ri, _ := l.store.Room(id)
+		t := l.tracked(id)
+		switch {
+		case t != nil && (t.phase == PhasePending || t.phase == PhaseRecovering):
+		case t != nil && t.phase == PhaseLive:
+			// A room frame cannot get here with F > C + 1: its F is at most
+			// latest + 1, and a head above C already started a recovery. A
+			// server-wide floor can (a history page without room_id, N6).
+			if tip, ok := l.tip(id); ok && ri.Floor > tip.Hi+1 {
+				l.store.Trim(id, ri.Floor)
+				l.store.MarkDiscarded(id)
+				l.enqueue(id)
+				continue
+			}
+			l.store.Trim(id, ri.Floor)
+		default:
+			l.store.Trim(id, ri.Floor)
+		}
+	}
+	l.pump()
+}
+
+// liveMessage routes a message notification with a message_id: buffered
+// when its room buffers, else applied. Its log_id counts for its room and,
+// for a move, for the room it left (docs/DESIGN.md §6.3).
+func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
+	lg, _ := proto.ParseLogID(m.LogID)
+	moved := m.PrevRoomID != "" && m.PrevRoomID != m.RoomID
+	if r := l.buffering(m.RoomID); r != nil {
+		r.buf = append(r.buf, buffered{raw: raw})
+		if moved {
+			// N66: the move counts for the room it left too, which may be
+			// live: it applies now, or that room's C passes a record it
+			// does not hold. The buffered copy applies again as a no-op.
+			l.applyMessage(raw)
+		}
+	} else {
+		l.applyMessage(raw)
+	}
+	l.counted(m.RoomID, lg)
+	if moved {
+		l.counted(m.PrevRoomID, lg)
+	}
+}
+
+// liveReactions routes a reactions notification (§4.7).
+func (l *loop) liveReactions(raw jsontext.Value) {
+	var h struct {
+		LogID  string `json:"log_id"`
+		RoomID string `json:"room_id"`
+	}
+	if raw.Kind() != '{' || proto.Unmarshal(raw, &h) != nil {
+		return
+	}
+	lg, _ := proto.ParseLogID(h.LogID)
+	if r := l.buffering(h.RoomID); r != nil {
+		r.buf = append(r.buf, buffered{reactions: true, raw: raw})
+	} else {
+		l.store.ApplyReactions(raw)
+	}
+	l.counted(h.RoomID, lg)
+}
+
+// noteHeads remembers the latest_log_id of each room record in a frame of
+// this connection: the H of a recovery (§4.3.5 step 2).
+func (l *loop) noteHeads(recs []jsontext.Value) {
+	for _, raw := range recs {
+		var h struct {
+			RoomID string `json:"room_id"`
+			Latest string `json:"latest_log_id"`
+		}
+		if proto.Unmarshal(raw, &h) != nil {
+			continue
+		}
+		if lg, err := proto.ParseLogID(h.Latest); err == nil && lg > 0 {
+			l.heads[h.RoomID] = lg
+		}
+	}
+}
+
+// untrackAll stops tracking every room, applying their buffers: the
+// connection went live without a listing or without history.
+func (l *loop) untrackAll() {
+	for _, id := range sortedKeys(l.st.tracks) {
+		l.untrack(id, true)
+	}
+}
+
+// liveRoomUpdate applies a room_update (§4.2.3). Its room records and
+// memberships apply at once in every phase: nothing a recovery does undoes
+// them (ResetRoom and Trim keep records and member state), so buffering
+// them would change nothing; their log_ids count as buffered ones
+// (docs/DESIGN.md §6.3). Then: joined rooms are tracked, left ones go
+// (P-m9), and a room record frame that reports a head above C starts a
+// recovery, compared after the frame's own records counted (V-P-7).
+func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
+	l.store.ApplyRoomUpdate(u)
+	l.noteHeads(slices.Concat(u.Joined, u.Updated))
+	recs := slices.Concat(u.Joined, u.Updated, u.Memberships)
+	for _, raw := range recs {
+		var h struct {
+			LogID  string `json:"log_id"`
+			RoomID string `json:"room_id"`
+		}
+		if proto.Unmarshal(raw, &h) == nil {
+			lg, _ := proto.ParseLogID(h.LogID)
+			l.counted(h.RoomID, lg)
+		}
+	}
+	for _, id := range roomIDs(u.Left) {
+		// docs/DESIGN.md §6.4 "Leaving": stop the recovery, drop the
+		// buffer, and forget its messages, segments, and C; a later join
+		// starts as a new room.
+		l.untrack(id, false)
+		l.store.ResetRoom(id)
+		delete(l.heads, id)
+	}
+	if l.listed {
+		for _, id := range roomIDs(u.Joined) {
+			l.trackJoined(id)
+		}
+	}
+	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {
+		t := l.tracked(id)
+		if t == nil {
+			continue
+		}
+		switch t.phase {
+		case PhaseFailed:
+			// docs/DESIGN.md §6.5: the next room record frame runs Recover,
+			// unless the server asked to wait (enqueue, N65).
+			l.enqueue(id)
+		case PhaseLive:
+			if tip, ok := l.tip(id); ok && l.heads[id] > tip.Hi {
+				// Live delivery missed something.
+				l.enqueue(id)
+			}
+		}
+	}
+	l.floors()
+}
+
+// roomIDs returns the valid room_id of each object of list.
+func roomIDs(list []jsontext.Value) []string {
+	var out []string
+	for _, raw := range list {
+		var h struct {
+			RoomID string `json:"room_id"`
+		}
+		if raw.Kind() == '{' && proto.Unmarshal(raw, &h) == nil && proto.ValidOpaqueID(h.RoomID) {
+			out = append(out, h.RoomID)
+		}
+	}
+	return out
+}

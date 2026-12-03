@@ -120,6 +120,21 @@ type MessageApplied struct {
 	RoomTitle string         // from the room's record; "" when unknown
 }
 
+// RoomRecovery reports a room's recovery that failed, and the next one
+// that completes after a failure (docs/DESIGN.md §6.5).
+type RoomRecovery struct {
+	RoomID string
+	Phase  Phase  // PhaseFailed or PhaseLive
+	Reason string // why it failed; may hold server text (sanitize it)
+	// RetryIn: the server asked to wait (retry_after, N65); the room shows
+	// live records meanwhile and recovers by itself after RetryIn.
+	RetryIn time.Duration
+}
+
+// RoomRestarted reports a room whose log started over (N3): its messages
+// were cleared, and it recovers as a new room (Config.Start).
+type RoomRestarted struct{ RoomID string }
+
 // Notice is a connection-level error that did not end the session (§1.1).
 type Notice struct{ Text string }
 
@@ -129,4 +144,6 @@ func (SignedIn) event()       {}
 func (RoomsListed) event()    {}
 func (MessageApplied) event() {}
 func (Notice) event()         {}
+func (RoomRecovery) event()   {}
+func (RoomRestarted) event()  {}
 func (Warning) event()        {}

@@ -1,7 +1,10 @@
 package store
 
 import (
+	"cmp"
+	"encoding/json/jsontext"
 	"errors"
+	"slices"
 
 	"github.com/laraande/apron-tui/internal/proto"
 )
@@ -118,6 +121,14 @@ func reqBounds(req proto.History) (after, before LogID, err error) {
 // says which, and the caller then trims (docs/DESIGN.md §6.4 step 6). On an
 // invalid page nothing is applied.
 func (s *Store) ApplyHistory(res *proto.HistoryResult, req proto.History) (p Page, grew bool, err error) {
+	return s.ApplyHistoryWith(res, req, nil)
+}
+
+// ApplyHistoryWith is ApplyHistory, with each element of the page's
+// messages passed to msg instead of ApplyMessage, in ascending log_id
+// order, so that the session applies it there and reports what it changed, as for
+// a live message. msg must apply it with ApplyMessage. nil: ApplyMessage.
+func (s *Store) ApplyHistoryWith(res *proto.HistoryResult, req proto.History, msg func(jsontext.Value)) (p Page, grew bool, err error) {
 	if p, err = ValidatePage(res, req); err != nil {
 		return p, false, err
 	}
@@ -131,18 +142,23 @@ func (s *Store) ApplyHistory(res *proto.HistoryResult, req proto.History) (p Pag
 			grew = s.raiseFloor(id, r, p.Bound) || grew
 		}
 	}
-	s.applyRecords(res)
+	s.applyRecords(res, msg)
 	return p, grew, nil
 }
 
 // applyRecords applies every record of a page; the order across the arrays
-// does not matter (§4.3.5).
-func (s *Store) applyRecords(res *proto.HistoryResult) {
+// does not matter (§4.3.5). Messages go in ascending log_id order, so that
+// a caller that reports them reports them in the order they happened; the
+// replay rule makes the order harmless (§2.3).
+func (s *Store) applyRecords(res *proto.HistoryResult, msg func(jsontext.Value)) {
 	for _, raw := range res.Rooms.V {
 		s.ApplyRoom(raw, FromHistory)
 	}
-	for _, raw := range res.Messages.V {
-		s.ApplyMessage(raw)
+	if msg == nil {
+		msg = func(raw jsontext.Value) { s.ApplyMessage(raw) }
+	}
+	for _, raw := range byLogID(res.Messages.V) {
+		msg(raw)
 	}
 	for _, raw := range res.Reactions.V {
 		s.ApplyReactions(raw)
@@ -150,4 +166,28 @@ func (s *Store) applyRecords(res *proto.HistoryResult) {
 	for _, raw := range res.Memberships.V {
 		s.ApplyMembership(raw)
 	}
+}
+
+// byLogID returns the records sorted by log_id, stably; a record without a
+// valid log_id sorts first (the store drops it).
+func byLogID(recs []jsontext.Value) []jsontext.Value {
+	type keyed struct {
+		lg  LogID
+		raw jsontext.Value
+	}
+	ks := make([]keyed, len(recs))
+	for i, raw := range recs {
+		var h struct {
+			LogID string `json:"log_id"`
+		}
+		proto.Unmarshal(raw, &h)
+		lg, _ := proto.ParseLogID(h.LogID)
+		ks[i] = keyed{lg, raw}
+	}
+	slices.SortStableFunc(ks, func(a, b keyed) int { return cmp.Compare(a.lg, b.lg) })
+	out := make([]jsontext.Value, len(ks))
+	for i, k := range ks {
+		out[i] = k.raw
+	}
+	return out
 }

@@ -192,7 +192,12 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		storedToken = a.Scheme == "token"
 	}
 
-	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version}
+	// N63: without a saved position, tail starts from now; after a room was
+	// cleared it prints what the server kept (docs/DESIGN.md §6.8, N20).
+	// tail prints every joined room, threads included, so each joined
+	// thread counts as opened and recovers after a reconnect.
+	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
+		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	if *debug {
 		l, err := debuglog.Open(sd)
 		if err != nil {
@@ -334,7 +339,38 @@ func (t *tailer) event(ev client.Event) {
 		}
 	case client.MessageApplied:
 		t.message(ev)
+	case client.RoomRecovery:
+		t.recovery(ev)
+	case client.RoomRestarted:
+		if t.wants(ev.RoomID) {
+			// N3: tail starts a new room at its head (N63).
+			t.e.Printf("tail: %s: the server's history for this room restarted; printing from now", sanitize.Ident("#"+t.label(ev.RoomID)))
+		}
 	}
+}
+
+// recovery says when a room's missed messages could not be loaded, and
+// when they were after all (docs/DESIGN.md §6.5). A room filtered out is
+// not mentioned.
+func (t *tailer) wants(room string) bool {
+	return t.want == "" || room == t.roomID || room == t.want
+}
+
+func (t *tailer) recovery(ev client.RoomRecovery) {
+	if !t.wants(ev.RoomID) {
+		return
+	}
+	room := sanitize.Ident("#" + t.label(ev.RoomID))
+	if ev.Phase == client.PhaseFailed && ev.RetryIn > 0 {
+		// N65: live messages print meanwhile; the missed ones follow.
+		t.e.Printf("tail: %s: the server delayed the messages sent while disconnected; catching up in %s", room, sanitize.Line(ev.RetryIn.Round(time.Second).String()))
+		return
+	}
+	if ev.Phase == client.PhaseFailed {
+		t.e.Printf("tail: %s: messages sent while disconnected may be missing (%s); retrying at the next reconnect", room, sanitize.Line(ev.Reason))
+		return
+	}
+	t.e.Printf("tail: %s: caught up", room)
 }
 
 // saved runs after a sign-in with --save. Once the account is stored, the
@@ -450,10 +486,9 @@ func (t *tailer) state(ev client.StateChanged) {
 	case client.Live:
 		t.e.Printf("tail: live at %s", t.clock())
 		if t.backoff {
-			if t.history {
-				// M2.1b recovers what was sent meanwhile (docs/DESIGN.md §6).
-				t.e.Printf("tail: messages sent while disconnected are not printed")
-			} else {
+			// With history, each room recovers what was sent meanwhile, and
+			// it prints next (docs/DESIGN.md §6).
+			if !t.history {
 				// docs/DESIGN.md §6.7: nothing to recover.
 				t.e.Printf("tail: this server keeps no history; messages sent while disconnected are lost")
 			}
