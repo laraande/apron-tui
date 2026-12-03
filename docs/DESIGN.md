@@ -2053,10 +2053,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
 | Author and time, grouped | `from` through the kept user object (§3.3.1), shown as D§4.3 says; time from `message_id` (§2.1) | - | - |
-| Gutter | Every line of a message, including wrapped and continuation lines, starts in our own gutter column. Content cannot draw there (D§9.2). | - | - |
-| Markdown | `body.format: "markdown"` is CommonMark; soft break is a hard break; no raw HTML (§3.5.2). `plain` is shown as written. | - | - |
+| Gutter | Every line of a message, including wrapped and continuation lines, starts in our own gutter column, a dim `▏` (ASCII `:`). Content cannot draw there (D§9.2). | - | - |
+| Markdown | `body.format: "markdown"` is CommonMark; soft break is a hard break; no raw HTML (§3.5.2). The marks of code and headings stay visible (backticks, fences, `#`), in every color mode. `plain`, and markdown over 8 KiB, are shown as written (D§10.1). | - | - |
 | Links | `text <url>`; once when the text equals the URL. A URL in the pane is **not expected to be clickable** in the terminal: the pane draws its own wrapping, and continuation lines start in the gutter. `o` is the way to open or copy a link (D§9.3), and the help says so. | - | - |
-| Reply quote | `reply_to` (§3.5.4); `↪` and one line of the target, or "message unavailable" | - | - |
+| Reply quote | `reply_to` (§3.5.4); `↪` in the gutter column and one line of the target, or "message unavailable" | - | - |
 | "(edited)" | D§4.4, N7 | - | - |
 | Tombstone | `deleted: true` (§4.4). Shown also without `edit` (§3.5.3). | - | - |
 | Reactions row `👍 2  🎉 1` | Reaction sets (§4.7). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. | `reactions` | Row hidden |
@@ -2419,7 +2419,7 @@ Where it is applied:
 |---|---|
 | Names, titles, IDs | `sanitize.Ident` |
 | Any other single-line server string | `sanitize.Line` |
-| `plain` message text | `sanitize.Block`, then wrapping |
+| `plain` message text | `sanitize.Block`, then wrapping; URLs in it through `sanitize.URL` |
 | `markdown` text, `description`, `welcome` | goldmark parse, then the renderer calls `sanitize.Block` on **every leaf it writes** (text, code, link text). Sanitizing only the input is not enough: CommonMark turns `&#27;` into ESC after parsing. |
 | Raw HTML in markdown | The HTML block and inline parsers are removed from goldmark, so `<b>` is ordinary text (§3.5.2 "disable raw HTML"). |
 | Links and every other URL | `sanitize.URL` (D§9.3). The client does not write OSC 8 hyperlinks. |
@@ -2465,8 +2465,9 @@ is an edit: the user edits and sends what they were shown.
   - every line of a message sits behind the gutter column, which is drawn by
     us and which content cannot reach, so a forged header is visibly inside
     another message;
-  - a reply quote has the `↪` marker and its own style; a markdown block quote
-    is drawn with `│`;
+  - a reply quote has the `↪` marker (ASCII `>`) in the gutter column and its
+    own style; a markdown block quote is drawn with `│` behind the gutter, and
+    a `↪` written in text stays behind it too;
   - local rows carry the `apron-tui` mark.
 - **Terminal embeds** can draw anything in their cells, also a fake pane. They
   are always inside our own border, and their colors end at it (S-L11).
@@ -2886,7 +2887,19 @@ Checked in the source of `charm.land/glamour/v2@v2.1.0`:
 The renderer covers: paragraphs, emphasis, strong, code spans, fenced and
 indented code (no highlighting), block quotes, lists, headings (as bold),
 thematic breaks, links, autolinks, images as `[image: alt] <url>`, and GFM
-tables and strikethrough through goldmark's extensions.
+tables and strikethrough through goldmark's extensions. Bare URLs become
+links (GFM linkify, with patterns that also take non-ASCII hosts), so they
+are drawn as `sanitize.URL` gives them.
+
+goldmark parses some hostile shapes in time that grows with the square of
+their size (measured on goldmark v1.8.7: 256 KiB of `*a_` repeated takes over
+a minute, `[a](` 19 s, `>` 15 s; 8 KiB about 20 ms). Markdown over 8 KiB is
+therefore shown as plain text, as written (`render.MaxMarkdownBytes`), and so
+is markdown whose tables could have more than 16 384 cells (goldmark pads
+every row to the header's columns: 8 KiB made 4 million cells and 470 MB;
+N75).
+Parsing each block on its own would keep long messages formatted
+(docs/BACKLOG.md).
 
 ### 10.2 VT emulator: `charmbracelet/x/vt`, not `hinshun/vt10x`
 

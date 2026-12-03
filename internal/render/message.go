@@ -1,0 +1,188 @@
+package render
+
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// MaxMarkdownBytes is the longest text that is parsed as markdown; a longer
+// one is shown as plain text, as written (N75). goldmark parses some shapes in
+// time that grows with the square of their size: 256 KiB of `*a_` takes over
+// a minute, 8 KiB about 20 ms on a Mac (a few times that on the Pi). A
+// message is at most 256 KiB, so one hostile message could otherwise hold a
+// core for minutes.
+const MaxMarkdownBytes = 8 << 10
+
+// Message is what the body of a message row needs. The strings are raw
+// server data; render sanitizes them.
+type Message struct {
+	Text string
+	// Markdown is true for body.format "markdown" (§3.5). Any other format,
+	// "plain" or one this client does not know (N76), is shown as written,
+	// and so is markdown longer than MaxMarkdownBytes (N75).
+	Markdown bool
+	// Reply is the target of reply_to, or nil for a message that is not a
+	// reply (§3.5.4).
+	Reply *Reply
+}
+
+// Reply is the target of a reply, for its one-line quote.
+type Reply struct {
+	// Unavailable is a target that is missing or deleted: the quote says
+	// "message unavailable" (§3.5.4).
+	Unavailable bool
+	// Author is the target's author as the pane shows names:
+	// sanitize.Name(name, user_id), with the look-alike marking of design
+	// §4.3.
+	Author sanitize.Safe
+	// Text and Markdown are the target's body.
+	Text     string
+	Markdown bool
+}
+
+// Body renders the body of a message: the reply quote, if any, then the
+// text, each line behind the gutter (design §8.5, §9.2). The header row with
+// author and time is the pane's (M2.2d).
+func Body(m Message, o Options) []Line {
+	g := o.glyphs()
+	gutter := []span{{g.gutter, attrGutter}}
+	var out []Line
+	if m.Reply != nil {
+		out = append(out, replyLine(*m.Reply, o))
+	}
+	return append(out, bodyText(m.Text, m.Markdown, o, gutter)...)
+}
+
+// bodyText renders a body's text behind prefix: markdown up to
+// MaxMarkdownBytes, otherwise as written, with its URLs drawn as
+// sanitize.URL gives them.
+func bodyText(s string, isMarkdown bool, o Options, prefix []span) []Line {
+	s = normalizeEOL(s)
+	if parseAsMarkdown(s, isMarkdown) {
+		return markdown(s, o, prefix, prefix)
+	}
+	return wrap(textSpans(s, 0), o.width(), prefix, prefix, wordWrap)
+}
+
+// normalizeEOL turns \r\n and a lone \r into \n (CommonMark 2.1: each ends
+// a line).
+func normalizeEOL(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+}
+
+// maxTableCells bounds the cells a table may have before it is parsed:
+// goldmark pads every row to the header's columns, so 8 KiB of `|\n` rows
+// under a 1300-column header made 4 million cells and 470 MB.
+const maxTableCells = 1 << 14
+
+// parseAsMarkdown reports whether text with normalized line endings is
+// parsed as markdown: it is markdown, at most MaxMarkdownBytes long, and
+// the tables it could hold stay under maxTableCells (N75). The bound counts
+// the most '|' on any line times the number of lines, which is at least the
+// cells of any table in the text.
+func parseAsMarkdown(s string, isMarkdown bool) bool {
+	if !isMarkdown || len(s) > MaxMarkdownBytes {
+		return false
+	}
+	pipes, lines := 0, 1
+	for line := range strings.SplitSeq(s, "\n") {
+		pipes = max(pipes, strings.Count(line, "|"))
+		lines++
+	}
+	return (pipes+1)*lines <= maxTableCells
+}
+
+// replyLine is `↪ author: first line of the target`, cut to the width, in
+// the reply style. The ↪ takes the gutter column, which content cannot
+// reach, so a reply line written in a message's text (behind the gutter)
+// cannot pass for this one (design §9.2, S-M3).
+func replyLine(r Reply, o Options) Line {
+	g := o.glyphs()
+	spans := []span{{g.reply, attrGutter | attrReply}}
+	if r.Unavailable {
+		spans = append(spans, span{"message unavailable", attrReply})
+		return cut(Line{spans: spans}, o.width(), g.ellipsis)
+	}
+	spans = append(spans, span{r.Author.String() + ": ", attrReply})
+	first, more := firstLine(r, o)
+	for _, s := range first.spans {
+		spans = append(spans, span{s.text, attrReply})
+	}
+	if more {
+		spans = append(spans, span{g.ellipsis, attrReply})
+	}
+	return cut(Line{spans: spans}, o.width(), g.ellipsis)
+}
+
+// firstLine is the first line of the target that has text, rendered without
+// a prefix as the target's own row would draw it, and whether the target has
+// more. Only the first replySourceLimit bytes are rendered.
+func firstLine(r Reply, o Options) (Line, bool) {
+	whole := normalizeEOL(r.Text)
+	src := whole
+	more := false
+	if len(src) > replySourceLimit {
+		i := replySourceLimit
+		for i > 0 && !utf8.RuneStart(src[i]) {
+			i--
+		}
+		src, more = src[:i], true
+	}
+	// The target's row decides markdown by the whole text's length.
+	isMarkdown := parseAsMarkdown(whole, r.Markdown)
+	wide := Options{Width: replyRenderedWidth, ASCII: o.ASCII, NoColor: o.NoColor}
+	lines := bodyText(src, isMarkdown, wide, nil)
+	g := o.glyphs()
+	for i, l := range lines {
+		if hasText(l, g) {
+			for _, rest := range lines[i+1:] {
+				more = more || hasText(rest, g)
+			}
+			return l, more
+		}
+	}
+	return Line{}, more
+}
+
+// hasText reports a line with something other than spaces and a thematic
+// break (a span of our rule glyph); text that happens to be made of the
+// glyph counts.
+func hasText(l Line, g *glyphs) bool {
+	for _, s := range l.spans {
+		if s.attr == attrMark && strings.Trim(s.text, g.rule) == "" {
+			continue
+		}
+		if strings.TrimSpace(s.text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// cut shortens a line to width cells, ending it in ellipsis when it was cut.
+func cut(l Line, width int, ellipsis string) Line {
+	if l.Width() <= width {
+		return l
+	}
+	ew := spansWidth([]span{{ellipsis, 0}})
+	var sb strings.Builder
+	for _, s := range l.spans {
+		sb.WriteString(s.text)
+	}
+	cl := clusters(sb.String(), l.spans)
+	s := sb.String()
+	w, n := 0, 0
+	for n < len(cl) && w+cl[n].width <= width-ew {
+		w += cl[n].width
+		n++
+	}
+	out := emit(s, cl[:n], nil, charWrap)
+	a := attr(0)
+	if n > 0 {
+		a = cl[n-1].attr
+	}
+	out.spans = append(out.spans, span{ellipsis, a})
+	return out
+}

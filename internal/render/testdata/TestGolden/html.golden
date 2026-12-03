@@ -1,0 +1,21 @@
+── color, width 40 ─────────────────────
+[2m▏ [m<b>not bold</b> <script>alert(1)</
+[2m▏ [mscript>
+[2m▏[m
+[2m▏ [m<div>
+[2m▏ [mblock html
+[2m▏ [m</div>
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m<b>not bold</b> <script>alert(1)</
+[2m▏ [mscript>
+[2m▏[m
+[2m▏ [m<div>
+[2m▏ [mblock html
+[2m▏ [m</div>
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m<b>not bold</b> <script>alert(1)</
+[2m: [mscript>
+[2m:[m
+[2m: [m<div>
+[2m: [mblock html
+[2m: [m</div>

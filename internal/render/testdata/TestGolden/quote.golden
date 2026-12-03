@@ -1,0 +1,27 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[2m│ [mquoted text that is long enough to
+[2m▏ [m[2m│ [mwrap
+[2m▏ [m[2m│[m
+[2m▏ [m[2m│ [m[2m│ [mnested
+[2m▏ [m[2m│[m
+[2m▏ [m[2m│ [m[2m• [ma list in a quote
+[2m▏[m
+[2m▏ [m[2m│ [mbob: I approve
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[2m│ [mquoted text that is long enough to
+[2m▏ [m[2m│ [mwrap
+[2m▏ [m[2m│[m
+[2m▏ [m[2m│ [m[2m│ [mnested
+[2m▏ [m[2m│[m
+[2m▏ [m[2m│ [m[2m• [ma list in a quote
+[2m▏[m
+[2m▏ [m[2m│ [mbob: I approve
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[2m> [mquoted text that is long enough to
+[2m: [m[2m> [mwrap
+[2m: [m[2m>[m
+[2m: [m[2m> [m[2m> [mnested
+[2m: [m[2m>[m
+[2m: [m[2m> [m[2m* [ma list in a quote
+[2m:[m
+[2m: [m[2m> [mbob: I approve

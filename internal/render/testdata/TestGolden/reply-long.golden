@@ -1,0 +1,9 @@
+── color, width 40 ─────────────────────
+[2;3m↪ [m[2;3mBob: a single line that is far too lo[m[2;3m…[m
+[2m▏ [mok
+── NO_COLOR, width 40 ──────────────────
+[2;3m↪ [m[2;3mBob: a single line that is far too lo[m[2;3m…[m
+[2m▏ [mok
+── ascii, NO_COLOR, width 40 ───────────
+[2;3m> [m[2;3mBob: a single line that is far too [m[2;3m...[m
+[2m: [mok

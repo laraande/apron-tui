@@ -1,0 +1,48 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[4mdocs[m [2m<[m[34mhttps://example.com/docs[m[2m>[m and
+[2m▏ [m[34mhttps://example.com/a[m and [34mhttps://[m
+[2m▏ [m[34mexample.com/bare[m.
+[2m▏ [m[34mhttps://example.com/same[m
+[2m▏ [mhomograph [34mhttps://xn--exmple-4nf.com/[m
+[2m▏ [m[34mlogin[m and [4mIDN[m [2m<[m[34mhttps://xn--bcher-[m
+[2m▏ [m[34mkva.example/[m[2m>[m
+[2m▏ [m[4muserinfo[m [2m<[mhttps://
+[2m▏ [mchat.example@evil.example/[2m>[m
+[2m▏ [m[1;31m[suspicious link][m and [4mjs[m
+[2m▏ [m[2m<[mjavascript:alert(1)[2m>[m
+[2m▏ [m[2m[image: [ma cat[2m][m [2m<[m[34mhttps://example.com/[m
+[2m▏ [m[34mcat.png[m[2m>[m mail me@example.com [2m<[m[34mhttps://[m
+[2m▏ [m[34mexample.com/empty[m[2m>[m [4mno dest[m
+[2m▏ [m[4mref[m [2m<[m[34mhttps://example.com/ref[m[2m>[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[4mdocs[m [2m<[m[4mhttps://example.com/docs[m[2m>[m and
+[2m▏ [m[4mhttps://example.com/a[m and [4mhttps://[m
+[2m▏ [m[4mexample.com/bare[m.
+[2m▏ [m[4mhttps://example.com/same[m
+[2m▏ [mhomograph [4mhttps://xn--exmple-4nf.com/[m
+[2m▏ [m[4mlogin[m and [4mIDN[m [2m<[m[4mhttps://xn--bcher-[m
+[2m▏ [m[4mkva.example/[m[2m>[m
+[2m▏ [m[4muserinfo[m [2m<[mhttps://
+[2m▏ [mchat.example@evil.example/[2m>[m
+[2m▏ [m[1m[suspicious link][m and [4mjs[m
+[2m▏ [m[2m<[mjavascript:alert(1)[2m>[m
+[2m▏ [m[2m[image: [ma cat[2m][m [2m<[m[4mhttps://example.com/[m
+[2m▏ [m[4mcat.png[m[2m>[m mail me@example.com [2m<[m[4mhttps://[m
+[2m▏ [m[4mexample.com/empty[m[2m>[m [4mno dest[m
+[2m▏ [m[4mref[m [2m<[m[4mhttps://example.com/ref[m[2m>[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[4mdocs[m [2m<[m[4mhttps://example.com/docs[m[2m>[m and
+[2m: [m[4mhttps://example.com/a[m and [4mhttps://[m
+[2m: [m[4mexample.com/bare[m.
+[2m: [m[4mhttps://example.com/same[m
+[2m: [mhomograph [4mhttps://xn--exmple-4nf.com/[m
+[2m: [m[4mlogin[m and [4mIDN[m [2m<[m[4mhttps://xn--bcher-[m
+[2m: [m[4mkva.example/[m[2m>[m
+[2m: [m[4muserinfo[m [2m<[mhttps://
+[2m: [mchat.example@evil.example/[2m>[m
+[2m: [m[1m[suspicious link][m and [4mjs[m
+[2m: [m[2m<[mjavascript:alert(1)[2m>[m
+[2m: [m[2m[image: [ma cat[2m][m [2m<[m[4mhttps://example.com/[m
+[2m: [m[4mcat.png[m[2m>[m mail me@example.com [2m<[m[4mhttps://[m
+[2m: [m[4mexample.com/empty[m[2m>[m [4mno dest[m
+[2m: [m[4mref[m [2m<[m[4mhttps://example.com/ref[m[2m>[m

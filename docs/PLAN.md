@@ -113,10 +113,10 @@ the phone are checked once, at the end of M2.2.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | next | |
+| **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | done | #40 |
 | **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | planned | |
 | **c** sidebar + switcher | Rooms grouped by server, threads nested, `🔒`, numbers 1–9, `Ctrl+N`/`Ctrl+P`, `Ctrl+K` among joined rooms, `…` counts; rooms learned from messages without `rooms` | `Ctrl+K` switches among joined rooms; [UX-19] `…` counts; [V-UX-14] `Ctrl+C` quits and `Ctrl+K` closes the switcher (asks when the outbox is not empty, and `Up` reaching pending rows → M2.3); [UX-4] switcher golden; works without `rooms` (UI) | planned | |
-| **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
+| **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling; `render.Body` cached per message snapshot and width (up to ~20 ms each for hostile 8 KiB markdown); `body.format` mapped to `Markdown` (N76) | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
 | **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI) | planned | |
 | **f** unread | Local cursor, `●` and bold, mention counts, the "new messages" divider, bell on mentions and private rooms, focus and idle rule | [UX-25]; [UX-6, V-UX-6]; [V-UX-5] divider in view; by hand: phone app in the background does not mark read | planned | |
 
@@ -202,7 +202,7 @@ places lists each part.
 17. `tail --resume` prints each message once: done #33.
 18. Conformance `token.shape.latest` without the note: done #29.
 19. Works without `history` and without `rooms`: done #12, #29, #35 (client and `tail`). UI: planned (M2.2c without `rooms`, M2.2e without `history`).
-20. Markdown goldens, gutter and reply marker [S-M3]: planned (M2.2a).
+20. Markdown goldens, gutter and reply marker [S-M3]: done #40.
 21. The shell:
     - sidebar, pane, input and status bar at four sizes [UX-7]: planned (M2.2b); the growing input: open (M2.3);
     - welcome screen [UX-1]: planned (M2.2b); Enter runs the sign-in and keeps the draft: open (M2.3);

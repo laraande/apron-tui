@@ -1,0 +1,51 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[2m• [mone
+[2m▏ [m[2m• [mtwo
+[2m▏ [m  [2m• [mnested
+[2m▏ [m    [2m• [mdeeper
+[2m▏ [m[2m• [ma long item that wraps onto the next
+[2m▏ [m  line
+[2m▏[m
+[2m▏ [m[2m3) [mthree
+[2m▏ [m[2m4) [mfour
+[2m▏[m
+[2m▏ [m[2m1. [mloose
+[2m▏[m
+[2m▏ [m[2m2. [mlist
+[2m▏[m
+[2m▏ [m[2m•[m
+[2m▏ [m[2m• [mempty item above
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[2m• [mone
+[2m▏ [m[2m• [mtwo
+[2m▏ [m  [2m• [mnested
+[2m▏ [m    [2m• [mdeeper
+[2m▏ [m[2m• [ma long item that wraps onto the next
+[2m▏ [m  line
+[2m▏[m
+[2m▏ [m[2m3) [mthree
+[2m▏ [m[2m4) [mfour
+[2m▏[m
+[2m▏ [m[2m1. [mloose
+[2m▏[m
+[2m▏ [m[2m2. [mlist
+[2m▏[m
+[2m▏ [m[2m•[m
+[2m▏ [m[2m• [mempty item above
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[2m* [mone
+[2m: [m[2m* [mtwo
+[2m: [m  [2m* [mnested
+[2m: [m    [2m* [mdeeper
+[2m: [m[2m* [ma long item that wraps onto the next
+[2m: [m  line
+[2m:[m
+[2m: [m[2m3) [mthree
+[2m: [m[2m4) [mfour
+[2m:[m
+[2m: [m[2m1. [mloose
+[2m:[m
+[2m: [m[2m2. [mlist
+[2m:[m
+[2m: [m[2m*[m
+[2m: [m[2m* [mempty item above

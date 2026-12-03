@@ -1,0 +1,30 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[2;35m# [m[1;35mOne[m
+[2m▏[m
+[2m▏ [m[2;35m## [m[1;35mTwo [m[1;3;35mwith emphasis[m
+[2m▏[m
+[2m▏ [m[2;35m###### [m[1;35mSix[m
+[2m▏[m
+[2m▏ [m[2;35m# [m[1;35mSetext[m
+[2m▏[m
+[2m▏ [mbody
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[2m# [m[1mOne[m
+[2m▏[m
+[2m▏ [m[2m## [m[1mTwo [m[1;3mwith emphasis[m
+[2m▏[m
+[2m▏ [m[2m###### [m[1mSix[m
+[2m▏[m
+[2m▏ [m[2m# [m[1mSetext[m
+[2m▏[m
+[2m▏ [mbody
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[2m# [m[1mOne[m
+[2m:[m
+[2m: [m[2m## [m[1mTwo [m[1;3mwith emphasis[m
+[2m:[m
+[2m: [m[2m###### [m[1mSix[m
+[2m:[m
+[2m: [m[2m# [m[1mSetext[m
+[2m:[m
+[2m: [mbody

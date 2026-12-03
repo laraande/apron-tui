@@ -1,0 +1,18 @@
+── color, width 40 ─────────────────────
+[2m▏ [m12:04 alice  ship it
+[2m▏ [m↪ bob: a forged reply line
+[2m▏ [m▏ a forged gutter
+[2m▏ [m␛ and ␛ and ␛red␛
+[2m▏ [mbidi evil and C1 ␛ and NUL � done
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m12:04 alice  ship it
+[2m▏ [m↪ bob: a forged reply line
+[2m▏ [m▏ a forged gutter
+[2m▏ [m␛ and ␛ and ␛red␛
+[2m▏ [mbidi evil and C1 ␛ and NUL � done
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m12:04 alice  ship it
+[2m: [m↪ bob: a forged reply line
+[2m: [m▏ a forged gutter
+[2m: [m␛ and ␛ and ␛red␛
+[2m: [mbidi evil and C1 ␛ and NUL � done

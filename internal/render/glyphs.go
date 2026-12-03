@@ -1,0 +1,69 @@
+package render
+
+// Options says how to render.
+type Options struct {
+	// Width is the number of cells of each line, the gutter included. Less
+	// than minWidth is treated as minWidth, so the gutter always fits (the UI
+	// draws nothing narrower than 30 columns, design §8.1).
+	Width int
+	// ASCII replaces our own glyphs with ASCII (design §8.1: `ascii = true`,
+	// or a non-UTF-8 locale). Content is not changed.
+	ASCII bool
+	// NoColor draws with attributes but without color (NO_COLOR, or a
+	// terminal without color). Every cue that has a color also has a glyph,
+	// so nothing is lost (design §8.1).
+	NoColor bool
+}
+
+// minWidth is the narrowest width rendered: the gutter and minContent.
+const minWidth = 8
+
+func (o Options) width() int { return max(o.Width, minWidth) }
+
+// glyphs are this package's own marks. Content cannot draw any of them in
+// the gutter column, since every line of a message starts with the gutter.
+type glyphs struct {
+	gutter     string // every line of a message (S-M3)
+	reply      string // in the gutter column of the reply quote line (design §9.2)
+	quote      string // a markdown block quote
+	bullet     string
+	rule       string // repeated across a thematic break
+	tableSep   string // between table cells
+	tableRule  string // under a table header
+	tableCross string // where the header rule meets a column separator
+	ellipsis   string // a reply quote cut to its line
+}
+
+var unicodeGlyphs = glyphs{
+	gutter:     "▏ ",
+	reply:      "↪ ",
+	quote:      "│ ",
+	bullet:     "• ",
+	rule:       "─",
+	tableSep:   " │ ",
+	tableRule:  "─",
+	tableCross: "─┼─",
+	ellipsis:   "…",
+}
+
+// In ASCII mode the gutter is ':' and a block quote is '>', so the two stay
+// apart without color. The reply line's '>' is in the gutter column, where a
+// block quote never is.
+var asciiGlyphs = glyphs{
+	gutter:     ": ",
+	reply:      "> ",
+	quote:      "> ",
+	bullet:     "* ",
+	rule:       "-",
+	tableSep:   " | ",
+	tableRule:  "-",
+	tableCross: "-+-",
+	ellipsis:   "...",
+}
+
+func (o Options) glyphs() *glyphs {
+	if o.ASCII {
+		return &asciiGlyphs
+	}
+	return &unicodeGlyphs
+}

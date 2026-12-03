@@ -1,0 +1,12 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[3memphasis[m, [1mstrong[m, [1;3mboth[m, [2;33m`[m[33mcode span[m[2;33m`[m,
+[2m▏ [m[2;33m`[m[33ma `tick` inside[m[2;33m`[m, [2m~~[m[9mstruck[m[2m~~[m and
+[2m▏ [mplain
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[3memphasis[m, [1mstrong[m, [1;3mboth[m, [2m`[mcode span[2m`[m,
+[2m▏ [m[2m`[ma `tick` inside[2m`[m, [2m~~[m[9mstruck[m[2m~~[m and
+[2m▏ [mplain
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[3memphasis[m, [1mstrong[m, [1;3mboth[m, [2m`[mcode span[2m`[m,
+[2m: [m[2m`[ma `tick` inside[2m`[m, [2m~~[m[9mstruck[m[2m~~[m and
+[2m: [mplain

@@ -1,0 +1,42 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[2;33m```go[m
+[2m▏ [m[33mfunc main() {[m
+[2m▏ [m[33m    fmt.Println("a line long enough to[m
+[2m▏ [m[33m wrap")[m
+[2m▏ [m[33m}[m
+[2m▏ [m[2;33m```[m
+[2m▏[m
+[2m▏ [m[33m    indented code[m
+[2m▏ [m[33m    and a tab[m
+[2m▏[m
+[2m▏ [m[2;33m```[m
+[2m▏ [m[33mtilde fence[m
+[2m▏ [m[2;33m```[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[2m```go[m
+[2m▏ [mfunc main() {
+[2m▏ [m    fmt.Println("a line long enough to
+[2m▏ [m wrap")
+[2m▏ [m}
+[2m▏ [m[2m```[m
+[2m▏[m
+[2m▏ [m    indented code
+[2m▏ [m    and a tab
+[2m▏[m
+[2m▏ [m[2m```[m
+[2m▏ [mtilde fence
+[2m▏ [m[2m```[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[2m```go[m
+[2m: [mfunc main() {
+[2m: [m    fmt.Println("a line long enough to
+[2m: [m wrap")
+[2m: [m}
+[2m: [m[2m```[m
+[2m:[m
+[2m: [m    indented code
+[2m: [m    and a tab
+[2m:[m
+[2m: [m[2m```[m
+[2m: [mtilde fence
+[2m: [m[2m```[m
