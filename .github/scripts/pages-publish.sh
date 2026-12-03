@@ -11,10 +11,11 @@
 # the first run. Two runs at once (a merge and a closed PR) both fetch the
 # tip and push; the one that loses refetches and tries again.
 # Env: PAGES_REMOTE (default origin), PAGES_BRANCH (default gh-pages).
-# The front pages (tools/pages-index: the journal and the plan), each
-# optional:
+# The front pages (tools/pages-index: the journal, the plan and the list
+# of mockups), each optional:
 #   PAGES_INDEX          main's build of the tool: rewrite the site's
-#                        index.html and plan.html from main's docs/PLAN.md
+#                        index.html, plan.html and mockups/index.html
+#                        from main's docs/PLAN.md
 #                        and docs/journal, fetched from branch PAGES_MAIN
 #                        (default main) in every attempt, so a retry never
 #                        pushes an older plan
@@ -67,6 +68,11 @@ if [ "$cmd" = publish ]; then
 		odd=$(find "$src" ! -type f ! -type d -print -quit)
 		if [ -n "$odd" ]; then
 			echo "$0: refusing '$odd': not a regular file" >&2
+			exit 1
+		fi
+		# The list of mockups (tools/pages-index) is written there.
+		if [ -e "$src/index.html" ]; then
+			echo "$0: refusing '$src/index.html': the site's list of mockups takes that name" >&2
 			exit 1
 		fi
 		src=$(cd "$src" && pwd)

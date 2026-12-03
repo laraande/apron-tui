@@ -194,6 +194,84 @@ func TestAttachMockups(t *testing.T) {
 	}
 }
 
+func TestMockupList(t *testing.T) {
+	p := &Plan{Increments: []*Increment{
+		{ID: "M2.1", Status: "done", Slices: []*Slice{{Letter: "d", Name: "limits", Status: "done", PRs: []int{30}}}},
+		{ID: "M2.2", Status: "now", Slices: []*Slice{{Letter: "a", Name: "render", Status: "done", PRs: []int{40}}}},
+	}}
+	loose := attachMockups(p, []string{"notes.html", "m2.2a-render.html", "m2.2-overview.html", "m2.1d2-limits.html"})
+	var got []string
+	for _, m := range mockupList(p, loose) {
+		got = append(got, fmt.Sprintf("%s %s %s %s %v", m.File, m.ID, m.Name, m.Status, m.PRs))
+	}
+	want := []string{
+		"m2.1d2-limits.html M2.1d limits done [30]",
+		"m2.2-overview.html M2.2  now []",
+		"m2.2a-render.html M2.2a render done [40]",
+		"notes.html    []",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A colon in a mockup's name is part of the path, not a URL scheme: the
+// link must still lead to the page.
+func TestMockupLinkColon(t *testing.T) {
+	out, err := render("mockups", Page{Repo: "a/b", Mockups: []Mockup{{File: "m2.2c-a:b.html"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte(`href="./m2.2c-a:b.html"`)) {
+		t.Errorf("no working link in\n%s", out)
+	}
+}
+
+// A mockup that belongs to a whole increment lists the increment's pull
+// requests, as a slice's lists the slice's.
+func TestMockupListIncrementPRs(t *testing.T) {
+	p := &Plan{Increments: []*Increment{{ID: "M2.1", Status: "done", PRs: []PR{{Num: 30}, {Num: 31}}}}}
+	got := mockupList(p, attachMockups(p, []string{"m2.1-overview.html"}))
+	if len(got) != 1 || fmt.Sprint(got[0].PRs) != "[30 31]" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// The list the tool wrote on an earlier run is not a mockup: a preview's
+// publish runs main's build again over main's mockups.
+func TestMockupsIndexNotListed(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"index.html", "m2.2a-render.html"} {
+		if err := os.WriteFile(filepath.Join(dir, f), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := htmlFiles(dir)
+	if err != nil || strings.Join(got, ",") != "m2.2a-render.html" {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// No mockups: no list, and no link to it.
+func TestNoMockups(t *testing.T) {
+	site := t.TempDir()
+	if err := run([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(site, "mockups")); !os.IsNotExist(err) {
+		t.Errorf("mockups/: %v", err)
+	}
+	for _, f := range []string{"index.html", "plan.html"} {
+		b, err := os.ReadFile(filepath.Join(site, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(b, []byte(`href="mockups/"`)) {
+			t.Errorf("%s links the mockups list", f)
+		}
+	}
+}
+
 // The pages for main and for a preview, as golden files.
 func TestGolden(t *testing.T) {
 	site := t.TempDir()
@@ -203,13 +281,17 @@ func TestGolden(t *testing.T) {
 	base := []string{"-site", site, "-plan", "testdata/plan.md", "-repo", "laraande/apron-tui",
 		"-prs", "testdata/prs.json", "-runs", "testdata/runs.json", "-jobs", "testdata/jobs.json",
 		"-notes", "testdata/journal", "-now", "2026-12-03T20:00:00Z", "-zone", "America/Los_Angeles"}
-	if err := run(base); err != nil {
-		t.Fatal(err)
+	// Main twice: the second run sees the list the first wrote.
+	for range 2 {
+		if err := run(base); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := run(append(base, "-preview", "44")); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"index.html", "plan.html", "pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html"} {
+	for _, f := range []string{"index.html", "plan.html", "mockups/index.html",
+		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
 			t.Fatal(err)

@@ -35,6 +35,7 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0
 .slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
 .slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .slices .name{font-weight:500}
+.mocks{max-width:820px}
 aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
 aside h2{font-size:17px;margin:0 0 8px}
 aside ul{margin:0;padding-left:18px}
@@ -72,7 +73,7 @@ summary{cursor:pointer;color:var(--mut)}
 <body>
 <div class="wrap">
 <h1>apron-tui</h1>
-<p class="lede">Terminal client for the Apron chat protocol. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the America/Los_Angeles time zone.</p>
+<p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. What happened each day, from GitHub and from the notes in <code>docs/journal</code>; days run midnight to midnight in the America/Los_Angeles time zone.</p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
 <div class="cols">
 <main>
@@ -175,8 +176,8 @@ summary{cursor:pointer;color:var(--mut)}
  <ul><li><a href="pr-preview/pr-44/">#44</a> feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)</li><li><a href="pr-preview/pr-43/mockups/">#43</a></li></ul>
 </section>
 <section>
- <h2>Other mockups</h2>
- <ul><li><a href="mockups/notes.html">notes.html</a></li></ul>
+ <h2>Mockups</h2>
+ <p><a href="mockups/">All 3 mockups →</a></p>
 </section>
 </aside>
 </div>

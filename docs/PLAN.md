@@ -109,6 +109,7 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #42 | The Pages site's index of the plan; `tools/` standard library only |
 | #43 | The project journal on the Pages site |
 | #44 | CI: macOS tests nightly instead of on each push to `main` |
+| #45 | The Pages site's list of every mockup, at `/mockups/` |
 
 ## Now: M2.2, the read-only UI
 
@@ -122,7 +123,9 @@ project journal, built by `tools/pages-index` from GitHub's pull requests
 and workflow runs and the notes in `docs/journal`; its plan page is built
 from this file: keep the tables' shape (a test reads them), name a mockup `m<increment><slice>-<words>.html` so it is linked
 from its row, and write the increment of work that was not in the plan in
-parentheses, `(fix)` or `(M1.3e follow-up)`. Hand checks in every slice: rex (macOS app) and Ghostty.
+parentheses, `(fix)` or `(M1.3e follow-up)`. Every mockup, merged work's
+included, is listed at `/mockups/`; `index.html` there is that list, and
+the Pages workflow refuses a mockup by that name. Hand checks in every slice: rex (macOS app) and Ghostty.
 Slices a, b and d are also checked in LXTerminal on the Pi. Terminal.app and
 the phone are checked once, at the end of M2.2.
 

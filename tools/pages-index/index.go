@@ -54,6 +54,38 @@ func attachMockups(p *Plan, names []string) (loose []string) {
 	return loose
 }
 
+// Mockup is a row of the mockups list: the page, and the increment or
+// slice it belongs to (ID M2.2 or M2.2a, the slice's Name, the Status and
+// pull requests of either). A page that belongs to none has no ID.
+type Mockup struct {
+	File, ID, Name, Status string
+	PRs                    []int
+}
+
+// mockupList lists the mockups attachMockups placed, in the plan's
+// order, then the loose ones.
+func mockupList(p *Plan, loose []string) []Mockup {
+	var out []Mockup
+	for _, inc := range p.Increments {
+		var prs []int
+		for _, pr := range inc.PRs {
+			prs = append(prs, pr.Num)
+		}
+		for _, f := range inc.Mockups {
+			out = append(out, Mockup{File: f, ID: inc.ID, Status: inc.Status, PRs: prs})
+		}
+		for _, s := range inc.Slices {
+			for _, f := range s.Mockups {
+				out = append(out, Mockup{File: f, ID: inc.ID + s.Letter, Name: s.Name, Status: s.Status, PRs: s.PRs})
+			}
+		}
+	}
+	for _, f := range loose {
+		out = append(out, Mockup{File: f})
+	}
+	return out
+}
+
 // Preview is an open pull request's preview on the site. Path is its
 // index, or its mockups for a preview published before indexes existed.
 type Preview struct {
@@ -89,7 +121,12 @@ func previews(site string, titles map[int]string) ([]Preview, error) {
 	return out, nil
 }
 
-// htmlFiles lists the .html files of dir; a missing dir has none.
+// mockupsIndex is the list of the mockups this tool writes in their
+// directory; it is not a mockup.
+const mockupsIndex = "index.html"
+
+// htmlFiles lists the mockup pages of dir: its .html files but
+// mockupsIndex. A missing dir has none.
 func htmlFiles(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
@@ -100,7 +137,7 @@ func htmlFiles(dir string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".html") {
+		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".html") && e.Name() != mockupsIndex {
 			out = append(out, e.Name())
 		}
 	}
@@ -189,12 +226,13 @@ type Page struct {
 	Journal  *Journal
 	Zone     string // where the journal's days start
 	Loose    []string
+	Mockups  []Mockup // every mockup, for mockups/index.html
 	Previews []Preview
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }
 
-// render draws page name ("journal" or "plan") of p.
+// render draws page name ("journal", "plan" or "mockups") of p.
 func render(name string, p Page) ([]byte, error) {
 	t, err := pages.Clone()
 	if err != nil {
