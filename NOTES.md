@@ -125,6 +125,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
+| N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1468,6 +1469,26 @@ Two cases the spec leaves to the client:
 - Tests: `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`,
   `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`,
   `TestN68_GuestWithTokenSaves`.
+
+### N69. A failed room's evicted messages print again in `tail` (ours)
+
+A room whose recovery failed keeps `C`, and its live messages apply and
+print. Eviction (Design §4.6) bounds them: past 5 000 messages, or the byte
+budget, it drops the oldest above `C`, which lie in no segment. The next
+recovery (a room record frame or a reconnect) pages from `C + 1`, brings
+them back, and `tail` prints them a second time. Found in the M2.1d2 spec
+review.
+
+- Question: none for the spec; a choice of ours, which the user made
+  (2026-12-02).
+- Interim: a documented limit of `tail` (Design §8). It needs a failed
+  recovery and more than 5 000 live messages in that room before the next
+  one; it duplicates, it never loses. Keeping every message above `C` in a
+  failed room would grow memory without bound on the Pi; skipping reprints
+  in `tail` would not cover a reconnect. A room that failed as too large
+  (N13) is not retried in the run, so it never reprints.
+- Test: `TestN69_FailedRoomEvictsAboveC` (eviction drops the oldest
+  messages above `C` of a failed room, and `C` stays).
 
 ## Closed
 

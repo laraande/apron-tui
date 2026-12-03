@@ -2276,7 +2276,12 @@ something can be stored, N53), otherwise how to store a token.
   A room whose history was discarded meanwhile prints what the server
   kept, from its floor (D§6.8). A room whose recovery fails says so on stderr
   (`tail: #general: messages sent while disconnected may be missing (…)`),
-  and `tail: #general: caught up` when a later recovery succeeds. When the
+  and `tail: #general: caught up` when a later recovery succeeds. A failed
+  room that gets more than 5 000 live messages before it recovers (or hits
+  the byte budget) loses the oldest of them to eviction (D§4.6); its
+  recovery pages them again, and they print a second time (N69). A room
+  that failed as too large (N13) is not retried in the run, and prints
+  `not retried in this run`. When the
   server delays the history (a long `retry_after`, N65), live messages keep
   printing and `tail` says `the server delayed the messages sent while
   disconnected; catching up in 30s`; the missed ones print when the wait is

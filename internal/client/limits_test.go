@@ -580,3 +580,31 @@ func TestN15_BufferedAtOrBelowHNotRedelivered(t *testing.T) {
 		})
 	})
 }
+
+// N69: eviction bounds a failed room's live messages by dropping the
+// oldest above C, and C stays; the next recovery pages them again (a
+// documented limit of tail, which prints them a second time).
+func TestN69_FailedRoomEvictsAboveC(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c = reconnectAt120(t, srv, c)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		waitFor[RoomRecovery](h)
+		lim := store.DefaultLimits()
+		flood(h, c, "a", 121, 121+lim.RoomMessages)
+		inspect(h, func(s *store.Store) {
+			if _, ok := s.Message(121); ok {
+				t.Error("the oldest live message above C is kept")
+			}
+			if n := len(s.Homed("a")); n > lim.RoomMessages {
+				t.Errorf("%d messages kept", n)
+			}
+		})
+		if tip := tipOf(t, h, "a"); tip.Hi != 100 {
+			t.Errorf("C %d, want 100", tip.Hi)
+		}
+		c.Notify("room_update", `{"updated":[`+roomRec("a", strconv.Itoa(121+lim.RoomMessages), "1")+`]}`)
+		c.Take("history", `{"room_id":"a","after":"101"}`)
+	})
+}
