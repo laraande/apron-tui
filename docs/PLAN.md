@@ -110,7 +110,11 @@ interactive mockup that can be shared for feedback; code starts once the
 mockup is agreed. A mockup is an HTML page in `docs/mockups/`; the Pages
 workflow (`.github/workflows/pages.yml`) publishes it on GitHub Pages and
 comments a preview link on the pull request, so reviewers open it in a
-browser. Hand checks in every slice: rex (macOS app) and Ghostty.
+browser. The site's index (https://laraande.github.io/apron-tui/) is built
+from this file by `tools/pages-index`: keep the tables' shape (a test reads
+them), name a mockup `m<increment><slice>-<words>.html` so it is linked
+from its row, and write the increment of work that was not in the plan in
+parentheses, `(fix)` or `(M1.3e follow-up)`. Hand checks in every slice: rex (macOS app) and Ghostty.
 Slices a, b and d are also checked in LXTerminal on the Pi. Terminal.app and
 the phone are checked once, at the end of M2.2.
 

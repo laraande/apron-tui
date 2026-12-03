@@ -11,6 +11,17 @@
 # the first run. Two runs at once (a merge and a closed PR) both fetch the
 # tip and push; the one that loses refetches and tries again.
 # Env: PAGES_REMOTE (default origin), PAGES_BRANCH (default gh-pages).
+# Indexes (tools/pages-index), each optional:
+#   PAGES_INDEX          main's build of the tool: rewrite the site's
+#                        index.html from main's docs/PLAN.md, fetched from
+#                        branch PAGES_MAIN (default main) in every attempt,
+#                        so a retry never pushes an older plan
+#   PAGES_PRS_REPO       owner/name: fetch the open pull requests' titles
+#                        with gh in every attempt, for the root index
+#   PAGES_INDEX_PREVIEW  the pull request's build, and PAGES_PLAN_PREVIEW
+#                        its PLAN.md: a preview publish writes the preview's
+#                        own index (a pull request's tool never writes the
+#                        site's front page)
 set -euo pipefail
 
 remote=${PAGES_REMOTE:-origin}
@@ -91,6 +102,20 @@ for attempt in 1 2 3 4 5; do
 		# Drop the emptied pr-preview/pr-<n> directory too.
 		parent=$(dirname "$dir")
 		[ "$parent" != . ] && rm -rf "${site:?}/$parent"
+	fi
+	if [ -n "${PAGES_INDEX_PREVIEW:-}" ] && [ "$cmd" = publish ] && [[ $dir =~ ^pr-preview/pr-([0-9]+)/ ]]; then
+		"$PAGES_INDEX_PREVIEW" -site "$site" -plan "$PAGES_PLAN_PREVIEW" -preview "${BASH_REMATCH[1]}"
+	fi
+	if [ -n "${PAGES_INDEX:-}" ]; then
+		git fetch -q --depth=1 "$remote" "${PAGES_MAIN:-main}"
+		git show FETCH_HEAD:docs/PLAN.md > "$work/plan-main.md"
+		prs=()
+		if [ -n "${PAGES_PRS_REPO:-}" ]; then
+			gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=open&per_page=100" \
+				--jq '.[] | {number, title}' | jq -s . > "$work/prs.json"
+			prs=(-prs "$work/prs.json")
+		fi
+		"$PAGES_INDEX" -site "$site" -plan "$work/plan-main.md" ${prs[@]+"${prs[@]}"} # bash 3.2: an empty array is unset
 	fi
 	# Serve the files as they are, without a Jekyll build.
 	touch "$site/.nojekyll"
