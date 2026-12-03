@@ -82,6 +82,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `git rebase --autosquash main`. Fixes after the PR is open are new commits.
 - Every PR gets a **code review** and a **security review** before it is opened,
   on the full branch diff against `main`:
+  - A mockup for feedback may go up first as a draft PR, with no code yet:
+    the code is added to the same PR once the mockup is agreed, and the
+    reviews run before it is marked ready.
   - Code review: the `/code-review` skill (level `high`). Fix real findings; for
     any not fixed, say why in the PR.
   - Security review: the `/security-review` skill, checked against the
