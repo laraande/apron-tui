@@ -50,6 +50,9 @@ code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 details{margin-top:6px;font-size:14px}
 summary{cursor:pointer;color:var(--mut)}
 .nav{font-size:15px;margin:-16px 0 24px}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+.crumbs .sep{margin:0 8px}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
 .day{border-top:2px solid var(--ink);padding:12px 0 18px}
 .day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
 .day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
@@ -78,9 +81,10 @@ summary{cursor:pointer;color:var(--mut)}
 </head>
 <body>
 <div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="./">apron-tui</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Plan</span></nav>
 <header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
 <p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The plan from <code>docs/PLAN.md</code>, increment by increment, with the pull requests that landed each and the mockups to look at.</p>
-<p class="nav"><a href="./">← The journal</a> · <a href="mockups/">All mockups</a></p>
+<p class="nav"><a href="mockups/">All mockups</a></p>
 <p class="key">PRs in a <span>dashed box</span> were not in the plan: fixes, follow-ups and other work found along the way.</p>
 <div class="cols">
 <main>
@@ -171,8 +175,7 @@ summary{cursor:pointer;color:var(--mut)}
 <section>
  <h2>Open previews</h2>
  <ul><li><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> docs(design): the server panel and log
- <span class="links"><a href="pr-preview/pr-59/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> feat(pages-index): breadcrumbs on the site and a bar on each mockup
- <span class="links"><a href="pr-preview/pr-58/">preview</a></span></li></ul>
+ <span class="links"><a href="pr-preview/pr-59/">preview</a></span></li></ul>
 </section>
 <section>
  <h2>Other mockups</h2>
