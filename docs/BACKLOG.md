@@ -457,6 +457,33 @@ legacy-safe set (docs/DESIGN.md §8.3).
 
 ## After M5
 
+### Earlier versions of an edited message
+
+- **What:** a way to see what an edited message said before, from a
+  message marked `(edited)`. (Asked on the M2.2d mockup, 2026-12-04.)
+- **Proposal:** keep the earlier versions a session sees, live or in a
+  history page, beside the record store: the store keeps only the latest
+  (the replay rule, docs/DESIGN.md §2.3), and its byte accounting
+  (DESIGN §4.6) would have to count them. Show them in the `v` view
+  overlay (M2.4) under the current text, oldest last, each with its time
+  from the record's `log_id`, sanitized like any message. Earlier
+  versions are records of their own in the log (spec 4.4), so history
+  returns them until the server compacts old history, which keeps only
+  the latest (spec 4.3.4); there is no request for one message's
+  versions, so the list holds only what was loaded, and says so. A
+  deleted message shows none: its earlier versions may be redacted
+  (spec 4.4), and showing them would undo the author's delete. N7
+  applies: not every later version is an edit (an upload finishing, a
+  move), so the list shows the text changes only.
+- **Why later:** it needs edits (M3.x) and the view overlay (M2.4), and
+  it adds memory per message. Whether a protocol request for a message's
+  versions is worth asking upstream is a question for NOTES.md when the
+  item is picked up.
+- **Done when:** `v` on an edited message lists the earlier texts the
+  session has, with their times; a deleted message lists none; the
+  versions count toward the store's byte budget and are evicted with it;
+  golden and hostile-data tests cover the list.
+
 ### Quieter `tail`: no `(updated)` line that repeats the last one
 
 - **What:** `tail` marks a later snapshot `(updated)` when the message has,
