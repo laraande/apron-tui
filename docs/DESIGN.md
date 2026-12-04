@@ -1977,9 +1977,12 @@ A test walks the binding table and fails if an action has only extras.
   and reports what was granted (`KeyboardEnhancementsMsg`). The help overlay
   and the status-bar hint list only bindings that work here: `newline: Ctrl+J`
   when Shift+Enter is not reported.
-- **The help overlay** lists the bindings in effect. A key that the server's
-  capabilities hide is greyed, with the reason (`e edit — this server has no
-  edit`).
+- **The help overlay** lists only the bindings that work now: those of the
+  slices that are in (each binding-table entry is marked when it works), and
+  not a key that the server's capabilities hide, such as `e` on a server
+  without `edit` (changed 2026-12-03: such a key used to be greyed, with
+  the reason). Extras are listed dimmed, after the key that always works.
+  `/` filters the list.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
@@ -3481,7 +3484,7 @@ The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
 | UX-27 | `tail` line format | fixed | D§8.12 | M1. |
 | UX-N-a | Time format, separators, grouping | fixed | D§8.1 | |
 | UX-N-b | URL once; wrap without inserted characters | partly | D§8.5, D§8.6, D§9.3 | URL once: yes. In the pane a wrapped URL sits behind the gutter and is not expected to be detected; the `o` view is the path that keeps the URL clean (V-UX-9). |
-| UX-N-c | Help lists hidden keys greyed; filter | fixed | D§8.2, D§8.3 | |
+| UX-N-c | Help lists hidden keys greyed; filter | fixed | D§8.2, D§8.3 | Changed 2026-12-03: hidden keys are left out, not greyed (help lists only what works). M2.2g. |
 | UX-N-d | Typing line with many typists | fixed | D§8.9 | |
 | UX-N-e | Fold long messages | fixed | D§8.5 | M3. |
 | UX-N-f | Unread count in the window title | fixed | D§8.1 | Opt-in (`title_unread`); the default title stays fixed. |
