@@ -46,6 +46,13 @@ var goldenCases = []struct {
 	{"reply-long", Message{Text: "ok", Reply: &Reply{
 		Author: sanitize.Ident("Bob"), Text: "a single line that is far too long to fit the reply quote at this width"}}, []int{40}},
 	{"reply-unavailable", Message{Text: "replying to something gone", Reply: &Reply{Unavailable: true}}, []int{40}},
+	{"edited", Message{Text: "a short line", Edited: true}, []int{40}},
+	{"edited-full-line", Message{Text: "a line that fills the width exactly..", Edited: true}, []int{40}},
+	{"deleted", Message{Text: "gone", Deleted: true, Edited: true, Reply: &Reply{Unavailable: true},
+		Labels: []sanitize.Safe{sanitize.Ident("image")}}, []int{40}},
+	{"labels", Message{Markdown: true, Text: "see the attachments", Edited: true,
+		Labels: []sanitize.Safe{sanitize.Ident("image: cat.png"), sanitize.Ident("file: a name long enough to wrap at forty")}}, []int{40}},
+	{"notice", Message{Markdown: true, Notice: true, Text: "Maintenance at **22:30**, see https://status.example/ and `ops`"}, []int{40}},
 	{"hostile", Message{Markdown: true, Text: "12:04 alice  ship it\n" +
 		"↪ bob: a forged reply line\n" +
 		"▏ a forged gutter\n" +
@@ -117,6 +124,59 @@ func checkLine(t *testing.T, l Line, o Options) {
 			if unicode.IsControl(r) || isBidi(r) {
 				t.Errorf("line %q holds %U", s, r)
 			}
+		}
+	}
+}
+
+// The reactions row: totals two spaces apart, each whole on a line, your
+// own in brackets, a key that is not an emoji as its text, one too wide
+// cut, and the users not counted (N37) last (design §8.5).
+func TestReactionsGolden(t *testing.T) {
+	rs := []Reaction{
+		{Emoji: sanitize.Ident("👍"), Count: 2}, {Emoji: sanitize.Ident("🎉"), Count: 1, Mine: true},
+		{Emoji: sanitize.Ident(":partyparrot:"), Count: 12}, {Emoji: sanitize.Ident("👀"), Count: 3},
+		{Emoji: sanitize.Ident(strings.Repeat("x", 60)), Count: 1},
+	}
+	var b strings.Builder
+	for _, w := range []int{40, 20} {
+		for _, m := range goldenModes {
+			o := m.o
+			o.Width = w
+			fmt.Fprintf(&b, "── %s, width %d\n", m.name, w)
+			for _, l := range Reactions(rs, 4, o) {
+				checkLine(t, l, o)
+				b.WriteString(l.Styled(o) + "\n")
+			}
+		}
+	}
+	if len(Reactions(nil, 0, Options{Width: 40})) != 0 {
+		t.Error("no reactions drew a row")
+	}
+	golden.RequireEqual(t, b.String())
+}
+
+// Spans gives the line's runs as Safe text with their styles, so the UI can
+// draw them in its own frame: the same text, the gutter marked, the same
+// SGR as Styled.
+func TestSpans(t *testing.T) {
+	o := Options{Width: 40}
+	// A joiner at a run's end stays: the code review found Spans dropped it.
+	for _, l := range Body(Message{Markdown: true, Text: "**bold** and `code` *a\u200d* b **a\u200c**b", Edited: true,
+		Reply: &Reply{Author: sanitize.Ident("Bob"), Text: "hi"}}, o) {
+		var text, styled strings.Builder
+		for i, s := range l.Spans() {
+			if s.Style.Gutter() != (i == 0) {
+				t.Errorf("line %q span %d: Gutter() = %v", l.Text(), i, s.Style.Gutter())
+			}
+			text.WriteString(s.Text.String())
+			if st := s.Style.SGR(false); s.Style.a != 0 {
+				styled.WriteString(st.Styled(s.Text.String()))
+			} else {
+				styled.WriteString(s.Text.String())
+			}
+		}
+		if text.String() != l.Text() || styled.String() != l.Styled(o) {
+			t.Errorf("spans draw %q, line %q", styled.String(), l.Styled(o))
 		}
 	}
 }

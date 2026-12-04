@@ -1,0 +1,6 @@
+── color, width 40 ─────────────────────
+[2m▏ [ma short line [2m(edited)[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [ma short line [2m(edited)[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [ma short line [2m(edited)[m

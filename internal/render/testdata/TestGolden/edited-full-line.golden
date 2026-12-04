@@ -1,0 +1,9 @@
+── color, width 40 ─────────────────────
+[2m▏ [ma line that fills the width exactly..
+[2m▏ [m[2m(edited)[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [ma line that fills the width exactly..
+[2m▏ [m[2m(edited)[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [ma line that fills the width exactly..
+[2m: [m[2m(edited)[m

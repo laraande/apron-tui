@@ -1,0 +1,30 @@
+── color, width 40
+[2m▏ [m👍 2  [1m[🎉 1][m  :partyparrot: 12  👀 3
+[2m▏ [mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
+[2m▏ [m[2m+4 more[m
+── NO_COLOR, width 40
+[2m▏ [m👍 2  [1m[🎉 1][m  :partyparrot: 12  👀 3
+[2m▏ [mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
+[2m▏ [m[2m+4 more[m
+── ascii, NO_COLOR, width 40
+[2m: [m👍 2  [1m[🎉 1][m  :partyparrot: 12  👀 3
+[2m: [mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+[2m: [m[2m+4 more[m
+── color, width 20
+[2m▏ [m👍 2  [1m[🎉 1][m
+[2m▏ [m:partyparrot: 12
+[2m▏ [m👀 3
+[2m▏ [mxxxxxxxxxxxxxxxxx…
+[2m▏ [m[2m+4 more[m
+── NO_COLOR, width 20
+[2m▏ [m👍 2  [1m[🎉 1][m
+[2m▏ [m:partyparrot: 12
+[2m▏ [m👀 3
+[2m▏ [mxxxxxxxxxxxxxxxxx…
+[2m▏ [m[2m+4 more[m
+── ascii, NO_COLOR, width 20
+[2m: [m👍 2  [1m[🎉 1][m
+[2m: [m:partyparrot: 12
+[2m: [m👀 3
+[2m: [mxxxxxxxxxxxxxxx...
+[2m: [m[2m+4 more[m

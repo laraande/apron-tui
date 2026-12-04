@@ -1,0 +1,9 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[3;36mMaintenance at [m[1;3;36m22:30[m[3;36m, see [m[3;34mhttps://[m
+[2m▏ [m[3;34mstatus.example/[m[3;36m and [m[2;3;33m`[m[3;33mops[m[2;3;33m`[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[3mMaintenance at [m[1;3m22:30[m[3m, see [m[3;4mhttps://[m
+[2m▏ [m[3;4mstatus.example/[m[3m and [m[2;3m`[m[3mops[m[2;3m`[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[3mMaintenance at [m[1;3m22:30[m[3m, see [m[3;4mhttps://[m
+[2m: [m[3;4mstatus.example/[m[3m and [m[2;3m`[m[3mops[m[2;3m`[m
