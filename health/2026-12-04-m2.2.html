@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: Repo health review: 2026-12-04, during M2.2</title>
+<style>
+ 
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.top h1{margin:0}
+.repo{font-size:15px;font-weight:500}
+.lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
+.banner a{text-decoration-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.inc{border-top:2px solid var(--ink);padding:12px 0 18px}
+.inc>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.id{font:600 15px ui-monospace,Menlo,monospace}
+.scope{margin:4px 0 0;color:var(--mut);max-width:80ch}
+.tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.done{border-color:var(--ok);color:var(--ok)}
+.tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
+.wrap>h2{font-size:19px;margin:24px 0 6px}
+.prs{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.prs li{color:var(--mut)}
+.prs a{color:var(--ink);font-variant-numeric:tabular-nums}
+.prs li.off{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
+.key span{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.mock{font-size:14px;font-weight:500}
+.links{display:block;font-size:14px}
+.slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.slices .name{font-weight:500}
+.mocks{max-width:820px}
+aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+aside h2{font-size:17px;margin:0 0 8px}
+aside ul{margin:0;padding-left:18px}
+aside p{margin:0;color:var(--mut);font-size:14px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mut)}
+.nav{font-size:15px;margin:-16px 0 24px}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+.crumbs .sep{margin:0 8px}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
+.day{border-top:2px solid var(--ink);padding:12px 0 18px}
+.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
+.day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.day h2 .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.now{margin:8px 0 4px;font-weight:500}
+.day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
+.day dt{color:var(--mut);font-size:14px;padding-top:2px}
+.day dd{margin:0}
+.day dd ul{margin:0;padding-left:18px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.chips li{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px}
+.chips li.off{border-style:dashed;border-color:var(--mut)}
+.quiet{color:var(--mut);margin:8px 0 0}
+.ok{color:var(--ok)}
+.bad{color:light-dark(#b3261e,#ff8a80)}
+.note{border-left:3px solid var(--acc);padding:6px 12px;margin-top:12px;background:light-dark(#fff,#202226);border-radius:0 6px 6px 0}
+.note h3{font-size:16px;margin:0}
+.note h4{font-size:14px;margin:10px 0 2px}
+.note p,.note ul{margin:4px 0 0}
+.note small{color:var(--mut)}
+.month h2{font-size:17px;margin:18px 0 6px}
+.month ul{list-style:none;margin:0;padding:0;font-size:14px}
+.month li{padding:3px 0;border-bottom:1px solid var(--line)}
+.plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../health.html">Health</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">2026-12-04, during M2.2</span></nav>
+<header class="top"><h1>Repo health review: 2026-12-04, during M2.2</h1><a class="repo" href="https://github.com/laraande/apron-tui/blob/main/docs/health/2026-12-04-m2.2.md">The review on GitHub</a></header>
+<p class="lede">To decide on a recommendation, change its <code>Decision:</code> line in <code>docs/health/2026-12-04-m2.2.md</code>, in a pull request, to <code>accepted</code> (it becomes a backlog item or a plan row) or <code>ignored: &lt;reason&gt;</code>.
+ <span class="tag now">6 open</span> <span class="tag done">0 accepted</span> <span class="tag off">0 ignored</span></p>
+<ul class="about"><li><b>Commit:</b> <code>2d68865</code> (main after #59)</li><li><b>Milestone:</b> M2.2, between slices c and d. Timings below were updated for main after #61 (M2.2d1 merged).</li><li><b>How:</b> the metrics and the brief in README.md, next to this file</li></ul>
+<div class="mocks">
+<section>
+<h2>Numbers</h2>
+<p>Go lines are code lines: not blank and not comments. Other files are raw lines. <code>protocol/</code> (the spec submodule) is left out.</p>
+<table><thead><tr><th>Type</th><th class="n">Lines</th></tr></thead><tbody><tr><td>Production Go (<code>cmd/</code>, <code>internal/</code>)</td><td class="n">15,998</td></tr><tr><td>Unit tests (with fuzz and property tests)</td><td class="n">21,954</td></tr><tr><td>Test infrastructure (fakeserver, archtest)</td><td class="n">613</td></tr><tr><td>Integration and conformance tests</td><td class="n">187</td></tr><tr><td>Test data, goldens, fuzz seeds</td><td class="n">2,983</td></tr><tr><td>Tooling Go (<code>tools/</code>, code and tests)</td><td class="n">2,318</td></tr><tr><td>Website (mockups, page templates)</td><td class="n">2,564</td></tr><tr><td>CI (workflows, scripts)</td><td class="n">584</td></tr><tr><td>Docs (markdown)</td><td class="n">9,529</td></tr>
+</tbody></table>
+<ul><li>Tests per production line: 1.4.</li><li>Clone groups (dupl, 60 tokens, production): 3. At 100 tokens: 1.</li><li>Functions: 854; average cyclomatic complexity 5.23.</li><li>Functions over cognitive complexity 40: <code>(*pageSignIn).wait</code> 70, <code>(*mdRenderer).table</code> 57, <code>(*Store).applyDelivery</code> 55, <code>(*Shell).roomEvent</code> 55, <code>tailWith</code> 54, <code>loginWith</code> 44.</li><li>Biggest production files (raw lines): <code>internal/client/session.go</code> 1,341, <code>internal/client/recover.go</code> 1,297, <code>cmd/apron-tui/signin.go</code> 934, <code>cmd/apron-tui/tail.go</code> 870.</li></ul>
+</section>
+<section class="verdict">
+<h2>Verdict</h2>
+<p>Don&#39;t refactor now. Copy-paste duplication is near zero, the package layout follows docs/DESIGN.md §2, and archtest enforces it. What is worth fixing is the same job written in different shapes, in two places: the set-up code of <code>cmd/apron-tui</code>, and the two big <code>internal/client</code> files. Do it at the boundary between M2.2f and M2.3, and in M2.3&#39;s sign-in slice.</p>
+</section>
+<section>
+<h2>Recommendations</h2>
+<article class="rec" id="rec-1">
+ <header><span class="num">1</span><h3>Shared set-up for the commands</h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd><code>login</code>, <code>tail</code>, <code>logout</code> and part of the default UI command each load the config, pick the server address, open and load the token store, and print each error the same way (login.go:197–226, tail.go:168–220, logout.go:78–104, ui.go:49–70). The <code>--debug</code> log opening and the <code>--name</code>/<code>--token</code> checks are copied between login.go and tail.go, and the control-character test is written inline three times although sanitize has one. Helpers: <code>resolveServer</code>, <code>openDebug</code>, <code>checkName</code>, and an exported <code>sanitize.HasControl</code>.</dd><dt>Why</dt><dd>about 100 lines fewer, and <code>tailWith</code> and <code>loginWith</code> lose most of their complexity.</dd><dt>Risk</dt><dd>low. The <code>*With</code> tests pin the exact messages. These are sign-in paths, so the conformance run is needed.</dd><dt>When</dt><dd>between M2.2f and M2.3.</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-2">
+ <header><span class="num">2</span><h3>Split <code>client/session.go</code> and <code>client/recover.go</code>, add <code>client/doc.go</code></h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd>both files hold methods of one type (35 and 44 methods). Split them into about 8 files by topic: session, reasons, ping, sign-in, messages, tracking, recovery, live messages. Add a doc.go that traces a frame end to end. Merge the 12 lines that <code>messageFrame</code> and <code>applyMessage</code> both use to decode a message, and give the silence timeout one function (<code>2×interval+10s</code> is written in both bare.go:184 and session.go:835).</dd><dt>Why</dt><dd>one frame&#39;s path goes back and forth between the two files about five times before it reaches the store, and nothing describes that path: the package comment, in session.go, doesn&#39;t.</dd><dt>Risk</dt><dd>moves only, no change in behavior. Noisier <code>git blame</code>, and conflicts with open branches.</dd><dt>When</dt><dd>between M2.2f and M2.3.</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-3">
+ <header><span class="num">3</span><h3>One paste-input loop for sign-in</h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd><code>pageSignIn.wait</code> (signin.go:642–780) and <code>readToken</code> (schemes.go:236–295) build the same loop: a <code>PasteReader</code>, a quiet timer, a keys channel, end of input and cancel. A <code>pasteInput</code> type serves both, and gives M2.3 the stoppable stdin reader DESIGN asks for. Make one sign-in attempt a function, so <code>wait</code> drops from 70 to about 25.</dd><dt>Why</dt><dd>the most complex function in the repo, and M2.3 changes it anyway.</dd><dt>Risk</dt><dd>sign-in paths; the conformance run covers both redirect modes.</dd><dt>When</dt><dd>in M2.3&#39;s sign-in slice.</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-4">
+ <header><span class="num">4</span><h3>Split <code>ui/view.go</code></h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd>move the line-drawing basics (view.go:27–175) to <code>ui/line.go</code> and the sidebar to <code>ui/sidebar.go</code>.</dd><dt>Why</dt><dd>M2.2d&#39;s pane PRs add the message pane to the same file.</dd><dt>Risk</dt><dd>low; goldens pin the screens.</dd><dt>When</dt><dd>before M2.2d2, the pane PR.</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-5">
+ <header><span class="num">5</span><h3>Split the markdown table renderer</h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd><code>(*mdRenderer).table</code> has three phases: collect cells, the narrow fallback, the grid. Make them three functions of about 30 lines.</dd><dt>Why</dt><dd>cognitive complexity 57, and the complexity isn&#39;t needed.</dd><dt>Risk</dt><dd>low; the goldens pin the output byte for byte.</dd><dt>When</dt><dd>when the table code is next touched (M2.2d1 changed <code>render</code> but not the table).</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-6">
+ <header><span class="num">6</span><h3>One method per room event; pull out <code>applyMembers</code></h3><span class="tag now">open</span></header>
+ <dl><dt>What</dt><dd><code>(*Shell).roomEvent</code> dispatches 8 short event cases; give each its own method. In <code>(*Store).applyDelivery</code>, move the members block (room.go:178–229) to <code>applyMembers</code>.</dd><dt>Why</dt><dd>both are complex because the spec rules are, but <code>roomEvent</code> is one long flat switch that M2.2e/f will add cases to, and <code>applyDelivery</code> nests deeply.</dd><dt>Risk</dt><dd>low; property tests and fixtures cover the store.</dd><dt>When</dt><dd>as M2.2e/f and store work touch them.</dd>
+ <dt>Decision</dt><dd>open</dd>
+ </dl>
+</article>
+</section>
+<section>
+<h2>Not worth doing</h2>
+<ul><li>Merging the versioned-file helpers in config, auth and persist: the copies are deliberate, because <code>config</code> must stay a leaf package (archtest).</li><li>Merging the server error-code tables: they serve different situations.</li><li>Merging the two sign-in paths: they share their parts through <code>internal/auth</code>.</li><li>Unifying the <code>keys</code> tool&#39;s drawing code with the shell&#39;s: <code>keys</code> is a developer tool for recording terminals, and its raw SGR spans suit it.</li><li>One <code>ErrNewerFile</code>: it is declared in <code>config</code> and <code>auth</code>, and the leaf rule keeps them apart, like the helpers above.</li></ul>
+</section>
+<section>
+<h2>Checked by hand</h2>
+<p>The numbers were measured again by a second reviewer with its own counter, following README.md&#39;s rules, with the same result. The set-up steps, the line ranges, the method counts and the silence timeout were checked against the code at <code>2d68865</code>.</p>
+</section>
+</div>
+</div>
+</body>
+</html>
+

@@ -77,6 +77,35 @@ summary{cursor:pointer;color:var(--mut)}
 .month ul{list-style:none;margin:0;padding:0;font-size:14px}
 .month li{padding:3px 0;border-bottom:1px solid var(--line)}
 .plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
 </style>
 </head>
 <body>
@@ -91,11 +120,11 @@ summary{cursor:pointer;color:var(--mut)}
  <h2><span class="tag">Today</span> Friday 4 December 2026</h2>
  <p class="now">Now: M2.2 · a done · b done · g done · c done · d in progress: d1 done (#61), d2 (m2/pane) · e planned · f planned</p>
  <dl>
-  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): the help screen (M2.2g)"><a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <span class="id">M2.2g</span> the help screen</li><li class="off" title="fix(sanitize): one width table for the layout and the renderer"><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer</li><li title="feat(ui): sidebar and switcher (M2.2c)"><a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <span class="id">M2.2c</span> sidebar and switcher</li><li class="off" title="feat(pages-index): breadcrumbs on the site and a bar on each mockup"><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> breadcrumbs on the site and a bar on each mockup</li><li class="off" title="docs(design): the server panel and log"><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> the server panel and log</li><li class="off" title="feat(ui): the message pane (M2.2d)"><a href="https://github.com/laraande/apron-tui/pull/60">#60</a> the message pane (M2.2d)</li><li title="feat(client): the watched room&#39;s view and the parts of a message row (M2.2d1)"><a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <span class="id">M2.2d</span> the watched room&#39;s view and the parts of a message row (M2.2d1)</li><li class="off" title="fix(ui): name an untitled private room after its people (N85)"><a href="https://github.com/laraande/apron-tui/pull/62">#62</a> name an untitled private room after its people (N85)</li></ul></dd>
-  <dt>To plan</dt><dd>3 of 8 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(repo-health): repo health on the site, and the first review"><a href="https://github.com/laraande/apron-tui/pull/63">#63</a> repo health on the site, and the first review</li><li class="off" title="fix(client): load a thread when the pane opens it"><a href="https://github.com/laraande/apron-tui/pull/64">#64</a> load a thread when the pane opens it</li></ul></dd>
+  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): the help screen (M2.2g)"><a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <span class="id">M2.2g</span> the help screen</li><li class="off" title="fix(sanitize): one width table for the layout and the renderer"><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer</li><li title="feat(ui): sidebar and switcher (M2.2c)"><a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <span class="id">M2.2c</span> sidebar and switcher</li><li class="off" title="feat(pages-index): breadcrumbs on the site and a bar on each mockup"><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> breadcrumbs on the site and a bar on each mockup</li><li class="off" title="docs(design): the server panel and log"><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> the server panel and log</li><li class="off" title="feat(ui): the message pane (M2.2d)"><a href="https://github.com/laraande/apron-tui/pull/60">#60</a> the message pane (M2.2d)</li><li title="feat(client): the watched room&#39;s view and the parts of a message row (M2.2d1)"><a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <span class="id">M2.2d</span> the watched room&#39;s view and the parts of a message row (M2.2d1)</li><li class="off" title="fix(ui): name an untitled private room after its people (N85)"><a href="https://github.com/laraande/apron-tui/pull/62">#62</a> name an untitled private room after its people (N85)</li><li class="off" title="feat(repo-health): repo health on the site, and the first review"><a href="https://github.com/laraande/apron-tui/pull/63">#63</a> repo health on the site, and the first review</li></ul></dd>
+  <dt>To plan</dt><dd>3 of 9 in the plan</dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="fix(client): load a thread when the pane opens it"><a href="https://github.com/laraande/apron-tui/pull/64">#64</a> load a thread when the pane opens it</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer · <a href="https://github.com/laraande/apron-tui/pull/62">#62</a> name an untitled private room after its people (N85)</dd>
-  <dt>Reviews</dt><dd><details><summary>what the reviews of 8 merged PRs found</summary>
+  <dt>Reviews</dt><dd><details><summary>what the reviews of 9 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/55">#55</a></p><ul><li><b>Code review</b> (/code-review high): 8 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec-architect review:</b> no blocking findings.</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>Short review of the hint commit</b> (abe3f10, after the PR opened): a one-line change to the selection hint, with <code>TestHelpHintInSelection</code> (failed before the change) and two updated <code>TestShellGolden</code> files.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/56">#56</a></p><ul><li><b>Code review</b> (/code-review high): 7 findings.</li><li><b>Security review:</b> no findings at the threshold.</li><li><b>Spec-architect review:</b> no spec violation.</li><li><b>Re-check of the fixes:</b> one bug.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/57">#57</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 9 findings:</li><li><b>Security review</b> (<code>/security-review</code>): one finding, a public thread could forge the private lock (above).</li><li><b>Spec review</b> (spec-architect): 8 findings plus the Tracker.</li><li><b>Re-check of the fixes</b>: one bug, a room whose catch-up had failed got <code>…</code> back for good after an identity change.</li><li><b>After the reviews</b>: the thread sort fix and the backlog item got a short review of their own.</li></ul>
@@ -104,10 +133,11 @@ summary{cursor:pointer;color:var(--mut)}
    <p><a href="https://github.com/laraande/apron-tui/pull/60">#60</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high): ten findings, all fixed.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): eight findings.</li><li><b>Re-check of the fixes</b> found three more, fixed with tests:</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/61">#61</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), five findings:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect), five findings:</li><li><b>Re-check of the fixes</b> found one more bug: when no listing would ever come (<code>room_list</code> answered <code>unsupported</code>, or <code>rooms</code> gone), N84&#39;s hiding never ended.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/62">#62</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), eight findings, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no findings at its bar.</li><li><b>Spec review</b> (spec-architect), seven findings:</li><li><b>Re-check of the fixes</b> found two more, both fixed with tests:</li></ul>
+   <p><a href="https://github.com/laraande/apron-tui/pull/63">#63</a></p><ul><li><b>Mockup step:</b> a code review (12 findings plus minor ones, all fixed, and one more from the re-check, also fixed) and a security review (nothing found).</li><li><b>Code review (high), code step:</b> one important finding, fixed.</li><li><b>Re-check of the fixes:</b> no new bugs, and <code>RemoveAll</code> is confirmed safe in every publish path.</li><li><b>Security review:</b> nothing at confidence 8 or above.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>36 runs: 31 passed, 4 cancelled, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>35 runs: 34 passed, 1 running · median 1 min</dd>
-  <dt>PRs</dt><dd>open to merge: median 23 min, longest 7 h 27 min (<a href="https://github.com/laraande/apron-tui/pull/55">#55</a>)</dd>
+  <dt>CI</dt><dd>37 runs: 32 passed, 4 cancelled, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>36 runs: 35 passed, 1 running · median 1 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 31 min, longest 7 h 27 min (<a href="https://github.com/laraande/apron-tui/pull/55">#55</a>)</dd>
  </dl>
 </article>
 <article class="day">
@@ -231,12 +261,16 @@ summary{cursor:pointer;color:var(--mut)}
 </section>
 <section>
  <h2>Open previews</h2>
- <ul><li><a href="https://github.com/laraande/apron-tui/pull/63">#63</a> feat(repo-health): repo health on the site, and the first review
- <span class="links"><a class="mock" href="pr-preview/pr-63/mockups/health.html">health</a> · <a href="pr-preview/pr-63/">preview</a></span></li></ul>
+ <p>No pull request has a preview now.</p>
+</section>
+<section>
+ <h2>Repo health</h2>
+ <p>6 open recommendations; the numbers start with main's next publish.</p>
+ <p style="margin-top:8px"><a href="health.html">Repo health →</a></p>
 </section>
 <section>
  <h2>Mockups</h2>
- <p><a href="mockups/">All 6 mockups, 1 proposed change →</a></p>
+ <p><a href="mockups/">All 6 mockups →</a></p>
 </section>
 </aside>
 </div>

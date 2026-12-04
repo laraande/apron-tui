@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview of #63: apron-tui mockups</title>
+<title>apron-tui repo health</title>
 <style>
  
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
@@ -109,21 +109,26 @@ td.n,th.n{text-align:right}
 </style>
 </head>
 <body>
-<div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/63">pull request #63</a>: its mockups. <a href="../../../">The site from main</a></div>
 <div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../">PR #63 preview</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Mockups</span></nav>
-<header class="top"><h1>apron-tui</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
-<p class="lede">Terminal client for the <a href="https://apron.chat/">Apron chat protocol</a>. The mockups in <code>docs/mockups</code>: pages made to agree on a design before its code, kept after the work merges as a record of what was chosen.</p>
-<p class="nav"><a href="../plan.html">The plan</a></p>
-<ul class="slices mocks">
- <li><span class="id">M2.2a</span><span class="name">render</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a> <a class="mock" href="./m2.2a-render.html">m2.2a-render.html</a></li>
- <li><span class="id">M2.2b</span><span class="name">welcome &#43; shell</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/47">#47</a> <a href="https://github.com/laraande/apron-tui/pull/51">#51</a> <a class="mock" href="./m2.2b-shell.html">m2.2b-shell.html</a></li>
- <li><span class="id">M2.2g</span><span class="name">help</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <a class="mock" href="./m2.2g-help.html">m2.2g-help.html</a></li>
- <li><span class="id">M2.2c</span><span class="name">sidebar &#43; switcher</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <a class="mock" href="./m2.2c-sidebar.html">m2.2c-sidebar.html</a></li>
- <li><span class="id">M2.2d</span><span class="name">message pane</span><span class="tag later">in progress: d1 done (#61), d2 (m2/pane)</span> <a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <a class="mock" href="./m2.2d-pane.html">m2.2d-pane.html</a></li>
- <li><span class="name">Not in the plan</span> <a class="mock" href="./health.html">health.html</a></li>
- <li><span class="name">Not in the plan</span> <a class="mock" href="./journal.html">journal.html</a></li>
-</ul>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="./">apron-tui</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Health</span></nav>
+<header class="top"><h1>Repo health</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
+<p class="lede">How big the code is, where it repeats itself and where it is hard to follow. A review turns the numbers into recommendations to decide on.</p>
+<div class="cols">
+<main>
+<p class="quiet">No numbers yet: the first are measured on main's next publish.</p>
+</main>
+<aside>
+<section>
+ <h2>Reviews</h2>
+ <ul><li><a href="health/2026-12-04-m2.2.html">2026-12-04, during M2.2</a> <span class="tag now">6 open</span></li></ul>
+ <p style="margin-top:8px">A review is done at each move between milestones, or when asked: "run the repo health review".</p>
+</section>
+<section>
+ <h2>How it is measured</h2>
+ <p>Every night on main, with pinned versions of dupl, gocyclo and gocognit, by <code>.github/scripts/health-measure.sh</code>.</p>
+</section>
+</aside>
+</div>
 </div>
 </body>
 </html>
