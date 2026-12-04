@@ -70,7 +70,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	switch rest[0] {
 	case "tail":
-		return runTail(ctx, rest[1:], o, e)
+		return runTail(ctx, rest[1:], o, e, stderr)
 	case "login":
 		return runLogin(ctx, rest[1:], o, e, stderr)
 	case "logout":

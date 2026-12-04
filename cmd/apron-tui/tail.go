@@ -57,6 +57,8 @@ flags:
 type tailEnv struct {
 	getenv     func(string) string // nil: no environment
 	stdin      io.Reader           // nil: empty
+	term       terminal            // asked on for an insecure connection (N79); nil: none
+	errTTY     bool                // stderr is a terminal, where the question shows
 	configDir  func() (string, error)
 	stateDir   func() (string, error)
 	newSession func(client.Config) (*client.Session, error)
@@ -67,6 +69,7 @@ type tailEnv struct {
 var defaultTailEnv = tailEnv{
 	getenv:     os.Getenv,
 	stdin:      os.Stdin,
+	term:       stdTerminal{os.Stdin},
 	configDir:  config.Dir,
 	stateDir:   config.StateDir,
 	newSession: client.New,
@@ -74,8 +77,13 @@ var defaultTailEnv = tailEnv{
 	loc:        time.Local,
 }
 
-func runTail(ctx context.Context, args []string, o, e *out.Printer) int {
-	return tailWith(ctx, defaultTailEnv, args, o, e)
+func runTail(ctx context.Context, args []string, o, e *out.Printer, stderr io.Writer) int {
+	env := defaultTailEnv
+	// N79: the insecure question shows on stderr, so it must be a terminal.
+	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		env.errTTY = true
+	}
+	return tailWith(ctx, env, args, o, e)
 }
 
 func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer) int {
@@ -90,7 +98,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	asJSON := fs.Bool("json", false, "print one JSON object per change, all strings ASCII-escaped")
 	debug := fs.Bool("debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
 	roomFlag := fs.String("room", "", "print only this room, by id or title")
-	insecure := fs.Bool("insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
+	insecure := fs.Bool("insecure", false, "for development: connect ws:// to another machine (no encryption) without asking; certificates are still checked")
 	var resume resumeFlag
 	fs.Var(&resume, "resume", "start each room where the last --resume run stopped, and save where this one stops; --resume=name keeps separate positions under name (default: default)")
 	fs.Usage = func() {
@@ -211,11 +219,15 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		storedToken = a.Scheme == "token"
 	}
 
+	insecureOK, code := confirmInsecure(ctx, "tail", addr, *insecure, env.term, env.errTTY, e)
+	if code != 0 {
+		return code
+	}
 	// N63: without a saved position, tail starts from now; after a room was
 	// cleared it prints what the server kept (docs/DESIGN.md §6.8, N20).
 	// tail prints every joined room, threads included, so each joined
 	// thread counts as opened and recovers after a reconnect.
-	ccfg := client.Config{Address: addr, Insecure: *insecure, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
+	ccfg := client.Config{Address: addr, Insecure: insecureOK, Credentials: creds, Name: *name, Agent: "apron-tui/" + version,
 		Start: client.StartAtHead, Rebuild: client.StartFromFloor, OpenThreads: true}
 	var res *resumer
 	if resume.on {

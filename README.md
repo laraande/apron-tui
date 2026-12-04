@@ -39,8 +39,19 @@ An address is a WebSocket URL such as `wss://chat.example/ws`. A bare host name
 means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
 `chat.example/ws`. `ws://` (no encryption) works only for a server on this
 machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
-included, needs `wss://`, or `--insecure`, which sends the token and every
-message in clear text.
+included, should use `wss://`. A `ws://` address of another machine is an
+insecure connection: the token and every message cross the network in
+clear text. `login` and `tail` ask first, every time:
+
+```text
+ws:// to another machine is not encrypted: your token and every message cross the network in clear text.
+Insecure connection to ws://192.168.1.10:8080/. Do you wish to continue? [y/N]
+```
+
+Type `y` (or `yes`) and Enter to connect; Enter alone, or anything else, is
+no. What you typed before the question is not taken as the answer. The
+answer is never saved. Without a terminal to ask on (stdin and stderr), the
+answer is no. `--insecure` answers yes ahead of time, for development.
 
 ## `apron-tui` (the UI)
 
@@ -54,8 +65,7 @@ server in `servers.toml` that has a stored account (from `login` or
 account shows `signed out`. A server it cannot connect shows `not
 connected`, with why in the status bar: a `ws://` address of another
 machine, which is an insecure connection (the UI will ask before
-connecting one in a later version; `--insecure` on `login` and `tail` is
-for development), or an account file from a newer apron-tui. With no server at all, it opens a welcome
+connecting one in a later version, as `login` and `tail` do), or an account file from a newer apron-tui. With no server at all, it opens a welcome
 screen that explains addresses. Signing in from inside the UI comes later:
 for now, quit and run `apron-tui login <address>`.
 
@@ -178,7 +188,8 @@ passkey from that attempt, which you can delete.
 | `--insecure` | As for `tail`. |
 
 Exit status: 0 when the account is stored; 1 when the sign-in is cancelled or
-fails, or nothing could be stored; 2 for a usage error.
+fails, nothing could be stored, or you answer no to an insecure connection;
+2 for a usage error, or an insecure connection without a terminal to ask on.
 
 ## `apron-tui tail`
 
@@ -240,7 +251,7 @@ user stored for that server unless you add `--replace`.
 | `--json` | One JSON object per change, for scripts. |
 | `--resume[=name]` | Start each room where the last `--resume` run stopped, and save where this one is as it goes. See below. |
 | `--debug` | Log every frame to the server's `debug.log` (tail prints where), with tokens redacted, and how each connection ended (close code, error, time since the last frame). Message text is included. |
-| `--insecure` | Allow `ws://` to a server not on this machine. Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
+| `--insecure` | For development: connect `ws://` to a server not on this machine without asking (see [Server addresses](#server-addresses)). Nothing is encrypted: the token and every message cross the network in clear text. It never turns off certificate checks for `wss://`. |
 
 When the connection drops, `tail` reconnects by itself and says so on
 stderr (`tail: reconnecting in 4s at 14:31:35: connection lost (reset)`),
@@ -277,8 +288,9 @@ seconds' worth) may print again. A room it has no position for yet prints from n
   one starts from the saved positions but saves nothing, and says so.
 
 Exit status: 0 after Ctrl-C; 1 when the server signs you out, sign-in fails,
-the address can never work, or a config or state file is refused; 2 when the command cannot start: a usage
-error, an address that is refused, no account stored for the server, or a
+the address can never work, a config or state file is refused, or you answer
+no to an insecure connection; 2 when the command cannot start: a usage
+error, an address that is refused (an insecure connection without a terminal to ask on included), no account stored for the server, or a
 `'#room'` title that several rooms have.
 
 ### Examples

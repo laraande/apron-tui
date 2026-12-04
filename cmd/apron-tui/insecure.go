@@ -1,0 +1,106 @@
+package main
+
+import (
+	"context"
+	"io"
+	"net/url"
+	"strings"
+
+	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// isInsecure reports a ws:// address of another machine: nothing on that
+// connection is encrypted (docs/DESIGN.md §5.2 step 1, §9.5).
+func isInsecure(addr string) bool {
+	u, err := url.Parse(addr)
+	return err == nil && u.Scheme == "ws" && !auth.IsLoopback(u.Hostname())
+}
+
+// confirmInsecure decides whether cmd may connect addr, before anything is
+// sent. N79: a ws:// address of another machine is asked about every time,
+// defaulting to no, and the answer is never saved; --insecure (flag) is for
+// development and answers yes ahead of time. The question needs a terminal
+// to read the answer from (t) and to show it on (shown: stderr is one);
+// without both, the answer is no. It returns the Insecure value for
+// client.Config and, when cmd must stop, its exit code (2: nobody can be
+// asked, 1: the user said no or the run was cancelled).
+func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
+	if !isInsecure(addr) {
+		return false, 0
+	}
+	c, a := sanitize.Line(cmd), sanitize.Line(addr)
+	if flag {
+		e.Printf("%s: insecure connection to %s (--insecure): the token and every message cross the network unencrypted", c, a)
+		return true, 0
+	}
+	if t == nil || !t.IsTerminal() || !shown {
+		e.Printf("%s: insecure connection to %s: ws:// to another machine is not encrypted. Use wss://; --insecure connects anyway, for development.", c, a)
+		return false, 2
+	}
+	e.Printf("ws:// to another machine is not encrypted: your token and every message cross the network in clear text.")
+	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+addr+". Do you wish to continue? [y/N] "))
+	switch {
+	case err != nil:
+		e.Printf("")
+		e.Printf("%s: cancelled", c)
+		return false, 1
+	case !yes:
+		e.Printf("%s: not connected", c)
+		return false, 1
+	}
+	return true, 0
+}
+
+// inputFlusher is a terminal that can drop input typed before a question.
+type inputFlusher interface{ FlushInput() error }
+
+func (t stdTerminal) FlushInput() error { return flushInput(int(t.f.Fd())) }
+
+// maxAnswer bounds the answer line that is kept; a longer one is a no.
+const maxAnswer = 64
+
+// askYes shows prompt and reads one line from the terminal, which stays in
+// its usual (cooked) mode: the user sees what they type and ends it with
+// Enter, so no key of the answer is left for a later question. y or yes,
+// in any case, is yes; anything else, Enter alone included, is no, and so
+// is input that ends without Enter. Input typed before the prompt is
+// dropped first: it is not the answer. err is ctx's when it ends first.
+func askYes(ctx context.Context, t terminal, e *out.Printer, prompt sanitize.Safe) (bool, error) {
+	if f, ok := t.(inputFlusher); ok {
+		f.FlushInput() // best effort: without it a typed-ahead line answers
+	}
+	e.Prompt(prompt)
+	got := make(chan bool, 1)
+	go func() { got <- readYes(t) }()
+	select {
+	case yes := <-got:
+		return yes, nil
+	case <-ctx.Done():
+		// The reader stays blocked in Read; the command is ending.
+		return false, ctx.Err()
+	}
+}
+
+// readYes reads up to the first line end and reports whether that line
+// says yes.
+func readYes(r io.Reader) bool {
+	var line []byte
+	buf := make([]byte, 256)
+	for {
+		n, err := r.Read(buf)
+		for _, b := range buf[:n] {
+			if b == '\n' || b == '\r' {
+				w := strings.ToLower(strings.TrimSpace(string(line)))
+				return len(line) <= maxAnswer && (w == "y" || w == "yes")
+			}
+			if len(line) <= maxAnswer {
+				line = append(line, b)
+			}
+		}
+		if err != nil {
+			return false
+		}
+	}
+}
