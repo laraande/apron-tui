@@ -7,6 +7,9 @@ are not part of apron-tui.
   `.github/workflows/pages.yml`): the project journal, from GitHub's pull
   requests and workflow runs and the notes in `docs/journal`; the plan,
   from `docs/PLAN.md`; and the list of every mockup in `docs/mockups`.
+  Each page has a breadcrumb trail, and the site's copy of each mockup
+  gets one as a bar after `<body>`; the files in `docs/mockups` are left
+  as they are.
 
 A tool may move to a module of its own and serve other projects, so:
 

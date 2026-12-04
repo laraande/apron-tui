@@ -1,0 +1,14 @@
+{{/* The breadcrumb trail of the site's own pages: a []Crumb. */}}
+{{- define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb">
+{{- range $i, $c := .}}{{if $i}}<span class="sep" aria-hidden="true">›</span>{{end}}
+{{- if $c.Href}}<a href="{{$c.Href}}">{{$c.Name}}</a>{{else}}<span aria-current="page">{{$c.Name}}</span>{{end}}
+{{- end}}</nav>{{end}}
+
+{{- /* The same trail as a bar at the top of a mockup's copy on the site.
+     A mockup has its own stylesheet, so every element is styled inline,
+     from all:initial; only the focus ring needs a rule. */}}
+{{- define "bar"}}<style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere">
+{{- range $i, $c := .}}{{if $i}}<span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span>{{end}}
+{{- if $c.Href}}<a href="{{$c.Href}}" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">{{$c.Name}}</a>
+{{- else}}<span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">{{$c.Name}}</span>{{end}}
+{{- end}}</nav>{{end}}
