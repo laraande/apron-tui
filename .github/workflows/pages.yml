@@ -22,7 +22,10 @@ on:
       - docs/mockups/**
       - docs/PLAN.md
       - docs/journal/**
+      - docs/health/**
       - tools/pages-index/**
+      - tools/repo-health/**
+      - .github/scripts/health-measure.sh
       - .github/workflows/pages.yml
       - .github/scripts/pages-publish.sh
   # Nightly, 12:07 UTC (04:07 PST, 05:07 PDT), late enough for CI's own
@@ -122,6 +125,10 @@ jobs:
             if git cat-file -e FETCH_HEAD:tools/pages-index/journal.go 2>/dev/null; then
               echo "PAGES_JOURNAL_MAIN=1" >> "$GITHUB_ENV"
             fi
+            # Until the health page is on main, main's tool has no -health.
+            if git cat-file -e FETCH_HEAD:tools/pages-index/health.go 2>/dev/null; then
+              echo "PAGES_HEALTH_MAIN=1" >> "$GITHUB_ENV"
+            fi
           fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             go build -o "$RUNNER_TEMP/pages-index-pr" ./tools/pages-index
@@ -140,7 +147,17 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/pages-publish.sh publish mockups docs/mockups
+        run: |
+          # The repo's health, measured on the commit this run checked out
+          # (main). A failed measure leaves the day out, never the publish.
+          if [ -x .github/scripts/health-measure.sh ]; then
+            if .github/scripts/health-measure.sh "$RUNNER_TEMP/health.json"; then
+              export PAGES_HEALTH=$RUNNER_TEMP/health.json
+            else
+              echo "::warning::the repo health measure failed; today's numbers are left out"
+            fi
+          fi
+          .github/scripts/pages-publish.sh publish mockups docs/mockups
       - name: Does the pull request change the mockups?
         id: touched
         if: github.event_name == 'pull_request' && github.event.action != 'closed'

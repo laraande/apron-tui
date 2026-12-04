@@ -4,12 +4,14 @@
 // pull requests and workflow runs and the notes in docs/journal; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
 // requests and mockups; and mockups/index.html, the list of every mockup,
-// when there are any, with the ones open pull requests propose. Every
-// page has a breadcrumb trail, and the site's copy of each mockup gets
+// when there are any, with the ones open pull requests propose; and on
+// main, health.html, the repo's health from the days' numbers the site
+// keeps in data/health and the reviews of -health (docs/health), with a
+// page per review in health/. Every page has a breadcrumb trail, and the site's copy of each mockup gets
 // one as a bar after <body> (the files in docs/mockups are left as they
 // are). It is repo tooling, not part of apron-tui.
 //
-//	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-zone <name>]
+//	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-health <dir>] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
 //
 // Without -preview it writes <dir>/index.html, <dir>/plan.html and
@@ -59,6 +61,7 @@ func run(args []string) error {
 	runsFile := fs.String("runs", "", "JSON of the workflow runs")
 	jobsFile := fs.String("jobs", "", "JSON of the failed runs' jobs, by run id")
 	notesDir := fs.String("notes", "", "the journal notes (docs/journal)")
+	healthReviews := fs.String("health", "", "the repo health reviews (docs/health)")
 	nowFlag := fs.String("now", "", "the time to build for (RFC 3339; default now)")
 	// The journal's days run midnight to midnight here: the project's
 	// working day. GitHub's times are UTC, where an evening's work in the
@@ -150,21 +153,53 @@ func run(args []string) error {
 		}
 		pg.Previews = pv
 		linkProposed(pg.Previews, pg.Proposed)
+		// The health page is main's: the days' numbers the site keeps,
+		// and the reviews.
+		days, err := loadSnapshots(*site)
+		if err != nil {
+			return err
+		}
+		reviews, err := loadReviews(*healthReviews)
+		if err != nil {
+			return err
+		}
+		pg.Health = buildHealth(days, reviews)
 	}
-	files := [][2]string{{"journal", "index.html"}, {"plan", "plan.html"}}
+	type file struct {
+		page, out string
+		review    *Review
+	}
+	files := []file{{"journal", "index.html", nil}, {"plan", "plan.html", nil}}
 	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
-		files = append(files, [2]string{"mockups", filepath.Join("mockups", mockupsIndex)})
+		files = append(files, file{"mockups", filepath.Join("mockups", mockupsIndex), nil})
 	}
-	for _, p := range files {
-		out, err := render(p[0], pg)
+	if *preview == 0 {
+		// The health pages are main's docs/health and the site's numbers
+		// as they are now: a review renamed or removed takes its page with
+		// it, and with neither there is no health page.
+		for _, p := range []string{"health", "health.html"} {
+			if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
+				return err
+			}
+		}
+	}
+	if pg.Health != nil {
+		files = append(files, file{"health", "health.html", nil})
+		for _, r := range pg.Health.Reviews {
+			files = append(files, file{"review", filepath.Join("health", r.Name+".html"), r})
+		}
+	}
+	for _, f := range files {
+		pg.Review = f.review
+		out, err := render(f.page, pg)
 		if err != nil {
 			return err
 		}
 		// mockups/ may be missing: main has none, a pull request proposes one.
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p[1])), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f.out)), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, p[1]), out, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, f.out), out, 0o644); err != nil {
 			return err
 		}
 	}

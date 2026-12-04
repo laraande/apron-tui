@@ -1,0 +1,6 @@
+{"date":"2026-12-03","commit":"6084e76ad50cc0598828a54bbdb77b9432f0cdbf","lines":{"production":14677,"tests":20795,"testdata":2360,"docs":9191},
+ "packages":[{"path":"internal/ui","code":3000,"tests":2500}],
+ "clones":[["cmd/apron-tui/login.go:234,245","cmd/apron-tui/tail.go:242,253"]],
+ "funcs":791,"avg_cyclo":5.13,
+ "hot":[{"score":54,"pkg":"main","func":"tailWith","at":"cmd/apron-tui/tail.go:89"}],
+ "biggest":[{"file":"internal/client/session.go","lines":1305}]}

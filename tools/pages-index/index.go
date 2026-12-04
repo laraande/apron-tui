@@ -413,12 +413,14 @@ var pages = template.Must(template.New("").Funcs(funcs("")).ParseFS(tmplFS, "*.t
 
 func funcs(repo string) template.FuncMap {
 	return template.FuncMap{
-		"inline": inline,
-		"class":  statusClass,
-		"dur":    duration,
-		"byjobs": byJobs,
-		"prurl":  func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) },
-		"runurl": func(id int64) string { return fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id) },
+		"inline":      inline,
+		"thousands":   thousands,
+		"reviewLabel": reviewLabel,
+		"class":       statusClass,
+		"dur":         duration,
+		"byjobs":      byJobs,
+		"prurl":       func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) },
+		"runurl":      func(id int64) string { return fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id) },
 	}
 }
 
@@ -449,13 +451,28 @@ type Page struct {
 	Previews []Preview
 	Proposed []Proposed // main's pages only
 	Crumbs   []Crumb    // the trail of the page being drawn
+	Health   *Health    // main's pages only, when there are numbers or reviews
+	Review   *Review    // the review page being drawn
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }
 
-// render draws page name ("journal", "plan" or "mockups") of p.
+// reviewLabel names review r in a trail and a list: its title without
+// "Repo health review: ".
+func reviewLabel(r *Review) string {
+	if r == nil {
+		return ""
+	}
+	return strings.TrimPrefix(r.Title, "Repo health review: ")
+}
+
+// render draws page name ("journal", "plan", "mockups", "health" or
+// "review") of p.
 func render(name string, p Page) ([]byte, error) {
 	p.Crumbs = trail(p.Preview, name, "")
+	if name == "review" {
+		p.Crumbs = trail(p.Preview, name, reviewLabel(p.Review))
+	}
 	t, err := pages.Clone()
 	if err != nil {
 		return nil, err

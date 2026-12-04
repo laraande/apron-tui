@@ -280,19 +280,31 @@ func TestGolden(t *testing.T) {
 	}
 	base := []string{"-site", site, "-plan", "testdata/plan.md", "-repo", "laraande/apron-tui",
 		"-prs", "testdata/prs.json", "-runs", "testdata/runs.json", "-jobs", "testdata/jobs.json",
-		"-notes", "testdata/journal", "-now", "2026-12-03T20:00:00Z", "-zone", "America/Los_Angeles"}
+		"-notes", "testdata/journal", "-health", "testdata/health", "-now", "2026-12-03T20:00:00Z", "-zone", "America/Los_Angeles"}
+	// A review renamed or removed on main: its old page goes.
+	stale := filepath.Join(site, "health", "2026-11-01-old.html")
+	if err := os.MkdirAll(filepath.Dir(stale), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	// Main twice: the second run sees the list the first wrote.
 	for range 2 {
 		if err := run(base); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Errorf("a removed review's page is still on the site (%v)", err)
+	}
 	if err := run(append(base, "-preview", "44")); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"index.html", "plan.html", "mockups/index.html",
 		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html",
-		"mockups/m2.2a-render.html", "pr-preview/pr-44/mockups/m2.2b-shell.html"} {
+		"mockups/m2.2a-render.html", "pr-preview/pr-44/mockups/m2.2b-shell.html",
+		"health.html", "health/2026-12-04-m2.2.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
 			t.Fatal(err)
