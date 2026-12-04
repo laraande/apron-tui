@@ -390,6 +390,45 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and README and the help list its key.
 
+### `apron-tui servers`: the server list on the command line
+
+- **What:** a command that prints, for each server in `servers.toml`, what
+  the UI's server panel shows at its top (docs/DESIGN.md §8.13): the
+  address (without its query, which may carry a secret), whether an account is stored (scheme and `user_id`, never the
+  token), the server's `title`, protocol version and capabilities when
+  `--check` connects to ask, and where its files are. Useful over SSH,
+  and when the UI does not start.
+- **Proposal:** offline by default (the files only); `--check` connects
+  to each server, reads its `server` frame, and closes without signing
+  in. `--check` follows the insecure-connection rule (DESIGN §5.2, N79):
+  a `ws://` address on another machine is asked about, and with no
+  terminal it is skipped as `not checked (insecure)`. Output through
+  `internal/out` and `sanitize`, like `tail`.
+- **Why later:** the user chose it as an optional extra to the server
+  panel (2026-12-04); the panel in M2.4 comes first, and this command
+  reuses it.
+- **Done when:** README lists the command; golden tests for one, several,
+  and no servers, and an address with a query printed without it; a
+  hostile-data test for what `--check` prints; a test that `--check`
+  without a terminal skips an insecure address.
+
+### Edit `config.toml` from the UI, in `$EDITOR`
+
+- **What:** a key or command (`/config` once commands exist) that opens
+  `config.toml` in `$VISUAL` or `$EDITOR`, then reloads it when the editor
+  exits, as `git commit` does.
+- **Proposal:** the UI gives the terminal to the editor (`tea.Exec`), runs it on
+  the file itself (it may be a symlink into a dotfiles
+  checkout), and reloads; a file that does not parse, or fails the
+  ownership checks (docs/DESIGN.md §9.6, V-S-7), keeps the old settings
+  and says why. The program still never writes `config.toml` (DESIGN
+  §7.1), so comments are kept.
+- **Why later:** the user chose it as an optional extra to the server
+  panel (2026-12-04); until then the file is edited by hand and read at
+  start. Which settings can change without a restart is decided with it.
+- **Done when:** README describes it; a test with a fake editor checks the
+  reload, the parse error, and the ownership refusal.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
