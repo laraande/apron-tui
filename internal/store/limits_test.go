@@ -182,10 +182,11 @@ func TestEvictOrder(t *testing.T) {
 		t.Error("v limited before step 3")
 	}
 
-	// Far over: step 3 trims the room in view to keep, and loading older stops.
+	// Far over: step 3 trims the room in view to keep, and loading older
+	// stops; still over, to its newest EvictKeep, as at the bottom (N92).
 	s = setup(1)
 	rep = s.Evict()
-	if !rep.ViewLimited || ids(s, "v") != "23 24 25" {
+	if !rep.ViewLimited || ids(s, "v") != "24 25" {
 		t.Errorf("report %+v, v = %q", rep, ids(s, "v"))
 	}
 	if s.CanLoadOlder("v") {
@@ -591,4 +592,97 @@ func TestEvictKeepsForwardFillOfRetry(t *testing.T) {
 	s.SetFailed("r", false)
 	s.Cover("r", 6, 31)
 	checkI1(t, s, recs, "r")
+}
+
+// A stuck store (N38) starts its passes again only for a view that may
+// free more: scrolling further back keeps more and does not (found by the
+// M2.2d3 spec review).
+func TestN38_ScrollBackKeepsStuck(t *testing.T) {
+	s := New(Config{Limits: Limits{RecordBytes: 1000}})
+	for i := range 10 {
+		s.ApplyRoomList(proto.RoomListResult{Joined: []jsontext.Value{jsontext.Value(fmt.Sprintf(`{"room_id":"j%d","title":"%s"}`, i, strings.Repeat("x", 100)))}})
+	}
+	s.SetView("v", 500, false)
+	s.Evict()
+	if s.stuck == 0 {
+		t.Fatal("not stuck")
+	}
+	for _, tc := range []struct {
+		keep   LogID
+		bottom bool
+		reset  bool
+	}{
+		{400, false, false}, // further back
+		{0, false, false},   // keep all
+		{300, false, true},  // from keep all
+		{350, false, true},  // forward
+		{350, true, true},   // the bottom
+		{0, true, false},
+		{200, false, true}, // away from the bottom
+	} {
+		s.stuck = 1
+		s.SetView("v", tc.keep, tc.bottom)
+		if got := s.stuck == 0; got != tc.reset {
+			t.Errorf("keep %d bottom %v: reset %v", tc.keep, tc.bottom, got)
+		}
+	}
+	s.stuck = 1
+	s.SetView("w", 200, false)
+	if s.stuck != 0 {
+		t.Error("another room did not reset")
+	}
+}
+
+// N92: a pane left scrolled back does not grow its room without bound.
+// Past RoomMessagesMax it is trimmed as at the bottom, to RoomMessagesKeep;
+// under it, the room keeps what the view needs.
+func TestN92_ScrolledBackCountBound(t *testing.T) {
+	s := New(Config{Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 8, RoomMessagesMax: 20}})
+	s.SetView("v", 1, false)
+	fill(s, "v", 1, 20)
+	if rep := s.Evict(); len(rep.Trimmed) != 0 || len(s.homed["v"]) != 20 {
+		t.Fatalf("at RoomMessagesMax: %+v, %d kept", rep, len(s.homed["v"]))
+	}
+	fill(s, "v", 21, 21)
+	rep := s.Evict()
+	if !rep.ViewLimited || ids(s, "v") != "14 15 16 17 18 19 20 21" {
+		t.Errorf("past RoomMessagesMax: %+v, v = %q", rep, ids(s, "v"))
+	}
+	if s.CanLoadOlder("v") {
+		t.Error("loading older after the trim")
+	}
+}
+
+// N92: scrolled back with keep 0 (all), a store over its byte budget after
+// the other steps trims the room in view as at the bottom.
+func TestN92_ScrolledBackByteBound(t *testing.T) {
+	s := New(Config{Limits: Limits{RecordBytes: 1, EvictKeep: 3}})
+	fill(s, "v", 1, 10)
+	s.SetView("v", 0, false)
+	rep := s.Evict()
+	if !rep.ViewLimited || ids(s, "v") != "8 9 10" {
+		t.Errorf("%+v, v = %q", rep, ids(s, "v"))
+	}
+}
+
+// N92: the room in view goes last: direct-mode scrollback of rooms not in
+// view is freed first (found by the re-check of the M2.2d3 fixes).
+func TestN92_ScrolledBackTrimmedLast(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{EvictKeep: 3}})
+	s.SetTracked("v", true)
+	s.Cover("v", 1, 10)
+	fill(s, "v", 1, 10)
+	s.SetJoined("d", true)
+	b0 := s.Bytes()
+	fill(s, "d", 100, 140)
+	per := (s.Bytes() - b0) / 41
+	// Step 1 leaves d its newest 3; the budget's 9/10 lies between that and
+	// d without them, so only step 4 frees enough.
+	after1 := s.Bytes() - 38*per
+	s.lim.RecordBytes = (after1 - 3*per/2) * 10 / 9
+	s.SetView("v", 0, false)
+	rep := s.Evict()
+	if rep.ViewLimited || ids(s, "v") != "1 2 3 4 5 6 7 8 9 10" || len(s.homed["d"]) != 0 {
+		t.Errorf("%+v; v = %q, d holds %d", rep, ids(s, "v"), len(s.homed["d"]))
+	}
 }

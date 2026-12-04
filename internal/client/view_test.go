@@ -470,3 +470,52 @@ func TestN91_OpenedUntilLeftOrAccountChange(t *testing.T) {
 		})
 	}
 }
+
+// The pane's scroll position reaches the store (Scrolled, store.SetView):
+// scrolled back, the watched room keeps its messages past RoomMessages;
+// back at the bottom, the next eviction trims it at once, with no frame
+// needed (docs/DESIGN.md §4.6). A scroll alone sends no RoomView while
+// nothing changed, nor builds one while nothing was trimmed (found by the
+// spec review), and a new Watch starts at the bottom.
+func TestScrolledReachesStore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		h.s.Watch("a")
+		views(h)
+		var before, after int
+		time.Sleep(ViewEvery) // a build would not wait for the coalescing
+		onLoop(h, func(l *loop) { before = l.st.view.builds })
+		h.s.Scrolled(150, false)
+		if vs := views(h); len(vs) != 0 {
+			t.Errorf("a scroll sent %d views", len(vs))
+		}
+		time.Sleep(ViewEvery)
+		onLoop(h, func(l *loop) { after = l.st.view.builds })
+		// The first read is a command, and a command ends with a build.
+		if after-before > 1 {
+			t.Errorf("a scroll that trimmed nothing built %d views", after-before-1)
+		}
+		lim := store.DefaultLimits()
+		flood(h, c, "a", 101, 101+lim.RoomMessages+50)
+		held := func() (n int) {
+			synctest.Wait()
+			inspect(h, func(s *store.Store) { n = len(s.Homed("a")) })
+			return n
+		}
+		if n := held(); n <= lim.RoomMessages {
+			t.Fatalf("scrolled back, %d messages kept; want more than %d", n, lim.RoomMessages)
+		}
+		h.s.Scrolled(0, true)
+		if n := held(); n > lim.RoomMessages {
+			t.Errorf("at the bottom, %d messages kept; limit %d", n, lim.RoomMessages)
+		}
+		if pos := h.s.watchPos(); pos != (watchPos{room: "a"}) {
+			t.Errorf("at the bottom: %+v", pos)
+		}
+		h.s.Scrolled(9000, false)
+		h.s.Watch("b")
+		if pos := h.s.watchPos(); pos != (watchPos{room: "b"}) {
+			t.Errorf("a new watch: %+v", pos)
+		}
+	})
+}
