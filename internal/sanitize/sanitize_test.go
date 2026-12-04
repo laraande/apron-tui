@@ -1,6 +1,8 @@
 package sanitize
 
 import (
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
@@ -141,7 +143,7 @@ func TestMarks(t *testing.T) {
 		{"after removed control", "\x00\u0301", "◌\u0301", "◌\u0301"},
 		{"after removed escape", "\x1b[1m\u0301", "◌\u0301", "␛◌\u0301"},
 		{"after zero width space", "\u200b\u0301x", "\u200b◌\u0301x", "\u200b◌\u0301x"},
-		// U+1AE5 is a mark in Go's tables but not in uniseg's: capped all the same.
+		// U+1AE5 is a mark in Go's tables but not in the width table's: capped all the same.
 		{"newer marks capped", "e" + strings.Repeat("\u1AE5", 6), "e" + strings.Repeat("\u1AE5", 4), "e" + strings.Repeat("\u1AE5", 4)},
 		{"leading spacing mark", "\u093F\u0915", "◌\u093F\u0915", "◌\u093F\u0915"},
 	}
@@ -377,6 +379,23 @@ func TestN30_SameDisplayedNameSharesKey(t *testing.T) {
 	}
 }
 
+// N30: without Unicode mode 2027 the view draws stand-ins (design §9.1),
+// so strings that draw the same there share a key too: flags fold to their
+// letters, a cluster of several code points to its first (spec review).
+func TestN30_StandInFormSharesKey(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"🇦🇩🇲🇮🇳", "ADMIN"},
+		{"bob🇺🇸", "bobUS"},
+		{"👍🏽", "👍"},
+		{"क्ष", "क"},
+		{"❤️ x", "❤ x"},
+	} {
+		if Key(pair[0]) != Key(pair[1]) {
+			t.Errorf("Key(%q) = %q, Key(%q) = %q", pair[0], Key(pair[0]), pair[1], Key(pair[1]))
+		}
+	}
+}
+
 // S-M4: a Link exposes the URL only through Text (and Host, a part of it):
 // no exported field, no other method returning a string form.
 func TestLinkExposesOnlyText(t *testing.T) {
@@ -448,5 +467,73 @@ func TestIdentTail(t *testing.T) {
 		if got := IdentTail(tc.in, tc.cells).String(); got != tc.want {
 			t.Errorf("IdentTail(%q, %d) = %q, want %q", tc.in, tc.cells, got, tc.want)
 		}
+	}
+}
+
+// A prepended concatenation mark (U+0600) before a letter made one cluster
+// that the width table counts 0 cells, though the terminal draws the
+// letter: Line and Block now drop the marks, as Ident does (code review).
+func TestPrependMarkDoesNotHideWidth(t *testing.T) {
+	in := strings.Repeat("\u0600x", 30)
+	for _, got := range []Safe{Line(in), Block(in), Fit(Line(in), 20)} {
+		if strings.ContainsRune(got.String(), '\u0600') {
+			t.Errorf("%q keeps U+0600", got)
+		}
+		if n := strings.Count(got.String(), "x"); got.Width() < n {
+			t.Errorf("%q: %d cells for %d letters", got, got.Width(), n)
+		}
+	}
+}
+
+// Every code point that joins a space before it into one cluster, by the
+// width table, attaches: it gets a U+25CC base at a line's start, so it
+// cannot join what the layout draws before it (spec review: U+0E33 Thai
+// sara am, U+0EB3, U+FF9E, U+FF9F were missed). And none outside
+// attaches joins the space after it but the ones trimEnd drops.
+func TestAttachesCoversTheTable(t *testing.T) {
+	for r := rune(0x20); r <= 0x10ffff; r++ {
+		if (r >= 0xd800 && r <= 0xdfff) || isControl(r) {
+			continue
+		}
+		n := 0
+		Clusters(" "+string(r), func(string, int) bool { n++; return true })
+		if n == 1 && !attaches(r) {
+			t.Errorf("%U joins the space before it but does not attach", r)
+		}
+	}
+	for _, in := range []string{"ำa", "ﾞ", "ຳ"} {
+		l := Line(in).String()
+		if StringWidth(" "+l) != StringWidth(l)+1 {
+			t.Errorf("Line(%q) = %q joins what comes before it", in, l)
+		}
+	}
+}
+
+// With RUNEWIDTH_EASTASIAN set, … is 2 cells: a cut must leave room for
+// it, or Fit panicked and Line and Ident broke their caps (re-check of the
+// review fixes). The variable is read at start-up, so this runs in a child.
+func TestCutsWithEastAsianWidth(t *testing.T) {
+	if os.Getenv("APRON_TEST_EASTASIAN_CHILD") == "1" {
+		long := strings.Repeat("a", 1000)
+		for cells := 0; cells <= 6; cells++ {
+			if got := Fit(Line(long), cells); got.Width() != cells {
+				t.Errorf("Fit(%d) = %q, %d cells", cells, got, got.Width())
+			}
+			if got := Tail(long, cells); got.Width() > cells {
+				t.Errorf("Tail(%d) = %q, %d cells", cells, got, got.Width())
+			}
+		}
+		if w := Line(long).Width(); w > MaxLineWidth {
+			t.Errorf("Line: %d cells", w)
+		}
+		if w := Ident(long).Width(); w > MaxIdentWidth {
+			t.Errorf("Ident: %d cells", w)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCutsWithEastAsianWidth$", "-test.v")
+	cmd.Env = append(os.Environ(), "APRON_TEST_EASTASIAN_CHILD=1", "RUNEWIDTH_EASTASIAN=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("with RUNEWIDTH_EASTASIAN=1: %v\n%s", err, out)
 	}
 }

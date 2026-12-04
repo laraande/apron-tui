@@ -4,11 +4,9 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/rivo/uniseg"
 )
 
-// Display width limits of Line and Ident, in cells (design §9.1 step 7). The
+// Display width limits of Line and Ident, in cells (design §9.1 step 8). The
 // layout cuts further with Fit; these bound what any one string can take.
 const (
 	MaxLineWidth  = 512
@@ -119,6 +117,11 @@ func clean(s string, m mode, maxWidth int) string {
 			continue
 		case r == '\uFEFF': // step 5, Line and Block
 			continue
+		case unicode.Is(unicode.Prepended_Concatenation_Mark, r): // step 5, all modes
+			// U+0600 and its kind join the cluster after them, which the
+			// width table then counts 0 cells: the letter would draw
+			// without being counted. Ident drops them as ignorable too.
+			continue
 		case m == modeIdent && isIgnorable(r): // step 5, Ident
 			continue
 		}
@@ -135,15 +138,49 @@ func clean(s string, m mode, maxWidth int) string {
 		b.WriteRune(r)
 	}
 	out := b.String()
-	if m == modeLine {
-		// A trailing ZWJ or ZWNJ would join with what the layout draws next.
-		out = strings.TrimRight(out, "\u200C\u200D")
+	if m == modeBlock && strings.Contains(out, "\n") {
+		lines := strings.Split(out, "\n")
+		for i, l := range lines {
+			lines[i] = trimEnd(l, m)
+		}
+		out = strings.Join(lines, "\n")
+	} else {
+		out = trimEnd(out, m)
 	}
 	out = limitMarks(out)
 	if maxWidth > 0 {
 		out = cut(out, maxWidth)
 	}
 	return out
+}
+
+// trimEnd (step 7) drops from the end of a line what would join with what the
+// layout draws after it: a ZWJ or ZWNJ (Line), and a character that forms
+// one cluster with the space after it, such as a prepended concatenation
+// mark (U+0600; grapheme rule GB9b), which would also make the row's width
+// differ from the sum of its parts. Ident's trailing space, which dropping
+// one can leave, goes too.
+func trimEnd(s string, m mode) string {
+	for s != "" {
+		r, n := utf8.DecodeLastRuneInString(s)
+		if !(m == modeLine && (r == '\u200C' || r == '\u200D')) && !joinsForward(r) &&
+			!(m == modeIdent && r == ' ') {
+			return s
+		}
+		s = s[:len(s)-n]
+	}
+	return s
+}
+
+// joinsForward reports whether r forms one grapheme cluster with a space
+// after it, by the client's width table.
+func joinsForward(r rune) bool {
+	if r < 0x600 {
+		return false
+	}
+	n := 0
+	Clusters(string(r)+" ", func(string, int) bool { n++; return true })
+	return n == 1
 }
 
 // limitMarks keeps at most MaxMarks combining marks on one base, and puts
@@ -155,7 +192,7 @@ func clean(s string, m mode, maxWidth int) string {
 //
 // It works on runs of attaching code points rather than on grapheme clusters
 // from the width table, because a terminal with newer Unicode tables than
-// rivo/uniseg attaches marks that uniseg puts in clusters of their own.
+// the width table's attaches marks that it puts in clusters of their own.
 func limitMarks(s string) string {
 	if !hasAttaching(s) {
 		return s
@@ -197,13 +234,18 @@ func hasAttaching(s string) bool {
 
 // attaches: a code point that joins what comes before it rather than
 // standing alone: a combining mark (by Go's Unicode tables), ZWJ, ZWNJ, a
-// variation selector, or a tag character. Emoji modifiers show on their own.
+// variation selector, a tag character, an emoji skin-tone modifier, or
+// one of four letters that extend the cluster before them (Thai and Lao
+// AM, the halfwidth kana voicing marks): after a space, each is part of
+// the space's cluster in the width table (TestAttachesCoversTheTable).
 func attaches(r rune) bool {
 	if r < 0x300 {
 		return false
 	}
 	return unicode.Is(unicode.M, r) || r == 0x200c || r == 0x200d ||
-		unicode.Is(unicode.Variation_Selector, r) || (r >= 0xe0020 && r <= 0xe007f)
+		unicode.Is(unicode.Variation_Selector, r) || (r >= 0xe0020 && r <= 0xe007f) ||
+		(r >= 0x1f3fb && r <= 0x1f3ff) ||
+		r == 0x0e33 || r == 0x0eb3 || r == 0xff9e || r == 0xff9f
 }
 
 // maxBytesPerCell bounds the bytes of a cut string, so that zero-width
@@ -212,25 +254,26 @@ func attaches(r rune) bool {
 const maxBytesPerCell = 32
 
 // cut shortens s by whole grapheme clusters to at most max cells and
-// max*maxBytesPerCell bytes, ending it with … when it cut (step 7).
+// max*maxBytesPerCell bytes, ending it with … when it cut (step 8).
 func cut(s string, max int) string {
-	if len(s) <= max*maxBytesPerCell && uniseg.StringWidth(s) <= max {
+	if len(s) <= max*maxBytesPerCell && StringWidth(s) <= max {
 		return s
 	}
-	budget := max - 1 // room for the ellipsis
+	// Room for the ellipsis: 1 cell, or 2 with RUNEWIDTH_EASTASIAN.
+	budget := max - StringWidth(ellipsis)
+	if budget < 0 {
+		return ""
+	}
 	var b strings.Builder
 	w := 0
-	state := -1
-	for rest := s; rest != ""; {
-		var c string
-		var cw int
-		c, rest, cw, state = uniseg.FirstGraphemeClusterInString(rest, state)
+	Clusters(s, func(c string, cw int) bool {
 		if w+cw > budget || b.Len()+len(c)+len(ellipsis) > max*maxBytesPerCell {
-			break
+			return false
 		}
 		w += cw
 		b.WriteString(c)
-	}
+		return true
+	})
 	b.WriteString(ellipsis)
 	return b.String()
 }

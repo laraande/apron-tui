@@ -5,8 +5,6 @@ import (
 	"testing"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/rivo/uniseg"
 )
 
 // seeds: the table inputs, plus hostile strings of each class.
@@ -25,6 +23,7 @@ func seeds(f *testing.F) {
 		"\xc2", "\xc2\x9b", "\xff\xfe", "\x1b[" + strings.Repeat("9;", 100),
 		bom + "x", "\u3164", "\U000E0001\U000E0041",
 		"https://chat.example@evil.example/", "https://\u0430pple.com/?q=\u202E",
+		"\u0602", "a\u0600\u0601\nb\u06DD", "\u0D4E", "\U0001F3FDx", "a\n\U0001F3FB", "\u0e33a", "\uff9e", "\u0eb3",
 	} {
 		f.Add(s)
 	}
@@ -48,8 +47,21 @@ func checkSafe(t *testing.T, fn string, in, out string, m mode) {
 			t.Fatalf("%s(%q) = %q: bidi control %U", fn, in, out, r)
 		case r == 0xFEFF || r == 0x2028 || r == 0x2029:
 			t.Fatalf("%s(%q) = %q: %U", fn, in, out, r)
+		case unicode.Is(unicode.Prepended_Concatenation_Mark, r):
+			t.Fatalf("%s(%q) = %q: prepended concatenation mark %U", fn, in, out, r)
 		case m == modeIdent && isIgnorable(r):
 			t.Fatalf("%s(%q) = %q: ignorable %U", fn, in, out, r)
+		}
+	}
+	// Nothing at a line's end joins what the layout draws after it: a
+	// space after the line is a cluster of its own (a prepend character
+	// would take it in, and the row's width would not add up).
+	for _, l := range strings.Split(out, "\n") {
+		if StringWidth(l+" ") != StringWidth(l)+1 {
+			t.Fatalf("%s(%q) = %q: %q joins what follows it", fn, in, out, l)
+		}
+		if StringWidth("x"+l) != StringWidth(l)+1 || StringWidth(" "+l) != StringWidth(l)+1 {
+			t.Fatalf("%s(%q) = %q: %q joins what comes before it", fn, in, out, l)
 		}
 	}
 	if m == modeIdent && (strings.HasPrefix(out, " ") || strings.HasSuffix(out, " ") || strings.Contains(out, "  ")) {
@@ -77,14 +89,14 @@ func checkSafe(t *testing.T, fn string, in, out string, m mode) {
 		if len(out) > MaxLineWidth*maxBytesPerCell {
 			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
 		}
-		if w := uniseg.StringWidth(out); w > MaxLineWidth {
+		if w := StringWidth(out); w > MaxLineWidth {
 			t.Fatalf("%s(%q): width %d", fn, in, w)
 		}
 	case modeIdent:
 		if len(out) > MaxIdentWidth*maxBytesPerCell {
 			t.Fatalf("%s(%q): %d bytes", fn, in, len(out))
 		}
-		if w := uniseg.StringWidth(out); w > MaxIdentWidth {
+		if w := StringWidth(out); w > MaxIdentWidth {
 			t.Fatalf("%s(%q): width %d", fn, in, w)
 		}
 	}
@@ -113,7 +125,9 @@ func FuzzIdent(f *testing.F) {
 		if again := Ident(out).String(); again != out {
 			t.Fatalf("Ident not idempotent: %q -> %q -> %q", s, out, again)
 		}
-		if IdentUnchanged(s) != (out == s) {
+		// The cut (by width or by bytes) does not count for IdentUnchanged
+		// (IDs have no length limit), so compare only where Ident did not cut.
+		if full := clean(s, modeIdent, 0); cut(full, MaxIdentWidth) == full && IdentUnchanged(s) != (out == s) {
 			t.Fatal("IdentUnchanged disagrees with Ident")
 		}
 		if n := Name(s, s).String(); !visible(n) {
@@ -214,7 +228,7 @@ func FuzzTail(f *testing.F) {
 		for _, cells := range []int{0, 1, 2, 7, 80} {
 			out := Tail(s, cells).String()
 			checkSafe(t, "Tail", s, out, modeLine)
-			if w := uniseg.StringWidth(out); w > cells {
+			if w := StringWidth(out); w > cells {
 				t.Fatalf("Tail(%q, %d) = %q, %d cells", s, cells, out, w)
 			}
 			if full := clean(s, modeLine, 0); !strings.HasSuffix(full, out) {
@@ -224,7 +238,7 @@ func FuzzTail(f *testing.F) {
 			// TestIdentTail covers a tail past the cap.
 			id := IdentTail(s, min(cells, MaxIdentWidth)).String()
 			checkSafe(t, "IdentTail", s, id, modeIdent)
-			if w := uniseg.StringWidth(id); w > min(cells, MaxIdentWidth) {
+			if w := StringWidth(id); w > min(cells, MaxIdentWidth) {
 				t.Fatalf("IdentTail(%q, %d) = %q, %d cells", s, cells, id, w)
 			}
 			if full := clean(s, modeIdent, 0); !strings.HasSuffix(full, id) {

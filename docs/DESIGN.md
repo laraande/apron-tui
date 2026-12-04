@@ -2420,24 +2420,47 @@ not compile into a draw call.
    around it (N1). The view overlay shows them as placeholders (D§8.6).
 5. `Ident` only: remove Unicode `Default_Ignorable_Code_Point` (zero-width
    characters, U+2060–U+2064, Hangul fillers, tag characters, variation
-   selectors, U+FFF9–U+FFFB, ...). `Line` and `Block` remove U+FEFF only.
+   selectors, U+FFF9–U+FFFB, ...). `Line` and `Block` remove U+FEFF and the
+   prepended concatenation marks (U+0600–U+0605 and their kind), which join the
+   cluster after them and make the width table count it 0 cells.
    This breaks some legitimate names: ZWJ emoji sequences fall apart
    (`👩‍💻` shows as `👩💻`), and Persian or Sinhala names lose a ZWNJ or a
    conjunct. Identity fields are where invisible characters do harm, so the
    cost is accepted.
 6. Limit combining marks to four on one base. Put U+25CC before a mark (or
-   ZWJ, ZWNJ, variation selector, tag character) that has no base: at the
+   ZWJ, ZWNJ, variation selector, tag character, emoji skin-tone modifier)
+   that has no base: at the
    start of the string, after `\n` or `\t`, or after a zero-width format
    character, so that it cannot attach to our own delimiter (S-L8). This works
    on runs of marks by Go's Unicode tables, not on the width table's grapheme
    clusters: a terminal with newer tables attaches marks that an older width
    table puts in clusters of their own.
-7. `Line` and `Ident` only: cut to a maximum display width (512 and 64
+7. Drop from the end of each line what would join with what the layout
+   draws after it: a ZWJ or ZWNJ (`Line`), and a character that forms one
+   cluster with a following space, such as U+0600 (a prepended
+   concatenation mark). Text then measures the same alone as in a row.
+8. `Line` and `Ident` only: cut to a maximum display width (512 and 64
    cells), by grapheme cluster, ending in `…`.
 
 Each row is then padded or cut to an exact number of cells from the client's
-own width table (`sanitize.Fit`, with `rivo/uniseg`), so that a cluster whose
-width the terminal disagrees about cannot shift a border or the gutter.
+own width table (`sanitize.Fit`, with `sanitize.StringWidth`), so that a
+cluster whose width the terminal disagrees about cannot shift a border or the
+gutter. The table is the one Bubble Tea's renderer uses in grapheme mode
+(x/ansi: `clipperhouse/uax29` clusters measured by `clipperhouse/displaywidth`),
+which it turns on when the terminal grants Unicode mode 2027; `sanitize`
+uses those two libraries directly, since it imports no Charm package (§2).
+The layout and the renderer then measure every row alike: `FuzzShellView`
+checks both.
+
+A terminal without mode 2027 (Bubble Tea does not ask in Apple's Terminal or
+over most SSH sessions, and some terminals do not know it) measures each
+code point on its own, and so does the renderer. Until the terminal reports
+the mode, the view draws each cluster whose width by code point differs from
+the client's table, and every flag (rex draws one 4 cells wide there, the
+renderer counts 2), as a stand-in of the same width (`sanitize.StandIns`):
+a flag's letters (`US`), else the cluster's first code point, padded with
+spaces (`👨‍👩‍👧` → `👨`, `❤️` → `❤ `). The layout does not change, and no row
+moves a rule. Measured in rex: docs/TERMINALS.md.
 
 Where it is applied:
 

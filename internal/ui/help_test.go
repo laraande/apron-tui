@@ -254,7 +254,7 @@ func TestLineTakeDrop(t *testing.T) {
 	}
 }
 
-func linePlain(l line) string { return ansi.Strip(l.styled(true)) }
+func linePlain(l line) string { return ansi.Strip(l.styled(true, true)) }
 
 // Review fixes (#55): each case failed before its fix.
 

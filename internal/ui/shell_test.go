@@ -313,7 +313,7 @@ func TestStatusDrops(t *testing.T) {
 		20:  {"INSERT", "live"},
 	}
 	for w, parts := range want {
-		got := ansi.Strip(m.status(w).styled(false))
+		got := ansi.Strip(m.status(w).styled(false, true))
 		if ansi.StringWidth(got) != w {
 			t.Errorf("width %d: %d cells", w, ansi.StringWidth(got))
 		}

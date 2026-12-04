@@ -6,18 +6,18 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rivo/uniseg"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // FuzzShellView feeds the shell a server title (server bytes), a paste
 // and a draft (the user's), and a size, and checks what it draws: every row
 // is exactly as wide as the screen by the client's own width table
-// (sanitize, docs/DESIGN.md §9.1), and nothing but the shell's own styling
-// reaches the terminal (§3.5.2, §5.4); the help over it too. Bubble Tea's renderer may measure a
-// cluster differently (WcWidth without mode 2027); see docs/BACKLOG.md.
+// (sanitize, docs/DESIGN.md §9.1) and by the renderer's grapheme measure,
+// and nothing but the shell's own styling reaches the terminal (§3.5.2,
+// §5.4); the help over it too.
 func FuzzShellView(f *testing.F) {
 	for _, s := range []struct {
 		title, paste, draft, host string
@@ -29,6 +29,8 @@ func FuzzShellView(f *testing.F) {
 		{"\x9b31m\u200b", strings.Repeat("a", 3000), strings.Repeat("中", 700), "[::1]:8443/ws", 30, 8},
 		{"", "", "", "", 12, 3},
 		{"中文聊天室中文聊天室中文聊天室", "", "sel", "中文.example", 73, 20},
+		{"\u0e33a", "\uff9e", "\u0eb3", "a.example", 80, 12},
+		{"\u0602", "\U0001F3FDx", "#\ufe0f\u20e3 \U0001F1FA\U0001F1F8", "a.example", 79, 16},
 	} {
 		f.Add(s.title, s.paste, s.draft, s.host, s.w, s.h)
 	}
@@ -52,7 +54,7 @@ func FuzzShellView(f *testing.F) {
 }
 
 // check fails unless every row of m's view is width cells by the client's
-// own width table and holds no control.
+// own width table and by the renderer's, and holds no control.
 func check(t *testing.T, m *Shell, width, height int) {
 	t.Helper()
 	rows := strings.Split(m.View().Content, "\n")
@@ -61,8 +63,16 @@ func check(t *testing.T, m *Shell, width, height int) {
 	}
 	for i, r := range rows {
 		plain := ansi.Strip(r)
-		if got := uniseg.StringWidth(plain); got != width {
+		if got := sanitize.StringWidth(plain); got != width {
 			t.Fatalf("%d×%d: row %d is %d cells: %q", width, height, i, got, r)
+		}
+		// The renderer's measure agrees: by grapheme in grapheme mode,
+		// and without it by code point (WcWidth), thanks to the stand-ins.
+		if got := ansi.StringWidth(r); got != width {
+			t.Fatalf("%d×%d: row %d is %d cells to the renderer: %q", width, height, i, got, r)
+		}
+		if got := ansi.StringWidthWc(r); !m.grapheme && got != width {
+			t.Fatalf("%d×%d: row %d is %d cells by code point: %q", width, height, i, got, r)
 		}
 		if j := strings.IndexFunc(plain, unsafeRune); j >= 0 {
 			t.Fatalf("row %d holds %q at %d: %q", i, plain[j:], j, plain)

@@ -16,7 +16,8 @@
 // direction of user-written strings (§3.5.2, §5.4). A terminal cannot
 // isolate, so every bidirectional control is removed (N1).
 //
-// This package imports no Charm package: its width table (rivo/uniseg) is the
-// client's own, and the layout pads and cuts with [Fit] so that a cluster whose
-// width the terminal disagrees about cannot shift a border.
+// This package imports no Charm package. Its width table ([StringWidth]) is
+// the client's own, the one Bubble Tea's renderer uses in grapheme mode,
+// and the layout pads and cuts with [Fit] so that a cluster whose width the
+// terminal disagrees about cannot shift a border.
 package sanitize
