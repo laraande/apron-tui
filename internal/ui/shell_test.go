@@ -80,7 +80,8 @@ func badges(m *Shell) string {
 func oneServer() []Server { return []Server{{Address: "wss://chat.example/"}} }
 
 // TestEscRule pins the mode stack and the one rule for Esc
-// (docs/DESIGN.md §8.2, UX-4), as far as slices M2.2b and M2.2g have modes.
+// (docs/DESIGN.md §8.2, UX-4), as far as slices M2.2b, M2.2g and M2.2c
+// have modes.
 func TestEscRule(t *testing.T) {
 	m := NewShell(oneServer(), Options{})
 	feed(m, tea.WindowSizeMsg{Width: 80, Height: 20})
@@ -104,6 +105,12 @@ func TestEscRule(t *testing.T) {
 		{[]string{"esc", "esc", "esc"}, "INSERT>SELECT", ""},
 		{[]string{"i", "space", "j"}, "INSERT", " j"}, // plain keys type in the input
 		{[]string{"ctrl+h"}, "INSERT", " "},
+		{[]string{"ctrl+k"}, "INSERT>SWITCH", " "},
+		{typed("op"), "INSERT>SWITCH", " "}, // typed into the query
+		{[]string{"esc"}, "INSERT", " "},    // rule 1, at once with text typed
+		{[]string{"esc", "ctrl+k"}, "INSERT>SELECT>SWITCH", " "},
+		{[]string{"ctrl+k"}, "INSERT>SELECT", " "},            // Ctrl+K closes it (V-UX-14)
+		{[]string{"i", "f1", "ctrl+k", "esc"}, "INSERT", " "}, // the switcher took the help's place
 	}
 	for i, s := range steps {
 		keys(m, s.keys...)

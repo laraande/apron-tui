@@ -102,10 +102,10 @@ func digits() []binding {
 var bindings = []row{
 	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}},
 	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}},
-	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}},
-	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}},
-	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}},
-	{act: actRoomByNumber, name: "Room by number", keys: digits()},
+	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true},
+	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}, works: true},
+	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}, works: true},
+	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
 	// Ctrl+U deletes the line when the input holds text (M2.3).
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
 	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true},

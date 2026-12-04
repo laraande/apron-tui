@@ -69,8 +69,21 @@ connecting one in a later version, as `login` and `tail` do), or an account file
 screen that explains addresses. Signing in from inside the UI comes later:
 for now, quit and run `apron-tui login <address>`.
 
-So far the UI is a shell: rooms (next), messages, and sending come in the
-next versions. What it has:
+So far the UI lists your rooms and moves between them; messages and
+sending come in the next versions. What it has:
+
+- **Rooms:** the sidebar lists each server's joined rooms, alphabetically,
+  with threads indented under their room (`↳`) and `🔒` on private rooms.
+  The first nine rows are numbered. A room shows `…` until apron-tui has
+  caught it up. The current room is highlighted; under 60 columns the
+  header names it. On a server without room listings, rooms appear as
+  their messages arrive, named by their id.
+- **Moving between rooms:** `Ctrl+N` and `Ctrl+P` go to the next and
+  previous room; `1`–`9` in selection mode (or `Alt+1`–`Alt+9`, where the
+  terminal sends it) go to that row. `Ctrl+K` opens the switcher: type part
+  of a room's name, move with `↑`/`↓` (or `Ctrl+P`/`Ctrl+N`), and `Enter`
+  goes there. With nothing typed it starts on the room you were in before,
+  so `Ctrl+K` `Enter` flips between two rooms. `Esc` or `Ctrl+K` closes it.
 
 - **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
   narrow one of 14; below 60 no sidebar and a one-line header instead;
@@ -79,8 +92,9 @@ next versions. What it has:
   of the server (`live`, `reconnecting`, `signed out`, ...), its name, and
   a key hint. What does not fit on a narrow screen is dropped from the
   right.
-- **Modes:** `INSERT` (typing in the input) and `SELECT` (selection mode,
-  for moving through messages once they are there). `Esc` switches between
+- **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
+  for moving through messages once they are there), and `SWITCH` (the
+  room switcher). `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)

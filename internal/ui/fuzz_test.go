@@ -17,7 +17,9 @@ import (
 // is exactly as wide as the screen by the client's own width table
 // (sanitize, docs/DESIGN.md §9.1) and by the renderer's grapheme measure,
 // and nothing but the shell's own styling reaches the terminal (§3.5.2,
-// §5.4); the help over it too.
+// §5.4); the help over it too. The title and the paste also name rooms
+// (server bytes, slice M2.2c), drawn in the sidebar, the header, and the
+// switcher, with the draft as the switcher's query.
 func FuzzShellView(f *testing.F) {
 	for _, s := range []struct {
 		title, paste, draft, host string
@@ -39,9 +41,26 @@ func FuzzShellView(f *testing.F) {
 		for _, servers := range [][]Server{nil, {{Address: "wss://" + host, Session: &client.Session{}}, {Address: "wss://" + host + "/b", Problem: title}}} {
 			m := shellWith(Options{}, width, height, servers,
 				serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title}}},
-				tea.PasteMsg{Content: paste})
+				tea.PasteMsg{Content: paste},
+				serverMsg{0, client.RoomsListed{Joined: []client.Room{
+					{ID: "a", Title: title},
+					{ID: "t", Title: paste, Parent: "a"},
+					{ID: "p", Title: draft, Private: true},
+					{ID: "b", Title: host},
+				}}})
 			m.draft = []rune(draft)
 			check(t, m, width, height)
+			// The thread is current, and the switcher is over it, with the
+			// draft as its query (the user's text).
+			keys(m, "ctrl+n")
+			check(t, m, width, height)
+			m.openSwitcher()
+			check(t, m, width, height)
+			m.query = []rune(draft)
+			check(t, m, width, height)
+			m.query = []rune(title)
+			check(t, m, width, height)
+			m.pop()
 			// The help over it, with the draft as its filter (the user's
 			// text), typed and kept.
 			m.openHelp()

@@ -27,11 +27,17 @@ const (
 type glyphs struct {
 	vrule, hrule, tee, prompt, sep string
 	tl, tr, bl, br                 string // the help box's corners
+	// The rooms (slice M2.2c): a private room's lock, a thread's arrow
+	// under its room, between a room and its thread, the switcher's
+	// chosen row, and a count not yet known.
+	lock, thread, sub, sel, ell string
 }
 
 var (
-	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘"}
-	asciiShell   = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+"}
+	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…"}
+	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "..."}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -51,6 +57,11 @@ const (
 	badgeInput  // the INSERT badge
 	badgeSelect // the SELECT badge
 	badgeHelp   // the HELP badge
+	badgeSwitch // the SWITCH badge
+	stCurrent   // the current room's row in the sidebar: reverse video
+	stMatch     // a letter the switcher's query matched: bold, underlined
+	stChosen    // the switcher's row with the ▶: reverse video
+	stChosenMatch
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -138,7 +149,13 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold()
 	case stFaint:
 		return a.Faint()
-	case badgeInput, badgeSelect, badgeHelp:
+	case stCurrent, stChosen:
+		return a.Reverse(true)
+	case stMatch:
+		return a.Bold().Underline(true)
+	case stChosenMatch:
+		return a.Reverse(true).Bold().Underline(true)
+	case badgeInput, badgeSelect, badgeHelp, badgeSwitch:
 		a = a.Bold()
 		if noColor {
 			return a.Reverse(true)
@@ -149,6 +166,8 @@ func styleOf(st style, noColor bool) ansi.Style {
 			bg = ansi.Yellow
 		case badgeHelp:
 			bg = ansi.Magenta
+		case badgeSwitch:
+			bg = ansi.Green
 		}
 		return a.BackgroundColor(bg).ForegroundColor(ansi.Black)
 	}
@@ -187,8 +206,11 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		return m.welcomeLines(w, h)
 	}
 	out, cur := m.shellLines(w, h)
-	if m.top() == modeHelp {
+	switch m.top() {
+	case modeHelp:
 		cur = m.overlayHelp(out, w, h)
+	case modeSwitch:
+		cur = m.overlaySwitch(out, w, h)
 	}
 	return out, cur
 }
@@ -285,10 +307,13 @@ func (s server) host() string {
 }
 
 // sidebar draws n rows of width w: each server's name, its host under a
-// title (N78), and "signed out" for a server without an account. Rooms come in
-// M2.2c. The last column is left blank, before the rule.
+// title (N78), "signed out" for a server without an account, and its
+// rooms (slice M2.2c, docs/DESIGN.md §8.4). It scrolls so that the current
+// room is in view. The last column is left blank, before the rule.
 func (m *Shell) sidebar(w, n int) []line {
 	var rows []line
+	curRow := -1
+	k := 0 // the next row of m.order
 	for i, s := range m.servers {
 		if i > 0 {
 			rows = append(rows, line{})
@@ -307,35 +332,87 @@ func (m *Shell) sidebar(w, n int) []line {
 			// "· Enter to sign in" comes with the sign-in (M2.3).
 			rows = append(rows, line{glyph("signed out", stFaint)})
 		}
+		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
+			if m.order[k].ref == m.cur {
+				curRow = len(rows)
+			}
+			rows = append(rows, m.roomRow(k, w-1))
+		}
+	}
+	first := 0
+	if curRow >= n {
+		first = curRow - n + 1
 	}
 	out := make([]line, n)
 	for i := range out {
 		var l line
-		if i < len(rows) {
-			l = rows[i]
+		if first+i < len(rows) {
+			l = rows[first+i]
 		}
 		out[i] = l.fit(w - 1).append(glyph(" ", stPlain))
 	}
 	return out
 }
 
+// roomRow draws row k of the order in w cells: its number (the first nine
+// rows), a thread's arrow, the room's label, and … at the end until it has
+// recovered once. The current room is in reverse video.
+func (m *Shell) roomRow(k, w int) line {
+	g := m.glyphs()
+	row := m.order[k]
+	r := m.roomOf(row.ref)
+	num := "  "
+	if n := numberAt(k); n > 0 {
+		num = string(rune('0'+n)) + " "
+	}
+	head := line{glyph(num, stFaint)}
+	if row.thread {
+		head = append(head, glyph(g.thread, stFaint))
+	}
+	var tail line
+	if r.tracked && !r.ready {
+		tail = line{glyph(" "+g.ell, stFaint)}
+	}
+	room := max(w-head.width()-tail.width(), 0)
+	l := head.cat(line{sp(r.label(g, row.thread), stPlain)}.fit(room)).cat(tail).fit(w)
+	if row.ref == m.cur {
+		for i := range l {
+			l[i].st = stCurrent
+		}
+	}
+	return l
+}
+
 func (l line) append(s seg) line { return append(l, s) }
 
 // current is the server the status bar and the header are about: the
-// first, until rooms can be chosen (M2.2c).
+// current room's, else the first.
 func (m *Shell) current() *server {
 	if len(m.servers) == 0 {
 		return nil
 	}
+	if m.roomOf(m.cur) != nil {
+		return &m.servers[m.cur.srv]
+	}
 	return &m.servers[0]
 }
 
-// header is the room header of the narrow layout. Without rooms yet, it
-// names the current server.
+// header is the room header of the layout without a sidebar: the current
+// room and its server, and the switcher's key where it fits whole; without
+// a room, the current server.
 func (m *Shell) header(w int) line {
 	s := m.current()
 	if s == nil {
 		return line{}
+	}
+	if row, ok := m.rowOfRef(m.cur); ok {
+		g := m.glyphs()
+		sep := glyph(g.sep, stFaint)
+		l := line{sp(m.fullName(row), stBold), sep, sp(s.nameIn(max(w-m.fullName(row).Width()-sep.text.Width(), minTitle)), stFaint)}
+		if hint := glyph(g.sep+"Ctrl+K rooms", stFaint); l.width()+hint.text.Width() <= w {
+			l = append(l, hint)
+		}
+		return l
 	}
 	if !s.titled() {
 		return line{sp(s.nameIn(w), stBold)}
@@ -397,6 +474,8 @@ func (m *Shell) status(w int) line {
 		st = badgeSelect
 	case modeHelp:
 		st = badgeHelp
+	case modeSwitch:
+		st = badgeSwitch
 	}
 	badge := glyph(" "+top.badge()+" ", st)
 	var items []sanitize.Safe
@@ -413,7 +492,15 @@ func (m *Shell) status(w int) line {
 			reason = sanitize.Line(s.problem)
 		}
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
+		rooms := len(m.order) > 0
+		if rooms {
+			hint = "Esc select" + g.sep + "Ctrl+K rooms"
+		}
 		switch {
+		case top == modeSwitch:
+			hint = "Enter go" + g.sep + "Esc close"
+		case top == modeSelection && rooms:
+			hint = "? help" + g.sep + "1-9 room" + g.sep + "i or Esc back"
 		case top == modeSelection:
 			hint = "? help" + g.sep + "i or Esc back"
 		case top == modeHelp && m.filtering:
