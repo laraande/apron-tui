@@ -139,7 +139,12 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number", "This help", "Selection mode", "Selection mode, input empty", "Delete backward", "Room by number", "Back to the input", "This help"}},
+		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
+			"Older message", "Newer message", "Page down", "Page up", "This help", "Selection mode", "Selection mode, input empty",
+			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
+			"Newest message", "Page down", "Page up", "This help"}},
+		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message"}},
+		{"pgup", []string{"Page up"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number"}},
@@ -282,7 +287,8 @@ func TestHelpSmallHeightShowsKeys(t *testing.T) {
 func TestHelpScrollAfterResize(t *testing.T) {
 	m := shellWith(Options{}, 72, 14, nil)
 	m.welcome = false
-	keys(m, "f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j")
+	keys(m, "f1")
+	keys(m, slices.Repeat([]string{"j"}, 40)...) // to the end
 	feed(m, tea.WindowSizeMsg{Width: 72, Height: 20})
 	mx := m.helpMaxScroll()
 	keys(m, "k")

@@ -3,9 +3,12 @@ package ui
 import (
 	"cmp"
 	"hash/fnv"
+	"image/color"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -82,6 +85,14 @@ type paneData struct {
 	// among the view's authors, the quoted ones, and you: a name with two
 	// is told apart (§3.3.1 MUST, N86; found by the M2.2d2 spec review).
 	owners map[string]map[string]bool
+	// grouped caches groups for a build and time zone: a window is laid
+	// out on most keys scrolled back, and a room holds up to 50,000 items
+	// (found by the M2.2d3 spec review).
+	grouped struct {
+		rev          int
+		loc          *time.Location
+		newDay, head []bool
+	}
 }
 
 type parsedMsg struct {
@@ -386,8 +397,8 @@ type prow struct {
 	part part
 }
 
-// paneLayout is a room's rows at a width, cached until something it is
-// built from changes.
+// paneLayout is a room's rows at a width, for a window of its items,
+// cached until something it is built from changes.
 type paneLayout struct {
 	ref   roomRef
 	p     *paneData // a pane made again counts rev from 0 (M2.2d2 code review)
@@ -395,12 +406,33 @@ type paneLayout struct {
 	width int
 	day   string // today's date: the day separators name it
 	opts  Options
-	need  int // the rows it was asked for
-	rows  []prow
+	need  int // the rows it was asked for; -1 for a window (layoutAround)
+	// start and end are the window: the items from start up to end.
+	start, end int
+	rows       []prow
 	// first and last are each item's first and last row; -1 for an item
-	// older than the layout starts.
+	// outside the window.
 	first []int
 	last  []int
+}
+
+// fresh reports whether c is the current room's layout at width w, for its
+// latest items.
+func (m *Shell) fresh(c *paneLayout, p *paneData, w int) bool {
+	return c != nil && c.ref == m.cur && c.p == p && c.rev == p.rev && c.width == w &&
+		c.day == m.clock().In(m.zone()).Format(time.DateOnly) && c.opts == m.opts
+}
+
+// layoutPane is the current room's pane, built from its latest view; nil
+// when the room is gone.
+func (m *Shell) layoutPane() *paneData {
+	if m.roomOf(m.cur) == nil {
+		return nil
+	}
+	p := m.paneOf(m.cur)
+	s := &m.servers[m.cur.srv]
+	p.build(s.youID, s.youName)
+	return p
 }
 
 // layout is the current room's layout at width w (docs/DESIGN.md §8.1,
@@ -409,29 +441,55 @@ type paneLayout struct {
 // messages, and hostile markdown takes up to ~20 ms each (found by the
 // M2.2d2 code review: a resize rendered them all).
 func (m *Shell) layout(w, need int) *paneLayout {
-	ref := m.cur
-	if m.roomOf(ref) == nil {
+	p := m.layoutPane()
+	if p == nil {
 		return &paneLayout{}
 	}
-	p := m.paneOf(ref)
-	s := &m.servers[ref.srv]
-	p.build(s.youID, s.youName)
-	now := m.clock()
-	today := now.In(m.zone()).Format(time.DateOnly)
-	if c := m.lay; c != nil && c.ref == ref && c.p == p && c.rev == p.rev && c.width == w && c.day == today && c.opts == m.opts && c.need >= need {
+	if c := m.lay; m.fresh(c, p, w) && c.end == len(p.items) && c.need >= need {
 		return c
 	}
-	c := &paneLayout{ref: ref, p: p, rev: p.rev, width: w, day: today, opts: m.opts, need: need}
-	m.lay = c
-	// Days and headers come from every item, which is cheap; only the
-	// items from start are rendered.
 	newDay, head := m.groups(p)
-	start := m.layoutStart(p, w, need, newDay, head)
-	for range start {
-		c.first, c.last = append(c.first, -1), append(c.last, -1)
+	c := m.layoutItems(p, w, m.layoutStart(p, w, need, newDay, head), len(p.items), newDay, head)
+	c.need = need
+	return c
+}
+
+// layoutAround is the layout of a window of the current room's items at
+// width w: from at least above rows before item k's first row to at least
+// below rows from it on, or the ends. Selection mode scrolls back in it
+// (select.go): a room scrolled back holds up to 50,000 messages, and g
+// must not render them all.
+func (m *Shell) layoutAround(w, k, above, below int) *paneLayout {
+	p := m.layoutPane()
+	if p == nil || k < 0 || k >= len(p.items) {
+		return &paneLayout{}
+	}
+	newDay, head := m.groups(p)
+	start, rows := k, 0
+	for start > 0 && rows < above {
+		start--
+		rows += m.itemRows(p, w, start, newDay, head)
+	}
+	end := k
+	for rows = 0; end < len(p.items) && rows < below; end++ {
+		rows += m.itemRows(p, w, end, newDay, head)
+	}
+	c := m.layoutItems(p, w, start, end, newDay, head)
+	c.need = -1
+	return c
+}
+
+// layoutItems lays out items start up to end, and caches the layout.
+func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool) *paneLayout {
+	now := m.clock()
+	c := &paneLayout{ref: m.cur, p: p, rev: p.rev, width: w, day: now.In(m.zone()).Format(time.DateOnly), opts: m.opts, start: start, end: end}
+	m.lay = c
+	c.first, c.last = make([]int, len(p.items)), make([]int, len(p.items))
+	for k := range p.items {
+		c.first[k], c.last[k] = -1, -1
 	}
 	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l.fit(w), k, pt}) }
-	for k := start; k < len(p.items); k++ {
+	for k := start; k < end; k++ {
 		it := &p.items[k]
 		at := it.at.In(m.zone())
 		if newDay[k] {
@@ -442,7 +500,7 @@ func (m *Shell) layout(w, need int) *paneLayout {
 		} else if head[k] {
 			add(nil, -1, partNone)
 		}
-		c.first = append(c.first, len(c.rows))
+		c.first[k] = len(c.rows)
 		if head[k] {
 			add(m.itemHeader(p, it, at), k, partHeader)
 		}
@@ -459,7 +517,7 @@ func (m *Shell) layout(w, need int) *paneLayout {
 				add(fromRender(rl, m.opts.NoColor), k, partReactions)
 			}
 		}
-		c.last = append(c.last, len(c.rows)-1)
+		c.last[k] = len(c.rows) - 1
 	}
 	return c
 }
@@ -469,6 +527,11 @@ func (m *Shell) layout(w, need int) *paneLayout {
 // while each is within groupSpan of the group's first; a notice has its
 // own.
 func (m *Shell) groups(p *paneData) (newDay, head []bool) {
+	g := &p.grouped
+	if g.newDay != nil && g.rev == p.rev && g.loc == m.zone() {
+		return g.newDay, g.head
+	}
+	defer func() { g.rev, g.loc, g.newDay, g.head = p.rev, m.zone(), newDay, head }()
 	newDay, head = make([]bool, len(p.items)), make([]bool, len(p.items))
 	var groupAt time.Time
 	for k := range p.items {
@@ -482,28 +545,35 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	return newDay, head
 }
 
-// layoutStart is the oldest item the layout needs for need rows, counted
-// back from the newest: each item's rows as layout adds them (found by
-// the re-check of the M2.2d2 fixes: an estimate stopped short).
+// itemRows is how many rows layoutItems adds for item k: its separator or
+// blank row, header, body, and reactions (found by the re-check of the
+// M2.2d2 fixes: an estimate stopped short).
+func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
+	it := &p.items[k]
+	rows := len(m.body(p, it, w))
+	if !it.notice && !it.row.Msg.Deleted {
+		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
+	}
+	if head[k] {
+		rows++ // the header
+	}
+	switch {
+	case newDay[k] && k > 0:
+		rows += 2 // a blank row and the separator
+	case newDay[k] || head[k]:
+		rows++ // the separator, or a blank row
+	}
+	return rows
+}
+
+// layoutStart is the oldest item the layout needs for need rows of items,
+// counted back from the newest.
 func (m *Shell) layoutStart(p *paneData, w, need int, newDay, head []bool) int {
 	rows := 0
 	for k := len(p.items) - 1; k >= 0; k-- {
-		it := &p.items[k]
-		rows += len(m.body(p, it, w))
-		if !it.notice && !it.row.Msg.Deleted {
-			rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
-		}
-		if head[k] {
-			rows++ // the header
-		}
+		rows += m.itemRows(p, w, k, newDay, head)
 		if rows >= need {
 			return k
-		}
-		switch {
-		case newDay[k] && k > 0:
-			rows += 2 // a blank row and the separator
-		case newDay[k] || head[k]:
-			rows++ // the separator, or a blank row
 		}
 	}
 	return 0
@@ -714,44 +784,67 @@ func sameDay(a, b time.Time) bool {
 	return ay == by && am == bm && ad == bd
 }
 
-// paneSize is the pane's width and height at the current size: beside the
-// sidebar after the rule and a space, or under the room header.
-func (m *Shell) paneSize() (int, int) {
-	if m.width < minWidth || m.height < minHeight || m.welcome {
-		return 0, 0
-	}
-	if side := sidebarWidth(m.width); side > 0 {
-		return m.width - side - 2, m.height - 3
-	}
-	return m.width, m.height - 4
-}
-
-// paneLines draws the pane in w×n cells: its newest rows, bottom-aligned.
-// Scrolling is selection mode's.
-func (m *Shell) paneLines(w, n int) []line {
-	out := make([]line, n)
-	for i := range out {
-		out[i] = line{}.fit(w)
-	}
-	if w <= 0 || n <= 0 {
-		return out
-	}
-	c := m.layout(w, n)
-	vis := c.rows[max(len(c.rows)-n, 0):]
-	for i, r := range vis {
-		out[n-len(vis)+i] = r.l
-	}
-	return out
-}
-
 // fromRender is a rendered line as the shell's segments, with render's
 // styles.
 func fromRender(l render.Line, noColor bool) line {
 	var out line
 	for _, s := range l.Spans() {
-		out = append(out, seg{text: s.Text, rendered: true, sgr: s.Style.SGR(noColor)})
+		out = append(out, seg{text: s.Text, rendered: true, sgr: s.Style.SGR(noColor), gutter: s.Style.Gutter()})
 	}
 	return out
+}
+
+// selected is row l of the selected message (docs/DESIGN.md §8.6): ▶
+// (ASCII *) in place of the gutter, a reply's ↪ kept; with color and a
+// known background, a tint across the row and the mark bold; otherwise the
+// mark in reverse video and the text plain.
+func (m *Shell) selected(l line) line {
+	tint := m.tint()
+	out := make(line, len(l))
+	for i, s := range l {
+		if s.gutter {
+			st := stMarkRev
+			if tint != nil {
+				st = stMark
+			}
+			mark := s.text
+			if strings.TrimSpace(mark.String()) == m.gutterGlyph() {
+				// The gutter is one cell on an empty line: the mark
+				// keeps its width.
+				mark = sanitize.Fit(sanitize.Line(m.glyphs().mark), mark.Width())
+			}
+			s = seg{text: mark, st: st}
+		}
+		if tint != nil {
+			s.bg = tint
+		}
+		out[i] = s
+	}
+	return out
+}
+
+// gutterGlyph is render's gutter in the current glyphs.
+func (m *Shell) gutterGlyph() string {
+	if m.opts.ASCII {
+		return ":"
+	}
+	return "▏"
+}
+
+// tint is the selected message's background: the terminal's own, 12% of
+// the way to white on a dark one, to black on a light one; nil without
+// color or before the terminal said its background.
+func (m *Shell) tint() ansi.Color {
+	if m.opts.NoColor || m.bg == nil {
+		return nil
+	}
+	r, g, b, _ := m.bg.RGBA()
+	to := uint32(0xffff)
+	if (r*299+g*587+b*114)/1000 > 0x7fff {
+		to = 0
+	}
+	mix := func(c uint32) uint8 { return uint8((int(c) + (int(to)-int(c))*12/100) >> 8) }
+	return color.RGBA{mix(r), mix(g), mix(b), 0xff}
 }
 
 func (m *Shell) clock() time.Time {

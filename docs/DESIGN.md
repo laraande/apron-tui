@@ -2178,6 +2178,14 @@ every line, so its extent shows without color; with color it is tinted as
 well, and without color the gutter mark is in reverse video, the text plain
 (M2.2d mockup).
 
+Scrolled back, the pane lays out only a window of messages around the view,
+a page above it and a page below, so that each key renders about three
+pages however far back it is: a room scrolled back holds up to 50,000
+messages, and `g` must not render them all. The pane tells the session
+where it is scrolled (`Session.Scrolled`): at the bottom, or the oldest
+message that the view and a page above it need, which eviction then keeps
+(D§4.6).
+
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `r` | Reply | Next `message` carries a bare `reply_to: {message_id}` (§3.5.4) | - | - |

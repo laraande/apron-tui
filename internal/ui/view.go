@@ -31,13 +31,16 @@ type glyphs struct {
 	// under its room, between a room and its thread, the switcher's
 	// chosen row, and a count not yet known.
 	lock, thread, sub, sel, ell string
+	// The pane (slice M2.2d): the selected message's mark and the
+	// newer-messages arrow.
+	mark, down string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ "}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "..."}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v "}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -68,7 +71,10 @@ const (
 	stAuthor2
 	stAuthor3
 	stAuthor4
-	stNotice // a notice's sender ID: bold, in the notice color
+	stNotice  // a notice's sender ID: bold, in the notice color
+	stMark    // the selected message's gutter mark, with a tint: bold
+	stMarkRev // the same without color or a tint: bold, reverse video
+	stNewer   // the newer-messages row: reverse video
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -78,9 +84,14 @@ type seg struct {
 	text sanitize.Safe
 	st   style
 	// A run of a rendered message line (pane.go) carries render's style in
-	// place of st.
+	// place of st; gutter marks the gutter column, where the selection
+	// mark goes.
 	rendered bool
 	sgr      ansi.Style
+	gutter   bool
+	// bg tints the run: the selected message (docs/DESIGN.md §8.6). nil
+	// for none.
+	bg ansi.Color
 }
 
 // with is s with text t.
@@ -137,7 +148,10 @@ func (l line) styled(noColor, grapheme bool) string {
 		st := styleOf(s.st, noColor)
 		if s.rendered {
 			st = s.sgr
-		} else if s.st == stPlain {
+		}
+		if s.bg != nil {
+			st = st.BackgroundColor(s.bg)
+		} else if !s.rendered && s.st == stPlain {
 			b.WriteString(t.String())
 			continue
 		}
@@ -181,6 +195,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(paneColors[st-stAuthor0])
+	case stMark:
+		return a.Bold()
+	case stMarkRev:
+		return a.Bold().Reverse(true)
+	case stNewer:
+		return a.Reverse(true)
 	case badgeInput, badgeSelect, badgeHelp, badgeSwitch:
 		a = a.Bold()
 		if noColor {
@@ -509,6 +529,7 @@ func (m *Shell) status(w int) line {
 	badge := glyph(" "+top.badge()+" ", st)
 	var items []sanitize.Safe
 	var hint string
+	var hints []string       // in place of hint: the first that fits
 	var reason sanitize.Safe // why the server is not connected (N79)
 	if m.welcome {
 		items = append(items, sanitize.Line("no servers"))
@@ -528,10 +549,13 @@ func (m *Shell) status(w int) line {
 		switch {
 		case top == modeSwitch:
 			hint = "Enter go" + g.sep + "Esc close"
-		case top == modeSelection && rooms:
-			hint = "? help" + g.sep + "1-9 room" + g.sep + "i or Esc back"
 		case top == modeSelection:
-			hint = "? help" + g.sep + "i or Esc back"
+			// The M2.2d mockup's hints, longest first.
+			hints = []string{
+				"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + "? help" + g.sep + "i back",
+				"? help" + g.sep + "i back",
+			}
 		case top == modeHelp && m.filtering:
 			hint = "Enter keep" + g.sep + "Esc clear"
 		case top == modeHelp && len(m.filter) > 0:
@@ -556,9 +580,16 @@ func (m *Shell) status(w int) line {
 		}
 		return t
 	}
-	n, withHint := len(items), true
-	if need(n, true)+reasonWidth(reason, sepW) > w {
-		withHint = false
+	if hints == nil {
+		hints = []string{hint}
+	}
+	n, withHint := len(items), false
+	for _, h := range hints {
+		hint = h
+		if need(n, true)+reasonWidth(reason, sepW) <= w {
+			withHint = true
+			break
+		}
 	}
 	for n > 0 && need(n, false) > w {
 		n--

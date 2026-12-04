@@ -1,0 +1,444 @@
+package ui
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Selection mode in the pane (docs/DESIGN.md §8.6; slice M2.2d): entering
+// it selects the newest message; j/k and the arrows move one message, g/G
+// go to the ends, Space/b page (a page less two lines). Scrolled up, the
+// pane stays where it is when messages arrive, and its last row counts
+// those below that came since the newest was last in view. Leaving it
+// goes back to the newest message. The actions on a message are M3.x.
+
+// paneView is where the pane is scrolled, and what is selected.
+type paneView struct {
+	ref roomRef
+	// The top row is delta rows from the first row of the item anchor;
+	// without anchored the pane shows its newest rows.
+	anchor   itemKey
+	delta    int
+	anchored bool
+	sel      itemKey
+	hasSel   bool
+	seen     seenMark // what was in view, for the newer row
+	// bottom: the newest rows are in view, so arriving messages come into
+	// view too; scrolled up, the pane stays (found by the hand check).
+	bottom bool
+}
+
+// seenMark is what was in view: the newest message_id, and the newest
+// notice by arrival. Not one item key: a notice sits at the time it came
+// by the client's clock (N17), so a message that comes after it may sort
+// above it, and must still count as newer (found by the M2.2d3 work).
+type seenMark struct {
+	id store.LogID
+	n  int
+}
+
+func (s *seenMark) add(k itemKey) {
+	if k.n > 0 {
+		s.n = max(s.n, k.n)
+	} else {
+		s.id = max(s.id, k.id)
+	}
+}
+
+func (s seenMark) has(k itemKey) bool {
+	if k.n > 0 {
+		return k.n <= s.n
+	}
+	return k.id <= s.id
+}
+
+// seenAll is the mark of all of items: the newest message, and every
+// notice so far (m.seq counts them).
+func (m *Shell) seenAll(items []item) seenMark {
+	s := seenMark{n: m.seq}
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].key.n == 0 {
+			s.id = items[i].key.id
+			break
+		}
+	}
+	return s
+}
+
+// selecting reports selection mode, also under an overlay opened from it.
+func (m *Shell) selecting() bool { return slices.Contains(m.stack, modeSelection) }
+
+// paneSize is the pane's width and height at the current size: beside the
+// sidebar after the rule and a space, or under the room header.
+func (m *Shell) paneSize() (int, int) {
+	if m.width < minWidth || m.height < minHeight || m.welcome {
+		return 0, 0
+	}
+	if side := sidebarWidth(m.width); side > 0 {
+		return m.width - side - 2, m.height - 3
+	}
+	return m.width, m.height - 4
+}
+
+// viewLayout is the layout the pane's view needs (layout is bounded): its
+// newest rows and a page above them; scrolled up, a window of items around
+// the top row with a page above and below the view (layoutAround), so that
+// every key renders about three pages however far back it goes. A
+// selection outside the window, after g or G, moves the view to it.
+func (m *Shell) viewLayout(w, n int) *paneLayout {
+	items := m.items()
+	if !m.selecting() || len(items) == 0 {
+		return m.layout(w, n)
+	}
+	if !m.pv.anchored || m.pv.bottom {
+		// At the newest rows: they and a page above, if that holds the
+		// selected message; else the view stays on it (settle).
+		c := m.layout(w, 2*n)
+		k := index(items, m.pv.sel)
+		if !m.pv.hasSel || c.first[k] >= 0 {
+			return c
+		}
+		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = items[k].key, 0, true, false
+	}
+	p := m.panes[m.cur]
+	if c := m.lay; m.fresh(c, p, w) && m.covers(c, n) {
+		return c
+	}
+	// The top row is delta rows from the anchor's first: the window counts
+	// from there (found by the code review: a top deep in a tall message
+	// left the view's bottom out).
+	d := m.pv.delta
+	c := m.layoutAround(w, index(items, m.pv.anchor), 2*n+max(-d, 0), 3*n+max(d, 0))
+	if k := index(items, m.pv.sel); m.pv.hasSel && c.first[k] < 0 {
+		// The view moves to the selection: an older one at the top, a
+		// newer one at the bottom (its start, if it is taller than the
+		// pane), as moving to it one step at a time would leave it.
+		newer := m.pv.sel.cmp(m.pv.anchor) > 0
+		m.pv.anchor, m.pv.delta = items[k].key, 0
+		c = m.layoutAround(w, k, 3*n, 3*n)
+		if newer {
+			m.pv.delta = min(c.last[k]-c.first[k]+1-n, 0)
+		}
+	}
+	return c
+}
+
+// covers reports whether c holds what viewLayout needs: the anchor and
+// the selected message, and a page above and below the view, or the ends.
+func (m *Shell) covers(c *paneLayout, n int) bool {
+	items := m.items()
+	if len(c.first) != len(items) || len(items) == 0 {
+		return false
+	}
+	f := c.first[index(items, m.pv.anchor)]
+	if f < 0 || m.pv.hasSel && c.first[index(items, m.pv.sel)] < 0 {
+		return false
+	}
+	top := f + m.pv.delta
+	return (top >= n || c.start == 0) && (len(c.rows)-top-n >= n || c.end == len(items))
+}
+
+// storeView is where the pane is scrolled, for the store's eviction
+// (client.Session.Scrolled): at the bottom, or the least message_id that
+// the view and a page above it need.
+func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
+	w, n := m.paneSize()
+	items := m.items()
+	if !m.selecting() || m.pv.bottom || w <= 0 || n <= 0 || len(items) == 0 {
+		return 0, true
+	}
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(items) {
+		return 0, true
+	}
+	from := max(m.paneTop(c, n)-n, 0)
+	for k, f := range c.first {
+		if f >= from || c.last[k] >= from {
+			// A notice's key is the newest message_id when it came, or the
+			// client's time when that is later: every item after it has a
+			// message_id at least as large, so every log_id is too (§2.2).
+			// A message that came after it with a smaller id sorts above
+			// it, outside what is kept for the view.
+			return items[k].key.id, false
+		}
+	}
+	return 0, true
+}
+
+// items are the current room's items, built from its latest view.
+func (m *Shell) items() []item {
+	if p := m.panes[m.cur]; p != nil && m.roomOf(m.cur) != nil {
+		s := &m.servers[m.cur.srv]
+		p.build(s.youID, s.youName)
+		return p.items
+	}
+	return nil
+}
+
+// index is the index of the first item at or after k, clamped to the
+// items.
+func index(items []item, k itemKey) int {
+	i, _ := slices.BinarySearchFunc(items, k, func(it item, k itemKey) int { return it.key.cmp(k) })
+	return min(i, len(items)-1)
+}
+
+// paneTop is the layout's first row in view.
+func (m *Shell) paneTop(c *paneLayout, n int) int {
+	maxTop := max(len(c.rows)-n, 0)
+	items := m.items()
+	if !m.pv.anchored || len(items) == 0 || len(c.first) != len(items) {
+		return maxTop
+	}
+	return min(max(c.first[index(items, m.pv.anchor)]+m.pv.delta, 0), maxTop)
+}
+
+// setTop anchors the view at row top of c.
+func (m *Shell) setTop(c *paneLayout, top int) {
+	items := m.items()
+	m.pv.anchored = false
+	for r := top; r < len(c.rows); r++ {
+		if k := c.rows[r].item; k >= 0 {
+			m.pv.anchor, m.pv.delta, m.pv.anchored = items[k].key, top-c.first[k], true
+			return
+		}
+	}
+}
+
+// settle keeps the pane consistent after any change: a new room starts at
+// its newest rows; in selection mode a message is selected, and the view
+// moves only as far as it must to show it; otherwise the pane follows the
+// newest rows. It notes the newest item that is in view.
+func (m *Shell) settle() {
+	if m.pv.ref != m.cur {
+		m.pv = paneView{ref: m.cur}
+	}
+	w, n := m.paneSize()
+	if w <= 0 || n <= 0 {
+		return
+	}
+	items := m.items()
+	if len(items) == 0 {
+		return
+	}
+	last := len(items) - 1
+	if !m.selecting() {
+		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true}
+		return
+	}
+	if !m.pv.hasSel {
+		m.pv.sel, m.pv.hasSel = items[last].key, true
+		m.pv.seen = m.seenAll(items)
+	}
+	k := index(items, m.pv.sel)
+	m.pv.sel = items[k].key
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(items) {
+		return
+	}
+	maxTop := max(len(c.rows)-n, 0)
+	top := m.paneTop(c, n)
+	atEnd := c.end == len(items) // the window holds the newest rows
+	if m.pv.bottom && atEnd {
+		top = maxTop
+	}
+	a, b := c.first[k], c.last[k]
+	if k == 0 {
+		a = 0 // the day separator above the first message
+	}
+	top = showRows(top, a, b, n)
+	// The newer row covers the last row: a selection there moves up one
+	// (found by the code review: the row hid it).
+	if top < maxTop && b == top+n-1 && b-a+1 < n && m.newer(c, top+n-1) > 0 {
+		top++
+	}
+	top = min(max(top, 0), maxTop)
+	m.setTop(c, top)
+	m.pv.bottom = atEnd && top == maxTop
+	if atEnd && c.last[last] < top+n {
+		m.pv.seen = m.seenAll(items)
+	}
+	// What was wholly in view is seen, above the newer row's place (found
+	// by the spec review: paging back counted it again).
+	for r := top; r < min(top+n-1, len(c.rows)); r++ {
+		if i := c.rows[r].item; i >= 0 && c.first[i] >= top && c.last[i] < top+n-1 {
+			m.pv.seen.add(items[i].key)
+		}
+	}
+	m.pv.seen.add(m.pv.sel)
+}
+
+// showRows is the top row that shows rows a to b of the selected message
+// in n rows, moving as little as it can from top. A message taller than
+// the pane keeps a top within it, so Space and b read through it (found
+// by the code review: it could not be read past its first page).
+func showRows(top, a, b, n int) int {
+	if b-a+1 > n {
+		return min(max(top, a), b-n+1)
+	}
+	if b >= top+n {
+		top = b - n + 1
+	}
+	return min(top, a)
+}
+
+// enterSelect enters selection mode on the newest message.
+func (m *Shell) enterSelect() {
+	if !m.selecting() {
+		m.push(modeSelection)
+	}
+	m.pv.hasSel, m.pv.anchored = false, false
+	m.settle()
+}
+
+// moveSel selects the item d items away, within the ends.
+func (m *Shell) moveSel(d int) {
+	items := m.items()
+	if len(items) == 0 {
+		return
+	}
+	m.selectAt(index(items, m.pv.sel) + d)
+}
+
+// selectAt selects item k, within the ends.
+func (m *Shell) selectAt(k int) {
+	items := m.items()
+	if len(items) == 0 {
+		return
+	}
+	m.pv.sel, m.pv.hasSel = items[min(max(k, 0), len(items)-1)].key, true
+}
+
+// page moves the view a page less two lines down (d = 1) or up (d = -1),
+// and selects the first message that starts in it; at the bottom, the
+// newest (as the M2.2d mockup does).
+func (m *Shell) page(d int) {
+	w, n := m.paneSize()
+	items := m.items()
+	if w <= 0 || n <= 0 || len(items) == 0 {
+		return
+	}
+	c := m.viewLayout(w, n)
+	maxTop := max(len(c.rows)-n, 0)
+	top := min(max(m.paneTop(c, n)+d*max(n-2, 1), 0), maxTop)
+	k := -1
+	for i, f := range c.first {
+		if f >= top {
+			k = i
+			break
+		}
+	}
+	// No message starts in the view: the one that fills it stays selected,
+	// and the view moves through it (showRows).
+	if r := coverOf(c, top); r >= 0 && (k < 0 || c.first[k] >= top+n) && c.last[r] >= top+n-1 {
+		k = r
+	}
+	atEnd := c.end == len(items)
+	if k < 0 {
+		k = min(c.end, len(items)-1) // none starts in the window's rest
+	}
+	if d > 0 && atEnd && top == maxTop {
+		k = len(items) - 1
+	}
+	m.setTop(c, top)
+	m.pv.bottom = atEnd && top == maxTop
+	m.selectAt(k)
+}
+
+// coverOf is the item that row r of c belongs to, or -1 for none.
+func coverOf(c *paneLayout, r int) int {
+	if r < 0 || r >= len(c.rows) {
+		return -1
+	}
+	return c.rows[r].item
+}
+
+// paneLines draws the pane in w×n cells: its rows bottom-aligned, the
+// selected message marked, and the newer-messages row on the last row.
+func (m *Shell) paneLines(w, n int) []line {
+	out := make([]line, n)
+	for i := range out {
+		out[i] = line{}.fit(w)
+	}
+	if w <= 0 || n <= 0 {
+		return out
+	}
+	c := m.viewLayout(w, n)
+	top := m.paneTop(c, n)
+	vis := c.rows[top:min(top+n, len(c.rows))]
+	pad := n - len(vis)
+	selIdx := -1
+	if items := m.items(); m.selecting() && m.pv.hasSel && len(items) > 0 {
+		selIdx = index(items, m.pv.sel)
+	}
+	for i, r := range vis {
+		l := r.l
+		if r.item >= 0 && r.item == selIdx {
+			l = m.selected(l)
+		}
+		out[pad+i] = l
+	}
+	// The row covers the pane's last row: a message there counts as
+	// below (found by the hand check).
+	if k := m.newer(c, top+n-1); k > 0 {
+		out[n-1] = m.newerRow(k, w)
+	}
+	return out
+}
+
+// newer counts the items below row end that came since the newest was last
+// in view (docs/DESIGN.md §8.5): only while scrolled up in selection mode.
+func (m *Shell) newer(c *paneLayout, end int) int {
+	items := m.items()
+	if !m.selecting() || len(c.first) != len(items) {
+		return 0
+	}
+	k := 0
+	for i, f := range c.first {
+		// Past the window's end is below the view too.
+		if (f >= end || i >= c.end) && !m.pv.seen.has(items[i].key) {
+			k++
+		}
+	}
+	return k
+}
+
+// newerRow is `↓ 2 newer messages · G`, right-aligned with a space after
+// it, in reverse video (agreed on the M2.2d mockup).
+func (m *Shell) newerRow(k, w int) line {
+	g := m.glyphs()
+	t := g.down + strconv.Itoa(k) + " newer message"
+	if k > 1 {
+		t += "s"
+	}
+	t += g.sep + "G"
+	l := line{glyph(t, stNewer), glyph(" ", stPlain)}
+	return append(line{glyph(strings.Repeat(" ", max(w-l.width(), 0)), stPlain)}, l...).fit(w)
+}
+
+// scroll runs a key of selection mode that moves (docs/DESIGN.md §8.3).
+// Entered while the pane had no size, nothing is selected yet: the keys
+// start from the newest message (found by the code review: they started
+// from the oldest).
+func (m *Shell) scroll(a action) {
+	if items := m.items(); !m.pv.hasSel && len(items) > 0 {
+		m.pv.sel, m.pv.hasSel = items[len(items)-1].key, true
+		m.pv.seen = m.seenAll(items)
+	}
+	switch a {
+	case actScrollUp:
+		m.moveSel(-1)
+	case actScrollDown:
+		m.moveSel(1)
+	case actTop:
+		m.selectAt(0)
+	case actBottom:
+		m.selectAt(len(m.items()) - 1)
+	case actPageUp:
+		m.page(-1)
+	case actPageDown:
+		m.page(1)
+	}
+}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The UI shell (docs/DESIGN.md §8.1, §8.2; slice M2.2b): the layouts by
@@ -71,7 +73,12 @@ type server struct {
 	problem   string // why it is not connected (Server.Problem), raw
 
 	// watching is the room its session watches (pane.go); "" for none.
+	// keep and up are where its pane was last said to be scrolled
+	// (select.go, client.Session.Scrolled); each watch starts at the
+	// bottom.
 	watching string
+	keep     store.LogID
+	up       bool
 
 	// The joined rooms (rooms.go).
 	rooms    map[string]*room
@@ -118,8 +125,9 @@ type Shell struct {
 	filtering  bool
 	helpScroll int
 
-	// The message pane (pane.go): each room's data, the current room's
-	// layout, and the notices' arrival count.
+	// The message pane (pane.go, select.go): each room's data, the
+	// current room's layout, where it is scrolled and what is selected,
+	// and the notices' arrival count.
 	panes map[roomRef]*paneData
 	// held are the room-less notices of a server that has no room to show
 	// them in yet, such as the welcome before sign-in (B.1, N89).
@@ -127,7 +135,10 @@ type Shell struct {
 	// preAuth: the server's connection has not signed in yet.
 	preAuth map[int]bool
 	lay     *paneLayout
+	pv      paneView
 	seq     int
+	// bg is the terminal's background, once it said: the selection's tint.
+	bg color.Color
 	// now and loc are the clock and time zone of the times shown; nil for
 	// the system's (tests set them).
 	now func() time.Time
@@ -150,7 +161,9 @@ func NewShell(servers []Server, o Options) *Shell {
 	return m
 }
 
-func (m *Shell) Init() tea.Cmd { return nil }
+// Init asks for the terminal's background, for the selection's tint
+// (docs/DESIGN.md §8.6).
+func (m *Shell) Init() tea.Cmd { return tea.RequestBackgroundColor }
 
 func (m *Shell) top() mode { return m.stack[len(m.stack)-1] }
 
@@ -165,6 +178,8 @@ func (m *Shell) pop() {
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.update(msg)
 	m.watchCurrent()
+	m.settle()
+	m.scrolled()
 	return m, cmd
 }
 
@@ -172,6 +187,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+	case tea.BackgroundColorMsg:
+		m.bg = msg.Color
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.PasteMsg:
@@ -212,11 +229,33 @@ func (m *Shell) watchCurrent() {
 			want = m.cur.id
 		}
 		if s.watching != want {
-			s.watching = want
+			s.watching, s.keep, s.up = want, 0, false
 			if s.session != nil {
 				s.session.Watch(want)
 			}
 		}
+	}
+}
+
+// scrolled tells the current room's session where its pane is scrolled,
+// when that changed, so that eviction keeps what is read (store.SetView).
+func (m *Shell) scrolled() {
+	if m.cur.srv < 0 || m.cur.srv >= len(m.servers) {
+		return
+	}
+	s := &m.servers[m.cur.srv]
+	if s.session == nil || s.watching == "" {
+		return
+	}
+	if w, n := m.paneSize(); w <= 0 || n <= 0 {
+		// No pane: the last position holds. "At the bottom" would let
+		// eviction drop what is being read (found by the spec review).
+		return
+	}
+	keep, bottom := m.storeView()
+	if keep != s.keep || bottom == s.up {
+		s.keep, s.up = keep, !bottom
+		s.session.Scrolled(keep, bottom)
 	}
 }
 
@@ -308,8 +347,18 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if k == "esc" {
 			m.escape()
 		} else {
-			m.push(modeSelection) // Up in an empty input (decision 1)
+			m.enterSelect() // Up in an empty input (decision 1)
 		}
+	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:
+		// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
+		// selection mode first.
+		if !m.selecting() {
+			m.enterSelect()
+			if k == "shift+up" || k == "shift+down" {
+				break // on the newest message, as Up (found by the code review)
+			}
+		}
+		m.scroll(a)
 	case actBack:
 		if k == "esc" {
 			m.escape()
@@ -354,7 +403,7 @@ func (m *Shell) escape() {
 	case modeSwitch:
 		m.pop()
 	case modeInput:
-		m.push(modeSelection)
+		m.enterSelect()
 	case modeSelection:
 		m.pop()
 	}
