@@ -38,7 +38,7 @@ and adds something the user can run or check.
 | **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages | done |
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | **now** |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | next |
-| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, help overlay, mouse (D2) — sliced | Scroll back; drop the connection; tap on the phone | next |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, view overlay, mouse (D2) — sliced | Scroll back; drop the connection; tap on the phone | next |
 | **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
 | **M5** | `pipe` | Stream a command into a room | next |
@@ -117,7 +117,7 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
 ## Now: M2.2, the read-only UI
 
-Agreed 2026-12-03. Each slice is one PR. Slices b–f start with an
+Agreed 2026-12-03. Each slice is one PR. Slices b–g start with an
 interactive mockup that can be shared for feedback; code starts once the
 mockup is agreed. A mockup is an HTML page in `docs/mockups/`; the Pages
 workflow (`.github/workflows/pages.yml`) publishes it on GitHub Pages and
@@ -137,22 +137,23 @@ the phone are checked once, at the end of M2.2.
 |---|---|---|---|---|
 | **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | done | #40 |
 | **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | done | #47, #51 |
+| **g** help | The help overlay, done before c: `?` in selection mode and `F1` open it; it lists only the keys that work now, grouped by where they work, with a filter (`/`); each binding-table entry gets a "works" mark, set by the slice that wires it up, and keys the server does not support are hidden; later slices add their keys to it | [UX-4] help golden; [UX-N-c] filter, with hidden keys left out rather than greyed (DESIGN §8.3, changed 2026-12-03); [UX-11] `?` only in selection (`/keys` → M2.3) | in review | |
 | **c** sidebar + switcher | Rooms grouped by server, threads nested, `🔒`, numbers 1–9, `Ctrl+N`/`Ctrl+P`, `Ctrl+K` among joined rooms, `…` counts; rooms learned from messages without `rooms` | `Ctrl+K` switches among joined rooms; [UX-19] `…` counts; [V-UX-14] `Ctrl+C` quits and `Ctrl+K` closes the switcher (asks when the outbox is not empty, and `Up` reaching pending rows → M2.3); [UX-4] switcher golden; works without `rooms` (UI) | planned | |
 | **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling; `render.Body` cached per message snapshot and width (up to ~20 ms each for hostile 8 KiB markdown); `body.format` mapped to `Markdown` (N76) | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
 | **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room; a row for a server that is not connected and why (N79); the server's warnings: another protocol version (spec 3.1, DESIGN §1, as `tail` prints it) and a token that could not be saved (`Warning`, DESIGN §7.6) | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI); version and token warnings in the UI (found in the M2.2b spec review) | planned | |
 | **f** unread | Local cursor, `●` and bold, mention counts, the "new messages" divider, bell on mentions and private rooms, focus and idle rule | [UX-25]; [UX-6, V-UX-6]; [V-UX-5] divider in view; by hand: phone app in the background does not mark read | planned | |
 
 Not in M2.2: joining a room that is not joined from the switcher (M3.x,
-commands); the help and `v` view overlays, gaps and mouse (M2.4); input,
+commands); the `v` view overlay, gaps and mouse (M2.4); input,
 paste, confirm and sign-in (M2.3).
 
 **Changes:** the first proposal had five slices; the message pane was split
-into d (message rows) and e (state rows) on 2026-12-03. The removed-account row [N71, N74], which DESIGN and NOTES had given to M2.2d, moved with the state rows to M2.2e.
+into d (message rows) and e (state rows) on 2026-12-03. The removed-account row [N71, N74], which DESIGN and NOTES had given to M2.2d, moved with the state rows to M2.2e. Slice g (help) was added on 2026-12-03 and moved forward from M2.4, so that every key added from then on shows in the help; it is done before c, and has a letter of its own so the other letters stay.
 
 ## Next
 
 - **M2.3** Input, send, outbox states, paste, in-UI sign-in, confirm. Sliced when M2.2 is done.
-- **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), help and view overlays, mouse (D2).
+- **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), the view overlay, mouse (D2).
 - **M3.x** Commands and completion; mentions; replies; edit and delete; reactions; threads; read cursor sync; typing.
 - **M4.x** Upload and append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
 - **M5** `pipe`.
@@ -228,7 +229,7 @@ places lists each part.
 21. The shell:
     - sidebar, pane, input and status bar at four sizes [UX-7]: in review #47 (`TestShellGolden`); the growing input: open (M2.3);
     - welcome screen [UX-1]: in review #47 (`TestWelcomeGolden`); Enter runs the sign-in and keeps the draft: open (M2.3);
-    - mode goldens and the `Esc` rule [UX-4]: in review #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); planned (M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help and view: open (M2.4);
+    - mode goldens and the `Esc` rule [UX-4]: in review #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); planned (M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help: planned (M2.2g); view: open (M2.4);
     - binding table test [UX-3, decision 9]: in review #47 (`TestBindingTable`; `i` assumed until the terminals are recorded again, docs/BACKLOG.md);
     - `Ctrl+K` among joined rooms: planned (M2.2c);
     - loading rows and `…` counts [UX-19]: planned (M2.2c counts, M2.2e rows);
