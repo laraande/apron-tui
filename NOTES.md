@@ -76,7 +76,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
-| N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement` | open, interim |
+| N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
@@ -151,6 +151,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange` | open, interim |
+| N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -492,7 +493,13 @@ A notice without `message_id` has no `log_id` and no time.
   history loaded later. A clock that is off from the server's moves it
   by that much. Found by the M2.2d2 code and spec reviews. Where a
   room-less notice goes until the notice log: N89.
-- Test: `TestN17_NoticePlacement`.
+- Selection mode (M2.2d3): since a notice sits by the client's clock, a
+  message that comes after it can sort above it when that clock is ahead
+  of the server's. The `↓ N newer messages` row counts the items below the
+  view that have not been in view, where "been in view" is by message_id
+  for messages and by arrival for notices, not by sort position, so such a
+  message still counts.
+- Tests: `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`.
 
 ### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
 
@@ -2027,6 +2034,30 @@ thread do not cause `updated` (§4.2.3).
 - Tests: `TestN91_OpenThreadHeadIncludesLiveRecords`,
   `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`,
   `TestN91_OpenedUntilLeftOrAccountChange`.
+
+### N92. What bounds a room while its pane is scrolled back (Design §4.6)
+
+Scrolled back in selection mode, the pane tells the store the oldest
+message its view and a page above it need (M2.2d3). The store keeps that
+and everything newer, and skips the room's count limit, so that what is
+read is not trimmed. Live messages keep coming, though: a pane left
+scrolled back in a busy room (a phone in a pocket) would grow the room past
+50 000 messages and the byte budget, without bound (found by the M2.2d3
+spec review).
+
+- Interim: past `RoomMessagesMax` (50 000) messages, or still over the
+  byte budget after every other eviction step, the room in view is
+  trimmed as at the bottom: to its newest 4 000, or its newest
+  `EvictKeep`. What was being read may go; the pane moves to the oldest
+  message kept, and loading older stops (`ViewLimited`). Slice e's
+  memory-limit row says why.
+- Target (M2.4, with gap rows): on a server with `history`, the pane stays
+  where it is: the store keeps the view, a page around it, and the newest
+  page, and drops the middle as a gap that loads again when scrolled down
+  to (D§6.4 `LoadGap`). That needs a trim in the middle of a room that
+  keeps I1 and C. Without `history` the middle cannot come back, so the
+  interim rule stays.
+- Tests: `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`.
 
 ## Closed
 
