@@ -1974,15 +1974,19 @@ A test walks the binding table and fails if an action has only extras.
 - **`?` is an ordinary character in the input.** It opens help only in
   selection mode (UX-11).
 - **What the terminal can do.** Bubble Tea v2 asks for keyboard enhancements
-  and reports what was granted (`KeyboardEnhancementsMsg`). The help overlay
-  and the status-bar hint list only bindings that work here: `newline: Ctrl+J`
-  when Shift+Enter is not reported.
+  and reports what was granted (`KeyboardEnhancementsMsg`). The status-bar
+  hint lists only bindings that work here: `newline: Ctrl+J` when
+  Shift+Enter is not reported. The help lists extras dimmed whatever was
+  granted (agreed on the M2.2g mockup): a terminal may send a key it did
+  not report.
 - **The help overlay** lists only the bindings that work now: those of the
   slices that are in (each binding-table entry is marked when it works), and
   not a key that the server's capabilities hide, such as `e` on a server
   without `edit` (changed 2026-12-03: such a key used to be greyed, with
-  the reason). Extras are listed dimmed, after the key that always works.
-  `/` filters the list.
+  the reason). The capabilities are those of the current room's server.
+  Extras are listed dimmed, after the key that always works. `/` filters
+  the list. Esc clears a filter first, then closes the help (§8.2, rule 1).
+  The welcome screen has no help: its few keys are on the screen.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
@@ -2110,10 +2114,10 @@ ends; `Space`/`b` page.
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `r` | Reply | Next `message` carries a bare `reply_to: {message_id}` (§3.5.4) | - | - |
-| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13) | `edit` | Greyed in help |
-| `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4) | `edit` | Greyed |
-| `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Greyed |
-| `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Greyed |
+| `e` | Edit own message | `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13) | `edit` | Hidden in help |
+| `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4) | `edit` | Hidden in help |
+| `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7) | `reactions` | Hidden in help |
+| `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Hidden in help |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
 | `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
@@ -3484,7 +3488,7 @@ The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
 | UX-27 | `tail` line format | fixed | D§8.12 | M1. |
 | UX-N-a | Time format, separators, grouping | fixed | D§8.1 | |
 | UX-N-b | URL once; wrap without inserted characters | partly | D§8.5, D§8.6, D§9.3 | URL once: yes. In the pane a wrapped URL sits behind the gutter and is not expected to be detected; the `o` view is the path that keeps the URL clean (V-UX-9). |
-| UX-N-c | Help lists hidden keys greyed; filter | fixed | D§8.2, D§8.3 | Changed 2026-12-03: hidden keys are left out, not greyed (help lists only what works). M2.2g. |
+| UX-N-c | Help lists hidden keys greyed; filter | fixed | D§8.2, D§8.3 | Changed 2026-12-03: hidden keys are left out, not greyed (help lists only what works). M2.2g: the filter and the works mark; hiding by capability with the first key a capability gates (M3.x edit/delete, PLAN M3 item 1). |
 | UX-N-d | Typing line with many typists | fixed | D§8.9 | |
 | UX-N-e | Fold long messages | fixed | D§8.5 | M3. |
 | UX-N-f | Unread count in the window title | fixed | D§8.1 | Opt-in (`title_unread`); the default title stays fixed. |
