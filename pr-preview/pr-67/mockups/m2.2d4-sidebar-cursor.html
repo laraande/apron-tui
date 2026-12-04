@@ -126,9 +126,9 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #67 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2d message pane</span></nav><!--/pages-index:crumbs-->
 <div class="band"><div class="wrap">
 <h1>The sidebar cursor</h1>
-<p class="lede">Slice <b>M2.2d4</b> of apron-tui. In the hand check of the message pane, the current room's bar in the sidebar looked like a cursor, so the arrow keys seemed to move it. This slice gives the sidebar a cursor of its own. From selection mode, <kbd>←</kbd> or <kbd>h</kbd> moves a <b>▶</b> into the sidebar, on the current room, in a <code>ROOMS</code> mode. <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>k</kbd>/<kbd>j</kbd>) move it <b>without switching</b>: passing a room must not mark it read (D§4.5) or open a thread (N91). <kbd>Enter</kbd> or <kbd>→</kbd> switches and goes back to the messages; <kbd>1</kbd>–<kbd>9</kbd> still jump; <kbd>Esc</kbd> goes back to typing. The reverse-video bar stays on the current room. Under 60 columns there is no sidebar, and <kbd>←</kbd> opens the switcher.</p>
+<p class="lede">Slice <b>M2.2d4</b> of apron-tui. In the hand check of the message pane, the current room's bar in the sidebar looked like a cursor, so the arrow keys seemed to move it. This slice gives the sidebar a cursor of its own. From selection mode, <kbd>←</kbd> or <kbd>h</kbd> moves a <b>▶</b> into the sidebar, on the current room, in a <code>ROOMS</code> mode. <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>k</kbd>/<kbd>j</kbd>) move it <b>without switching</b>: passing a room must not mark it read (D§4.5) or open a thread (N91). <kbd>Enter</kbd> switches and puts you in the input of the new room, as chat clients do; <kbd>1</kbd>–<kbd>9</kbd> still jump; <kbd>→</kbd> goes back to the messages without switching; <kbd>Esc</kbd> goes back to typing. The reverse-video bar stays on the current room. Under 60 columns there is no sidebar, and <kbd>←</kbd> opens the switcher.</p>
 <p class="lede">Fixed when the slice was planned, and not up for decision here: the keys above, the bar staying on the current room, and the switcher under 60 columns (docs/PLAN.md, row d4).</p>
-<p class="lede">An orange frame marks the <b>proposed</b> option of each decision; the others are shown with why they are passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>proposed</b> option of each decision (for decision 5, the chosen one); the others are shown with why they are passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
@@ -144,13 +144,13 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
       <div class="term liveterm" id="live" tabindex="0" aria-label="apron-tui mockup terminal; click or tap, then type"><span class="size" id="liveSize"></span><pre id="livePre"></pre></div>
       <textarea id="ta" aria-hidden="true" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
     </div>
-    <p class="hint">Click or tap the terminal, then type. Try <kbd>Esc</kbd> (selection mode), then <kbd>←</kbd> (the sidebar); <kbd>j</kbd> a few times, then <kbd>Enter</kbd>. Or <kbd>←</kbd>, <kbd>Enter</kbd> on the current room to go back where you were. At 100×16 the list does not fit: <kbd>G</kbd> in the sidebar scrolls it. At 44 columns, <kbd>Esc</kbd> <kbd>←</kbd> opens the switcher. Browsers keep some keys (<kbd>Ctrl+N</kbd>); use the buttons for those.</p>
+    <p class="hint">Click or tap the terminal, then type. Try <kbd>Esc</kbd> (selection mode), then <kbd>←</kbd> (the sidebar); <kbd>j</kbd> a few times, then <kbd>Enter</kbd>: you are typing in the new room. Or <kbd>Esc</kbd> <kbd>←</kbd> <kbd>j</kbd> <kbd>→</kbd>: back to the messages, nothing switched. At 100×16 the list does not fit: <kbd>G</kbd> in the sidebar scrolls it. At 44 columns, <kbd>Esc</kbd> <kbd>←</kbd> opens the switcher. Browsers keep some keys (<kbd>Ctrl+N</kbd>); use the buttons for those.</p>
     <div class="keys" id="keys" aria-label="Keys">
       <button data-key="Esc">Esc</button><button data-key="i">i</button><button data-key="Left">←</button><button data-key="Right">→</button><button data-key="Up">↑</button><button data-key="Down">↓</button><button data-key="h">h</button><button data-key="j">j</button><button data-key="k">k</button><button data-key="l">l</button><button data-key="Enter">Enter</button><button data-key="g">g</button><button data-key="G">G</button><button data-key="3">3</button><button data-key="Ctrl+N">Ctrl+N</button><button data-key="Ctrl+P">Ctrl+P</button><button data-key="Ctrl+K">Ctrl+K</button>
     </div>
   </div>
   <div class="side">
-    <div class="box"><h3>Mode stack</h3><div class="stack" id="stack"></div><p style="margin-top:8px"><code>ROOMS</code> sits on selection mode: <kbd>Enter</kbd> or <kbd>→</kbd> pops it, back to the messages; <kbd>Esc</kbd> or <kbd>i</kbd> goes on to the input, as from selection mode.</p></div>
+    <div class="box"><h3>Mode stack</h3><div class="stack" id="stack"></div><p style="margin-top:8px"><code>ROOMS</code> sits on selection mode: <kbd>→</kbd> pops it, back to the messages; <kbd>Enter</kbd> switches and goes on to the input, and so do <kbd>Esc</kbd> and <kbd>i</kbd>, without switching.</p></div>
     <div class="box"><h3>Keys received</h3><ul class="log" id="log" aria-live="polite"></ul></div>
   </div>
 </div>
@@ -166,7 +166,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec1"></div></section>
 
 <section class="dec"><h3>2. The selected message while the cursor is in the sidebar</h3>
-<p>The message pane keeps its selection: <kbd>Enter</kbd> on the current room goes back to it. With two <b>▶</b> on the screen, which one do the keys move?</p>
+<p>The message pane keeps its selection: <kbd>→</kbd> goes back to it. With two <b>▶</b> on the screen, which one do the keys move?</p>
 <div class="opts" id="dec2"></div></section>
 
 <section class="dec"><h3>3. The pane while the cursor moves</h3>
@@ -177,13 +177,16 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <p>With more rooms than rows, the sidebar scrolls to keep the cursor (or the current room) in view. Today nothing says that rooms are cut off. Added 2026-12-04 from the review of this mockup. Only rows 1–9 are numbered; the rest are reached with the cursor, <kbd>Ctrl+K</kbd>, or <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd>.</p>
 <div class="opts" id="dec4"></div></section>
 
+<section class="dec"><h3>5. Where <kbd>Enter</kbd> leaves you</h3>
+<p>After switching from the sidebar. Chat clients (irssi, weechat, Slack) leave you typing; list-and-pane programs (mutt, lazygit, file managers) move to the pane that shows what you opened. <b>A was chosen on 2026-12-04</b>, during the review of this mockup. <kbd>1</kbd>–<kbd>9</kbd> in <code>ROOMS</code> do the same. Each frame below is #ops right after <kbd>Enter</kbd> on it.</p>
+<div class="opts" id="dec5"></div></section>
+
 <h2 class="sec">Smaller choices</h2>
 <p class="lede">Proposed without alternatives drawn.</p>
 <ul class="plain">
-<li><b>The badge</b> is <code>ROOMS</code>, in cyan (reverse video without color). The hint: <code>j/k move · Enter go · 1-9 jump · ? help · i back</code>, shorter on a narrow terminal.</li>
+<li><b>The badge</b> is <code>ROOMS</code>, in cyan (reverse video without color). The hint: <code>j/k move · Enter go · → messages · ? help · i back</code>, shorter on a narrow terminal.</li>
 <li><b>Moving:</b> <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>k</kbd>/<kbd>j</kbd> stop at the first and last room (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> wrap, as they switch); <kbd>g</kbd>/<kbd>G</kbd> go to the first and last room. The sidebar scrolls to keep the cursor in view.</li>
-<li><b><kbd>l</kbd> switches too</b>, to pair with <kbd>h</kbd>, as <kbd>j</kbd>/<kbd>k</kbd> pair with the arrows.</li>
-<li><b>Switching from the sidebar</b> lands in selection mode on the new room's newest message. On the current room, <kbd>Enter</kbd> goes back to the messages with the selection where it was.</li>
+<li><b><kbd>→</kbd> and <kbd>l</kbd> go back to the messages</b> without switching, with the selection where it was: the mirror of <kbd>←</kbd>. (The plan had <kbd>→</kbd> switch like <kbd>Enter</kbd>; with <kbd>Enter</kbd> now ending in the input, <kbd>→</kbd> is the only way back to the messages.)</li>
 <li><b>Other keys in <code>ROOMS</code>:</b> <kbd>←</kbd> and <kbd>h</kbd> do nothing; <kbd>?</kbd> opens the help; <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> switch as anywhere and the cursor goes with them; <kbd>Ctrl+K</kbd> opens the switcher, and closing it comes back to <code>ROOMS</code>.</li>
 <li><b>Selection mode's hint</b> gains <code>← rooms</code> (ASCII <code>&lt;- rooms</code>), also under 60 columns, where <kbd>←</kbd> opens the switcher. The help lists <kbd>←</kbd>/<kbd>h</kbd> under selection mode and the <code>ROOMS</code> keys in a group of their own.</li>
 <li><b>A terminal narrowed under 60 columns</b> while in <code>ROOMS</code> loses the sidebar: back to selection mode, with a log line. Try it with the Columns slider.</li>
@@ -197,7 +200,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
 <ul class="plain">
-<li><b>Keys that start working</b>, and so join the help: <kbd>←</kbd>/<kbd>h</kbd> in selection mode; in <code>ROOMS</code>, <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>k</kbd>/<kbd>j</kbd>, <kbd>g</kbd>/<kbd>G</kbd>, <kbd>Enter</kbd>, <kbd>→</kbd>/<kbd>l</kbd>, <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Esc</kbd>/<kbd>i</kbd>, <kbd>?</kbd>.</li>
+<li><b>Keys that start working</b>, and so join the help: <kbd>←</kbd>/<kbd>h</kbd> in selection mode; in <code>ROOMS</code>, <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>k</kbd>/<kbd>j</kbd>, <kbd>g</kbd>/<kbd>G</kbd>, <kbd>Enter</kbd>, <kbd>→</kbd>/<kbd>l</kbd> (back to the messages), <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Esc</kbd>/<kbd>i</kbd>, <kbd>?</kbd>.</li>
 <li><b>§12 criteria closed:</b> none; the cursor is new, from the hand check, not a §12 criterion.</li>
 <li><b>docs/DESIGN.md:</b> §8.2 gains the <code>ROOMS</code> mode row; §8.3 a "Sidebar cursor" row in the binding table; §8.4 the cursor and the rows that say how many rooms are cut off; §8.6 <kbd>←</kbd>/<kbd>h</kbd> in the key table. All as agreed here.</li>
 <li><b>NOTES.md:</b> no new question expected; a test pins that moving the cursor over a joined thread does not open it (N91) and over a room does not mark it read.</li>
@@ -210,8 +213,8 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <script>
 "use strict";
 // ---- glyphs and widths -------------------------------------------------
-const GU={v:"│",h:"─",tee:"┴",gut:"▏ ",psel:"▶ ",rep:"↪ ",quo:"│ ",sel:"▶",ell:"…",lock:"🔒 ",sep:" · ",pr:"› ",thr:"↳",sep2:" › ",down:"↓ ",left:"←",up:"↑ "};
-const GA={v:"|",h:"-",tee:"+",gut:": ",psel:"* ",rep:"> ",quo:"> ",sel:">",ell:"...",lock:"[p] ",sep:" - ",pr:"> ",thr:"->",sep2:" > ",down:"v ",left:"<-",up:"^ "};
+const GU={v:"│",h:"─",tee:"┴",gut:"▏ ",psel:"▶ ",rep:"↪ ",quo:"│ ",sel:"▶",ell:"…",lock:"🔒 ",sep:" · ",pr:"› ",thr:"↳",sep2:" › ",down:"↓ ",left:"←",right:"→",up:"↑ "};
+const GA={v:"|",h:"-",tee:"+",gut:": ",psel:"* ",rep:"> ",quo:"> ",sel:">",ell:"...",lock:"[p] ",sep:" - ",pr:"> ",thr:"->",sep2:" > ",down:"v ",left:"<-",right:"->",up:"^ "};
 const cw=ch=>{const c=ch.codePointAt(0);return c>=0x1F300?2:1};
 const wid=s=>{let n=0;for(const ch of s)n+=cw(ch);return n};
 const segw=segs=>segs.reduce((a,[t])=>a+wid(t),0);
@@ -374,7 +377,7 @@ function statusLine(o,G,W){
   const items=["live",SERVERS[0].title];
   const hints={
     SELECT:["j/k move"+s+"g/G ends"+s+"Space/b page"+s+G.left+" rooms"+s+"? help"+s+"i back","j/k move"+s+G.left+" rooms"+s+"? help"+s+"i back","? help"+s+"i back"],
-    ROOMS:["j/k move"+s+"Enter go"+s+"1-9 jump"+s+"? help"+s+"i back","j/k move"+s+"Enter go"+s+"i back","Enter go"+s+"i back"],
+    ROOMS:["j/k move"+s+"Enter go"+s+G.right+" messages"+s+"? help"+s+"i back","j/k move"+s+"Enter go"+s+"i back","Enter go"+s+"i back"],
     SWITCH:["Enter go"+s+"Esc close"],
     INSERT:["Esc select"+s+"Ctrl+K rooms","Esc select"]}[t];
   const badge=" "+t+" ";
@@ -523,7 +526,7 @@ function cutSegs(line,n){const o=[];let room=n;for(const[t,c]of line){if(room<=0
 function dropSegs(line,n){const o=[];let skip=n;for(const[t,c]of line){if(skip<=0){o.push([t,c]);continue}const w=wid(t);if(w<=skip){skip-=w;continue}let s="",k=0;for(const ch of t){if(k>=skip)s+=ch;k+=cw(ch)}o.push([s,c]);skip=0}return o}
 
 // ---- live state ---------------------------------------------------------
-const PROPOSED={cmark:"A",msel:"A",pane:"A",more:"A"};
+const PROPOSED={cmark:"A",msel:"A",pane:"A",more:"A",land:"A"};
 const S={cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",cursor:"g",selOn:false,sel:0,follow:true,topRow:0,recent:["r","o"],query:"",ssel:0,...PROPOSED};
 const logs=[];
 function log(key,what){logs.unshift(`<kbd>${esc(key===" "?"Space":key)}</kbd> ${esc(what)}`);logs.length=Math.min(logs.length,7)}
@@ -557,16 +560,25 @@ function roomsKey(key){
   case"j":case"Down":to(Math.min(all.length-1,i+1),"last");return;
   case"g":to(0,"first");return;
   case"G":to(all.length-1,"last");return;
-  case"Enter":case"Right":case"l":
-    S.stack.pop();
-    if(S.cursor===S.cur){log(key,"back to the messages, the selection where it was");return}
-    go(all[i],key,"switch, then the newest message");return;
+  case"Right":case"l":S.stack.pop();log(key,"back to the messages, nothing switched, the selection where it was");return;
+  case"Enter":land(all[i],key);return;
   case"Esc":case"i":toInput(key,"back to typing, in "+nm(byId(S.cur)));return;
   case"Left":case"h":log(key,"already in the sidebar");return;
   case"?":log(key,"the help (M2.2g), with the ROOMS keys in a group");return;
   }
-  if(/^[1-9]$/.test(key)){const r=all[+key-1];if(!r){log(key,"no room "+key);return}S.stack.pop();go(r,key,"room "+key);return}
+  if(/^[1-9]$/.test(key)){const r=all[+key-1];if(!r){log(key,"no room "+key);return}land(r,key);return}
   log(key,"no binding in ROOMS");
+}
+// land switches to r from ROOMS and leaves you where o.land says: A the
+// input (chosen), B selection mode on the newest message, C still in ROOMS.
+function landIn(o,r){
+  o.cur=r.id;o.follow=true;o.topRow=0;
+  if(o.land==="A"){o.stack=["INSERT"];o.selOn=false}
+  else{o.sel=(MSGS[r.id]||[]).length-1;if(o.land==="B")o.stack=["INSERT","SELECT"];else o.cursor=r.id}
+}
+function land(r,key){
+  if(r.id!==S.cur)S.recent=[S.cur,...S.recent.filter(id=>id!==S.cur&&id!==r.id)];
+  landIn(S,r);log(key,"switch to "+nm(r)+", typing in it");
 }
 function selectKey(key){
   const n=msgs().length;
@@ -598,7 +610,7 @@ function switchKey(key){
   case"Esc":case"Ctrl+K":S.stack.pop();log(key,"close the switcher");return;
   case"Up":case"Ctrl+P":S.ssel=Math.max(0,S.ssel-1);log(key,"up the list");return;
   case"Down":case"Ctrl+N":S.ssel=Math.min(ms.length-1,S.ssel+1);log(key,"down the list");return;
-  case"Enter":if(ms.length){S.stack.pop();if(topOf(S)==="ROOMS")S.stack.pop();go(ms[S.ssel].r,key,"go to")}return;
+  case"Enter":if(ms.length){S.stack.pop();if(topOf(S)==="ROOMS")land(ms[S.ssel].r,key);else go(ms[S.ssel].r,key,"go to")}return;
   case"Backspace":S.query=[...S.query].slice(0,-1).join("");S.ssel=0;return;
   }
   if([...key].length===1){S.query+=key;S.ssel=0;return}
@@ -648,11 +660,11 @@ function render(){
 }
 
 // ---- static panes -------------------------------------------------------
-function pane(host,{title,chosen,why,o,plain}){
+function pane(host,{title,chosen,why,o,plain,tag}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
   const t=document.createElement("div");t.className="term";termClass(t,o);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"proposed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${tag||(chosen?"proposed":"passed over")}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 // base: a fixed state for a static pane: selection mode in #general on
@@ -686,6 +698,12 @@ function renderStatic(){
   pane(d4,{title:"A. A row at each cut edge",chosen:true,why:"A dim ↑ 3 more at the top and ↓ 5 more at the bottom of the sidebar, counting rooms and threads. It costs a row only when rooms are cut off, and reads without color.",o:base({rows:14,cursor:"st"})});
   pane(d4,{title:"B. An arrow on the rule",why:"Takes no row: ↑ or ↓ in place of the rule at the cut edge. Easy to miss, and it says nothing about how many.",o:base({rows:14,cursor:"st",more:"B"})});
   pane(d4,{title:"C. Nothing (today)",why:"The list simply ends at the edge; a cut-off room looks like the last one.",o:base({rows:14,cursor:"st",more:"C"})});
+
+  const d5=document.getElementById("dec5");d5.innerHTML="";
+  const after=l=>{const o=base({cursor:"o",land:l});landIn(o,byId("o"));return o};
+  pane(d5,{title:"A. In the input",chosen:true,tag:"chosen",why:"Chosen. As in chat clients, and as Ctrl+N and Ctrl+P already do: you switch to say something. Reading back is Esc or ↑ away, as anywhere.",o:after("A")});
+  pane(d5,{title:"B. In selection mode, on the newest message",why:"As mutt or lazygit move to the pane they opened. In a chat client it means an extra key before typing, every time.",o:after("B")});
+  pane(d5,{title:"C. Still in the sidebar",why:"The pane switches and the cursor stays, so you can open the next room. Then Enter is the only key that reads rooms, which marks each one read on the way.",o:after("C")});
 
   const z=document.getElementById("sizes");z.innerHTML="";
   pane(z,{title:"100 × 30, ROOMS",plain:true,why:"The full sidebar; the cursor on the private room.",o:base({cols:100,rows:30,cursor:"p"})});
