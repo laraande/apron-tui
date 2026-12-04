@@ -127,7 +127,7 @@ func (m *Shell) matches() []match {
 // openSwitcher pushes the switcher with an empty query.
 func (m *Shell) openSwitcher() {
 	m.push(modeSwitch)
-	m.query, m.switchSel = nil, 0
+	m.query, m.switchSel, m.switchToInput = nil, 0, false
 }
 
 // switchKey handles a key while the switcher is open. Ctrl+C, Ctrl+L and
@@ -141,7 +141,14 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "enter":
 		if ms := m.matches(); len(ms) > 0 {
 			m.pop()
-			m.goTo(ms[min(m.switchSel, len(ms)-1)].row.ref)
+			ref := ms[min(m.switchSel, len(ms)-1)].row.ref
+			if m.top() == modeRooms || m.switchToInput {
+				// Opened from the sidebar, or by Left in its place under 60
+				// columns: then type, as the cursor's Enter.
+				m.cursorGo(ref)
+			} else {
+				m.goTo(ref)
+			}
 		}
 		return nil
 	case "down", "ctrl+n":

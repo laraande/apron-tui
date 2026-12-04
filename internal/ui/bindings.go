@@ -35,6 +35,15 @@ const (
 	actDeleteBack
 	actRedraw
 	actQuit
+	// The sidebar cursor (slice M2.2d4); after actQuit, so the earlier
+	// actions keep their values.
+	actRooms       // from selection mode into the sidebar
+	actCursorUp    // the cursor up a row
+	actCursorDown  // the cursor down a row
+	actCursorFirst // the cursor to the first row
+	actCursorLast  // the cursor to the last row
+	actCursorGo    // switch to the cursor's room, then type
+	actCursorBack  // back to the messages without switching
 )
 
 // scope is where a key has its binding.
@@ -45,6 +54,7 @@ const (
 	inInput           // the input has the keys
 	emptyInput        // the input has the keys and holds no text
 	inSelection       // selection mode
+	inRooms           // the sidebar cursor (ROOMS, slice M2.2d4)
 )
 
 // binding is one key of an action.
@@ -86,11 +96,15 @@ func rowOf(a action) *row {
 func always(key string, s scope) binding { return binding{key: key, scope: s} }
 func extra(key string, s scope) binding  { return binding{key: key, scope: s, extra: true} }
 
-// digits are the room numbers: 1–9 in selection mode, Alt+1–Alt+9 extra.
+// digits are the room numbers: 1–9 in selection mode and in the sidebar,
+// Alt+1–Alt+9 extra.
 func digits() []binding {
 	var b []binding
 	for d := '1'; d <= '9'; d++ {
 		b = append(b, always(string(d), inSelection))
+	}
+	for d := '1'; d <= '9'; d++ {
+		b = append(b, always(string(d), inRooms))
 	}
 	for d := '1'; d <= '9'; d++ {
 		b = append(b, extra("alt+"+string(d), anywhere))
@@ -109,7 +123,7 @@ var bindings = []row{
 	// Ctrl+U deletes the line when the input holds text (M2.3).
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
 	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true},
-	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection)}, works: true},
+	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
 	// The pane's keys (slice M2.2d); the wheel comes with the mouse (M2.4).
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), always("up", inSelection), extra("shift+up", anywhere)}, wheel: true, works: true, help: "Older message"},
 	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer message"},
@@ -117,7 +131,15 @@ var bindings = []row{
 	{act: actBottom, name: "Scroll the pane", keys: []binding{always("G", inSelection)}, works: true, help: "Newest message"},
 	{act: actPageDown, name: "Scroll the pane", keys: []binding{always("space", inSelection), extra("pgdown", anywhere)}, works: true, help: "Page down"},
 	{act: actPageUp, name: "Scroll the pane", keys: []binding{always("b", inSelection), extra("pgup", anywhere)}, works: true, help: "Page up"},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
+	// The sidebar cursor (slice M2.2d4, the mockup's agreed options).
+	{act: actRooms, name: "Sidebar cursor", keys: []binding{always("left", inSelection), always("h", inSelection)}, works: true, help: "Rooms in the sidebar"},
+	{act: actCursorUp, name: "Sidebar cursor", keys: []binding{always("k", inRooms), always("up", inRooms)}, works: true, help: "Room above"},
+	{act: actCursorDown, name: "Sidebar cursor", keys: []binding{always("j", inRooms), always("down", inRooms)}, works: true, help: "Room below"},
+	{act: actCursorFirst, name: "Sidebar cursor", keys: []binding{always("g", inRooms)}, works: true, help: "First room"},
+	{act: actCursorLast, name: "Sidebar cursor", keys: []binding{always("G", inRooms)}, works: true, help: "Last room"},
+	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, then type"},
+	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).
@@ -141,9 +163,11 @@ func lookupAnywhere(key string) action {
 	return 0
 }
 
-// lookup returns the action of key in the given state, or 0. A binding of a
-// narrower scope wins over one that holds anywhere.
-func lookup(key string, selecting, empty bool) action {
+// lookup returns the action of key in mode md (the input, selection mode,
+// or the sidebar cursor), or 0; empty: the input holds no text. A binding
+// of a narrower scope wins over one that holds anywhere.
+func lookup(key string, md mode, empty bool) action {
+	selecting := md == modeSelection
 	var found action
 	for _, r := range bindings {
 		for _, b := range r.keys {
@@ -152,15 +176,19 @@ func lookup(key string, selecting, empty bool) action {
 			}
 			switch b.scope {
 			case inInput:
-				if selecting {
+				if md != modeInput {
 					continue
 				}
 			case emptyInput:
-				if selecting || !empty {
+				if md != modeInput || !empty {
 					continue
 				}
 			case inSelection:
 				if !selecting {
+					continue
+				}
+			case inRooms:
+				if md != modeRooms {
 					continue
 				}
 			case anywhere:

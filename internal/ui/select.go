@@ -376,7 +376,7 @@ func (m *Shell) paneLines(w, n int) []line {
 	for i, r := range vis {
 		l := r.l
 		if r.item >= 0 && r.item == selIdx {
-			l = m.selected(l)
+			l = m.selected(l, m.inRooms())
 		}
 		out[pad+i] = l
 	}

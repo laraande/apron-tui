@@ -32,9 +32,11 @@ func requiredKeys() map[string]bool {
 // assumedKeys always arrive by assumption, not yet by a recording: each
 // is a step of the script that is not required yet, with why. Remove an
 // entry once the terminals are recorded again with its step required
-// (docs/BACKLOG.md "Record the terminals again for i").
+// (docs/BACKLOG.md "Record the terminals again for i, h and l").
 var assumedKeys = map[string]string{
 	"i": "a plain ASCII letter, like j and k, which every recording delivers (the user's call, 2026-12-03)",
+	"h": "a plain ASCII letter, like j and k (the sidebar cursor, M2.2d4)",
+	"l": "a plain ASCII letter, like j and k (the sidebar cursor, M2.2d4)",
 }
 
 // TestBindingTable is the test of decision 9 (UX-3, docs/DESIGN.md §8.3):
@@ -79,7 +81,7 @@ func TestBindingTable(t *testing.T) {
 			t.Errorf("%q is assumed, but no step of the recording script asks for it", k)
 		}
 	}
-	for a := actSend; a <= actQuit; a++ {
+	for a := actSend; a <= actCursorBack; a++ {
 		if !seen[a] {
 			t.Errorf("action %d has no row", a)
 		}
@@ -87,55 +89,81 @@ func TestBindingTable(t *testing.T) {
 }
 
 // No key has two actions in one scope; a key in a narrower scope (input,
-// selection) may shadow one that holds anywhere.
+// selection) may shadow one that holds anywhere. Keyed by action, as rows
+// share a name ("Sidebar cursor", the code review).
 func TestBindingConflicts(t *testing.T) {
 	type at struct {
 		key string
 		s   scope
 	}
-	owner := map[at]string{}
+	owner := map[at]action{}
 	for _, r := range bindings {
 		for _, b := range r.keys {
 			k := at{b.key, b.scope}
-			if o, dup := owner[k]; dup && o != r.name {
-				t.Errorf("%q in scope %d: %s and %s", b.key, b.scope, o, r.name)
+			if o, dup := owner[k]; dup && o != r.act {
+				t.Errorf("%q in scope %d: %s and %s", b.key, b.scope, rowOf(o).name, r.name)
 			}
-			owner[k] = r.name
+			owner[k] = r.act
 		}
 	}
 }
 
 func TestLookup(t *testing.T) {
+	const in, sel, rooms = modeInput, modeSelection, modeRooms
 	for _, tc := range []struct {
-		key              string
-		selecting, empty bool
-		want             action
+		key   string
+		md    mode
+		empty bool
+		want  action
 	}{
-		{"esc", false, true, actSelect},
-		{"esc", false, false, actSelect}, // the draft stays (§8.2)
-		{"esc", true, true, actBack},
-		{"up", false, true, actSelect},
-		{"up", false, false, 0}, // input history: M2.3
-		{"i", true, true, actBack},
-		{"i", false, true, 0}, // types an i
-		{"j", true, true, actScrollDown},
-		{"j", false, true, 0},
-		{"ctrl+u", false, true, actMembers},
-		{"ctrl+u", false, false, 0}, // deletes the line: M2.3
-		{"ctrl+c", true, false, actQuit},
-		{"ctrl+k", false, false, actSwitcher},
-		{"1", true, true, actRoomByNumber},
-		{"1", false, true, 0},
-		{"alt+1", false, false, actRoomByNumber},
-		{"space", true, true, actPageDown},
-		{"space", false, true, 0},
-		{"backspace", false, false, actDeleteBack},
-		{"ctrl+h", false, false, actDeleteBack},
-		{"enter", false, false, actSend},
-		{"enter", true, false, 0},
+		{"esc", in, true, actSelect},
+		{"esc", in, false, actSelect}, // the draft stays (§8.2)
+		{"esc", sel, true, actBack},
+		{"up", in, true, actSelect},
+		{"up", in, false, 0}, // input history: M2.3
+		{"i", sel, true, actBack},
+		{"i", in, true, 0}, // types an i
+		{"j", sel, true, actScrollDown},
+		{"j", in, true, 0},
+		{"ctrl+u", in, true, actMembers},
+		{"ctrl+u", in, false, 0}, // deletes the line: M2.3
+		{"ctrl+c", sel, false, actQuit},
+		{"ctrl+k", in, false, actSwitcher},
+		{"1", sel, true, actRoomByNumber},
+		{"1", in, true, 0},
+		{"alt+1", in, false, actRoomByNumber},
+		{"space", sel, true, actPageDown},
+		{"space", in, true, 0},
+		{"backspace", in, false, actDeleteBack},
+		{"ctrl+h", in, false, actDeleteBack},
+		{"enter", in, false, actSend},
+		{"enter", sel, false, 0},
+		// The sidebar cursor (M2.2d4): Left and h enter it from selection
+		// mode only; in it, its own keys win.
+		{"left", sel, true, actRooms},
+		{"h", sel, true, actRooms},
+		{"left", in, true, 0}, // moves in the input: M2.3
+		{"h", in, true, 0},    // types an h
+		{"j", rooms, true, actCursorDown},
+		{"down", rooms, true, actCursorDown},
+		{"k", rooms, true, actCursorUp},
+		{"up", rooms, true, actCursorUp},
+		{"g", rooms, true, actCursorFirst},
+		{"G", rooms, true, actCursorLast},
+		{"enter", rooms, true, actCursorGo},
+		{"right", rooms, true, actCursorBack},
+		{"l", rooms, true, actCursorBack},
+		{"esc", rooms, true, actBack},
+		{"i", rooms, true, actBack},
+		{"3", rooms, true, actRoomByNumber},
+		{"?", rooms, true, actHelp},
+		{"space", rooms, true, 0},
+		{"left", rooms, true, 0},
+		{"ctrl+n", rooms, true, actNextRoom},
+		{"shift+up", rooms, true, actScrollUp}, // an extra that holds anywhere: the shell ignores it in ROOMS
 	} {
-		if got := lookup(tc.key, tc.selecting, tc.empty); got != tc.want {
-			t.Errorf("lookup(%q, selecting %v, empty %v) = %d, want %d", tc.key, tc.selecting, tc.empty, got, tc.want)
+		if got := lookup(tc.key, tc.md, tc.empty); got != tc.want {
+			t.Errorf("lookup(%q, %s, empty %v) = %d, want %d", tc.key, tc.md.badge(), tc.empty, got, tc.want)
 		}
 	}
 }
@@ -149,7 +177,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Help", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Help", "Reconnect now", "Mouse capture on/off",
 		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

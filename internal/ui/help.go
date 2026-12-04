@@ -39,9 +39,10 @@ type helpGroup struct {
 
 // helpGroups lists the working rows of the binding table, grouped by where
 // their keys work (the mockup's decision 2): anywhere, while typing, in
-// selection mode, then commands once they exist. In the table's order.
+// selection mode, in the sidebar cursor (M2.2d4), then commands once they
+// exist. In the table's order.
 func helpGroups() []helpGroup {
-	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -63,12 +64,13 @@ func helpGroups() []helpGroup {
 		add(1, by[inInput], name)
 		add(1, by[emptyInput], name+", input empty")
 		add(2, by[inSelection], name)
+		add(3, by[inRooms], name)
 		if commandsWork {
 			var cs []binding
 			for _, c := range r.commands {
 				cs = append(cs, always(c, anywhere))
 			}
-			add(3, cs, name)
+			add(4, cs, name)
 		}
 	}
 	// An entry of extras only goes last in its group: the keys that always
@@ -102,6 +104,16 @@ func helpKeyName(k string, ascii bool) string {
 			return "Down"
 		}
 		return "↓"
+	case "left":
+		if ascii {
+			return "Left"
+		}
+		return "←"
+	case "right":
+		if ascii {
+			return "Right"
+		}
+		return "→"
 	case "esc":
 		return "Esc"
 	case "enter":

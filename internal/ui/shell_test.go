@@ -22,6 +22,10 @@ func key(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyUp}
 	case "down":
 		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "left":
+		return tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		return tea.KeyPressMsg{Code: tea.KeyRight}
 	case "pgup":
 		return tea.KeyPressMsg{Code: tea.KeyPgUp}
 	case "pgdown":
@@ -44,7 +48,7 @@ func key(name string) tea.KeyPressMsg {
 }
 
 func TestKeyHelper(t *testing.T) {
-	for _, n := range []string{"esc", "up", "down", "pgup", "pgdown", "enter", "backspace", "space", "ctrl+k", "ctrl+c", "alt+1", "i", "G", "?"} {
+	for _, n := range []string{"esc", "up", "down", "pgup", "pgdown", "enter", "backspace", "space", "ctrl+k", "ctrl+c", "alt+1", "i", "G", "?", "left", "right", "h", "l"} {
 		if got := key(n).String(); got != n {
 			t.Errorf("key(%q).String() = %q", n, got)
 		}
