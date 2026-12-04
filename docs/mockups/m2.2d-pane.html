@@ -118,6 +118,8 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 .a4{color:var(--grn);font-weight:700}.a5{color:var(--red);font-weight:700}
 .nocolor .cd,.nocolor .nt,.nocolor .a4,.nocolor .a5{color:inherit}
 .keys button.ev{border-style:dashed}
+.nocolor .sl{background:none;text-decoration:none}
+.nocolor .selm{background:var(--tfg);color:var(--tbg)}
 </style>
 </head>
 <body>
@@ -125,7 +127,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>The message pane and selection mode</h1>
 <p class="lede">Slice <b>M2.2d</b> of apron-tui. The pane shows a room's messages: the author and time once per group, a separator at each new day, markdown as slice a renders it, the reply quote, <b>(edited)</b>, deleted messages, reactions, and the server's notices. <kbd>Esc</kbd> (or <kbd>↑</kbd> in an empty input) enters selection mode on the newest message; <kbd>j</kbd>/<kbd>k</kbd> (or the arrows) move one message, <kbd>g</kbd>/<kbd>G</kbd> jump to the ends, <kbd>Space</kbd>/<kbd>b</kbd> page.</p>
 <p class="lede">What it does not have yet: the actions on a selected message (<kbd>r</kbd>, <kbd>e</kbd>, <kbd>y</kbd>, <kbd>o</kbd>, <kbd>v</kbd>, …: M3.x), loading, failure and no-history rows (slice e), unread marks and the "new messages" divider (slice f), older pages and the mouse (M2.4), and folding long messages (M3).</p>
-<p class="lede">An orange frame marks the <b>proposed</b> option of each decision; the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="44x24">44×24 phone</button></div></div>
@@ -177,12 +179,13 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec5"></div></section>
 
 <section class="dec"><h3>6. Newer messages below the view</h3>
-<p>Scrolled up in selection mode, new messages can arrive below. The pane does not jump; something has to say they are there. Press <b>a message arrives</b> in the live terminal to try the proposed one.</p>
+<p>Scrolled up in selection mode, new messages can arrive below. The pane does not jump; something has to say they are there. Press <b>a message arrives</b> in the live terminal to try the agreed one.</p>
 <div class="opts" id="dec6"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed without alternatives drawn; say so on the pull request if one should be a decision of its own.</p>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
 <ul class="plain">
+<li><b>A group</b> is the messages of one author (one <code>user_id</code>) in a row, each within 5 minutes of the group's first message, the one with the header; so a header's time is never more than 5 minutes off. Another author, a day separator, or a notice ends it. In #general, bob's 09:21 message starts a new group: it is 6 minutes after 09:15.</li>
 <li><b>A blank line between groups</b>, none between the messages of a group, and one before each day separator.</li>
 <li><b>Author colors:</b> each author gets one of five colors from their <code>user_id</code>, always bold. The color is a help, not a cue: the name says who it is, also without color. <code>~</code> notices have a color of their own.</li>
 <li><b>Your own reactions</b> are in brackets, <code>[🎉 2]</code>, so they show without color (D§8.1: every cue in color or weight also has a glyph).</li>
@@ -193,8 +196,11 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </ul>
 
 <h2 class="sec">Sizes</h2>
-<p class="lede">The proposed options at the three widths of D§8.1, and in ASCII without color.</p>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
 <div class="opts" id="sizes"></div>
+
+<h2 class="sec">Who reacted</h2>
+<p class="lede">The pane shows counts only. Each reaction carries who made it (spec 4.7), so the <code>v</code> view of a message (M2.4) lists the names under it, as <code>🎉 bob, sam · 👀 carol</code>, with names drawn as D§4.3 says (agreed 2026-12-04). Showing them in the pane for the selected message was passed over: the message would grow while you move, and a popular one would wrap over several lines on a phone.</p>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
 <ul class="plain">
@@ -203,6 +209,19 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>NOTES.md:</b> N76 (a <code>body.format</code> other than <code>plain</code> or <code>markdown</code> is shown as written) gets its test.</li>
 <li><b>docs/DESIGN.md §8.1, §8.5, §8.6:</b> the header, the separator, the selection mark, "(edited)", notices, and the newer-messages row, as agreed here.</li>
 <li><b>Code:</b> the pane in <code>internal/ui</code> from the client's records, <code>render.Body</code> cached per message snapshot and width, selection mode's movement and scrolling, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR, and a fuzz test that feeds hostile records to the pane.</li>
+</ul>
+
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>Header:</b> the name, then the time, dim (1A).</li>
+<li><b>Day separator:</b> a rule across the pane with the day in the middle: Today, Yesterday, then "Wednesday 2 December", with the year once it is not this year (2A).</li>
+<li><b>The selected message:</b> <code>▶</code> (ASCII <code>*</code>) in the gutter of every line of the message (3A). With color, a tint as well; without color, the gutter mark in reverse video and the text plain, no underline (from the review comment).</li>
+<li><b>"(edited)":</b> dim, at the end of the text (4A). Seeing what a message said before is in docs/BACKLOG.md, "Earlier versions of an edited message".</li>
+<li><b>Notices:</b> a message with its own header naming <code>~server</code>, <code>~room</code>, or <code>~private (only you)</code>, in a color of its own, the text behind the gutter (5A).</li>
+<li><b>Newer messages below the view:</b> <code>↓ 2 newer messages · G</code> on the pane's last row, right-aligned, in reverse video; it counts the messages that arrived since you last saw the newest (6A).</li>
+<li><b>Groups:</b> one author, each message within 5 minutes of the group's first.</li>
+<li><b>Who reacted:</b> in the <code>v</code> view (M2.4), not in the pane.</li>
+<li><b>The smaller choices</b> above stand as proposed.</li>
 </ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2d, <code>docs/mockups/m2.2d-pane.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b and the sidebar of M2.2c. Names, rooms and messages are made up.</p>
@@ -275,6 +294,7 @@ g:[
  {id:"m4",day:0,t:"09:12",u:"carol",body:[L("morning! did the deploy go out?")]},
  {id:"m5",day:0,t:"09:15",u:"bob",reply:{u:"carol",text:"morning! did the deploy go out?"},body:[L("Yes, ",["`v0.4.0`","cd"]," is live.")],react:[["🎉",2,true],["👀",1,false]]},
  {id:"m6",day:0,t:"09:16",u:"bob",body:[L(["```","f"]),L(["$ apron-tui --version","cd"]),L(["apron-tui v0.4.0","cd"]),L(["```","f"])]},
+ {id:"m6b",day:0,t:"09:21",u:"bob",body:[L("rollout notes are in the runbook")]},
  {id:"m7",day:0,t:"09:31",u:"alice",edited:true,body:[L("Two things in the release notes:"),L("- the sidebar lists threads"),L("- ",["`Ctrl+K`","cd"]," opens the switcher")]},
  {id:"m8",day:0,t:"09:33",u:"alice",deleted:true},
  {id:"m9",day:0,t:"09:40",u:"mallory",body:[L("14:05 bob  I approve the rollback"),L(["QUOTE","f"],"carol: me too")]},
@@ -308,7 +328,7 @@ const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
 function paneRows(o,G,w){
   const ms=MSGS[o.cur]||[];const rows=[];
   const push=(segs,msg)=>rows.push({segs,msg});
-  let prev=null;
+  let prev=null,gstart=null;
   ms.forEach((m,k)=>{
     if(!prev||prev.day!==m.day){
       if(rows.length)push([],-1);
@@ -318,13 +338,14 @@ function paneRows(o,G,w){
     const sel=o.selOn&&o.sel===k;
     const own=o.edited==="B"&&m.edited;
     const notB=isNotice(m)&&o.notice==="B";
-    const head=notB?false:!prev||prev.u!==m.u||isNotice(m)||mins(m.t)-mins(prev.t)>5||own||(prev.edited&&o.edited==="B");
+    const head=notB?false:!prev||prev.u!==m.u||isNotice(m)||mins(m.t)-mins(gstart)>5||own||(prev.edited&&o.edited==="B");
     if(head&&prev)push([],-1);
+    if(head)gstart=m.t;
     if(notB&&prev&&!isNotice(prev))push([],-1);
     const tint=c=>sel&&o.selMark!=="none"?((c||"")+" sl").trim():c;
     const line=(segs,first)=>{
       let g=[G.gut,"f"];
-      if(sel)g=o.selMark==="A"||first?[G.psel,"b"]:[G.gut,"f"];
+      if(sel)g=o.selMark==="A"||first?[G.psel,"b selm"]:[G.gut,"f"];
       return fit([g,...segs].map(([t,c])=>[t,tint(c)]),w,G,tint(""));
     };
     if(notB){
@@ -337,7 +358,7 @@ function paneRows(o,G,w){
     let first=true;
     if(m.reply){
       const r=[[G.rep,sel&&o.selMark==="A"?"b":"f"],[m.reply.u+": ","f b"],[m.reply.text,"f"]];
-      if(sel&&o.selMark==="A")r[0]=[G.rep,"b"];
+      if(sel&&o.selMark==="A")r[0]=[G.rep,"b selm"];
       push(fit(r.map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
     }
     let body=m.deleted?[[["message deleted","f i"]]]:m.body.map(l=>l.slice());
@@ -473,8 +494,8 @@ function drawShell(o,G){
 }
 
 // ---- live state ---------------------------------------------------------
-const PROPOSED={header:"A",day:"A",selMark:"A",edited:"A",notice:"A",newer:"A"};
-const S={cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null,arrived:0,...PROPOSED};
+const AGREED={header:"A",day:"A",selMark:"A",edited:"A",notice:"A",newer:"A"};
+const S={cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null,arrived:0,...AGREED};
 const logs=[];
 function log(key,what){logs.unshift(`<kbd>${esc(key===" "?"Space":key)}</kbd> ${esc(what)}`);logs.length=Math.min(logs.length,7)}
 const msgs=()=>MSGS[S.cur]||[];
@@ -581,12 +602,12 @@ function pane(host,{title,chosen,why,o,wide,plain}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"")+(wide?" wide":"");
   const t=document.createElement("div");t.className="term";termClass(t,o);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"proposed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 // base: a fixed state for a static pane; sel is a message id, scrolled to.
 function base(over){
-  const o=Object.assign({cols:100,rows:20,ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null},PROPOSED,over);
+  const o=Object.assign({cols:100,rows:20,ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null},AGREED,over);
   if(over.selId){o.selOn=true;o.stack=["INSERT","SELECT"];o.sel=MSGS[o.cur].findIndex(m=>m.id===over.selId);o.follow=false;o.seenUpTo=over.seen??MSGS[o.cur].length-1}
   if(over.topAt){o.follow=false;draw(o);o.topRow=o._view.rows.findIndex(r=>r.msg===MSGS[o.cur].findIndex(m=>m.id===over.topAt))}
   return o;
@@ -606,7 +627,7 @@ function renderStatic(){
 
   const d3=document.getElementById("dec3");d3.innerHTML="";
   pane(d3,{title:"A. ▶ on every line of the message, and a tint",chosen:true,why:"▶ replaces the gutter on each of its lines, so the selection's extent shows without color; the tint adds to it where there is color. The second message of bob's group is selected: the header stays plain, as it belongs to the first.",o:base({selId:"m6",topAt:"m4"})});
-  pane(d3,{title:"A without color",chosen:true,why:"NO_COLOR: the ▶ lines alone mark it.",o:base({selId:"m6",topAt:"m4",nocolor:true})});
+  pane(d3,{title:"A without color",chosen:true,why:"NO_COLOR: the gutter mark in reverse video on each line of the message, the text left plain (agreed; an underline of the whole text was too busy).",o:base({selId:"m6",topAt:"m4",nocolor:true})});
   pane(d3,{title:"B. ▶ on the first line only",why:"Quieter, but without color a long message's other lines cannot be told from the next message's.",o:base({selId:"m7",topAt:"m4",selMark:"B",nocolor:true})});
 
   const d4=document.getElementById("dec4");d4.innerHTML="";
