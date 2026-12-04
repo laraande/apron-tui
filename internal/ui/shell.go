@@ -2,11 +2,13 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
 )
 
 // The UI shell (docs/DESIGN.md §8.1, §8.2; slice M2.2b): the layouts by
@@ -68,6 +70,9 @@ type server struct {
 	signedOut bool   // no stored account, or the session ended signed out
 	problem   string // why it is not connected (Server.Problem), raw
 
+	// watching is the room its session watches (pane.go); "" for none.
+	watching string
+
 	// The joined rooms (rooms.go).
 	rooms    map[string]*room
 	listed   bool // a full listing came on this connection
@@ -113,6 +118,21 @@ type Shell struct {
 	filtering  bool
 	helpScroll int
 
+	// The message pane (pane.go): each room's data, the current room's
+	// layout, and the notices' arrival count.
+	panes map[roomRef]*paneData
+	// held are the room-less notices of a server that has no room to show
+	// them in yet, such as the welcome before sign-in (B.1, N89).
+	held map[int][]proto.Message
+	// preAuth: the server's connection has not signed in yet.
+	preAuth map[int]bool
+	lay     *paneLayout
+	seq     int
+	// now and loc are the clock and time zone of the times shown; nil for
+	// the system's (tests set them).
+	now func() time.Time
+	loc *time.Location
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -143,11 +163,17 @@ func (m *Shell) pop() {
 }
 
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	cmd := m.update(msg)
+	m.watchCurrent()
+	return m, cmd
+}
+
+func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
-		return m, m.key(msg)
+		return m.key(msg)
 	case tea.PasteMsg:
 		if m.welcome {
 			// The first line only: an address has none after it.
@@ -173,7 +199,25 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case serverMsg:
 		m.event(msg)
 	}
-	return m, nil
+	return nil
+}
+
+// watchCurrent has each server's session watch the current room when it
+// is on that server, and none otherwise (client.Session.Watch).
+func (m *Shell) watchCurrent() {
+	for i := range m.servers {
+		s := &m.servers[i]
+		want := ""
+		if m.cur.srv == i && m.roomOf(m.cur) != nil {
+			want = m.cur.id
+		}
+		if s.watching != want {
+			s.watching = want
+			if s.session != nil {
+				s.session.Watch(want)
+			}
+		}
+	}
 }
 
 // event applies what the shell shows of a session event.
@@ -190,6 +234,7 @@ func (m *Shell) event(msg serverMsg) {
 		m.servers[msg.i].namePeople()
 		m.reorder()
 	}
+	m.paneEvent(msg.i, msg.ev)
 	s := &m.servers[msg.i]
 	switch ev := msg.ev.(type) {
 	case client.StateChanged:
