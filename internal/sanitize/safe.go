@@ -99,3 +99,22 @@ func tailStart(s string, m mode) string {
 		Clusters(s, func(c string, _ int) bool { s = s[len(c):]; return false })
 	}
 }
+
+// Split cuts t into pieces of the given lengths in bytes, the last piece
+// taking the rest: the runs of a line that is drawn in several styles.
+// Each piece is part of text that is safe as a whole, and is drawn next to
+// the others, so it stays safe. A cut inside a character moves to the
+// character's end.
+func Split(t Safe, sizes []int) []Safe {
+	out := make([]Safe, 0, len(sizes)+1)
+	s := t.s
+	for _, n := range sizes {
+		n = min(max(n, 0), len(s))
+		for n < len(s) && !utf8.RuneStart(s[n]) {
+			n++
+		}
+		out = append(out, Safe{s[:n]})
+		s = s[n:]
+	}
+	return append(out, Safe{s})
+}

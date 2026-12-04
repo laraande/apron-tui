@@ -22,6 +22,7 @@ const (
 	attrReply                    // the reply quote line
 	attrWarn                     // [suspicious link]
 	attrHeading                  // heading text
+	attrNotice                   // a notice's text (design §8.5)
 )
 
 // span is a run of text with one set of attributes. Its text is either
@@ -83,7 +84,7 @@ func styleFor(a attr, noColor bool) ansi.Style {
 	if a&(attrMark|attrGutter|attrReply) != 0 {
 		st = st.Faint()
 	}
-	if a&(attrItalic|attrReply) != 0 {
+	if a&(attrItalic|attrReply|attrNotice) != 0 {
 		st = st.Italic(true)
 	}
 	if a&attrStrike != 0 {
@@ -99,6 +100,8 @@ func styleFor(a attr, noColor bool) ansi.Style {
 	switch {
 	case a&attrWarn != 0:
 		st = st.ForegroundColor(ansi.Red)
+	case a&attrNotice != 0 && a&(attrMark|attrURL|attrCode) == 0:
+		st = st.ForegroundColor(ansi.Cyan)
 	case a&attrURL != 0:
 		st = st.ForegroundColor(ansi.Blue)
 	case a&attrCode != 0:

@@ -26,6 +26,16 @@ type Message struct {
 	// Reply is the target of reply_to, or nil for a message that is not a
 	// reply (§3.5.4).
 	Reply *Reply
+	// Deleted is a tombstone (§4.4): "message deleted" in place of the
+	// text, without the quote and the reactions.
+	Deleted bool
+	// Edited puts "(edited)" at the end of the text (design §8.5, N7).
+	Edited bool
+	// Notice draws the text in the notice style (A.1, design §8.5).
+	Notice bool
+	// Labels name the embeds that are not drawn, one line each, as
+	// `[image: cat.png]` (§3.5.2: a labelled fallback).
+	Labels []sanitize.Safe
 }
 
 // Reply is the target of a reply, for its one-line quote.
@@ -43,16 +53,31 @@ type Reply struct {
 }
 
 // Body renders the body of a message: the reply quote, if any, then the
-// text, each line behind the gutter (design §8.5, §9.2). The header row with
-// author and time is the pane's (M2.2d).
+// text, the embeds' labels, and "(edited)", each line behind the gutter
+// (design §8.5, §9.2). The header row with author and time is the pane's,
+// and so are the reactions (Reactions), which change more often than the
+// text.
 func Body(m Message, o Options) []Line {
 	g := o.glyphs()
 	gutter := []span{{g.gutter, attrGutter}}
+	if m.Deleted {
+		return tombstone(o, gutter)
+	}
 	var out []Line
 	if m.Reply != nil {
 		out = append(out, replyLine(*m.Reply, o))
 	}
-	return append(out, bodyText(m.Text, m.Markdown, o, gutter)...)
+	text := bodyText(m.Text, m.Markdown, o, gutter)
+	for _, l := range m.Labels {
+		text = append(text, wrap([]span{{"[" + l.String() + "]", attrMark}}, o.width(), gutter, gutter, wordWrap)...)
+	}
+	if m.Notice {
+		text = asNotice(text)
+	}
+	if m.Edited {
+		text = addEdited(text, o, gutter)
+	}
+	return append(out, text...)
 }
 
 // bodyText renders a body's text behind prefix: markdown up to

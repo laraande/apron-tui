@@ -1,6 +1,7 @@
 package render
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -24,8 +25,24 @@ func FuzzBody(f *testing.F) {
 				m := Message{Text: text, Markdown: markdown, Reply: &Reply{Author: sanitize.Ident("x"), Text: text, Markdown: markdown}}
 				for _, l := range Body(m, o) {
 					checkLine(t, l, o)
+					checkSpans(t, l)
 				}
 			}
 		}
 	})
+}
+
+// checkSpans: the runs draw the line's text, when it is safe as a whole.
+func checkSpans(t *testing.T, l Line) {
+	t.Helper()
+	if sanitize.Line(l.Text()).String() != l.Text() {
+		return
+	}
+	var b strings.Builder
+	for _, s := range l.Spans() {
+		b.WriteString(s.Text.String())
+	}
+	if b.String() != l.Text() {
+		t.Errorf("spans %q, line %q", b.String(), l.Text())
+	}
 }

@@ -101,6 +101,9 @@ type Message struct {
 	// Moved is true once the message was seen in two rooms, or a snapshot
 	// carried prev_room_id (§4.4 move). Trim remembers only moved messages.
 	Moved bool
+	// ReplyTo is the message_id that reply_to names (§3.5.4); 0 for a
+	// message that is not a reply, or one whose reply_to names no valid id.
+	ReplyTo LogID
 	// Raw is the snapshot exactly as received, unknown keys included, so a
 	// save can send back every client field (docs/DESIGN.md §4.2). Never
 	// modified.
@@ -183,7 +186,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		}
 		moved = true // only moved messages are remembered
 	}
-	m := &Message{ID: id, Log: lg, RoomID: h.RoomID, Deleted: isTrue(h.Deleted), Delivered: delivered, Moved: moved, Raw: raw}
+	m := &Message{ID: id, Log: lg, RoomID: h.RoomID, Deleted: isTrue(h.Deleted), Delivered: delivered, Moved: moved, ReplyTo: replyTarget(h.ReplyTo), Raw: raw}
 	old := s.msgs[id]
 	if old != nil && (old.RoomID != m.RoomID || m.Moved || old.Moved) {
 		old.Moved, m.Moved = true, true // sticky
@@ -292,6 +295,25 @@ func (s *Store) drop(kind, reason string) {
 }
 
 func isTrue(v jsontext.Value) bool { return string(v) == "true" }
+
+// replyTarget is the message_id a reply_to object names (§3.5.4), bare or
+// a snapshot; 0 when there is none or it is not valid.
+func replyTarget(v jsontext.Value) LogID {
+	if len(v) == 0 || v.Kind() != '{' {
+		return 0
+	}
+	var r struct {
+		MessageID string `json:"message_id"`
+	}
+	if proto.Unmarshal(v, &r) != nil {
+		return 0
+	}
+	id, err := proto.ParseLogID(r.MessageID)
+	if err != nil {
+		return 0
+	}
+	return id
+}
 
 // hasMember reports whether the object v has the member name with a non-null value.
 func hasMember(v jsontext.Value, name string) bool {

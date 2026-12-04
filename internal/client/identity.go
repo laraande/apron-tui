@@ -57,7 +57,10 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 		return l.probe()
 	}
 	// rooms disappears: the rooms that are shown stay, and nothing lists
-	// them again (docs/DESIGN.md §5.6).
+	// them again (docs/DESIGN.md §5.6); but not another account's (N84).
+	if hadR && !hasR {
+		l.dropUnlisted()
+	}
 	return nil
 }
 
@@ -101,6 +104,8 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})
 	l.st.userID = you.UserID
 	l.newIdentity = true
+	// N84: another account; its rows come with its listing.
+	l.st.unlisted = l.st.unlisted || !same && l.server.HasCapability("rooms")
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
 		// Step 1, N70: the new user_id takes the old one's positions,

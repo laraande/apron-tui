@@ -69,7 +69,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
-| N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots` | open, interim |
+| N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
@@ -142,6 +142,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
+| N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | — (the pane marks your reactions, M2.2d2) | open, interim |
+| N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -311,6 +313,21 @@ streamed reply and every attachment as edited.
 - `tail` (M1.1c) prints every change, so it marks the classes `(edited)`,
   `(moved from #room)`, and `(updated)`. Test: `TestTailMarkers`.
 - Code: `internal/client/classify.go`. Test: `TestN7_ClassifyLaterSnapshots`.
+- The message pane (M2.2d) holds only the winning snapshot, so it marks
+  "(edited)" by the same rule without a predecessor (`client.Edited`).
+  Where `tail`, which saw both snapshots, prints otherwise:
+  - a moved message whose text also changed, and a message edited and
+    then moved: no "(edited)" in the pane, as the latest snapshot carries
+    `prev_room_id`;
+  - an edit that removed a live embed: "(edited)" in the pane, "(updated)"
+    in `tail`.
+
+  Test: `TestN7_PaneEditedAlone`.
+- To observe on apron-go/10 and the demo: does a later edit of a moved
+  message still carry `prev_room_id`? §4.3.1 reads as no (the previous
+  record is then in the same room), §3.5's "only after a move" can be
+  read as sticky. If it is sticky, the pane never marks an edit of a
+  moved message.
 
 ### N8. A default port in the server's origin (§4.12.1)
 
@@ -1804,6 +1821,40 @@ one leading `#`.
   no second `#`, and sorts without it.
 - Observe: whether apron-go/10 and the demo allow or strip a leading `#`.
 - Test: `TestN82_TitleWithHashNotDoubled`.
+
+### N83. Your reactions and messages under an earlier `user_id` of your account (§3.3.3, §4.7; N70)
+
+After a `user_id` change of the same account (N70), "logged records keep
+the old `user_id`. Clients MAY treat it as the new identity" (§3.3.3). The
+pane marks your own reactions by comparing with your `user_id`, and M2.3
+sends `reactions` that replace your set (§4.7).
+
+- Question: is a set under the old `user_id` still yours: marked as yours,
+  and replaced when you react again?
+- Interim: compare with the newest `user_id` only (`RoomView.You`). After
+  a rename, your earlier reactions are not marked as yours.
+- A possible later change: keep the earlier `user_id`s of a same-account
+  change for the session, and compare with all of them.
+- Test: written with the pane's reaction marks (M2.2d2).
+
+### N84. What the pane shows between a change to another account and its listing (§3.3.3; design §5.7)
+
+After the connection changes to another account (a new guest, or a `user`
+notification without `old` naming you), the connection "acts as the new
+identity" and clients "derive per-user state again" (§3.3.3). The store
+keeps the previous identity's rooms until `room_list` answers for the new
+one (design §5.7 step 4), and that may never come if the connection drops
+first.
+
+- Interim (M2.2d1): until the rooms are listed for the new identity, the
+  watched room's view has no rows (Loading), also between connections.
+  The same account under a new `user_id` (N70) keeps its rows. When no
+  listing will come (`room_list` answered `unsupported` (N62), or `rooms`
+  gone), the rooms held go, as a listing would drop them, and the rows
+  show again. A server without `rooms` from the start is N81.
+- Found by the spec review of M2.2d1.
+- Tests: `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`,
+  `TestN84_UnsupportedListingShowsRows`.
 
 ## Closed
 
