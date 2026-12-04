@@ -220,6 +220,16 @@ func FuzzTail(f *testing.F) {
 			if full := clean(s, modeLine, 0); !strings.HasSuffix(full, out) {
 				t.Fatalf("Tail(%q, %d) = %q, not an end of %q", s, cells, out, full)
 			}
+			// Up to Ident's cap, so checkSafe's Ident rules apply whole;
+			// TestIdentTail covers a tail past the cap.
+			id := IdentTail(s, min(cells, MaxIdentWidth)).String()
+			checkSafe(t, "IdentTail", s, id, modeIdent)
+			if w := uniseg.StringWidth(id); w > min(cells, MaxIdentWidth) {
+				t.Fatalf("IdentTail(%q, %d) = %q, %d cells", s, cells, id, w)
+			}
+			if full := clean(s, modeIdent, 0); !strings.HasSuffix(full, id) {
+				t.Fatalf("IdentTail(%q, %d) = %q, not an end of %q", s, cells, id, full)
+			}
 		}
 	})
 }

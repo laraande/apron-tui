@@ -431,3 +431,22 @@ func TestTail(t *testing.T) {
 		}
 	}
 }
+
+// IdentTail is Tail for identifiers: cleaned as Ident is, without Ident's
+// 64-cell cap, so a long host keeps its end (N78).
+func TestIdentTail(t *testing.T) {
+	long := "chat.example.com-" + strings.Repeat("a", 60) + ".attacker.net"
+	for _, tc := range []struct {
+		in    string
+		cells int
+		want  string
+	}{
+		{long, 12, "attacker.net"},
+		{long, 1000, long},
+		{"a\u200bb\u202ec", 10, "abc"}, // default-ignorable and bidi go, as in Ident
+	} {
+		if got := IdentTail(tc.in, tc.cells).String(); got != tc.want {
+			t.Errorf("IdentTail(%q, %d) = %q, want %q", tc.in, tc.cells, got, tc.want)
+		}
+	}
+}

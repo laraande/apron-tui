@@ -20,20 +20,20 @@ import (
 // cluster differently (WcWidth without mode 2027); see docs/BACKLOG.md.
 func FuzzShellView(f *testing.F) {
 	for _, s := range []struct {
-		title, paste, draft string
-		w, h                uint8
+		title, paste, draft, host string
+		w, h                      uint8
 	}{
-		{"Example Chat", "wss://a.example/ws", "hello", 100, 12},
-		{"Evil\x1b]0;pwned\x07\u202eChat\x1b[2J", "a\x1b[31mb\r\nsecond", "x\u202ey", 72, 12},
-		{"中文聊天室中文聊天室", "\u0301\u0301\u0301", "\U0001F468\u200d\U0001F469\u200d\U0001F467", 44, 9},
-		{"\x9b31m\u200b", strings.Repeat("a", 3000), strings.Repeat("中", 700), 30, 8},
-		{"", "", "", 12, 3},
+		{"Example Chat", "wss://a.example/ws", "hello", "a.example", 100, 12},
+		{"Evil\x1b]0;pwned\x07\u202eChat\x1b[2J", "a\x1b[31mb\r\nsecond", "x\u202ey", "chat.example.com-" + strings.Repeat("a", 60) + ".attacker.net/%1b%5b2J", 72, 12},
+		{"中文聊天室中文聊天室", "\u0301\u0301\u0301", "\U0001F468\u200d\U0001F469\u200d\U0001F467", "xn--80ak6aa92e.com:8443/%E4%B8%AD", 44, 9},
+		{"\x9b31m\u200b", strings.Repeat("a", 3000), strings.Repeat("中", 700), "[::1]:8443/ws", 30, 8},
+		{"", "", "", "", 12, 3},
 	} {
-		f.Add(s.title, s.paste, s.draft, s.w, s.h)
+		f.Add(s.title, s.paste, s.draft, s.host, s.w, s.h)
 	}
-	f.Fuzz(func(t *testing.T, title, paste, draft string, w, h uint8) {
+	f.Fuzz(func(t *testing.T, title, paste, draft, host string, w, h uint8) {
 		width, height := int(w)%160+1, int(h)%40+1
-		for _, servers := range [][]Server{nil, {{Address: "wss://a.example/", Session: &client.Session{}}, {Address: "wss://b.example/", Problem: title}}} {
+		for _, servers := range [][]Server{nil, {{Address: "wss://" + host, Session: &client.Session{}}, {Address: "wss://" + host + "/b", Problem: title}}} {
 			m := shellWith(Options{}, width, height, servers,
 				serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title}}},
 				tea.PasteMsg{Content: paste})

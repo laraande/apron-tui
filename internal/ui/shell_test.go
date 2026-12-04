@@ -407,11 +407,11 @@ func TestViewFrame(t *testing.T) {
 // once.
 func TestServerStates(t *testing.T) {
 	m := shellWith(Options{}, 100, 12, []Server{
-		{Address: "ws://192.0.2.5/", Problem: "ws:// to another machine is not encrypted"},
+		{Address: "ws://192.0.2.5/", Problem: "insecure connection (ws:// to another machine); use wss://"},
 		{Address: "wss://b.example/", Session: &client.Session{}},
 	}, serverMsg{1, client.ServerChanged{Server: proto.Server{Title: "\x1b\x07\u202e"}}})
 	got := ansi.Strip(m.View().Content)
-	for _, want := range []string{"not connected · 192.0.2.5 · ws:// to another machine is not encrypted", "192.0.2.5", "not connected  "} {
+	for _, want := range []string{"not connected · 192.0.2.5 · insecure connection (ws:// to another machine); use wss://", "192.0.2.5", "not connected  "} {
 		if !strings.Contains(got, want) {
 			t.Errorf("screen lacks %q:\n%s", want, got)
 		}
@@ -428,28 +428,92 @@ func TestServerStates(t *testing.T) {
 	checkGrid(t, m, 100, 12)
 }
 
-// N78: the server's address shown is its host. With a title, the host
-// shows under it in the full sidebar (24 columns) and after it in the
-// narrow layout's header; the 14-column sidebar shows the title alone.
-// Without a title, the host is the name.
+// N78, as the web client does: a server is named by its title, else by
+// its host and path (servers can share a host); with a title, its host
+// (and a port that is not the default) shows too, in every layout, since a
+// title can be copied.
 func TestN78_HostShownWithTitle(t *testing.T) {
-	servers, ev := twoServers()
+	servers := []Server{
+		{Address: "wss://chat.example/", Session: &client.Session{}},
+		{Address: "wss://s.example:8443/piper"},
+	}
+	ev := []tea.Msg{serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat"}}}}
 	for _, tc := range []struct {
-		w        int
-		hostRows int // rows where chat.example shows
+		w          int
+		host, name string // the first server's host, the second's name
 	}{
-		{100, 1}, // under the title in the sidebar
-		{72, 0},  // the narrow sidebar: the title alone
-		{50, 1},  // the header: "Example Chat · chat.example"
+		{100, "chat.example", "s.example:8443/piper"},
+		{72, "chat.example", "\u2026example:8443"}, // 14 columns: the host alone, cut from the left
+		{50, "chat.example", ""},                   // the header names the first server only
 	} {
 		m := shellWith(Options{}, tc.w, 12, servers, ev...)
 		got := ansi.Strip(m.View().Content)
-		if n := strings.Count(got, "chat.example"); n != tc.hostRows {
-			t.Errorf("%d columns: chat.example shows %d times, want %d:\n%s", tc.w, n, tc.hostRows, got)
+		if !strings.Contains(got, "Example Chat") || !strings.Contains(got, tc.host) {
+			t.Errorf("%d columns: the title or its host %q is missing:\n%s", tc.w, tc.host, got)
 		}
-		if !strings.Contains(got, "home.examp") && tc.w >= narrowWidth { // cut with … in 14 columns
-			t.Errorf("%d columns: the untitled server is not named by its host", tc.w)
+		if tc.name != "" && !strings.Contains(got, tc.name) {
+			t.Errorf("%d columns: the untitled server is not named %q:\n%s", tc.w, tc.name, got)
 		}
+	}
+	if got := ansi.Strip(shellWith(Options{}, 50, 12, servers, ev...).View().Content); strings.Contains(got, "s.example") {
+		t.Errorf("50 columns: the header names a second server:\n%s", got)
+	}
+	// The path as the web client's URL.pathname has it: percent-encoded, so
+	// a look-alike letter or a control shows as %XX, not as what it imitates.
+	for addr, want := range map[string]string{
+		"wss://chat.example/":         "chat.example",
+		"wss://h.example/%D1%96per":   "h.example/%D1%96per",
+		"wss://h.example/a%2Fb":       "h.example/a%2Fb",
+		"wss://h.example/%1B%5B31m/x": "h.example/%1B%5B31m/x",
+	} {
+		if got := (server{addr: addr}).name().String(); got != want {
+			t.Errorf("%s: name %q, want %q", addr, got, want)
+		}
+	}
+}
+
+// N78: a host too long for its room is cut from the left, so its end, the
+// part a copycat cannot share (attacker.net), stays in view: in the narrow
+// sidebar and in the header, where the host has the room before the title.
+func TestN78_HostCutFromTheLeft(t *testing.T) {
+	servers := []Server{{Address: "wss://chat.example.attacker.net/", Session: &client.Session{}}}
+	ev := []tea.Msg{serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat, the real one"}}}}
+	for _, tc := range []struct {
+		w    int
+		want string
+	}{
+		{72, "\u2026attacker.net"},        // the 14-column sidebar
+		{44, "chat.example.attacker.net"}, // the header: the host whole
+		{34, "attacker.net"},              // the header, narrower still
+	} {
+		m := shellWith(Options{}, tc.w, 12, servers, ev...)
+		got := ansi.Strip(m.View().Content)
+		if !strings.Contains(got, tc.want) {
+			t.Errorf("%d columns: %q not shown:\n%s", tc.w, tc.want, got)
+		}
+		checkGrid(t, m, tc.w, 12)
+	}
+	// A host longer than Ident's 64 cells still shows its end; so does an
+	// untitled server's name, whose host is all that tells it apart.
+	long := "wss://chat.example.com-" + strings.Repeat("a", 60) + ".attacker.net/"
+	for _, tc := range []struct {
+		w     int
+		title string
+		want  string
+	}{
+		{100, "Example Chat", "attacker.net"},
+		{72, "Example Chat", "attacker.net"},
+		{50, "Example Chat", "attacker.net"},
+		{72, "", "attacker.net"},
+		{50, "", "attacker.net"},
+	} {
+		ev := []tea.Msg{serverMsg{0, client.ServerChanged{Server: proto.Server{Title: tc.title}}}}
+		m := shellWith(Options{}, tc.w, 12, []Server{{Address: long, Session: &client.Session{}}}, ev...)
+		got := ansi.Strip(m.View().Content)
+		if !strings.Contains(got, tc.want) {
+			t.Errorf("%d columns: %q not shown:\n%s", tc.w, tc.want, got)
+		}
+		checkGrid(t, m, tc.w, 12)
 	}
 }
 
@@ -468,5 +532,17 @@ func TestStatusLongProblem(t *testing.T) {
 			t.Errorf("%d columns: status bar %q lacks the start of the reason", w, bar)
 		}
 		checkGrid(t, m, w, 12)
+	}
+}
+
+// N78 in the status bar: an untitled server whose address is longer than
+// Ident's 64 cells shows its host's end there too, not its start.
+func TestN78_StatusBarKeepsTheHostsEnd(t *testing.T) {
+	long := "wss://chat.example.com-" + strings.Repeat("a", 60) + ".attacker.net/"
+	m := shellWith(Options{}, 160, 12, []Server{{Address: long, Session: &client.Session{}}},
+		serverMsg{0, client.StateChanged{State: client.Live}})
+	rows := strings.Split(ansi.Strip(m.View().Content), "\n")
+	if bar := rows[len(rows)-1]; !strings.Contains(bar, "attacker.net") {
+		t.Errorf("status bar %q lacks the host's end", bar)
 	}
 }
