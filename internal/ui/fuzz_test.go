@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"strings"
 	"testing"
 
@@ -57,16 +58,23 @@ func FuzzShellView(f *testing.F) {
 			check(t, m, width, height)
 			// Hostile records in the pane [S-M11]: names, text in both
 			// formats, a reply, reactions, an embed's label, and notices,
-			// from the server's bytes.
+			// from the server's bytes; then selection mode over them.
 			if len(servers) > 0 {
 				feed(m, serverMsg{0, hostileView(title, paste, draft, host)},
 					serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
 						RoomID: "a", From: &proto.User{UserID: draft, Name: proto.Some(title)}, Body: &proto.Body{Text: proto.Some(paste)}}}},
 					serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
-						From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some(title)}}}})
+						From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some(title)}}}},
+					tea.BackgroundColorMsg{Color: color.White})
 				check(t, m, width, height)
+				for _, k := range []string{"esc", "k", "g", "space", "b", "G"} {
+					keys(m, k)
+					check(t, m, width, height)
+				}
+				keys(m, "g")
 				feed(m, serverMsg{0, hostileView(paste, title, host, draft)})
 				check(t, m, width, height)
+				keys(m, "i")
 			}
 			// The thread is current, and the switcher is over it, with the
 			// draft as its query (the user's text).

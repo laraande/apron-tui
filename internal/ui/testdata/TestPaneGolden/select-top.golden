@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m│[m [2m──────────────────────[m[1m Yesterday [m[2m───────────────────────[m
+[2mchat.example[m  [2m│[m [1;31;48;2;50;51;54mBob[m[48;2;50;51;54m  [m[2;48;2;50;51;54m17:40[m[48;2;50;51;54m                                              [m
+[7m1 [m[7m#general[m[7m   [m [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54mShipping the [m[1;48;2;50;51;54mv0.4[m[48;2;50;51;54m build tonight. Notes: [m[34;48;2;50;51;54mhttps://[m[48;2;50;51;54m      [m
+[2m2 [m#ops        [2m│[m [1;48;2;50;51;54m▶ [m[34;48;2;50;51;54mci.example/builds/2291/notes?tab=summary[m[48;2;50;51;54m              [m
+              [2m│[m                                                         
+[1m…example:8443[m [2m│[m [1;31mAlice[m  [2m17:42[m                                            
+[2msigned out[m    [2m│[m [2m▏ [mgo for it                                             
+              [2m│[m [2m▏ [m👍 1                                                  
+              [2m│[m                                                         
+              [2m│[m [2m────────────────────────[m[1m Today [m[2m─────────────────────────[m
+              [2m│[m [1;33mCarol[m  [2m09:12[m                                            
+              [2m│[m [2m▏ [mmorning! did the deploy go out?                       
+              [2m│[m                                                         
+              [2m│[m [1;31mBob[m  [2m09:15[m                                              
+              [2m│[m [2;3m↪ [m[2;3mCarol: [m[2;3mmorning! did the deploy go out?[m                
+              [2m│[m [2m▏ [mYes, [2;33m`[m[33mv0.4.0[m[2;33m`[m is live.                                
+              [2m│[m [2m▏ [m[1m[🎉 2][m  👀 1                                          
+              [2m│[m [2m▏ [m[2;33m```[m                                                   
+              [2m│[m [2m▏ [m[33m$ apron-tui --version[m                                 
+              [2m│[m [2m▏ [m[33mapron-tui v0.4.0[m                                      
+              [2m│[m [2m▏ [m[2;33m```[m                                                   
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[2m› [m                                                                      
+[1;43;30m SELECT [m live[2m · [mExample Chat                  [2mj/k move · ? help · i back[m
+-- no cursor

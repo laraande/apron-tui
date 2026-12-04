@@ -111,7 +111,7 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 	if !s.view.set || s.view.room != roomID {
 		r.limited = false
 	}
-	if s.view.room != roomID || s.view.keep != keep {
+	if freesMore(s.view, roomID, keep, atBottom) {
 		s.stuck, s.roomsStuck = 0, 0 // step 3 may free something new, or a room left view
 	}
 	s.clock++
@@ -119,6 +119,22 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 	s.view = viewState{set: true, room: roomID, keep: keep, atBottom: atBottom}
 	if atBottom {
 		s.grown[roomID] = true // the count limit applies again
+	}
+}
+
+// freesMore reports whether a new view may let eviction free what the
+// old one kept: another room, the bottom, or a higher keep (keep 0 away
+// from the bottom keeps all). Scrolling back keeps more, and does not
+// start a stuck store's passes again (found by the M2.2d3 spec review:
+// every scroll key ran all the steps).
+func freesMore(old viewState, room string, keep LogID, atBottom bool) bool {
+	switch {
+	case !old.set || old.room != room || old.atBottom != atBottom:
+		return true
+	case atBottom:
+		return false
+	default:
+		return keep > 0 && (old.keep == 0 || keep > old.keep)
 	}
 }
 
@@ -180,7 +196,8 @@ type EvictReport struct {
 // nothing is over. In order:
 //
 //   - a room past RoomMessages is trimmed to RoomMessagesKeep, when its
-//     pane is at the bottom or not in view;
+//     pane is at the bottom or not in view, or past RoomMessagesMax when
+//     it is scrolled back (N92);
 //   - past Rooms rooms, rooms that are not joined, not tracked, and not in
 //     view go entirely, least recently viewed first;
 //   - past RecordBytes: 1. rooms not in view, least recently viewed first,
@@ -189,7 +206,8 @@ type EvictReport struct {
 //     view is trimmed to what SetView's keep needs; 4. reaction sets of
 //     messages that are not loaded and that lie in no segment go, then the
 //     messages of rooms in direct mode that are not in view (session
-//     scrollback; a room that is not joined goes entirely). The steps stop
+//     scrollback; a room that is not joined goes entirely); 5. the room in
+//     view scrolled back, as at the bottom (N92). The steps stop
 //     at 9/10 of the budget, so the next frames do not start again. When a
 //     pass ends still over (EvictReport.Over, N38), the next passes skip the
 //     budget until it grew by a further 1/64, so a stuck store does not
@@ -215,12 +233,19 @@ func (s *Store) Evict() EvictReport {
 
 func (s *Store) evictCounts(rep *EvictReport) {
 	for id := range s.grown {
-		if s.inView(id) && !s.view.atBottom {
+		back := s.inView(id) && !s.view.atBottom
+		if back && len(s.homed[id]) <= s.lim.RoomMessagesMax {
 			continue // scrolled back: kept, up to RoomMessagesMax
 		}
 		delete(s.grown, id)
 		if len(s.homed[id]) > s.lim.RoomMessages && s.trimNewest(id, s.lim.RoomMessagesKeep) {
 			rep.Trimmed = append(rep.Trimmed, id)
+			if back {
+				// N92: past RoomMessagesMax scrolled back, trimmed as at
+				// the bottom; what was read may go.
+				rep.ViewLimited = true
+				s.rooms[id].limited = true
+			}
 		}
 	}
 }
@@ -301,15 +326,14 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 	// with no keep, its newest EvictKeep messages, which hold the
 	// viewport and a page (found by the M2.2d2 code review: the watched
 	// room could not be trimmed at all).
+	// Scrolled back, to keep.
 	if s.view.set && (s.view.keep > 0 || s.view.atBottom) {
 		trim := func() bool { return s.trimNewest(s.view.room, s.lim.EvictKeep) }
-		if s.view.keep > 0 {
+		if !s.view.atBottom {
 			trim = func() bool { return s.trimTo(s.view.room, s.view.keep) }
 		}
 		if trim() {
-			rep.Trimmed = append(rep.Trimmed, s.view.room)
-			rep.ViewLimited = true
-			s.rooms[s.view.room].limited = true
+			s.viewLimited(rep)
 		}
 		if !over() {
 			return
@@ -350,6 +374,21 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 			rep.Dropped = append(rep.Dropped, id)
 		}
 	}
+	// 5. N92: still over with the pane scrolled back, the room in view as
+	// at the bottom, so that a pane left scrolled back does not grow the
+	// process without bound. Last: what is being read goes only when
+	// nothing else frees enough (found by the re-check of the M2.2d3
+	// fixes).
+	if over() && s.view.set && !s.view.atBottom && s.trimNewest(s.view.room, s.lim.EvictKeep) {
+		s.viewLimited(rep)
+	}
+}
+
+// viewLimited reports a trim of the room in view: loading older stops.
+func (s *Store) viewLimited(rep *EvictReport) {
+	rep.Trimmed = append(rep.Trimmed, s.view.room)
+	rep.ViewLimited = true
+	s.rooms[s.view.room].limited = true
 }
 
 // evictMoved forgets the oldest remembered moved messages past Moved,

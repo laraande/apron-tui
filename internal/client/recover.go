@@ -260,9 +260,10 @@ func (l *loop) endConnection() {
 // covers a page in the same step that applies it. Records past the budget
 // that cannot go without breaking I1 stay; the debug log says so once
 // (N38). The watched room is the store's room in view (syncStoreView).
-func (l *loop) evict() {
+// It reports whether it trimmed or dropped anything.
+func (l *loop) evict() bool {
 	if l.store == nil {
-		return
+		return false
 	}
 	rep := l.store.Evict()
 	if len(rep.Trimmed) > 0 || len(rep.Dropped) > 0 {
@@ -272,6 +273,7 @@ func (l *loop) evict() {
 		l.st.over = rep.Over
 		l.s.log.Info("memory budget", "over", rep.Over)
 	}
+	return len(rep.Trimmed) > 0 || len(rep.Dropped) > 0
 }
 
 // halve runs for each history request pending when the connection closed

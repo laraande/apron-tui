@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"math"
 	"strings"
 	"testing"
@@ -145,8 +146,14 @@ func privateNotice(text string) serverMsg {
 
 // TestPaneGolden pins the message pane (docs/DESIGN.md §8.5; the M2.2d
 // mockup's agreed options) at 100, 72, and 44 columns, without color and
-// in ASCII.
+// in ASCII, and selection mode [UX-4]: the selected message marked on
+// every line, with a tint once the terminal said its background, in
+// reverse video without color; scrolled up, the newer-messages row.
 func TestPaneGolden(t *testing.T) {
+	dark := tea.BackgroundColorMsg{Color: color.RGBA{0x16, 0x18, 0x1b, 0xff}}
+	newer := serverMsg{0, viewOf(append(sampleRecs(),
+		rec{id: at(0, 9, 51), from: "carol", name: "Carol", text: "one more"},
+		rec{id: at(0, 9, 52), from: "dave", name: "Dave", text: "and another"})...)}
 	for _, tc := range []struct {
 		name string
 		o    Options
@@ -159,12 +166,25 @@ func TestPaneGolden(t *testing.T) {
 		{"phone44", Options{}, 44, 24, nil, nil},
 		{"nocolor", Options{NoColor: true}, 72, 24, nil, nil},
 		{"ascii", Options{ASCII: true, NoColor: true}, 72, 24, nil, nil},
+		{"select", Options{}, 72, 24, []tea.Msg{dark}, []string{"esc", "k", "k", "k"}},
+		{"select-notint", Options{}, 72, 24, nil, []string{"esc", "k"}},
+		{"select-nocolor", Options{NoColor: true}, 72, 24, []tea.Msg{dark}, []string{"esc", "k", "k", "k"}},
+		{"select-ascii", Options{ASCII: true, NoColor: true}, 72, 24, nil, []string{"esc", "k", "k", "k"}},
+		{"select-top", Options{}, 72, 24, []tea.Msg{dark}, []string{"esc", "g"}},
+		{"newer", Options{}, 72, 24, []tea.Msg{dark}, []string{"esc", "g", "newer"}},
+		{"newer-phone", Options{ASCII: true}, 44, 16, nil, []string{"esc", "g", "newer"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := paneShell(tc.o, tc.w, tc.h, sampleRecs()...)
 			feed(m, privateNotice("/topic needs the ops role in #general."))
 			feed(m, tc.msgs...)
-			keys(m, tc.keys...)
+			for _, k := range tc.keys {
+				if k == "newer" {
+					feed(m, newer)
+					continue
+				}
+				keys(m, k)
+			}
 			checkGrid(t, m, tc.w, tc.h)
 			check(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))
@@ -210,33 +230,138 @@ func TestPaneRowMap(t *testing.T) {
 	if counts[partDay] != 2 || counts[partQuote] != 1 || counts[partReactions] != 2 || counts[partHeader] != 9 {
 		t.Errorf("parts %v", counts)
 	}
-	for k := range m.panes[m.cur].items {
+	for k := range m.items() {
 		if c.rows[c.first[k]].item != k || c.rows[c.last[k]].item != k {
 			t.Errorf("item %d: rows %d–%d", k, c.first[k], c.last[k])
 		}
 	}
 }
 
-// Switching rooms shows the new room's view, and a session watches the
-// current room only (client.Session.Watch). The pane follows the newest
-// messages.
-func TestPaneFollowsRoom(t *testing.T) {
+// Selection mode's keys (docs/DESIGN.md §8.6): Esc and Up in an empty
+// input select the newest message; k/j and the arrows move one, g/G go to
+// the ends; i and Esc go back to the input, at the newest message.
+func TestSelectionKeys(t *testing.T) {
+	m := paneShell(Options{}, 72, 24, sampleRecs()...)
+	items := m.items()
+	last := len(items) - 1
+	selIs := func(want int, after string) {
+		t.Helper()
+		if !m.selecting() || index(items, m.pv.sel) != want {
+			t.Errorf("after %s: selecting %v, item %d, want %d", after, m.selecting(), index(items, m.pv.sel), want)
+		}
+	}
+	keys(m, "esc")
+	selIs(last, "esc")
+	keys(m, "k", "up")
+	selIs(last-2, "k, up")
+	keys(m, "j")
+	selIs(last-1, "j")
+	keys(m, "down", "down", "down")
+	selIs(last, "past the end")
+	keys(m, "g")
+	selIs(0, "g")
+	keys(m, "k")
+	selIs(0, "k at the top")
+	keys(m, "G")
+	selIs(last, "G")
+	keys(m, "g", "i")
+	if m.selecting() || m.pv.hasSel || m.pv.anchored {
+		t.Errorf("i: %+v", m.pv)
+	}
+	keys(m, "up")
+	selIs(last, "up in an empty input")
+	keys(m, "esc")
+	if m.selecting() {
+		t.Error("esc stayed in selection mode")
+	}
+	// Shift+Up and PgUp work in the input: they enter selection mode;
+	// Shift+Up on the newest message, as Up does (found by the code
+	// review: it skipped the newest).
+	feed(m, tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModShift})
+	selIs(last, "shift+up")
+	keys(m, "esc")
+	feed(m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if !m.selecting() {
+		t.Error("pgup did not enter selection mode")
+	}
+}
+
+// Space and b page: the view moves a page less two lines, and the first
+// message that starts in it is selected; at the bottom, the newest.
+func TestSelectionPages(t *testing.T) {
+	m := paneShell(Options{}, 72, 14, sampleRecs()...)
+	_, n := m.paneSize()
+	keys(m, "esc")
+	c := m.layout(72-sidebarSmall-2, math.MaxInt)
+	top0 := m.paneTop(c, n)
+	keys(m, "b")
+	top1 := m.paneTop(c, n)
+	if top1 != top0-(n-2) {
+		t.Errorf("b: top %d → %d, want a page less two lines (%d)", top0, top1, n-2)
+	}
+	if k := index(m.items(), m.pv.sel); c.first[k] < top1 || k > 0 && c.first[k-1] >= top1 {
+		t.Errorf("b selected item %d at row %d; view from %d", k, c.first[k], top1)
+	}
+	keys(m, "space")
+	if got := m.paneTop(c, n); got != top0 {
+		t.Errorf("space: top %d, want %d", got, top0)
+	}
+	if k := index(m.items(), m.pv.sel); k != len(m.items())-1 {
+		t.Errorf("space at the bottom selected %d", k)
+	}
+	keys(m, "b", "b", "b", "b", "b", "b", "b", "b")
+	if got := m.paneTop(c, n); got != 0 || index(m.items(), m.pv.sel) != 0 {
+		t.Errorf("b to the top: top %d, item %d", got, index(m.items(), m.pv.sel))
+	}
+}
+
+// Scrolled up in selection mode, the pane does not move when messages
+// arrive; its last row counts them, and G goes to them (docs/DESIGN.md
+// §8.5). In the input, the pane follows the newest.
+func TestPaneStaysScrolledUp(t *testing.T) {
 	recs := sampleRecs()
 	m := paneShell(Options{}, 72, 14, recs...)
-	if m.servers[0].watching != "g" {
-		t.Errorf("watching %q", m.servers[0].watching)
+	keys(m, "esc", "g")
+	before := plainScreen(m)
+	recs = append(recs, rec{id: at(0, 9, 48), from: "carol", text: "one"}, rec{id: at(0, 9, 49), from: "dave", text: "two"})
+	feed(m, serverMsg{0, viewOf(recs...)})
+	after := plainScreen(m)
+	rows := func(s string) []string { return strings.Split(s, "\n")[:9] }
+	if strings.Join(rows(before)[:8], "\n") != strings.Join(rows(after)[:8], "\n") {
+		t.Errorf("the pane moved:\n%s\n---\n%s", before, after)
 	}
+	if !strings.Contains(after, "↓ 2 newer messages · G") {
+		t.Errorf("no newer row:\n%s", after)
+	}
+	keys(m, "G")
+	if s := plainScreen(m); strings.Contains(s, "newer message") || !strings.Contains(s, "two") {
+		t.Errorf("after G:\n%s", s)
+	}
+	keys(m, "i")
 	recs = append(recs, rec{id: at(0, 9, 50), from: "erin", text: "three"})
 	feed(m, serverMsg{0, viewOf(recs...)})
 	if s := plainScreen(m); !strings.Contains(s, "three") {
-		t.Errorf("the pane does not follow the newest:\n%s", s)
+		t.Errorf("the input does not follow the newest:\n%s", s)
 	}
-	keys(m, "ctrl+n")
-	if m.servers[0].watching != "o" {
-		t.Errorf("after ctrl+n: watching %q", m.servers[0].watching)
+}
+
+// Switching rooms shows the new room's view, and a session watches the
+// current room only (client.Session.Watch).
+func TestPaneFollowsRoom(t *testing.T) {
+	m := paneShell(Options{}, 72, 14, sampleRecs()...)
+	if m.servers[0].watching != "g" {
+		t.Errorf("watching %q", m.servers[0].watching)
+	}
+	keys(m, "esc", "k", "ctrl+n")
+	if m.servers[0].watching != "o" || m.pv.ref.id != "o" {
+		t.Errorf("after ctrl+n: watching %q, pane %q", m.servers[0].watching, m.pv.ref.id)
 	}
 	if s := plainScreen(m); strings.Contains(s, "rollback") {
 		t.Errorf("the old room's messages show:\n%s", s)
+	}
+	keys(m, "ctrl+p")
+	if k := index(m.items(), m.pv.sel); !m.selecting() || k != len(m.items())-1 {
+		t.Errorf("back in g: selecting %v, item %d", m.selecting(), k)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
 	if m.servers[0].watching != "" || len(m.panes) != 0 {
@@ -309,10 +434,12 @@ func TestPaneNotices(t *testing.T) {
 	}
 }
 
-// A body is rendered once per snapshot and width: drawing again and a
-// reaction change do not render it again.
+// A body is rendered once per snapshot and width: drawing again, moving
+// the selection, and a reaction change do not render it again.
 func TestPaneBodyCache(t *testing.T) {
 	m := paneShell(Options{}, 72, 24, sampleRecs()...)
+	// Selection mode lays out a page above the view too (viewLayout).
+	keys(m, "esc")
 	m.View()
 	p := m.panes[m.cur]
 	lines := map[itemKey]*render.Line{}
@@ -323,7 +450,7 @@ func TestPaneBodyCache(t *testing.T) {
 	if before == 0 {
 		t.Fatal("nothing rendered")
 	}
-	m.View()
+	keys(m, "k", "k")
 	recs := sampleRecs()
 	recs[0].reactions = map[string][]string{"zed": {"🚀"}}
 	feed(m, serverMsg{0, viewOf(recs...)})
@@ -341,18 +468,21 @@ func TestPaneBodyCache(t *testing.T) {
 // §12 [S-M11]: hostile server data in everything the pane draws (names,
 // IDs, text in both formats, the reply quote, reaction keys, embed labels,
 // notices) reaches the screen without a control, an escape sequence, or a
-// bidi control; every row keeps its width.
+// bidi control, in input and selection mode; every row keeps its width.
 func TestPaneHostileData(t *testing.T) {
 	evil := "\x1b]0;title\x07\x1b]52;c;aGk=\x07\u202Eevil\u202C\x1b[2J\x9b31m\x00\x07&#27;[31m"
 	for _, o := range []Options{{}, {NoColor: true}, {ASCII: true}} {
 		m := NewShell(oneServerWithSession(), o)
 		m.now, m.loc = func() time.Time { return paneNow }, time.UTC
-		feed(m, tea.WindowSizeMsg{Width: 80, Height: 30},
+		feed(m, tea.WindowSizeMsg{Width: 80, Height: 30}, tea.BackgroundColorMsg{Color: color.Black},
 			serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "a", Title: evil}}}},
 			serverMsg{0, hostileView(evil, evil+"\n**"+evil+"**", evil, evil)},
 			serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
 				RoomID: "a", From: &proto.User{UserID: "~room" + evil, Name: proto.Some(evil)}, Body: &proto.Body{Text: proto.Some(evil)}}}})
-		for _, k := range []string{""} {
+		for _, k := range []string{"", "esc", "k", "k", "g"} {
+			if k != "" {
+				keys(m, k)
+			}
 			check(t, m, 80, 30)
 			content := m.View().Content
 			if strings.Contains(content, "]52;") || strings.Contains(content, "]0;") || strings.Contains(content, "\x07") {
@@ -600,4 +730,47 @@ func TestN89_WelcomeSurvivesNewIdentity(t *testing.T) {
 			t.Fatalf("the welcome:\n%s", s)
 		}
 	}
+}
+
+// In selection mode with the newest message in view, arriving messages
+// come into view as far as the selected message stays in view: only
+// scrolled up does the pane stay (docs/DESIGN.md §8.5; found by the M2.2d
+// hand check). The newer row covers the pane's
+// last row, so a message there counts as below the view.
+func TestPaneSelectionAtBottomFollows(t *testing.T) {
+	recs := sampleRecs()
+	m := paneShell(Options{}, 72, 14, recs...)
+	keys(m, "esc")
+	for i := range 2 {
+		recs = append(recs, rec{id: at(0, 9, 45) + int64(i), from: "erin", text: fmt.Sprint("new ", i)})
+	}
+	feed(m, serverMsg{0, viewOf(recs...)})
+	if s := plainScreen(m); !strings.Contains(s, "new 1") || strings.Contains(s, "newer message") {
+		t.Errorf("at the bottom, the pane did not follow:\n%s", s)
+	}
+	keys(m, "g")
+	recs = append(recs, rec{id: at(0, 9, 49), from: "erin", text: "last"})
+	feed(m, serverMsg{0, viewOf(recs...)})
+	if s := plainScreen(m); !strings.Contains(s, "↓ 1 newer message · G") {
+		t.Errorf("scrolled up, one message came:\n%s", s)
+	}
+	// A message whose first row is under the newer row counts.
+	w, n := m.paneSize()
+	c := m.layout(w, math.MaxInt)
+	items := m.items()
+	for top := range len(c.rows) - n {
+		for k := 1; k < len(items); k++ {
+			if c.first[k] != top+n-1 {
+				continue
+			}
+			m.setTop(c, top)
+			m.pv.seen = seenUpTo(items, k)
+			want := fmt.Sprintf("↓ %d newer message", len(items)-k)
+			if got := ansi.Strip(m.paneLines(w, n)[n-1].styled(true, true)); !strings.Contains(got, want) {
+				t.Errorf("top %d: last row %q, want %q", top, got, want)
+			}
+			return
+		}
+	}
+	t.Fatal("no item starts on the last row at any top")
 }

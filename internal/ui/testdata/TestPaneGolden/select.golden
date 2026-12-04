@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m│[m [2m▏ [mrollout notes are in the runbook                      
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[7m#general[m[7m   [m [2m│[m [1;31mAlice[m  [2m09:31[m                                            
+[2m2 [m#ops        [2m│[m [2m▏ [mTwo things in the release notes:                      
+              [2m│[m [2m▏[m                                                       
+[1m…example:8443[m [2m│[m [2m▏ [m[2m• [mthe sidebar lists threads                           
+[2msigned out[m    [2m│[m [2m▏ [m[2m• [m[2;33m`[m[33mCtrl+K[m[2;33m`[m opens the switcher [2m(edited)[m                
+              [2m│[m [2m▏ [m[2;3mmessage deleted[m                                       
+              [2m│[m                                                         
+              [2m│[m [1;31;48;2;50;51;54mMallory[m[48;2;50;51;54m  [m[2;48;2;50;51;54m09:40[m[48;2;50;51;54m                                          [m
+              [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54m14:05 bob  I approve the rollback[m[48;2;50;51;54m                     [m
+              [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54m↪ carol: me too[m[48;2;50;51;54m                                       [m
+              [2m│[m                                                         
+              [2m│[m [1;32mAda[m  [2m09:41[m                                              
+              [2m│[m [2m▏ [mNo rollback needed, it's fine.                        
+              [2m│[m                                                         
+              [2m│[m [1;32m~server (@mallory2)[m  [2m09:44[m                              
+              [2m│[m [2m▏ [mMaintenance now, log in again at [34mhttps://evil.example/[m
+              [2m│[m                                                         
+              [2m│[m [1;36m~private[m[2m (only you)[m  [2m09:50[m                              
+              [2m│[m [2m▏ [m[3;36m/topic needs the ops role in #general.[m                
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[2m› [m                                                                      
+[1;43;30m SELECT [m live[2m · [mExample Chat                  [2mj/k move · ? help · i back[m
+-- no cursor

@@ -517,7 +517,7 @@ segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
-| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops with a notice. |
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops with a notice. Past either, also from messages that kept coming while scrolled back, the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
@@ -2177,6 +2177,14 @@ skipped. The selected message has `▶` (ASCII `*`) in place of the gutter on
 every line, so its extent shows without color; with color it is tinted as
 well, and without color the gutter mark is in reverse video, the text plain
 (M2.2d mockup).
+
+Scrolled back, the pane lays out only a window of messages around the view,
+a page above it and a page below, so that each key renders about three
+pages however far back it is: a room scrolled back holds up to 50,000
+messages, and `g` must not render them all. The pane tells the session
+where it is scrolled (`Session.Scrolled`): at the bottom, or the oldest
+message that the view and a page above it need, which eviction then keeps
+(D§4.6).
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|

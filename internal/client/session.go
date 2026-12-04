@@ -134,9 +134,14 @@ type Session struct {
 	// st is the state kept across connections, for tests: read it only
 	// after Run returned.
 	st *sessionState
-	// The watched room (view.go): its id, and a poke when it changes.
+	// The watched room (view.go): its id and where its pane is scrolled,
+	// whether it changed since the loop last took it (a new watch sends
+	// the view at once), and a poke when either changes.
 	watchMu   sync.Mutex
 	watchID   string
+	watchKeep store.LogID
+	watchUp   bool // scrolled up: not at the bottom
+	watchNew  bool
 	watchPoke chan struct{}
 }
 
@@ -380,7 +385,11 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 		case <-s.watchPoke:
 			// Between connections: the next listing tracks it.
 			s.st.open(s.watched())
-			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)
+			if s.takeNew() {
+				s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)
+			} else {
+				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
+			}
 		case <-ctx.Done():
 			return false
 		}
@@ -638,7 +647,18 @@ func (l *loop) run() error {
 			l.viewChanged()
 		case <-l.s.watchPoke:
 			l.openWatched()
-			l.s.sendView(l.st, l.emit, true)
+			if l.s.takeNew() {
+				l.s.sendView(l.st, l.emit, true)
+				break
+			}
+			// Only the scroll position changed: the store learns it, and
+			// a page it no longer needs may go (M2.2d3).
+			// The view is built again only when eviction took something
+			// (found by the spec review: each scroll key built it).
+			syncStoreView(l.st, l.s.watchPos())
+			if l.evict() {
+				l.viewChanged()
+			}
 		}
 	}
 }
