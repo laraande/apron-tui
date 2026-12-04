@@ -87,7 +87,8 @@ next versions. What it has:
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the
   help. Keys that some terminals do not send are dimmed. The list grows as
-  apron-tui does: a key shows in it once it works.
+  apron-tui does: a key shows in it once it works. In selection mode the
+  status bar says `? help`.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
   instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
   Text you type stays in the input; `Enter` does not send yet.

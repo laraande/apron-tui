@@ -1972,7 +1972,8 @@ A test walks the binding table and fails if an action has only extras.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
 - **`?` is an ordinary character in the input.** It opens help only in
-  selection mode (UX-11).
+  selection mode (UX-11), whose status-bar hint names it (`? help · i or
+  Esc back`); the input's hint says `Esc select`, the way there.
 - **What the terminal can do.** Bubble Tea v2 asks for keyboard enhancements
   and reports what was granted (`KeyboardEnhancementsMsg`). The status-bar
   hint lists only bindings that work here: `newline: Ctrl+J` when

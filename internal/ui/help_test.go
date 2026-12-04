@@ -343,3 +343,17 @@ func TestHelpFooterKeepsCloseKeys(t *testing.T) {
 		t.Errorf("footer:\n%s", s)
 	}
 }
+
+// Selection mode's status bar names ? so the help can be found; the input's
+// does not (? types there), and Esc then ? is the way in.
+func TestHelpHintInSelection(t *testing.T) {
+	m := shellWith(Options{}, 72, 22, oneServer())
+	status := func() string { return ansi.Strip(strings.Split(m.View().Content, "\n")[21]) }
+	if s := status(); strings.Contains(s, "? help") {
+		t.Errorf("input status bar: %q", s)
+	}
+	keys(m, "esc")
+	if s := status(); !strings.Contains(s, "? help") {
+		t.Errorf("selection status bar: %q", s)
+	}
+}

@@ -396,7 +396,7 @@ func (m *Shell) status(w int) line {
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
 		switch {
 		case top == modeSelection:
-			hint = "i or Esc back"
+			hint = "? help" + g.sep + "i or Esc back"
 		case top == modeHelp && m.filtering:
 			hint = "Enter keep" + g.sep + "Esc clear"
 		case top == modeHelp && len(m.filter) > 0:
