@@ -797,14 +797,22 @@ func fromRender(l render.Line, noColor bool) line {
 // selected is row l of the selected message (docs/DESIGN.md §8.6): ▶
 // (ASCII *) in place of the gutter, a reply's ↪ kept; with color and a
 // known background, a tint across the row and the mark bold; otherwise the
-// mark in reverse video and the text plain.
-func (m *Shell) selected(l line) line {
+// mark in reverse video and the text plain. dim: the sidebar cursor has
+// the keys, so the mark is faint and there is no tint (the M2.2d4
+// mockup's decision 2).
+func (m *Shell) selected(l line, dim bool) line {
 	tint := m.tint()
+	if dim {
+		tint = nil
+	}
 	out := make(line, len(l))
 	for i, s := range l {
 		if s.gutter {
 			st := stMarkRev
-			if tint != nil {
+			switch {
+			case dim:
+				st = stFaint
+			case tint != nil:
 				st = stMark
 			}
 			mark := s.text

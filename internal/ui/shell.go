@@ -52,9 +52,10 @@ const (
 	modeSelection             // SELECT
 	modeHelp                  // HELP: the help overlay (help.go)
 	modeSwitch                // SWITCH: the room switcher (switcher.go)
+	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
 )
 
-func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP", "SWITCH"}[m] }
+func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS"}[m] }
 
 // serverMsg is an event of server i's session.
 type serverMsg struct {
@@ -116,9 +117,18 @@ type Shell struct {
 	recent []roomRef
 	moved  bool // the user chose a room; until then the first row is current
 
-	// The switcher (switcher.go): its query and the row with the ▶.
-	query     []rune
-	switchSel int
+	// The sidebar cursor (cursor.go): its room, while in ROOMS, and the
+	// sidebar's first row, which moves only as far as the cursor or the
+	// current room needs; sideBuf is sideShape's buffer.
+	cursor  roomRef
+	sideTop int
+	sideBuf []bool
+
+	// The switcher (switcher.go): its query and the row with the ▶;
+	// switchToInput when Left opened it in the sidebar's place.
+	query         []rune
+	switchSel     int
+	switchToInput bool
 
 	// The help (help.go): its filter, typed or in use, and its scroll.
 	filter     []rune
@@ -177,6 +187,7 @@ func (m *Shell) pop() {
 
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.update(msg)
+	m.settleRooms()
 	m.watchCurrent()
 	m.settle()
 	m.scrolled()
@@ -220,7 +231,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 }
 
 // watchCurrent has each server's session watch the current room when it
-// is on that server, and none otherwise (client.Session.Watch).
+// is on that server, and none otherwise (client.Session.Watch). It must
+// stay the UI's only caller of Watch, keyed on m.cur alone: watching loads
+// a room, opens a joined thread (N91), and with slice f marks it read, so
+// the sidebar cursor passing a room must not reach it
+// (TestN91_CursorPassingThreadDoesNotOpenIt, TestWatchHasOneCaller).
 func (m *Shell) watchCurrent() {
 	for i := range m.servers {
 		s := &m.servers[i]
@@ -298,11 +313,10 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modeSwitch:
 		return m.switchKey(msg, k)
 	}
-	selecting := m.top() == modeSelection
-	a := lookup(k, selecting, len(m.draft) == 0)
+	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 {
 		// A key without a binding types its text in the input.
-		if !selecting && msg.Text != "" {
+		if m.top() == modeInput && msg.Text != "" {
 			m.draft = append(m.draft, []rune(msg.Text)...)
 		}
 		return nil
@@ -331,16 +345,23 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.openSwitcher()
 	case actNextRoom:
 		m.step(1)
+		m.cursorFollows()
 	case actPrevRoom:
 		m.step(-1)
+		m.cursorFollows()
 	case actRoomByNumber:
-		// 1–9 in selection mode, Alt+1–Alt+9: the first nine rows.
+		// 1–9 in selection mode and the sidebar, Alt+1–Alt+9: the first
+		// nine rows.
 		if k == "" {
 			break
 		}
 		for i := range min(9, len(m.order)) {
 			if n := int(k[len(k)-1]) - '0'; numberAt(i) == n {
-				m.goTo(m.order[i].ref)
+				if m.top() == modeRooms {
+					m.cursorGo(m.order[i].ref) // then type, as Enter (5A)
+				} else {
+					m.goTo(m.order[i].ref)
+				}
 			}
 		}
 	case actSelect:
@@ -350,6 +371,13 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.enterSelect() // Up in an empty input (decision 1)
 		}
 	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:
+		if m.inRooms() || (m.top() == modeHelp && !m.selecting()) {
+			// The extras that hold anywhere: the cursor has the keys, also
+			// under the help opened from it, and the selection must stay
+			// where it was (the code review). From the help over the
+			// input they would push selection mode over the help.
+			break
+		}
 		// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
 		// selection mode first.
 		if !m.selecting() {
@@ -363,8 +391,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if k == "esc" {
 			m.escape()
 		} else {
-			m.pop()
+			m.toInput()
 		}
+	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
+		m.cursorKey(a)
 	case actReconnect:
 		for _, s := range m.servers {
 			if s.session != nil {
@@ -389,7 +419,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 //     M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
-//  4. in selection mode, return to the input.
+//  4. in selection mode, return to the input; in the sidebar cursor
+//     too, without switching (agreed on the M2.2d4 mockup).
 //
 // Esc never discards typed text.
 func (m *Shell) escape() {
@@ -404,7 +435,15 @@ func (m *Shell) escape() {
 		m.pop()
 	case modeInput:
 		m.enterSelect()
-	case modeSelection:
+	case modeSelection, modeRooms:
+		m.toInput()
+	}
+}
+
+// toInput leaves selection mode, and the sidebar cursor over it, for the
+// input.
+func (m *Shell) toInput() {
+	for m.top() == modeRooms || m.top() == modeSelection {
 		m.pop()
 	}
 }

@@ -74,6 +74,12 @@ func FuzzShellView(f *testing.F) {
 				keys(m, "g")
 				feed(m, serverMsg{0, hostileView(paste, title, host, draft)})
 				check(t, m, width, height)
+				// The sidebar cursor over them: its ▶ row, the current
+				// room's, the dim selection and the "N more" rows (M2.2d4).
+				for _, k := range []string{"left", "j", "G", "g"} {
+					keys(m, k)
+					check(t, m, width, height)
+				}
 				keys(m, "i")
 			}
 			// The thread is current, and the switcher is over it, with the

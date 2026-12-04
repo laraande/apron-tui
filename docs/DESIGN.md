@@ -1924,6 +1924,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Edit | `EDIT` | `e` in selection | `Esc` (cancels; the previous draft comes back), Enter (saves) | Prompt: `editing your message (Esc cancels)` |
 | Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
+| Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then the input); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
 | Confirm | (as below it) | `d`, quit with unsent, large paste, multi-line copy | `y`, `n`, `Esc` (= no) | Inline, on the row it is about |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
@@ -1939,7 +1940,8 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 2. Otherwise cancel the reply or edit, and restore the draft that was there
    before.
 3. Otherwise, from the input, enter selection mode.
-4. In selection mode, return to the input.
+4. In selection mode, return to the input; from the sidebar cursor too,
+   without switching (M2.2d4 mockup).
 
 `Esc` never discards typed text. Every overlay shows its exit key in its frame
 (`Esc close`). The badge is always the leftmost item of the status bar.
@@ -1974,11 +1976,12 @@ A test walks the binding table and fails if an action has only extras.
 | Newline | `Ctrl+J` | `Alt+Enter`, `Shift+Enter` |
 | Room switcher | `Ctrl+K` (always the switcher) | - |
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
-| Room by number | `1`–`9` in selection mode | `Alt+1`–`Alt+9` |
+| Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
 | Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
-| Help | `?` in selection mode, `/keys` | `F1` |
+| Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
+| Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
@@ -2109,11 +2112,35 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `->`). A public thread has no `#` to tell it from a private one, so a
   lock (or `[p]`) at the start of its title is dropped; a private thread
   keeps its lock wherever it is named, `#room › 🔒 thread`. The current
-  room is drawn in reverse video. A room the session tracks shows `…` at
+  room is drawn in reverse video, in every mode. A room the session tracks shows `…` at
   the row's end until it has recovered once, or its recovery failed (the
   failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
   it tracks; the UI does not work it out. Under 60 columns there
   is no sidebar: the header names the room and its server.
+- **Sidebar cursor** (the M2.2d4 mockup's agreed options). In selection
+  mode, `Left` or `h` pushes the `ROOMS` mode with a cursor on the current
+  room: `▶` (ASCII `*`) in place of its row's number, the row tinted where
+  there is color (on the current room the `▶` sits in its reverse-video
+  bar). `Up`/`Down` or `k`/`j` move it, stopping at the ends; `g`/`G` go to
+  the first and last room. Moving switches nothing: a room passed is not
+  watched, so it is not loaded, opened (a joined thread, N91), or marked
+  read (D§4.5), and the pane stays on the current room. `Enter` and
+  `1`–`9` (and `Alt+1`–`9`) switch and go to the input, as chat clients do; `Right` or `l`
+  go back to selection mode without switching, the selection where it
+  was; `Esc` or `i` go to the input without switching. Meanwhile the
+  selected message's `▶` is dim and untinted, so that one `▶` is bright.
+  `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
+  opens the switcher over it, whose `Enter` also goes to the input. Under
+  60 columns there is no sidebar: `Left` opens the switcher in its place,
+  whose `Enter` also goes to the input, and a
+  terminal narrowed under 60 columns while the cursor is out goes back to
+  selection mode. The badge is `ROOMS`, in cyan.
+- **Scrolling.** With more rows than fit, the sidebar keeps its focus row
+  in view: the cursor's in `ROOMS`, else the current room's. It moves from
+  where it was only as far as that row needs. Where rooms are cut off, the
+  first or last row says how many, dim: `↑ 3 more`, `↓ 5 more` (ASCII `^`,
+  `v`), counting rooms and threads, not headings (M2.2d4 mockup). Rooms
+  that are not joined are not in the sidebar (docs/BACKLOG.md).
 - **Switcher** (the M2.2c mockup's options). A box near the top of the
   screen, like the help; under 60 columns, the whole screen above the
   status bar. The query line `Go to` is at the top, the best match under it,
@@ -2200,6 +2227,7 @@ message that the view and a page above it need, which eviction then keeps
 | `R` / `x` | Retry / discard | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. | - | - |
 | `m` | Mark read | On a gap, failure, or older row: sets `R` past the unloaded part (D§4.5) | - | - |
 | `1`–`9` | Room by number | Local | - | - |
+| `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
 | `?` | Help | Local | - | - |
 
 - Editing is refused while the message has a live `append` or `terminal`

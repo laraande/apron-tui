@@ -84,6 +84,14 @@ sending come in the next versions. What it has:
   of a room's name, move with `↑`/`↓` (or `Ctrl+P`/`Ctrl+N`), and `Enter`
   goes there. With nothing typed it starts on the room you were in before,
   so `Ctrl+K` `Enter` flips between two rooms. `Esc` or `Ctrl+K` closes it.
+- **The sidebar cursor:** in selection mode, `←` (or `h`) puts a `▶` in
+  the sidebar, on the current room. `↑`/`↓` (or `k`/`j`) move it without
+  switching, so the rooms you pass are not opened or marked read; `g`/`G`
+  go to the first and last room. `Enter` (or a number) switches and leaves
+  you typing in that room; `→` (or `l`) goes back to the messages without
+  switching; `Esc` (or `i`) goes back to typing. When rooms are cut off,
+  the sidebar says how many: `↑ 3 more`, `↓ 5 more`. Under 60 columns,
+  with no sidebar, `←` opens the switcher.
 
 - **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
   narrow one of 14; below 60 no sidebar and a one-line header instead;
@@ -93,8 +101,8 @@ sending come in the next versions. What it has:
   a key hint. What does not fit on a narrow screen is dropped from the
   right.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
-  for moving through messages once they are there), and `SWITCH` (the
-  room switcher). `Esc` switches between
+  for moving through messages once they are there), `ROOMS` (the sidebar
+  cursor), and `SWITCH` (the room switcher). `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)

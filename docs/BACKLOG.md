@@ -265,7 +265,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
-### Record the terminals again for `i`
+### Record the terminals again for `i`, `h` and `l`
 
 - **What:** `i` (back to the input from selection mode, docs/DESIGN.md
   §8.2) is in the binding table since M2.2b, but the terminals were
@@ -273,7 +273,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (`text3`, "Type these 2 keys: 4i") as not required, and the binding
   table test assumes `i` arrives (`assumedKeys` in
   `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
-  and `k`, which every recording delivers.
+  and `k`, which every recording delivers. `h` and `l` (the sidebar
+  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl".
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
@@ -281,7 +282,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
-  the step, it is required, `assumedKeys` is empty, and
+  the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
 ### Width of Thai and Indic clusters, and the other terminals
@@ -339,6 +340,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   protocol, server, or extension support.
 - **Done when:** the agreed order is in DESIGN §8.4 with a golden test;
   any local state follows DESIGN §7.7; README says how to change it.
+
+### Rooms you have not joined, in the sidebar
+
+- **What:** the sidebar lists joined rooms only (DESIGN §8.4). The web
+  client also lists, under "Other Rooms", the rooms you can see but have
+  not joined, each with its member count. From M3.x, apron-tui reaches
+  them only through `Ctrl+K` and `/join`.
+- **Proposal:** a collapsed "Other rooms" heading under each server's
+  rooms. The sidebar cursor (M2.2d4) opens it with `Enter`; each room
+  shows its member count (`member_count`, or the length of `members`,
+  spec 4.2.1). The list comes from `room_list {filter:"not_joined"}`
+  (spec 4.2.1), asked when the heading is opened, not at every start.
+  `Enter` on a room joins it, as in the switcher (never because the
+  cursor passed it, A.4). Unjoined rooms take no number. Sections like
+  the web client's "Rooms" and "Private" may come with it; that, and
+  whether it belongs with "Room order in the sidebar" above, is decided
+  on the item's mockup.
+- **Why later:** it needs the not-joined listing and joining that come
+  with the commands (M3.x); raised by the user on the M2.2d4 mockup
+  (2026-12-04).
+- **Done when:** the heading, its rooms, and joining from it are in DESIGN
+  §8.4 with goldens; a server without `rooms` shows no heading; the help
+  lists its keys.
 
 ### Key profiles: readline/Emacs and vim
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -32,15 +33,17 @@ type glyphs struct {
 	// chosen row, and a count not yet known.
 	lock, thread, sub, sel, ell string
 	// The pane (slice M2.2d): the selected message's mark and the
-	// newer-messages arrow.
-	mark, down string
+	// newer-messages arrow, which the sidebar's rooms-cut-off rows share
+	// with their up arrow (slice M2.2d4); the key hints' arrows.
+	mark, down, up string
+	left, right    string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ "}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v "}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->"}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -61,6 +64,7 @@ const (
 	badgeSelect // the SELECT badge
 	badgeHelp   // the HELP badge
 	badgeSwitch // the SWITCH badge
+	badgeRooms  // the ROOMS badge (slice M2.2d4)
 	stCurrent   // the current room's row in the sidebar: reverse video
 	stMatch     // a letter the switcher's query matched: bold, underlined
 	stChosen    // the switcher's row with the ▶: reverse video
@@ -75,6 +79,8 @@ const (
 	stMark    // the selected message's gutter mark, with a tint: bold
 	stMarkRev // the same without color or a tint: bold, reverse video
 	stNewer   // the newer-messages row: reverse video
+	// The sidebar cursor (slice M2.2d4).
+	stCursorCur // its ▶ on the current room's row: bold, reverse video
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -197,11 +203,11 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.ForegroundColor(paneColors[st-stAuthor0])
 	case stMark:
 		return a.Bold()
-	case stMarkRev:
+	case stMarkRev, stCursorCur:
 		return a.Bold().Reverse(true)
 	case stNewer:
 		return a.Reverse(true)
-	case badgeInput, badgeSelect, badgeHelp, badgeSwitch:
+	case badgeInput, badgeSelect, badgeHelp, badgeSwitch, badgeRooms:
 		a = a.Bold()
 		if noColor {
 			return a.Reverse(true)
@@ -214,6 +220,8 @@ func styleOf(st style, noColor bool) ansi.Style {
 			bg = ansi.Magenta
 		case badgeSwitch:
 			bg = ansi.Green
+		case badgeRooms:
+			bg = ansi.Cyan
 		}
 		return a.BackgroundColor(bg).ForegroundColor(ansi.Black)
 	}
@@ -357,45 +365,29 @@ func (s server) host() string {
 
 // sidebar draws n rows of width w: each server's name, its host under a
 // title (N78), "signed out" for a server without an account, and its
-// rooms (slice M2.2c, docs/DESIGN.md §8.4). It scrolls so that the current
-// room is in view. The last column is left blank, before the rule.
+// rooms (slice M2.2c, docs/DESIGN.md §8.4). It keeps its focus row in view,
+// the cursor's in ROOMS and the current room otherwise, moving from
+// m.sideTop only as far as needed, with "↑ N more"/"↓ N more" rows where
+// rooms are cut off (sideWindow). The last column is left blank, before
+// the rule.
 func (m *Shell) sidebar(w, n int) []line {
-	var rows []line
-	curRow := -1
-	k := 0 // the next row of m.order
-	for i, s := range m.servers {
-		if i > 0 {
-			rows = append(rows, line{})
-		}
-		rows = append(rows, line{sp(s.nameIn(w-1), stBold)})
-		if s.titled() {
-			// N78: always, as the web client does; cut from the left.
-			rows = append(rows, line{sp(cutLeft(s.host(), w-1), stFaint)})
-		}
-		switch {
-		case s.problem != "":
-			// The reason is in the status bar; a row for it in the pane
-			// comes with the pane's state rows (M2.2e).
-			rows = append(rows, line{glyph("not connected", stFaint)})
-		case s.signedOut:
-			// "· Enter to sign in" comes with the sign-in (M2.3).
-			rows = append(rows, line{glyph("signed out", stFaint)})
-		}
-		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
-			if m.order[k].ref == m.cur {
-				curRow = len(rows)
-			}
-			rows = append(rows, m.roomRow(k, w-1))
-		}
-	}
-	first := 0
-	if curRow >= n {
-		first = curRow - n + 1
+	g := m.glyphs()
+	rows, room, focus := m.sideRows(w)
+	// m.sideTop is where settleRooms left it; the window is worked out
+	// again here, so drawing never moves it.
+	first, up, down := sideWindow(room, n, focus, m.sideTop)
+	more := func(arrow string, k int) line {
+		return line{glyph(arrow+strconv.Itoa(k)+" more", stFaint)}
 	}
 	out := make([]line, n)
 	for i := range out {
 		var l line
-		if first+i < len(rows) {
+		switch {
+		case i == 0 && up:
+			l = more(g.up, countRooms(room, 0, first+1))
+		case i == n-1 && down:
+			l = more(g.down, countRooms(room, first+n-1, len(room)))
+		case first+i < len(rows):
 			l = rows[first+i]
 		}
 		out[i] = l.fit(w - 1).append(glyph(" ", stPlain))
@@ -403,9 +395,86 @@ func (m *Shell) sidebar(w, n int) []line {
 	return out
 }
 
+// sideRows is the sidebar at width w before it is cut to the screen: its
+// rows, which of them are rooms, and the focus row, the cursor's in ROOMS
+// and else the current room's (-1: none).
+func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
+	focus = -1
+	want := m.cur
+	if m.inRooms() {
+		want = m.cursor
+	}
+	add := func(l line, isRoom bool) {
+		rows = append(rows, l)
+		room = append(room, isRoom)
+	}
+	k := 0 // the next row of m.order
+	for i, s := range m.servers {
+		if i > 0 {
+			add(line{}, false)
+		}
+		add(line{sp(s.nameIn(w-1), stBold)}, false)
+		if s.titled() {
+			// N78: always, as the web client does; cut from the left.
+			add(line{sp(cutLeft(s.host(), w-1), stFaint)}, false)
+		}
+		switch {
+		case s.problem != "":
+			// The reason is in the status bar; a row for it in the pane
+			// comes with the pane's state rows (M2.2e).
+			add(line{glyph("not connected", stFaint)}, false)
+		case s.signedOut:
+			// "· Enter to sign in" comes with the sign-in (M2.3).
+			add(line{glyph("signed out", stFaint)}, false)
+		}
+		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
+			if m.order[k].ref == want {
+				focus = len(rows)
+			}
+			add(m.roomRow(k, w-1), true)
+		}
+	}
+	return rows, room, focus
+}
+
+// sideShape is sideRows without drawing: which rows are rooms, and the
+// focus row. settleRooms runs it after every message, so it draws nothing
+// and reuses buf (found by the spec review: drawing every row there cost
+// 1.5 ms an event with 500 rooms). TestSideShapeMatchesRows keeps the two
+// in step.
+func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
+	room, focus = buf[:0], -1
+	want := m.cur
+	if m.inRooms() {
+		want = m.cursor
+	}
+	k := 0
+	for i, s := range m.servers {
+		if i > 0 {
+			room = append(room, false)
+		}
+		room = append(room, false)
+		if s.titled() {
+			room = append(room, false)
+		}
+		if s.problem != "" || s.signedOut {
+			room = append(room, false)
+		}
+		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
+			if m.order[k].ref == want {
+				focus = len(room)
+			}
+			room = append(room, true)
+		}
+	}
+	return room, focus
+}
+
 // roomRow draws row k of the order in w cells: its number (the first nine
 // rows), a thread's arrow, the room's label, and … at the end until it has
-// recovered once. The current room is in reverse video.
+// recovered once. The current room is in reverse video. The sidebar
+// cursor's row has ▶ (ASCII *) in place of its number and, with color, a
+// tint (the M2.2d4 mockup's decision 1).
 func (m *Shell) roomRow(k, w int) line {
 	g := m.glyphs()
 	row := m.order[k]
@@ -414,7 +483,11 @@ func (m *Shell) roomRow(k, w int) line {
 	if n := numberAt(k); n > 0 {
 		num = string(rune('0'+n)) + " "
 	}
+	isCursor := m.inRooms() && row.ref == m.cursor
 	head := line{glyph(num, stFaint)}
+	if isCursor {
+		head = line{glyph(g.mark, stMark)}
+	}
 	if row.thread {
 		head = append(head, glyph(g.thread, stFaint))
 	}
@@ -424,9 +497,19 @@ func (m *Shell) roomRow(k, w int) line {
 	}
 	room := max(w-head.width()-tail.width(), 0)
 	l := head.cat(line{sp(r.label(g, row.thread), stPlain)}.fit(room)).cat(tail).fit(w)
-	if row.ref == m.cur {
+	switch {
+	case row.ref == m.cur:
 		for i := range l {
 			l[i].st = stCurrent
+		}
+		if isCursor {
+			l[0].st = stCursorCur
+		}
+	case isCursor:
+		if tint := m.tint(); tint != nil {
+			for i := range l {
+				l[i].bg = tint
+			}
 		}
 	}
 	return l
@@ -525,6 +608,8 @@ func (m *Shell) status(w int) line {
 		st = badgeHelp
 	case modeSwitch:
 		st = badgeSwitch
+	case modeRooms:
+		st = badgeRooms
 	}
 	badge := glyph(" "+top.badge()+" ", st)
 	var items []sanitize.Safe
@@ -551,10 +636,25 @@ func (m *Shell) status(w int) line {
 			hint = "Enter go" + g.sep + "Esc close"
 		case top == modeSelection:
 			// The M2.2d mockup's hints, longest first.
+			// ← rooms came with the sidebar cursor (M2.2d4); under 60
+			// columns ← opens the switcher, so the hint stands there too.
+			// Without rooms ← does nothing, and the hint goes (the code
+			// review).
+			left := ""
+			if rooms {
+				left = g.left + " rooms" + g.sep
+			}
 			hints = []string{
-				"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + "? help" + g.sep + "i back",
-				"j/k move" + g.sep + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + left + "? help" + g.sep + "i back",
 				"? help" + g.sep + "i back",
+			}
+		case top == modeRooms:
+			// The M2.2d4 mockup's hints, longest first.
+			hints = []string{
+				"j/k move" + g.sep + "Enter go" + g.sep + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + "Enter go" + g.sep + "i back",
+				"Enter go" + g.sep + "i back",
 			}
 		case top == modeHelp && m.filtering:
 			hint = "Enter keep" + g.sep + "Esc clear"

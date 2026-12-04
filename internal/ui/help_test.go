@@ -142,14 +142,18 @@ func TestHelpFilter(t *testing.T) {
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Selection mode", "Selection mode, input empty",
 			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
-			"Newest message", "Page down", "Page up", "This help"}},
-		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message"}},
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "This help",
+			"Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
+			"Back to the messages", "This help"}},
+		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},
 		{"pgup", []string{"Page up"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
-		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number"}},
-		{"?", []string{"This help"}},
-		{"1-9", []string{"Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
+		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
+			"Room by number", "Room above", "Room below", "First room", "Last room"}},
+		{"?", []string{"This help", "This help"}},
+		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
+		{"left", []string{"Rooms in the sidebar"}},                              // ← by its name (M2.2d4)
 		{"alt+1-9", []string{"Room by number"}},
 		{"zzz", nil},
 	} {
