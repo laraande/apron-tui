@@ -34,6 +34,12 @@ func rowsString(rows []Row) string {
 			parts = append(parts, fmt.Sprintf("failure(%d)", r.From))
 		case RowNoHistory:
 			parts = append(parts, "nohistory")
+		case RowRemoved:
+			parts = append(parts, fmt.Sprintf("removed(%d)", r.Count))
+		case RowMemory:
+			parts = append(parts, "memory")
+		case RowNoHistoryTop:
+			parts = append(parts, "nohistorytop")
 		}
 	}
 	return strings.Join(parts, " ")
@@ -48,12 +54,12 @@ func TestDirectModeShowsDelivered(t *testing.T) {
 	s.ApplyMessage(msg(9, 12, "r"))
 	s.ApplyMessage(jsontext.Value(`{"message_id":"20","log_id":"20","room_id":"r","body":{},"reply_to":{"message_id":"5","log_id":"6","room_id":"r","body":{}}}`))
 	mode, rows := s.View("r")
-	if mode != Direct || rowsString(rows) != "9 10 20" {
+	if mode != Direct || rowsString(rows) != "nohistorytop 9 10 20" {
 		t.Errorf("mode %v rows %s", mode, rowsString(rows))
 	}
 	s.MarkNoHistory("r")
 	s.ApplyMessage(msg(30, 30, "r"))
-	if _, rows := s.View("r"); rowsString(rows) != "9 10 20 nohistory 30" {
+	if _, rows := s.View("r"); rowsString(rows) != "nohistorytop 9 10 20 nohistory 30" {
 		t.Errorf("rows %s", rowsString(rows))
 	}
 }
@@ -66,7 +72,7 @@ func TestN25_EmbeddedSnapshotIsNotARow(t *testing.T) {
 	if m, ok := s.Message(5); !ok || m.Delivered || m.Log != 8 {
 		t.Fatalf("embedded snapshot: %+v %v", m, ok)
 	}
-	if _, rows := s.View("r"); rowsString(rows) != "20" {
+	if _, rows := s.View("r"); rowsString(rows) != "nohistorytop 20" {
 		t.Errorf("rows %s", rowsString(rows))
 	}
 	// The creation arrives later and loses to the edit, but delivers it.
@@ -77,7 +83,7 @@ func TestN25_EmbeddedSnapshotIsNotARow(t *testing.T) {
 	if !m.Delivered || m.Log != 8 {
 		t.Errorf("after delivery: %+v", m)
 	}
-	if _, rows := s.View("r"); rowsString(rows) != "5 20" {
+	if _, rows := s.View("r"); rowsString(rows) != "nohistorytop 5 20" {
 		t.Errorf("rows %s", rowsString(rows))
 	}
 	// A newer embedded snapshot keeps it delivered.
@@ -195,7 +201,8 @@ func TestResetRoomDropsMarks(t *testing.T) {
 		t.Errorf("mode %v rows %s", mode, rowsString(rows))
 	}
 	s.SetTracked("r", false)
-	if mode, rows := s.View("r"); mode != Direct || len(rows) != 0 {
+	// Only the top row of a room on a server without history is left.
+	if mode, rows := s.View("r"); mode != Direct || rowsString(rows) != "nohistorytop" {
 		t.Errorf("mode %v rows %s", mode, rowsString(rows))
 	}
 }
@@ -422,7 +429,7 @@ func TestNoHistoryMark(t *testing.T) {
 	s.ApplyMessage(msg(20, 20, "r"))
 	s.MarkNoHistory("r")
 	s.MarkNoHistory("r")
-	if _, rows := s.View("r"); rowsString(rows) != "20 nohistory" {
+	if _, rows := s.View("r"); rowsString(rows) != "nohistorytop 20 nohistory" {
 		t.Errorf("repeated: rows %s", rowsString(rows))
 	}
 	s.Cover("r", 10, 30)
@@ -432,7 +439,7 @@ func TestNoHistoryMark(t *testing.T) {
 	s.ClearCoverage("r")
 	s.Trim("r", 21)
 	s.ApplyMessage(msg(30, 30, "r"))
-	if _, rows := s.View("r"); rowsString(rows) != "30" {
+	if _, rows := s.View("r"); rowsString(rows) != "nohistorytop 30" {
 		t.Errorf("after trim: rows %s", rowsString(rows))
 	}
 }

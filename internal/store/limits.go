@@ -276,7 +276,7 @@ func (s *Store) evictRooms(rep *EvictReport) {
 func (s *Store) dropRoom(id string) {
 	s.Trim(id, proto.MaxLogID+1)
 	r := s.rooms[id]
-	r.cov, r.mode.marks, r.mode.failed = nil, nil, false
+	r.cov, r.mode.marks, r.mode.failed, r.mode.memory = nil, nil, false, false
 	s.dropRecord(id)
 }
 
@@ -368,6 +368,7 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 		}
 		if s.rooms[id].joined {
 			s.Trim(id, proto.MaxLogID+1)
+			s.markMemory(s.rooms[id], true)
 			rep.Trimmed = append(rep.Trimmed, id)
 		} else {
 			s.dropRoom(id)
@@ -464,7 +465,18 @@ func (s *Store) trimTo(roomID string, x LogID) bool {
 	} else {
 		s.Trim(roomID, x)
 	}
-	return s.bytes < bytes || !slices.Equal(cov, r.cov) || len(r.mode.marks) != marks
+	changed := s.bytes < bytes || !slices.Equal(cov, r.cov) || len(r.mode.marks) != marks
+	s.markMemory(r, changed)
+	return changed
+}
+
+// markMemory notes that eviction trimmed a room in direct mode: what went
+// cannot be loaded again, and its pane says so (RowMemory). A room with a
+// segment shows the older row instead.
+func (s *Store) markMemory(r *room, trimmed bool) {
+	if trimmed && len(r.cov) == 0 && !r.mode.tracked {
+		r.mode.memory = true
+	}
 }
 
 // dropRecord forgets a room's record, its delivery state, and its member

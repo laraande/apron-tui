@@ -407,6 +407,10 @@ func TestNoHistoryKeepsMessagesAcrossReconnect(t *testing.T) {
 				kinds = append(kinds, r.Kind)
 			}
 			want := []store.RowKind{store.RowMessage, store.RowMessage, store.RowMessage, store.RowNoHistory}
+			if tt.server != histOnly {
+				// The top row of a room on a server without history.
+				want = append([]store.RowKind{store.RowNoHistoryTop}, want...)
+			}
 			if len(kinds) != len(want) {
 				t.Fatalf("%s: rows %v", tt.name, kinds)
 			}

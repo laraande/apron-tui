@@ -73,6 +73,7 @@ func (s *Store) ResetRoom(roomID string) {
 	if r := s.rooms[roomID]; r != nil {
 		r.cov = nil
 		r.mode.marks = nil
+		r.mode.memory = false
 		r.mode.failed = false // a later join starts as a new room (§6.4)
 		r.limited = false
 		r.head = r.latest

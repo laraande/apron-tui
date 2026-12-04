@@ -67,7 +67,7 @@ func TestBytesAccounting(t *testing.T) {
 		}})
 		for step := range 120 {
 			room := []string{"a", "b", "c"}[rng.IntN(3)]
-			switch rng.IntN(9) {
+			switch rng.IntN(10) {
 			case 0, 1, 2:
 				r := recs[rng.IntN(len(recs))]
 				r.apply(s, r.raw)
@@ -92,6 +92,10 @@ func TestBytesAccounting(t *testing.T) {
 					s.ResetRoom(room)
 				} else {
 					s.Cover(room, 100, 100+LogID(rng.IntN(int(top-99))))
+				}
+			case 9:
+				if rng.IntN(8) == 0 {
+					s.ForgetUser([]string{"a", "u1", "v2"}[rng.IntN(3)])
 				}
 			}
 			if got, want := s.Bytes(), recount(s); got != want {

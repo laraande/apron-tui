@@ -60,6 +60,10 @@ type Store struct {
 	// Limits.Rooms; 0: not stuck.
 	roomsStuck int
 	seed       maphash.Seed
+	// removed holds the user_ids of accounts the server removed
+	// (ForgetUser): their records are ignored from then on. At most
+	// maxRemoved; not counted in bytes.
+	removed map[string]bool
 }
 
 // New returns an empty store.
@@ -104,6 +108,8 @@ type Message struct {
 	// ReplyTo is the message_id that reply_to names (§3.5.4); 0 for a
 	// message that is not a reply, or one whose reply_to names no valid id.
 	ReplyTo LogID
+	// From is the snapshot's from.user_id; "" when it names none.
+	From string
 	// Raw is the snapshot exactly as received, unknown keys included, so a
 	// save can send back every client field (docs/DESIGN.md §4.2). Never
 	// modified.
@@ -123,6 +129,9 @@ type msgHead struct {
 	Deleted   jsontext.Value `json:"deleted"`
 	ReplyTo   jsontext.Value `json:"reply_to"`
 	PrevRoom  string         `json:"prev_room_id"`
+	From      struct {
+		UserID string `json:"user_id"`
+	} `json:"from"`
 }
 
 // ApplyMessage applies a message snapshot: the params of a message
@@ -170,6 +179,12 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 	if h.PrevRoom != "" && proto.ValidOpaqueID(h.PrevRoom) {
 		s.room(h.PrevRoom).seeLog(lg) // a move is in both logs (§4.3.1, docs/DESIGN.md §6.3)
 	}
+	if s.removed[h.From.UserID] {
+		// N74: the account was removed with its records; a page or
+		// notification sent before the removal brings none back. Its
+		// position still counts (§6.6).
+		return changed
+	}
 	// N5: a delivered record below its room's floor is discarded history.
 	// N34: an embedded snapshot is not: it is what a reply quote shows.
 	if delivered && r.floor != 0 && lg < r.floor {
@@ -186,7 +201,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		}
 		moved = true // only moved messages are remembered
 	}
-	m := &Message{ID: id, Log: lg, RoomID: h.RoomID, Deleted: isTrue(h.Deleted), Delivered: delivered, Moved: moved, ReplyTo: replyTarget(h.ReplyTo), Raw: raw}
+	m := &Message{ID: id, Log: lg, RoomID: h.RoomID, Deleted: isTrue(h.Deleted), Delivered: delivered, Moved: moved, ReplyTo: replyTarget(h.ReplyTo), From: h.From.UserID, Raw: raw}
 	old := s.msgs[id]
 	if old != nil && (old.RoomID != m.RoomID || m.Moved || old.Moved) {
 		old.Moved, m.Moved = true, true // sticky
