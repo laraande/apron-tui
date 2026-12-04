@@ -3,7 +3,10 @@ package client
 import (
 	"context"
 	"errors"
+	"net"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -377,4 +380,162 @@ func TestBareSilent(t *testing.T) {
 			t.Error("not silent after 21 s")
 		}
 	})
+}
+
+// gateConn passes writes through; once armed, the next write is sent and
+// then held until release, as when a cancel comes after the frame left but
+// before the write returned. closed is closed when the connection is.
+type gateConn struct {
+	net.Conn
+	armed   atomic.Bool
+	sent    chan struct{}
+	release chan struct{}
+	closed  chan struct{}
+	once    sync.Once
+}
+
+func (g *gateConn) Write(p []byte) (int, error) {
+	n, err := g.Conn.Write(p)
+	if g.armed.CompareAndSwap(true, false) {
+		close(g.sent)
+		<-g.release
+	}
+	return n, err
+}
+
+func (g *gateConn) Close() error {
+	g.once.Do(func() { close(g.closed) })
+	return g.Conn.Close()
+}
+
+// gatedBare dials a Bare through a gateConn and plays the server frame.
+func gatedBare(t *testing.T) (*Bare, *fakeserver.Conn, *gateConn) {
+	t.Helper()
+	srv := fakeserver.Start(t)
+	g := &gateConn{sent: make(chan struct{}), release: make(chan struct{}), closed: make(chan struct{})}
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		var d net.Dialer
+		c, err := d.DialContext(ctx, network, addr)
+		g.Conn = c
+		return g, err
+	}
+	ch := dialBareAsync(t, Config{Address: srv.URL, DialContext: dial})
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	r := <-ch
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	t.Cleanup(r.b.Close)
+	return r.b, c, g
+}
+
+// The caller's ctx ending while the auth frame is written returns at once,
+// also when the write is stuck, and never closes the connection: the
+// websocket library closes it when the ctx of a write ends before the
+// write returns, also after the frame was sent.
+func TestBareAuthCancelKeepsConnection(t *testing.T) {
+	b, c, g := gatedBare(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	errc := make(chan error, 1)
+	g.armed.Store(true)
+	go func() {
+		_, err := b.Auth(ctx, proto.Auth{Scheme: "webauthn"})
+		errc <- err
+	}()
+	<-g.sent
+	c.Expect("auth")
+	cancel()
+	// The write is still held: the cancel must not wait for it.
+	select {
+	case err := <-errc:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("cancelled: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Auth waited for the write after its ctx ended")
+	}
+	select {
+	case <-g.closed:
+		t.Error("a cancel after the frame was sent closed the connection")
+	case <-time.After(time.Second):
+	}
+	close(g.release)
+	select {
+	case <-b.Done():
+		t.Error("the connection ended after the write returned")
+	case <-g.closed:
+		t.Error("the connection was closed after the write returned")
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+// A Close while the auth frame is written is ErrLost, as any lost
+// connection: not the caller's cancel, and not a raw write error.
+func TestBareAuthCloseWhileWriting(t *testing.T) {
+	b, c, g := gatedBare(t)
+	errc := make(chan error, 1)
+	g.armed.Store(true)
+	go func() {
+		_, err := b.Auth(t.Context(), proto.Auth{Scheme: "webauthn"})
+		errc <- err
+	}()
+	<-g.sent
+	c.Expect("auth")
+	go b.Close()
+	<-g.closed
+	close(g.release)
+	if err := <-errc; !errors.Is(err, ErrLost) {
+		t.Errorf("closed while writing: %v", err)
+	}
+}
+
+// A caller whose ctx already ended sends nothing, and the connection stays.
+func TestBareAuthEndedCtxSendsNothing(t *testing.T) {
+	srv := fakeserver.Start(t)
+	ch := dialBareAsync(t, Config{Address: srv.URL})
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn"]}`)
+	r := <-ch
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	defer r.b.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := r.b.Auth(ctx, proto.Auth{Scheme: "webauthn"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("ended ctx: %v", err)
+	}
+	errc := make(chan error, 1)
+	go func() {
+		_, err := r.b.Auth(t.Context(), proto.Auth{Scheme: "webauthn", Agent: "second"})
+		errc <- err
+	}()
+	f := c.Expect("auth")
+	if !strings.Contains(string(f.Raw), "second") {
+		t.Errorf("first frame after the ended ctx: %s", f.Raw)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"u1"}}`)
+	if err := <-errc; err != nil {
+		t.Errorf("the next auth: %v", err)
+	}
+}
+
+// A request that cannot be encoded is its own error, not ErrLost: nothing
+// was sent, and the connection stays.
+func TestBareAuthUnencodable(t *testing.T) {
+	b, c, _ := gatedBare(t)
+	if _, err := b.Auth(t.Context(), proto.Auth{Scheme: "webauthn", Code: "\xff"}); err == nil || errors.Is(err, ErrLost) || errors.Is(err, ErrNoReply) {
+		t.Errorf("unencodable: %v", err)
+	}
+	errc := make(chan error, 1)
+	go func() {
+		_, err := b.Auth(t.Context(), proto.Auth{Scheme: "webauthn"})
+		errc <- err
+	}()
+	f := c.Expect("auth")
+	c.Reply(f.ID, `{"you":{"user_id":"u1"}}`)
+	if err := <-errc; err != nil {
+		t.Errorf("the next auth: %v", err)
+	}
 }
