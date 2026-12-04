@@ -167,11 +167,11 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>Code:</b> a "works" mark on each entry of the binding table, the overlay as a mode on the stack, the filter, and the tests: <code>TestHelpListsWorkingBindings</code>, goldens at 100, 72 and 44 columns, NO_COLOR and ASCII.</li>
 </ul>
 
-<h2 class="sec">Questions for you</h2>
+<h2 class="sec">Agreed (2026-12-03)</h2>
 <ul class="plain">
-<li>Decision 1, 2 and 3: are the proposed options right?</li>
-<li>The title: "Keys that work here" says what the list promises. Another option is plain "Keys", or "Help".</li>
-<li>Should <kbd>?</kbd> pressed again inside the help close it? The proposal: no, <kbd>Esc</kbd> and <kbd>q</kbd> close it, and <kbd>?</kbd> does nothing there, so a repeated key press cannot flicker it.</li>
+<li>Decisions 1, 2 and 3: the proposed options.</li>
+<li>The title is "Help" (was proposed: "Keys that work here").</li>
+<li><kbd>?</kbd> pressed again inside the help does nothing; <kbd>Esc</kbd> and <kbd>q</kbd> close it.</li>
 </ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2g, <code>docs/mockups/m2.2g-help.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell behind the help is the one of M2.2b. Server names and messages are made up.</p>
@@ -468,7 +468,7 @@ function helpBlock(o,G,w,h){
   const vis=rows.slice(top,top+body).map(r=>fit(r,w,G));
   while(vis.length<body)vis.push(fit([],w,G));
   const more=top<max?(G===GA?"v more":"↓ more"):top>0?(G===GA?"^ top":"↑ above"):"";
-  const title=fit([["Keys that work here","b"]].concat(more?[[" ".repeat(Math.max(1,w-wid("Keys that work here")-wid(more))),""],[more,"f"]]:[]),w,G);
+  const title=fit([["Help","b"]].concat(more?[[" ".repeat(Math.max(1,w-wid("Help")-wid(more))),""],[more,"f"]]:[]),w,G);
   return[title,fit([],w,G),...vis,helpFooter(o,G,w)];
 }
 function helpStatus(o,G,W){
