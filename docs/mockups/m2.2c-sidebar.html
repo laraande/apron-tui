@@ -112,7 +112,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>The sidebar and the room switcher</h1>
 <p class="lede">Slice <b>M2.2c</b> of apron-tui. The sidebar lists your joined rooms, grouped by server, with threads under their room and <b>🔒</b> on private rooms. The first nine rows are numbered: <kbd>1</kbd>–<kbd>9</kbd> in selection mode switch to them. <kbd>Ctrl+N</kbd> and <kbd>Ctrl+P</kbd> move to the next and previous room, and <kbd>Ctrl+K</kbd> opens a switcher: type part of a name, <kbd>Enter</kbd> goes there.</p>
 <p class="lede">What it does not have yet: messages (slice d), unread marks and counts (slice f; until then a room shows <b>…</b> only while apron-tui is still catching it up), and joining a room you are not in (M3.x). On a server without the <code>rooms</code> capability, rooms appear as their messages arrive, under their <code>room_id</code>.</p>
-<p class="lede">The orange frame marks the proposed option of each decision; the options passed over are shown with why. Comments are welcome on the pull request.</p>
+<p class="lede">The orange frame marks the agreed option of each decision (agreed 2026-12-04, below); the options passed over are shown with why. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x26">100×26</button><button data-v="72x22">72×22</button><button data-v="44x22">44×22 phone</button></div></div>
@@ -128,7 +128,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
       <div class="term liveterm" id="live" tabindex="0" aria-label="apron-tui mockup terminal; click or tap, then type"><span class="size" id="liveSize"></span><pre id="livePre"></pre></div>
       <textarea id="ta" aria-hidden="true" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
     </div>
-    <p class="hint">Click or tap the terminal, then type. Try <kbd>Ctrl+K</kbd> and <kbd>dep</kbd>, then <kbd>Enter</kbd>; <kbd>Ctrl+N</kbd> / <kbd>Ctrl+P</kbd>; or <kbd>Esc</kbd> and a number. Browsers keep some keys (<kbd>Ctrl+N</kbd>, <kbd>Ctrl+K</kbd> in some); use the buttons for those.</p>
+    <p class="hint">Click or tap the terminal, then type. Try <kbd>Ctrl+K</kbd> and <kbd>dep</kbd>, then <kbd>Enter</kbd>; <kbd>Ctrl+K</kbd> <kbd>Enter</kbd> to go back to the room before; <kbd>Ctrl+N</kbd> / <kbd>Ctrl+P</kbd>; or <kbd>Esc</kbd> and a number. Browsers keep some keys (<kbd>Ctrl+N</kbd>, <kbd>Ctrl+K</kbd> in some); use the buttons for those.</p>
     <div class="keys" id="keys" aria-label="Keys">
       <button data-key="Ctrl+K">Ctrl+K</button><button data-key="Ctrl+N">Ctrl+N</button><button data-key="Ctrl+P">Ctrl+P</button><button data-key="Esc">Esc</button><button data-key="Enter">Enter</button><button data-key="Backspace">⌫</button>
       <button data-key="Up">↑</button><button data-key="Down">↓</button><button data-key="i">i</button><button data-key="1">1</button><button data-key="3">3</button><button data-key="6">6</button><button data-key="Ctrl+C">Ctrl+C</button>
@@ -141,7 +141,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </div>
 
 <h2 class="sec">Decisions</h2>
-<p class="lede">The sidebar's content is set by the design (D§8.4). How threads and the switcher look is not.</p>
+<p class="lede">The sidebar's content is set by the design (D§8.4). How threads and the switcher look is not, nor the order of rooms: the sidebar lists servers in config order, and each server's rooms alphabetically, threads alphabetically under their room. The protocol has no favorites or room order to follow; refining the order is a backlog item.</p>
 
 <section class="dec"><h3>1. Threads under their room</h3>
 <p>A joined thread is listed under its room (D§8.4). It has to read as "inside" the room above it, also in the 14-column sidebar of a 72-column terminal.</p>
@@ -156,22 +156,26 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec3"></div></section>
 
 <h2 class="sec">Sizes, and a server without <code>rooms</code></h2>
-<p class="lede">Proposed options. Under 60 columns there is no sidebar; a one-line header names the room, and the switcher is the way to move (D§8.1). The second server here has no <code>rooms</code> capability: its rooms are learned from messages and named by <code>room_id</code>.</p>
+<p class="lede">The agreed options. Under 60 columns there is no sidebar; a one-line header names the room, and the switcher is the way to move (D§8.1). The second server here has no <code>rooms</code> capability: its rooms are learned from messages and named by <code>room_id</code>.</p>
 <div class="opts" id="sizes"></div>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
 <ul class="plain">
 <li><b>Keys that start working</b>, and so join the help: <kbd>Ctrl+K</kbd> (switcher), <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> (next / previous room), <kbd>1</kbd>–<kbd>9</kbd> in selection mode. In the switcher: typing, <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>.</li>
 <li><b>§12 criteria closed:</b> <kbd>Ctrl+K</kbd> switches among joined rooms; [UX-19] the <code>…</code> counts; [V-UX-14] <kbd>Ctrl+C</kbd> quits and <kbd>Ctrl+K</kbd> closes the switcher; [UX-4] the switcher golden; works without <code>rooms</code> (UI).</li>
-<li><b>docs/DESIGN.md §8.4:</b> the agreed thread marker, switcher placement and numbering rule.</li>
+<li><b>docs/DESIGN.md §8.4:</b> the room order, the thread marker, the switcher's placement and start, and the numbering rule.</li>
+<li><b>docs/BACKLOG.md:</b> "Room order in the sidebar", to refine the order with use and with later protocol, server, or extension support.</li>
 <li><b>Code:</b> the room list in the UI from the client's store, the sidebar at 24 and 14 columns, the header under 60, the switcher mode with a fuzzy match, goldens at 100, 72 and 44 columns, NO_COLOR and ASCII.</li>
 </ul>
 
-<h2 class="sec">Questions for you</h2>
+<h2 class="sec">Agreed (2026-12-04)</h2>
 <ul class="plain">
-<li><b>Decisions 1–3:</b> the proposed options, or another?</li>
-<li><b><kbd>Esc</kbd> in the switcher with text typed:</b> close it at once (proposed: what fzf and most switchers do; the text is a query, not a draft), or clear the text first, as the help's filter does?</li>
-<li><b>With nothing typed</b>, the switcher lists every room in sidebar order and starts on the room after the current one, so <kbd>Ctrl+K</kbd> <kbd>Enter</kbd> moves one down. Or should it start on the room you were in before (like Alt+Tab)?</li>
+<li><b>Room order:</b> servers in config order; rooms alphabetically, threads alphabetically under their room. To be refined later (backlog).</li>
+<li><b>Threads:</b> indented under their room, with <code>↳</code> (ASCII <code>-&gt;</code>).</li>
+<li><b>The switcher:</b> a box near the top; the whole screen under 60 columns.</li>
+<li><b>Numbers:</b> the first nine rows of the sidebar, threads included, across servers. Rooms past the ninth (here the last three of Home Lab) are reached with <kbd>Ctrl+K</kbd> or <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd>.</li>
+<li><b><kbd>Esc</kbd> in the switcher</b> closes it at once, also with text typed.</li>
+<li><b>With nothing typed</b>, the switcher starts on the room you were in before (like Alt+Tab), then the others you visited, most recent first, then the rest in sidebar order. <kbd>Ctrl+K</kbd> <kbd>Enter</kbd> flips between two rooms.</li>
 </ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2c, <code>docs/mockups/m2.2c-sidebar.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b and the help of M2.2g. Server names and rooms are made up.</p>
@@ -227,12 +231,23 @@ const ROOMS=[
   {id:"p",srv:0,name:"ada, bob",lock:true},
   {id:"h1",srv:1,name:"rm-4f2a91"},
   {id:"h2",srv:1,name:"rm-c07e3b"},
+  {id:"h3",srv:1,name:"rm-1a07d4"},
+  {id:"h4",srv:1,name:"rm-8c11e0"},
+  {id:"h5",srv:1,name:"rm-f3d2a6"},
   {id:"x",srv:0,name:"#design-reviews"},
 ];
 // Sidebar order: by server, a room then its threads.
+// Sidebar order (agreed): servers in config order; each server's rooms
+// alphabetically, a leading # and case ignored; threads alphabetically
+// under their room.
+const sortKey=r=>r.name.replace(/^#/,"").toLowerCase();
+const byName=(a,b)=>sortKey(a)<sortKey(b)?-1:sortKey(a)>sortKey(b)?1:0;
 function ordered(){
   const out=[];
-  for(let s=0;s<SERVERS.length;s++)for(const r of ROOMS)if(r.srv===s&&!r.parent){out.push(r);for(const t of ROOMS)if(t.parent===r.id)out.push(t)}
+  for(let s=0;s<SERVERS.length;s++){
+    const rooms=ROOMS.filter(r=>r.srv===s&&!r.parent).sort(byName);
+    for(const r of rooms){out.push(r);out.push(...ROOMS.filter(t=>t.parent===r.id).sort(byName))}
+  }
   return out;
 }
 const parentOf=r=>ROOMS.find(p=>p.id===r.parent);
@@ -343,7 +358,14 @@ function drawShell(o,G){
 // letters in order; the fewer cells between the first and last, the better.
 function matches(o,G){
   const q=o.query.toLowerCase(),all=ordered();
-  if(!q){const i=all.findIndex(r=>r.id===o.cur);return all.slice(i+1).concat(all.slice(0,i+1)).map(r=>({r,hit:[]}))}
+  if(!q){
+    // agreed: the room you were in before first (Alt+Tab), then the others
+    // you visited, most recent first, then the rest in sidebar order; the
+    // current room last.
+    const rec=(o.recent||[]).filter(id=>id!==o.cur).map(id=>all.find(r=>r.id===id)).filter(Boolean);
+    const rest=all.filter(r=>r.id!==o.cur&&!rec.includes(r));
+    return rec.concat(rest,all.filter(r=>r.id===o.cur)).map(r=>({r,hit:[]}));
+  }
   const res=[];
   all.forEach((r,ord)=>{
     const s=fullName(r,G),low=s.toLowerCase();let j=0;const hit=[];
@@ -408,10 +430,10 @@ function dropSegs(line,n){const o=[];let skip=n;for(const[t,c]of line){if(skip<=
 
 // ---- live state ---------------------------------------------------------
 const PROPOSED={threads:"A",where:"A",numbers:"A"};
-const S={cols:100,rows:26,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",query:"",sel:0,quit:false,...PROPOSED};
+const S={cols:100,rows:26,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",recent:["r","o"],query:"",sel:0,quit:false,...PROPOSED};
 const logs=[];
 function log(key,what){logs.unshift(`<kbd>${esc(key)}</kbd> ${esc(what)}`);logs.length=Math.min(logs.length,7)}
-function go(r,key,how){S.cur=r.id;log(key,how+": "+fullName(r,GU))}
+function go(r,key,how){if(r.id!==S.cur)S.recent=[S.cur,...S.recent.filter(id=>id!==S.cur&&id!==r.id)];S.cur=r.id;log(key,how+": "+fullName(r,GU))}
 function step(d,key){const all=ordered();const i=all.findIndex(r=>r.id===S.cur);go(all[(i+d+all.length)%all.length],key,d>0?"next room":"previous room")}
 function press(key){
   if(S.quit){if(key==="Enter"){S.quit=false;S.stack=["INSERT"];log(key,"apron-tui starts again")}render();return}
@@ -498,10 +520,10 @@ function pane(host,{title,chosen,why,o,wide,plain}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"")+(wide?" wide":"");
   const t=document.createElement("div");t.className="term";termClass(t);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"proposed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
-const base=over=>Object.assign({ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"g",query:"",sel:0,quit:false},PROPOSED,over);
+const base=over=>Object.assign({ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"g",recent:["r","o"],query:"",sel:0,quit:false},PROPOSED,over);
 function renderStatic(){
   const d1=document.getElementById("dec1");d1.innerHTML="";
   pane(d1,{title:"A. Indented, with ↳",chosen:true,why:"One glyph says \"inside the room above\" and costs three cells, so a thread's name keeps most of the 14-column sidebar. ASCII: ->.",o:base({cols:100,rows:20,cur:"o1"})});
