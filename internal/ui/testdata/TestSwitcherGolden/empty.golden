@@ -1,0 +1,23 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[7m🔒 a[m┌──────────────────────────────────────────────────────────┐      
+[2m2 [m#des│ [1mGo to [m                                                   │      
+[2m3 [m#gen│ [2m────────────────────────────────────────────────────────[m │      
+[2m4 [m#ops│ [7m▶ [m[7m#design-reviews[m[7m                         [m[7m  [m[7mExample Chat[m │      
+[2m5 [m[2m ↳ [md│   #general                                  [2mExample Chat[m │      
+[2m6 [m[2m ↳ [mp│   #ops                                      [2mExample Chat[m │      
+[2m7 [m#ran│   #ops › deploy friday                      [2mExample Chat[m │      
+      │   #ops › pager rota                         [2mExample Chat[m │      
+[1mHome L[m│   #random                                   [2mExample Chat[m │      
+[2mhome.e[m│   #rm-1a07d4                                    [2mHome Lab[m │      
+[2m8 [m#rm-│   #rm-4f2a91                                    [2mHome Lab[m │      
+[2m9 [m#rm-│   #rm-8c11e0                                    [2mHome Lab[m │      
+[2m  [m#rm-│   #rm-c07e3b                                    [2mHome Lab[m │      
+[2m  [m#rm-└──────────────────────────────────────────────────────────┘      
+[2m  [m#rm-f3d2a6  [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[2m› [m                                                                      
+[1;42;30m SWITCH [m live[2m · [mExample Chat                        [2mEnter go · Esc close[m
+-- cursor 14,3

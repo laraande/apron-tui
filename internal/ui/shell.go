@@ -11,8 +11,9 @@ import (
 
 // The UI shell (docs/DESIGN.md §8.1, §8.2; slice M2.2b): the layouts by
 // terminal size, the status bar, the stack of modes with its badge and the
-// one rule for Esc, and the welcome screen of a first run. Rooms (M2.2c),
-// messages (M2.2d), sending and sign-in (M2.3) come later; their keys are in
+// one rule for Esc, and the welcome screen of a first run. The rooms, the
+// sidebar and the switcher are slice M2.2c (rooms.go, switcher.go).
+// Messages (M2.2d), sending and sign-in (M2.3) come later; their keys are in
 // the binding table already and do nothing yet. The help (slice M2.2g,
 // help.go) lists the keys that work.
 
@@ -46,9 +47,10 @@ const (
 	modeInput     mode = iota // INSERT: the default, always at the bottom
 	modeSelection             // SELECT
 	modeHelp                  // HELP: the help overlay (help.go)
+	modeSwitch                // SWITCH: the room switcher (switcher.go)
 )
 
-func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP"}[m] }
+func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP", "SWITCH"}[m] }
 
 // serverMsg is an event of server i's session.
 type serverMsg struct {
@@ -65,6 +67,12 @@ type server struct {
 	state     client.State
 	signedOut bool   // no stored account, or the session ended signed out
 	problem   string // why it is not connected (Server.Problem), raw
+
+	// The joined rooms (rooms.go).
+	rooms    map[string]*room
+	listed   bool // a full listing came on this connection
+	hasRooms bool // the latest server frame lists rooms
+	live     bool // the connection is live
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -85,6 +93,17 @@ type Shell struct {
 	// layout does. Until then the view draws stand-ins for the clusters
 	// the two measures disagree on (view.go, design §9.1).
 	grapheme bool
+
+	// The rooms (rooms.go): every server's rooms in sidebar order, the
+	// current room, and the rooms visited before it, most recent first.
+	order  []sideRow
+	cur    roomRef
+	recent []roomRef
+	moved  bool // the user chose a room; until then the first row is current
+
+	// The switcher (switcher.go): its query and the row with the ▶.
+	query     []rune
+	switchSel int
 
 	// The help (help.go): its filter, typed or in use, and its scroll.
 	filter     []rune
@@ -137,6 +156,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.top() == modeHelp && m.filtering {
 			m.addFilter(msg.Content)
 		}
+		if m.top() == modeSwitch {
+			m.addQuery(msg.Content)
+		}
 		// Pasting into the input comes with the input (M2.3, UX-9).
 	case tea.ModeReportMsg:
 		// The values on which Bubble Tea switches its renderer to grapheme
@@ -156,6 +178,9 @@ func (m *Shell) event(msg serverMsg) {
 	if msg.i < 0 || msg.i >= len(m.servers) {
 		return
 	}
+	if m.roomEvent(msg.i, msg.ev) {
+		m.reorder()
+	}
 	s := &m.servers[msg.i]
 	switch ev := msg.ev.(type) {
 	case client.StateChanged:
@@ -174,8 +199,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		// (docs/DESIGN.md §8.3).
 		return m.welcomeKey(msg, k)
 	}
-	if m.top() == modeHelp {
+	switch m.top() {
+	case modeHelp:
 		return m.helpKey(msg, k)
+	case modeSwitch:
+		return m.switchKey(msg, k)
 	}
 	selecting := m.top() == modeSelection
 	a := lookup(k, selecting, len(m.draft) == 0)
@@ -206,6 +234,22 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return tea.ClearScreen, true
 	case actHelp:
 		m.openHelp()
+	case actSwitcher:
+		m.openSwitcher()
+	case actNextRoom:
+		m.step(1)
+	case actPrevRoom:
+		m.step(-1)
+	case actRoomByNumber:
+		// 1–9 in selection mode, Alt+1–Alt+9: the first nine rows.
+		if k == "" {
+			break
+		}
+		for i := range min(9, len(m.order)) {
+			if n := int(k[len(k)-1]) - '0'; numberAt(i) == n {
+				m.goTo(m.order[i].ref)
+			}
+		}
 	case actSelect:
 		if k == "esc" {
 			m.escape()
@@ -237,8 +281,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
 //  1. close the topmost overlay, popup, or confirm: the help, whose
-//     filter is cleared first; the switcher comes in M2.2c, confirm in
-//     M2.3, the view in M2.4;
+//     filter is cleared first; the switcher, at once, also with text typed
+//     (agreed on the M2.2c mockup); confirm comes in M2.3, the view in
+//     M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
 //  4. in selection mode, return to the input.
@@ -252,6 +297,8 @@ func (m *Shell) escape() {
 		} else {
 			m.pop()
 		}
+	case modeSwitch:
+		m.pop()
 	case modeInput:
 		m.push(modeSelection)
 	case modeSelection:

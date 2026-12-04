@@ -316,6 +316,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **When:** any time; before the first release.
 - **Done when:** the UI and render goldens pass with the variable set.
 
+### Room order in the sidebar
+
+- **What:** the sidebar lists servers in config order, and each server's
+  rooms alphabetically, threads alphabetically under their room (M2.2c).
+  The numbers `1`–`9` follow that order. Nothing else orders rooms yet.
+- **What the protocol offers today (v11):** `room_list` lists rooms "most
+  recently active first" (spec 4.2.1), but later updates carry no
+  position; there is no favorite, pin, or room order, for a user or for a
+  server. Mutes (spec 4.5.3) are the only private per-user room state.
+  User `ext` (spec 4.13) is sent to everyone who shares a room, so it
+  cannot hold a private list of rooms.
+- **Proposal:** refine the order from how it is used, for example: pinned
+  rooms first, muted rooms last, or the server's activity order frozen at
+  start. Then, as the protocol, servers, or an extension allow it, take
+  an order or favorites from the server, so that they follow the user
+  across devices and clients (a private per-account store would do; an
+  `upstream` row in NOTES.md, raised with shazow only with the user's
+  approval of the text).
+- **Why later:** the user chose alphabetical to start, during the M2.2c
+  mockup review (2026-12-04), to refine with feedback and with later
+  protocol, server, or extension support.
+- **Done when:** the agreed order is in DESIGN §8.4 with a golden test;
+  any local state follows DESIGN §7.7; README says how to change it.
+
 ### Key profiles: readline/Emacs and vim
 
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
@@ -341,6 +365,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   table test (every action has a binding that always arrives) and the
   recording-script check; README lists the profiles; a profile is chosen
   in `config.toml`.
+
+### Command palette
+
+- **What:** a palette of named commands, opened with one key, filtered as
+  you type, as in Obsidian and Textual. It makes the things done now and
+  then reachable, and easy to find, without a key binding to learn. It is
+  aware of context: it lists what makes sense in the current mode, room,
+  and selection. Each command shows its key binding when it has one, so
+  the palette also teaches the keys. (Early feedback on the M2.2c
+  switcher mockup, 2026-12-04.)
+- **Proposal:** build it on the switcher (M2.2c): the same box, the same
+  matching and ranking, the same keys (`Enter` runs, `Esc` closes). Its
+  rows come from the binding table (docs/DESIGN.md §8.3), so the palette,
+  the help, and the keys never disagree; it lists only commands that work
+  (as the help does, TestHelpListsWorkingBindings), and the slash commands
+  once they exist (M3.x). Which key opens it, and whether the switcher and
+  the palette are one box with a prefix (as `>` in some editors), is
+  decided on a mockup.
+- **Why later:** it pays off once there are commands to run: the slash
+  commands and the actions on a selected message come in M3. The switcher
+  it builds on is M2.2c.
+- **Done when:** the palette lists the commands that work in the current
+  context with their bindings, runs one on `Enter`, has golden tests like
+  the switcher's, and README and the help list its key.
 
 ## When the phone can reach the Pi
 
