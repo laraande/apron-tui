@@ -1,0 +1,201 @@
+package client
+
+import (
+	"encoding/binary"
+	"hash/maphash"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The watched room (docs/DESIGN.md §3): the UI names the room its pane
+// shows, and the session sends that room's rows as an immutable snapshot,
+// a RoomView, at once and after each change, at most every ViewEvery.
+
+// ViewEvery is the least time between two RoomView events of a session: the
+// loop coalesces the changes in between (docs/DESIGN.md §3, about 30 a
+// second).
+const ViewEvery = 33 * time.Millisecond
+
+// RoomView is the pane of the watched room as the store holds it
+// (docs/DESIGN.md §3, §4.4). Nothing in it is shared with the session but
+// the snapshots' raw bytes, which are never modified: read them only.
+type RoomView struct {
+	RoomID string
+	Mode   store.Mode
+	Rows   []ViewRow
+	// You is the user_id of the latest sign-in, "" before one: the pane
+	// marks your own reactions (docs/DESIGN.md §8.5).
+	You string
+}
+
+// ViewRow is a row of a RoomView: a store row, and for a message what its
+// row draws besides its snapshot.
+type ViewRow struct {
+	store.Row
+	// Reactions are the message's totals (§4.7); none for a tombstone.
+	Reactions []store.Reaction
+	// NotKept counts the users whose sets were counted but not kept (N37).
+	NotKept int
+	// Reply is the stored snapshot of the message that Msg.ReplyTo names;
+	// nil when it is not a reply, or the target is not held: the quote then
+	// says "message unavailable" (§3.5.4).
+	Reply *store.Message
+}
+
+// Watch makes room the session's watched room, "" for none. The session
+// sends a RoomView of it at once, also between connections, and then after
+// each change. It never blocks; the latest call wins.
+func (s *Session) Watch(room string) {
+	s.watchMu.Lock()
+	s.watchID = room
+	s.watchMu.Unlock()
+	select {
+	case s.watchPoke <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Session) watched() string {
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	return s.watchID
+}
+
+func (RoomView) event() {}
+
+// viewSent is what the session last sent of the watched room.
+type viewSent struct {
+	room string
+	sum  uint64
+	// at is when the view was last built, sent or not: the loop builds it
+	// at most every ViewEvery, however many frames come (found by the code
+	// review: a busy other room made it build on every frame).
+	at   time.Time
+	seed maphash.Seed
+	// builds counts the views built, for the tests' work bound.
+	builds int
+}
+
+// viewDueMsg: the coalescing wait after a RoomView is over.
+type viewDueMsg struct{}
+
+// sendView sends the watched room's RoomView when it differs from the one
+// sent last, or always with force (a new watch). It does nothing before the
+// first server frame: there is no store yet.
+func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
+	room := s.watched()
+	if st.store == nil || room == "" {
+		st.view.room = room
+		return
+	}
+	v := RoomView{RoomID: room, Mode: store.Loading, You: st.userID}
+	if !st.unlisted {
+		v = roomView(st.store, room, st.userID)
+	}
+	if st.view.seed == (maphash.Seed{}) {
+		st.view.seed = maphash.MakeSeed()
+	}
+	sum := viewSum(st.view.seed, v)
+	st.view.at = time.Now()
+	st.view.builds++
+	if !force && room == st.view.room && sum == st.view.sum {
+		return
+	}
+	st.view.room, st.view.sum = room, sum
+	emit(v)
+}
+
+// viewChanged runs after each message (but viewDueMsg), timer, and
+// command of the loop: it sends the watched room's view when it changed,
+// or arms the wait until the next may go. One timer at a time, stopped by
+// stopTimers; it is not kept in l.timers, which would grow with each view
+// for as long as the connection lasts (found by the code review).
+func (l *loop) viewChanged() {
+	if l.viewDue != nil || l.s.watched() == "" {
+		return
+	}
+	if d := ViewEvery - time.Since(l.st.view.at); d > 0 {
+		h := handler{ch: l.msgs, done: l.ctx.Done()}
+		l.viewDue = time.AfterFunc(d, func() { h.post(viewDueMsg{}) })
+		return
+	}
+	l.s.sendView(l.st, l.emit, false)
+}
+
+// roomView is room's RoomView from st.
+func roomView(st *store.Store, room, you string) RoomView {
+	mode, rows := st.View(room)
+	out := make([]ViewRow, len(rows))
+	for i, r := range rows {
+		v := ViewRow{Row: r}
+		// §4.4: a tombstone hides its reactions, "+N more" too.
+		if r.Kind == store.RowMessage && !r.Msg.Deleted {
+			v.Reactions = st.Reactions(r.Msg.ID)
+			v.NotKept = st.ReactionsNotKept(r.Msg.ID)
+			if t := r.Msg.ReplyTo; t != 0 {
+				if m, ok := st.Message(t); ok {
+					v.Reply = &m
+				}
+			}
+		}
+		out[i] = v
+	}
+	return RoomView{RoomID: room, Mode: mode, Rows: out, You: you}
+}
+
+// viewSum is a hash of everything a RoomView shows, so an unchanged view
+// is not sent again. A snapshot is named by its message_id and log_id: a
+// stored snapshot never changes (§2.3).
+func viewSum(seed maphash.Seed, v RoomView) uint64 {
+	var h maphash.Hash
+	h.SetSeed(seed)
+	var b [8]byte
+	n := func(x uint64) {
+		binary.LittleEndian.PutUint64(b[:], x)
+		h.Write(b[:])
+	}
+	str := func(s string) {
+		n(uint64(len(s)))
+		h.WriteString(s)
+	}
+	flag := func(f bool) {
+		if f {
+			n(1)
+		} else {
+			n(0)
+		}
+	}
+	msg := func(m store.Message) {
+		n(uint64(m.ID))
+		n(uint64(m.Log))
+		flag(m.Deleted)
+		flag(m.Delivered)
+		flag(m.Moved) // set in place, without a new log_id
+	}
+	n(uint64(v.Mode))
+	str(v.You)
+	n(uint64(len(v.Rows)))
+	for _, r := range v.Rows {
+		n(uint64(r.Kind))
+		msg(r.Msg)
+		flag(r.Earlier)
+		n(uint64(r.From))
+		n(uint64(r.To))
+		flag(r.Loadable)
+		n(uint64(r.NotKept))
+		n(uint64(len(r.Reactions)))
+		for _, x := range r.Reactions {
+			str(x.Emoji)
+			n(uint64(len(x.UserIDs)))
+			for _, u := range x.UserIDs {
+				str(u)
+			}
+		}
+		flag(r.Reply != nil)
+		if r.Reply != nil {
+			msg(*r.Reply)
+		}
+	}
+	return h.Sum64()
+}

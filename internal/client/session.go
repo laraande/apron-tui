@@ -134,6 +134,10 @@ type Session struct {
 	// st is the state kept across connections, for tests: read it only
 	// after Run returned.
 	st *sessionState
+	// The watched room (view.go): its id, and a poke when it changes.
+	watchMu   sync.Mutex
+	watchID   string
+	watchPoke chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -162,7 +166,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // Events delivers the session's events. It is closed when Run returns.
@@ -227,6 +231,12 @@ type sessionState struct {
 	// sign-in seeds the user's untracked rooms from it (G7), so an
 	// identity that comes back resumes where it was in this process.
 	known map[string]map[string]proto.LogID
+	// view is what was last sent of the watched room (view.go).
+	view viewSent
+	// unlisted: the identity changed to another account, and the rooms
+	// were not listed for it yet. The watched room shows no rows until
+	// then: they may be the previous identity's (§3.3.3, N84).
+	unlisted bool
 }
 
 // loop is the state of one connection.
@@ -265,6 +275,9 @@ type loop struct {
 	liveAt   time.Time // when the connection reached Live; zero before
 	// stopWSPing ends the WebSocket pinger; nil when none runs.
 	stopWSPing context.CancelFunc
+	// viewDue is the coalescing wait before the next RoomView; nil when
+	// none runs (view.go).
+	viewDue *time.Timer
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -306,6 +319,8 @@ func (s *Session) Run(ctx context.Context) error {
 		l.stopTimers()
 		l.endConnection()
 		l.releaseAll(cancel)
+		// A change that waited for its RoomView is sent now.
+		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
 		if ctx.Err() != nil {
 			if !l.connAt.IsZero() {
 				// Ended by the program (Ctrl-C, or the caller stopped it).
@@ -353,6 +368,8 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			return true
 		case f := <-s.cmds:
 			f(nil)
+		case <-s.watchPoke:
+			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)
 		case <-ctx.Done():
 			return false
 		}
@@ -598,11 +615,18 @@ func (l *loop) run() error {
 				return err
 			}
 			// docs/DESIGN.md §4.6: after each frame, and after timers and
-			// commands, which can apply a whole buffer.
+			// commands, which can apply a whole buffer. viewDueMsg built
+			// the view already; arming again would build it once more.
 			l.evict()
+			if _, due := m.(viewDueMsg); !due {
+				l.viewChanged()
+			}
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
+			l.viewChanged()
+		case <-l.s.watchPoke:
+			l.s.sendView(l.st, l.emit, true)
 		}
 	}
 }
@@ -626,6 +650,9 @@ func (l *loop) handle(m any) error {
 		l.retryWait(m)
 	case delayOverMsg:
 		l.delayOver(m)
+	case viewDueMsg:
+		l.viewDue = nil
+		l.s.sendView(l.st, l.emit, false)
 	case grantMsg:
 		return l.granted(m.g, m.err)
 	case connErrMsg:
@@ -949,6 +976,9 @@ func (l *loop) stopTimers() {
 	if l.dead != nil {
 		l.dead.Stop()
 	}
+	if l.viewDue != nil {
+		l.viewDue.Stop()
+	}
 	if l.stopWSPing != nil {
 		l.stopWSPing()
 	}
@@ -1008,6 +1038,7 @@ func (l *loop) reply(call *proto.Call) error {
 					// live connection (docs/DESIGN.md §5.6, §5.7) left its
 					// rooms pending: nothing recovers them now.
 					l.untrackAll()
+					l.dropUnlisted()
 					l.goLive()
 					return nil
 				}
@@ -1080,13 +1111,32 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	prev := l.st.userID
 	l.newIdentity = prev != "" && prev != ar.You.UserID
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	// N84: another account; its rows come with its listing.
+	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})
 	l.seed()
 	if l.server.HasCapability("rooms") {
 		return l.list()
 	}
+	l.dropUnlisted()
 	l.goLive()
 	return l.probe()
+}
+
+// dropUnlisted: N84, the identity changed to another account and no
+// listing will come for it (room_list unsupported, or rooms gone). The
+// rooms held are the previous identity's, so they go, as a listing would
+// drop them (docs/DESIGN.md §5.7 step 4), and the pane shows rows again
+// (found by the re-check of the review fixes).
+func (l *loop) dropUnlisted() {
+	if !l.st.unlisted {
+		return
+	}
+	l.st.unlisted = false
+	for _, id := range l.store.RoomIDs(false) {
+		l.store.SetJoined(id, false)
+		l.store.ResetRoom(id)
+	}
 }
 
 // goLive enters Live. After a reconnect to a server without history, or
@@ -1156,6 +1206,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 		}
 	}
 	l.listed = true
+	l.st.unlisted = false
 	// RoomsListed comes before Live, with each room's Tracked as
 	// trackListed is about to set it.
 	joined := l.roomsOf(rl.Joined)
