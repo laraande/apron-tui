@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/laraande/apron-tui/internal/client"
 )
@@ -79,6 +80,12 @@ type Shell struct {
 	stack   []mode // the top receives the keys; never empty
 	draft   []rune // the input's text; one line in this slice
 
+	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
+	// renderer turned it on and measures by grapheme cluster, as the
+	// layout does. Until then the view draws stand-ins for the clusters
+	// the two measures disagree on (view.go, design §9.1).
+	grapheme bool
+
 	// The help (help.go): its filter, typed or in use, and its scroll.
 	filter     []rune
 	filtering  bool
@@ -131,6 +138,13 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.addFilter(msg.Content)
 		}
 		// Pasting into the input comes with the input (M2.3, UX-9).
+	case tea.ModeReportMsg:
+		// The values on which Bubble Tea switches its renderer to grapheme
+		// widths (and turns the mode on).
+		if msg.Mode == ansi.ModeUnicodeCore && (msg.Value == ansi.ModeSet ||
+			msg.Value == ansi.ModeReset || msg.Value == ansi.ModePermanentlySet) {
+			m.grapheme = true
+		}
 	case serverMsg:
 		m.event(msg)
 	}

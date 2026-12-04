@@ -89,7 +89,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
 | N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar` | open, interim |
-| N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey` | open, interim |
+| N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey`, `TestN30_StandInFormSharesKey` | open, interim |
 | N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
 | N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
@@ -693,6 +693,11 @@ nearly the same.
   share a key, and then adds NFKD, case folding, and a confusables table.
   This is coarser than the spec asks; a false positive costs only a longer
   label. Design §4.3, §9.2.
+- Interim, added with the width table (fix/width-table): without Unicode
+  mode 2027 the view draws stand-ins (design §9.1), so a name of flags can
+  draw as `ADMIN`. The key starts from the stand-in form for a terminal that
+  measures each code point alone: flags fold to their letters, any other
+  cluster of several code points (after NFC) to its first code point.
 - Code: `internal/sanitize/key.go`.
 
 ### N31. Which form of an emoji that differs only in U+FE0F is shown (§4.7)

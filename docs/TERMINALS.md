@@ -115,6 +115,46 @@ recording shows it.
   confused. Terminal.app and LXTerminal (VTE) are not known to; they send
   the legacy bytes, where Shift+Return is the same as Return.
 
+## Cluster widths and Unicode mode 2027
+
+Bubble Tea asks the terminal for Unicode mode 2027 at start-up, except in
+Apple's Terminal and over SSH (unless `TERM` names Ghostty, kitty, WezTerm,
+Alacritty or Rio). When the terminal answers that it knows the mode, Bubble
+Tea turns it on and measures by grapheme cluster, as apron-tui's layout
+does. Otherwise it measures each code point on its own, and so does the
+terminal; apron-tui then draws a stand-in for each cluster the two measures
+disagree on, and for every flag (docs/DESIGN.md §9.1).
+
+rex (2026-12-04) knows the mode and has it off until asked. What the
+cursor moved for each cluster:
+
+| Cluster | Mode on | Mode off | Stand-in (mode off) |
+|---|---|---|---|
+| family (👨, ZWJ, 👩, ZWJ, 👧) | 2 | 6 | 👨 |
+| man, ZWJ, mahjong tile | 2 | 4 | 👨 |
+| 中 | 2 | 2 | (none) |
+| ❤ with VS16 | 2 | 1 | ❤ and a space |
+| 🇺🇸 flag | 2 | 4 (the renderer counts 2) | `US` |
+| 👍 with a skin tone | 2 | 4 | 👍 |
+| keycap `#` | 2 | 1 | `#` and a space |
+| rainbow flag (🏳, VS16, ZWJ, 🌈) | 2 | 3 | 🏳 and a space |
+
+Some Thai and Indic clusters rex draws wider than the table counts, in
+both modes (docs/BACKLOG.md):
+
+| Cluster | Table | rex, mode on | rex, mode off |
+|---|---|---|---|
+| Thai `กำ` | 1 | 2 | 2 |
+| Hindi `क्ष` | 1 | 2 | 2 |
+| Hindi `नमस्ते` | 3 | 4 | 4 |
+| Malayalam `ൎക` | 1 | 2 | 2 |
+| Korean `각`, decomposed | 2 | 2 | 2 |
+
+To measure another terminal, print each cluster at the start of a line,
+ask for the cursor position (`printf '\e[6n'`), and read the column; then
+again after `printf '\e[?2027h'`. `printf '\e[?2027$p'` asks whether the
+terminal knows the mode (`;1$y` on, `;2$y` off, no answer: unknown).
+
 ## What each terminal sends
 
 `✓` arrives as expected; `→ x` arrives as `x` instead; `missing` nothing

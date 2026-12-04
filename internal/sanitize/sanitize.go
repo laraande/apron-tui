@@ -259,7 +259,11 @@ func cut(s string, max int) string {
 	if len(s) <= max*maxBytesPerCell && StringWidth(s) <= max {
 		return s
 	}
-	budget := max - 1 // room for the ellipsis
+	// Room for the ellipsis: 1 cell, or 2 with RUNEWIDTH_EASTASIAN.
+	budget := max - StringWidth(ellipsis)
+	if budget < 0 {
+		return ""
+	}
 	var b strings.Builder
 	w := 0
 	Clusters(s, func(c string, cw int) bool {

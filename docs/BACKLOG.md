@@ -284,27 +284,37 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the step, it is required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
-### One width table for the layout and the renderer
+### Width of Thai and Indic clusters, and the other terminals
 
-- **What:** the layout measures text with the client's own width table
-  (`sanitize`, uniseg, docs/DESIGN.md §9.1). Bubble Tea's renderer
-  measures with `WcWidth` unless the terminal reports Unicode mode 2027
-  (then grapheme widths, close to ours). They disagree on some clusters:
-  the family emoji (man, woman and girl joined by U+200D) is 2 cells for
-  us and 6 for `WcWidth`; a man joined by U+200D to a mahjong tile is 2
-  for uniseg and 3 for `x/ansi`. A row with
-  such a cluster can then be wider than the screen to the renderer, which
-  may shift the sidebar's rule or wrap the row. Found by `FuzzShellView`
-  in M2.2b; any server title, room name, or message can hold one.
-- **Proposal:** check what rex, Ghostty, Terminal.app and LXTerminal draw
-  (and whether they report mode 2027) with a title and a draft holding
-  these clusters. Then choose: make the renderer use our table, or make
-  sanitize replace clusters the methods disagree on (as Fit does for a
-  wide cluster at a cut) so every measure agrees.
-- **When:** before M2.2c puts room names in the sidebar, or with it.
-- **Done when:** a fuzz test measures every row with the renderer's
-  method as well as ours and they agree, and the terminals in
-  docs/TERMINALS.md draw the clusters without moving a rule.
+- **What:** the client's width table (the renderer's, docs/DESIGN.md
+  §9.1) counts some clusters of Thai, Lao and Indic scripts one cell
+  narrower than rex draws them, with or without Unicode mode 2027:
+  `กำ` is 1 to the table and 2 in rex, `क्ष` 1 and 2, `नमस्ते` 3 and 4
+  (docs/TERMINALS.md). A row holding one is then wider on screen than
+  the layout made it and can move a rule. Without the mode, the
+  stand-ins keep rows aligned by dropping letters (`สำ` as `ส`).
+  Ghostty, Terminal.app and LXTerminal are not measured yet, for these
+  or for the emoji of the table there.
+- **Proposal:** measure them with the script in docs/TERMINALS.md. Then
+  choose: stand-ins for these clusters in every mode (rows aligned,
+  letters dropped), or a width table that follows the terminal (the
+  renderer's would still disagree), or accept it for these scripts.
+- **When:** before M2.2d draws message text.
+- **Done when:** the four terminals are measured and the choice is
+  pinned by a test.
+
+### Our glyphs with `RUNEWIDTH_EASTASIAN`
+
+- **What:** with `RUNEWIDTH_EASTASIAN=1` (East Asian Ambiguous as wide,
+  read by Bubble Tea and by the client's width table alike), the rule and
+  box glyphs (`─`, `│`, `┼`, `▏`, `…`, `›`, `·`) are 2 cells, and rows
+  built with them (the rules, the help box, the render tables and gutter)
+  are wider than the screen. The renderer counted them so before the
+  width table changed too; the goldens show it now.
+- **Proposal:** use the ASCII glyphs when the variable is set, as
+  `--ascii` does.
+- **When:** any time; before the first release.
+- **Done when:** the UI and render goldens pass with the variable set.
 
 ### Key profiles: readline/Emacs and vim
 

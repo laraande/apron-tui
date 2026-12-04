@@ -96,17 +96,36 @@ func (l line) fit(w int) line {
 	return out
 }
 
-// styled is the line with the shell's SGR sequences.
-func (l line) styled(noColor bool) string {
+// styled is the line with the shell's SGR sequences. Without grapheme
+// mode each cluster the renderer would measure differently from the layout
+// is drawn as a stand-in of the same width (standIns).
+func (l line) styled(noColor, grapheme bool) string {
 	var b strings.Builder
 	for _, s := range l {
+		t := s.text
+		if !grapheme {
+			t = sanitize.StandIns(t, wcAlike)
+		}
 		if s.st == stPlain {
-			b.WriteString(s.text.String())
+			b.WriteString(t.String())
 			continue
 		}
-		b.WriteString(styleOf(s.st, noColor).Styled(s.text.String()))
+		b.WriteString(styleOf(s.st, noColor).Styled(t.String()))
 	}
 	return b.String()
+}
+
+// wcAlike reports whether a cluster measures the same by code point, as
+// Bubble Tea's renderer and the terminal do without Unicode mode 2027, as
+// by the client's table; a flag never does (rex draws one 4 cells wide
+// there, the renderer counts 2).
+func wcAlike(c string) bool {
+	for _, r := range c {
+		if r >= 0x1f1e6 && r <= 0x1f1ff {
+			return false
+		}
+	}
+	return ansi.StringWidthWc(c) == sanitize.ClusterWidth(c)
 }
 
 // styleOf maps a style to SGR, in the terminal's own 16-color palette, so
@@ -143,7 +162,7 @@ func (m *Shell) View() tea.View {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
-		b.WriteString(l.styled(m.opts.NoColor))
+		b.WriteString(l.styled(m.opts.NoColor, m.grapheme))
 	}
 	v := tea.NewView(b.String())
 	v.AltScreen = true

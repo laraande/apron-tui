@@ -13,8 +13,9 @@ import (
 // UI shows `Name (@user_id)` or marks a look-alike ID. Key is for comparison
 // only: it is never drawn.
 //
-// The key starts from what Ident draws, so two strings that draw the same
-// always share a key (N30). Then come compatibility decomposition (NFKD),
+// The key starts from what Ident draws, in its stand-in form, so two
+// strings that draw the same always share a key, with or without Unicode
+// mode 2027 (N30). Then come compatibility decomposition (NFKD),
 // removal of what Ident removes, white space (and the blank U+2800) trimmed
 // and collapsed, and a confusable skeleton in the manner of
 // UTS #39 (a small table below: Cyrillic, Greek, and Armenian letters that
@@ -25,6 +26,14 @@ func Key(s string) string {
 	// N30: "the same name" is equality as drawn, so the key is computed from
 	// the Ident output (escape sequences, mark cap, and width cut applied).
 	s = Ident(s).s
+	// Without Unicode mode 2027 the view draws stand-ins (design §9.1), so
+	// the key starts from the coarsest of them: each cluster of several
+	// code points as its stand-in for a terminal that measures each code
+	// point alone, which is every stand-in the view can draw (flags as
+	// letters, 👍🏽 as 👍).
+	// Composed first (NFC), so a decomposed é is one code point as the
+	// composed one is, and keeps its mark.
+	s = StandIns(Safe{norm.NFC.String(s)}, singleCodePoint).s
 	// Twice, because folding and decomposition can each make text that the
 	// other or the table changes again; the second pass reaches a fixed point
 	// for every input the fuzz test has found.
@@ -39,6 +48,19 @@ func Key(s string) string {
 }
 
 var folder = cases.Fold()
+
+// singleCodePoint accepts a cluster of one code point that is not a
+// regional indicator: the clusters every terminal draws alike.
+func singleCodePoint(c string) bool {
+	n := 0
+	for _, r := range c {
+		if r >= 0x1f1e6 && r <= 0x1f1ff {
+			return false
+		}
+		n++
+	}
+	return n == 1
+}
 
 // keyClean removes what Ident removes, collapses white space, maps the
 // lowercase confusables, and the multi-letter ones.

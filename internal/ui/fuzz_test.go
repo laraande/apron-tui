@@ -30,6 +30,7 @@ func FuzzShellView(f *testing.F) {
 		{"", "", "", "", 12, 3},
 		{"中文聊天室中文聊天室中文聊天室", "", "sel", "中文.example", 73, 20},
 		{"\u0e33a", "\uff9e", "\u0eb3", "a.example", 80, 12},
+		{"\u0602", "\U0001F3FDx", "#\ufe0f\u20e3 \U0001F1FA\U0001F1F8", "a.example", 79, 16},
 	} {
 		f.Add(s.title, s.paste, s.draft, s.host, s.w, s.h)
 	}
@@ -53,7 +54,7 @@ func FuzzShellView(f *testing.F) {
 }
 
 // check fails unless every row of m's view is width cells by the client's
-// own width table and holds no control.
+// own width table and by the renderer's, and holds no control.
 func check(t *testing.T, m *Shell, width, height int) {
 	t.Helper()
 	rows := strings.Split(m.View().Content, "\n")
@@ -65,9 +66,13 @@ func check(t *testing.T, m *Shell, width, height int) {
 		if got := sanitize.StringWidth(plain); got != width {
 			t.Fatalf("%d×%d: row %d is %d cells: %q", width, height, i, got, r)
 		}
-		// The renderer's measure in grapheme mode (x/ansi) agrees.
+		// The renderer's measure agrees: by grapheme in grapheme mode,
+		// and without it by code point (WcWidth), thanks to the stand-ins.
 		if got := ansi.StringWidth(r); got != width {
 			t.Fatalf("%d×%d: row %d is %d cells to the renderer: %q", width, height, i, got, r)
+		}
+		if got := ansi.StringWidthWc(r); !m.grapheme && got != width {
+			t.Fatalf("%d×%d: row %d is %d cells by code point: %q", width, height, i, got, r)
 		}
 		if j := strings.IndexFunc(plain, unsafeRune); j >= 0 {
 			t.Fatalf("row %d holds %q at %d: %q", i, plain[j:], j, plain)

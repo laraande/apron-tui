@@ -1,6 +1,8 @@
 package sanitize
 
 import (
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
@@ -377,6 +379,23 @@ func TestN30_SameDisplayedNameSharesKey(t *testing.T) {
 	}
 }
 
+// N30: without Unicode mode 2027 the view draws stand-ins (design §9.1),
+// so strings that draw the same there share a key too: flags fold to their
+// letters, a cluster of several code points to its first (spec review).
+func TestN30_StandInFormSharesKey(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"🇦🇩🇲🇮🇳", "ADMIN"},
+		{"bob🇺🇸", "bobUS"},
+		{"👍🏽", "👍"},
+		{"क्ष", "क"},
+		{"❤️ x", "❤ x"},
+	} {
+		if Key(pair[0]) != Key(pair[1]) {
+			t.Errorf("Key(%q) = %q, Key(%q) = %q", pair[0], Key(pair[0]), pair[1], Key(pair[1]))
+		}
+	}
+}
+
 // S-M4: a Link exposes the URL only through Text (and Host, a part of it):
 // no exported field, no other method returning a string form.
 func TestLinkExposesOnlyText(t *testing.T) {
@@ -487,5 +506,34 @@ func TestAttachesCoversTheTable(t *testing.T) {
 		if StringWidth(" "+l) != StringWidth(l)+1 {
 			t.Errorf("Line(%q) = %q joins what comes before it", in, l)
 		}
+	}
+}
+
+// With RUNEWIDTH_EASTASIAN set, … is 2 cells: a cut must leave room for
+// it, or Fit panicked and Line and Ident broke their caps (re-check of the
+// review fixes). The variable is read at start-up, so this runs in a child.
+func TestCutsWithEastAsianWidth(t *testing.T) {
+	if os.Getenv("APRON_TEST_EASTASIAN_CHILD") == "1" {
+		long := strings.Repeat("a", 1000)
+		for cells := 0; cells <= 6; cells++ {
+			if got := Fit(Line(long), cells); got.Width() != cells {
+				t.Errorf("Fit(%d) = %q, %d cells", cells, got, got.Width())
+			}
+			if got := Tail(long, cells); got.Width() > cells {
+				t.Errorf("Tail(%d) = %q, %d cells", cells, got, got.Width())
+			}
+		}
+		if w := Line(long).Width(); w > MaxLineWidth {
+			t.Errorf("Line: %d cells", w)
+		}
+		if w := Ident(long).Width(); w > MaxIdentWidth {
+			t.Errorf("Ident: %d cells", w)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCutsWithEastAsianWidth$", "-test.v")
+	cmd.Env = append(os.Environ(), "APRON_TEST_EASTASIAN_CHILD=1", "RUNEWIDTH_EASTASIAN=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("with RUNEWIDTH_EASTASIAN=1: %v\n%s", err, out)
 	}
 }
