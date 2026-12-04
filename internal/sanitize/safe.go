@@ -2,6 +2,7 @@ package sanitize
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rivo/uniseg"
 )
@@ -39,11 +40,18 @@ func Fit(t Safe, cells int) Safe {
 // and keeps the end of it that fits in cells cells, by grapheme cluster:
 // an input line shows the end of its text, where the cursor is. Its work
 // is linear in the length of s.
-func Tail(s string, cells int) Safe {
+func Tail(s string, cells int) Safe { return tail(s, modeLine, cells) }
+
+// IdentTail is Tail for an identifier: cleaned as Ident is, without Ident's
+// width cap, keeping the end that fits. A host's end is the part a copycat
+// cannot share, so the UI keeps it when a host is too long (N78).
+func IdentTail(s string, cells int) Safe { return tail(s, modeIdent, cells) }
+
+func tail(s string, m mode, cells int) Safe {
 	if cells <= 0 {
 		return Safe{}
 	}
-	t := clean(s, modeLine, 0)
+	t := clean(s, m, 0)
 	if len(t) <= cells*maxBytesPerCell && uniseg.StringWidth(t) <= cells {
 		return Safe{t}
 	}
@@ -69,5 +77,23 @@ func Tail(s string, cells int) Safe {
 		w += cs[i].width
 		start = begin
 	}
-	return Safe{t[start:]}
+	return Safe{tailStart(t[start:], m)}
+}
+
+// tailStart drops what a cut may leave at the start that clean never
+// does: a cluster that starts with a mark (its base, or a ◌, was in the
+// cluster before), and for an identifier, white space (Ident trims it).
+// Dropping, not adding a ◌ base, keeps within the width asked for.
+func tailStart(s string, m mode) string {
+	for {
+		if m == modeIdent {
+			s = strings.TrimLeft(s, " ")
+		}
+		r, _ := utf8.DecodeRuneInString(s)
+		if s == "" || !attaches(r) {
+			return s
+		}
+		c, _, _, _ := uniseg.FirstGraphemeClusterInString(s, -1)
+		s = s[len(c):]
+	}
 }
