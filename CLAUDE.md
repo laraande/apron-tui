@@ -200,6 +200,9 @@ or M4.x feature may be a single slice.
   It gets the full increment treatment (above): code, security, and
   spec-architect reviews, `go test -race`, the NOTES.md Tracker update, the
   §12 criteria it closes, and the testing standard below.
+- A slice that adds a key or command marks it working in the binding
+  table, so the help overlay lists it; help lists only what works
+  (TestHelpListsWorkingBindings).
 - Check in after each slice. Feedback may reshape later slices; when it
   does, update the list and move criteria, never drop them. The next slice
   starts once the previous slice's PR is merged, as with increments.

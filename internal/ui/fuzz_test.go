@@ -16,7 +16,7 @@ import (
 // and a draft (the user's), and a size, and checks what it draws: every row
 // is exactly as wide as the screen by the client's own width table
 // (sanitize, docs/DESIGN.md §9.1), and nothing but the shell's own styling
-// reaches the terminal (§3.5.2, §5.4). Bubble Tea's renderer may measure a
+// reaches the terminal (§3.5.2, §5.4); the help over it too. Bubble Tea's renderer may measure a
 // cluster differently (WcWidth without mode 2027); see docs/BACKLOG.md.
 func FuzzShellView(f *testing.F) {
 	for _, s := range []struct {
@@ -28,6 +28,7 @@ func FuzzShellView(f *testing.F) {
 		{"中文聊天室中文聊天室", "\u0301\u0301\u0301", "\U0001F468\u200d\U0001F469\u200d\U0001F467", "xn--80ak6aa92e.com:8443/%E4%B8%AD", 44, 9},
 		{"\x9b31m\u200b", strings.Repeat("a", 3000), strings.Repeat("中", 700), "[::1]:8443/ws", 30, 8},
 		{"", "", "", "", 12, 3},
+		{"中文聊天室中文聊天室中文聊天室", "", "sel", "中文.example", 73, 20},
 	} {
 		f.Add(s.title, s.paste, s.draft, s.host, s.w, s.h)
 	}
@@ -38,21 +39,35 @@ func FuzzShellView(f *testing.F) {
 				serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title}}},
 				tea.PasteMsg{Content: paste})
 			m.draft = []rune(draft)
-			rows := strings.Split(m.View().Content, "\n")
-			if width >= minWidth && height >= minHeight && len(rows) != height {
-				t.Fatalf("%d×%d: %d rows", width, height, len(rows))
-			}
-			for i, r := range rows {
-				plain := ansi.Strip(r)
-				if got := uniseg.StringWidth(plain); got != width {
-					t.Fatalf("%d×%d: row %d is %d cells: %q", width, height, i, got, r)
-				}
-				if j := strings.IndexFunc(plain, unsafeRune); j >= 0 {
-					t.Fatalf("row %d holds %q at %d: %q", i, plain[j:], j, plain)
-				}
-			}
+			check(t, m, width, height)
+			// The help over it, with the draft as its filter (the user's
+			// text), typed and kept.
+			m.openHelp()
+			m.filter, m.filtering = []rune(draft), true
+			check(t, m, width, height)
+			m.filtering = false
+			check(t, m, width, height)
 		}
 	})
+}
+
+// check fails unless every row of m's view is width cells by the client's
+// own width table and holds no control.
+func check(t *testing.T, m *Shell, width, height int) {
+	t.Helper()
+	rows := strings.Split(m.View().Content, "\n")
+	if width >= minWidth && height >= minHeight && len(rows) != height {
+		t.Fatalf("%d×%d: %d rows", width, height, len(rows))
+	}
+	for i, r := range rows {
+		plain := ansi.Strip(r)
+		if got := uniseg.StringWidth(plain); got != width {
+			t.Fatalf("%d×%d: row %d is %d cells: %q", width, height, i, got, r)
+		}
+		if j := strings.IndexFunc(plain, unsafeRune); j >= 0 {
+			t.Fatalf("row %d holds %q at %d: %q", i, plain[j:], j, plain)
+		}
+	}
 }
 
 // unsafeRune: a C0 or C1 control, or a bidi control.

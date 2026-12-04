@@ -1,0 +1,458 @@
+package ui
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/rivo/uniseg"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// The help overlay (docs/DESIGN.md §8.2, §8.3; slice M2.2g, the M2.2g
+// mockup's options): a mode on the stack, opened by ? in selection mode or
+// F1, that lists the keys that work now. It is built from the binding
+// table's rows marked works, so a key shows in it once its slice wires it
+// up, and never before (TestHelpListsWorkingBindings). Keys the server
+// does not support are left out, not greyed (changed 2026-12-03); no key
+// depends on the server yet. Esc or q closes it; ? does nothing in it.
+
+const (
+	helpBoxMax  = 60 // the box is at most this wide, borders included
+	maxFilter   = 64 // runes of the filter; a name is far shorter
+	helpKeysMin = 8  // the key column is at least this wide
+	helpMinRows = 3  // the fewest list rows the box keeps
+)
+
+// helpEntry is one row of the list: keys and what they do.
+type helpEntry struct {
+	keys []binding
+	name string
+}
+
+// helpGroup is a heading and its entries.
+type helpGroup struct {
+	title   string
+	entries []helpEntry
+}
+
+// helpGroups lists the working rows of the binding table, grouped by where
+// their keys work (the mockup's decision 2): anywhere, while typing, in
+// selection mode, then commands once they exist. In the table's order.
+func helpGroups() []helpGroup {
+	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Commands"}}
+	for _, r := range bindings {
+		if !r.works {
+			continue
+		}
+		by := map[scope][]binding{}
+		for _, b := range r.keys {
+			by[b.scope] = append(by[b.scope], b)
+		}
+		name := r.name
+		if r.help != "" {
+			name = r.help
+		}
+		add := func(g int, keys []binding, name string) {
+			if len(keys) > 0 {
+				groups[g].entries = append(groups[g].entries, helpEntry{keys, name})
+			}
+		}
+		add(0, by[anywhere], name)
+		add(1, by[inInput], name)
+		add(1, by[emptyInput], name+", input empty")
+		add(2, by[inSelection], name)
+		if commandsWork {
+			var cs []binding
+			for _, c := range r.commands {
+				cs = append(cs, always(c, anywhere))
+			}
+			add(3, cs, name)
+		}
+	}
+	// An entry of extras only goes last in its group: the keys that always
+	// arrive come first (F1 after Ctrl+C, as on the mockup).
+	for i := range groups {
+		slices.SortStableFunc(groups[i].entries, func(a, b helpEntry) int { return cmp.Compare(onlyExtras(a), onlyExtras(b)) })
+	}
+	return groups
+}
+
+// onlyExtras is 1 for an entry whose keys are all extras, else 0.
+func onlyExtras(e helpEntry) int {
+	for _, b := range e.keys {
+		if !b.extra {
+			return 0
+		}
+	}
+	return 1
+}
+
+// helpKeyName is how the help names a key.
+func helpKeyName(k string, ascii bool) string {
+	switch k {
+	case "up":
+		if ascii {
+			return "Up"
+		}
+		return "↑"
+	case "down":
+		if ascii {
+			return "Down"
+		}
+		return "↓"
+	case "esc":
+		return "Esc"
+	case "enter":
+		return "Enter"
+	case "backspace":
+		return "Backspace"
+	case "space":
+		return "Space"
+	case "tab":
+		return "Tab"
+	case "pgup":
+		return "PgUp"
+	case "pgdown":
+		return "PgDn"
+	}
+	if len(k) >= 2 && k[0] == 'f' && k[1] >= '1' && k[1] <= '9' {
+		return "F" + k[1:]
+	}
+	var parts []string
+	for _, p := range strings.Split(k, "+") {
+		switch p {
+		case "ctrl", "alt", "shift":
+			parts = append(parts, strings.ToUpper(p[:1])+p[1:])
+		default:
+			if len(parts) > 0 && len(p) == 1 {
+				p = strings.ToUpper(p) // Ctrl+C
+			} else if len(parts) > 0 {
+				p = helpKeyName(p, ascii)
+			}
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, "+")
+}
+
+// helpMatches reports whether an entry matches the filter f (lower case):
+// part of its name or of a key's label.
+func helpMatches(e helpEntry, f string, ascii bool) bool {
+	if f == "" || strings.Contains(strings.ToLower(e.name), f) {
+		return true
+	}
+	for _, b := range e.keys {
+		// The drawn name, and the words for it: "up" finds ↑ as well.
+		for _, n := range []string{helpKeyName(b.key, ascii), helpKeyName(b.key, true), b.key} {
+			if strings.Contains(strings.ToLower(n), f) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// helpRows draws the list, without title and footer, for a width of w.
+func (m *Shell) helpRows(w int) []line {
+	ascii := m.opts.ASCII
+	f := strings.ToLower(string(m.filter))
+	keysText := func(e helpEntry) string {
+		var ks []string
+		for _, b := range e.keys {
+			ks = append(ks, helpKeyName(b.key, ascii))
+		}
+		return strings.Join(ks, ", ")
+	}
+	var groups []helpGroup
+	keyW := helpKeysMin
+	extras := false
+	for _, g := range helpGroups() {
+		var es []helpEntry
+		for _, e := range g.entries {
+			if helpMatches(e, f, ascii) {
+				es = append(es, e)
+				keyW = max(keyW, sanitize.Line(keysText(e)).Width())
+				for _, b := range e.keys {
+					extras = extras || b.extra
+				}
+			}
+		}
+		if len(es) > 0 {
+			groups = append(groups, helpGroup{g.title, es})
+		}
+	}
+	keyW = min(keyW, w/2)
+	var out []line
+	for _, g := range groups {
+		if len(out) > 0 {
+			out = append(out, line{})
+		}
+		out = append(out, line{glyph(g.title, stBold)})
+		for _, e := range g.entries {
+			l := line{glyph("  ", stPlain)}
+			for i, b := range e.keys {
+				if i > 0 {
+					l = append(l, glyph(", ", stFaint))
+				}
+				st := stBold
+				if b.extra {
+					st = stFaint // the mockup's decision 3: listed, dimmed
+				}
+				l = append(l, glyph(helpKeyName(b.key, ascii), st))
+			}
+			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(e.name, stPlain))
+			out = append(out, l)
+		}
+	}
+	if len(groups) == 0 {
+		// The filter is the user's text: drawn through sanitize.
+		out = append(out, line{glyph("  no key matches ", stFaint), sp(sanitize.Line(string(m.filter)), stFaint)})
+	}
+	if extras {
+		out = append(out, line{}, line{glyph("  dim: if your terminal sends it", stFaint)})
+	}
+	for i := range out {
+		out[i] = out[i].fit(w)
+	}
+	return out
+}
+
+// helpGeom is where the help goes on a w × h screen (the mockup's
+// decision 1): a box over the screen, or under 60 columns the whole
+// screen above the status bar. inner is the list's width, rows the help's
+// height inside the box (title, list, footer), and left, top where the
+// box's first cell is.
+type helpGeom struct {
+	box                    bool
+	left, top, bw, bh      int // the box with its borders
+	inner, rows, col, row0 int // the content: width, height, first cell
+}
+
+func (m *Shell) helpGeom(w, h int) helpGeom {
+	avail := h - 1 // above the status bar
+	// The box takes two rows of margin and two of border; with fewer than
+	// helpMinRows keys left in it, the whole screen shows more.
+	if w < narrowWidth || avail-4-3 < helpMinRows {
+		return helpGeom{inner: w - 2, rows: avail, col: 1, row0: 0}
+	}
+	bw := min(w-6, helpBoxMax)
+	inner := bw - 4
+	want := len(m.helpRows(inner)) + 3 // title, a blank row, the list, the footer
+	bh := min(avail-2, want+2)
+	g := helpGeom{box: true, bw: bw, bh: bh, inner: inner, rows: bh - 2}
+	g.left = (w - bw) / 2
+	g.top = (avail - bh) / 2
+	g.col, g.row0 = g.left+2, g.top+1
+	return g
+}
+
+// helpMaxScroll is how far the list scrolls at the current size.
+func (m *Shell) helpMaxScroll() int {
+	g := m.helpGeom(m.width, m.height)
+	return max(len(m.helpRows(g.inner))-(g.rows-3), 0)
+}
+
+// helpBlock draws the help's content: the title (with a mark when the list
+// scrolls), a blank row, the visible rows, and the footer.
+func (m *Shell) helpBlock(g helpGeom) []line {
+	rows := m.helpRows(g.inner)
+	body := g.rows - 3
+	maxTop := max(len(rows)-body, 0)
+	top := min(m.helpScroll, maxTop)
+	var more string
+	switch {
+	case top > 0 && top < maxTop:
+		more = "↑↓ more"
+		if m.opts.ASCII {
+			more = "^v more"
+		}
+	case top < maxTop:
+		more = "↓ more"
+		if m.opts.ASCII {
+			more = "v more"
+		}
+	case top > 0:
+		more = "↑ above"
+		if m.opts.ASCII {
+			more = "^ above"
+		}
+	}
+	title := line{glyph("Help", stBold)}
+	if more != "" {
+		title = append(title, glyph(strings.Repeat(" ", max(g.inner-4-len([]rune(more)), 1)), stPlain), glyph(more, stFaint))
+	}
+	out := []line{title.fit(g.inner), line{}.fit(g.inner)}
+	for i := range body {
+		var l line
+		if top+i < len(rows) {
+			l = rows[top+i]
+		}
+		out = append(out, l.fit(g.inner))
+	}
+	return append(out, m.helpFooter(g.inner, maxTop > 0))
+}
+
+// helpFooter is the help's last row: the filter being typed, the filter in
+// use, or what the keys do.
+func (m *Shell) helpFooter(w int, scrolls bool) line {
+	sep := glyph(m.glyphs().sep, stFaint)
+	switch {
+	case m.filtering:
+		return line{glyph("/", stBold), sp(sanitize.Tail(string(m.filter), w-2), stPlain)}.fit(w)
+	case len(m.filter) > 0:
+		return line{glyph("filter: ", stFaint), sp(sanitize.Line(string(m.filter)), stBold), sep, glyph("/ change", stFaint), sep, glyph("Esc clear", stFaint)}.fit(w)
+	}
+	l := line{glyph("/ filter", stFaint), sep}
+	end := glyph("Esc or q close", stFaint)
+	// The scroll keys only when the close keys still fit after them.
+	if scroll := glyph("j/k scroll", stFaint); scrolls && l.width()+scroll.text.Width()+sep.text.Width()+end.text.Width() <= w {
+		l = append(l, scroll, sep)
+	}
+	return append(l, end).fit(w)
+}
+
+// overlayHelp draws the help over the shell's lines (all but the status
+// bar), and returns where the cursor goes: in the footer while a filter
+// is typed, else hidden.
+func (m *Shell) overlayHelp(out []line, w, h int) *tea.Cursor {
+	g := m.helpGeom(w, h)
+	blk := m.helpBlock(g)
+	if !g.box {
+		for i := range g.rows {
+			out[i] = append(line{glyph(" ", stPlain)}, blk[i]...).fit(w)
+		}
+	} else {
+		gl := m.glyphs()
+		over := func(i int, mid line) {
+			out[i] = out[i].take(g.left).cat(mid).cat(out[i].drop(g.left + g.bw)).fit(w)
+		}
+		over(g.top, line{glyph(gl.tl+strings.Repeat(gl.hrule, g.bw-2)+gl.tr, stPlain)})
+		for i := range g.rows {
+			over(g.top+1+i, line{glyph(gl.vrule+" ", stPlain)}.cat(blk[i]).cat(line{glyph(" "+gl.vrule, stPlain)}))
+		}
+		over(g.top+g.bh-1, line{glyph(gl.bl+strings.Repeat(gl.hrule, g.bw-2)+gl.br, stPlain)})
+	}
+	if !m.filtering {
+		return nil
+	}
+	f := sanitize.Tail(string(m.filter), g.inner-2)
+	return tea.NewCursor(g.col+1+f.Width(), g.row0+g.rows-1)
+}
+
+func (l line) cat(o line) line { return append(append(line{}, l...), o...) }
+
+// take is the first n cells of l, without a … (the box covers the rest);
+// a wide cluster cut in two is replaced by a space. It pads to n.
+func (l line) take(n int) line {
+	var out line
+	for _, s := range l {
+		if n <= 0 {
+			break
+		}
+		sw := s.text.Width()
+		if sw <= n {
+			out = append(out, s)
+			n -= sw
+			continue
+		}
+		var b strings.Builder
+		g := uniseg.NewGraphemes(s.text.String())
+		for g.Next() {
+			cw := g.Width()
+			if cw > n {
+				break
+			}
+			b.WriteString(g.Str())
+			n -= cw
+		}
+		// A prefix of safe text by whole clusters is safe text.
+		out = append(out, seg{sanitize.Line(b.String()), s.st})
+		break
+	}
+	return out.fit(out.width() + max(n, 0))
+}
+
+// drop is l without its first n cells; a wide cluster cut in two is
+// replaced by a space.
+func (l line) drop(n int) line {
+	var out line
+	for _, s := range l {
+		sw := s.text.Width()
+		switch {
+		case n >= sw:
+			n -= sw
+		case n > 0:
+			t := sanitize.Tail(s.text.String(), sw-n)
+			out = append(out, glyph(strings.Repeat(" ", sw-n-t.Width()), stPlain), seg{t, s.st})
+			n = 0
+		default:
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// openHelp pushes the help with an empty filter, scrolled to the top.
+func (m *Shell) openHelp() {
+	m.push(modeHelp)
+	m.filter, m.filtering, m.helpScroll = nil, false, 0
+}
+
+// helpKey handles a key while the help is open. Ctrl+C, Ctrl+L and
+// Ctrl+T work as anywhere; ? and F1 do nothing (agreed on the mockup).
+func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	if a := lookupAnywhere(k); a != 0 && a != actHelp && rowOf(a).works {
+		cmd, _ := m.do(a, k, msg)
+		return cmd
+	}
+	switch k {
+	case "esc":
+		m.escape()
+		return nil
+	case "down":
+		m.helpScroll = min(m.helpScroll+1, m.helpMaxScroll())
+		return nil
+	case "up":
+		m.helpScroll = max(min(m.helpScroll, m.helpMaxScroll())-1, 0)
+		return nil
+	}
+	if m.filtering {
+		switch k {
+		case "enter":
+			m.filtering = false
+		case "backspace", "ctrl+h":
+			if n := len(m.filter); n > 0 {
+				m.filter = m.filter[:n-1]
+			}
+			m.helpScroll = 0
+		default:
+			if msg.Text != "" {
+				m.addFilter(msg.Text)
+			}
+		}
+		return nil
+	}
+	switch k {
+	case "q":
+		m.pop()
+	case "/":
+		m.filtering = true
+	case "j":
+		m.helpScroll = min(m.helpScroll+1, m.helpMaxScroll())
+	case "k":
+		m.helpScroll = max(min(m.helpScroll, m.helpMaxScroll())-1, 0)
+	}
+	return nil
+}
+
+// addFilter adds typed or pasted text to the filter: its first line, up
+// to maxFilter runes.
+func (m *Shell) addFilter(s string) {
+	s, _, _ = strings.Cut(strings.ReplaceAll(s, "\r", "\n"), "\n")
+	m.filter = append(m.filter, []rune(s)...)
+	m.filter = m.filter[:min(len(m.filter), maxFilter)]
+	m.helpScroll = 0
+}
