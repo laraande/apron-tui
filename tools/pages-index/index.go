@@ -259,7 +259,8 @@ func previewChanges(site string, pr Preview) ([]Proposed, error) {
 			return false, err
 		}
 		b, err := os.ReadFile(filepath.Join(site, "mockups", filepath.FromSlash(f)))
-		return err == nil && bytes.Equal(a, b), err
+		// The site's bars differ (a preview's trail goes through it).
+		return err == nil && bytes.Equal(stripBar(a), stripBar(b)), err
 	}
 	var out []Proposed
 	for _, c := range changes {
@@ -317,7 +318,7 @@ func compareWithMain(site, dir string) ([]Proposed, error) {
 		}
 		kind := "new"
 		switch old, err := os.ReadFile(filepath.Join(site, "mockups", name)); {
-		case err == nil && bytes.Equal(old, b):
+		case err == nil && bytes.Equal(stripBar(old), stripBar(b)):
 			continue
 		case err == nil:
 			kind = "edits"
@@ -406,7 +407,7 @@ func statusClass(s string) string {
 //go:embed *.tmpl
 var tmplFS embed.FS
 
-// pages are the site's two pages; the functions that need the repository
+// pages are the site's pages and the mockups' bar; the functions that need the repository
 // are set for each render.
 var pages = template.Must(template.New("").Funcs(funcs("")).ParseFS(tmplFS, "*.tmpl"))
 
@@ -447,12 +448,14 @@ type Page struct {
 	Mockups  []Mockup // every mockup, for mockups/index.html
 	Previews []Preview
 	Proposed []Proposed // main's pages only
+	Crumbs   []Crumb    // the trail of the page being drawn
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }
 
 // render draws page name ("journal", "plan" or "mockups") of p.
 func render(name string, p Page) ([]byte, error) {
+	p.Crumbs = trail(p.Preview, name, "")
 	t, err := pages.Clone()
 	if err != nil {
 		return nil, err

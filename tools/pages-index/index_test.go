@@ -291,7 +291,8 @@ func TestGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"index.html", "plan.html", "mockups/index.html",
-		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html"} {
+		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html",
+		"mockups/m2.2a-render.html", "pr-preview/pr-44/mockups/m2.2b-shell.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
 			t.Fatal(err)
