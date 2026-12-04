@@ -107,11 +107,11 @@ func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
 	if !ok {
 		return srv
 	}
-	// N79: a ws:// address of another machine needs --insecure (§5.2
-	// step 1), which the UI does not take: never connect in clear text
-	// without it.
+	// N79: a ws:// address of another machine is an insecure connection
+	// (§5.2 step 1). The UI will ask first (its yes/no dialog comes in
+	// M2.3); until then it does not connect it.
 	if u, err := url.Parse(addr); err == nil && u.Scheme == "ws" && !auth.IsLoopback(u.Hostname()) {
-		srv.Problem = "ws:// to another machine is not encrypted; use apron-tui tail --insecure"
+		srv.Problem = "insecure connection (ws:// to another machine); use wss://"
 		return srv
 	}
 	// Rooms and their recovery are shown from M2.2c on; the session

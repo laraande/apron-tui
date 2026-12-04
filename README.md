@@ -53,8 +53,9 @@ server in `servers.toml` that has a stored account (from `login` or
 `tail --save`), and lists each server in the sidebar; a server without an
 account shows `signed out`. A server it cannot connect shows `not
 connected`, with why in the status bar: a `ws://` address of another
-machine (the UI does not send in clear text; use `tail --insecure`), or an
-account file from a newer apron-tui. With no server at all, it opens a welcome
+machine, which is an insecure connection (the UI will ask before
+connecting one in a later version; `--insecure` on `login` and `tail` is
+for development), or an account file from a newer apron-tui. With no server at all, it opens a welcome
 screen that explains addresses. Signing in from inside the UI comes later:
 for now, quit and run `apron-tui login <address>`.
 
