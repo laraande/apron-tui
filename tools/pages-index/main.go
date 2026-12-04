@@ -4,7 +4,10 @@
 // pull requests and workflow runs and the notes in docs/journal; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
 // requests and mockups; and mockups/index.html, the list of every mockup,
-// when there are any, with the ones open pull requests propose. It is repo tooling, not part of apron-tui.
+// when there are any, with the ones open pull requests propose. Every
+// page has a breadcrumb trail, and the site's copy of each mockup gets
+// one as a bar after <body> (the files in docs/mockups are left as they
+// are). It is repo tooling, not part of apron-tui.
 //
 //	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
@@ -112,6 +115,9 @@ func run(args []string) error {
 	}
 	names, err := htmlFiles(filepath.Join(dir, "mockups"))
 	if err != nil {
+		return err
+	}
+	if err := addBars(filepath.Join(dir, "mockups"), *preview, plan, names); err != nil {
 		return err
 	}
 	pg.Loose = attachMockups(plan, names)

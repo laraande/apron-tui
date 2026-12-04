@@ -114,6 +114,7 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 | #48 | Pages: a description edit no longer drops a waiting preview build |
 | #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
+| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
 ## Now: M2.2, the read-only UI
 
