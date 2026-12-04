@@ -546,13 +546,17 @@ The status bar always shows the state and, when there is one, the reason:
 `connecting`, `signing in`, `syncing`, `live`,
 `reconnecting in 12s (connection refused) · Ctrl+T now`, `signed out · Enter to
 sign in`, plus the server's `title`. The last error also goes to the per-server
-notice log. Two additions to the state:
+notice log. Three additions to the state:
 
 - `live · no reply for 8s` as soon as any written request has waited more than
   5 s. A half-open connection is not detected until the ping timeout, and
   `live` alone over a dead link would mislead (V-UX-12).
 - `guest (new identity)` next to the title while the account is a guest
   account without a token (decision D1; D§5.7).
+- `reconnected 14:02 (1012 service restart)` for a minute after a
+  connection that was live goes live again, so a restart is noticed at the
+  time; the reason, when the server gave one, is drawn through `sanitize`.
+  The server log (D§8.13) keeps it.
 
 ### 5.2 Connect and sign in
 
@@ -2418,6 +2422,43 @@ into a room as a terminal embed. Security rules are in D§9.7.
   with `edit`, delete the message and post again as a new operation; without,
   stop with an error.
 
+### 8.13 Server panel and log
+
+Agreed with the user, 2026-12-04, after a server restarted unnoticed:
+a status bar that shows only the current state cannot say afterwards that
+the connection dropped, or why. The details are settled on the M2.4
+mockup; this is what it must cover.
+
+- **One overlay per server**, opened by a key (the mockup picks it; a `/log`
+  or `/server` command can open it too from M3, added then to the local
+  commands of D§8.7). Its top shows the server: address (without its
+  query, which may carry a secret, as in `debug.log`, D§9.6), `title`, protocol version, state and when it last went live,
+  the account (scheme and `user_id`, never the token), the capabilities,
+  where its files are, and its section of `config.toml` (its header names
+  the address without the query too). Under it, the
+  **server log**, newest last.
+- **The server log** extends the per-server notice log (D§4.6, ring of
+  500): every line has the local time to the second, and the log holds
+  the connection events (connect, sign-in, listing, live; `connection
+  ended` with the close code or socket error and its reason, D§9.6, so
+  that `1012 service restart` is told from a drop; backoff and the next
+  try; reconnected after how long), a server frame that changes the
+  capabilities, an identity change and a new guest identity, the server's
+  notices without a room, the session's warnings, and why a room's
+  recovery failed.
+- Every server-supplied string in it (the title, a close reason, a
+  notice's text, an error's `message`, the capabilities) is drawn through
+  `sanitize`. No token or code is ever in it, and no room's messages: the
+  only message text is the server's own notices, as they show in a room.
+  It is kept in memory only; `--debug` is still the record on disk.
+- After a reconnect the status bar says so for a minute (D§5.1), so a
+  restart is noticed at the time too.
+- Editing is by actions, not by an editor of the files: adding a server is
+  the sign-in (D§7.1), removing it is signing out, with a confirmation. The
+  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR`, and an
+  `apron-tui servers` command that prints the panel, are in
+  docs/BACKLOG.md.
+
 ---
 
 ## 9. Security
@@ -3273,6 +3314,10 @@ Recovery is built and proven headless first, then the shell on top.
   and the `Esc` rule [UX-4]. The binding table test passes [UX-3, decision 9].
   `Ctrl+K` switches among joined rooms. Loading rows and `…` counts show
   before the first page [UX-19]. The reconnect status shows the reason [UX-23].
+  The server panel and log (D§8.13) list a server restart (close code
+  1012) and a dropped connection as different lines, with their times;
+  a hostile-data test covers every line of the log, and an address with a
+  query is shown without it.
 - A paste of three lines sends nothing, with and without bracketed paste; 21
   lines ask [UX-9]. Without bracketed paste, the burst `hello\r` sends
   `hello`, and so do `hello\n` with `return_key = "lf"` and `hello\r\n`
