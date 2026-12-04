@@ -429,6 +429,26 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** README describes it; a test with a fake editor checks the
   reload, the parse error, and the ownership refusal.
 
+### Memory limits: settings, and seeing them work
+
+- **What:** docs/DESIGN.md §4.6 says all memory limits are configurable,
+  but only the built-in defaults exist (`store.DefaultLimits`); no
+  setting changes them. And the only way to see the limits act is
+  `tail --debug`: its debug.log has an `evicted` line when records are
+  trimmed and a `memory budget` line when the store stays over its
+  budget. The UI shows neither. (Asked during the M2.2d hand checks,
+  2026-12-04.)
+- **Proposal:** a `[limits]` table in `config.toml` for the byte budget
+  and the per-room counts, each checked against a floor and a ceiling so
+  that a typo cannot make the store unusable; the UI's log (M2.4, with
+  the server panel) carries the same two lines as `tail --debug`, and
+  the server panel shows the store's size against its budget.
+- **Why later:** the defaults are sized for the Pi and nobody has hit
+  them; the UI log and the server panel it would use come in M2.4.
+- **Done when:** README lists the settings and their bounds; config tests
+  for each setting, a value out of bounds, and a missing table (the
+  defaults); a test that an eviction reaches the UI log.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
