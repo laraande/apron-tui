@@ -68,6 +68,8 @@ func (RoomView) event() {}
 type viewSent struct {
 	room string
 	sum  uint64
+	// inStore is the room last given to the store as in view.
+	inStore string
 	// at is when the view was last built, sent or not: the loop builds it
 	// at most every ViewEvery, however many frames come (found by the code
 	// review: a busy other room made it build on every frame).
@@ -85,6 +87,7 @@ type viewDueMsg struct{}
 // first server frame: there is no store yet.
 func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	room := s.watched()
+	syncStoreView(st, room)
 	if st.store == nil || room == "" {
 		st.view.room = room
 		return
@@ -104,6 +107,24 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	}
 	st.view.room, st.view.sum = room, sum
 	emit(v)
+}
+
+// syncStoreView tells the store which room is in view, for eviction
+// (docs/DESIGN.md §4.6), when that changed: the room the pane watches, at
+// the bottom with no keep, so that eviction may leave its newest page, as
+// the pane always follows the newest message until selection mode scrolls
+// it (M2.2d3). Before the first frame there is no store: the next send
+// after it tells the store.
+func syncStoreView(st *sessionState, room string) {
+	if st.store == nil || st.view.inStore == room {
+		return
+	}
+	st.view.inStore = room
+	if room == "" {
+		st.store.ClearView()
+		return
+	}
+	st.store.SetView(room, 0, true)
 }
 
 // viewChanged runs after each message (but viewDueMsg), timer, and
