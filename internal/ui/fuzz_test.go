@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // FuzzShellView feeds the shell a server title (server bytes), a paste
@@ -52,6 +55,19 @@ func FuzzShellView(f *testing.F) {
 				}}})
 			m.draft = []rune(draft)
 			check(t, m, width, height)
+			// Hostile records in the pane [S-M11]: names, text in both
+			// formats, a reply, reactions, an embed's label, and notices,
+			// from the server's bytes.
+			if len(servers) > 0 {
+				feed(m, serverMsg{0, hostileView(title, paste, draft, host)},
+					serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
+						RoomID: "a", From: &proto.User{UserID: draft, Name: proto.Some(title)}, Body: &proto.Body{Text: proto.Some(paste)}}}},
+					serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
+						From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some(title)}}}})
+				check(t, m, width, height)
+				feed(m, serverMsg{0, hostileView(paste, title, host, draft)})
+				check(t, m, width, height)
+			}
 			// The thread is current, and the switcher is over it, with the
 			// draft as its query (the user's text).
 			keys(m, "ctrl+n")
@@ -104,4 +120,29 @@ func check(t *testing.T, m *Shell, width, height int) {
 // unsafeRune: a C0 or C1 control, or a bidi control.
 func unsafeRune(r rune) bool {
 	return r < 0x20 || (r >= 0x7f && r <= 0x9f) || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069)
+}
+
+// hostileView is room a's view of records built from the fuzzer's strings:
+// a, b, c, d go into names, texts, an embed's kind and title, a reply
+// target, and reaction keys.
+func hostileView(a, b, c, d string) client.RoomView {
+	recs := []rec{
+		{id: at(-400, 23, 59), from: c, name: a, markdown: true, text: b, room: "a"},
+		{id: at(0, 9, 0), from: d, name: b, text: a + "\n" + c, room: "a",
+			extra:     map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(at(-400, 23, 59))}},
+			reactions: map[string][]string{"u": {a, b}, "ada": {c}}},
+		{id: at(0, 9, 1), log: at(0, 9, 2), from: d, name: "~" + a, markdown: true, text: d, room: "a",
+			extra: map[string]any{"body": map[string]any{"text": d, "format": "markdown", "embeds": []any{map[string]any{"kind": a, "title": c}}}}},
+		{id: at(0, 9, 3), from: a, room: "a", extra: map[string]any{"deleted": true}},
+	}
+	st := store.New(store.Config{})
+	for _, r := range recs {
+		st.ApplyMessage([]byte(r.json()))
+		for uid, emojis := range r.reactions {
+			b, _ := json.Marshal(map[string]any{"log_id": fmt.Sprint(r.id + 1), "message_id": fmt.Sprint(r.id), "room_id": "a",
+				"reactions": []any{map[string]any{"from": map[string]any{"user_id": uid}, "emojis": emojis}}})
+			st.ApplyReactions(b)
+		}
+	}
+	return roomViewOf(st, "a", "ada")
 }
