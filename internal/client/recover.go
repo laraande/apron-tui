@@ -880,6 +880,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	if wasFailed {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
 	}
+	l.emit(RoomRecovered{RoomID: room})
 	// A frame during the recovery reported a head past C: the records
 	// between were not delivered live. Recover again.
 	if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
@@ -1236,7 +1237,8 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 			l.counted(h.RoomID, lg)
 		}
 	}
-	for _, id := range roomIDs(u.Left) {
+	left := roomIDs(u.Left)
+	for _, id := range left {
 		// docs/DESIGN.md §6.4 "Leaving": stop the recovery, drop the
 		// buffer, and forget its messages, segments, and C; a later join
 		// starts as a new room.
@@ -1250,8 +1252,15 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	if l.listed {
 		for _, id := range roomIDs(u.Joined) {
-			l.trackJoined(id)
+			// N39: a room in both joined and left is left.
+			if !slices.Contains(left, id) {
+				l.trackJoined(id)
+			}
 		}
+	}
+	// After the tracking above, so each room's Tracked is current.
+	if ev := (RoomsUpdated{Joined: l.roomsOf(u.Joined, left...), Updated: l.roomsOf(u.Updated, left...), Left: left}); len(ev.Joined)+len(ev.Updated)+len(ev.Left) > 0 {
+		l.emit(ev)
 	}
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {
 		t := l.tracked(id)

@@ -248,7 +248,7 @@ func (l *loop) probeResult(res jsontext.Value, err error) {
 	}
 	rooms := make([]Room, len(ids))
 	for i, id := range ids {
-		rooms[i] = Room{ID: id, Title: l.roomTitle(id)}
+		rooms[i] = l.roomOf(id, nil)
 	}
 	l.emit(RoomsListed{Joined: rooms, Partial: true})
 }
