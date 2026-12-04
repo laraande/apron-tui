@@ -128,7 +128,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>The sidebar cursor</h1>
 <p class="lede">Slice <b>M2.2d4</b> of apron-tui. In the hand check of the message pane, the current room's bar in the sidebar looked like a cursor, so the arrow keys seemed to move it. This slice gives the sidebar a cursor of its own. From selection mode, <kbd>←</kbd> or <kbd>h</kbd> moves a <b>▶</b> into the sidebar, on the current room, in a <code>ROOMS</code> mode. <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>k</kbd>/<kbd>j</kbd>) move it <b>without switching</b>: passing a room must not mark it read (D§4.5) or open a thread (N91). <kbd>Enter</kbd> switches and puts you in the input of the new room, as chat clients do; <kbd>1</kbd>–<kbd>9</kbd> still jump; <kbd>→</kbd> goes back to the messages without switching; <kbd>Esc</kbd> goes back to typing. The reverse-video bar stays on the current room. Under 60 columns there is no sidebar, and <kbd>←</kbd> opens the switcher.</p>
 <p class="lede">Fixed when the slice was planned, and not up for decision here: the keys above, the bar staying on the current room, and the switcher under 60 columns (docs/PLAN.md, row d4).</p>
-<p class="lede">An orange frame marks the <b>proposed</b> option of each decision (for decision 5, the chosen one); the others are shown with why they are passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
@@ -178,11 +178,11 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec4"></div></section>
 
 <section class="dec"><h3>5. Where <kbd>Enter</kbd> leaves you</h3>
-<p>After switching from the sidebar. Chat clients (irssi, weechat, Slack) leave you typing; list-and-pane programs (mutt, lazygit, file managers) move to the pane that shows what you opened. <b>A was chosen on 2026-12-04</b>, during the review of this mockup. <kbd>1</kbd>–<kbd>9</kbd> in <code>ROOMS</code> do the same. Each frame below is #ops right after <kbd>Enter</kbd> on it.</p>
+<p>After switching from the sidebar. Chat clients (irssi, weechat, Slack) leave you typing; list-and-pane programs (mutt, lazygit, file managers) move to the pane that shows what you opened. A was chosen first, on 2026-12-04, during the review of this mockup. <kbd>1</kbd>–<kbd>9</kbd> in <code>ROOMS</code> do the same. Each frame below is #ops right after <kbd>Enter</kbd> on it.</p>
 <div class="opts" id="dec5"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed without alternatives drawn.</p>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
 <ul class="plain">
 <li><b>The badge</b> is <code>ROOMS</code>, in cyan (reverse video without color). The hint: <code>j/k move · Enter go · → messages · ? help · i back</code>, shorter on a narrow terminal.</li>
 <li><b>Moving:</b> <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>k</kbd>/<kbd>j</kbd> stop at the first and last room (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> wrap, as they switch); <kbd>g</kbd>/<kbd>G</kbd> go to the first and last room. The sidebar scrolls to keep the cursor in view.</li>
@@ -195,7 +195,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </ul>
 
 <h2 class="sec">Sizes</h2>
-<p class="lede">The proposed options at the three widths of D§8.1, and in ASCII without color.</p>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
 <div class="opts" id="sizes"></div>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
@@ -205,6 +205,17 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>docs/DESIGN.md:</b> §8.2 gains the <code>ROOMS</code> mode row; §8.3 a "Sidebar cursor" row in the binding table; §8.4 the cursor and the rows that say how many rooms are cut off; §8.6 <kbd>←</kbd>/<kbd>h</kbd> in the key table. All as agreed here.</li>
 <li><b>NOTES.md:</b> no new question expected; a test pins that moving the cursor over a joined thread does not open it (N91) and over a room does not mark it read.</li>
 <li><b>Code:</b> the mode in <code>internal/ui</code>, the cursor in the sidebar's drawing and scrolling, the switcher on <kbd>←</kbd> under 60 columns, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR.</li>
+</ul>
+
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>The cursor's mark:</b> <code>▶</code> (ASCII <code>*</code>) in place of the row's number, the row tinted where there is color; the reverse-video bar stays on the current room (1A).</li>
+<li><b>The selected message</b> keeps a dim <code>▶</code> and loses its tint while the cursor is in the sidebar (2A).</li>
+<li><b>The pane</b> stays on the current room while the cursor moves; nothing is loaded for the rooms it passes (3A).</li>
+<li><b>Rooms cut off:</b> a dim <code>↑ 3 more</code> / <code>↓ 5 more</code> row at each edge where rooms are cut off, counting rooms and threads (4A).</li>
+<li><b><kbd>Enter</kbd></b> (and <kbd>1</kbd>–<kbd>9</kbd>) switch and leave you typing in the new room (5A); <kbd>→</kbd>/<kbd>l</kbd> go back to the messages without switching.</li>
+<li><b>The smaller choices</b> above stand as proposed.</li>
+<li><b>Rooms you have not joined:</b> docs/BACKLOG.md, "Rooms you have not joined, in the sidebar" (after M3.x).</li>
 </ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2d4, <code>docs/mockups/m2.2d4-sidebar-cursor.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b, the sidebar and switcher of M2.2c, the pane of M2.2d. Names, rooms and messages are made up.</p>
@@ -664,7 +675,7 @@ function pane(host,{title,chosen,why,o,plain,tag}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
   const t=document.createElement("div");t.className="term";termClass(t,o);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${tag||(chosen?"proposed":"passed over")}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 // base: a fixed state for a static pane: selection mode in #general on
@@ -701,7 +712,7 @@ function renderStatic(){
 
   const d5=document.getElementById("dec5");d5.innerHTML="";
   const after=l=>{const o=base({cursor:"o",land:l});landIn(o,byId("o"));return o};
-  pane(d5,{title:"A. In the input",chosen:true,tag:"chosen",why:"Chosen. As in chat clients, and as Ctrl+N and Ctrl+P already do: you switch to say something. Reading back is Esc or ↑ away, as anywhere.",o:after("A")});
+  pane(d5,{title:"A. In the input",chosen:true,why:"As in chat clients, and as Ctrl+N and Ctrl+P already do: you switch to say something. Reading back is Esc or ↑ away, as anywhere.",o:after("A")});
   pane(d5,{title:"B. In selection mode, on the newest message",why:"As mutt or lazygit move to the pane they opened. In a chat client it means an extra key before typing, every time.",o:after("B")});
   pane(d5,{title:"C. Still in the sidebar",why:"The pane switches and the cursor stays, so you can open the next room. Then Enter is the only key that reads rooms, which marks each one read on the way.",o:after("C")});
 
