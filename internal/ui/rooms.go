@@ -90,9 +90,18 @@ func unlocked(name string) string {
 }
 
 // sortKey orders rooms by the name shown, case and a leading # ignored,
-// then by room_id (docs/DESIGN.md §8.4).
+// then by room_id (docs/DESIGN.md §8.4). A leading lock is ignored for
+// every room: a public thread is shown without it, and one whose title is
+// only locks by its room_id (found by the M2.2c hand check).
 func sortKey(r *room) string {
-	return strings.ToLower(strings.TrimPrefix(r.name().String(), "#")) + "\x00" + r.id
+	n := strings.TrimPrefix(r.name().String(), "#")
+	if !r.private {
+		n = unlocked(n)
+		if n == "" {
+			n = r.id
+		}
+	}
+	return strings.ToLower(n) + "\x00" + r.id
 }
 
 // newRoom is c as a room; the session says whether it tracks it.

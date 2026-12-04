@@ -48,7 +48,7 @@ func order(m *Shell) []string {
 	for _, r := range m.order {
 		n := m.roomOf(r.ref).name().String()
 		if r.thread {
-			n = ">" + n
+			n = ">" + m.roomOf(r.ref).label(unicodeShell, true).String()
 		}
 		out = append(out, n)
 	}
@@ -591,5 +591,16 @@ func TestFailedRoomNoEllipsisAfterIdentityChange(t *testing.T) {
 	m.Update(serverMsg{0, client.IdentityChanged{}})
 	if got := ansi.Strip(m.View().Content); strings.Count(got, "…") != 2 {
 		t.Errorf("want … on x and y:\n%s", got)
+	}
+}
+
+// A public thread sorts by the name shown, without the lock its title
+// starts with (found by the M2.2c hand check: it sorted last).
+func TestThreadSortsByShownName(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, oneServer(), frame("rooms"), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+		{ID: "a", Title: "a"}, {ID: "t1", Title: "pager rota", Parent: "a"}, {ID: "t2", Title: "\U0001F512 leadership-only", Parent: "a"},
+		{ID: "b0", Title: "\U0001F512", Parent: "a"}}}})
+	if got, want := order(m), []string{"a", ">b0", ">leadership-only", ">pager rota"}; !slices.Equal(got, want) {
+		t.Errorf("order %q, want %q", got, want)
 	}
 }
