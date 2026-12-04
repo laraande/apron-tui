@@ -604,3 +604,90 @@ func TestThreadSortsByShownName(t *testing.T) {
 		t.Errorf("order %q, want %q", got, want)
 	}
 }
+
+// N85: an untitled top-level private room is named after its members other
+// than you, as the web client does: names sorted and joined, "You" alone,
+// "Private room" until they are known. A member without a name shows the
+// user_id; a name that starts as an id or a room would shows it too; a
+// hostile name is sanitized.
+func TestN85_UntitledPrivateRoomNamedByPeople(t *testing.T) {
+	p := func(known bool, others ...client.Person) *client.People {
+		return &client.People{Known: known, Others: others}
+	}
+	for _, c := range []struct {
+		people *client.People
+		want   string
+	}{
+		{p(true), "\U0001F512 You"},
+		{p(false), "\U0001F512 Private room"},
+		{p(true, client.Person{UserID: "ken", Name: "ken"}), "\U0001F512 ken"},
+		{p(true, client.Person{UserID: "zed", Name: "Zed"}, client.Person{UserID: "bo", Name: "bo"}, client.Person{UserID: "ada", Name: "Ada"}), "\U0001F512 Ada, bo, Zed"},
+		{p(true, client.Person{UserID: "u_1"}), "\U0001F512 u_1"},
+		{p(true, client.Person{UserID: "x", Name: "#general"}), "\U0001F512 #general (@x)"},
+		{p(true, client.Person{UserID: "e", Name: "Eve\x1b[2J\u202Emallory"}), "\U0001F512 Evemallory"},
+		{p(true, client.Person{UserID: "k1", Name: "Ken"}, client.Person{UserID: "k2", Name: "ken"}), "\U0001F512 Ken (@k1), ken (@k2)"},
+		{p(true, client.Person{UserID: "b", Name: "  ⠀ "}), "\U0001F512 b"},
+		{p(true, client.Person{UserID: "f", Name: "＃ops"}), "\U0001F512 ＃ops (@f)"},
+		{&client.People{Known: true, Others: []client.Person{{UserID: "ken", Name: "Ken"}}, More: 37}, "\U0001F512 Ken, +37"},
+	} {
+		r := &room{id: "private_1796191450270", private: true, people: c.people}
+		if got := r.label(unicodeShell, false).String(); got != c.want {
+			t.Errorf("%+v: label %q, want %q", c.people, got, c.want)
+		}
+	}
+	// A titled room keeps its title; one without people keeps its room_id.
+	titled := &room{id: "t", title: "Ops", private: true, people: p(true)}
+	bare := &room{id: "p1", private: true}
+	if got := titled.label(unicodeShell, false).String() + "|" + bare.label(unicodeShell, false).String(); got != "\U0001F512 Ops|\U0001F512 p1" {
+		t.Errorf("labels %q", got)
+	}
+	// The sidebar and the switcher show it, sorted by it.
+	m := shellWith(Options{}, 100, 12, oneServer(), serverMsg{0, client.RoomsListed{Joined: []client.Room{
+		{ID: "general", Title: "general"},
+		{ID: "private_1", Private: true, People: p(true)},
+		{ID: "dm", Private: true, People: p(true, client.Person{UserID: "ken", Name: "ken"})},
+	}}})
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "\U0001F512 You") || !strings.Contains(s, "\U0001F512 ken") || strings.Contains(s, "private_1") {
+		t.Errorf("sidebar:\n%s", s)
+	}
+}
+
+// N86: a room's people are told apart from the people of the server's
+// other rooms named after their people, and from you (§3.3.1 MUST: "when
+// they know another user_id with the same name"; found by the reviews).
+func TestN86_PeopleToldApartAcrossRooms(t *testing.T) {
+	ken := func(id string) *client.People {
+		return &client.People{Known: true, Others: []client.Person{{UserID: id, Name: "Ken"}}}
+	}
+	m := shellWith(Options{}, 100, 12, oneServer(),
+		serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada", Name: proto.Some("Ada")}}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{
+			{ID: "r1", Private: true, People: ken("ken")},
+			{ID: "r2", Private: true, People: ken("k3n")},
+			{ID: "r3", Private: true, People: &client.People{Known: true, Others: []client.Person{{UserID: "ada2", Name: "ada"}}}},
+			{ID: "r4", Private: true, People: &client.People{Known: true, Others: []client.Person{{UserID: "bo", Name: "Bo"}}}},
+		}}})
+	want := map[string]string{"r1": "Ken (@ken)", "r2": "Ken (@k3n)", "r3": "ada (@ada2)", "r4": "Bo"}
+	for id, w := range want {
+		if got := m.servers[0].rooms[id].name().String(); got != w {
+			t.Errorf("%s: %q, want %q", id, got, w)
+		}
+	}
+}
+
+// N86: after you rename yourself, a member with your new name is told
+// apart (found by the re-check of the review fixes).
+func TestN86_YourNewName(t *testing.T) {
+	m := shellWith(Options{}, 100, 12, oneServer(),
+		serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada", Name: proto.Some("Ada")}}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{
+			{ID: "r", Private: true, People: &client.People{Known: true, Others: []client.Person{{UserID: "x", Name: "Zed"}}}},
+		}}})
+	if got := m.servers[0].rooms["r"].name().String(); got != "Zed" {
+		t.Fatalf("before: %q", got)
+	}
+	feed(m, serverMsg{0, client.YouUpdated{You: proto.User{UserID: "ada", Name: proto.Some("Zed")}}})
+	if got := m.servers[0].rooms["r"].name().String(); got != "Zed (@x)" {
+		t.Errorf("after your rename: %q", got)
+	}
+}

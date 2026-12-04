@@ -47,6 +47,8 @@ func FuzzShellView(f *testing.F) {
 					{ID: "t", Title: paste, Parent: "a"},
 					{ID: "p", Title: draft, Private: true},
 					{ID: "b", Title: host},
+					// N85: named after its people, whose names are the server's.
+					{ID: "q", Private: true, People: &client.People{Known: true, Others: []client.Person{{UserID: host, Name: title}, {UserID: draft, Name: paste}}}},
 				}}})
 			m.draft = []rune(draft)
 			check(t, m, width, height)

@@ -798,6 +798,9 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 	}
 	l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
 	l.floors()
+	// N85: memberships in history (a reconnect's catch-up) change who a
+	// room is named after (found by the code review).
+	l.resendPeople(roomIDs(res.Memberships.V))
 	if r.newest {
 		ri, _ := l.store.Room(r.room)
 		if p.More {
@@ -1226,6 +1229,7 @@ func (l *loop) untrackAll() {
 // recovery, compared after the frame's own records counted (V-P-7).
 func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	l.store.ApplyRoomUpdate(u)
+	renamed := slices.Concat(l.noteNames(u.Users, false), l.noteJoiners(u.Memberships))
 	l.noteHeads(slices.Concat(u.Joined, u.Updated))
 	recs := slices.Concat(u.Joined, u.Updated, u.Memberships)
 	for _, raw := range recs {
@@ -1260,7 +1264,19 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		}
 	}
 	// After the tracking above, so each room's Tracked is current.
-	if ev := (RoomsUpdated{Joined: l.roomsOf(u.Joined, left...), Updated: l.roomsOf(u.Updated, left...), Left: left}); len(ev.Joined)+len(ev.Updated)+len(ev.Left) > 0 {
+	ev := RoomsUpdated{Joined: l.roomsOf(u.Joined, left...), Updated: l.roomsOf(u.Updated, left...), Left: left}
+	// N85: a membership, or a new name in users, changes the name of a
+	// room named after its people.
+	sent := roomIDs(slices.Concat(u.Joined, u.Updated, u.Left))
+	for _, id := range slices.Concat(roomIDs(u.Memberships), renamed) {
+		if !slices.Contains(sent, id) {
+			if r := l.roomOf(id, nil); namedByPeople(r) {
+				ev.Updated = append(ev.Updated, r)
+				sent = append(sent, id)
+			}
+		}
+	}
+	if len(ev.Joined)+len(ev.Updated)+len(ev.Left) > 0 {
 		l.emit(ev)
 	}
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {

@@ -365,6 +365,14 @@ func (s *Store) Members(roomID string) ([]Member, bool) {
 	return out, true
 }
 
+// MembersListed reports whether a complete member list of the room was
+// given (room_list or room_update joined, §4.2.2): memberships alone are
+// only the changes that were seen.
+func (s *Store) MembersListed(roomID string) bool {
+	r := s.rooms[roomID]
+	return r != nil && r.listSet
+}
+
 // RoomInfo is a room's record and delivery state.
 type RoomInfo struct {
 	Record      jsontext.Value // without delivery fields; nil when no record is stored

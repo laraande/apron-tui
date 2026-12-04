@@ -79,6 +79,10 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// N71: "new": {} with old: the account and its records are gone.
 		return l.accountRemoved()
 	}
+	if u.You == nil && !oldIsMe && !removed && u.New != nil && u.New.UserID != me {
+		l.otherUser(u.New, u.Old)
+		return nil
+	}
 	var you proto.User
 	switch {
 	case u.You != nil:
@@ -88,7 +92,16 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// rather than as you.
 		you = *u.New
 	}
-	if you.UserID == "" || you.UserID == me {
+	if you.UserID == me {
+		// Your own profile changed, not who you are: the UI tells your
+		// name apart from the people of rooms named after them (N86;
+		// found by the re-check of the review fixes).
+		if _, ok := you.Name.Get(); ok {
+			l.emit(YouUpdated{You: you})
+		}
+		return nil
+	}
+	if you.UserID == "" {
 		return nil
 	}
 	return l.changeIdentity(you, oldIsMe)

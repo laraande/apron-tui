@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -32,7 +33,11 @@ type room struct {
 	// once, until a recovery completes, so a new identity does not bring
 	// its … back.
 	failed bool
-	key    string // the sort key (sortKey)
+	// people: an untitled top-level private room is named after its
+	// members (N85); nil for every other room.
+	people *client.People
+	pname  sanitize.Safe // its name from people, worked out by namePeople
+	key    string        // the sort key (sortKey)
 }
 
 // roomRef names a room: the server's index and the room_id.
@@ -46,12 +51,88 @@ type roomRef struct {
 const maxRecent = 64
 
 // name is the room's name as shown: its title, or its room_id when the
-// title is absent or shows nothing (§3.4).
+// title is absent or shows nothing (§3.4, §4.2); but an untitled top-level
+// private room is named after its people, as the web client does (N85).
 func (r *room) name() sanitize.Safe {
 	if t := sanitize.Ident(r.title); t.Width() > 0 {
 		return t
 	}
+	if r.people != nil {
+		if r.pname.Width() > 0 {
+			return r.pname
+		}
+		return peopleName(r.people, nil)
+	}
 	return sanitize.Ident(r.id)
+}
+
+// peopleName is the name of a room named after its people (N85), the web
+// client's rule: the names of the members other than you, sorted and
+// joined with ", "; "You" when no one else is left; "Private room" while
+// the members are not known; "+N" for the members a truncated list left
+// out. A name with nothing visible shows the user_id (sanitize.Name). A
+// name that owners holds for another user_id too (§3.3.1 MUST: another
+// member, one of another such room, or you; N86), or that starts as an id
+// or a room would (@, #, ~, also their look-alikes), shows
+// "Name (@user_id)" (found by the reviews). Without owners, only the
+// room's own members are compared.
+func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Safe {
+	if !p.Known {
+		return sanitize.Ident("Private room")
+	}
+	if len(p.Others) == 0 && p.More == 0 {
+		return sanitize.Ident("You")
+	}
+	if owners == nil {
+		owners = map[string]map[string]bool{}
+		addOwners(owners, p)
+	}
+	shown := make([]string, len(p.Others))
+	for i, o := range p.Others {
+		shown[i] = sanitize.Name(o.Name, o.UserID).String()
+		if k := sanitize.Key(shown[i]); len(owners[k]) > 1 || strings.IndexAny(k, "@#~") == 0 {
+			shown[i] += " (@" + sanitize.Ident(o.UserID).String() + ")"
+		}
+	}
+	slices.SortFunc(shown, func(a, b string) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
+	})
+	if p.More > 0 {
+		shown = append(shown, "+"+strconv.Itoa(p.More))
+	}
+	return sanitize.Ident(strings.Join(shown, ", "))
+}
+
+// addOwners notes, under each shown name's key, the user_ids that have it.
+func addOwners(owners map[string]map[string]bool, p *client.People) {
+	for _, o := range p.Others {
+		k := sanitize.Key(sanitize.Name(o.Name, o.UserID).String())
+		if owners[k] == nil {
+			owners[k] = map[string]bool{}
+		}
+		owners[k][o.UserID] = true
+	}
+}
+
+// namePeople works out the names of s's rooms named after their people
+// (N85), together: a name shared by two user_ids anywhere among them, or
+// with you, is told apart (§3.3.1, N86). Their sort keys follow.
+func (s *server) namePeople() {
+	owners := map[string]map[string]bool{}
+	var named []*room
+	for _, r := range s.rooms {
+		if r.people != nil && sanitize.Ident(r.title).Width() == 0 {
+			addOwners(owners, r.people)
+			named = append(named, r)
+		}
+	}
+	if s.youID != "" {
+		addOwners(owners, &client.People{Others: []client.Person{{UserID: s.youID, Name: s.youName}}})
+	}
+	for _, r := range named {
+		r.pname = peopleName(r.people, owners)
+		r.key = sortKey(r)
+	}
 }
 
 // label is the room's name in the sidebar and the header: #name, or for a
@@ -106,7 +187,7 @@ func sortKey(r *room) string {
 
 // newRoom is c as a room; the session says whether it tracks it.
 func newRoom(c client.Room) *room {
-	r := &room{id: c.ID, title: c.Title, parent: c.Parent, private: c.Private, tracked: c.Tracked}
+	r := &room{id: c.ID, title: c.Title, parent: c.Parent, private: c.Private, tracked: c.Tracked, people: c.People}
 	r.key = sortKey(r)
 	return r
 }
@@ -211,10 +292,15 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		if ev.Previous != "" && ev.Previous != ev.You.UserID {
 			s.forgetRecovered()
 		}
+		s.you(ev.You)
 	case client.IdentityChanged:
 		if !ev.SameAccount {
 			s.forgetRecovered()
 		}
+		s.you(ev.You)
+	case client.YouUpdated:
+		s.you(ev.You)
+		return true
 	case client.StateChanged:
 		s.live = ev.State == client.Live
 		switch ev.State {
@@ -237,6 +323,13 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		}
 	}
 	return false
+}
+
+// you notes your user_id and name, which a room's people are compared
+// with (N86).
+func (s *server) you(u proto.User) {
+	name, _ := u.Name.Get()
+	s.youID, s.youName = u.UserID, name
 }
 
 func (s *server) addRoom(r *room) {

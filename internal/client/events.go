@@ -74,6 +74,11 @@ type SignedIn struct {
 	Previous string
 }
 
+// YouUpdated reports a change to your own user object with the same
+// user_id (§3.3.3), such as your name: the UI tells it apart from the
+// people a room is named after (N86).
+type YouUpdated struct{ You proto.User }
+
 // IdentityChanged reports a user notification that changed the
 // connection's identity (§3.3.3, docs/DESIGN.md §5.7): the connection acts
 // as You from now on.
@@ -112,6 +117,28 @@ type Room struct {
 	// that was not opened, and every room on a server without history,
 	// is not tracked (direct).
 	Tracked bool
+	// People are the members of a top-level private room, which the UI
+	// names after them when its title shows nothing, as the web client
+	// does (N85); nil for every other room. Never modified once sent, so
+	// Room stays comparable.
+	People *People
+}
+
+// People are the members other than you of a room named after them (N85).
+type People struct {
+	// Known: a complete member list was given (§4.2.2); until then the
+	// room is "Private room".
+	Known  bool
+	Others []Person // sorted by user_id
+	// More counts the members a truncated list left out (member_count,
+	// §4.2.1).
+	More int
+}
+
+// Person is a member of a room that is named after its people (N85).
+type Person struct {
+	UserID string
+	Name   string // the user object's name; "" when none gave one
 }
 
 // RoomsListed reports the joined rooms after a room_list (§4.2.1). On a
@@ -213,3 +240,4 @@ func (RoomRestarted) event()   {}
 func (CheckpointMoved) event() {}
 func (Warning) event()         {}
 func (IdentityChanged) event() {}
+func (YouUpdated) event()      {}

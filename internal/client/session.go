@@ -237,6 +237,10 @@ type sessionState struct {
 	// were not listed for it yet. The watched room shows no rows until
 	// then: they may be the previous identity's (§3.3.3, N84).
 	unlisted bool
+	// names holds the kept current names of the members of top-level
+	// private rooms, which the UI names after them when untitled (N85).
+	// Only these users' names are kept.
+	names map[string]string
 }
 
 // loop is the state of one connection.
@@ -1186,6 +1190,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 	// goes, joined or not (docs/DESIGN.md §5.7 step 4).
 	before := l.store.RoomIDs(!l.newIdentity)
 	l.store.ApplyRoomList(rl)
+	l.noteNames(rl.Users, true)
 	l.noteHeads(rl.Joined)
 	// docs/DESIGN.md §5.2 step 6: the listing is full. A room kept from an
 	// earlier connection that is not in joined goes, with its messages: a
@@ -1361,7 +1366,183 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 	if proto.ValidOpaqueID(rec.Parent) && rec.Parent != id {
 		r.Parent = rec.Parent
 	}
+	if namedByPeople(r) {
+		ms, _ := l.store.Members(id)
+		p := &People{Known: l.store.MembersListed(id)}
+		for _, m := range ms {
+			if m.UserID != l.st.userID {
+				p.Others = append(p.Others, Person{UserID: m.UserID, Name: l.nameOf(m)})
+			}
+		}
+		if ri, ok := l.store.Room(id); ok && ri.MemberCount > len(ms) {
+			p.More = ri.MemberCount - len(ms)
+		}
+		r.People = p
+	}
 	return r
+}
+
+// namedByPeople reports a room that may be named after its members:
+// private and not a thread. The UI names it so when its title shows
+// nothing, as the web client does (N85; the spec says to show the room_id,
+// §4.2); the session cannot tell, as only sanitize can.
+func namedByPeople(r Room) bool { return r.Private && r.Parent == "" }
+
+// nameOf is a member's name: the kept current one, from the users of a
+// listing, a room_update, or a user notification, else the member's
+// recorded object (§3.3.1); "" when neither has one.
+func (l *loop) nameOf(m store.Member) string {
+	if n, ok := l.st.names[m.UserID]; ok {
+		return n
+	}
+	var u struct {
+		Name *string `json:"name"`
+	}
+	if proto.Unmarshal(m.User, &u) == nil && u.Name != nil {
+		return *u.Name
+	}
+	return ""
+}
+
+// peopleMembers is the members of the rooms named after their people
+// (N85), and the rooms of each.
+func (l *loop) peopleMembers() map[string][]string {
+	out := map[string][]string{}
+	for _, id := range l.store.RoomIDs(true) {
+		if namedByPeople(l.roomOf(id, nil)) {
+			ms, _ := l.store.Members(id)
+			for _, m := range ms {
+				out[m.UserID] = append(out[m.UserID], id)
+			}
+		}
+	}
+	return out
+}
+
+// noteNames keeps the names that users gives for the members of the rooms
+// named after their people (N85). A listing (prune) also forgets the
+// others. A users object is complete (§4.2.1; N85 for room_update's): one
+// without name clears it. It returns the rooms whose names changed, for a
+// room_update to send again. A frame without users costs nothing.
+func (l *loop) noteNames(users []jsontext.Value, prune bool) (changed []string) {
+	if len(users) == 0 && !prune {
+		return
+	}
+	want := l.peopleMembers()
+	if l.st.names == nil {
+		l.st.names = map[string]string{}
+	}
+	if prune {
+		for uid := range l.st.names {
+			if want[uid] == nil {
+				delete(l.st.names, uid)
+			}
+		}
+	}
+	for _, raw := range users {
+		var u struct {
+			UserID string  `json:"user_id"`
+			Name   *string `json:"name"`
+		}
+		if proto.Unmarshal(raw, &u) != nil || want[u.UserID] == nil {
+			continue
+		}
+		name := ""
+		if u.Name != nil {
+			name = *u.Name
+		}
+		if old, ok := l.st.names[u.UserID]; !ok || old != name {
+			l.st.names[u.UserID] = name
+			changed = append(changed, want[u.UserID]...)
+		}
+	}
+	return changed
+}
+
+// noteJoiners takes the names that live memberships give for joining
+// members of rooms named after their people (N85): a member who left,
+// renamed while you shared no room (§3.3.3 sent you nothing), and joined
+// again shows the new name (found by the re-check of the review fixes).
+// It returns the rooms whose names changed.
+func (l *loop) noteJoiners(memberships []jsontext.Value) (changed []string) {
+	if len(memberships) == 0 {
+		return nil
+	}
+	want := l.peopleMembers()
+	for _, raw := range memberships {
+		var ms struct {
+			Members []struct {
+				User   proto.User `json:"user"`
+				Joined bool       `json:"joined"`
+			} `json:"members"`
+		}
+		if proto.Unmarshal(raw, &ms) != nil {
+			continue
+		}
+		for _, m := range ms.Members {
+			name, ok := m.User.Name.Get()
+			if !m.Joined || !ok || want[m.User.UserID] == nil {
+				continue
+			}
+			if l.st.names == nil {
+				l.st.names = map[string]string{}
+			}
+			if old, kept := l.st.names[m.User.UserID]; !kept || old != name {
+				l.st.names[m.User.UserID] = name
+				changed = append(changed, want[m.User.UserID]...)
+			}
+		}
+	}
+	return changed
+}
+
+// otherUser takes a user notification about someone else (§3.3.3): a new
+// name, or a new user_id, renames the rooms named after them (N85; found
+// by the code review). Logged records keep the old user_id, so a member
+// listed under it takes the new name too.
+func (l *loop) otherUser(nu, old *proto.User) {
+	name, ok := nu.Name.Get()
+	if !ok {
+		return
+	}
+	want := l.peopleMembers()
+	var rooms []string
+	for _, uid := range []string{nu.UserID, oldID(old)} {
+		if uid != "" && want[uid] != nil {
+			if l.st.names == nil {
+				l.st.names = map[string]string{}
+			}
+			l.st.names[uid] = name
+			rooms = append(rooms, want[uid]...)
+		}
+	}
+	l.resendPeople(rooms)
+}
+
+func oldID(u *proto.User) string {
+	if u == nil {
+		return ""
+	}
+	return u.UserID
+}
+
+// resendPeople sends again the rooms among ids that are named after their
+// people, whose members or names changed (N85).
+func (l *loop) resendPeople(ids []string) {
+	var ev RoomsUpdated
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if r := l.roomOf(id, nil); namedByPeople(r) {
+			ev.Updated = append(ev.Updated, r)
+		}
+	}
+	if len(ev.Updated) > 0 {
+		l.emit(ev)
+	}
 }
 
 // roomsOf is the rooms of records list, as stored: one per valid room_id,
