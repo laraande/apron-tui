@@ -138,7 +138,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | — (the pane maps the format, M2.2d) | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` next, the UI in M2.3 |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -320,12 +320,12 @@ address (`wss://chat.example:443/ws`) appears in the origin.
 
 - Interim: normalize the address first (§1; RFC 3986 §6.2.3 removes a default
   port), so the origin of `wss://chat.example:443/ws` is `https://chat.example`.
-  A `ws://` address on another host, which the client dials only with
-  `--insecure`, has the origin `https://host[:port]`, as the spec says; the
+  A `ws://` address on another host, which the client dials only after the
+  user's yes or with `--insecure` (N79), has the origin `https://host[:port]`, as the spec says; the
   first design refused the sign-in page there. Design §7.3.
 - Code: `auth.Origin` (`internal/auth/oauth.go`), which normalizes the
   address first. Test: `TestN8_OriginDropsDefaultPort`.
-- A further case, `--insecure` only: a `ws://` address on another host
+- A further case, insecure connections only (N79): a `ws://` address on another host
   names port 80 by default, yet its origin is `https://host`, which means
   443. And `ws://host:443` has the origin `https://host`, its default port
   dropped once the scheme is `https`. §4.12.1 does not say which `resource`
@@ -1712,8 +1712,8 @@ tells them apart.
 
 The UI starts a session for every server in `servers.toml` with a stored
 account. Some cannot start: a `ws://` address of another machine (saved by
-`login --insecure` or `tail --save --insecure`) needs `--insecure` (design
-§5.2 step 1), which the UI does not take; an `account.json` written by a
+`login` or `tail --save` after a yes, or with `--insecure`) needs the user's
+yes or `--insecure` (design §5.2 step 1), which the UI cannot get yet; an `account.json` written by a
 newer version is refused (§7.7); `client.New` may refuse a config. M2.2b
 first stopped the whole UI for any of them.
 
@@ -1725,15 +1725,27 @@ first stopped the whole UI for any of them.
 - Decided (the user, 2026-12-03), for a `ws://` address of another
   machine: the client stops and asks "Insecure connection to <server>. Do
   you wish to continue? [y/N]", defaulting to no. A yes holds for that
-  connection only and is never saved. `--insecure` is for development:
+  run only (the user, 2026-12-03: `tail` reconnects without asking again)
+  and is never saved. `--insecure` is for development:
   it answers yes ahead of time. With no terminal to ask on, and without
   the flag, the answer is no and the command fails with the reason.
-  `login` and `tail` ask from the next PR; the UI asks from M2.3 (its
-  yes/no dialog), and until then lists the server as `not connected`.
+  `login` and `tail` ask (`cmd/apron-tui/insecure.go`): a line, ended by
+  Enter, in the terminal's usual mode, so no key of the answer is left for
+  login's next question (unlike "Replace it?", which takes one key in raw
+  mode). `y` or `yes` is yes; Enter alone or anything else is no. Input
+  typed before the question is dropped first. Both stdin and stderr must be
+  terminals (the question is shown on stderr). A no exits 1, no terminal
+  exits 2 (as for a refused address); a signal while asking is a cancel. One yes holds for the whole run: `tail`
+  reconnects without asking again. The UI asks from M2.3 (its yes/no
+  dialog), and until then lists the server as `not connected`.
   (The web client connects any `ws://` address and leaves the blocking
   to the browser, which refuses `ws://` from an https page; a terminal
   has no such guard.)
-- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`.
+- Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`,
+  `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`,
+  `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`,
+  `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
+  `TestN79_CancelledWhileAsking`.
 
 ## Closed
 

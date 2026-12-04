@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"io"
-	"net/url"
 	"os"
 
 	"github.com/laraande/apron-tui/internal/auth"
@@ -110,7 +109,7 @@ func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
 	// N79: a ws:// address of another machine is an insecure connection
 	// (§5.2 step 1). The UI will ask first (its yes/no dialog comes in
 	// M2.3); until then it does not connect it.
-	if u, err := url.Parse(addr); err == nil && u.Scheme == "ws" && !auth.IsLoopback(u.Hostname()) {
+	if isInsecure(addr) {
 		srv.Problem = "insecure connection (ws:// to another machine); use wss://"
 		return srv
 	}

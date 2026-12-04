@@ -564,8 +564,12 @@ notice log. Two additions to the state:
    - Read limit 1 MiB (§1 asks for at least 256 KiB; the library default is
      32 KiB).
    - `ws://` is allowed only for a loopback host (D§9.5 defines loopback), or
-     with `--insecure`. `--insecure` allows cleartext and nothing else: it
-     never turns off certificate checks.
+     after a yes (N79): before anything is sent, `login` and `tail` ask
+     "Insecure connection to <address>. Do you wish to continue? [y/N]" on
+     the terminal, every time, defaulting to no; the yes is never saved.
+     Without a terminal the answer is no. `--insecure` is for development:
+     it answers yes ahead of time. It allows cleartext and nothing else: it
+     never turns off certificate checks. The UI asks from M2.3.
 2. **`server` frame.** Wait for it (10 s), then store it. The client does not
    send first, though §3.2.2 would allow it: it needs `server.auth` to pick a
    scheme. Notifications that arrive before `auth` (a `~private` welcome, B.1)
@@ -1539,7 +1543,7 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    - `resource` is the server's origin, worked out from the address that the
      client dialed, never from anything the server sent: `https://host[:port]`,
      or `http://` for a `ws://` loopback address (§4.12.1, §5.2). A `ws://`
-     address on another host (only with `--insecure`) has the origin
+     address on another host (only after a yes, N79) has the origin
      `https://host[:port]`, as §4.12.1 defines it for every address (N8).
 6. Tell the user what to do (text below). The URL that is printed and copied
    is the `sanitize.URL` serialization of the URL built in step 5 (D§9.3), so
@@ -2681,7 +2685,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 
 | Request | Rules |
 |---|---|
-| WebSocket | `wss://`. `ws://` only to loopback or with `--insecure`. Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
+| WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`) | The same scheme rule, **the server's origin or one listed in `pipe_write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
 | `og` media, avatars, upload contents | Never fetched (§4.8.1, §4.8.7). |

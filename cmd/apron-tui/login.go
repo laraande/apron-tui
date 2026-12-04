@@ -132,7 +132,7 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	fs.IntVar(&f.callbackPort, "callback-port", 0, "listen for the browser's redirect on this port of 127.0.0.1, such as for an SSH port forward (default: any free port)")
 	fs.BoolVar(&f.noBrowser, "no-browser", false, "do not start a browser, even when one is on this machine")
 	fs.BoolVar(&f.replace, "replace", false, "replace a stored account of another user without asking")
-	fs.BoolVar(&f.insecure, "insecure", false, "allow ws:// to a server that is not local (no encryption); certificates are still checked")
+	fs.BoolVar(&f.insecure, "insecure", false, "for development: connect ws:// to another machine (no encryption) without asking; certificates are still checked")
 	fs.BoolVar(&f.debug, "debug", false, "log every frame (redacted) to the server's debug.log under logs/ in the state directory; prints the path")
 	fs.StringVar(&f.name, "name", "", "the display name to ask for when a new account is made")
 	fs.BoolVar(&f.guest, "guest", false, "sign in as a new guest")
@@ -226,7 +226,11 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 		return 1
 	}
 
-	ccfg := client.Config{Address: addr, Insecure: f.insecure, Agent: "apron-tui/" + version}
+	insecure, code := confirmInsecure(ctx, "login", addr, f.insecure, env.term, env.tty != nil, e)
+	if code != 0 {
+		return code
+	}
+	ccfg := client.Config{Address: addr, Insecure: insecure, Agent: "apron-tui/" + version}
 	if f.debug {
 		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
