@@ -150,7 +150,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
-| N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange` | open, interim |
+| N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
@@ -2025,6 +2025,8 @@ thread do not cause `updated` (§4.2.3).
     opened, tracked and recovered after a reconnect, until it is left or
     reset by a listing, or the account changes. The watched room always
     counts as opened. A thread that is not joined is never tracked (V-P-8).
+    The sidebar cursor (M2.2d4) passing a thread does not open it: only
+    switching to it does.
   - A thread not opened applies its live records directly. When it is
     opened, H is the greater of the frame's `latest_log_id` and the
     newest record that came live, then step 3's newest page with
@@ -2033,7 +2035,8 @@ thread do not cause `updated` (§4.2.3).
     dropped from the direct thread (found by the code and spec reviews).
 - Tests: `TestN91_OpenThreadHeadIncludesLiveRecords`,
   `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`,
-  `TestN91_OpenedUntilLeftOrAccountChange`.
+  `TestN91_OpenedUntilLeftOrAccountChange`,
+  `TestN91_CursorPassingThreadDoesNotOpenIt`.
 
 ### N92. What bounds a room while its pane is scrolled back (Design §4.6)
 
