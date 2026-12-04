@@ -137,8 +137,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | — (the pane maps the format, M2.2d) | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
-| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle` | open, interim |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates` | open, interim |
+| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` next, the UI in M2.3 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1686,14 +1686,27 @@ tells them apart.
 - Question: is the host enough, or the whole URL (two servers on one host
   differ only by path or scheme)? And does a permanent server list need
   the address next to every title?
-- Interim: the host. Without a title, the host is the server's name
-  everywhere. With one, the host shows under the title in the full sidebar
-  (24 columns) and after it in the header of the layout without a
-  sidebar; the 14-column sidebar has no room and shows the title alone.
-  The switcher (M2.2c) and the sign-in screen (M2.3) show the whole
-  address with the title, which meets the SHOULD where the user picks or
-  signs in.
-- Tests: `TestN78_HostShownWithTitle`.
+- Interim, as the web client does (apron-web `serverLabel` and
+  `SidebarHead`; the user's call, 2026-12-03): without a title, the
+  server's name is its host and path, without the scheme or a trailing
+  `/` (`scene.example/piper`), since servers can share a host. The path
+  stays percent-encoded, as `URL.pathname` is, so a look-alike letter
+  shows as `%XX`. With a
+  title, its host (and a port that is not the default) always shows too,
+  since a title can be copied: under it in both sidebars (cut with …) and
+  after it in the header without a sidebar. The whole address is in the
+  switcher (M2.2c) and on the sign-in screen (M2.3), which meets the
+  SHOULD where the user picks or signs in. A host too long for its room
+  is cut from the left (`…attacker.net`), however long (not first cut at
+  Ident's 64 cells): its end is the part a copycat cannot share. In the
+  header the host has the room before the title. An untitled server's
+  host and path show when they fit; else its host alone, cut the same
+  way.
+  As in the web client, two addresses that differ only by scheme, query
+  or a trailing `/` show the same name; servers.toml rarely lists such a
+  pair, and the switcher shows the whole address.
+- Tests: `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`,
+  `TestN78_StatusBarKeepsTheHostsEnd`.
 
 ### N79. A listed server the UI cannot connect (design §5.2, §7.1, §7.7)
 
@@ -1708,10 +1721,18 @@ first stopped the whole UI for any of them.
   start without it?
 - Interim: start without it. The server is listed as `not connected`, the
   status bar gives the reason, and the other servers connect as usual.
-  The UI never connects in clear text to another machine; a per-server
-  `insecure` setting in `servers.toml` is the likely answer, and is the
-  user's decision. Two entries that normalize to one address get one
-  session.
+  Two entries that normalize to one address get one session.
+- Decided (the user, 2026-12-03), for a `ws://` address of another
+  machine: the client stops and asks "Insecure connection to <server>. Do
+  you wish to continue? [y/N]", defaulting to no. A yes holds for that
+  connection only and is never saved. `--insecure` is for development:
+  it answers yes ahead of time. With no terminal to ask on, and without
+  the flag, the answer is no and the command fails with the reason.
+  `login` and `tail` ask from the next PR; the UI asks from M2.3 (its
+  yes/no dialog), and until then lists the server as `not connected`.
+  (The web client connects any `ws://` address and leaves the blocking
+  to the browser, which refuses `ws://` from an https page; a terminal
+  has no such guard.)
 - Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`.
 
 ## Closed
