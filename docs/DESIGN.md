@@ -1881,6 +1881,14 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row**; a second tap on the selected row acts as `Enter` (expand,
     unfold, load);
   - a tap on the input returns to it;
+  - taps on parts of a message (agreed on the M2.2d mockup; the details
+    are settled on the M2.4 mockup): the reactions row opens the `v` view
+    at who reacted; `(edited)` opens it at the earlier versions, once they
+    exist (docs/BACKLOG.md); a reply's `↪` quote line goes to the quoted
+    message when it is loaded; `↓ N newer messages · G` acts as `G`; a day
+    separator does nothing. The pane records what each row it draws holds
+    (message, and header, body, reactions, quote, or the newer row), so
+    that taps need no second layout;
   - a tap never opens a link, never joins, and never sends.
 
   On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
