@@ -72,3 +72,9 @@ func sameBody(a, b *proto.Body) bool {
 	bf, _ := b.Format.Get()
 	return at == bt && af == bf
 }
+
+// Edited reports whether the pane marks a snapshot "(edited)" (design
+// §8.5). The pane holds the winning snapshot only, so it is classify
+// without a predecessor (N7): a later snapshot that is not a tombstone, a
+// move, or a message with a live embed.
+func Edited(m proto.Message) bool { return classify(&m, nil) == ChangeEdited }

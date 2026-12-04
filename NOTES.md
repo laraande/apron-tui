@@ -311,6 +311,21 @@ streamed reply and every attachment as edited.
 - `tail` (M1.1c) prints every change, so it marks the classes `(edited)`,
   `(moved from #room)`, and `(updated)`. Test: `TestTailMarkers`.
 - Code: `internal/client/classify.go`. Test: `TestN7_ClassifyLaterSnapshots`.
+- The message pane (M2.2d) holds only the winning snapshot, so it marks
+  "(edited)" by the same rule without a predecessor (`client.Edited`).
+  Where `tail`, which saw both snapshots, prints otherwise:
+  - a moved message whose text also changed, and a message edited and
+    then moved: no "(edited)" in the pane, as the latest snapshot carries
+    `prev_room_id`;
+  - an edit that removed a live embed: "(edited)" in the pane, "(updated)"
+    in `tail`.
+
+  Test: `TestN7_PaneEditedAlone`.
+- To observe on apron-go/10 and the demo: does a later edit of a moved
+  message still carry `prev_room_id`? §4.3.1 reads as no (the previous
+  record is then in the same room), §3.5's "only after a move" can be
+  read as sticky. If it is sticky, the pane never marks an edit of a
+  moved message.
 
 ### N8. A default port in the server's origin (§4.12.1)
 

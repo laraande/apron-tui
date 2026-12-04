@@ -55,3 +55,33 @@ func TestN7_ClassifyLaterSnapshots(t *testing.T) {
 		}
 	}
 }
+
+// N7 in the pane: it holds only the winning snapshot, so "(edited)" is
+// classify without a predecessor. A move of an unseen message, a live
+// embed, a tombstone, and a creation are not marked.
+func TestN7_PaneEditedAlone(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		msg  string
+		want bool
+	}{
+		{"creation", created, false},
+		{"edit", edited, true},
+		{"tombstone", deleted, false},
+		{"transient notice", notice, false},
+		{"move", moved, false},
+		{"move with a new body", movedEd, false},
+		{"live embed", termLive, false},
+		// Cases the pane tells apart from tail, which sees the
+		// predecessor (found by the spec review; NOTES N7): the latest
+		// snapshot of an edited message that then moved carries
+		// prev_room_id, and an edit that removed a live embed looks like
+		// any edit.
+		{"edit, then move", moved, false},
+		{"edit that removed a live embed", edited, true},
+	} {
+		if got := Edited(*mustMsg(t, tt.msg)); got != tt.want {
+			t.Errorf("%s: Edited = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
