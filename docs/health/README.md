@@ -3,9 +3,9 @@
 How big the code is, where it repeats itself, and where it is hard to
 follow, so that a refactor is chosen on purpose instead of drifting in.
 
-Proposed (docs/mockups/health.html, under review): the numbers will be
-measured every night on main and shown on the site's health page with a
-trend; until that is built, they are measured when a review is done.
+The numbers are measured on main every night and at each publish of the
+site, and shown on the site's health page (`health.html`) with a trend over
+the last 30 measured days; each review gets a page of its own there.
 
 - **A review** is done when you ask for one, and at least at each move
   between milestones (M2 → M3 and so on). It is one file here,
@@ -49,7 +49,7 @@ Other files (`go.mod`, `go.sum`, `LICENSE`, dotfiles) are not counted.
 
 - tests per production line, per package (unit tests ÷ production, in the
   same folder);
-- clone groups: `dupl -t 60` (and `-t 100`);
+- clone groups: `dupl -t 60` (a review may also look at `-t 100` by hand);
 - the number of functions and their average cyclomatic complexity:
   `gocyclo -avg`;
 - functions over cognitive complexity 40: `gocognit -over 40`;
@@ -62,7 +62,25 @@ The tool versions are pinned:
 - `github.com/uudashr/gocognit/cmd/gocognit@v1.2.0`
 
 With these rules and versions the numbers come out the same on every run.
-The nightly job, when built, will implement exactly these rules.
+`tools/repo-health` implements these rules, and
+`.github/scripts/health-measure.sh <out.json>` runs it with the pinned
+tools on an export of a commit, the same on a laptop as in the nightly
+job. A change to the rules changes the tool in the same pull request.
+
+## The format of a review
+
+The site draws a review from its markdown, so a review keeps this shape
+(`TestRealReviews` checks the files here):
+
+- `# <title>`, then a list about the review (`- **Commit:** …`);
+- `## ` sections of paragraphs, `- ` lists (an indented line continues an
+  item) and tables; `**bold**`, `` `code` `` and links in the text;
+- a `## Recommendations` section of `### <n>. <title>` entries, each a list
+  of `- **Field:** text` items, one of them
+  `- **Decision:** open`, `accepted, <where it went>` or
+  `ignored: <reason>`.
+
+A file that breaks the shape is left off the site with a warning.
 
 ## Running a review
 

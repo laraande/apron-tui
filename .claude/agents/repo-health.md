@@ -9,9 +9,9 @@ the numbers are measured), CLAUDE.md, docs/DESIGN.md §2 (the package
 layout, which archtest enforces) and docs/PLAN.md (where the project is
 now and what comes next).
 
-1. Measure the numbers the README lists, on an export of main
-   (`git archive origin/main`), with the pinned tool versions. Don't count
-   `protocol/`. Compare them with the newest dated review file in docs/health
+1. Measure the numbers the README lists on main:
+   `.github/scripts/health-measure.sh <out.json> origin/main` (after
+   `git fetch`). Compare them with the newest dated review file in docs/health
    (`YYYY-MM-DD-*.md`; README.md is not a review).
 2. Skip copy-paste hunting beyond what dupl reports. Look for what tools
    miss:
@@ -34,7 +34,8 @@ now and what comes next).
    most 6 ranked recommendations, and a short "not worth doing" list, each
    with its reason.
 
-Write the result in the format of the newest review file, with every
+Write the result in the format the README gives and the newest review
+file shows (the site draws it from that shape), with every
 `Decision:` line `open`. Prefer what is essential to the spec over clever
 restructuring: a split that only moves code is worth it when it makes a
 path easier to follow.

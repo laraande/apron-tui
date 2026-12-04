@@ -30,6 +30,12 @@
 #                        its part of the journal out, with a warning, and
 #                        never stops a publish.
 #   PAGES_ZONE           the time zone of the journal's days (default UTC)
+#   PAGES_HEALTH         a day's repo health numbers
+#                        (.github/scripts/health-measure.sh), kept as the
+#                        site's data/health/<date>.json; the day's last
+#                        measure replaces an earlier one
+#   PAGES_HEALTH_MAIN    set when main's tool draws the health page: it
+#                        gets main's docs/health
 #   PAGES_CHANGES        a preview publish: the pull request's changes to
 #                        docs/mockups (GitHub's pull request files:
 #                        filename, status, previous_filename), kept as
@@ -146,6 +152,15 @@ for attempt in 1 2 3 4 5; do
 		parent=$(dirname "$dir")
 		[ "$parent" != . ] && rm -rf "${site:?}/$parent"
 	fi
+	if [ -n "${PAGES_HEALTH:-}" ]; then
+		day=$(jq -r '.date' "$PAGES_HEALTH") || day=
+		if [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+			mkdir -p "$site/data/health"
+			cp "$PAGES_HEALTH" "$site/data/health/$day.json"
+		else
+			echo "::warning::$PAGES_HEALTH has no date; the day's health numbers are left out"
+		fi
+	fi
 	journal=()
 	if [ -f "$work/runs.json" ]; then
 		# The jobs of failed runs, which tell a failed job from one GitHub
@@ -188,6 +203,12 @@ for attempt in 1 2 3 4 5; do
 				git archive FETCH_HEAD docs/journal | tar -x -C "$work/main"
 			fi
 			args=(${journal[@]+"${journal[@]}"} -notes "$work/main/docs/journal")
+			if [ -n "${PAGES_HEALTH_MAIN:-}" ]; then
+				if git cat-file -e FETCH_HEAD:docs/health 2>/dev/null; then
+					git archive FETCH_HEAD docs/health | tar -x -C "$work/main"
+				fi
+				args+=(-health "$work/main/docs/health")
+			fi
 		elif [ -f "$work/prs.json" ]; then
 			args=(-prs "$work/prs.json") # the previews' titles
 		fi
