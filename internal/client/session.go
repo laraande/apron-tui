@@ -846,6 +846,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	}
 	l.st.store.SetHistory(srv.HasCapability("history"))
 	if first {
+		l.st.store.NewConnection() // N94
 		l.store = l.st.store
 		return l.signIn()
 	}

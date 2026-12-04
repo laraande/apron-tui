@@ -650,3 +650,32 @@ func TestRoomsAppearKeepTipped(t *testing.T) {
 		})
 	})
 }
+
+// N74: "new": {} with old naming another account forgets its records: the
+// store drops its messages and marks where they were, and the session goes
+// on.
+func TestN74_OtherAccountRemoved(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("message", m("110", "110", "a"))
+		c.Notify("message", `{"message_id":"120","log_id":"120","room_id":"a","from":{"user_id":"erin"},"body":{"text":"x"}}`)
+		applied(h)
+		c.Notify("user", `{"new":{},"old":{"user_id":"erin"}}`)
+		ur := waitFor[UserRemoved](h)
+		if ur.UserID != "erin" || !slices.Equal(ur.Rooms, []string{"a"}) {
+			t.Errorf("event %+v", ur)
+		}
+		inspect(h, func(s *store.Store) {
+			if _, ok := s.Message(120); ok {
+				t.Error("erin's message kept")
+			}
+			if _, ok := s.Message(110); !ok {
+				t.Error("another message went")
+			}
+		})
+		c.Notify("message", m("130", "130", "a"))
+		if got := applied(h); !slices.Equal(got, []string{"130@130"}) {
+			t.Errorf("applied after %v", got)
+		}
+	})
+}

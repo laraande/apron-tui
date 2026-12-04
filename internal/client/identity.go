@@ -79,6 +79,18 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// N71: "new": {} with old: the account and its records are gone.
 		return l.accountRemoved()
 	}
+	for _, x := range []*proto.User{u.New, u.You} {
+		if x != nil && !removed {
+			l.store.Unremove(x.UserID) // N94: an account that exists
+		}
+	}
+	if removed {
+		// N74: another account and its records are gone.
+		if id := oldID(u.Old); id != "" {
+			l.userRemoved(id)
+		}
+		return nil
+	}
 	if u.You == nil && !oldIsMe && !removed && u.New != nil && u.New.UserID != me {
 		l.otherUser(u.New, u.Old)
 		return nil
@@ -188,6 +200,17 @@ func (l *loop) listAgain() error {
 		l.listID = ""
 	}
 	return l.list()
+}
+
+// userRemoved forgets another account the server removed, and its
+// records (§3.3.3 "Clients forget the user and the user's records", N74):
+// the store drops them and marks where its messages were; a room named
+// after its people is named again without it.
+func (l *loop) userRemoved(uid string) {
+	rooms := l.store.ForgetUser(uid)
+	delete(l.st.names, uid)
+	l.resendPeople(rooms)
+	l.emit(UserRemoved{UserID: uid, Rooms: rooms})
 }
 
 // accountRemoved ends the session for good when the server removed this
