@@ -150,6 +150,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
+| N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2001,6 +2002,31 @@ emoji into others.
   mode 2027 the view draws a same-width stand-in for the cluster (design
   §9.1). Found by the M2.2d2 spec review.
 - Test: `TestN90_ReactionKeyKeepsJoiners`.
+
+### N91. When a thread is opened, and which H its first recovery takes (§4.3.5, §4.2.3)
+
+§4.3.5: "a thread loads when the user opens it". Step 1 buffers "when
+live delivery starts", but a thread may be opened hours later, and its
+`latest_log_id` in room record frames is stale by rule: messages in a
+thread do not cause `updated` (§4.2.3).
+
+- Questions: what counts as opening, and for how long? Must a client
+  buffer a thread it has not opened, or may it apply its live records and
+  take another H when it opens it?
+- Interim:
+  - The UI opens a joined thread when the pane watches it. It stays
+    opened, tracked and recovered after a reconnect, until it is left or
+    reset by a listing, or the account changes. The watched room always
+    counts as opened. A thread that is not joined is never tracked (V-P-8).
+  - A thread not opened applies its live records directly. When it is
+    opened, H is the greater of the frame's `latest_log_id` and the
+    newest record that came live, then step 3's newest page with
+    `before: H`. From the frame's H alone, C stayed behind what was
+    shown, and the next live record covered records that eviction had
+    dropped from the direct thread (found by the code and spec reviews).
+- Tests: `TestN91_OpenThreadHeadIncludesLiveRecords`,
+  `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`,
+  `TestN91_OpenedUntilLeftOrAccountChange`.
 
 ## Closed
 

@@ -119,6 +119,11 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.newIdentity = true
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || !same && l.server.HasCapability("rooms")
+	if !same {
+		// N91: the threads the previous account opened are not this
+		// one's; the watched room still counts (trackable).
+		clear(l.st.opened)
+	}
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
 		// Step 1, N70: the new user_id takes the old one's positions,

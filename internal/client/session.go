@@ -82,8 +82,8 @@ type Config struct {
 	Start, Rebuild StartMode
 	// OpenThreads treats every joined thread as opened: it is tracked and
 	// recovers like a top-level room (docs/DESIGN.md §6.3). tail sets it,
-	// since it prints every joined room; the UI opens threads one by one
-	// (M3).
+	// since it prints every joined room; the UI opens each thread it
+	// watches (openWatched).
 	OpenThreads bool
 	// Positions holds the saved checkpoint C0 of each room, by user_id
 	// then room_id: where tail --resume starts (docs/DESIGN.md §6.2). At
@@ -241,6 +241,11 @@ type sessionState struct {
 	// private rooms, which the UI names after them when untitled (N85).
 	// Only these users' names are kept.
 	names map[string]string
+	// opened are the rooms the UI watched, until the room is left or
+	// reset, or the account changes: a joined thread among them is
+	// tracked and recovers like a top-level room (docs/DESIGN.md §6.3;
+	// §4.3.5 "a thread loads when the user opens it"; N91).
+	opened map[string]bool
 }
 
 // loop is the state of one connection.
@@ -373,6 +378,8 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 		case f := <-s.cmds:
 			f(nil)
 		case <-s.watchPoke:
+			// Between connections: the next listing tracks it.
+			s.st.open(s.watched())
 			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)
 		case <-ctx.Done():
 			return false
@@ -630,6 +637,7 @@ func (l *loop) run() error {
 			l.evict()
 			l.viewChanged()
 		case <-l.s.watchPoke:
+			l.openWatched()
 			l.s.sendView(l.st, l.emit, true)
 		}
 	}
