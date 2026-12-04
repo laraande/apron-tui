@@ -255,14 +255,14 @@ function draw(o){
   if(o.quit)return padLines([fit([["$ apron-tui",""]],W,G),fit([["$ ",""],[" ","cu"]],W,G),[],fit([["apron-tui has quit (Ctrl+C). Press Enter to start it again.","f"]],W,G)],W,H);
   if(W<30||H<8){const l=[fit([[W>=29?"apron-tui: terminal too small":"terminal too small",""]],W,G)];while(l.length<H)l.push([sp(W)]);return l}
   const L=drawShell(o,G);
-  if(top(o)==="SWITCH")switcher(o,G,L);
+  if(topOf(o)==="SWITCH")switcher(o,G,L);
   return L;
 }
 function padLines(l,W,H){l=l.slice(0,H);while(l.length<H)l.push([sp(W)]);return l}
-const top=o=>o.stack[o.stack.length-1];
+const topOf=o=>o.stack[o.stack.length-1];
 
 function statusLine(o,G,W){
-  const t=top(o);
+  const t=topOf(o);
   const cur=ROOMS.find(r=>r.id===o.cur);
   const items=["live",SERVERS[cur.srv].title];
   let hint=t==="SELECT"?"? help"+G.sep+"1-9 room"+G.sep+"i back":t==="SWITCH"?"Enter go"+G.sep+"Esc close":"Esc select"+G.sep+"Ctrl+K rooms";
@@ -308,7 +308,7 @@ function paneLines(o,G,w,n){
   return all.map(l=>fit(l,w,G));
 }
 function inputLine(o,G,w){
-  const t=top(o);
+  const t=topOf(o);
   const segs=[[G.pr,t==="INSERT"?"b":"f"],[o.draft,""]];
   if(t==="INSERT")segs.push([" ","cu"]);
   return fit(segs,w,G);
@@ -416,7 +416,7 @@ function step(d,key){const all=ordered();const i=all.findIndex(r=>r.id===S.cur);
 function press(key){
   if(S.quit){if(key==="Enter"){S.quit=false;S.stack=["INSERT"];log(key,"apron-tui starts again")}render();return}
   if(key==="Ctrl+C"){S.quit=true;log(key,"quit, in every mode");render();return}
-  const t=top(S);
+  const t=topOf(S);
   if(t==="SWITCH")switchKey(key);
   else if(key==="Ctrl+K"){S.stack.push("SWITCH");S.query="";S.sel=0;log(key,"open the switcher")}
   else if(key==="Ctrl+N")step(1,key);
