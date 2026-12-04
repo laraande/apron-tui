@@ -461,3 +461,31 @@ func inCov(cov []Segment, l LogID) bool {
 	}
 	return false
 }
+
+// §3.5.4: a message records the message_id its reply_to names, bare or a
+// snapshot, so the pane can quote the target; anything else names none.
+func TestReplyTo(t *testing.T) {
+	s := New(Config{})
+	for _, c := range []struct {
+		id    int
+		reply string
+		want  LogID
+	}{
+		{1, `{"message_id":"5"}`, 5},
+		{2, `{"message_id":"6","log_id":"7","room_id":"r","body":{}}`, 6},
+		{3, `null`, 0},
+		{4, `{"message_id":"x"}`, 0},
+		{5, `"5"`, 0},
+		{6, `{}`, 0},
+	} {
+		s.ApplyMessage(jsontext.Value(fmt.Sprintf(`{"message_id":"%d","log_id":"%d","room_id":"r","body":{},"reply_to":%s}`, c.id+10, c.id+10, c.reply)))
+		m, _ := s.Message(LogID(c.id + 10))
+		if m.ReplyTo != c.want {
+			t.Errorf("reply_to %s: ReplyTo = %d, want %d", c.reply, m.ReplyTo, c.want)
+		}
+	}
+	s.ApplyMessage(msg(30, 30, "r"))
+	if m, _ := s.Message(30); m.ReplyTo != 0 {
+		t.Errorf("no reply_to: ReplyTo = %d", m.ReplyTo)
+	}
+}
