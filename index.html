@@ -89,15 +89,15 @@ summary{cursor:pointer;color:var(--mut)}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): the help screen (M2.2g)"><a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <span class="id">M2.2g</span> the help screen</li><li class="off" title="fix(sanitize): one width table for the layout and the renderer"><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer</li><li title="feat(ui): sidebar and switcher (M2.2c)"><a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <span class="id">M2.2c</span> sidebar and switcher</li></ul></dd>
   <dt>To plan</dt><dd>2 of 3 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(pages-index): breadcrumbs on the site and a bar on each mockup"><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> breadcrumbs on the site and a bar on each mockup</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(pages-index): breadcrumbs on the site and a bar on each mockup"><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> breadcrumbs on the site and a bar on each mockup</li><li class="off" title="docs(design): the server panel and log"><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> the server panel and log</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 3 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/55">#55</a></p><ul><li><b>Code review</b> (/code-review high): 8 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec-architect review:</b> no blocking findings.</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>Short review of the hint commit</b> (abe3f10, after the PR opened): a one-line change to the selection hint, with <code>TestHelpHintInSelection</code> (failed before the change) and two updated <code>TestShellGolden</code> files.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/56">#56</a></p><ul><li><b>Code review</b> (/code-review high): 7 findings.</li><li><b>Security review:</b> no findings at the threshold.</li><li><b>Spec-architect review:</b> no spec violation.</li><li><b>Re-check of the fixes:</b> one bug.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/57">#57</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 9 findings:</li><li><b>Security review</b> (<code>/security-review</code>): one finding, a public thread could forge the private lock (above).</li><li><b>Spec review</b> (spec-architect): 8 findings plus the Tracker.</li><li><b>Re-check of the fixes</b>: one bug, a room whose catch-up had failed got <code>…</code> back for good after an identity change.</li><li><b>After the reviews</b>: the thread sort fix and the backlog item got a short review of their own.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>15 runs: 12 passed, 2 cancelled, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>15 runs: 14 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>16 runs: 13 passed, 2 cancelled, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>16 runs: 15 passed, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 59 min, longest 7 h 27 min (<a href="https://github.com/laraande/apron-tui/pull/55">#55</a>)</dd>
  </dl>
 </article>
@@ -131,8 +131,8 @@ summary{cursor:pointer;color:var(--mut)}
    <p><a href="https://github.com/laraande/apron-tui/pull/53">#53</a></p><ul><li><b>Code review</b> (<code>/code-review</code>, high) on the first version, 6 findings:</li><li><b>Re-check of the fixes:</b> one finding.</li><li><b>Security review</b> (<code>/security-review</code>, first version): no findings.</li><li><b>Spec review:</b> not run.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/54">#54</a></p><ul><li><b>Code review</b>, 5 findings, all fixed:</li><li><b>Security review</b>, 1 finding, fixed: the item said S-L3 holds &#34;by construction&#34;.</li><li><b>Re-check:</b> done by me only.</li><li><b>PLAN change:</b> no findings (#47 and #51 are merged).</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>60 runs: 48 passed, <span class="bad">1 failed</span> (lint on <a href="https://github.com/laraande/apron-tui/actions/runs/47177842998">ci/pages-previews</a>), 6 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47179264396">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47176216817">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47161378313">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47150721390">docs/plan</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47144376686">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47135337560">m2/recovery-edges</a>), 5 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>60 runs: 60 passed · median 1 min</dd>
+  <dt>CI</dt><dd>62 runs: 49 passed, <span class="bad">1 failed</span> (lint on <a href="https://github.com/laraande/apron-tui/actions/runs/47177842998">ci/pages-previews</a>), 7 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47179264396">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47176216817">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47161378313">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47161378313">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47150721390">docs/plan</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47144376686">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47135337560">m2/recovery-edges</a>), 5 cancelled · median 2 min</dd>
+  <dt>CodeQL</dt><dd>61 runs: 61 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 9 min, longest 2 h 22 min (<a href="https://github.com/laraande/apron-tui/pull/43">#43</a>)</dd>
  </dl>
  <details><summary>1 note: Mockups on Pages, and this journal</summary>
@@ -167,7 +167,7 @@ summary{cursor:pointer;color:var(--mut)}
    <p><a href="https://github.com/laraande/apron-tui/pull/34">#34</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 9 findings, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect), 3 findings beyond the code review:</li></ul>
   </details></dd>
   <dt>CI</dt><dd>45 runs: 33 passed, <span class="bad">1 failed</span> (test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46916121809">main</a>), 3 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46956158745">m1/keys-record</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46951751051">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46939772116">main</a>), 8 cancelled · median 1 min</dd>
-  <dt>CodeQL</dt><dd>45 runs: 45 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>46 runs: 46 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 12 min, longest 1 h 41 min (<a href="https://github.com/laraande/apron-tui/pull/24">#24</a>)</dd>
  </dl>
 </article>
@@ -222,7 +222,8 @@ summary{cursor:pointer;color:var(--mut)}
 </section>
 <section>
  <h2>Open previews</h2>
- <ul><li><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> feat(pages-index): breadcrumbs on the site and a bar on each mockup
+ <ul><li><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> docs(design): the server panel and log
+ <span class="links"><a href="pr-preview/pr-59/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> feat(pages-index): breadcrumbs on the site and a bar on each mockup
  <span class="links"><a href="pr-preview/pr-58/">preview</a></span></li></ul>
 </section>
 <section>
