@@ -1,0 +1,345 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/exp/golden"
+)
+
+// TestHelpListsWorkingBindings is the help's rule (CLAUDE.md, the M2.2g
+// mockup): the shell handles exactly the actions marked works, and the
+// help lists exactly their keys, no more and no fewer. A slice that wires
+// up an action without marking it, or marks one it did not wire up, fails
+// here.
+func TestHelpListsWorkingBindings(t *testing.T) {
+	listed := map[string][]string{} // key → help names it is listed under
+	for _, g := range helpGroups() {
+		for _, e := range g.entries {
+			for _, b := range e.keys {
+				listed[b.key] = append(listed[b.key], e.name)
+			}
+		}
+	}
+	for _, r := range bindings {
+		m := NewShell(oneServer(), Options{})
+		_, handled := m.do(r.act, "", tea.KeyPressMsg{})
+		if handled != r.works {
+			t.Errorf("%s: handled %v, marked works %v", r.name, handled, r.works)
+		}
+		for _, b := range r.keys {
+			in := len(listed[b.key]) > 0
+			if r.works && !in {
+				t.Errorf("%s works, but the help does not list %q", r.name, b.key)
+			}
+			if !r.works && in && !otherWorkingRowHas(r.act, b.key) {
+				t.Errorf("%s does not work yet, but the help lists %q", r.name, b.key)
+			}
+		}
+		for _, c := range r.commands {
+			if in := len(listed[c]) > 0; in != (r.works && commandsWork) {
+				t.Errorf("%s: command %s listed %v", r.name, c, in)
+			}
+		}
+	}
+}
+
+// otherWorkingRowHas reports whether a working row other than a's binds key.
+func otherWorkingRowHas(a action, key string) bool {
+	for _, r := range bindings {
+		if r.act == a || !r.works {
+			continue
+		}
+		for _, b := range r.keys {
+			if b.key == key {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A key of an action that does not work yet does nothing: Ctrl+K (the
+// switcher, M2.2c) neither types nor changes the mode.
+func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
+	m := NewShell(oneServer(), Options{})
+	if cmd := keys(m, "ctrl+k", "enter", "esc", "j", "G", "1"); cmd != nil {
+		t.Errorf("a command: %v", cmd)
+	}
+	if got := badges(m); got != "INSERT>SELECT" || len(m.draft) != 0 {
+		t.Errorf("stack %s, draft %q", got, string(m.draft))
+	}
+}
+
+// The help's keys (the M2.2g mockup, agreed 2026-12-03): ? in selection
+// mode or F1 anywhere opens it; Esc or q closes it; ? and F1 in it do
+// nothing; / types a filter, Enter keeps it, Esc clears it first and then
+// closes the help; Ctrl+C still quits.
+func TestHelpKeys(t *testing.T) {
+	m := NewShell(oneServer(), Options{})
+	feed(m, tea.WindowSizeMsg{Width: 72, Height: 22})
+	steps := []struct {
+		keys      []string
+		stack     string
+		filter    string
+		filtering bool
+	}{
+		{[]string{"?"}, "INSERT", "", false}, // types in the input
+		{[]string{"backspace", "esc", "?"}, "INSERT>SELECT>HELP", "", false},
+		{[]string{"?", "f1", "i", "x"}, "INSERT>SELECT>HELP", "", false},
+		{[]string{"q"}, "INSERT>SELECT", "", false},
+		{[]string{"i", "f1"}, "INSERT>HELP", "", false},
+		{[]string{"/"}, "INSERT>HELP", "", true},
+		{typed("q?sel"), "INSERT>HELP", "q?sel", true}, // q types in the filter
+		{[]string{"backspace", "backspace", "backspace", "backspace"}, "INSERT>HELP", "q", true},
+		{[]string{"backspace", "enter"}, "INSERT>HELP", "", false},
+		{[]string{"/", "s", "e", "l", "enter"}, "INSERT>HELP", "sel", false},
+		{[]string{"esc"}, "INSERT>HELP", "", false}, // the filter first
+		{[]string{"/", "x", "esc"}, "INSERT>HELP", "", false},
+		{[]string{"esc"}, "INSERT", "", false}, // then the help
+	}
+	for i, s := range steps {
+		keys(m, s.keys...)
+		if got := badges(m); got != s.stack {
+			t.Errorf("step %d %q: stack %s, want %s", i, s.keys, got, s.stack)
+		}
+		if string(m.filter) != s.filter || m.filtering != s.filtering {
+			t.Errorf("step %d %q: filter %q (typing %v), want %q (%v)", i, s.keys, string(m.filter), m.filtering, s.filter, s.filtering)
+		}
+	}
+	keys(m, "f1", "/")
+	if !quits(keys(m, "ctrl+c")) {
+		t.Error("Ctrl+C does not quit in the help")
+	}
+}
+
+// A paste goes into the filter while it is typed, its first line only.
+func TestHelpFilterPaste(t *testing.T) {
+	m := NewShell(oneServer(), Options{})
+	keys(m, "f1")
+	feed(m, tea.PasteMsg{Content: "ignored"})
+	keys(m, "/")
+	feed(m, tea.PasteMsg{Content: "sel\r\nmore" + strings.Repeat("x", 200)})
+	if got := string(m.filter); got != "sel" {
+		t.Errorf("filter %q", got)
+	}
+	feed(m, tea.PasteMsg{Content: strings.Repeat("y", 200)})
+	if len(m.filter) != maxFilter {
+		t.Errorf("filter of %d runes", len(m.filter))
+	}
+}
+
+// The filter matches part of a name or of a key, in any case.
+func TestHelpFilter(t *testing.T) {
+	for _, tt := range []struct {
+		filter string
+		want   []string // the names listed
+	}{
+		{"", []string{"Reconnect now", "Redraw the screen", "Quit", "This help", "Selection mode", "Selection mode, input empty", "Delete backward", "Back to the input", "This help"}},
+		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
+		{"ctrl+", []string{"Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
+		{"?", []string{"This help"}},
+		{"zzz", nil},
+	} {
+		m := NewShell(oneServer(), Options{})
+		m.filter = []rune(tt.filter)
+		var got []string
+		f := strings.ToLower(tt.filter)
+		for _, g := range helpGroups() {
+			for _, e := range g.entries {
+				if helpMatches(e, f, false) {
+					got = append(got, e.name)
+				}
+			}
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%q: %q, want %q", tt.filter, got, tt.want)
+		}
+	}
+}
+
+func TestHelpKeyName(t *testing.T) {
+	for _, tt := range []struct {
+		key, uni, ascii string
+	}{
+		{"ctrl+c", "Ctrl+C", "Ctrl+C"},
+		{"up", "↑", "Up"},
+		{"shift+up", "Shift+↑", "Shift+Up"},
+		{"alt+enter", "Alt+Enter", "Alt+Enter"},
+		{"f1", "F1", "F1"},
+		{"pgdown", "PgDn", "PgDn"},
+		{"esc", "Esc", "Esc"},
+		{"?", "?", "?"},
+		{"G", "G", "G"},
+		{"alt+1", "Alt+1", "Alt+1"},
+	} {
+		if got := helpKeyName(tt.key, false); got != tt.uni {
+			t.Errorf("%s: %q", tt.key, got)
+		}
+		if got := helpKeyName(tt.key, true); got != tt.ascii {
+			t.Errorf("%s ascii: %q", tt.key, got)
+		}
+	}
+}
+
+// TestHelpGolden pins the help (UX-4, the M2.2g mockup's options): a box
+// over the screen, the whole screen under 60 columns, the filter typed and
+// kept, no match, a list that scrolls, NO_COLOR and ASCII.
+func TestHelpGolden(t *testing.T) {
+	servers, ev := twoServers()
+	for _, tc := range []struct {
+		name string
+		o    Options
+		w, h int
+		keys []string
+	}{
+		{"box100", Options{}, 100, 26, []string{"esc", "?"}},
+		{"box72", Options{}, 72, 22, []string{"f1"}},
+		{"full59", Options{}, 59, 22, []string{"f1"}},
+		{"phone", Options{}, 44, 22, []string{"f1"}},
+		{"nocolor", Options{NoColor: true}, 72, 22, []string{"f1"}},
+		{"ascii", Options{ASCII: true}, 72, 22, []string{"f1"}},
+		{"filtering", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l"}},
+		{"filtered", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l", "enter"}},
+		{"nomatch", Options{}, 72, 22, []string{"f1", "/", "z", "z"}},
+		{"scroll", Options{}, 72, 14, []string{"f1"}},
+		{"scrolled", Options{}, 72, 14, []string{"f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j"}},
+		{"min30x8", Options{}, 30, 8, []string{"f1"}},
+		{"min60x8", Options{}, 60, 8, []string{"f1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
+			keys(m, tc.keys...)
+			if m.top() != modeHelp {
+				t.Fatalf("the help is not open: %s", badges(m))
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// The box covers the screen's middle; what is left and right of it stays,
+// wide characters included, and every row keeps the screen's width.
+func TestHelpBoxOverWideText(t *testing.T) {
+	servers, ev := twoServers()
+	ev = append(ev, serverMsg{1, nil})
+	for w := narrowWidth; w <= 130; w++ {
+		m := shellWith(Options{}, w, 20, []Server{servers[0], {Address: "wss://中文聊天室中文聊天室中文.example/"}}, ev...)
+		keys(m, "f1")
+		checkGrid(t, m, w, 20)
+	}
+}
+
+// line.take and line.drop split a line by cells, never inside a cluster.
+func TestLineTakeDrop(t *testing.T) {
+	l := line{glyph("ab", stPlain), glyph("中文", stBold), glyph("cd", stFaint)}
+	for n := 0; n <= 8; n++ {
+		tk, dr := l.take(n), l.drop(n)
+		if tk.width() != n || dr.width() != 8-n {
+			t.Errorf("%d: take %d cells %q, drop %d cells %q", n, tk.width(), linePlain(tk), dr.width(), linePlain(dr))
+		}
+		if strings.Contains(linePlain(tk), "…") {
+			t.Errorf("%d: take cut with …: %q", n, linePlain(tk))
+		}
+	}
+	if got := linePlain(l.take(3)); got != "ab " {
+		t.Errorf("take(3) = %q", got)
+	}
+	if got := linePlain(l.drop(3)); got != " 文cd" {
+		t.Errorf("drop(3) = %q", got)
+	}
+}
+
+func linePlain(l line) string { return ansi.Strip(l.styled(true)) }
+
+// Review fixes (#55): each case failed before its fix.
+
+// At 60×8 the box had no room for a single key; the help then takes the
+// whole screen, as under 60 columns.
+func TestHelpSmallHeightShowsKeys(t *testing.T) {
+	servers, ev := twoServers()
+	for _, w := range []int{60, 64, 100} {
+		for h := minHeight; h <= 10; h++ {
+			m := shellWith(Options{}, w, h, servers, ev...)
+			keys(m, "f1")
+			if !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+T") {
+				t.Errorf("%d×%d: no key listed:\n%s", w, h, ansi.Strip(m.View().Content))
+			}
+			checkGrid(t, m, w, h)
+		}
+	}
+}
+
+// Up scrolls back at once after the screen grows.
+func TestHelpScrollAfterResize(t *testing.T) {
+	m := shellWith(Options{}, 72, 14, nil)
+	m.welcome = false
+	keys(m, "f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j")
+	feed(m, tea.WindowSizeMsg{Width: 72, Height: 20})
+	mx := m.helpMaxScroll()
+	keys(m, "k")
+	if m.helpScroll != max(mx-1, 0) {
+		t.Errorf("scroll %d after k, want %d", m.helpScroll, max(mx-1, 0))
+	}
+}
+
+// With a filter kept, the status bar says what Esc does: it clears it.
+func TestHelpHintWithKeptFilter(t *testing.T) {
+	m := shellWith(Options{}, 72, 22, oneServer())
+	keys(m, "f1", "/", "s", "enter")
+	last := ansi.Strip(strings.Split(m.View().Content, "\n")[21])
+	if !strings.Contains(last, "Esc clear") || !strings.Contains(last, "q close") {
+		t.Errorf("status bar: %q", last)
+	}
+}
+
+// While a filter is typed, a key without text changes nothing, and Up and
+// Down scroll the filtered list.
+func TestHelpArrowsWhileFiltering(t *testing.T) {
+	m := shellWith(Options{}, 72, 12, oneServer())
+	keys(m, "f1", "/", "e")
+	keys(m, "down", "down")
+	if m.helpScroll != 2 || string(m.filter) != "e" {
+		t.Errorf("scroll %d, filter %q", m.helpScroll, string(m.filter))
+	}
+	keys(m, "up")
+	if m.helpScroll != 1 {
+		t.Errorf("scroll %d after up", m.helpScroll)
+	}
+	feed(m, tea.KeyPressMsg{Code: tea.KeyF5})
+	if m.helpScroll != 1 || string(m.filter) != "e" {
+		t.Errorf("F5: scroll %d, filter %q", m.helpScroll, string(m.filter))
+	}
+}
+
+// "up" finds ↑ with Unicode glyphs too.
+func TestHelpFilterArrowByName(t *testing.T) {
+	e := helpEntry{keys: []binding{always("up", emptyInput)}, name: "x"}
+	for _, ascii := range []bool{false, true} {
+		if !helpMatches(e, "up", ascii) {
+			t.Errorf("ascii %v: up does not match ↑", ascii)
+		}
+	}
+}
+
+// In the middle of a scroll the title marks rows above and below.
+func TestHelpScrollMarksBoth(t *testing.T) {
+	m := shellWith(Options{}, 72, 14, oneServer())
+	keys(m, "f1", "j", "j")
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "↑↓ more") {
+		t.Errorf("no both-ways mark:\n%s", s)
+	}
+}
+
+// On a narrow screen the close keys win over the scroll keys.
+func TestHelpFooterKeepsCloseKeys(t *testing.T) {
+	m := shellWith(Options{}, 30, 8, oneServer())
+	keys(m, "f1")
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "Esc or q close") || strings.Contains(s, "j/k") {
+		t.Errorf("footer:\n%s", s)
+	}
+}

@@ -12,7 +12,8 @@ import (
 // terminal size, the status bar, the stack of modes with its badge and the
 // one rule for Esc, and the welcome screen of a first run. Rooms (M2.2c),
 // messages (M2.2d), sending and sign-in (M2.3) come later; their keys are in
-// the binding table already and do nothing yet.
+// the binding table already and do nothing yet. The help (slice M2.2g,
+// help.go) lists the keys that work.
 
 // Server is one server of servers.toml, in file order.
 type Server struct {
@@ -43,9 +44,10 @@ type mode uint8
 const (
 	modeInput     mode = iota // INSERT: the default, always at the bottom
 	modeSelection             // SELECT
+	modeHelp                  // HELP: the help overlay (help.go)
 )
 
-func (m mode) badge() string { return [...]string{"INSERT", "SELECT"}[m] }
+func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP"}[m] }
 
 // serverMsg is an event of server i's session.
 type serverMsg struct {
@@ -76,6 +78,11 @@ type Shell struct {
 	height  int
 	stack   []mode // the top receives the keys; never empty
 	draft   []rune // the input's text; one line in this slice
+
+	// The help (help.go): its filter, typed or in use, and its scroll.
+	filter     []rune
+	filtering  bool
+	helpScroll int
 
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
@@ -120,6 +127,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.addr = m.addr[:min(len(m.addr), maxAddress)]
 			m.tried = false
 		}
+		if m.top() == modeHelp && m.filtering {
+			m.addFilter(msg.Content)
+		}
 		// Pasting into the input comes with the input (M2.3, UX-9).
 	case serverMsg:
 		m.event(msg)
@@ -146,16 +156,42 @@ func (m *Shell) event(msg serverMsg) {
 func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
 	if m.welcome {
+		// No help here: the welcome screen's few keys are on it
+		// (docs/DESIGN.md §8.3).
 		return m.welcomeKey(msg, k)
 	}
+	if m.top() == modeHelp {
+		return m.helpKey(msg, k)
+	}
 	selecting := m.top() == modeSelection
-	switch lookup(k, selecting, len(m.draft) == 0) {
+	a := lookup(k, selecting, len(m.draft) == 0)
+	if a == 0 {
+		// A key without a binding types its text in the input.
+		if !selecting && msg.Text != "" {
+			m.draft = append(m.draft, []rune(msg.Text)...)
+		}
+		return nil
+	}
+	if !rowOf(a).works {
+		// Its slice is not in yet (docs/PLAN.md); the help does not list it.
+		return nil
+	}
+	cmd, _ := m.do(a, k, msg)
+	return cmd
+}
+
+// do runs action a, pressed as key k, and reports whether the shell
+// handles a: exactly the rows marked works (TestHelpListsWorkingBindings).
+func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
+	switch a {
 	case actQuit:
 		// Asking first when the outbox is not empty comes with the outbox
 		// (M2.3).
-		return tea.Quit
+		return tea.Quit, true
 	case actRedraw:
-		return tea.ClearScreen
+		return tea.ClearScreen, true
+	case actHelp:
+		m.openHelp()
 	case actSelect:
 		if k == "esc" {
 			m.escape()
@@ -178,19 +214,17 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		if n := len(m.draft); n > 0 {
 			m.draft = m.draft[:n-1]
 		}
-	case 0:
-		// A key without a binding types its text in the input.
-		if !selecting && msg.Text != "" {
-			m.draft = append(m.draft, []rune(msg.Text)...)
-		}
+	default:
+		// Every other action arrives with its slice (docs/PLAN.md).
+		return nil, false
 	}
-	// Every other action arrives with its slice (docs/PLAN.md).
-	return nil
+	return nil, true
 }
 
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
-//  1. close the topmost overlay, popup, or confirm (none exist yet: the
-//     switcher comes in M2.2c, confirm in M2.3, help and view in M2.4);
+//  1. close the topmost overlay, popup, or confirm: the help, whose
+//     filter is cleared first; the switcher comes in M2.2c, confirm in
+//     M2.3, the view in M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
 //  4. in selection mode, return to the input.
@@ -198,6 +232,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 // Esc never discards typed text.
 func (m *Shell) escape() {
 	switch m.top() {
+	case modeHelp:
+		if m.filtering || len(m.filter) > 0 {
+			m.filter, m.filtering, m.helpScroll = nil, false, 0
+		} else {
+			m.pop()
+		}
 	case modeInput:
 		m.push(modeSelection)
 	case modeSelection:

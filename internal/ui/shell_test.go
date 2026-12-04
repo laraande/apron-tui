@@ -80,7 +80,7 @@ func badges(m *Shell) string {
 func oneServer() []Server { return []Server{{Address: "wss://chat.example/"}} }
 
 // TestEscRule pins the mode stack and the one rule for Esc
-// (docs/DESIGN.md §8.2, UX-4), as far as slice M2.2b has modes.
+// (docs/DESIGN.md §8.2, UX-4), as far as slices M2.2b and M2.2g have modes.
 func TestEscRule(t *testing.T) {
 	m := NewShell(oneServer(), Options{})
 	feed(m, tea.WindowSizeMsg{Width: 80, Height: 20})
@@ -92,8 +92,10 @@ func TestEscRule(t *testing.T) {
 		{typed("hi"), "INSERT", "hi"},
 		{[]string{"up"}, "INSERT", "hi"},         // not empty: input history is M2.3
 		{[]string{"esc"}, "INSERT>SELECT", "hi"}, // rule 3; the draft stays
-		{[]string{"j", "k", "?"}, "INSERT>SELECT", "hi"},
-		{[]string{"esc"}, "INSERT", "hi"}, // rule 4
+		{[]string{"j", "k"}, "INSERT>SELECT", "hi"},
+		{[]string{"?"}, "INSERT>SELECT>HELP", "hi"},
+		{[]string{"esc"}, "INSERT>SELECT", "hi"}, // rule 1: the help closes
+		{[]string{"esc"}, "INSERT", "hi"},        // rule 4
 		{[]string{"esc", "i"}, "INSERT", "hi"},
 		{[]string{"backspace", "backspace"}, "INSERT", ""},
 		{[]string{"backspace"}, "INSERT", ""},

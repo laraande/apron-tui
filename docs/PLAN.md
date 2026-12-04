@@ -137,7 +137,7 @@ the phone are checked once, at the end of M2.2.
 |---|---|---|---|---|
 | **a** render | `internal/render`: markdown → styled lines, gutter, reply marker, links as `text <url>`, `NO_COLOR` and ASCII mode | Markdown goldens with gutter and reply marker [S-M3] | done | #40 |
 | **b** welcome + shell | `apron-tui` with no command opens the UI; welcome screen on first run; the four layouts of D§8.1 and "terminal too small"; status bar; mode stack, badge and the `Esc` rule; binding table | [UX-7] layout (the growing input → M2.3); [UX-1] welcome shown (Enter runs the sign-in → M2.3); [UX-4] mode stack and `Esc` rule; [UX-3, decision 9] binding table test, and the table against the recording script; by hand: a 60-column split | done | #47, #51 |
-| **g** help | The help overlay, done before c: `?` in selection mode and `F1` open it; it lists only the keys that work now, grouped by where they work, with a filter (`/`); each binding-table entry gets a "works" mark, set by the slice that wires it up, and keys the server does not support are hidden; later slices add their keys to it | [UX-4] help golden; [UX-N-c] filter, with hidden keys left out rather than greyed (DESIGN §8.3, changed 2026-12-03); [UX-11] `?` only in selection (`/keys` → M2.3) | in review | |
+| **g** help | The help overlay, done before c: `?` in selection mode and `F1` open it; it lists only the keys that work now, grouped by where they work, with a filter (`/`); each binding-table entry gets a "works" mark, set by the slice that wires it up, and keys the server does not support are hidden; later slices add their keys to it | [UX-4] help golden; [UX-N-c] filter and the works mark, with hidden keys left out rather than greyed (DESIGN §8.3, changed 2026-12-03; hiding by server capability → M3.x edit/delete, the first gated key); [UX-11] `?` only in selection (`/keys` → M3.x commands) | in review | #55 |
 | **c** sidebar + switcher | Rooms grouped by server, threads nested, `🔒`, numbers 1–9, `Ctrl+N`/`Ctrl+P`, `Ctrl+K` among joined rooms, `…` counts; rooms learned from messages without `rooms` | `Ctrl+K` switches among joined rooms; [UX-19] `…` counts; [V-UX-14] `Ctrl+C` quits and `Ctrl+K` closes the switcher (asks when the outbox is not empty, and `Up` reaching pending rows → M2.3); [UX-4] switcher golden; works without `rooms` (UI) | planned | |
 | **d** message pane | Author and time grouped, day separators, markdown, reply quote, `(edited)`, tombstone, reactions row, notices; selection mode for scrolling; `render.Body` cached per message snapshot and width (up to ~20 ms each for hostile 8 KiB markdown); `body.format` mapped to `Markdown` (N76) | [UX-4] selection golden; [S-M11] hostile data in what the UI draws (input paths → M2.3) | planned | |
 | **e** pane state rows | `loading…`, no-history row, failure row and `R`, "3 messages from a removed account", guest new identity in the status bar and a notice per room; a row for a server that is not connected and why (N79); the server's warnings: another protocol version (spec 3.1, DESIGN §1, as `tail` prints it) and a token that could not be saved (`Warning`, DESIGN §7.6) | [V-P-1] pane part and `R`; [UX-19] loading rows; [P-m3, UX-10] retry notice and `R`; [N71, N74] other account; [D1] UI part; works without `history` (UI); version and token warnings in the UI (found in the M2.2b spec review) | planned | |
@@ -229,7 +229,7 @@ places lists each part.
 21. The shell:
     - sidebar, pane, input and status bar at four sizes [UX-7]: in review #47 (`TestShellGolden`); the growing input: open (M2.3);
     - welcome screen [UX-1]: in review #47 (`TestWelcomeGolden`); Enter runs the sign-in and keeps the draft: open (M2.3);
-    - mode goldens and the `Esc` rule [UX-4]: in review #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); planned (M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help: planned (M2.2g); view: open (M2.4);
+    - mode goldens and the `Esc` rule [UX-4]: in review #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); planned (M2.2c switcher, M2.2d selection); input and confirm: open (M2.3); help: in review #55 (`TestHelpGolden`, `TestHelpKeys`, `TestEscRule`); view: open (M2.4);
     - binding table test [UX-3, decision 9]: in review #47 (`TestBindingTable`; `i` assumed until the terminals are recorded again, docs/BACKLOG.md);
     - `Ctrl+K` among joined rooms: planned (M2.2c);
     - loading rows and `…` counts [UX-19]: planned (M2.2c counts, M2.2e rows);
@@ -247,13 +247,13 @@ places lists each part.
 
 All open, for the M3.x PRs (sliced when M3 starts):
 
-1. D§8.6–D§8.9 rows with fallbacks.
+1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow is left out of the help, per row, with a test (UX-N-c, from M2.2g).
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
 3. `@mallory` shown as `@mallory` [S-M1].
 4. Edit sends no `ext`; `ext:settings` ignored [P-m7].
 5. Queued edit and reaction against the current state; a lost edit result [P-M2, V-P-6].
 6. Completion with zero-width and look-alike IDs; look-alikes marked in the popup, the member list, and message text (also the M0 "both marked look-alikes" part) [V-S-3].
-7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13].
+7. Reaction picker `:100`; `/help` from the server [V-UX-10, V-UX-13]; `/keys` opens the help and the help lists the commands (`commandsWork`, from M2.2g).
 8. `o` view and copy limits [V-S-7, V-UX-9].
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4, S-L9].

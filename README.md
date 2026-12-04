@@ -83,6 +83,11 @@ next versions. What it has:
   for moving through messages once they are there). `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
+- **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
+  lists the keys that work now, grouped by where they work. `/` and a word
+  filters the list; `Esc` clears the filter, and `Esc` or `q` closes the
+  help. Keys that some terminals do not send are dimmed. The list grows as
+  apron-tui does: a key shows in it once it works.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
   instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
   Text you type stays in the input; `Enter` does not send yet.

@@ -1,0 +1,15 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.e[m┌──────────────────────────────────────────────────────────┐      
+      │ [1mHelp[m                                              [2m↓ more[m │      
+[1m…examp[m│                                                          │      
+[2msigned[m│ [1mAnywhere[m                                                 │      
+      │   [1mCtrl+T[m             Reconnect now                       │      
+      │   [1mCtrl+L[m             Redraw the screen                   │      
+      │   [1mCtrl+C[m             Quit                                │      
+      │   [2mF1[m                 This help                           │      
+      │                                                          │      
+      │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │      
+[2m──────[m└──────────────────────────────────────────────────────────┘[2m──────[m
+[2m› [m                                                                      
+[1;45;30m HELP [m live[2m · [mExample Chat                                     [2mEsc close[m
+-- no cursor

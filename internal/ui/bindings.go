@@ -57,10 +57,30 @@ type binding struct {
 // row is one action of the table.
 type row struct {
 	act      action
-	name     string // the design table's row
+	name     string // the design table's row; the help shows it
 	keys     []binding
 	commands []string // slash commands; each always arrives
 	wheel    bool     // the mouse wheel does it too (optional, D2)
+	// works marks an action the shell handles now. Only such an action's
+	// keys do anything, and only such an action is listed in the help
+	// (CLAUDE.md; TestHelpListsWorkingBindings): the slice that wires an
+	// action up sets it.
+	works bool
+	help  string // the help's name for it, when not name
+}
+
+// commandsWork reports whether slash commands can be typed yet; they come
+// with the input in M2.3, and until then the help lists none.
+const commandsWork = false
+
+// rowOf is the table's row of a; nil for none.
+func rowOf(a action) *row {
+	for i := range bindings {
+		if bindings[i].act == a {
+			return &bindings[i]
+		}
+	}
+	return nil
 }
 
 func always(key string, s scope) binding { return binding{key: key, scope: s} }
@@ -88,24 +108,36 @@ var bindings = []row{
 	{act: actRoomByNumber, name: "Room by number", keys: digits()},
 	// Ctrl+U deletes the line when the input holds text (M2.3).
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
-	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}},
-	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection)}},
+	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true},
+	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection)}, works: true},
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), extra("shift+up", anywhere)}, wheel: true},
 	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), extra("shift+down", anywhere)}, wheel: true},
 	{act: actTop, name: "Scroll the pane", keys: []binding{always("g", inSelection)}},
 	{act: actBottom, name: "Scroll the pane", keys: []binding{always("G", inSelection)}},
 	{act: actPageDown, name: "Scroll the pane", keys: []binding{always("space", inSelection), extra("pgdown", anywhere)}},
 	{act: actPageUp, name: "Scroll the pane", keys: []binding{always("b", inSelection), extra("pgup", anywhere)}},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), extra("f1", anywhere)}, commands: []string{"/keys"}},
-	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
+	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).
 	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}},
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}},
 	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}},
-	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}},
-	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}},
-	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}},
+	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
+	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},
+	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true},
+}
+
+// lookupAnywhere is the action of key where it works anywhere; 0 for none.
+func lookupAnywhere(key string) action {
+	for _, r := range bindings {
+		for _, b := range r.keys {
+			if b.key == key && b.scope == anywhere {
+				return r.act
+			}
+		}
+	}
+	return 0
 }
 
 // lookup returns the action of key in the given state, or 0. A binding of a

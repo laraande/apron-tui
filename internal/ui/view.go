@@ -26,11 +26,12 @@ const (
 // glyphs are the shell's own marks; ASCII mode replaces them (§8.1).
 type glyphs struct {
 	vrule, hrule, tee, prompt, sep string
+	tl, tr, bl, br                 string // the help box's corners
 }
 
 var (
-	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · "}
-	asciiShell   = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - "}
+	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘"}
+	asciiShell   = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+"}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -49,6 +50,7 @@ const (
 	stFaint
 	badgeInput  // the INSERT badge
 	badgeSelect // the SELECT badge
+	badgeHelp   // the HELP badge
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -117,14 +119,17 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold()
 	case stFaint:
 		return a.Faint()
-	case badgeInput, badgeSelect:
+	case badgeInput, badgeSelect, badgeHelp:
 		a = a.Bold()
 		if noColor {
 			return a.Reverse(true)
 		}
 		bg := ansi.Blue
-		if st == badgeSelect {
+		switch st {
+		case badgeSelect:
 			bg = ansi.Yellow
+		case badgeHelp:
+			bg = ansi.Magenta
 		}
 		return a.BackgroundColor(bg).ForegroundColor(ansi.Black)
 	}
@@ -162,7 +167,11 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	if m.welcome {
 		return m.welcomeLines(w, h)
 	}
-	return m.shellLines(w, h)
+	out, cur := m.shellLines(w, h)
+	if m.top() == modeHelp {
+		cur = m.overlayHelp(out, w, h)
+	}
+	return out, cur
 }
 
 // sidebarWidth is the sidebar's width at terminal width w; 0 for none.
@@ -364,8 +373,11 @@ func (m *Shell) status(w int) line {
 	g := m.glyphs()
 	top := m.top()
 	st := badgeInput
-	if top == modeSelection {
+	switch top {
+	case modeSelection:
 		st = badgeSelect
+	case modeHelp:
+		st = badgeHelp
 	}
 	badge := glyph(" "+top.badge()+" ", st)
 	var items []sanitize.Safe
@@ -382,8 +394,15 @@ func (m *Shell) status(w int) line {
 			reason = sanitize.Line(s.problem)
 		}
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
-		if top == modeSelection {
+		switch {
+		case top == modeSelection:
 			hint = "i or Esc back"
+		case top == modeHelp && m.filtering:
+			hint = "Enter keep" + g.sep + "Esc clear"
+		case top == modeHelp && len(m.filter) > 0:
+			hint = "Esc clear" + g.sep + "q close"
+		case top == modeHelp:
+			hint = "Esc close"
 		}
 	}
 	sepW := sanitize.Line(g.sep).Width()
