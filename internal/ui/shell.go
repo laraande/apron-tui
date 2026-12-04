@@ -73,6 +73,9 @@ type server struct {
 	listed   bool // a full listing came on this connection
 	hasRooms bool // the latest server frame lists rooms
 	live     bool // the connection is live
+	// youID and youName are yours, from the latest sign-in: a room's
+	// people are told apart from you (N86).
+	youID, youName string
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -178,7 +181,13 @@ func (m *Shell) event(msg serverMsg) {
 	if msg.i < 0 || msg.i >= len(m.servers) {
 		return
 	}
-	if m.roomEvent(msg.i, msg.ev) {
+	changed := m.roomEvent(msg.i, msg.ev)
+	switch msg.ev.(type) {
+	case client.SignedIn, client.IdentityChanged:
+		changed = true
+	}
+	if changed {
+		m.servers[msg.i].namePeople()
 		m.reorder()
 	}
 	s := &m.servers[msg.i]

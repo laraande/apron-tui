@@ -144,6 +144,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | — (the pane marks your reactions, M2.2d2) | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows` | open, interim |
+| N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople` | open, interim; clarification needed, the user raises it |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName` | open, interim |
+| N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename) | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1855,6 +1858,80 @@ first.
 - Found by the spec review of M2.2d1.
 - Tests: `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`,
   `TestN84_UnsupportedListingShowsRows`.
+### N85. The name of an untitled private room: `room_id` or its people (§4.2, §4.2.4)
+
+The spec's field table (§4.2) says of `title`: "optional plain string;
+absent falls back to `room_id`". The web client (apron-chat/apron-web,
+`peopleTitle` in `src/lib/protocol/client-views.ts`) does otherwise for an
+untitled top-level private room: it names it after its members other than
+you, their names sorted and joined with ", ", or "You" when no one else is
+left, and "Private room" while the members are not known. Its comment says
+the `room_id` "is no name". The demo server makes such a room with only you
+in it (`private_…`), which the web client shows as "You" and the spec's
+rule as `private_1796…`.
+
+- Question for the spec's authors (clarification needed; the user raises
+  it): should the spec name untitled private rooms after their people, as
+  the web client does, so every client shows the same name? And what is the
+  demo's one-member private room for?
+- Interim (the user's call, 2026-12-04): follow the web client, for
+  top-level private rooms whose title shows nothing. Every other room
+  still falls back to `room_id`. Details:
+  - "Private room" until a complete member list came (`room_list` or
+    `room_update` `joined`, §4.2.2); memberships alone are only the
+    changes seen.
+  - A truncated list (`member_count`, §4.2.1) ends in `+N`.
+  - A member whose name shows nothing shows its `user_id`. A name that
+    starts with `@`, `#`, or `~` (or a look-alike) also shows
+    `(@user_id)`, as it could pass for an id or a room; so does a name
+    shared with another user (N86).
+  - Names: the kept current one first (the `users` of `room_list` and
+    `room_update`, a `user` notification, and the user object of a live
+    membership that joins), else the member's recorded object (§3.3.1). A `users` object without `name` clears it:
+    `room_update`'s `users` are taken as complete as the listing's
+    (§4.2.3 does not say). Only the names of these rooms' members are
+    kept.
+  - A membership, a changed name in `users`, a rename in a `user`
+    notification, or memberships in a catch-up page send the room again,
+    so the name follows.
+- Not asked yet, for the same question: what a client shows for a
+  truncated list, and for two rooms that get the same name (every room
+  with unknown members is "Private room", every solo room "You"; the web
+  client has the same property).
+- `tail` still prints the `room_id` for such a room.
+- Tests: `TestN85_PeopleOfUntitledPrivateRoom`,
+  `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`,
+  `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`,
+  `TestN85_UntitledPrivateRoomNamedByPeople`.
+
+### N86. Which users count for `Name (@user_id)` (§3.3.1)
+
+§3.3.1: clients "MUST do this when they know another `user_id` with the
+same name". Rooms named after their people (N85) show other users' names
+outside message rows.
+
+- Question: does "know" include your own `user_id`, and users known only
+  from another room?
+- Interim: yes to both. Among a server's rooms named after their people,
+  a name (by the collision key, design §9.2) held by two `user_id`s, or by
+  one of them and you, shows `Name (@user_id)`. Found by the reviews of
+  N85.
+- Your own name follows a `you` notification (`YouUpdated`).
+- Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`.
+
+### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
+
+Logged records keep the old `user_id`, and "Clients MAY treat it as the new
+identity" (§3.3.3); a removed account (`new: {}`) has its memberships
+dropped (v10). The spec does not say whether the server also sends
+membership records, or whether a client rewrites its member lists.
+
+- Interim: a rename, or a new `user_id` with `old`, of a member of a room
+  named after its people (N85) gives the member its new name, kept under
+  both ids; the member list stays as the server last gave it, under the
+  old `user_id`, until the next listing. A removed account stays in the
+  list until then.
+- Test: `TestN85_NamesFollowUsers`.
 
 ## Closed
 

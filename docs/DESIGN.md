@@ -2085,7 +2085,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   (left, or signed out), the first row becomes current.
 - **Rows.** A room is `#name` (a title that starts with `#` is shown as
   written, N82); a private room `🔒 name` (ASCII `[p] name`),
-  without the `#`; a thread is indented under its room with `↳` (ASCII
+  without the `#` (an untitled top-level private room is named after its
+  other members, `🔒 ken`, or `🔒 You` alone, as the web client does,
+  N85); a thread is indented under its room with `↳` (ASCII
   `->`). A public thread has no `#` to tell it from a private one, so a
   lock (or `[p]`) at the start of its title is dropped; a private thread
   keeps its lock wherever it is named, `#room › 🔒 thread`. The current
