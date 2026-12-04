@@ -76,7 +76,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
-| N17 | Where a transient notice sits | ours | M2 | — | open, interim |
+| N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
@@ -135,18 +135,21 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
 | N74 | Does removing an account erase what it wrote? | upstream | M2 | — | open, interim |
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
-| N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | — (the pane maps the format, M2.2d) | open, interim |
+| N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
-| N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | — (the pane marks your reactions, M2.2d2) | open, interim |
+| N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows` | open, interim |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople` | open, interim; clarification needed, the user raises it |
-| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName` | open, interim |
+| N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart` | open, interim |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename) | open, interim |
+| N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
+| N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
+| N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -480,6 +483,15 @@ A notice without `message_id` has no `log_id` and no time.
 - `tail` (M1.1c) prints a notice with the time it arrived, since it has no
   `log_id` to take a time from (§2.1). A notice without `room_id` prints
   also under a `#room` filter.
+- The message pane (M2.2d2): a notice sorts after the newest message the
+  pane held of its room when it came, or at the time it came (as a
+  `log_id`, §2.1) when that is later; in arrival order, for the session
+  only. A room's newest message may not be held (a room not in view, or
+  before its first page), so the time keeps a notice from sorting above
+  history loaded later. A clock that is off from the server's moves it
+  by that much. Found by the M2.2d2 code and spec reviews. Where a
+  room-less notice goes until the notice log: N89.
+- Test: `TestN17_NoticePlacement`.
 
 ### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
 
@@ -1688,7 +1700,7 @@ nothing of other values, which a later version could add.
 - Question: how does a client show a format it does not know?
 - Interim: as `plain`, the default: shown as written. `render` takes a
   `Markdown` flag; the message pane sets it only for `"markdown"`.
-- Tests: none yet; the pane's mapping is tested in M2.2d.
+- Test: `TestN76_PaneFormatMapping`.
 
 ### N77. IDs that CommonMark emphasis consumes (A.3, §3.5.2, §3.5.5)
 
@@ -1838,7 +1850,7 @@ sends `reactions` that replace your set (§4.7).
   a rename, your earlier reactions are not marked as yours.
 - A possible later change: keep the earlier `user_id`s of a same-account
   change for the session, and compare with all of them.
-- Test: written with the pane's reaction marks (M2.2d2).
+- Test: `TestN83_OwnReactionsByNewestUserID`.
 
 ### N84. What the pane shows between a change to another account and its listing (§3.3.3; design §5.7)
 
@@ -1917,7 +1929,14 @@ outside message rows.
   one of them and you, shows `Name (@user_id)`. Found by the reviews of
   N85.
 - Your own name follows a `you` notification (`YouUpdated`).
-- Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`.
+- The message pane (M2.2d2): the authors of the room's view, the authors
+  it quotes, and you count, so two authors with one name show
+  `Name (@user_id)` in headers and quotes (found by the M2.2d2 spec
+  review). Authors are shown from the recorded `from`, not yet from the
+  kept user object (§3.3.1): the room view carries no users. That comes
+  with M2.4 (PLAN).
+- Tests: `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`,
+  `TestN86_PaneAuthorsToldApart`.
 
 ### N87. Another user's new `user_id` or removed account, and member lists (§3.3.3, §4.2.2)
 
@@ -1932,6 +1951,56 @@ membership records, or whether a client rewrites its member lists.
   old `user_id`, until the next listing. A removed account stays in the
   list until then.
 - Test: `TestN85_NamesFollowUsers`.
+
+### N88. Is a `~` `user_id` a system identity a client may trust for styling? (A.1, A.3)
+
+A.1 (informative) names `~server`, `~room`, and `~private` as system
+identities; A.3 says servers SHOULD NOT assign a `user_id` that starts
+with `~` to a user. A logged message can come from a system identity too.
+
+- Question: may a client treat every `from.user_id` that starts with `~`
+  as the server's, and is that only a SHOULD for servers?
+- Interim: yes. Any message whose `from.user_id` starts with `~`, logged
+  or transient, gets the notice header by its ID and the notice style; its
+  free-text name is never shown, also in a reply quote. A user named like
+  one (`~server`, or `Server`) is shown with `(@user_id)` or by name in a
+  user's style (design §8.5). Found by the M2.2d2 code and spec reviews.
+- Test: `TestN88_SystemIdentityHeaderByID`.
+
+### N89. A transient notice for a room not listed, or with no room before any is listed (§3.5.3, A.1, B.1; N17, N22)
+
+A.1: a client shows a notice "even when it has no room to show it in
+yet"; B.1's welcome comes on every connection, before `auth`.
+
+- Interim, until the server's notice log (M2.4, design §8.13):
+  - A notice whose `room_id` is not a room of the sidebar goes where a
+    room-less one goes; no pane is made for it.
+  - A room-less notice goes to the current room on its server, else the
+    server's first room. With no room yet it is held (up to 16 per
+    server) and placed once there is one, listed or learned from a
+    message.
+  - A room-less notice before sign-in (each connection's welcome) is
+    held until the sign-in, so that a change of account (a guest without
+    a token is a new one each connection, design D1) keeps it.
+  - A room-less notice with the same sender and text as one held replaces
+    it, so the welcome of every connection shows once.
+  - After a change to another account the server's notices go (N84).
+- Found by the M2.2d2 code and spec reviews and the re-check of their
+  fixes.
+- Tests: `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`,
+  `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement`.
+
+### N90. What may be removed from a reaction key before display (§4.7, §3.5.2)
+
+§4.7 counts a key with joiners or variation selectors (a flag, a family,
+a keycap) as one entry. `sanitize.Ident` removes them, which breaks the
+emoji into others.
+
+- Interim: a key is drawn through `sanitize.Line`: controls, escapes, and
+  bidi controls go; joiners and variation selectors stay. Without Unicode
+  mode 2027 the view draws a same-width stand-in for the cluster (design
+  §9.1). Found by the M2.2d2 spec review.
+- Test: `TestN90_ReactionKeyKeepsJoiners`.
 
 ## Closed
 
