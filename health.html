@@ -113,43 +113,43 @@ table+.key,.quiet+.key{margin-top:8px}
 <div class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="./">apron-tui</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Health</span></nav>
 <header class="top"><h1>Repo health</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
-<p class="lede">How big the code is, where it repeats itself and where it is hard to follow, measured on main every night (the trends: the last 30 measured days): here <a href="https://github.com/laraande/apron-tui/commit/e64b85f34b1bae2bffb15180c70d1ef89dde0a48"><code>e64b85f</code></a> on 2026-12-04. A review turns the numbers into recommendations to decide on.</p>
+<p class="lede">How big the code is, where it repeats itself and where it is hard to follow, measured on main every night (the trends: the last 30 measured days): here <a href="https://github.com/laraande/apron-tui/commit/8a4d77c0bd4fe5ac037f9fb7c51c73389de197b1"><code>8a4d77c</code></a> on 2026-12-04. A review turns the numbers into recommendations to decide on.</p>
 <div class="cols">
 <main>
 <div class="tiles">
- <div class="tile"><div class="k">Production Go lines</div><div class="v">17,262</div></div>
- <div class="tile"><div class="k">Test Go lines</div><div class="v">23,123</div></div>
+ <div class="tile"><div class="k">Production Go lines</div><div class="v">17,833</div></div>
+ <div class="tile"><div class="k">Test Go lines</div><div class="v">23,833</div></div>
  <div class="tile"><div class="k">Clone groups</div><div class="v">3</div></div>
- <div class="tile"><div class="k">Functions over 40</div><div class="v">6</div></div>
- <div class="tile"><div class="k">Average complexity</div><div class="v">5.23</div></div>
+ <div class="tile"><div class="k">Functions over 40</div><div class="v">7</div></div>
+ <div class="tile"><div class="k">Average complexity</div><div class="v">5.25</div></div>
 </div>
 <h2>Lines by type</h2>
 <table><thead><tr><th>Type</th><th class="n">Lines</th></tr></thead><tbody>
-<tr><td>Production Go</td><td class="n">17,262</td></tr>
-<tr><td>Unit tests</td><td class="n">23,123</td></tr>
+<tr><td>Production Go</td><td class="n">17,833</td></tr>
+<tr><td>Unit tests</td><td class="n">23,833</td></tr>
 <tr><td>Test infrastructure</td><td class="n">613</td></tr>
 <tr><td>Integration and conformance tests</td><td class="n">187</td></tr>
-<tr><td>Test data, goldens, fuzz seeds</td><td class="n">3,758</td></tr>
+<tr><td>Test data, goldens, fuzz seeds</td><td class="n">3,932</td></tr>
 <tr><td>Tooling Go</td><td class="n">3,751</td></tr>
 <tr><td>Website (mockups, page templates)</td><td class="n">3,671</td></tr>
 <tr><td>CI (workflows, scripts)</td><td class="n">671</td></tr>
-<tr><td>Docs (markdown)</td><td class="n">10,057</td></tr>
+<tr><td>Docs (markdown)</td><td class="n">10,148</td></tr>
 </tbody></table>
 <p class="key">Go lines are code lines, not blank and not <code>//</code> comments; other files are raw lines. The spec submodule is left out. The exact rules: <a href="https://github.com/laraande/apron-tui/blob/main/docs/health/README.md"><code>docs/health/README.md</code></a>.</p>
 <h2>Production and tests by package</h2>
 <table><thead><tr><th>Package</th><th class="n">Code</th><th class="n">Tests</th><th class="n">Ratio</th><th class="barcell"></th></tr></thead><tbody>
-<tr><td><code>internal/ui</code></td><td class="n">4,110</td><td class="n">3,447</td><td class="n">0.8</td><td class="barcell"><div class="hbar"><span class="p" style="width:45%"></span><span class="t" style="width:37.8%"></span></div></td></tr>
-<tr><td><code>internal/client</code></td><td class="n">3,113</td><td class="n">6,018</td><td class="n">1.9</td><td class="barcell"><div class="hbar"><span class="p" style="width:34.1%"></span><span class="t" style="width:65.9%"></span></div></td></tr>
-<tr><td><code>cmd/apron-tui</code></td><td class="n">3,011</td><td class="n">4,747</td><td class="n">1.6</td><td class="barcell"><div class="hbar"><span class="p" style="width:33%"></span><span class="t" style="width:52%"></span></div></td></tr>
-<tr><td><code>internal/store</code></td><td class="n">1,463</td><td class="n">2,134</td><td class="n">1.5</td><td class="barcell"><div class="hbar"><span class="p" style="width:16%"></span><span class="t" style="width:23.4%"></span></div></td></tr>
-<tr><td><code>internal/auth</code></td><td class="n">1,141</td><td class="n">1,668</td><td class="n">1.5</td><td class="barcell"><div class="hbar"><span class="p" style="width:12.5%"></span><span class="t" style="width:18.3%"></span></div></td></tr>
-<tr><td><code>internal/render</code></td><td class="n">1,138</td><td class="n">794</td><td class="n">0.7</td><td class="barcell"><div class="hbar"><span class="p" style="width:12.5%"></span><span class="t" style="width:8.7%"></span></div></td></tr>
-<tr><td><code>internal/proto</code></td><td class="n">804</td><td class="n">1,637</td><td class="n">2.0</td><td class="barcell"><div class="hbar"><span class="p" style="width:8.8%"></span><span class="t" style="width:17.9%"></span></div></td></tr>
-<tr><td><code>internal/sanitize</code></td><td class="n">741</td><td class="n">869</td><td class="n">1.2</td><td class="barcell"><div class="hbar"><span class="p" style="width:8.1%"></span><span class="t" style="width:9.5%"></span></div></td></tr>
-<tr><td><code>cmd/apron-conform-adapter</code></td><td class="n">544</td><td class="n">497</td><td class="n">0.9</td><td class="barcell"><div class="hbar"><span class="p" style="width:6%"></span><span class="t" style="width:5.4%"></span></div></td></tr>
-<tr><td><code>internal/persist</code></td><td class="n">411</td><td class="n">517</td><td class="n">1.3</td><td class="barcell"><div class="hbar"><span class="p" style="width:4.5%"></span><span class="t" style="width:5.7%"></span></div></td></tr>
-<tr><td><code>internal/debuglog</code></td><td class="n">395</td><td class="n">332</td><td class="n">0.8</td><td class="barcell"><div class="hbar"><span class="p" style="width:4.3%"></span><span class="t" style="width:3.6%"></span></div></td></tr>
-<tr><td><code>internal/config</code></td><td class="n">273</td><td class="n">353</td><td class="n">1.3</td><td class="barcell"><div class="hbar"><span class="p" style="width:3%"></span><span class="t" style="width:3.9%"></span></div></td></tr>
+<tr><td><code>internal/ui</code></td><td class="n">4,570</td><td class="n">3,896</td><td class="n">0.9</td><td class="barcell"><div class="hbar"><span class="p" style="width:48.6%"></span><span class="t" style="width:41.4%"></span></div></td></tr>
+<tr><td><code>internal/client</code></td><td class="n">3,199</td><td class="n">6,202</td><td class="n">1.9</td><td class="barcell"><div class="hbar"><span class="p" style="width:34%"></span><span class="t" style="width:66%"></span></div></td></tr>
+<tr><td><code>cmd/apron-tui</code></td><td class="n">3,011</td><td class="n">4,747</td><td class="n">1.6</td><td class="barcell"><div class="hbar"><span class="p" style="width:32%"></span><span class="t" style="width:50.5%"></span></div></td></tr>
+<tr><td><code>internal/store</code></td><td class="n">1,488</td><td class="n">2,211</td><td class="n">1.5</td><td class="barcell"><div class="hbar"><span class="p" style="width:15.8%"></span><span class="t" style="width:23.5%"></span></div></td></tr>
+<tr><td><code>internal/auth</code></td><td class="n">1,141</td><td class="n">1,668</td><td class="n">1.5</td><td class="barcell"><div class="hbar"><span class="p" style="width:12.1%"></span><span class="t" style="width:17.7%"></span></div></td></tr>
+<tr><td><code>internal/render</code></td><td class="n">1,138</td><td class="n">794</td><td class="n">0.7</td><td class="barcell"><div class="hbar"><span class="p" style="width:12.1%"></span><span class="t" style="width:8.4%"></span></div></td></tr>
+<tr><td><code>internal/proto</code></td><td class="n">804</td><td class="n">1,637</td><td class="n">2.0</td><td class="barcell"><div class="hbar"><span class="p" style="width:8.6%"></span><span class="t" style="width:17.4%"></span></div></td></tr>
+<tr><td><code>internal/sanitize</code></td><td class="n">741</td><td class="n">869</td><td class="n">1.2</td><td class="barcell"><div class="hbar"><span class="p" style="width:7.9%"></span><span class="t" style="width:9.2%"></span></div></td></tr>
+<tr><td><code>cmd/apron-conform-adapter</code></td><td class="n">544</td><td class="n">497</td><td class="n">0.9</td><td class="barcell"><div class="hbar"><span class="p" style="width:5.8%"></span><span class="t" style="width:5.3%"></span></div></td></tr>
+<tr><td><code>internal/persist</code></td><td class="n">411</td><td class="n">517</td><td class="n">1.3</td><td class="barcell"><div class="hbar"><span class="p" style="width:4.4%"></span><span class="t" style="width:5.5%"></span></div></td></tr>
+<tr><td><code>internal/debuglog</code></td><td class="n">395</td><td class="n">332</td><td class="n">0.8</td><td class="barcell"><div class="hbar"><span class="p" style="width:4.2%"></span><span class="t" style="width:3.5%"></span></div></td></tr>
+<tr><td><code>internal/config</code></td><td class="n">273</td><td class="n">353</td><td class="n">1.3</td><td class="barcell"><div class="hbar"><span class="p" style="width:2.9%"></span><span class="t" style="width:3.8%"></span></div></td></tr>
 <tr><td><code>internal/out</code></td><td class="n">103</td><td class="n">74</td><td class="n">0.7</td><td class="barcell"><div class="hbar"><span class="p" style="width:1.1%"></span><span class="t" style="width:0.8%"></span></div></td></tr>
 <tr><td><code>internal/notify</code></td><td class="n">15</td><td class="n">36</td><td class="n">2.4</td><td class="barcell"><div class="hbar"><span class="p" style="width:0.2%"></span><span class="t" style="width:0.4%"></span></div></td></tr>
 </tbody></table>
@@ -162,8 +162,9 @@ table+.key,.quiet+.key{margin-top:8px}
 <tr><td><code>(*Shell).roomEvent</code></td><td><code>internal/ui/rooms.go:218</code></td><td class="n">55</td><td><a href="health/2026-12-04-m2.2.html#rec-6">6, open</a></td></tr>
 <tr><td><code>tailWith</code></td><td><code>cmd/apron-tui/tail.go:89</code></td><td class="n">54</td><td><a href="health/2026-12-04-m2.2.html#rec-1">1, open</a></td></tr>
 <tr><td><code>loginWith</code></td><td><code>cmd/apron-tui/login.go:128</code></td><td class="n">44</td><td><a href="health/2026-12-04-m2.2.html#rec-1">1, open</a></td></tr>
+<tr><td><code>(*Store).evictSteps</code></td><td><code>internal/store/limits.go:301</code></td><td class="n">41</td><td></td></tr>
 </tbody></table>
-<p class="key">Cognitive complexity (gocognit) over 40, production code. 924 functions, average cyclomatic complexity 5.23. Biggest files, in raw lines: <code>internal/client/session.go</code> 1,573, <code>internal/client/recover.go</code> 1,313, <code>cmd/apron-tui/signin.go</code> 934, <code>cmd/apron-tui/tail.go</code> 870, <code>internal/ui/pane.go</code> 769, <code>internal/ui/view.go</code> 672.</p>
+<p class="key">Cognitive complexity (gocognit) over 40, production code. 963 functions, average cyclomatic complexity 5.25. Biggest files, in raw lines: <code>internal/client/session.go</code> 1,601, <code>internal/client/recover.go</code> 1,362, <code>cmd/apron-tui/signin.go</code> 934, <code>cmd/apron-tui/tail.go</code> 870, <code>internal/ui/pane.go</code> 862, <code>internal/ui/view.go</code> 703.</p>
 </main>
 <aside>
 <section>
