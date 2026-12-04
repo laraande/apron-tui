@@ -301,3 +301,172 @@ func TestWatchBeforeStore(t *testing.T) {
 		}
 	})
 }
+
+const openThreadRec = `{"room_id":"t","log_id":"5","parent_room_id":"a","latest_log_id":"9","history_log_id":"1"}`
+
+// §4.3.5 "a thread loads when the user opens it" (docs/DESIGN.md §6.3):
+// watching a joined thread loads its history, and from then on it
+// recovers after a reconnect like a top-level room (found by hand on #60:
+// a thread's pane stayed empty).
+func TestWatchOpensThread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(openThreadRec), nil)
+		noRequest(t, c, "history")
+		h.s.Watch("t")
+		hr := c.Take("history", `{"room_id":"t"}`)
+		c.Reply(hr.ID, page("9", "9", false, "9", "1", m("9", "9", "t")))
+		time.Sleep(ViewEvery)
+		vs := views(h)
+		if len(vs) == 0 || !slices.Equal(ids(vs[len(vs)-1]), []store.LogID{9}) {
+			t.Fatalf("the thread's view: %+v", vs)
+		}
+		if p := phaseOf(h, "t"); p != PhaseLive {
+			t.Errorf("phase %v", p)
+		}
+		h.s.Watch("a")
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(`{"room_id":"t","log_id":"5","parent_room_id":"a","latest_log_id":"12","history_log_id":"1"}`), nil)
+		c.Take("history", `{"room_id":"t"}`)
+	})
+}
+
+// A thread watched before the first connection is tracked by its listing.
+func TestWatchOpensThreadBeforeListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		h.s.Watch("t")
+		c := srv.Accept()
+		connect(t, c, listing(openThreadRec), nil)
+		c.Take("history", `{"room_id":"t"}`)
+	})
+}
+
+// A thread that is not joined is never tracked (V-P-8), watched or not:
+// its updates come without its messages.
+func TestWatchUnjoinedThreadStaysDirect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"updated":[{"room_id":"t2","log_id":"220","parent_room_id":"a","title":"T","latest_log_id":"220"}]}`)
+		synctest.Wait()
+		h.s.Watch("t2")
+		synctest.Wait()
+		noRequest(t, c, "history")
+		if p := phaseOf(h, "t2"); p != PhaseDirect {
+			t.Errorf("phase %v", p)
+		}
+	})
+}
+
+// Messages that came live while the thread was not opened stay in view
+// once it is: messages in a thread move no latest_log_id (§4.2.3), so the
+// listing's head is behind them (found by the code review).
+func TestN91_OpenThreadHeadIncludesLiveRecords(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(openThreadRec), nil)
+		c.Notify("message", m("10", "10", "t"))
+		c.Notify("message", m("11", "11", "t"))
+		synctest.Wait()
+		h.s.Watch("t")
+		hr := c.Take("history", `{"room_id":"t","before":"11"}`)
+		c.Reply(hr.ID, page("9", "11", false, "11", "1", m("9", "9", "t"), m("10", "10", "t"), m("11", "11", "t")))
+		time.Sleep(ViewEvery)
+		vs := views(h)
+		if len(vs) == 0 || !slices.Equal(ids(vs[len(vs)-1]), []store.LogID{9, 10, 11}) {
+			t.Fatalf("the thread's view: %+v", vs)
+		}
+		if tip := tipOf(t, h, "t"); tip.Hi != 11 {
+			t.Errorf("T %d, want 11", tip.Hi)
+		}
+	})
+}
+
+// N91: a thread that took more live messages than a room keeps
+// (RoomMessages) while it was direct asks for its newest page from the
+// newest of them, so no trimmed record lies inside its coverage (found by
+// the spec review).
+func TestN91_OpenThreadAfterTrim(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(openThreadRec), nil)
+		lim := store.DefaultLimits()
+		top := 10 + lim.RoomMessages + 5
+		flood(h, c, "t", 10, top)
+		h.s.Watch("t")
+		c.Take("history", fmt.Sprintf(`{"room_id":"t","before":"%d"}`, top))
+	})
+}
+
+// N91: opening a thread sends it again, tracked, so the sidebar shows …
+// while it loads (found by the code review).
+func TestN91_OpenedThreadSentTracked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(openThreadRec), nil)
+		collect(h)
+		h.s.Watch("t")
+		c.Take("history", `{"room_id":"t"}`)
+		tracked := false
+		for _, e := range collect(h) {
+			if u, ok := e.(RoomsUpdated); ok {
+				for _, r := range u.Updated {
+					tracked = tracked || r.ID == "t" && r.Tracked
+				}
+			}
+		}
+		if !tracked {
+			t.Error("no RoomsUpdated with the thread tracked")
+		}
+	})
+}
+
+// N91: a thread stays opened until it is left or the account changes;
+// joined again or listed for another account, it waits to be watched.
+func TestN91_OpenedUntilLeftOrAccountChange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(c *fakeserver.Conn)
+	}{
+		{"left and joined", func(c *fakeserver.Conn) {
+			c.Notify("room_update", `{"left":[{"room_id":"t"}]}`)
+			c.Notify("room_update", `{"joined":[`+openThreadRec+`]}`)
+		}},
+		{"another account", func(c *fakeserver.Conn) {
+			c.Notify("user", `{"you":{"user_id":"bob","name":"Bob"}}`)
+			rl := c.Take("room_list", "")
+			c.Reply(rl.ID, listing(roomRec("a", "100", "1"), openThreadRec))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				connect(t, c, listing(roomRec("a", "100", "1"), openThreadRec), nil)
+				hr := c.Take("history", `{"room_id":"a"}`)
+				c.Reply(hr.ID, page("", "", false, "100", "1"))
+				h.s.Watch("t")
+				hr = c.Take("history", `{"room_id":"t"}`)
+				c.Reply(hr.ID, page("9", "9", false, "9", "1", m("9", "9", "t")))
+				h.s.Watch("a")
+				synctest.Wait()
+				tc.change(c)
+				noRequest(t, c, "history")
+				if p := phaseOf(h, "t"); p != PhaseDirect {
+					t.Errorf("phase %v", p)
+				}
+			})
+		})
+	}
+}

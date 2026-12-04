@@ -130,6 +130,13 @@ func (s *Store) inView(roomID string) bool { return s.view.set && s.view.room ==
 // ViewRoom is the room SetView named, or "" when no room is in view.
 func (s *Store) ViewRoom() string { return s.view.room }
 
+// Joined reports whether the user is in a room, as the latest listing or
+// update said.
+func (s *Store) Joined(roomID string) bool {
+	r := s.rooms[roomID]
+	return r != nil && r.joined
+}
+
 // SetJoined records whether the user is in a room. room_list and
 // room_update set it too. Records of rooms that are not joined are dropped
 // first when the store is over a limit (docs/DESIGN.md §4.6).

@@ -326,11 +326,52 @@ func (l *loop) isThread(room string) bool {
 }
 
 // trackable: the server has history and the room is a joined top-level
-// room (docs/DESIGN.md §6.3). Threads stay direct until the UI opens one
-// (M3).
+// room, or a joined thread the UI opened (docs/DESIGN.md §6.3). Other
+// threads stay direct.
 func (l *loop) trackable(room string) bool {
 	return l.server.HasCapability("history") && proto.ValidOpaqueID(room) &&
-		(l.s.cfg.OpenThreads || !l.isThread(room))
+		(l.s.cfg.OpenThreads || l.st.opened[room] || room == l.s.watched() || !l.isThread(room))
+}
+
+// open notes that the UI opened room, for the rest of the process.
+func (st *sessionState) open(room string) {
+	if room == "" {
+		return
+	}
+	if st.opened == nil {
+		st.opened = map[string]bool{}
+	}
+	st.opened[room] = true
+}
+
+// openWatched opens the room the UI watches: a joined thread that was
+// direct starts its recovery now (§4.3.5 "a thread loads when the user
+// opens it"; found by hand on #60: a thread showed no messages). Before
+// this connection's listing, the listing tracks it.
+func (l *loop) openWatched() {
+	room := l.s.watched()
+	if room == "" || l.st.opened[room] {
+		return
+	}
+	l.st.open(room)
+	if l.server == nil || !l.listed || !l.store.Joined(room) || !l.isThread(room) {
+		return
+	}
+	if t := l.st.tracks[room]; t != nil && t.phase != PhaseDirect {
+		return
+	}
+	// N91: H is the greater of the listing's latest_log_id and the
+	// newest record that came live while it was direct: messages in a
+	// thread move no latest_log_id (§4.2.3). From the listing's H alone,
+	// C would stay behind what is shown, and the next live record would
+	// cover records eviction dropped (found by the code and spec reviews).
+	if ri, _ := l.store.Room(room); ri.Head > l.heads[room] {
+		l.heads[room] = ri.Head
+	}
+	l.trackJoined(room)
+	// The sidebar shows … while it loads (found by the code review).
+	l.emit(RoomsUpdated{Updated: []Room{l.roomOf(room, nil)}})
+	l.pump()
 }
 
 // trackJoined starts tracking a joined room: it waits for a recovery.
@@ -340,6 +381,10 @@ func (l *loop) trackJoined(room string) {
 		// must not stay pending, buffering what never applies.
 		l.untrack(room, true)
 		return
+	}
+	if room == l.s.watched() {
+		// Tracked because the pane shows it: opened from now on (N91).
+		l.st.open(room)
 	}
 	t := l.st.tracks[room]
 	if t == nil {
@@ -934,6 +979,8 @@ func (l *loop) knownOf(user string) map[string]proto.LogID {
 // forget reports that the room's position is gone: the user left it, or
 // it is not joined now.
 func (l *loop) forget(room string) {
+	// A room left or reset is opened again by watching it (N91).
+	delete(l.st.opened, room)
 	if l.st.known != nil {
 		delete(l.knownOf(l.st.userID), room)
 	}

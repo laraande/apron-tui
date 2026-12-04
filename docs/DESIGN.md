@@ -1208,7 +1208,12 @@ it"):
   `latest_log_id` above the persisted `T`, or when a live record arrived for
   it (P-m5). §4.2.3 says messages in a thread do not cause `updated`, so the
   listing and live delivery are the only signals.
-- Opening a thread runs `Recover`. Its checkpoint is `T`, persisted like `C`.
+- Opening a thread runs `Recover`: in the UI, the pane watching a joined
+  thread opens it. Its checkpoint is `T`, persisted like `C`. Its H is the
+  greater of the frame's `latest_log_id` and the newest record that came
+  live while it was direct, since §4.2.3 leaves the frame's value stale
+  (N91). It stays opened until it is left or reset, or the account
+  changes.
   `tail` prints every joined room, so it treats each joined thread as
   opened (`Config.OpenThreads`): a joined thread recovers after a reconnect
   like a top-level room.
