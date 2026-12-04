@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui repo health</title>
+{{template "style"}}
+</head>
+<body>
+<div class="wrap">
+{{template "crumbs" .Crumbs}}
+<header class="top"><h1>Repo health</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
+{{- with .Health}}
+<p class="lede">How big the code is, where it repeats itself and where it is hard to follow{{with .Latest}}, measured on main every night (the trends: the last 30 measured days): here <a href="https://github.com/{{$.Repo}}/commit/{{.Commit}}"><code>{{slice .Commit 0 7}}</code></a> on {{.Date}}{{end}}. A review turns the numbers into recommendations to decide on.</p>
+<div class="cols">
+<main>
+{{- with .Latest}}
+<div class="tiles">
+{{- range $.Health.Tiles}}
+ <div class="tile"><div class="k">{{.Name}}</div><div class="v">{{.Value}}</div>
+ {{- if .Delta}}<div class="d{{if .Worse}} up{{end}}">{{.Delta}} since {{$.Health.Since}}</div>{{end}}
+ {{- if .Points}}<svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Points}}" fill="none" stroke="{{if .Worse}}#ff4f00{{else}}currentColor{{end}}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{{end}}</div>
+{{- end}}
+</div>
+{{- if $.Health.Since}}
+<h2>Since {{$.Health.Since}}</h2>
+{{- if $.Health.Changes}}
+<ul class="changes">
+{{- range $.Health.Changes}}
+ {{- with .Func}}
+ <li><code>{{.Func}}</code> passed cognitive complexity 40 (now {{.Score}}): <code>{{.At}}</code>.{{if .Rec}} <a href="health/{{.Review}}.html#rec-{{.Rec}}">Recommendation {{.Rec}}</a> covers it.{{end}}</li>
+ {{- else}}
+ <li>A new clone group: {{range $i, $p := .Clone}}{{if $i}} and {{end}}<code>{{$p}}</code>{{end}}.</li>
+ {{- end}}
+{{- end}}
+</ul>
+{{- else}}
+<p class="quiet">Nothing crossed a line: no function passed complexity 40, and no new clone group.</p>
+{{- end}}
+{{- end}}
+<h2>Lines by type</h2>
+<table><thead><tr><th>Type</th><th class="n">Lines</th>{{if $.Health.Since}}<th class="n">Since {{$.Health.First}}</th>{{end}}</tr></thead><tbody>
+{{- range $.Health.Types}}
+<tr><td>{{.Name}}</td><td class="n">{{thousands .Lines}}</td>{{if $.Health.Since}}<td class="n">{{.Delta}}</td>{{end}}</tr>
+{{- end}}
+</tbody></table>
+<p class="key">Go lines are code lines, not blank and not <code>//</code> comments; other files are raw lines. The spec submodule is left out. The exact rules: <a href="https://github.com/{{$.Repo}}/blob/main/docs/health/README.md"><code>docs/health/README.md</code></a>.</p>
+<h2>Production and tests by package</h2>
+<table><thead><tr><th>Package</th><th class="n">Code</th><th class="n">Tests</th><th class="n">Ratio</th><th class="barcell"></th></tr></thead><tbody>
+{{- range $.Health.Packages}}
+<tr><td><code>{{.Path}}</code></td><td class="n">{{thousands .Code}}</td><td class="n">{{thousands .Tests}}</td><td class="n">{{.Ratio}}</td><td class="barcell"><div class="hbar"><span class="p" style="width:{{.CodePct}}%"></span><span class="t" style="width:{{.TestsPct}}%"></span></div></td></tr>
+{{- end}}
+</tbody></table>
+<p class="key"><i class="p"></i>production <i class="t"></i>tests</p>
+<h2>Hot spots</h2>
+{{- if $.Health.Hot}}
+<table><thead><tr><th>Function</th><th>Where</th><th class="n">Complexity</th><th>Review</th></tr></thead><tbody>
+{{- range $.Health.Hot}}
+<tr><td><code>{{.Func}}</code></td><td><code>{{.At}}</code></td><td class="n">{{.Score}}</td><td>{{if .Rec}}<a href="health/{{.Review}}.html#rec-{{.Rec}}">{{.Rec}}, open</a>{{end}}</td></tr>
+{{- end}}
+</tbody></table>
+{{- else}}
+<p class="quiet">No function is over cognitive complexity 40.</p>
+{{- end}}
+<p class="key">Cognitive complexity (gocognit) over 40, production code. {{.Funcs}} functions, average cyclomatic complexity {{printf "%.2f" .Cyclo}}.
+{{- with .Biggest}} Biggest files, in raw lines: {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f.File}}</code> {{thousands $f.Lines}}{{end}}.{{end}}</p>
+{{- else}}
+<p class="quiet">No numbers yet: the first are measured on main's next publish.</p>
+{{- end}}
+</main>
+<aside>
+<section>
+ <h2>Reviews</h2>
+ {{- if .Reviews}}
+ <ul>{{range .Reviews}}<li><a href="health/{{.Name}}.html">{{reviewLabel .}}</a>{{if .Open}} <span class="tag now">{{.Open}} open</span>{{end}}</li>{{end}}</ul>
+ {{- else}}
+ <p>No review yet.</p>
+ {{- end}}
+ <p style="margin-top:8px">A review is done at each move between milestones, or when asked: "run the repo health review".</p>
+</section>
+<section>
+ <h2>How it is measured</h2>
+ <p>Every night on main, with pinned versions of dupl, gocyclo and gocognit, by <code>.github/scripts/health-measure.sh</code>.</p>
+</section>
+</aside>
+</div>
+{{- end}}
+</div>
+</body>
+</html>

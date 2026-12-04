@@ -1,0 +1,6 @@
+{"date":"2026-12-04","commit":"d27a04d7e87226ffbb85d6d4827ebf268d5986cf","lines":{"production":16348,"tests":22302,"testdata":3058,"docs":9580},
+ "packages":[{"path":"internal/ui","code":3397,"tests":2847},{"path":"internal/notify","code":15,"tests":36}],
+ "clones":[["cmd/apron-tui/login.go:236,247","cmd/apron-tui/tail.go:244,255"],["internal/ui/help.go:477,482","internal/ui/switcher.go:173,178"]],
+ "funcs":872,"avg_cyclo":5.21,
+ "hot":[{"score":55,"pkg":"ui","func":"(*Shell).roomEvent","at":"internal/ui/rooms.go:137"},{"score":54,"pkg":"main","func":"tailWith","at":"cmd/apron-tui/tail.go:89"}],
+ "biggest":[{"file":"internal/client/session.go","lines":1392},{"file":"internal/client/recover.go","lines":1298}]}
