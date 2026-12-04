@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: {{.Review.Title}}</title>
+{{template "style"}}
+</head>
+<body>
+<div class="wrap">
+{{template "crumbs" .Crumbs}}
+{{- with .Review}}
+<header class="top"><h1>{{.Title}}</h1><a class="repo" href="https://github.com/{{$.Repo}}/blob/main/docs/health/{{.File}}">The review on GitHub</a></header>
+<p class="lede">To decide on a recommendation, change its <code>Decision:</code> line in <code>docs/health/{{.File}}</code>, in a pull request, to <code>accepted</code> (it becomes a backlog item or a plan row) or <code>ignored: &lt;reason&gt;</code>.
+ <span class="tag{{if .Open}} now{{end}}">{{.Open}} open</span> <span class="tag done">{{.Accepted}} accepted</span> <span class="tag off">{{.Ignored}} ignored</span></p>
+{{- with .About}}
+<ul class="about">{{range .}}<li>{{template "review-item" .}}</li>{{end}}</ul>
+{{- end}}
+{{- $r := .}}
+<div class="mocks">
+{{- range .Sections}}
+<section{{if eq .Heading "Verdict"}} class="verdict"{{end}}>
+<h2>{{.Heading}}</h2>
+{{- if .Recs}}
+{{- range $r.Recs}}
+<article class="rec" id="rec-{{.Num}}">
+ <header><span class="num">{{.Num}}</span><h3>{{inline .Title}}</h3><span class="tag {{if eq .State "open"}}now{{else if eq .State "accepted"}}done{{else}}off{{end}}">{{.State}}</span></header>
+ <dl>
+ {{- range .Fields}}<dt>{{.Label}}</dt><dd>{{inline .Text}}</dd>{{end}}
+ <dt>Decision</dt><dd>{{.State}}{{with .Note}}: {{inline .}}{{end}}</dd>
+ </dl>
+</article>
+{{- end}}
+{{- end}}
+{{- range .Blocks}}
+{{- if .Table}}{{with .Table}}{{$t := .}}
+<table><thead><tr>{{range $i, $c := .Head}}<th{{if and $t.Right (index $t.Right $i)}} class="n"{{end}}>{{inline $c}}</th>{{end}}</tr></thead><tbody>
+{{- range .Rows}}<tr>{{range $i, $c := .}}<td{{if and $t.Right (index $t.Right $i)}} class="n"{{end}}>{{inline $c}}</td>{{end}}</tr>{{end}}
+</tbody></table>
+{{- end}}
+{{- else if .Items}}
+<ul>{{range .Items}}<li>{{template "review-item" .}}</li>{{end}}</ul>
+{{- else}}
+<p>{{inline .Text}}</p>
+{{- end}}
+{{- end}}
+</section>
+{{- end}}
+</div>
+{{- end}}
+</div>
+</body>
+</html>
+{{define "review-item"}}{{if .Label}}<b>{{.Label}}:</b> {{end}}{{inline .Text}}{{end}}

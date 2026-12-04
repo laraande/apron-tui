@@ -24,6 +24,8 @@ func TestTrail(t *testing.T) {
 		{57, "plan", "", "apron-tui(../../) › PR #57 preview(./) › Plan"},
 		{57, "mockups", "", "apron-tui(../../../) › PR #57 preview(../) › Mockups"},
 		{57, "mockup", "journal", "apron-tui(../../../) › PR #57 preview(../) › Mockups(./) › journal"},
+		{0, "health", "", "apron-tui(./) › Health"},
+		{0, "review", "2026-12-04, during M2.2", "apron-tui(../) › Health(../health.html) › 2026-12-04, during M2.2"},
 	} {
 		var parts []string
 		for _, c := range trail(tc.preview, tc.page, tc.name) {
