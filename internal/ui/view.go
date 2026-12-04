@@ -20,7 +20,6 @@ const (
 	narrowWidth  = 60 // from here, the narrow sidebar; below, none
 	sidebarFull  = 24
 	sidebarSmall = 14
-	hostWidth    = 20 // a sidebar this wide also shows each server's host
 	welcomeWidth = 64 // the welcome screen's text is at most this wide
 )
 
@@ -193,7 +192,7 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		out = append(out, line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, max(w-side-1, 0)), stFaint)})
 	} else {
 		// No sidebar: a one-line header names where the pane is (§8.1).
-		out = append(out, m.header().fit(w))
+		out = append(out, m.header(w).fit(w))
 		for range body - 1 {
 			out = append(out, line{}.fit(w))
 		}
@@ -208,27 +207,57 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	return out, cur
 }
 
-// name is how server s is named: its title, or the host of its address.
+// name is how server s is named (N78, as the web client does): its title,
+// or else its address as people read it, the host and path without the
+// scheme or a trailing / (servers can share a host under different paths).
 func (s server) name() sanitize.Safe {
 	if s.titled() {
 		return sanitize.Ident(s.title)
 	}
-	return s.host()
+	return sanitize.Ident(s.label())
+}
+
+// label is s's address as people read it, raw: drawn only through
+// sanitize. The path is escaped, as the web client's URL.pathname is: a
+// look-alike letter or a control shows as %XX, never as what it imitates.
+func (s server) label() string {
+	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
+		return u.Host + strings.TrimRight(u.EscapedPath(), "/")
+	}
+	return s.addr
+}
+
+// nameIn is s's name in at most cells cells: a title cut at its end; an
+// untitled server's host and path when they fit, else its host alone, cut
+// from the left so that its end shows (N78).
+func (s server) nameIn(cells int) sanitize.Safe {
+	if s.titled() {
+		t := sanitize.Ident(s.title)
+		return sanitize.Fit(t, min(cells, t.Width()))
+	}
+	if l := sanitize.IdentTail(s.label(), maxHost); l.Width() <= cells {
+		return l
+	}
+	return cutLeft(s.host(), cells)
 }
 
 // titled reports whether the server has a title that shows: one of only
-// controls does not, and then the host is its name (and not drawn twice).
+// controls does not, and then its address (host and path) is its name, and
+// the host is not drawn twice.
 func (s server) titled() bool { return sanitize.Ident(s.title).Width() > 0 }
 
-func (s server) host() sanitize.Safe {
+// host is the host of s's address, raw, with a port that is not the
+// default (the address is normalized): shown with a title, which a server
+// can copy. Drawn only through cutLeft.
+func (s server) host() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
-		return sanitize.Ident(u.Host)
+		return u.Host
 	}
-	return sanitize.Ident(s.addr)
+	return s.addr
 }
 
-// sidebar draws n rows of width w: each server's name, its host when there
-// is room, and "signed out" for a server without an account. Rooms come in
+// sidebar draws n rows of width w: each server's name, its host under a
+// title (N78), and "signed out" for a server without an account. Rooms come in
 // M2.2c. The last column is left blank, before the rule.
 func (m *Shell) sidebar(w, n int) []line {
 	var rows []line
@@ -236,9 +265,10 @@ func (m *Shell) sidebar(w, n int) []line {
 		if i > 0 {
 			rows = append(rows, line{})
 		}
-		rows = append(rows, line{sp(s.name(), stBold)})
-		if w >= hostWidth && s.titled() {
-			rows = append(rows, line{sp(s.host(), stFaint)})
+		rows = append(rows, line{sp(s.nameIn(w-1), stBold)})
+		if s.titled() {
+			// N78: always, as the web client does; cut from the left.
+			rows = append(rows, line{sp(cutLeft(s.host(), w-1), stFaint)})
 		}
 		switch {
 		case s.problem != "":
@@ -274,17 +304,42 @@ func (m *Shell) current() *server {
 
 // header is the room header of the narrow layout. Without rooms yet, it
 // names the current server.
-func (m *Shell) header() line {
+func (m *Shell) header(w int) line {
 	s := m.current()
 	if s == nil {
 		return line{}
 	}
-	l := line{sp(s.name(), stBold)}
-	if s.titled() {
-		l = append(l, glyph(m.glyphs().sep, stFaint), sp(s.host(), stFaint))
+	if !s.titled() {
+		return line{sp(s.nameIn(w), stBold)}
 	}
-	return l
+	// N78: the host has the room first, cut from the left; the title takes
+	// the rest, at least minTitle cells of it.
+	sep := glyph(m.glyphs().sep, stFaint)
+	avail := w - sep.text.Width()
+	host := cutLeft(s.host(), avail-min(s.name().Width(), minTitle))
+	return line{sp(s.nameIn(avail-host.Width()), stBold), sep, sp(host, stFaint)}
 }
+
+// minTitle is the fewest cells of a title the header keeps beside a host.
+const minTitle = 8
+
+// cutLeft is raw, cleaned as an identifier, in at most cells cells: whole,
+// or its end after a …. A host's end (its registrable domain) is the part a
+// copycat cannot share, so it is the part kept (N78), however long the host
+// (Ident would cut it at 64 cells, from the end).
+func cutLeft(raw string, cells int) sanitize.Safe {
+	if cells <= 0 {
+		return sanitize.Safe{}
+	}
+	if whole := sanitize.IdentTail(raw, maxHost); whole.Width() <= cells {
+		return whole
+	}
+	return sanitize.Line("\u2026" + sanitize.IdentTail(raw, cells-1).String())
+}
+
+// maxHost bounds an address's cells for cutLeft: a DNS name has at most
+// 253 bytes, and a path for the label is cut long before this.
+const maxHost = 1 << 12
 
 // input draws the input line, the end of the draft in view, and returns
 // the cursor's column.
@@ -321,7 +376,9 @@ func (m *Shell) status(w int) line {
 		hint = "Ctrl+C quits"
 	} else {
 		if s := m.current(); s != nil {
-			items = append(items, sanitize.Line(stateText(*s)), s.name())
+			// At most Ident's 64 cells; an untitled server's host keeps its
+			// end there too (N78).
+			items = append(items, sanitize.Line(stateText(*s)), s.nameIn(sanitize.MaxIdentWidth))
 			reason = sanitize.Line(s.problem)
 		}
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
