@@ -340,6 +340,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the agreed order is in DESIGN §8.4 with a golden test;
   any local state follows DESIGN §7.7; README says how to change it.
 
+### Rooms you have not joined, in the sidebar
+
+- **What:** the sidebar lists joined rooms only (DESIGN §8.4). The web
+  client also lists, under "Other Rooms", the rooms you can see but have
+  not joined, each with its member count. From M3.x, apron-tui reaches
+  them only through `Ctrl+K` and `/join`.
+- **Proposal:** a collapsed "Other rooms" heading under each server's
+  rooms. The sidebar cursor (M2.2d4) opens it with `Enter`; each room
+  shows its member count (`member_count`, or the length of `members`,
+  spec 4.2.1). The list comes from `room_list {filter:"not_joined"}`
+  (spec 4.2.1), asked when the heading is opened, not at every start.
+  `Enter` on a room joins it, as in the switcher (never because the
+  cursor passed it, A.4). Unjoined rooms take no number. Sections like
+  the web client's "Rooms" and "Private" may come with it; that, and
+  whether it belongs with "Room order in the sidebar" above, is decided
+  on the item's mockup.
+- **Why later:** it needs the not-joined listing and joining that come
+  with the commands (M3.x); raised by the user on the M2.2d4 mockup
+  (2026-12-04).
+- **Done when:** the heading, its rooms, and joining from it are in DESIGN
+  §8.4 with goldens; a server without `rooms` shows no heading; the help
+  lists its keys.
+
 ### Key profiles: readline/Emacs and vim
 
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
