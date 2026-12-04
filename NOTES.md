@@ -98,7 +98,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost` | open, interim |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
-| N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList` | open, interim |
+| N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
@@ -139,6 +139,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
+| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
+| N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
+| N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -859,7 +862,10 @@ not say whether that can happen, nor which wins. The same question holds for
 - Interim: in `room_list`, `joined` wins (it is the current state). In
   `room_update`, `left` wins (a frame reports one change, and the leave is
   the later one when both are present).
-- Test: `TestN39_JoinedWinsOverLeftInRoomList`.
+- Tests: `TestN39_JoinedWinsOverLeftInRoomList`,
+  `TestN39_LeftWinsInRoomUpdate` (M2.2c: the room is not reported joined,
+  and the session does not track it; it used to start a recovery for a
+  room nobody shows).
 
 ### N40. What "compared after normalization" covers (§1)
 
@@ -1751,6 +1757,53 @@ first stopped the whole UI for any of them.
   `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`,
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
   `TestN79_CancelledWhileAsking`.
+
+### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
+
+`room_list`'s `joined` holds "joined rooms at all depths", and users join a
+thread like any room, so a joined thread's parent need not be joined.
+`parent_room_id` "MUST refer to an existing visible room", but nothing
+limits the depth, and a client may still receive one that is not a valid
+id or names the room itself. The spec does not say whether leaving a
+parent leaves its threads, nor how to show a thread without its parent.
+
+- Question (upstream): may a joined thread's parent be unjoined, or a
+  thread? Does leaving a room leave its threads?
+- Interim (M2.2c): the sidebar lists such a thread as a room, by its own
+  name, and nests only a thread whose parent is a joined room that is not
+  itself a thread; a cycle puts both rooms at the top. A
+  `parent_room_id` that is not a valid id, or the room's own, is shown as
+  no parent. To the session every room with a `parent_room_id` is a thread:
+  direct until opened (design §6.3), so none of these shows `…`.
+- Tests: `TestN80_RoomsListedCarryParentAndPrivate`,
+  `TestN80_ThreadWithoutJoinedParentIsARoom`.
+
+### N81. An identity change on a server without `rooms` (§3.3.3, §3.4; design §5.7)
+
+After an identity change the connection "receives the deliveries for the
+rooms of the new identity". With `rooms`, the next full listing replaces
+the joined rooms (design §5.7 step 4). Without it, nothing lists the new
+identity's rooms, so the old identity's rooms cannot be told apart from
+the new one's, and design §5.7's reason for removing them (the new
+identity may not see them) has no path.
+
+- Question (ours): drop every room on an identity change without `rooms`,
+  and learn them again from messages, or keep them?
+- Interim (M2.2c): they stay; the probe's partial listing merges. A room
+  the new identity cannot see gets no new messages. The `…` comes back on
+  tracked rooms when the account is not the same (`SameAccount` false).
+- Test: none yet; the sidebar half is in `TestEllipsisFollowsTracked`.
+
+### N82. A room title that starts with `#` (§4.2)
+
+A room's `title` is a plain string; the UI shows a room as `#name`. A title
+that already starts with `#` would show as `##name`, while the order ignores
+one leading `#`.
+
+- Interim (M2.2c): a title that starts with `#` is shown as written, with
+  no second `#`, and sorts without it.
+- Observe: whether apron-go/10 and the demo allow or strip a leading `#`.
+- Test: `TestN82_TitleWithHashNotDoubled`.
 
 ## Closed
 

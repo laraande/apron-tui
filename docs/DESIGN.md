@@ -2064,11 +2064,47 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Thread "changed" `◦` | D§6.4 | `rooms` | - |
 | Muted `[m]` and dim | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
-| Number `1`–`9` next to the first nine rooms | Local | - | - |
+| Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |
 | `Ctrl+K` fuzzy switcher | Joined rooms and known unjoined threads from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). | `rooms` | Joined or known rooms only |
 
-- The order of rooms is stable while counts fill in after a start. The
-  `active_room` of the last run is restored and recovered first.
+- **Order** (agreed on the M2.2c mockup, 2026-12-04). Servers in the order of
+  `servers.toml`. Each server's rooms alphabetically, by the name shown
+  (title, else `room_id`), case and a leading `#` ignored, then by
+  `room_id`; each room's threads alphabetically under it. A thread whose
+  parent is not among the joined rooms, or is itself a thread, is listed as
+  a room (N80). The protocol has
+  no favorites or per-user order (`room_list` gives an activity order when
+  listing, §4.2.1); refining the order is in docs/BACKLOG.md. The order of
+  rooms is stable while counts fill in after a start. The `active_room` of
+  the last run is restored and recovered first (M2.2f; until then, the
+  first row is current until the user moves). When the current room goes
+  (left, or signed out), the first row becomes current.
+- **Rows.** A room is `#name` (a title that starts with `#` is shown as
+  written, N82); a private room `🔒 name` (ASCII `[p] name`),
+  without the `#`; a thread is indented under its room with `↳` (ASCII
+  `->`). A public thread has no `#` to tell it from a private one, so a
+  lock (or `[p]`) at the start of its title is dropped; a private thread
+  keeps its lock wherever it is named, `#room › 🔒 thread`. The current
+  room is drawn in reverse video. A room the session tracks shows `…` at
+  the row's end until it has recovered once, or its recovery failed (the
+  failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
+  it tracks; the UI does not work it out. Under 60 columns there
+  is no sidebar: the header names the room and its server.
+- **Switcher** (the M2.2c mockup's options). A box near the top of the
+  screen, like the help; under 60 columns, the whole screen above the
+  status bar. The query line `Go to` is at the top, the best match under it,
+  marked `▶`, its matched letters underlined; with more than one server
+  each row ends with its server. A thread is named `#room › thread`. A
+  query matches a room whose name holds its letters in order, case
+  ignored; fewer cells between the first and last letter rank higher.
+  With nothing typed, the list starts with the room before the current one,
+  then the others visited, most recent first, then the rest in sidebar
+  order, the current room last: `Ctrl+K` `Enter` flips between two rooms.
+  `↑`/`↓` and `Ctrl+P`/`Ctrl+N` move, Enter goes, `Esc` closes at once, also
+  with text typed (D§8.2). `Ctrl+K` in the help closes the help and opens
+  the switcher; the other room keys do nothing there. M2.2c lists joined
+  rooms only; unjoined threads, `room_list {filter:"not_joined"}` and
+  joining on Enter (table above) come with the commands (M3.x).
 - With more than one server, the switcher shows a server tag, and two rooms
   with one name show `#general · chat.example`. `/join #x` resolves only
   within the current server.

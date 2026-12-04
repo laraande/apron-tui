@@ -137,13 +137,28 @@ func helpKeyName(k string, ascii bool) string {
 	return strings.Join(parts, "+")
 }
 
+// shownKeys is keys as the help draws them: the nine room numbers as one
+// key, 1-9 and Alt+1-9.
+func shownKeys(keys []binding) []binding {
+	var out []binding
+	for i := 0; i < len(keys); i++ {
+		b := keys[i]
+		if p, ok := strings.CutSuffix(b.key, "1"); ok && i+8 < len(keys) && keys[i+8].key == p+"9" {
+			b.key = p + "1-9"
+			i += 8
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
 // helpMatches reports whether an entry matches the filter f (lower case):
 // part of its name or of a key's label.
 func helpMatches(e helpEntry, f string, ascii bool) bool {
 	if f == "" || strings.Contains(strings.ToLower(e.name), f) {
 		return true
 	}
-	for _, b := range e.keys {
+	for _, b := range slices.Concat(e.keys, shownKeys(e.keys)) {
 		// The drawn name, and the words for it: "up" finds ↑ as well.
 		for _, n := range []string{helpKeyName(b.key, ascii), helpKeyName(b.key, true), b.key} {
 			if strings.Contains(strings.ToLower(n), f) {
@@ -160,7 +175,7 @@ func (m *Shell) helpRows(w int) []line {
 	f := strings.ToLower(string(m.filter))
 	keysText := func(e helpEntry) string {
 		var ks []string
-		for _, b := range e.keys {
+		for _, b := range shownKeys(e.keys) {
 			ks = append(ks, helpKeyName(b.key, ascii))
 		}
 		return strings.Join(ks, ", ")
@@ -192,7 +207,7 @@ func (m *Shell) helpRows(w int) []line {
 		out = append(out, line{glyph(g.title, stBold)})
 		for _, e := range g.entries {
 			l := line{glyph("  ", stPlain)}
-			for i, b := range e.keys {
+			for i, b := range shownKeys(e.keys) {
 				if i > 0 {
 					l = append(l, glyph(", ", stFaint))
 				}
@@ -402,9 +417,20 @@ func (m *Shell) openHelp() {
 // helpKey handles a key while the help is open. Ctrl+C, Ctrl+L and
 // Ctrl+T work as anywhere; ? and F1 do nothing (agreed on the mockup).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
-	if a := lookupAnywhere(k); a != 0 && a != actHelp && rowOf(a).works {
-		cmd, _ := m.do(a, k, msg)
-		return cmd
+	switch a := lookupAnywhere(k); a {
+	case 0, actHelp, actNextRoom, actPrevRoom, actRoomByNumber:
+		// Rooms do not change behind the help.
+	case actSwitcher:
+		// The switcher takes the help's place: after Enter the room is
+		// in view (the M2.2c code review).
+		m.pop()
+		m.openSwitcher()
+		return nil
+	default:
+		if rowOf(a).works {
+			cmd, _ := m.do(a, k, msg)
+			return cmd
+		}
 	}
 	switch k {
 	case "esc":

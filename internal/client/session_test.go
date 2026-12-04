@@ -39,8 +39,10 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 		t.Fatal(err)
 	}
 	s.rand = func() float64 { return 0.5 } // the middle of each backoff range
+	// The buffer holds a start with thousands of rooms (a RoomRecovered
+	// each): a test reads its events after the loop has run.
 	ctx, cancel := context.WithCancel(t.Context())
-	h := &harness{t: t, srv: srv, s: s, events: make(chan Event, 1024), done: make(chan error, 1), cancel: cancel}
+	h := &harness{t: t, srv: srv, s: s, events: make(chan Event, 1<<14), done: make(chan error, 1), cancel: cancel}
 	go func() { h.done <- s.Run(ctx) }()
 	go func() {
 		for e := range s.Events() {
@@ -184,7 +186,7 @@ func TestGuestSignInAndLive(t *testing.T) {
 	if si := waitFor[SignedIn](h); si.You.UserID != "guest_1" || !si.NewIdentity {
 		t.Errorf("signed in %+v", si)
 	}
-	if rs := waitFor[RoomsListed](h); len(rs.Joined) != 1 || rs.Joined[0] != (Room{"general", "General"}) {
+	if rs := waitFor[RoomsListed](h); len(rs.Joined) != 1 || rs.Joined[0] != (Room{ID: "general", Title: "General", Tracked: true}) {
 		t.Errorf("rooms %+v", rs)
 	}
 	h.waitState(Live)

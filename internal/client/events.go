@@ -99,10 +99,19 @@ type Warning struct {
 	Unsaved bool
 }
 
-// Room is a joined room as listed.
+// Room is a joined room as listed. Its strings are raw server data.
 type Room struct {
 	ID    string
 	Title string // "" when the record has none (§3.4: show the room_id)
+	// Parent is parent_room_id: the room is a thread of that room (§4.2).
+	// "" for a room, and for an id that is not valid.
+	Parent  string
+	Private bool // private: true (§4.2.4)
+	// Tracked: the session recovers the room (docs/DESIGN.md §6.3): until
+	// a RoomRecovered for it, what it shows is not caught up. A thread
+	// that was not opened, and every room on a server without history,
+	// is not tracked (direct).
+	Tracked bool
 }
 
 // RoomsListed reports the joined rooms after a room_list (§4.2.1). On a
@@ -114,6 +123,21 @@ type RoomsListed struct {
 	// full listing: a room missing from it may still be joined.
 	Partial bool
 }
+
+// RoomsUpdated reports a room_update (§4.2.3): rooms joined, room records
+// that changed, and rooms left. Joined and Updated hold the rooms as
+// stored after the update, Tracked as the session tracks them after it. A
+// room in both joined and left is left (N39).
+type RoomsUpdated struct {
+	Joined  []Room
+	Updated []Room
+	Left    []string // room_ids
+}
+
+// RoomRecovered reports that a tracked room's recovery completed: what it
+// shows is caught up (docs/DESIGN.md §6.4). It comes after each recovery,
+// also after a reconnect.
+type RoomRecovered struct{ RoomID string }
 
 // Change is what a message event means for a reader (docs/DESIGN.md §8.12).
 type Change int
@@ -180,6 +204,8 @@ func (StateChanged) event()    {}
 func (ServerChanged) event()   {}
 func (SignedIn) event()        {}
 func (RoomsListed) event()     {}
+func (RoomsUpdated) event()    {}
+func (RoomRecovered) event()   {}
 func (MessageApplied) event()  {}
 func (Notice) event()          {}
 func (RoomRecovery) event()    {}

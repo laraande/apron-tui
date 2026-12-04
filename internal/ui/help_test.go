@@ -62,11 +62,12 @@ func otherWorkingRowHas(a action, key string) bool {
 	return false
 }
 
-// A key of an action that does not work yet does nothing: Ctrl+K (the
-// switcher, M2.2c) neither types nor changes the mode.
+// A key of an action that does not work yet does nothing: Ctrl+U (the
+// member list, M4) and Tab (completion, M3) neither type nor change the
+// mode.
 func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
 	m := NewShell(oneServer(), Options{})
-	if cmd := keys(m, "ctrl+k", "enter", "esc", "j", "G", "1"); cmd != nil {
+	if cmd := keys(m, "ctrl+u", "tab", "ctrl+y", "enter", "esc", "j", "G", "m"); cmd != nil {
 		t.Errorf("a command: %v", cmd)
 	}
 	if got := badges(m); got != "INSERT>SELECT" || len(m.draft) != 0 {
@@ -138,10 +139,13 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Reconnect now", "Redraw the screen", "Quit", "This help", "Selection mode", "Selection mode, input empty", "Delete backward", "Back to the input", "This help"}},
+		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number", "This help", "Selection mode", "Selection mode, input empty", "Delete backward", "Room by number", "Back to the input", "This help"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
+		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
+		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number"}},
 		{"?", []string{"This help"}},
+		{"1-9", []string{"Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
+		{"alt+1-9", []string{"Room by number"}},
 		{"zzz", nil},
 	} {
 		m := NewShell(oneServer(), Options{})
@@ -266,7 +270,7 @@ func TestHelpSmallHeightShowsKeys(t *testing.T) {
 		for h := minHeight; h <= 10; h++ {
 			m := shellWith(Options{}, w, h, servers, ev...)
 			keys(m, "f1")
-			if !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+T") {
+			if !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+K") {
 				t.Errorf("%d×%d: no key listed:\n%s", w, h, ansi.Strip(m.View().Content))
 			}
 			checkGrid(t, m, w, h)

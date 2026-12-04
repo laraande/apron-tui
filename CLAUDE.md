@@ -114,7 +114,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Open the PR with `gh pr create`; the description opens with a
   plain-English summary, one short paragraph per feature or fix (what it
   is, why it's needed, whether you'll notice it today), then lists what
-  changed, how it was tested, what to try by hand in rex, NOTES.md
+  changed, how it was tested, what to try by hand in rex (as task-list
+  checkboxes, `- [ ]`, one per step, for the user to tick), NOTES.md
   changes, and a **Reviews** section summarizing the code, security (and
   spec) review findings and what was done about each.
 - A PR that adds or changes a command, flag, or file location updates

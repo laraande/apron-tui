@@ -1155,17 +1155,13 @@ func (l *loop) applyList(res jsontext.Value) error {
 			l.store.ResetRoom(id)
 		}
 	}
-	var joined []Room
-	for _, raw := range rl.Joined {
-		var r struct {
-			RoomID string `json:"room_id"`
-			Title  string `json:"title"`
-		}
-		if proto.Unmarshal(raw, &r) == nil && proto.ValidOpaqueID(r.RoomID) {
-			joined = append(joined, Room{ID: r.RoomID, Title: r.Title})
-		}
-	}
 	l.listed = true
+	// RoomsListed comes before Live, with each room's Tracked as
+	// trackListed is about to set it.
+	joined := l.roomsOf(rl.Joined)
+	for i := range joined {
+		joined[i].Tracked = l.trackable(joined[i].ID)
+	}
 	l.emit(RoomsListed{Joined: joined})
 	l.goLive()
 	l.trackListed(inJoined)
@@ -1290,6 +1286,46 @@ func (c *candidate) after(l *loop, delivered bool) (Change, bool) {
 		prev = c.prev.Raw
 	}
 	return classify(&c.m, prev), true
+}
+
+// roomOf is room id as the store holds it: its title, parent, and private
+// flag from the room's record, or from raw (the frame's object) when the
+// store refused the record; and whether the session tracks it.
+func (l *loop) roomOf(id string, raw jsontext.Value) Room {
+	r := Room{ID: id, Tracked: l.tracked(id) != nil}
+	if ri, ok := l.store.Room(id); ok && ri.Record != nil {
+		raw = ri.Record
+	}
+	if raw == nil {
+		return r
+	}
+	var rec struct {
+		Title   string `json:"title"`
+		Parent  string `json:"parent_room_id"`
+		Private bool   `json:"private"`
+	}
+	proto.Unmarshal(raw, &rec)
+	r.Title, r.Private = rec.Title, rec.Private
+	// N80: a parent that is not a valid id, or the room itself, is none.
+	if proto.ValidOpaqueID(rec.Parent) && rec.Parent != id {
+		r.Parent = rec.Parent
+	}
+	return r
+}
+
+// roomsOf is the rooms of records list, as stored: one per valid room_id,
+// except those in skip.
+func (l *loop) roomsOf(list []jsontext.Value, skip ...string) []Room {
+	var out []Room
+	for _, raw := range list {
+		var h struct {
+			RoomID string `json:"room_id"`
+		}
+		if raw.Kind() == '{' && proto.Unmarshal(raw, &h) == nil && proto.ValidOpaqueID(h.RoomID) && !slices.Contains(skip, h.RoomID) {
+			out = append(out, l.roomOf(h.RoomID, raw))
+		}
+	}
+	return out
 }
 
 func (l *loop) roomTitle(id string) string {
