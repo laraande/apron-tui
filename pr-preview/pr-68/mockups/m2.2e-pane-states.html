@@ -129,7 +129,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>The pane's state rows</h1>
 <p class="lede">Slice <b>M2.2e</b> of apron-tui. The message pane of M2.2d draws messages, and nothing else: an empty pane may be loading, a room whose history failed looks complete, and a server without history looks as if nothing was ever said. This slice adds the rows that say what the pane is showing and what it is not: <code>loading…</code>; the <b>start</b> and <b>older</b> rows above the oldest message; the <b>failure</b> row with <kbd>R</kbd> to retry; the <b>no-history</b> row after a reconnect on a server without history; the <b>memory-limit</b> row; one row in place of the messages of a <b>removed account</b>; the guest's <b>new identity</b>; and the messages about a <b>server</b> rather than a room: one that is not connected and why, another protocol version, a token that could not be saved.</p>
 <p class="lede">Fixed by the design and not up for decision here: which rows there are and where they sit (D§4.4), their wording (D§4.4, D§5.7, D§8.5), and that <kbd>R</kbd> acts only on a selected row that offers it, because a phone keyboard may capitalize <kbd>r</kbd> (D§8.6). Decided here: how the rows look, and where the few messages without a place of their own go.</p>
-<p class="lede">An orange frame marks the <b>proposed</b> option of each decision; the others are shown with why they are passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
@@ -186,7 +186,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec5"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed without alternatives drawn.</p>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
 <ul class="plain">
 <li><b><kbd>R</kbd></b> acts only on a selected failure row or retry notice; selection mode stops on those rows (and on notices), and skips the others. While one is selected, the hint starts with <code>R retry</code>. <kbd>R</kbd> elsewhere does nothing and says so in no way, as D§8.6 asks. A reconnect retries too (D§6.5).</li>
 <li><b>Retrying</b> turns the row into <code>··· retrying the history… ···</code>; when the recovery completes, the row goes and the messages it hid take its place.</li>
@@ -196,11 +196,11 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>The guest</b>: <code>guest (new identity)</code> next to the server's title in the status bar while the account is a guest without a token, and one notice per room at each new identity, as D§5.7 words it. Try "Drop the connection" in #welcome.</li>
 <li><b>Local notices</b> look like the server's notices of M2.2d: a header of their own, <code>apron-tui</code>, in the notice color, the text italic behind the gutter. They sit at the end of the room, above the input.</li>
 <li><b>A terminal with only servers that are not connected</b> shows the reason in the middle of the pane (in Sizes, below).</li>
-<li><b>Two pull requests</b>, as slice d was: <b>e1</b> the rows of a room's history (loading, start, older, failure and <kbd>R</kbd>, no history, memory limit); <b>e2</b> accounts and servers (removed account, guest identity, not connected, warnings). Each is about 400–500 lines of code by the look of d.</li>
+<li><b>One pull request.</b> Proposed: two, as slice d was (<b>e1</b> the rows of a room's history, <b>e2</b> accounts and servers). Decided 2026-12-04: one, this one.</li>
 </ul>
 
 <h2 class="sec">Sizes</h2>
-<p class="lede">The proposed options at the three widths of D§8.1, and in ASCII without color.</p>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
 <div class="opts" id="sizes"></div>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
@@ -212,8 +212,15 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>Code:</b> the rows in the pane's layout and row map (M2.4's taps need them), selection stopping on rows with a key, <kbd>R</kbd> calling the session's <code>Recover</code>, the warnings and identity events from the client, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR.</li>
 </ul>
 
-<h2 class="sec">Agreed</h2>
-<p class="lede">Nothing yet: the options above are proposals.</p>
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>Rows</b> are centered <code>··· text ···</code> (ASCII <code>... text ...</code>), dim, from column 0, outside the gutter; the failure and removed-account rows in the warning color; a long row breaks at its <code>·</code> (1A).</li>
+<li><b><code>loading…</code></b> sits in the middle of the pane (2A).</li>
+<li><b>A history failure</b> shows the row where messages may be missing and a notice with the server's reason above the input; <kbd>R</kbd> works on either (3A).</li>
+<li><b>A removed account's messages</b> become one row per run, <code>3 messages from a removed account</code>, without the name (4A).</li>
+<li><b>Messages about a server</b> (not connected, another protocol version, a token not saved) are a notice in the room in view, or the first room of that server opened; the sidebar keeps <code>not connected</code> (5A).</li>
+<li><b>The smaller choices</b> above stand as proposed, except the split: the slice is one pull request.</li>
+</ul>
 
 <p class="foot">A hand-written mockup for the pull request of slice M2.2e, <code>docs/mockups/m2.2e-pane-states.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b, the sidebar of M2.2c, the pane of M2.2d. Names, rooms, servers and messages are made up.</p>
 </div></div>
@@ -661,7 +668,7 @@ function pane(host,{title,chosen,why,o,plain}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
   const t=document.createElement("div");t.className="term";termClass(t,o);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"proposed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 // base: a fixed state for a static pane. cur: the room; sel: "R" selects
