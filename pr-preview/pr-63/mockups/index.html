@@ -77,6 +77,35 @@ summary{cursor:pointer;color:var(--mut)}
 .month ul{list-style:none;margin:0;padding:0;font-size:14px}
 .month li{padding:3px 0;border-bottom:1px solid var(--line)}
 .plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
 </style>
 </head>
 <body>
@@ -91,6 +120,7 @@ summary{cursor:pointer;color:var(--mut)}
  <li><span class="id">M2.2b</span><span class="name">welcome &#43; shell</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/47">#47</a> <a href="https://github.com/laraande/apron-tui/pull/51">#51</a> <a class="mock" href="./m2.2b-shell.html">m2.2b-shell.html</a></li>
  <li><span class="id">M2.2g</span><span class="name">help</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <a class="mock" href="./m2.2g-help.html">m2.2g-help.html</a></li>
  <li><span class="id">M2.2c</span><span class="name">sidebar &#43; switcher</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <a class="mock" href="./m2.2c-sidebar.html">m2.2c-sidebar.html</a></li>
+ <li><span class="id">M2.2d</span><span class="name">message pane</span><span class="tag later">in progress: d1 done (#61), d2 (m2/pane)</span> <a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <a class="mock" href="./m2.2d-pane.html">m2.2d-pane.html</a></li>
  <li><span class="name">Not in the plan</span> <a class="mock" href="./health.html">health.html</a></li>
  <li><span class="name">Not in the plan</span> <a class="mock" href="./journal.html">journal.html</a></li>
 </ul>
