@@ -259,8 +259,7 @@ func (l *loop) endConnection() {
 // §4.6), once the frame's records are applied and covered: every handler
 // covers a page in the same step that applies it. Records past the budget
 // that cannot go without breaking I1 stay; the debug log says so once
-// (N38). The watched room does not reach the store's view yet (the
-// pane's position comes with M2.2d2): every room counts as not in view.
+// (N38). The watched room is the store's room in view (syncStoreView).
 func (l *loop) evict() {
 	if l.store == nil {
 		return

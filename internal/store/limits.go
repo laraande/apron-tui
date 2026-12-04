@@ -101,8 +101,9 @@ type viewState struct {
 }
 
 // SetView tells the store which room's pane is in view, for eviction: keep
-// is the least message_id that the viewport and one page around it need (0:
-// all), and atBottom whether the pane shows the newest message. The view
+// is the least message_id that the viewport and one page around it need,
+// and atBottom whether the pane shows the newest message. Keep 0 is the
+// newest EvictKeep messages at the bottom, and all of them elsewhere. The view
 // also marks the room used, for "least recently viewed" (docs/DESIGN.md
 // §4.6). A room that comes into view may load older messages again.
 func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
@@ -125,6 +126,9 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 func (s *Store) ClearView() { s.view, s.stuck, s.roomsStuck = viewState{}, 0, 0 }
 
 func (s *Store) inView(roomID string) bool { return s.view.set && s.view.room == roomID }
+
+// ViewRoom is the room SetView named, or "" when no room is in view.
+func (s *Store) ViewRoom() string { return s.view.room }
 
 // SetJoined records whether the user is in a room. room_list and
 // room_update set it too. Records of rooms that are not joined are dropped
@@ -286,9 +290,16 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 			return
 		}
 	}
-	// 3. The room in view, down to what the viewport needs.
-	if s.view.set && s.view.keep > 0 {
-		if s.trimTo(s.view.room, s.view.keep) {
+	// 3. The room in view, down to what the viewport needs: at the bottom
+	// with no keep, its newest EvictKeep messages, which hold the
+	// viewport and a page (found by the M2.2d2 code review: the watched
+	// room could not be trimmed at all).
+	if s.view.set && (s.view.keep > 0 || s.view.atBottom) {
+		trim := func() bool { return s.trimNewest(s.view.room, s.lim.EvictKeep) }
+		if s.view.keep > 0 {
+			trim = func() bool { return s.trimTo(s.view.room, s.view.keep) }
+		}
+		if trim() {
 			rep.Trimmed = append(rep.Trimmed, s.view.room)
 			rep.ViewLimited = true
 			s.rooms[s.view.room].limited = true

@@ -62,6 +62,13 @@ const (
 	stMatch     // a letter the switcher's query matched: bold, underlined
 	stChosen    // the switcher's row with the ▶: reverse video
 	stChosenMatch
+	// The message pane (pane.go).
+	stAuthor0 // an author's name: bold, in one of five colors (authorStyle)
+	stAuthor1
+	stAuthor2
+	stAuthor3
+	stAuthor4
+	stNotice // a notice's sender ID: bold, in the notice color
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -70,13 +77,23 @@ const (
 type seg struct {
 	text sanitize.Safe
 	st   style
+	// A run of a rendered message line (pane.go) carries render's style in
+	// place of st.
+	rendered bool
+	sgr      ansi.Style
+}
+
+// with is s with text t.
+func (s seg) with(t sanitize.Safe) seg {
+	s.text = t
+	return s
 }
 
 // line is one screen row.
 type line []seg
 
-func sp(s sanitize.Safe, st style) seg { return seg{s, st} }
-func glyph(s string, st style) seg     { return seg{sanitize.Line(s), st} }
+func sp(s sanitize.Safe, st style) seg { return seg{text: s, st: st} }
+func glyph(s string, st style) seg     { return seg{text: sanitize.Line(s), st: st} }
 
 func (l line) width() int {
 	w := 0
@@ -95,7 +112,7 @@ func (l line) fit(w int) line {
 	for _, s := range l {
 		sw := s.text.Width()
 		if used+sw > w {
-			out = append(out, seg{sanitize.Fit(s.text, w-used), s.st})
+			out = append(out, s.with(sanitize.Fit(s.text, w-used)))
 			return out
 		}
 		out = append(out, s)
@@ -117,11 +134,14 @@ func (l line) styled(noColor, grapheme bool) string {
 		if !grapheme {
 			t = sanitize.StandIns(t, wcAlike)
 		}
-		if s.st == stPlain {
+		st := styleOf(s.st, noColor)
+		if s.rendered {
+			st = s.sgr
+		} else if s.st == stPlain {
 			b.WriteString(t.String())
 			continue
 		}
-		b.WriteString(styleOf(s.st, noColor).Styled(t.String()))
+		b.WriteString(st.Styled(t.String()))
 	}
 	return b.String()
 }
@@ -155,6 +175,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold().Underline(true)
 	case stChosenMatch:
 		return a.Reverse(true).Bold().Underline(true)
+	case stAuthor0, stAuthor1, stAuthor2, stAuthor3, stAuthor4, stNotice:
+		a = a.Bold()
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(paneColors[st-stAuthor0])
 	case badgeInput, badgeSelect, badgeHelp, badgeSwitch:
 		a = a.Bold()
 		if noColor {
@@ -173,6 +199,10 @@ func styleOf(st style, noColor bool) ansi.Style {
 	}
 	return a
 }
+
+// paneColors are the authors' five colors and the notices' (M2.2d mockup),
+// from the terminal's palette.
+var paneColors = [...]ansi.BasicColor{ansi.Blue, ansi.Magenta, ansi.Yellow, ansi.Green, ansi.Red, ansi.Cyan}
 
 func (m *Shell) View() tea.View {
 	lines, cursor := m.lines()
@@ -233,19 +263,18 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	side := sidebarWidth(w)
 	body := h - 3 // the rule, the input, the status bar
 	var out []line
+	pw, ph := m.paneSize()
+	pane := m.paneLines(pw, ph)
 	if side > 0 {
 		sl := m.sidebar(side, body)
 		for i := range body {
-			// The pane is empty until messages arrive (M2.2d).
-			out = append(out, append(sl[i], glyph(g.vrule, stFaint)).fit(w))
+			out = append(out, append(append(sl[i], glyph(g.vrule, stFaint), glyph(" ", stPlain)), pane[i]...).fit(w))
 		}
 		out = append(out, line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, max(w-side-1, 0)), stFaint)})
 	} else {
 		// No sidebar: a one-line header names where the pane is (§8.1).
 		out = append(out, m.header(w).fit(w))
-		for range body - 1 {
-			out = append(out, line{}.fit(w))
-		}
+		out = append(out, pane...)
 		out = append(out, line{glyph(strings.Repeat(g.hrule, w), stFaint)})
 	}
 	in, cx := m.input(w)

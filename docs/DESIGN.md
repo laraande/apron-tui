@@ -1881,6 +1881,14 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row**; a second tap on the selected row acts as `Enter` (expand,
     unfold, load);
   - a tap on the input returns to it;
+  - taps on parts of a message (agreed on the M2.2d mockup; the details
+    are settled on the M2.4 mockup): the reactions row opens the `v` view
+    at who reacted; `(edited)` opens it at the earlier versions, once they
+    exist (docs/BACKLOG.md); a reply's `↪` quote line goes to the quoted
+    message when it is loaded; `↓ N newer messages · G` acts as `G`; a day
+    separator does nothing. The pane records what each row it draws holds
+    (message, and header, body, reactions, quote, or the newer row), so
+    that taps need no second layout;
   - a tap never opens a link, never joins, and never sends.
 
   On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
@@ -1890,8 +1898,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   it: `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
   is off. The view overlays (`v`, `o`) turn capture off while they are open.
 - **Time:** `HH:MM`, 24-hour, local time zone (`time_format` in the config). A
-  separator row at each day boundary. Consecutive messages of one sender
-  within 5 minutes share one header.
+  separator row at each day boundary: a rule across the pane with the day in
+  the middle, `── Today ──` (ASCII `-`): Today, Yesterday, then "Wednesday 2
+  December", with the year once it is not this year. Consecutive messages of
+  one sender share one header while each is within 5 minutes of the group's
+  first message, so a header's time is never more than 5 minutes off; another
+  sender, a day separator, or a notice ends the group. The header is the name,
+  then the time, dim; a blank line goes between groups (M2.2d mockup).
 - **Window title:** fixed, `apron-tui`. With `title_unread = true` it is
   `apron-tui (3)`: a local count, never server data.
 
@@ -2120,15 +2133,16 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
-| Author and time, grouped | `from` through the kept user object (§3.3.1), shown as D§4.3 says; time from `message_id` (§2.1) | - | - |
+| Author and time, grouped | `from` through the kept user object (§3.3.1), shown as D§4.3 says; time from `message_id` (§2.1). Header `alice  09:15`: the name bold, in one of five colors from the `user_id` (a help, not a cue), then the time, dim (D§8.1) | - | - |
 | Gutter | Every line of a message, including wrapped and continuation lines, starts in our own gutter column, a dim `▏` (ASCII `:`). Content cannot draw there (D§9.2). | - | - |
 | Markdown | `body.format: "markdown"` is CommonMark; soft break is a hard break; no raw HTML (§3.5.2). The marks of code and headings stay visible (backticks, fences, `#`), in every color mode. `plain`, and markdown over 8 KiB, are shown as written (D§10.1). | - | - |
 | Links | `text <url>`; once when the text equals the URL. A URL in the pane is **not expected to be clickable** in the terminal: the pane draws its own wrapping, and continuation lines start in the gutter. `o` is the way to open or copy a link (D§9.3), and the help says so. | - | - |
 | Reply quote | `reply_to` (§3.5.4); `↪` in the gutter column and one line of the target, or "message unavailable" | - | - |
-| "(edited)" | D§4.4, N7 | - | - |
+| "(edited)" | D§4.4, N7. Dim, at the end of the text, so an edit does not split a group (M2.2d mockup). Earlier versions are a backlog item. | - | - |
 | Tombstone | `deleted: true` (§4.4). Shown also without `edit` (§3.5.3). | - | - |
-| Reactions row `👍 2  🎉 1` | Reaction sets (§4.7). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. | `reactions` | Row hidden |
-| Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient | - | - |
+| Reactions row `👍 2  [🎉 1]` | Reaction sets (§4.7). My own reactions are in brackets, a glyph rather than color (D§8.1). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. Who reacted is listed in the `v` view (D§8.6), not in the pane. | `reactions` | Row hidden |
+| Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
+| Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
 | Long messages | A message over 30 lines is folded to 10 with `… 42 more lines · Enter`; Enter in selection mode unfolds. | - | - |
 | "New messages" divider | Read cursor `R` | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
@@ -2152,7 +2166,12 @@ bar hint names the key while such a row exists.
 ### 8.6 Selection mode
 
 `▶` marks the selected row. Arrow keys or `j`/`k` move; `g`/`G` jump to the
-ends; `Space`/`b` page.
+ends; `Space`/`b` page (a page less two lines; `PgUp`/`PgDn` as extras).
+Entering selection mode selects the newest message; day separators are
+skipped. The selected message has `▶` (ASCII `*`) in place of the gutter on
+every line, so its extent shows without color; with color it is tinted as
+well, and without color the gutter mark is in reverse video, the text plain
+(M2.2d mockup).
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
@@ -2163,7 +2182,7 @@ ends; `Space`/`b` page.
 | `t` | Start a thread | `room_set {parent_room_id, title}`, title prefilled from the message (sanitized, D§9.1); then switch to the new room (§4.2.4). N12. | `rooms` | Hidden in help |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52. Then: `copied — if nothing was copied, press v`. More than one line asks first: `copy 12 lines? y/N`. | - | - |
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
-| `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
+| `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; unfold a long message; load a gap (D§6.4 `LoadGap`) | - | - |
 | `R` / `x` | Retry / discard | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. | - | - |
 | `m` | Mark read | On a gap, failure, or older row: sets `R` past the unloaded part (D§4.5) | - | - |

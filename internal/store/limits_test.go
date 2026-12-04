@@ -196,6 +196,13 @@ func TestEvictOrder(t *testing.T) {
 	if !s.CanLoadOlder("v") {
 		t.Error("coming back into view does not allow loading older")
 	}
+
+	// At the bottom with no keep, step 3 leaves the newest EvictKeep.
+	s = setup(1)
+	s.SetView("v", 0, true)
+	if rep := s.Evict(); !rep.ViewLimited || ids(s, "v") != "24 25" {
+		t.Errorf("at the bottom: report %+v, v = %q", rep, ids(s, "v"))
+	}
 	if got, want := s.Bytes(), recount(s); got != want {
 		t.Errorf("Bytes() = %d, recount = %d", got, want)
 	}

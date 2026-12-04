@@ -382,7 +382,7 @@ func (l line) take(n int) line {
 			return true
 		})
 		// A prefix of safe text by whole clusters is safe text.
-		out = append(out, seg{sanitize.Line(b.String()), s.st})
+		out = append(out, s.with(sanitize.Line(b.String())))
 		break
 	}
 	return out.fit(out.width() + max(n, 0))
@@ -399,7 +399,7 @@ func (l line) drop(n int) line {
 			n -= sw
 		case n > 0:
 			t := sanitize.Tail(s.text.String(), sw-n)
-			out = append(out, glyph(strings.Repeat(" ", sw-n-t.Width()), stPlain), seg{t, s.st})
+			out = append(out, glyph(strings.Repeat(" ", sw-n-t.Width()), stPlain), s.with(t))
 			n = 0
 		default:
 			out = append(out, s)

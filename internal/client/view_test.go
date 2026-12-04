@@ -10,6 +10,7 @@ import (
 	"encoding/json/jsontext"
 
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
 // views drains the events that have arrived and returns the RoomViews.
@@ -245,6 +246,58 @@ func TestN84_UnsupportedListingShowsRows(t *testing.T) {
 		vs := views(h)
 		if len(vs) == 0 || !slices.Equal(ids(vs[len(vs)-1]), []store.LogID{130}) {
 			t.Fatalf("after an unsupported listing: %+v", vs)
+		}
+	})
+}
+
+// The watched room is the store's room in view, at the bottom, so
+// eviction trims other rooms first (docs/DESIGN.md §4.6; owed by d1's spec
+// review).
+func TestWatchSetsStoreView(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		inView := func() (room string) {
+			synctest.Wait()
+			inspect(h, func(s *store.Store) { room = s.ViewRoom() })
+			return room
+		}
+		if r := inView(); r != "" {
+			t.Fatalf("before Watch: %q", r)
+		}
+		h.s.Watch("a")
+		if r := inView(); r != "a" {
+			t.Errorf("after Watch(a): %q", r)
+		}
+		h.s.Watch("b")
+		c.Notify("message", m("101", "101", "a"))
+		time.Sleep(ViewEvery)
+		if r := inView(); r != "b" {
+			t.Errorf("after Watch(b): %q", r)
+		}
+		h.s.Watch("")
+		if r := inView(); r != "" {
+			t.Errorf("after Watch(\"\"): %q", r)
+		}
+	})
+}
+
+// Watched before the first frame, when there is no store yet: the store
+// learns it once the server frame makes one (M2.2d2 spec review).
+func TestWatchBeforeStore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		h.s.Watch("a")
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a","before":"100"}`)
+		c.Reply(hr.ID, page("", "", false, "100", "1"))
+		time.Sleep(ViewEvery)
+		synctest.Wait()
+		var room string
+		inspect(h, func(s *store.Store) { room = s.ViewRoom() })
+		if room != "a" {
+			t.Errorf("in view: %q", room)
 		}
 	})
 }
