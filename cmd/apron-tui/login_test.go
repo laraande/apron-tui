@@ -22,8 +22,8 @@ import (
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
-	"github.com/rivo/uniseg"
 )
 
 // fakeTerm is a terminal whose keys the test types.
@@ -1465,8 +1465,8 @@ func TestShortIdentWidth(t *testing.T) {
 		{"漢字漢字漢字漢字漢字", "漢字漢字漢字…"},
 	} {
 		got := shortIdent(tt.id, 14)
-		if got != tt.want || uniseg.StringWidth(got) > 14 {
-			t.Errorf("%q: %q (%d columns)", tt.id, got, uniseg.StringWidth(got))
+		if got != tt.want || sanitize.StringWidth(got) > 14 {
+			t.Errorf("%q: %q (%d columns)", tt.id, got, sanitize.StringWidth(got))
 		}
 	}
 }

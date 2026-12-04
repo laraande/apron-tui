@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/rivo/uniseg"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // minContent is the fewest cells left for content on a line: a prefix that
@@ -73,26 +75,22 @@ func expandTabs(runs []span) []span {
 	out := make([]span, 0, len(runs))
 	for _, r := range runs {
 		if !strings.ContainsRune(r.text, '\t') {
-			col += uniseg.StringWidth(r.text)
+			col += sanitize.StringWidth(r.text)
 			out = append(out, r)
 			continue
 		}
 		var b strings.Builder
-		state := -1
-		rest := r.text
-		for rest != "" {
-			var c string
-			var w int
-			c, rest, w, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		sanitize.Clusters(r.text, func(c string, w int) bool {
 			if c == "\t" {
 				n := tabStop - col%tabStop
 				b.WriteString(strings.Repeat(" ", n))
 				col += n
-				continue
+				return true
 			}
 			b.WriteString(c)
 			col += w
-		}
+			return true
+		})
 		out = append(out, span{b.String(), r.attr})
 	}
 	return out
@@ -145,20 +143,29 @@ func wrapLogical(runs []span, width int, first, rest []span, mode wrapMode) []Li
 }
 
 // clusters splits s into grapheme clusters with their widths, break
-// opportunities, and attributes.
+// opportunities, and attributes. The clusters and widths come from the
+// client's table (sanitize), so a line measures what the layout and the
+// renderer measure; uniseg gives only the line-break opportunities (UAX
+// #14), taken where they fall on one of the table's cluster ends.
 func clusters(s string, runs []span) []cluster {
-	var cl []cluster
+	breaks := map[int]bool{}
 	state := -1
+	for rest, off := s, 0; rest != ""; {
+		var c string
+		var b int
+		c, rest, b, state = uniseg.StepString(rest, state)
+		off += len(c)
+		if b&uniseg.MaskLine != uniseg.LineDontBreak {
+			breaks[off] = true
+		}
+	}
+	var cl []cluster
 	off := 0
 	ri, runEnd := 0, 0
 	if len(runs) > 0 {
 		runEnd = len(runs[0].text)
 	}
-	rest := s
-	for rest != "" {
-		var c string
-		var b int
-		c, rest, b, state = uniseg.StepString(rest, state)
+	sanitize.Clusters(s, func(c string, w int) bool {
 		for ri < len(runs)-1 && off >= runEnd {
 			ri++
 			runEnd += len(runs[ri].text)
@@ -170,13 +177,14 @@ func clusters(s string, runs []span) []cluster {
 		cl = append(cl, cluster{
 			start:      off,
 			end:        off + len(c),
-			width:      b >> uniseg.ShiftWidth,
-			breakAfter: b&uniseg.MaskLine != uniseg.LineDontBreak,
+			width:      w,
+			breakAfter: breaks[off+len(c)],
 			space:      c == " ",
 			attr:       a,
 		})
 		off += len(c)
-	}
+		return true
+	})
 	return cl
 }
 
@@ -204,7 +212,7 @@ func emit(s string, cl []cluster, pre []span, mode wrapMode) Line {
 func spansWidth(p []span) int {
 	w := 0
 	for _, s := range p {
-		w += uniseg.StringWidth(s.text)
+		w += sanitize.StringWidth(s.text)
 	}
 	return w
 }
@@ -219,7 +227,7 @@ func fitPrefix(p []span, width int) []span {
 	var out []span
 	w := 0
 	for _, s := range p {
-		sw := uniseg.StringWidth(s.text)
+		sw := sanitize.StringWidth(s.text)
 		if w+sw > limit {
 			break
 		}

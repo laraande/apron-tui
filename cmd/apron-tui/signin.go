@@ -17,7 +17,6 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
-	"github.com/rivo/uniseg"
 )
 
 // errCancelled: Ctrl+C, Ctrl+D, or Esc at a prompt, or stdin ended
@@ -918,18 +917,18 @@ func isYes(b []byte) bool {
 // with an ellipsis; a wide character counts two.
 func shortIdent(id string, max int) string {
 	t := sanitize.Ident(id).String()
-	if uniseg.StringWidth(t) <= max {
+	if sanitize.StringWidth(t) <= max {
 		return t
 	}
 	var b strings.Builder
 	w := 0
-	g := uniseg.NewGraphemes(t)
-	for g.Next() {
-		if w+g.Width() > max-1 {
-			break
+	sanitize.Clusters(t, func(c string, cw int) bool {
+		if w+cw > max-1 {
+			return false
 		}
-		w += g.Width()
-		b.WriteString(g.Str())
-	}
+		w += cw
+		b.WriteString(c)
+		return true
+	})
 	return b.String() + "…"
 }

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rivo/uniseg"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -359,15 +358,14 @@ func (l line) take(n int) line {
 			continue
 		}
 		var b strings.Builder
-		g := uniseg.NewGraphemes(s.text.String())
-		for g.Next() {
-			cw := g.Width()
+		sanitize.Clusters(s.text.String(), func(c string, cw int) bool {
 			if cw > n {
-				break
+				return false
 			}
-			b.WriteString(g.Str())
+			b.WriteString(c)
 			n -= cw
-		}
+			return true
+		})
 		// A prefix of safe text by whole clusters is safe text.
 		out = append(out, seg{sanitize.Line(b.String()), s.st})
 		break

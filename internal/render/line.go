@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rivo/uniseg"
+	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // attr is a set of text attributes. The theme maps each set to one style.
@@ -39,11 +39,11 @@ type Line struct {
 }
 
 // Width is the line's display width in cells, from the client's own width
-// table (rivo/uniseg, the table sanitize.Fit uses).
+// table (sanitize.StringWidth, the table sanitize.Fit uses).
 func (l Line) Width() int {
 	w := 0
 	for _, s := range l.spans {
-		w += uniseg.StringWidth(s.text)
+		w += sanitize.StringWidth(s.text)
 	}
 	return w
 }

@@ -3,8 +3,6 @@ package sanitize
 import (
 	"strings"
 	"unicode/utf8"
-
-	"github.com/rivo/uniseg"
 )
 
 // Safe is text that this package made safe to draw. Its field is unexported,
@@ -18,7 +16,7 @@ func (t Safe) String() string { return t.s }
 
 // Width is the display width of the text in cells, from the client's own
 // width table. For Block text it is the sum over all lines.
-func (t Safe) Width() int { return uniseg.StringWidth(t.s) }
+func (t Safe) Width() int { return StringWidth(t.s) }
 
 // Fit pads or cuts single-line text to exactly cells cells, by grapheme
 // cluster, from the client's own width table (design §9.1). A cut ends in …;
@@ -33,7 +31,7 @@ func Fit(t Safe, cells int) Safe {
 		return Safe{t.s + strings.Repeat(" ", cells-w)}
 	}
 	s := cut(t.s, cells)
-	return Safe{s + strings.Repeat(" ", cells-uniseg.StringWidth(s))}
+	return Safe{s + strings.Repeat(" ", cells-StringWidth(s))}
 }
 
 // Tail makes single-line text safe as Line does, without Line's width cap,
@@ -52,19 +50,17 @@ func tail(s string, m mode, cells int) Safe {
 		return Safe{}
 	}
 	t := clean(s, m, 0)
-	if len(t) <= cells*maxBytesPerCell && uniseg.StringWidth(t) <= cells {
+	if len(t) <= cells*maxBytesPerCell && StringWidth(t) <= cells {
 		return Safe{t}
 	}
 	type cluster struct{ end, width int }
 	var cs []cluster
-	state := -1
-	for rest, off := t, 0; rest != ""; {
-		var c string
-		var w int
-		c, rest, w, state = uniseg.FirstGraphemeClusterInString(rest, state)
+	off := 0
+	Clusters(t, func(c string, w int) bool {
 		off += len(c)
 		cs = append(cs, cluster{off, w})
-	}
+		return true
+	})
 	start, w := len(t), 0
 	for i := len(cs) - 1; i >= 0; i-- {
 		begin := 0
@@ -77,7 +73,14 @@ func tail(s string, m mode, cells int) Safe {
 		w += cs[i].width
 		start = begin
 	}
-	return Safe{tailStart(t[start:], m)}
+	out := tailStart(t[start:], m)
+	// Trimming a space can leave what was the rest of its cluster on its
+	// own, and wider: an emoji modifier is 1 cell after a space and 2 alone.
+	for StringWidth(out) > cells {
+		Clusters(out, func(c string, _ int) bool { out = out[len(c):]; return false })
+		out = tailStart(out, m)
+	}
+	return Safe{out}
 }
 
 // tailStart drops what a cut may leave at the start that clean never
@@ -93,7 +96,6 @@ func tailStart(s string, m mode) string {
 		if s == "" || !attaches(r) {
 			return s
 		}
-		c, _, _, _ := uniseg.FirstGraphemeClusterInString(s, -1)
-		s = s[len(c):]
+		Clusters(s, func(c string, _ int) bool { s = s[len(c):]; return false })
 	}
 }

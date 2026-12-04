@@ -10,7 +10,6 @@ import (
 
 	"github.com/charmbracelet/x/exp/golden"
 	"github.com/laraande/apron-tui/internal/sanitize"
-	"github.com/rivo/uniseg"
 	"github.com/yuin/goldmark/parser"
 )
 
@@ -347,8 +346,8 @@ func TestTabsExpand(t *testing.T) {
 func TestWidthMatchesSanitizeFit(t *testing.T) {
 	for _, s := range []string{"abc", "日本", "👩\u200D💻", "é"} {
 		l := Line{spans: []span{{s, 0}}}
-		if l.Width() != uniseg.StringWidth(s) || l.Width() != sanitize.Block(s).Width() {
-			t.Errorf("%q: width %d, uniseg %d", s, l.Width(), uniseg.StringWidth(s))
+		if l.Width() != sanitize.StringWidth(s) || l.Width() != sanitize.Block(s).Width() {
+			t.Errorf("%q: width %d, table %d", s, l.Width(), sanitize.StringWidth(s))
 		}
 	}
 }
@@ -475,5 +474,20 @@ func TestReplyFirstLineSkipsEmpty(t *testing.T) {
 func TestN77_IDsFollowCommonMark(t *testing.T) {
 	if got := strings.Join(md40("@_bob_ and @__init__"), "|"); got != "▏ @bob and @init" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// Clusters for wrapping come from the client's table, not uniseg's: a
+// Devanagari conjunct (one cluster to the table, two to uniseg) counted
+// twice, and charWrap could split it (code review).
+func TestWrapClustersFromTable(t *testing.T) {
+	s := strings.Repeat("क्ष", 10)
+	lines := wrap([]span{{text: s}}, 10, nil, nil, charWrap)
+	if len(lines) != 1 || lines[0].Width() != 10 {
+		var ws []int
+		for _, l := range lines {
+			ws = append(ws, l.Width())
+		}
+		t.Fatalf("%d lines, widths %v", len(lines), ws)
 	}
 }
