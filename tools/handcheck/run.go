@@ -22,6 +22,7 @@ type runner struct {
 	stepMode   bool
 	ref        string // -ref: build the client at this branch of the checkout
 	clientDesc string // for the report
+	commit     string // the client's commit, when built at -ref or -pr
 	timeout    time.Duration
 	cols       int
 	rows       int
@@ -98,6 +99,7 @@ func (r *runner) prepare(checkout string, steps []step) error {
 			return err
 		}
 		r.clientDesc = r.ref + " (" + commit[:12] + ") in " + checkout
+		r.commit = commit
 	} else {
 		fmt.Fprintln(r.out, "building the client in", checkout)
 		if r.client, err = buildClient(checkout, r.c.vals["client-build"][0], r.dir); err != nil {

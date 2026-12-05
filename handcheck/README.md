@@ -29,6 +29,14 @@ adds or changes against `origin/main` (fetch it first), committed or
 not. With several scenarios, each runs, and a list at the end says which
 passed.
 
+After a `PR=` run, the runner writes the report as a comment
+(`comment.md`, beside the report) and asks whether to post it on the pull
+request, default no; `COMMENT=yes` or `COMMENT=no` answers up front, and
+with no terminal it never posts unless told to. The comment holds the
+commits tested, each check's result, and the screens each check was
+judged on, as text: no paths and no server log (it is public). It is not
+posted if it still names your user.
+
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex. `go run ./tools/handcheck -help` lists the
 flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).

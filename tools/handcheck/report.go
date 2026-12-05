@@ -31,6 +31,8 @@ type checkReport struct {
 
 type report struct {
 	Scenario, Client, Server string
+	Commit                   string // the client's commit, when built at one
+	Path                     string // where its page was written (set after writing)
 	Started                  string
 	Checks                   []checkReport
 	Log                      string
