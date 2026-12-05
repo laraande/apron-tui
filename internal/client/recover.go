@@ -461,9 +461,20 @@ func (l *loop) trackListed(joined map[string]bool) {
 			l.forget(id)
 		}
 	}
+	for id := range l.st.listedRooms {
+		if !joined[id] {
+			l.st.leftRead(id)
+		}
+	}
 	for _, id := range sortedKeys(joined) {
+		if l.st.readsListed && !l.isThread(id) {
+			// N96: joined since the last listing, as while disconnected.
+			l.st.joinedRead(id)
+		}
+		l.st.listed(id)
 		l.trackJoined(id)
 	}
+	l.st.readsListed = true
 	l.pump()
 }
 
@@ -606,7 +617,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	// is fine. It applies only to an H that a frame gave.
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
-		l.st.forgetRead(room) // another log: R was the old one's
+		l.st.restartRead(room) // another log: R was the old one's
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -1303,6 +1314,9 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// buffer, and forget its messages, segments, and C; a later join
 		// starts as a new room.
 		tracked := l.tracked(id) != nil
+		// R goes with the room, tracked or not (found by the code
+		// review): a later join counts all it holds.
+		l.st.leftRead(id)
 		l.untrack(id, false)
 		l.store.ResetRoom(id)
 		delete(l.heads, id)
@@ -1314,6 +1328,12 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		for _, id := range roomIDs(u.Joined) {
 			// N39: a room in both joined and left is left.
 			if !slices.Contains(left, id) {
+				if l.st.readsListed && !l.isThread(id) {
+					// N96: all it holds is unread. A thread is read as
+					// before: it recovers when you open it.
+					l.st.joinedRead(id)
+				}
+				l.st.listed(id)
 				l.trackJoined(id)
 			}
 		}
