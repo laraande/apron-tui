@@ -117,12 +117,12 @@ func (w *wsConn) writeFrame(op byte, payload []byte) error {
 	defer w.mu.Unlock()
 	// A peer that stops reading must not block every later write.
 	w.c.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	buf := make([]byte, len(hdr)+n)
-	copy(buf, hdr)
+	masked := make([]byte, n)
 	for i, b := range payload {
-		buf[len(hdr)+i] = b ^ mask[i%4]
+		masked[i] = b ^ mask[i%4]
 	}
-	_, err := w.c.Write(buf)
+	bufs := net.Buffers{hdr, masked}
+	_, err := bufs.WriteTo(w.c)
 	return err
 }
 
