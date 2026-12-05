@@ -123,14 +123,14 @@ table+.key,.quiet+.key{margin-top:8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <span class="id">M2.2f</span> count a room joined while running as unread (M2.2f1)</li><li class="off" title="feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)"><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> the bell, with notify and notify_about in config.toml (M2.2f2)</li></ul></dd>
   <dt>To plan</dt><dd>1 of 2 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(ui): start in the last run&#39;s room, with the divider where you read to (M2.2f3)"><a href="https://github.com/laraande/apron-tui/pull/73">#73</a> start in the last run&#39;s room, with the divider where you read to (M2.2f3)</li><li class="off" title="test(handcheck): a runner for hand-check scenarios"><a href="https://github.com/laraande/apron-tui/pull/74">#74</a> a runner for hand-check scenarios</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(ui): start in the last run&#39;s room, with the divider where you read to (M2.2f3)"><a href="https://github.com/laraande/apron-tui/pull/73">#73</a> start in the last run&#39;s room, with the divider where you read to (M2.2f3)</li><li class="off" title="build: a Makefile, and a hand-check runner played with make handcheck PR=N"><a href="https://github.com/laraande/apron-tui/pull/74">#74</a> a Makefile, and a hand-check runner played with make handcheck PR=N</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1)</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 2 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/71">#71</a></p><ul><li><b>Code review (high):</b> 6 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b> found the same main problem as the code review, a missing track isn&#39;t a join, in three forms (history gained later, pending rooms at a disconnect, N70).</li><li><b>Re-check of the fixes:</b> found that the joined mark was never cleared, so a joined room you had read would turn all-unread again after an N3 restart.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/72">#72</a></p><ul><li><b>Code review (high):</b> 6 findings, all fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b></li><li><b>Re-check of the fixes:</b> found that <code>dnd</code> turned on or off in another client during a session was ignored until the next sign-in.</li><li><b>Added after the first reviews, at your request</b> (the web client&#39;s Preferences): <code>notify_about</code>, and honoring pause, <code>dnd</code> and mutes.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>5 runs: 4 passed, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>5 runs: 4 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>7 runs: 6 passed, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>6 runs: 5 passed, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 4 h 41 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
