@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -30,13 +31,13 @@ func git(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// scenarioFiles keeps the .hc files of a list of paths, in the
-// scenarios' folder.
+// scenarioFiles keeps the .hc files of a NUL-separated list of paths
+// (git's -z: names as they are), in the scenarios' folder.
 func scenarioFiles(paths string, folder string) []string {
+	folder = path.Clean(filepath.ToSlash(folder))
 	var out []string
 	seen := map[string]bool{}
-	for _, p := range strings.Split(paths, "\n") {
-		p = strings.TrimSpace(p)
+	for _, p := range strings.Split(paths, "\x00") {
 		if strings.HasSuffix(p, ".hc") && strings.HasPrefix(p, folder+"/") && !seen[p] {
 			seen[p] = true
 			out = append(out, p)
@@ -67,7 +68,7 @@ func fetchPR(checkout, remote, base string, n string) (head, baseRef string, err
 // into dir, and returns the scenarios the pull request adds or changes,
 // as paths in dir.
 func prScenarios(checkout, head, baseRef, folder, dir string) ([]string, error) {
-	changed, err := git(checkout, "diff", "--name-only", "--diff-filter=AMR", baseRef+"..."+head, "--", folder)
+	changed, err := git(checkout, "diff", "-z", "--name-only", "--diff-filter=AMR", baseRef+"..."+head, "--", folder)
 	if err != nil {
 		return nil, err
 	}
@@ -78,12 +79,19 @@ func prScenarios(checkout, head, baseRef, folder, dir string) ([]string, error) 
 	os.RemoveAll(dir)
 	cmd := exec.Command("git", "-C", checkout, "archive", "--format=tar", head, "--", folder)
 	cmd.Env = cleanGitEnv(os.Environ())
-	tarball, err := cmd.Output()
+	tarball, err := cmd.StdoutPipe()
 	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	uerr := untar(tarball, dir)
+	if err := cmd.Wait(); err != nil {
 		return nil, fmt.Errorf("git archive %s: %v", head, err)
 	}
-	if err := untar(strings.NewReader(string(tarball)), dir); err != nil {
-		return nil, err
+	if uerr != nil {
+		return nil, uerr
 	}
 	var out []string
 	for _, n := range names {
@@ -100,19 +108,49 @@ func localScenarios(checkout, remote, base, folder string) ([]string, error) {
 	}
 	mb, err := git(checkout, "merge-base", "HEAD", "refs/remotes/"+remote+"/"+base)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w (run git fetch %s %s, or name a scenario)", err, remote, base)
 	}
-	changed, err := git(checkout, "diff", "--name-only", "--diff-filter=AMR", mb, "--", folder)
+	changed, err := git(checkout, "diff", "-z", "--name-only", "--diff-filter=AMR", mb, "--", folder)
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := git(checkout, "ls-files", "--others", "--exclude-standard", "--", folder)
+	untracked, err := git(checkout, "ls-files", "-z", "--others", "--exclude-standard", "--", folder)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
-	for _, n := range scenarioFiles(changed+"\n"+untracked, folder) {
+	for _, n := range scenarioFiles(changed+"\x00"+untracked, folder) {
 		out = append(out, filepath.Join(checkout, filepath.FromSlash(n)))
 	}
 	return out, nil
+}
+
+// prConf is the project file for a pull request's scenarios: this
+// checkout's (local), whose commands and paths are trusted, with only the
+// server commit taken from the pull request's copy (pr), if it has one.
+// A pull request's commands are not run from its project file: it could
+// point the client at the user's own files.
+func prConf(local, pr string) (*conf, error) {
+	c, err := readConf(local)
+	if err != nil {
+		return nil, err
+	}
+	b, err := os.ReadFile(pr)
+	if os.IsNotExist(err) {
+		return c, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		words, err := tokenize(line)
+		if err != nil || len(words) == 0 || words[0] != "server-commit" {
+			continue
+		}
+		if len(words) != 2 || !commitRE.MatchString(words[1]) {
+			return nil, fmt.Errorf("%s: server-commit %q: not a commit hash", pr, strings.Join(words[1:], " "))
+		}
+		c.vals["server-commit"] = []string{words[1]}
+	}
+	return c, nil
 }

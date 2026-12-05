@@ -15,12 +15,19 @@ make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout ins
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 ```
 
+`PR=` builds and runs the pull request's code as you, at once: use it
+for pull requests you would check out and run anyway. The commands and
+paths come from this checkout's `handcheck.conf`; from the pull
+request's, only `server-commit` is taken.
+
 `PR=` fetches the pull request's head into `refs/handcheck/pr-N` (no
 branch is switched or changed, and no worktree is made), builds the
 client at it as committed, and plays the scenarios the pull request adds
 or changes under `handcheck/`, as it has them. Without `PR=`, the client
 is this checkout's files as they are, and the scenarios are the ones it
-adds or changes against `origin/main`, committed or not.
+adds or changes against `origin/main` (fetch it first), committed or
+not. With several scenarios, each runs, and a list at the end says which
+passed.
 
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex. `go run ./tools/handcheck -help` lists the

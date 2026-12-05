@@ -478,7 +478,8 @@ make check        # all that CI runs (make help lists the targets)
 ```
 
 To check a pull request by hand, run `make handcheck PR=<number>` inside
-rex: it plays the pull request's scenarios against a fresh local server
+rex: it builds and runs the pull request's code (so only for pull requests
+you would run anyway), plays its scenarios against a fresh local server,
 and writes a report ([handcheck/README.md](handcheck/README.md)).
 
 The spec's sign-in conformance tests check how `apron-tui login` and `tail`

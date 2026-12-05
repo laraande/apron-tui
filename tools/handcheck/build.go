@@ -3,6 +3,8 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -65,10 +67,11 @@ func resolve(repo, rev string) (string, error) {
 }
 
 // buildCommit builds pkg at the full commit hash, once, into
-// cache/<commit>.
+// cache/<commit>-<package hash>.
 func buildCommit(repo, full, pkg, cache string) (string, error) {
-	dir := filepath.Join(cache, full)
-	bin := filepath.Join(dir, "server")
+	h := sha256.Sum256([]byte(pkg))
+	dir := filepath.Join(cache, full+"-"+hex.EncodeToString(h[:4]))
+	bin := filepath.Join(dir, "bin")
 	if _, err := os.Stat(bin); err == nil {
 		return bin, nil
 	}

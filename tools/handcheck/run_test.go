@@ -334,7 +334,7 @@ check "third"
 		t.Errorf("type: %q", got)
 	}
 	var out strings.Builder
-	if err := summary(&out, res, "handcheck"); err != errFailed || !strings.Contains(out.String(), "1 passed, 1 failed, 1 not run") {
+	if err := summary(&out, res); err != errFailed || !strings.Contains(out.String(), "1 passed, 1 failed, 1 not run") {
 		t.Errorf("summary: %v %q", err, out.String())
 	}
 }
@@ -812,5 +812,26 @@ func TestBuildClientAtRef(t *testing.T) {
 	}
 	if _, _, err := buildClientAt(repo, "no/such", "./cmd/c", cache); err == nil || !strings.Contains(err.Error(), "fetch") {
 		t.Errorf("unknown ref: %v", err)
+	}
+}
+
+func TestBuildCacheKeyedByPackage(t *testing.T) {
+	repo := t.TempDir()
+	write(t, repo, "go.mod", "module example.test/m\n\ngo 1.21\n")
+	write(t, repo, "cmd/a/main.go", "package main\n\nfunc main() {}\n")
+	write(t, repo, "cmd/b/main.go", "package main\n\nfunc main() { println() }\n")
+	cmd := exec.Command("sh", "-c", "git init -q && git add . && git -c user.name=t -c user.email=t@x.test -c commit.gpgsign=false commit -q -m x")
+	cmd.Dir, cmd.Env = repo, cleanGitEnv(os.Environ())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	cache := t.TempDir()
+	a, _, err := buildClientAt(repo, "HEAD", "./cmd/a", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _, err := buildClientAt(repo, "HEAD", "./cmd/b", cache)
+	if err != nil || a == b {
+		t.Errorf("two packages, one binary: %s %s %v", a, b, err)
 	}
 }

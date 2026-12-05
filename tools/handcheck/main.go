@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -75,7 +76,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return err
 	}
 	scripts := fs.Args()
-	confRoot := "" // a pull request's copy of the scenarios still finds the server beside the checkout
+	prCopy := "" // the pull request's copy of the scenarios folder
 	what := "this checkout"
 	if *pr != "" {
 		head, baseRef, err := fetchPR(checkout, *remote, *baseBranch, *pr)
@@ -92,7 +93,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			if scripts, err = prScenarios(checkout, head, baseRef, *folder, dir); err != nil {
 				return err
 			}
-			confRoot = filepath.Join(checkout, filepath.FromSlash(*folder))
+			prCopy = filepath.Join(dir, filepath.FromSlash(*folder))
 		}
 	} else if len(scripts) == 0 {
 		if scripts, err = localScenarios(checkout, *remote, *baseBranch, *folder); err != nil {
@@ -102,34 +103,53 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 0 {
 		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
 	}
-	o := options{checkout: checkout, ref: *ref, confRoot: confRoot, stepMode: *stepMode,
+	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}
-	failed := false
-	for i, script := range scripts {
-		if len(scripts) > 1 {
-			fmt.Fprintf(stdout, "\n=== %s (%d of %d)\n", script, i+1, len(scripts))
-		}
-		err := runOne(o, script, stdin, stdout)
-		if errors.Is(err, errFailed) {
-			failed = true
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", script, err)
+	if prCopy != "" {
+		o.conf = func(string) (*conf, error) {
+			return prConf(filepath.Join(checkout, filepath.FromSlash(*folder), "handcheck.conf"), filepath.Join(prCopy, "handcheck.conf"))
 		}
 	}
-	if failed {
+	if len(scripts) == 1 {
+		err := runOne(o, scripts[0], stdin, stdout)
+		if err == nil || errors.Is(err, errFailed) {
+			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run.\n", *window)
+		}
+		return err
+	}
+	// Every scenario runs, whatever the one before did; the panes are the
+	// last one's.
+	var lines []string
+	bad := 0
+	for i, script := range scripts {
+		fmt.Fprintf(stdout, "\n=== %s (%d of %d)\n", script, i+1, len(scripts))
+		err := runOne(o, script, stdin, stdout)
+		switch {
+		case err == nil:
+			lines = append(lines, "✓ "+script)
+		case errors.Is(err, errFailed):
+			bad++
+			lines = append(lines, "✗ "+script+": a check failed")
+		default:
+			bad++
+			fmt.Fprintln(stdout, "handcheck:", err)
+			lines = append(lines, "✗ "+script+": "+err.Error())
+		}
+	}
+	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run.\n", len(scripts), strings.Join(lines, "\n  "), *window)
+	if bad > 0 {
 		return errFailed
 	}
 	return nil
 }
 
 type options struct {
-	checkout, ref, confRoot string
-	stepMode                bool
-	timeout                 time.Duration
-	cols, rows              int
-	session, window         string
+	checkout, ref   string
+	conf            func(script string) (*conf, error) // the project file; nil: the one beside the scenario
+	stepMode        bool
+	timeout         time.Duration
+	cols, rows      int
+	session, window string
 }
 
 // runOne plays one scenario and writes its report.
@@ -138,16 +158,19 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	cpath, err := findConf(script)
+	load := o.conf
+	if load == nil {
+		load = func(script string) (*conf, error) {
+			p, err := findConf(script)
+			if err != nil {
+				return nil, err
+			}
+			return readConf(p)
+		}
+	}
+	c, err := load(script)
 	if err != nil {
 		return err
-	}
-	c, err := readConf(cpath)
-	if err != nil {
-		return err
-	}
-	if o.confRoot != "" {
-		c.root = o.confRoot
 	}
 	r := &runner{
 		c: c, rex: &rexDriver{r: rexCLI{}, session: o.session, window: o.window},
@@ -193,10 +216,10 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	} else {
 		fmt.Fprintln(stdout, "\nreport: file://"+p)
 	}
-	return summary(stdout, results, o.window)
+	return summary(stdout, results)
 }
 
-func summary(w io.Writer, results []result, window string) error {
+func summary(w io.Writer, results []result) error {
 	pass, fail, skipped := 0, 0, 0
 	for _, res := range results {
 		switch {
@@ -214,7 +237,7 @@ func summary(w io.Writer, results []result, window string) error {
 			fmt.Fprintf(w, "\n  not run: %s", res.label)
 		}
 	}
-	fmt.Fprintf(w, "\nThe %s window keeps the panes as they ended; the server runs there until the next run.\n", window)
+	fmt.Fprintln(w)
 	if fail > 0 {
 		return errFailed
 	}

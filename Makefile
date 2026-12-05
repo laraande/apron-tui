@@ -26,7 +26,8 @@ check:
 	go run $(GOVULNCHECK) ./...
 
 conform:
-	@if [ -z "$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS))" ]; then \
+	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \
+	if [ -z "$$changed" ]; then \
 		echo "conform: this branch changes no sign-in code against main; not needed"; \
 	else \
 		go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter; \

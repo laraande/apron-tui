@@ -91,3 +91,54 @@ func TestLocalScenarios(t *testing.T) {
 		t.Errorf("scenarios: %q, want %q", got, want)
 	}
 }
+
+const testConf = `client-build ./cmd/c
+client-env XDG_CONFIG_HOME={config} XDG_STATE_HOME={state}
+client-run {bin}
+login-token {bin} login --token-stdin {address}
+login-guest {bin} login --guest --name {name} {address}
+quit-keys ctrl+c
+server-repo ../../srv
+server-commit 1111111
+server-build ./cmd/s
+server-args --addr {listen}
+server-path /ws
+code-match "code" code=
+`
+
+// A pull request's handcheck.conf can name the server commit, and nothing
+// else: the commands and paths are this checkout's.
+func TestPRConfTakesOnlyTheServerCommit(t *testing.T) {
+	local := write(t, t.TempDir(), "handcheck.conf", testConf)
+	theirs := strings.NewReplacer("client-run {bin}", "client-run /bin/sh -c evil",
+		"XDG_STATE_HOME={state}", "STATE={state}", "server-commit 1111111", "server-commit 2222222").Replace(testConf)
+	pr := write(t, t.TempDir(), "handcheck.conf", theirs)
+	c, err := prConf(local, pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.vals["client-run"], " "); got != "{bin}" {
+		t.Errorf("client-run %q", got)
+	}
+	if got := strings.Join(c.vals["client-env"], " "); !strings.Contains(got, "XDG_STATE_HOME") {
+		t.Errorf("client-env %q", got)
+	}
+	if c.vals["server-commit"][0] != "2222222" || c.root != filepath.Dir(local) {
+		t.Errorf("server-commit %q, root %q", c.vals["server-commit"], c.root)
+	}
+	// A pull request without a conf: this checkout's, as it is.
+	if c, err := prConf(local, filepath.Join(t.TempDir(), "handcheck.conf")); err != nil || c.vals["server-commit"][0] != "1111111" {
+		t.Errorf("no PR conf: %v %v", c, err)
+	}
+	bad := write(t, t.TempDir(), "handcheck.conf", "server-commit HEAD~1\n")
+	if _, err := prConf(local, bad); err == nil || !strings.Contains(err.Error(), "not a commit hash") {
+		t.Errorf("bad server-commit: %v", err)
+	}
+}
+
+func TestScenarioFilesZAndFolder(t *testing.T) {
+	got := scenarioFiles("handcheck/a.hc\x00handcheck/é b.hc\x00other/c.hc\x00handcheck/a.hc\x00handcheck/n.txt\x00", "./handcheck/")
+	if strings.Join(got, "|") != "handcheck/a.hc|handcheck/é b.hc" {
+		t.Errorf("scenarioFiles = %q", got)
+	}
+}
