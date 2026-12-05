@@ -23,6 +23,17 @@ pass `-session`). Other flags: `-timeout` (how long a check waits for the
 screen, 5s), `-size` (the panes' size when no rex app is showing them,
 100x30), `-window` (the window's label, `handcheck`).
 
+## Judging a run: the report, not the panes
+
+Don't open the `handcheck` window while a run is going: a rex app that
+shows a pane takes over its size and sends it focus, and apron-tui marks
+rooms read by focus, so watching changes what is checked. Read the
+report instead. At the end the runner prints `report: file://…`, a page
+(in `~/Library/Caches/handcheck/reports/`, the newest 20 kept) with each
+check, its steps, the screen each `see`, `see-not` and `row` was judged
+on, in its colors, the screen of any step in a pane that failed, and the
+server's log. Open the window after the run to look at the panes as they ended.
+
 ## What a run starts from
 
 Every run starts from nothing: aprond with `--store memory` on a free

@@ -30,6 +30,11 @@ type runner struct {
 	logPath            string
 	serverBlock        string
 
+	base   string        // the cache directory: run/, server/, reports/
+	checks []checkReport // what the report shows, one per check (and setup)
+
+	judged string // the HTML of the screen the last check was judged on
+
 	panes   map[string]string // pane → block
 	actors  map[string]*actor
 	rooms   map[string]string          // title → room id
@@ -64,6 +69,7 @@ func (r *runner) prepare(checkout string, steps []step) error {
 		return err
 	}
 	base := filepath.Join(cache, "handcheck")
+	r.base = base
 	// Panes of the last run still use its files: close them first.
 	if err := r.rex.clear(); err != nil {
 		return err
@@ -146,15 +152,18 @@ func waitTCP(addr string, d time.Duration) error {
 func (r *runner) play(steps []step) []result {
 	results := []result{{label: "setup", ran: true}}
 	cur := &results[0]
+	r.checks = []checkReport{{Label: "setup", Status: "pass"}}
 	failed := false
 	for _, s := range steps {
 		if s.cmd == "check" {
 			if failed {
 				results = append(results, result{label: s.args[0]})
+				r.checks = append(r.checks, checkReport{Label: s.args[0], Status: "notrun"})
 				continue
 			}
 			r.report(*cur)
 			results = append(results, result{label: s.args[0], ran: true})
+			r.checks = append(r.checks, checkReport{Label: s.args[0], Status: "pass"})
 			cur = &results[len(results)-1]
 			fmt.Fprintf(r.out, "\n▶ %s\n", s.args[0])
 			continue
@@ -168,13 +177,37 @@ func (r *runner) play(steps []step) []result {
 		} else {
 			fmt.Fprintf(r.out, "  %s\n", s)
 		}
-		if err := r.do(s); err != nil {
+		err := r.do(s)
+		r.record(s, err)
+		r.judged = "" // a later step that fails before it looks shows no screen
+		if err != nil {
 			cur.err = fmt.Errorf("%s: %s: %w", s.pos, s, err)
 			failed = true
 		}
 	}
 	r.report(*cur)
 	return results
+}
+
+// record adds a step to the report: with the screen a check was judged
+// on, and the pane's screen for a client step that failed.
+func (r *runner) record(s step, err error) {
+	c := &r.checks[len(r.checks)-1]
+	sh := shot{Pos: s.pos, Step: s.String(), Pane: s.pane}
+	if err != nil {
+		c.Status = "fail"
+		sh.Err, _, _ = strings.Cut(err.Error(), "; the screen was")
+	}
+	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
+	switch b, ok := r.panes[s.pane]; {
+	case judged && r.judged != "":
+		sh.Screen = redraw(r.judged) // the very screen it was judged on
+	case ok && clientCmds[s.cmd] && err != nil:
+		if h, cerr := r.rex.capture(b, true); cerr == nil {
+			sh.Screen = redraw(h)
+		}
+	}
+	c.Steps = append(c.Steps, sh)
 }
 
 func (r *runner) report(res result) {
@@ -297,6 +330,9 @@ func (r *runner) clientEnv() []string {
 func (r *runner) checkEnv(env []string) error {
 	for _, kv := range env {
 		_, v, _ := strings.Cut(kv, "=")
+		if strings.ContainsRune(v, filepath.ListSeparator) {
+			return fmt.Errorf("client-env %s is a list of paths; give one path in the run's directory", kv)
+		}
 		rel, err := filepath.Rel(r.dir, filepath.Clean(v))
 		if err != nil || !filepath.IsAbs(v) || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("client-env %s is outside the run's directory %s; refusing to start the client", kv, r.dir)
@@ -525,6 +561,7 @@ const settle = time.Second
 
 // expect polls the pane's screen until the check holds or time runs out.
 func (r *runner) expect(block string, s step) error {
+	r.judged = ""
 	// A negative check also needs settle after it first holds.
 	end := time.Now().Add(r.timeout + settle)
 	var since time.Time // when a negative check first held
@@ -555,10 +592,19 @@ func (r *runner) expect(block string, s step) error {
 // holds evaluates a check once. negative is true for checks that must
 // stay true (see-not, row … lacks).
 func (r *runner) holds(block string, s step) (ok, negative bool, screen string, err error) {
-	screen, err = r.rex.capture(block, false)
+	// One capture, with its styles: the text is read from it, colors are
+	// checked on it, and the report shows it.
+	h, err := r.rex.capture(block, true)
 	if err != nil {
 		return
 	}
+	r.judged = h
+	runs := parseRuns(h)
+	var tb strings.Builder
+	for _, run := range runs {
+		tb.WriteString(run.text)
+	}
+	screen = strings.TrimRight(tb.String(), "\n")
 	lines := strings.Split(screen, "\n")
 	a := s.args
 	switch s.cmd {
@@ -591,11 +637,7 @@ func (r *runner) holds(block string, s step) (ok, negative bool, screen string, 
 		rest = rest[2:]
 	}
 	if len(rest) == 2 {
-		h, herr := r.rex.capture(block, true)
-		if herr != nil {
-			return false, false, screen, herr
-		}
-		_, colored := textInColor(parseRuns(h), a[0], rest[1])
+		_, colored := textInColor(runs, a[0], rest[1])
 		return colored, false, screen, nil
 	}
 	return true, false, screen, nil

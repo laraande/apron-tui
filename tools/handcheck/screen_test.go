@@ -218,3 +218,25 @@ code-match "sign-in code" code=
 		t.Error("findConf with no file")
 	}
 }
+
+// rex splits a long capture into several pre blocks, with no newline
+// between them: each block ends a line.
+func TestParseRunsBlocksEndLines(t *testing.T) {
+	pre := `<div style="font-family: monospace; white-space: pre;">`
+	h := pre + "one\ntwo</div>" + pre + `three <div style="display: inline;color: var(--vt-palette-1);">red</div> four` + "\nfive\n</div>"
+	var b strings.Builder
+	for _, r := range parseRuns(h) {
+		b.WriteString(r.text)
+	}
+	if got, want := b.String(), "one\ntwo\nthree red four\nfive\n"; got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+	// A block that starts with a newline: the line break, then a blank line.
+	b.Reset()
+	for _, r := range parseRuns(pre + "a</div>" + pre + "\nb</div>\n") {
+		b.WriteString(r.text)
+	}
+	if got, want := b.String(), "a\n\nb\n"; got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+}

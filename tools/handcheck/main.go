@@ -2,7 +2,8 @@
 // a pinned server, starts the server with nothing in it, sets up accounts,
 // rooms and messages, runs the client in panes of a rex window, and checks
 // what each pane shows. It prints PASS or FAIL for each check, and on a
-// failure the screen it saw.
+// failure the screen it saw, and writes a report page with the screen
+// each check was judged on.
 //
 //	handcheck [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window handcheck] <scenario.hc>
 //
@@ -16,6 +17,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -87,7 +89,39 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err := r.prepare(checkout, steps); err != nil {
 		return err
 	}
+	started := time.Now()
 	results := r.play(steps)
+	rep := report{
+		Scenario: script, Client: checkout, Server: c.vals["server-commit"][0],
+		Started: started.Format("2006-01-02 15:04:05"), Checks: r.checks,
+	}
+	if b, err := os.ReadFile(r.logPath); err == nil {
+		if len(b) > 1<<20 {
+			b = b[len(b)-(1<<20):]
+			if i := bytes.IndexByte(b, '\n'); i >= 0 {
+				b = b[i+1:] // whole lines only
+			}
+		}
+		rep.Log = string(b)
+	}
+	for _, c := range r.checks[1:] {
+		switch c.Status {
+		case "pass":
+			rep.Passed++
+		case "fail":
+			rep.Failed++
+		default:
+			rep.NotRun++
+		}
+	}
+	if r.checks[0].Status == "fail" {
+		rep.Failed++
+	}
+	if p, err := writeReport(filepath.Join(r.base, "reports"), rep); err != nil {
+		fmt.Fprintln(stdout, "handcheck: the report:", err)
+	} else {
+		fmt.Fprintln(stdout, "\nreport: file://"+p)
+	}
 	return summary(stdout, results, *window)
 }
 
@@ -109,7 +143,7 @@ func summary(w io.Writer, results []result, window string) error {
 			fmt.Fprintf(w, "\n  not run: %s", res.label)
 		}
 	}
-	fmt.Fprintf(w, "\nThe %s window keeps the panes as they ended; the server is still running there until the next run.\n", window)
+	fmt.Fprintf(w, "\nThe %s window keeps the panes as they ended; the server runs there until the next run.\n", window)
 	if fail > 0 {
 		return errFailed
 	}

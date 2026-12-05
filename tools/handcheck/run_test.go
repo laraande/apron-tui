@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -191,12 +192,16 @@ func (f *fakeRex) run(args ...string) ([]byte, error) {
 		f.exited = true
 		return []byte("{}"), nil
 	case args[0] == "capture":
-		if strings.Contains(strings.Join(args, " "), "--format=html") {
+		asHTML := strings.Contains(strings.Join(args, " "), "--format=html")
+		if asHTML && f.html != "" {
 			return []byte(f.html), nil
 		}
 		s := f.screens[0]
 		if len(f.screens) > 1 {
 			f.screens = f.screens[1:]
+		}
+		if asHTML { // as rex draws it: newlines in a pre block
+			s = `<div style="font-family: monospace; white-space: pre;">` + html.EscapeString(s) + "</div>"
 		}
 		return []byte(s), nil
 	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "process":
@@ -296,8 +301,8 @@ func mustParse(t *testing.T, body string) []step {
 
 func TestPlayChecksAndStopsAtFailure(t *testing.T) {
 	f := &fakeRex{
-		screens: []string{"", "1 #ops ● │ hi\n──── new messages\nposted later"},
-		html:    `<div><div style="color: var(--vt-palette-1);">──── new messages</div></div>`,
+		screens: []string{""},
+		html:    `<div>1 #ops ● │ hi<br><div style="color: var(--vt-palette-1);">──── new messages</div><br>posted later</div>`,
 	}
 	r := newTestRunner(t, f)
 	steps := mustParse(t, `check "first"
@@ -675,5 +680,56 @@ func TestActorAnswersPingsWhileIdle(t *testing.T) {
 	}
 	if id, err := a.makeRoom("x"); err != nil || id != "r" {
 		t.Errorf("call after the ping: %q, %v", id, err)
+	}
+}
+
+func TestCallAfterTheServerCloses(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		c, rw, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", wsAccept(req.Header.Get("Sec-WebSocket-Key")))
+		rw.Flush()
+		serverFrame(c, 0x1, []byte(`{"method":"server","params":{}}`))
+		serverFrame(c, 0x8, []byte{0x03, 0xe8})
+		time.Sleep(300 * time.Millisecond)
+	}))
+	defer srv.Close()
+	a, err := connect("bob", "ws"+strings.TrimPrefix(srv.URL, "http"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	time.Sleep(100 * time.Millisecond)
+	begin := time.Now()
+	if _, err := a.makeRoom("x"); err == nil {
+		t.Fatal("a call on a closed connection worked")
+	}
+	if d := time.Since(begin); d > 2*time.Second {
+		t.Errorf("the call waited %s for a closed connection", d)
+	}
+}
+
+func TestCheckEnvRefusesAPathList(t *testing.T) {
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	if err := r.checkEnv([]string{"XDG_CONFIG_DIRS=" + r.config + string(filepath.ListSeparator) + "/etc/xdg"}); err == nil || !strings.Contains(err.Error(), "list of paths") {
+		t.Errorf("checkEnv: %v", err)
+	}
+}
+
+// A check that fails before it looks at a screen shows none, not the
+// screen of the check before.
+func TestReportShowsNoStaleScreen(t *testing.T) {
+	f := &fakeRex{screens: []string{"pane one"}}
+	r := newTestRunner(t, f)
+	r.play(mustParse(t, "check \"c\"\n  start\n  see \"pane one\"\n  see \"x\" on 2\n"))
+	steps := r.checks[1].Steps
+	if len(steps) != 3 || steps[1].Screen == "" {
+		t.Fatalf("steps: %+v", steps)
+	}
+	if steps[2].Err == "" || steps[2].Screen != "" {
+		t.Errorf("the failed step on pane 2: %+v", steps[2])
 	}
 }

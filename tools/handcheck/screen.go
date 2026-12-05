@@ -70,13 +70,24 @@ var tagRE = regexp.MustCompile(`<(/?)([a-zA-Z]+)([^>]*)>`)
 var styleRE = regexp.MustCompile(`style="([^"]*)"`)
 
 // parseRuns reads the HTML of `rex capture --format=html` into styled runs.
+// rex draws lines with newlines in a pre block, styled text in inline
+// divs, and splits a long capture into several blocks: the end of a block
+// ends a line.
 func parseRuns(h string) []styled {
 	var runs []styled
 	var stack []string
+	var block []bool // stack: the element is not display: inline
+	ended := false   // a block closed since the last text
 	text := func(s string) {
-		if s != "" {
-			runs = append(runs, styled{html.UnescapeString(s), strings.Join(stack, ";")})
+		if s == "" {
+			return
 		}
+		s = html.UnescapeString(s)
+		if ended && len(runs) > 0 && !strings.HasSuffix(runs[len(runs)-1].text, "\n") {
+			runs = append(runs, styled{"\n", ""})
+		}
+		ended = false
+		runs = append(runs, styled{s, strings.Join(stack, ";")})
 	}
 	last := 0
 	for _, m := range tagRE.FindAllStringSubmatchIndex(h, -1) {
@@ -90,7 +101,8 @@ func parseRuns(h string) []styled {
 		}
 		if closing {
 			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
+				ended = ended || block[len(block)-1]
+				stack, block = stack[:len(stack)-1], block[:len(block)-1]
 			}
 			continue
 		}
@@ -99,7 +111,9 @@ func parseRuns(h string) []styled {
 			st = html.UnescapeString(sm[1])
 		}
 		stack = append(stack, st)
+		block = append(block, name == "div" && !strings.Contains(strings.ReplaceAll(st, " ", ""), "display:inline"))
 	}
+	ended = false // after the last block: only rex's closing newline
 	text(h[last:])
 	return runs
 }
