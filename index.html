@@ -119,18 +119,18 @@ table+.key,.quiet+.key{margin-top:8px}
 <main>
 <article class="day today">
  <h2><span class="tag">Today</span> Saturday 5 December 2026</h2>
- <p class="now">Now: M2.2 · a done · b done · g done · c done · d done · e done · f f1 done; f2 next</p>
+ <p class="now">Now: M2.2 · a done · b done · g done · c done · d done · e done · f f1 done (#70, #71); f2 in review · h planned</p>
  <dl>
-  <dt>Merged</dt><dd><ul class="chips"><li class="off" title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1)</li></ul></dd>
-  <dt>To plan</dt><dd>0 of 1 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)"><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> the bell, with notify and notify_about in config.toml (M2.2f2)</li></ul></dd>
+  <dt>Merged</dt><dd><ul class="chips"><li title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <span class="id">M2.2f</span> count a room joined while running as unread (M2.2f1)</li><li class="off" title="feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)"><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> the bell, with notify and notify_about in config.toml (M2.2f2)</li></ul></dd>
+  <dt>To plan</dt><dd>1 of 2 in the plan</dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1)</dd>
-  <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
+  <dt>Reviews</dt><dd><details><summary>what the reviews of 2 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/71">#71</a></p><ul><li><b>Code review (high):</b> 6 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b> found the same main problem as the code review, a missing track isn&#39;t a join, in three forms (history gained later, pending rooms at a disconnect, N70).</li><li><b>Re-check of the fixes:</b> found that the joined mark was never cleared, so a joined room you had read would turn all-unread again after an N3 restart.</li></ul>
+   <p><a href="https://github.com/laraande/apron-tui/pull/72">#72</a></p><ul><li><b>Code review (high):</b> 6 findings, all fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b></li><li><b>Re-check of the fixes:</b> found that <code>dnd</code> turned on or off in another client during a session was ignored until the next sign-in.</li><li><b>Added after the first reviews, at your request</b> (the web client&#39;s Preferences): <code>notify_about</code>, and honoring pause, <code>dnd</code> and mutes.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>2 runs: 1 passed, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>2 runs: 1 passed, 1 running · median 1 min</dd>
-  <dt>PRs</dt><dd>open to merge: median 9 h 15 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
+  <dt>CI</dt><dd>3 runs: 2 passed, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>3 runs: 2 passed, 1 running · median 1 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 4 h 41 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
 <article class="day">
@@ -138,7 +138,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): the help screen (M2.2g)"><a href="https://github.com/laraande/apron-tui/pull/55">#55</a> <span class="id">M2.2g</span> the help screen</li><li class="off" title="fix(sanitize): one width table for the layout and the renderer"><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer</li><li title="feat(ui): sidebar and switcher (M2.2c)"><a href="https://github.com/laraande/apron-tui/pull/57">#57</a> <span class="id">M2.2c</span> sidebar and switcher</li><li class="off" title="feat(pages-index): breadcrumbs on the site and a bar on each mockup"><a href="https://github.com/laraande/apron-tui/pull/58">#58</a> breadcrumbs on the site and a bar on each mockup</li><li class="off" title="docs(design): the server panel and log"><a href="https://github.com/laraande/apron-tui/pull/59">#59</a> the server panel and log</li><li title="feat(ui): the message pane (M2.2d)"><a href="https://github.com/laraande/apron-tui/pull/60">#60</a> <span class="id">M2.2d</span> the message pane</li><li title="feat(client): the watched room&#39;s view and the parts of a message row (M2.2d1)"><a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <span class="id">M2.2d</span> the watched room&#39;s view and the parts of a message row (M2.2d1)</li><li class="off" title="fix(ui): name an untitled private room after its people (N85)"><a href="https://github.com/laraande/apron-tui/pull/62">#62</a> name an untitled private room after its people (N85)</li><li class="off" title="feat(repo-health): repo health on the site, and the first review"><a href="https://github.com/laraande/apron-tui/pull/63">#63</a> repo health on the site, and the first review</li><li class="off" title="fix(client): load a thread when the pane opens it"><a href="https://github.com/laraande/apron-tui/pull/64">#64</a> load a thread when the pane opens it</li><li class="off" title="fix(pages-index): keep the health page&#39;s notes below their tables"><a href="https://github.com/laraande/apron-tui/pull/65">#65</a> keep the health page&#39;s notes below their tables</li><li title="feat(ui): selection mode in the message pane (M2.2d3)"><a href="https://github.com/laraande/apron-tui/pull/66">#66</a> <span class="id">M2.2d</span> selection mode in the message pane (M2.2d3)</li><li class="off" title="feat(ui): the sidebar cursor (M2.2d4)"><a href="https://github.com/laraande/apron-tui/pull/67">#67</a> the sidebar cursor (M2.2d4)</li><li title="feat(ui): the pane&#39;s state rows (M2.2e)"><a href="https://github.com/laraande/apron-tui/pull/68">#68</a> <span class="id">M2.2e</span> the pane&#39;s state rows</li><li class="off" title="docs(design): every server error reaches the user"><a href="https://github.com/laraande/apron-tui/pull/69">#69</a> every server error reaches the user</li><li title="feat(ui): unread marks, the attended rule, and the new messages divider (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/70">#70</a> <span class="id">M2.2f</span> unread marks, the attended rule, and the new messages divider (M2.2f1)</li></ul></dd>
   <dt>To plan</dt><dd>7 of 16 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1)</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <span class="id">M2.2f</span> count a room joined while running as unread (M2.2f1)</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/56">#56</a> one width table for the layout and the renderer · <a href="https://github.com/laraande/apron-tui/pull/62">#62</a> name an untitled private room after its people (N85) · <a href="https://github.com/laraande/apron-tui/pull/64">#64</a> load a thread when the pane opens it · <a href="https://github.com/laraande/apron-tui/pull/65">#65</a> keep the health page&#39;s notes below their tables</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 16 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/55">#55</a></p><ul><li><b>Code review</b> (/code-review high): 8 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec-architect review:</b> no blocking findings.</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>Short review of the hint commit</b> (abe3f10, after the PR opened): a one-line change to the selection hint, with <code>TestHelpHintInSelection</code> (failed before the change) and two updated <code>TestShellGolden</code> files.</li></ul>
@@ -274,7 +274,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <div class="plan-row"><span class="id">M1.2</span><span class="tag done">done</span></div>
  <div class="plan-row"><span class="id">M1.3</span><span class="tag done">done</span></div>
  <div class="plan-row"><span class="id">M2.1</span><span class="tag done">done</span></div>
- <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b done</span> <span>g done</span> <span>c done</span> <span>d done</span> <span>e done</span> <span>f f1 done; f2 next</span></div>
+ <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b done</span> <span>g done</span> <span>c done</span> <span>d done</span> <span>e done</span> <span>f f1 done (#70, #71); f2 in review</span> <span>h planned</span></div>
  <div class="plan-row"><span class="id">M2.3</span><span class="tag later">next</span></div>
  <div class="plan-row"><span class="id">M2.4</span><span class="tag later">next</span></div>
  <div class="plan-row"><span class="id">M3.x</span><span class="tag later">next</span></div>
@@ -284,8 +284,7 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Open previews</h2>
- <ul><li><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)
- <span class="links"><a href="pr-preview/pr-72/">preview</a></span></li></ul>
+ <p>No pull request has a preview now.</p>
 </section>
 <section>
  <h2>Repo health</h2>
