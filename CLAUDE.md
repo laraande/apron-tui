@@ -38,6 +38,8 @@ git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any commit)
 go test -race ./...                 # run before every PR
+make check                          # CI's checks (gofmt, tidy, vet, test -race, staticcheck, govulncheck), before every PR
+make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
 go vet ./...
 go run ./cmd/apron-tui --help
 
@@ -95,27 +97,32 @@ renderer: feed each case whole and one byte at a time; screens must match).
     change against a local server (aprond from `../apron-server-go`, at its
     last v10 commit for v10 behavior; in a rex pane if you have rex),
     exercise what it adds, and say in the PR whether it found anything.
+    For a UI change, this is the PR's `handcheck/*.hc` scenario run with
+    `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`),
+    plus anything it can't check.
   - After fixing findings: a short re-check of the fixup commits, before
     folding them in and opening the PR (fixes can add bugs).
   - A change made after the reviews gets a short review of its own, or
     waits for the next PR. Its result goes in the Reviews section, and the
     CI checks (and the conformance run, if it applies) are run again.
-- Before opening a PR, run locally what CI runs: `test -z "$(gofmt -l $(git ls-files '*.go'))"`, `go mod tidy`
-  (no diff), `go vet ./...`, `go test -race ./...`,
-  `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`,
-  `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`.
+- Before opening a PR, run `make check`: CI's gofmt, `go mod tidy` (no
+  diff), `go vet`, `go test -race`, staticcheck and govulncheck, at CI's
+  versions. It skips CI's cross-builds and actionlint; on a Mac, also run
+  `GOOS=linux go vet ./...`.
 - Sign-in conformance, required because CI does not run it yet: before every
-  PR, run `git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum`.
-  If it lists any file, run
-  `go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter`
-  (needs uv) and give the result line of each mode (`13 pass, 0 fail, …`,
-  shown only with `-v`) in "how it was tested". What the tests check, the
+  PR, run `make conform` (needs uv). It runs the tests if the branch
+  changes the sign-in paths (the list is in the Makefile and
+  docs/CONFORMANCE.md), and says so if not. Give the result line of each
+  mode (`13 pass, 0 fail, …`) in "how it was tested". What the tests check, the
   expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
 - Open the PR with `gh pr create`; the description opens with a
   plain-English summary, one short paragraph per feature or fix (what it
   is, why it's needed, whether you'll notice it today), then lists what
-  changed, how it was tested, what to try by hand in rex (as task-list
-  checkboxes, `- [ ]`, one per step, for the user to tick), NOTES.md
+  changed, how it was tested, what to try by hand (for a PR that changes
+  what the UI shows, a `handcheck/<increment>.hc` scenario with one
+  `check` per thing to verify, run with `make handcheck PR=<n>`; `- [ ]`
+  checkboxes for what still needs eyes, such as a layout on the phone,
+  and for what a scenario can't drive, such as `tail` or `login`), NOTES.md
   changes, and a **Reviews** section summarizing the code, security (and
   spec) review findings and what was done about each.
 - A PR that adds or changes a command, flag, or file location updates
@@ -232,8 +239,12 @@ or M4.x feature may be a single slice.
   new test in (only it and what it needs), run `go test -timeout 120s
   -run '^TestX$' ./pkg/`, then `git worktree remove --force <scratch dir>`.
   Never use `git stash` for this.
-- Manual check: each PR description says exactly what to run by hand in rex
-  and what you should see.
+- Manual check: each PR that changes what the UI shows adds a
+  `handcheck/*.hc` scenario, which passes with `make handcheck` (after
+  `git fetch origin main`) before the PR opens; the description gives the
+  command (`make handcheck PR=<n>`) and what to look at in the report.
+  Other PRs that change behavior say exactly what to run by hand and what
+  you should see.
 
 **Primary target: Raspberry Pi 5** (`linux/arm64`, Raspberry Pi OS 64-bit /
 Debian) running apron-tui inside rex, viewed from a phone or the macOS rex app.
