@@ -138,7 +138,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Unread marks</h1>
 <p class="lede">Slice <b>M2.2f</b> of apron-tui, the last slice of M2.2. Today every room looks the same in the sidebar: a message in a room you are not looking at goes unnoticed, and nothing rings when someone mentions you. This slice adds a <b>read cursor</b> per room, kept by apron-tui itself (<code>R</code>, D§4.5); the <b>unread mark</b> <code>●</code> and bold name in the sidebar, with the number of <b>mentions</b>; the <b>"new messages" divider</b>, where an unread room opens; the <b>bell</b> for mentions, replies to you and private rooms; the <b>attended rule</b>, so that a phone app left in the background does not mark rooms read; and coming back to the <b>room you were in</b> at the last run.</p>
 <p class="lede">Fixed by the design and not up for decision here: what moves <code>R</code> (the newest message drawn in the pane, while the terminal is attended, D§4.5); what counts as unread (messages not from you, not deleted); when the terminal is attended (no FocusOut, and a key within 5 minutes); where an unread room opens (the divider in the pane's upper third); what rings the bell (D§8.11). Not in this slice: syncing <code>R</code> with the server and keeping it across a restart (M3.x), <code>/read</code> and gaps (M2.4), mutes and <code>dnd</code> (M4).</p>
-<p class="lede">An orange frame marks the <b>proposed</b> option of each decision; the others are shown with why they would be passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Terminal settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
@@ -207,8 +207,18 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>f4, Rex's own notifications</b> (added 2026-12-04, its own mockup and decisions later): where the terminal answers the OSC 7501 query, apron-tui reports <code>state=done</code> with a fixed-words message such as <code>2 mentions in #ops</code> (no sender, no message text) while a mention or private message is unread, and clears it when they are read. Rex shows it on the tab, in the session picker, and through its sound, notification and Dock-badge settings; push to the phone is announced by Rex for later. Other terminals ignore the sequence. Not in D§12: a new feature, with a PLAN row.</li>
 </ul>
 
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>The mark</b> sits at the right end of the row: <code>●</code> (ASCII <code>o</code>), <code>(2)</code>, <code>(1+)</code>, <code>…</code> (1A). On the current room's reverse-video row the mark takes the row's colors, so a yellow <code>(1)</code> does not vanish into the bar.</li>
+<li><b>The divider</b> is a heavy red rule with <code>new messages</code> at the right (ASCII <code>===</code>) (2A).</li>
+<li><b>Not attended</b> shows in the status bar, <code>away · not marking read · any key</code> or <code>idle</code> (3A). <code>away</code> shows only once focus has been out for <code>away_after</code>; marking read stops at once. Both times are settings in config.toml: <code>away_after = "10s"</code>, <code>idle_after = "5m"</code>. Coming back moves the divider only if something arrived meanwhile, so a short switch to another window keeps it.</li>
+<li><b>A room nobody chose</b> (at start, or after the current room goes) is not marked read until a key, a click, or a FocusIn (4B).</li>
+<li><b>As the web client does</b> (apron-web, read-positions.ts, unread.svelte.ts, read-action.ts), to be checked against feedback: a room is marked read only when its latest message is on screen, and then up to it; scrolling through the middle moves nothing. Until M3.x reads the server's cursor, what a room holds at start counts as read and only what arrives after is unread (5A). f3 saves <code>R</code> in <code>state.json</code>, used only to place the divider and where a room opens after a restart, not to count. Both are interim answers in NOTES. The web client's other rule, that a visible window marks read without focus, is not followed: a terminal cannot tell it is visible, and [UX-6, V-UX-6] ask that a phone app in the background marks nothing read.</li>
+<li><b>The split</b>: f1, f2 (with <code>notify = []</code>), f3, f4 (Rex's OSC 7501), as above.</li>
+</ul>
+
 <h2 class="sec">Sizes</h2>
-<p class="lede">The proposed options at the three widths of D§8.1, and in ASCII without color.</p>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
 <div class="opts" id="sizes"></div>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
@@ -354,6 +364,8 @@ function view(o,G,w,n,id){
 
 // ---- attended (D§4.5) -------------------------------------------------------
 const attended=o=>o.focus&&!o.idle;
+// The status bar says away only once focus has been out for away_after (10 s); marking read stops at once.
+const awayShown=o=>!attended(o)&&(o.idle||o.blurAt===undefined||Date.now()-o.blurAt>=10000);
 const inView=(o,id)=>id===o.cur&&attended(o)&&!(o.nokey==="B"&&o.unchosen);
 
 // ---- the shell -------------------------------------------------------------
@@ -363,9 +375,9 @@ function draw(o,live){
   const sideW=W>=90?24:W>=60?14:0,bodyH=H-3,out=[];
   const pw=sideW?W-sideW-2:W,ph=sideW?bodyH:bodyH-1;
   const v=view(o,G,pw,ph,o.cur);
-  // R moves to the newest message drawn, while the room is in view (D§4.5).
-  const r=o.rooms[o.cur];
-  if(v.newest!==null&&inView(o,o.cur)&&v.newest>r.R){
+  // As the web client: R moves only when the room's latest message is drawn, and then to it (agreed 2026-12-04).
+  const r=o.rooms[o.cur],last=r.items.length?r.items.at(-1).id:null;
+  if(v.newest!==null&&v.newest===last&&inView(o,o.cur)&&v.newest>r.R){
     const was=unread(r).length;r.R=v.newest;
     if(live&&was&&!unread(r).length)log("",nameOf(r,GU)+": read up to the newest message");
   }
@@ -408,7 +420,7 @@ function sidebarLines(o,G,w,n){
       num++;const r=o.rooms[id],cur=id===o.cur,c=cur?"rv":"";
       const u=!r.rec&&unread(r).length>0,mk=mark(o,G,r),men=mentions(r).length;
       const bold=u?"b":"";const nc=[c,bold].filter(Boolean).join(" ");
-      const mc=[c,men?"b a3":"b"].filter(Boolean).join(" ");
+      const mc=cur?c+" b":(men?"b a3":"b");
       const numS=[num<=9?num+" ":"  ",cur?c:"f"];
       let line;
       if(o.side==="B"){
@@ -433,7 +445,7 @@ const BADGE={INSERT:"bi",SELECT:"bs"};
 function statusLine(o,G,W){
   const t=topOf(o),s=G.sep,srv=srvOf(o.rooms[o.cur].srv);
   const items=["live",srv.title];
-  const away=o.away==="A"&&!attended(o);
+  const away=o.away==="A"&&awayShown(o);
   let hints;
   if(t==="SELECT")hints=["j/k move"+s+"g/G ends"+s+"? help"+s+"i back","j/k move"+s+"i back","i back"];
   else hints=["Esc select"+s+"Ctrl+K rooms","Esc select"];
@@ -477,7 +489,8 @@ function step(d,key){const l=rooms(),i=l.indexOf(S.cur);go(l[(i+d+l.length)%l.le
 function touch(why){
   const before=inView(S,S.cur);
   S.idle=false;S.focus=true;S.unchosen=false;
-  if(!before&&inView(S,S.cur)){const r=S.rooms[S.cur];r.div=r.R;log("","attended again ("+why+"): the divider at R in "+nameOf(r,GU))}
+  // The divider moves only when something arrived meanwhile: a short switch keeps it (agreed 2026-12-04).
+  if(!before&&inView(S,S.cur)){const r=S.rooms[S.cur];if(unread(r).length){r.div=r.R;log("","attended again ("+why+"): the divider at R in "+nameOf(r,GU))}else log("","attended again ("+why+"): nothing arrived, the divider stays")}
 }
 function press(key){
   touch("a key");
@@ -538,7 +551,7 @@ function event(ev){
   else if(ev==="mention")arrive("o","dave","@sam the backup moved, can you check the alert?",{men:1});
   else if(ev==="priv")arrive("k","ken","got a minute?");
   else if(ev==="here")arrive(S.cur,S.cur==="k"?"ken":"carol",S.cur==="k"?"one more thing":"anyone for coffee?");
-  else if(ev==="blur"){S.focus=false;log("","FocusOut: not attended; nothing is marked read")}
+  else if(ev==="blur"){S.focus=false;S.blurAt=Date.now();setTimeout(render,10050);log("","FocusOut: nothing is marked read; away shows after 10 s")}
   else if(ev==="focus"){touch("FocusIn");log("","FocusIn")}
   else if(ev==="idle"){S.idle=true;log("","5 minutes without a key: not attended")}
   else if(ev==="left"){
@@ -606,7 +619,7 @@ function pane(host,{title,chosen,why,o,plain}){
   const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
   const t=document.createElement("div");t.className="term";termClass(t,o);
   t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o,false))}</pre>`;
-  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"proposed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
   d.appendChild(t);host.appendChild(d);
 }
 // base: a fixed state. open: the room opened at its divider; away: not attended;
