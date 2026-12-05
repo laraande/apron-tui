@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // prRepos makes a "remote" with main and pull request 7 (which adds
@@ -140,5 +141,41 @@ func TestScenarioFilesZAndFolder(t *testing.T) {
 	got := scenarioFiles("handcheck/a.hc\x00handcheck/é b.hc\x00other/c.hc\x00handcheck/a.hc\x00handcheck/n.txt\x00", "./handcheck/")
 	if strings.Join(got, "|") != "handcheck/a.hc|handcheck/é b.hc" {
 		t.Errorf("scenarioFiles = %q", got)
+	}
+}
+
+// A refused name in the pull request's scenarios folder ends the run with
+// an error, even with more of the archive after it than a pipe holds.
+func TestPRScenariosRefusedNameDoesNotHang(t *testing.T) {
+	repo := t.TempDir()
+	g := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Env = cleanGitEnv(os.Environ())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write(t, repo, "handcheck/old.hc", "pause\n")
+	g("init", "-q", "-b", "main")
+	g("add", ".")
+	g("commit", "-q", "-m", "base")
+	g("switch", "-q", "-c", "feature")
+	write(t, repo, "handcheck/new.hc", "pause\n")
+	write(t, repo, "handcheck/notes..md", "x\n")
+	write(t, repo, "handcheck/zz.dat", strings.Repeat("0123456789abcdef", 1<<14)) // 256 KiB, after the bad name
+	g("add", ".")
+	g("commit", "-q", "-m", "pr")
+	done := make(chan error, 1)
+	go func() {
+		_, err := prScenarios(repo, "feature", "main", "handcheck", filepath.Join(t.TempDir(), "pr"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "leaves the directory") {
+			t.Errorf("prScenarios: %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("prScenarios hangs")
 	}
 }

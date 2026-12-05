@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -87,7 +88,10 @@ func prScenarios(checkout, head, baseRef, folder, dir string) ([]string, error) 
 		return nil, err
 	}
 	uerr := untar(tarball, dir)
-	if err := cmd.Wait(); err != nil {
+	// Read what untar left (all of it, when it refused an entry): git
+	// blocks on a full pipe, and Wait would wait for it forever.
+	io.Copy(io.Discard, tarball)
+	if err := cmd.Wait(); err != nil && uerr == nil {
 		return nil, fmt.Errorf("git archive %s: %v", head, err)
 	}
 	if uerr != nil {
