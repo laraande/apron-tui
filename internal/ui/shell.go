@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -47,6 +48,16 @@ type Options struct {
 	// attended (config.toml's away_after and idle_after; unread.go).
 	// 0: the defaults, 10 s and 5 minutes.
 	AwayAfter, IdleAfter time.Duration
+	// Bell rings the terminal's bell for what is for you
+	// (docs/DESIGN.md §8.11): "bell" in config.toml's notify, the
+	// default (bell.go).
+	Bell bool
+	// NotifyAbout is the triggers that ring (config.toml's notify_about);
+	// 0: DefaultNotifyAbout.
+	NotifyAbout client.NotifyWhy
+	// Note is a notice about the configuration, shown once in the first
+	// room; "" for none. (A string keeps Options comparable: pane.go.)
+	Note string
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -183,6 +194,12 @@ type Shell struct {
 	tickAt     time.Time
 	ticking    bool // Init ran: the shell runs, and ticks
 
+	// The bell (bell.go): the rate rule, a ring this update owes, and how
+	// many rang (for tests).
+	bells notify.Limiter
+	ring  bool
+	rang  int
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -198,6 +215,9 @@ func NewShell(servers []Server, o Options) *Shell {
 			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem})
 	}
 	m.notConnected()
+	if o.Note != "" {
+		m.pend(pendNote{anyRoom: true, text: o.Note})
+	}
 	return m
 }
 
@@ -235,6 +255,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.readCurrent()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
+	}
+	if b := m.bell(); b != nil {
+		cmd = tea.Batch(cmd, b)
 	}
 	return m, cmd
 }
@@ -346,6 +369,8 @@ func (m *Shell) event(msg serverMsg) {
 		s.signedOut = ev.State == client.SignedOut
 	case client.ServerChanged:
 		s.title = ev.Server.Title
+	case client.Notify:
+		m.bellEvent(msg.i, ev)
 	}
 }
 

@@ -147,6 +147,7 @@ type Session struct {
 	// watchPoke pokes for them too.
 	readMu  sync.Mutex
 	readReq map[string]store.LogID
+	editReq map[string][]store.LogID // ReadEdited
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -267,6 +268,10 @@ type sessionState struct {
 	readsListed bool
 	listedRooms map[string]bool
 	joined      map[string]bool
+	// dnd is your chosen status dnd, and mutes your mutes, as the server
+	// sent them (§4.5): both silence the bell (bell.go).
+	dnd   bool
+	mutes mutes
 }
 
 // loop is the state of one connection.
@@ -827,6 +832,8 @@ func (l *loop) notification(f proto.Frame) error {
 		if l.store != nil {
 			l.liveReactions(f.Params)
 		}
+	case proto.MethodStatus:
+		l.statusNotice(f.Params)
 	case proto.MethodRoomUpdate:
 		if l.store == nil {
 			return nil
@@ -1174,6 +1181,11 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.st.resetReads()
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in
+	// effect. The chosen status comes only from you (§4.5.2).
+	l.st.mutes = mutes{}
+	st, _ := ar.You.Status.Get()
+	l.st.dnd = st == "dnd"
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})

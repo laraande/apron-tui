@@ -95,6 +95,13 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		l.otherUser(u.New, u.Old)
 		return nil
 	}
+	if u.You != nil {
+		// §4.5.2: your chosen status, from you only; a change is a user
+		// notification (found by the re-check of the review fixes).
+		if st, ok := u.You.Status.Get(); ok || u.You.Status.Null {
+			l.st.dnd = st == "dnd"
+		}
+	}
 	var you proto.User
 	switch {
 	case u.You != nil:
@@ -129,6 +136,9 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})
 	l.st.userID = you.UserID
 	l.newIdentity = true
+	if !same {
+		l.st.mutes = mutes{} // the previous account's
+	}
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || !same && l.server.HasCapability("rooms")
 	if !same {

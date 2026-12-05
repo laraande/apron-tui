@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -83,7 +84,23 @@ type Config struct {
 	// terminal stays attended. 0 when the file does not set them: the
 	// defaults (10 s and 5 minutes) are the UI's.
 	AwayAfter, IdleAfter time.Duration
+	// Notify is config.toml's `notify` (docs/DESIGN.md §8.11): the
+	// outputs of what is for you, of "bell", "osc9", and "osc777"; nil
+	// when the file does not set it, which is ["bell"]. `notify = []`
+	// turns them off.
+	Notify []string
+	// NotifyAbout is config.toml's `notify_about`: what rings, of
+	// "mentions", "replies", "private", and "joined" (the web client's
+	// "Notify me about", the triggers of §4.9.2); nil when the file does
+	// not set it, which is mentions, replies, and private.
+	NotifyAbout []string
 }
+
+// NotifyScopes are the values of `notify_about`.
+var NotifyScopes = []string{"mentions", "replies", "private", "joined"}
+
+// NotifyOutputs are the values of `notify`. Only the bell works before M4.
+var NotifyOutputs = []string{"bell", "osc9", "osc777"}
 
 // MaxAttendTime bounds away_after and idle_after: a day. A longer time
 // would mark rooms read for a terminal nobody has looked at in days.
@@ -136,6 +153,22 @@ func Load(dir string) (Config, error) {
 			return c, fmt.Errorf("%s: %s must be a time such as \"10s\" or \"5m\", above 0 and at most 24h", filepath.Join(dir, ConfigFile), d.key)
 		}
 		*d.to = n
+	}
+	if v, ok := settings["notify"]; ok {
+		n, err := outputs(v)
+		if err != nil {
+			return c, fmt.Errorf("%s: %w", filepath.Join(dir, ConfigFile), err)
+		}
+		c.Notify = n
+	}
+	if v, ok := settings["notify_about"]; ok {
+		n, err := oneOf(v, NotifyScopes, "notify_about")
+		if err != nil || len(n) == 0 {
+			// As in the web client, at least one stays on; notify = []
+			// turns the bell off.
+			return c, fmt.Errorf(`%s: notify_about holds one or more of "mentions", "replies", "private", and "joined"; notify = [] turns the bell off`, filepath.Join(dir, ConfigFile))
+		}
+		c.NotifyAbout = n
 	}
 	var sf serversFile
 	if err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
@@ -386,4 +419,35 @@ func WriteServers(dir string, servers []Server) (err error) {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+// outputs reads `notify`: a list of NotifyOutputs, each at most once.
+func outputs(v any) ([]string, error) {
+	if _, ok := v.([]any); !ok {
+		return nil, errors.New(`notify must be a list such as ["bell"], or [] for none`)
+	}
+	n, err := oneOf(v, NotifyOutputs, "notify")
+	if err != nil {
+		return nil, errors.New(`notify holds "bell", "osc9", or "osc777"`)
+	}
+	return n, nil
+}
+
+// oneOf reads a list of strings from values, each at most once.
+func oneOf(v any, values []string, key string) ([]string, error) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, errors.New(key + " must be a list")
+	}
+	out := []string{}
+	for _, e := range list {
+		s, isString := e.(string)
+		if !isString || !slices.Contains(values, s) {
+			return nil, errors.New(key + " holds an unknown value")
+		}
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }

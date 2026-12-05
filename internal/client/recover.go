@@ -1181,7 +1181,7 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 			l.applyMessage(raw)
 		}
 	} else {
-		l.applyMessage(raw)
+		l.liveApply(m, raw)
 	}
 	l.counted(m.RoomID, lg)
 	if moved {

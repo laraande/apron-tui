@@ -102,7 +102,20 @@ sending come in the next versions. What it has:
   newest message has been on screen while you were using the terminal.
   What a room holds when apron-tui starts counts as read: for now
   apron-tui keeps its own read marks, in memory, and only messages that
-  arrive while it runs are unread.
+  arrive while it runs are unread. A room you are added to while it runs
+  is unread in full. When someone edits a message you have read so that
+  it mentions you, the room shows the mention again and opens at that
+  message, which stays unread until it has been on screen.
+- **The bell:** apron-tui rings the terminal's bell when a message
+  mentions you, replies to one of yours, or arrives in a private room (as
+  the web client's "Notify me about"; `notify_about` changes it), unless
+  that room is on screen while you use the terminal (while you are away or
+  idle, it rings for the room on screen too). What arrived while you were
+  disconnected, and the messages of a room you are added to, ring once. It
+  rings at most once a room in 10 seconds, and once a second overall.
+  Pausing notifications, or `dnd`, in another client (such as the web
+  client) silences it too, and a room muted there rings only for
+  mentions. `notify = []` in `config.toml` turns it off.
 - **Away and idle:** after the terminal loses focus, or after 5 minutes
   without a key, nothing is marked read, so a phone app left in the
   background does not read your rooms. The status bar says `away · not
@@ -140,6 +153,13 @@ instead of line and other symbols; `ascii = true` or `ascii = false` in
 sets how long without a key the terminal stays in use, and
 `away_after = "10s"` how long after losing focus the status bar says
 `away`; each is a time such as `"30s"` or `"10m"`, at most `"24h"`.
+`notify = []` turns the bell off; the default is `notify = ["bell"]`.
+`notify_about` chooses what rings, as the web client's "Notify me about":
+one or more of `"mentions"`, `"replies"`, `"private"` (every message in
+private rooms), and `"joined"` (every message in rooms you joined); the
+default is `["mentions", "replies", "private"]`.
+`"osc9"` and `"osc777"` (desktop notifications) are accepted but do not
+work yet: the UI says so once.
 
 In tmux, a lone `Esc` arrives only after tmux's `escape-time`
 (`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
@@ -430,7 +450,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`. The program never writes it; settings it does not know are ignored. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`[]`, or `["bell"]`, the default), whether the bell rings, and `notify_about`, what it rings for. The program never writes it; settings it does not know are ignored. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
