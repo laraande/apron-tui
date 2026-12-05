@@ -155,7 +155,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
-| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead` | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted` | open, interim; clarification needed; decide for the bell in M2.2f2 |
@@ -2194,15 +2194,33 @@ hide what arrives while the program starts.
   without `rooms`, the N6 probe page counts as unread in direct rooms. No
   such server is known (N6).
 - Seen in the hand check (2026-12-04): a room joined while apron-tui runs
-  counts its first messages as read or unread depending on whether they
-  came before or after its first recovery ended (a race). Left as it is
-  until feedback.
-- Code: `internal/client/unread.go` (`settle`, `resetReads`,
-  `syncUnread`).
+  counted its first messages as read or unread depending on whether they
+  came before or after its first recovery ended (a race). Decided by the
+  user (2026-12-04): such a room counts everything it holds as unread. A
+  top-level room joined while running starts at `R` 0 when its first
+  recovery ends, or at what was read of it while direct: one named by a
+  `room_update`'s `joined`, or by a later listing, when the account's
+  listings and joins since its first listing have not named it (left
+  rooms are forgotten). Whether a room has a track does not count: a
+  server without history tracks none. A room named again (a listed room
+  repeated in `joined`, §4.2.3) is not a join: the listing wins. The
+  first listing of a new account is its start, as at launch. A join stays
+  one through a failed first recovery and a restart on another log (N3),
+  until it is read.
+  A thread is read as before: it recovers when you open it.
+- Code: `internal/client/unread.go` (`settle`, `joinedRead`, `listed`,
+  `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
+  (`trackListed`, `liveRoomUpdate`).
 - Tests: `TestN96_ReadStartsAfterFirstRecovery`,
   `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`,
   `TestN96_FailedThenRetryCountsAsRead`,
-  `TestN96_AppliedWithRecoveryCountsAsRead`.
+  `TestN96_AppliedWithRecoveryCountsAsRead`,
+  `TestN96_RoomJoinedWhileRunningCountsAll`,
+  `TestN96_RoomJoinedWhileDisconnectedCountsAll`,
+  `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`,
+  `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`,
+  `TestN96_LeftUntrackedRoomForgetsR`,
+  `TestN96_JoinedRoomReadThenRestartedIsRead`.
 
 ### N97. When the room in view counts as read (design §4.5)
 
