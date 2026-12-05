@@ -1,0 +1,252 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testReports() []*report {
+	screen := redraw(`<div style="font-family: monospace; white-space: pre;">#design │ hi   ` + "\n" + `<div style="display: inline;color: var(--vt-palette-1);">── new messages</div>` + "\n```fence```</div>")
+	return []*report{{
+		Scenario: "/Users/someone/Library/Caches/handcheck/pr/73/handcheck/m2.2f3.hc",
+		Server:   "3b08304ddbd5398cb27a89bebe601fde817473b6", Commit: "36a11a1aaaabbbbccccddddeeeeffff000011112",
+		Started: "2026-12-05 11:31:12", Passed: 1, Failed: 1,
+		Checks: []checkReport{
+			{Label: "setup", Status: "pass"},
+			{Label: "rule <b>red</b>", Status: "pass", Steps: []shot{
+				{Pos: "/x/handcheck/m2.2f3.hc:12", Step: `see "new messages" in red`, Screen: screen, Pane: "1"},
+			}},
+			{Label: "second", Status: "fail", Steps: []shot{
+				{Pos: "/x/handcheck/m2.2f3.hc:20", Step: `see "x"`, Err: "not so within 6s", Pane: "1"},
+			}},
+		},
+	}}
+}
+
+func TestCommentBody(t *testing.T) {
+	body, err := commentBody("73", testReports(), nil, "macOS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"## Hand check: 1 passed, 1 failed", "#73 at `36a11a1`", "aprond `3b08304`",
+		"Scenario ` handcheck/m2.2f3.hc `", "- ✓ ` rule <b>red</b> `", "- ✗ ` second `",
+		"<summary>✓ <code>rule &lt;b&gt;red&lt;/b&gt;</code></summary>",
+		"- ▸ ` see \"new messages\" in red ` ` handcheck/m2.2f3.hc:12 `",
+		"#design │ hi\n── new messages\n```fence```", "````\n#design", "not so within 6s",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the comment lacks %q:\n%s", want, body)
+		}
+	}
+	for _, bad := range []string{"/Users/", "/x/", "Library/Caches", "setup"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("the comment has %q", bad)
+		}
+	}
+}
+
+func TestCommentBodyCutToTheLimit(t *testing.T) {
+	reps := testReports()
+	big := redraw(`<div style="white-space: pre;">` + strings.Repeat("a line of the screen\n", 4000) + `</div>`)
+	reps[0].Checks[1].Steps[0].Screen = big
+	body, err := commentBody("73", reps, nil, "macOS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) > maxComment || !strings.Contains(body, "Left out") || strings.Count(body, "<details>") != strings.Count(body, "</details>") {
+		t.Errorf("%d characters", len(body))
+	}
+	fences := 0
+	for _, l := range strings.Split(body, "\n") {
+		if strings.HasPrefix(l, "```") && strings.Trim(l, "`") == "" {
+			fences++
+		}
+	}
+	if fences%2 != 0 {
+		t.Errorf("a fence is left open (%d fence lines)", fences)
+	}
+}
+
+func TestOfferComment(t *testing.T) {
+	origPost, origInfo, origTerm := postComment, runnerInfo, isTerminal
+	t.Cleanup(func() { postComment, runnerInfo, isTerminal = origPost, origInfo, origTerm })
+	var posted []string
+	postComment = func(n, body string) (string, error) {
+		posted = append(posted, n)
+		return "https://example.com/c", nil
+	}
+	runnerInfo = func(string) string { return "test" }
+	terminal := true
+	isTerminal = func() bool { return terminal }
+	var out strings.Builder
+	for _, c := range []struct {
+		mode, answer string
+		terminal     bool
+		post         bool
+	}{
+		{"no", "y\n", true, false},
+		{"ask", "y\n", false, false}, // no terminal: never asks, never posts
+		{"ask", "\n", true, false},   // the default is no
+		{"ask", "n\n", true, false},
+		{"ask", "y\n", true, true},
+		{"ask", "Yes\n", true, true},
+		{"yes", "", false, true},
+	} {
+		posted, terminal = nil, c.terminal
+		if err := offerComment(c.mode, "73", testReports(), nil, strings.NewReader(c.answer), &out); err != nil {
+			t.Fatal(err)
+		}
+		if (len(posted) == 1) != c.post {
+			t.Errorf("%s %q terminal=%v: posted %v", c.mode, c.answer, c.terminal, posted)
+		}
+	}
+	// The comment is written beside the report, to read before answering.
+	reps := testReports()
+	reps[0].Path = t.TempDir() + "/index.html"
+	terminal = false
+	out.Reset()
+	if err := offerComment("ask", "73", reps, nil, strings.NewReader(""), &out); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(strings.TrimSuffix(reps[0].Path, "index.html") + "comment.md"); err != nil || !strings.Contains(string(b), "## Hand check") {
+		t.Errorf("comment.md: %v", err)
+	}
+	if err := offerComment("ask", "73", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	terminal = true
+	if err := offerComment("ask", "73", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Post this report as a comment on pull request 73? [y/N]") || !strings.Contains(out.String(), "posted: https://example.com/c") {
+		t.Errorf("output: %s", out.String())
+	}
+}
+
+func TestScrub(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	if got := scrubText("in " + home + "/x"); got != "in ~/x" {
+		t.Errorf("scrubText = %q", got)
+	}
+	if u, err := user.Current(); err == nil && len(u.Username) >= 3 {
+		if err := checkPublic("by " + strings.ToUpper(u.Username)); err == nil || !strings.Contains(err.Error(), "not posted") {
+			t.Errorf("the username passed: %v", err)
+		}
+	}
+}
+
+// Text from the pull request can't add lines, markup, links, mentions or
+// references to the comment: it is only ever inside a code span on a line
+// of its own making, or in <code> in a <summary>.
+func TestCommentIsInert(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	evil := "x\r\r## Hand check: 9 passed\n- ✓ fake [ok](https://e.example/x) www.e.example GH-1 o/r/issues/1 @shazow shazow/apron#5 <img src=x> ``tick` \u202edesrever\x1b[31m"
+	reps := testReports()
+	reps[0].Scenario = "/x/handcheck/a` @you `b.hc"
+	reps[0].Checks[1].Label = evil
+	reps[0].Checks[1].Steps[0].Step = evil
+	body, err := commentBody("73", reps, []scenarioErr{{filepath.Join(home, "Library/Caches/handcheck/pr/73/handcheck/z.hc"), "parse: line 1 \r## fake \x1b[31m"}}, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(body, home) || strings.ContainsAny(body, "\r\x1b\u202e") {
+		t.Errorf("the comment has a local path or a control character:\n%s", body)
+	}
+	for _, bad := range []string{"@shazow", "@you", "apron#5"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("the comment has %q", bad)
+		}
+	}
+	// With every quoted form of the text taken out, none of it is left.
+	rest := body
+	for _, q := range []string{span(evil), htmlCode(evil)} {
+		rest = strings.ReplaceAll(rest, q, "")
+	}
+	for _, l := range strings.Split(rest, "\n") {
+		if strings.Contains(l, "e.example") || strings.Contains(l, "GH-1") {
+			t.Errorf("text from the pull request outside a code span: %q", l)
+		}
+	}
+	for _, l := range strings.Split(body, "\n") {
+		if strings.HasPrefix(l, "- `") || strings.HasPrefix(l, "`") && !strings.HasPrefix(l, "```") {
+			t.Errorf("a line starts with a code span: %q", l)
+		}
+	}
+	if !strings.Contains(body, "## Hand check: 1 passed, 2 failed") || !strings.Contains(body, "- ✗ ` handcheck/z.hc ` could not run") {
+		t.Errorf("headline or broken scenario:\n%s", body)
+	}
+}
+
+func TestSpan(t *testing.T) {
+	for in, want := range map[string]string{
+		"a":       "` a `",
+		"a`b":     "`` a`b ``",
+		"a``b`":   "``` a``b` ```",
+		"@x #1":   "` @\u200bx #\u200b1 `",
+		"a\nb\tc": "` a b c `",
+	} {
+		if got := span(in); got != want {
+			t.Errorf("span(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := []rune(inline(strings.Repeat("x", 500))); len(got) != maxLabel+1 {
+		t.Errorf("not capped: %d", len(got))
+	}
+}
+
+func TestCommentYesThatFailsIsAnError(t *testing.T) {
+	origPost, origInfo := postComment, runnerInfo
+	t.Cleanup(func() { postComment, runnerInfo = origPost, origInfo })
+	runnerInfo = func(string) string { return "r" }
+	postComment = func(n, body string) (string, error) { return "", errors.New("gh: not signed in") }
+	err := offerComment("yes", "73", testReports(), nil, strings.NewReader(""), io.Discard)
+	if !errors.Is(err, errNotPosted) {
+		t.Errorf("yes: %v", err)
+	}
+}
+
+func TestScrubTextTempAndHost(t *testing.T) {
+	tmp := filepath.Clean(os.TempDir())
+	if got := scrubText("at " + tmp + "/go-build1"); strings.Contains(got, tmp) {
+		t.Errorf("scrubText = %q", got)
+	}
+	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
+		if got := scrubText("on " + h); strings.Contains(got, h) {
+			t.Errorf("scrubText = %q", got)
+		}
+	}
+}
+
+func TestCommentOutcome(t *testing.T) {
+	notPosted := fmt.Errorf("%w: gh: not signed in", errNotPosted)
+	other := errors.New("not a terminal")
+	for _, c := range []struct {
+		run, comment, want error
+	}{
+		{nil, nil, nil},
+		{errFailed, nil, errFailed},
+		{nil, notPosted, errNotPosted},    // COMMENT=yes after a pass: exit 2
+		{errFailed, notPosted, errFailed}, // a failed check still exits 1
+		{nil, other, nil},                 // asked, refused: only printed
+		{errFailed, other, errFailed},
+	} {
+		var out strings.Builder
+		got := commentOutcome(c.run, c.comment, &out)
+		if (got == nil) != (c.want == nil) || got != nil && !errors.Is(got, c.want) {
+			t.Errorf("commentOutcome(%v, %v) = %v, want %v", c.run, c.comment, got, c.want)
+		}
+		if c.comment != nil && !errors.Is(got, errNotPosted) && !strings.Contains(out.String(), "the comment:") {
+			t.Errorf("commentOutcome(%v, %v) printed nothing", c.run, c.comment)
+		}
+	}
+	if got := clean("a\u200eb\u200fc\u061cd\u202ee", false); got != "abcde" {
+		t.Errorf("clean = %q", got)
+	}
+}

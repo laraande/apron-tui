@@ -49,6 +49,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	remote := fs.String("remote", "origin", "the remote of -pr, and of -base")
 	baseBranch := fs.String("base", "main", "the branch that scenarios are changed against")
 	folder := fs.String("scenarios", "handcheck", "the folder of scenarios, in the repository")
+	comment := fs.String("comment", "ask", "after a -pr run, post the report as a comment on the pull request: ask (only at a terminal), yes or no")
 	stepMode := fs.Bool("step", false, "stop before each step until Enter is pressed")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long a check waits for the screen")
 	size := fs.String("size", "100x30", "the client panes' size, COLUMNSxROWS")
@@ -70,6 +71,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if *pr != "" && *ref != "" {
 		return fmt.Errorf("-pr and -ref: give one")
+	}
+	if *comment != "ask" && *comment != "yes" && *comment != "no" {
+		return fmt.Errorf("-comment %q: ask, yes or no", *comment)
 	}
 	checkout, err := filepath.Abs(*client)
 	if err != nil {
@@ -110,12 +114,23 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return prConf(filepath.Join(checkout, filepath.FromSlash(*folder), "handcheck.conf"), filepath.Join(prCopy, "handcheck.conf"))
 		}
 	}
+	var reps []*report
+	var broken []scenarioErr // scenarios that could not run
+	o.reports = &reps
+	// After a pull request's run: its report as a comment there, if wanted.
+	offer := func(err error) error {
+		if *pr == "" || (len(reps) == 0 && len(broken) == 0) {
+			return err
+		}
+		return commentOutcome(err, offerComment(*comment, *pr, reps, broken, stdin, stdout), stdout)
+	}
 	if len(scripts) == 1 {
 		err := runOne(o, scripts[0], stdin, stdout)
 		if err == nil || errors.Is(err, errFailed) {
 			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run.\n", *window)
+			return offer(err)
 		}
-		return err
+		return err // it did not run: nothing to report
 	}
 	// Every scenario runs, whatever the one before did; the panes are the
 	// last one's.
@@ -134,13 +149,14 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			bad++
 			fmt.Fprintln(stdout, "handcheck:", err)
 			lines = append(lines, "✗ "+script+": "+err.Error())
+			broken = append(broken, scenarioErr{script, err.Error()})
 		}
 	}
 	fmt.Fprintf(stdout, "\n%d scenarios:\n  %s\nThe %s window keeps the last one's panes; its server runs there until the next run.\n", len(scripts), strings.Join(lines, "\n  "), *window)
 	if bad > 0 {
-		return errFailed
+		return offer(errFailed)
 	}
-	return nil
+	return offer(nil)
 }
 
 type options struct {
@@ -150,6 +166,7 @@ type options struct {
 	timeout         time.Duration
 	cols, rows      int
 	session, window string
+	reports         *[]*report // each scenario's report is added here
 }
 
 // runOne plays one scenario and writes its report.
@@ -186,8 +203,8 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	started := time.Now()
 	results := r.play(steps)
 	rep := report{
-		Scenario: script, Client: r.clientDesc, Server: c.vals["server-commit"][0],
-		Started: started.Format("2006-01-02 15:04:05"), Checks: r.checks,
+		Scenario: script, Client: r.clientDesc, Server: c.vals["server-commit"][0], Commit: r.commit,
+		Started: started.Format("2006-01-02 15:04:05 MST"), Checks: r.checks,
 	}
 	if b, err := os.ReadFile(r.logPath); err == nil {
 		if len(b) > 1<<20 {
@@ -214,7 +231,11 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	if p, err := writeReport(filepath.Join(r.base, "reports"), rep); err != nil {
 		fmt.Fprintln(stdout, "handcheck: the report:", err)
 	} else {
+		rep.Path = p
 		fmt.Fprintln(stdout, "\nreport: file://"+p)
+	}
+	if o.reports != nil {
+		*o.reports = append(*o.reports, &rep)
 	}
 	return summary(stdout, results)
 }
