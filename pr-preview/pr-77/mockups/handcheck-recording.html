@@ -10,10 +10,10 @@
 /* VOICE work: a design review of the hand-check report's recording (PR 1 of docs/HANDCHECK.md), for colleagues to give feedback on
    IDEA the report page as it would be, stepping through a real run; then each decision with its options side by side
    PICTURE the run's own frames, as rex captured them, for chosen and passed-over options alike
-   COLOUR aluminium ground, black ink, orange pointer for the recommended option (same as the M2.2 pages)
+   COLOUR aluminium ground, black ink, orange pointer for the agreed option (same as the M2.2 pages)
    TYPE Geist for the page, JetBrains Mono inside the terminals; the stepper falls back to system fonts, as the report will
    LAYOUT the stepper first, then the decisions, then the smaller choices; one column on a phone
-   NO SCRIPT anywhere on this page: the stepper is radio buttons, labels and :checked, as the report's will be */
+   SCRIPT one, for playback (and Home/End), as the report will allow by its hash; without it the stepper is radio buttons, labels and :checked */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--hl:color-mix(in srgb,var(--acc) 16%,transparent);--pass:light-dark(#1a7f37,#3fb950);--fail:light-dark(#cf222e,#ff7b72)}
 :root{--vt-palette-0:#000;--vt-palette-1:#c91b00;--vt-palette-2:#00c200;--vt-palette-3:#c7c400;--vt-palette-4:#2a5bd7;--vt-palette-5:#c930c7;--vt-palette-6:#00c5c7;--vt-palette-7:#c7c7c7;--vt-palette-8:#686868;--vt-palette-9:#ff6e67;--vt-palette-10:#5ffa68;--vt-palette-11:#fffc67;--vt-palette-12:#6871ff;--vt-palette-13:#ff77ff;--vt-palette-14:#60fdff;--vt-palette-15:#fff}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -87,6 +87,15 @@ ol.steps label:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 ol.steps code{font-size:12px}
 .nf{font-size:11px;color:var(--mut)}
 .hint{font-size:14px;color:var(--mut);margin:10px 0 0}
+.play{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.play button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:36px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.play .pp{min-width:104px;border-color:var(--acc)}
+.play .pp[aria-pressed=true]{background:var(--acc);color:#fff}
+.play .sp{display:inline-flex;gap:0}
+.play .sp button{border-radius:0}.play .sp button:first-child{border-radius:8px 0 0 8px}.play .sp button:last-child{border-radius:0 8px 8px 0}
+.play .sp button+button{border-left:0}
+.play .sp button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.play button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 
 /* decisions */
 .dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
@@ -120,10 +129,10 @@ th{font-weight:500}
 <h1>Hand-check recording: the frame stepper</h1>
 <p class="lede">Pull request 1 of <code>docs/HANDCHECK.md</code> ("The recording"). Today the report of a hand check shows one screen per judged step: you see what a check looked at, not how the client got there. This pull request keeps a <b>recording</b> of each run, the panes as rex drew them after every step and while a step waited, and shows it on the report page in a <b>frame stepper</b>. Nothing is published yet: the page stays on your Mac.</p>
 <p class="lede">Every frame on this page is from a <b>real run</b> of PR #73's scenario (<code>make handcheck PR=73 HC=handcheck/m2.2f3.hc</code>, 4 checks passed): <b>30 frames</b> over 4.6 s, 77 KiB of the report's HTML (about 2.6 KiB a frame: at that size the 600-frame cap comes long before the 8 MiB one). The only failed check and the cap below are drawn from the same frames, and say so.</p>
-<p class="lede">An orange frame marks the <b>recommended</b> option of each decision; the others are shown with why they were passed over. The page has <b>no script</b>, as the report will not: the stepper is radio buttons and CSS. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-05); the others are shown with why they were passed over. The stepper is radio buttons and CSS, and works with script off; <b>one small script</b> adds playback, as the report will (its Content Security Policy allows that script by its hash, and no other). Comments are welcome on the pull request.</p>
 
-<h2 class="sec">The report, with the recommended options</h2>
-<p class="lede">One recording at the top of the scenario. Click a frame or a step, then <kbd>←</kbd> <kbd>→</kbd> (or <kbd>↑</kbd> <kbd>↓</kbd>) step through the frames; the buttons go to the first, previous, next and last frame; the step list jumps to a step's last frame; the lines under the recording jump to a check's start or to the frames it was judged on.</p>
+<h2 class="sec">The report, with the agreed options</h2>
+<p class="lede">One recording at the top of the scenario. <b>▶ play</b> moves on a frame about every second from the frame shown, and <b>⏸ pause</b> leaves you where it stopped, as a chess site replays a game. Click a frame or a step, then <kbd>←</kbd> <kbd>→</kbd> (or <kbd>↑</kbd> <kbd>↓</kbd>) step through the frames, <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last, <kbd>Space</kbd> plays and pauses; the buttons go to the first, previous, next and last frame; the step list jumps to a step's last frame; the lines under the recording jump to a check's start or to the frames it was judged on.</p>
 
 <div class="report">
 <h3>handcheck/m2.2f3.hc</h3>
@@ -1010,7 +1019,7 @@ th{font-weight:500}
 <section class="dec"><h3>1. Where the stepper sits</h3>
 <p>A scenario is one run: the checks follow each other in the same panes, and a check often starts with the last one's <code>quit</code> and <code>start</code>.</p>
 <div class="opts">
-<div class="pane chosen"><header><h4>A. One recording per scenario, at the top</h4><span class="tag">recommended</span></header>
+<div class="pane chosen"><header><h4>A. One recording per scenario, at the top</h4><span class="tag">agreed</span></header>
 <p>The whole run in one stepper, as drawn above: one set of controls, one radio group, so the arrow keys go from the end of one check into the next. Each check's result line links into the recording, at its start and at each frame it was judged on. With several scenarios on a page, each has its own recording.</p></div>
 <div class="pane"><header><h4>B. A stepper inside each check</h4><span class="tag">passed over</span></header>
 <p>In place of each check's single screen. Passed over: four sets of controls for one run; the keys stop at a check's border; and the frames between checks (a quit, a start) sit in whichever check the step is in, so the moment one check hands over to the next is split. It is the same size. Here the third check's frames, working:</p>
@@ -1200,20 +1209,22 @@ th{font-weight:500}
 <section class="dec"><h3>2. How you move</h3>
 <p>Without script, what can move a frame is a label (a click checks its radio button) and the radio group's own keys.</p>
 <div class="opts">
-<div class="pane chosen"><header><h4>A. Buttons, a step list, and the arrow keys</h4><span class="tag">recommended</span></header>
+<div class="pane chosen"><header><h4>A. Buttons, a step list, and the arrow keys</h4><span class="tag">agreed</span></header>
 <ul><li><b>first, prev, next, last</b> above the frame: four labels in each frame, pointing at the frames around it;</li>
 <li><b>the step list</b> beside the frame, grouped by check: a step jumps to its last frame (the screen it ended on); the step whose frame is shown is highlighted;</li>
-<li><b>the arrow keys</b>: a click on a frame or a label focuses the hidden radio button, and the browser's own radio keys step: <kbd>←</kbd> <kbd>↑</kbd> back, <kbd>→</kbd> <kbd>↓</kbd> on. <kbd>Tab</kbd> reaches the group too, with a dashed outline round the frame. They wrap from the last frame to the first; <kbd>Home</kbd> and <kbd>End</kbd> do nothing (that needs script), so first and last are buttons.</li></ul></div>
-<div class="pane"><header><h4>B. A slider, or playing it</h4><span class="tag">passed over</span></header>
-<ul><li><b>A slider</b> (<code>&lt;input type=range&gt;</code>) cannot choose what CSS shows: it needs script.</li>
-<li><b>Play</b> (a CSS animation through the frames) cannot be paused on a frame you want to read, and gives every frame the same time. A played cut belongs in the animated SVG for comments, later (HANDCHECK.md, open question 3).</li>
+<li><b>the arrow keys</b>: a click on a frame or a label focuses the hidden radio button, and the browser's own radio keys step: <kbd>←</kbd> <kbd>↑</kbd> back, <kbd>→</kbd> <kbd>↓</kbd> on. <kbd>Tab</kbd> reaches the group too, with a dashed outline round the frame. They wrap from the last frame to the first;</li>
+<li><b>playback</b> (added after the first review): <b>▶ play</b> moves on one frame about every second, at 0.5×, 1× or 2×, starting from the frame shown (from the first, at the end); <b>⏸ pause</b>, a key, or a click on a step or button stops it on the frame it reached, to step on from there. <kbd>Home</kbd>, <kbd>End</kbd> and <kbd>Space</kbd> come with it. This is the page's one script, allowed by its hash; with script off the buttons are not shown and the rest works.</li></ul></div>
+<div class="pane"><header><h4>B. A slider, playing with CSS only, or a strip</h4><span class="tag">passed over</span></header>
+<ul><li><b>A slider</b> (<code>&lt;input type=range&gt;</code>) would need script for every move, and does not show steps.</li>
+<li><b>Play with CSS only</b> (a checkbox running an animation through the frames): pausing freezes the picture, but the stepper does not know where: the arrows and buttons go on from the frame where play started. The animated SVG for comments (HANDCHECK.md, open question 3) stays a separate, later piece.</li>
+<li><b>Playing at the run's own pace</b>, slowed down: quick steps blur and long waits drag; one frame a beat reads like moves of a game.</li>
 <li><b>A strip of small screens</b> to click would repeat every frame's HTML once more: double the page for thumbnails too small to read.</li></ul></div>
 </div></section>
 
 <section class="dec"><h3>3. Panes</h3>
 <p>A scenario may run up to four apron-tui panes; the steps act on one at a time. The last frame of this run, after <code>start on 2</code>:</p>
 <div class="opts">
-<div class="pane chosen wide"><header><h4>A. Every pane, side by side</h4><span class="tag">recommended</span></header>
+<div class="pane chosen wide"><header><h4>A. Every pane, side by side</h4><span class="tag">agreed</span></header>
 <p>As the report draws them, the pane the step acts on with a light frame. You see what the step did to the other panes: here, that pane 1 did not change when a second apron-tui started. A frame is kept when any pane changed. Two 100-column panes need about 1,500 pixels beside the step list (as in the recording above at the end); in a narrower window the second pane goes below the first, and on a phone a pane scrolls sideways.</p>
 <div class="body"><div class="fr static judged"><div class="frhead"><span class="fnum">frame 30 of 30</span><span class="tt">+4.6 s</span><span class="st"><code>see &quot;another apron-tui runs for this server&quot; on 2</code> <span class="pos">m2.2f3.hc:48</span> · pane 2</span> <span class="jm">◆ judged</span></div><div class="frcheck">a second apron-tui saves nothing, and says so</div><div class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
 <span style="opacity: 0.5">127.0.0.1:59185</span>         <span style="opacity: 0.5">│</span>
@@ -1314,7 +1325,7 @@ th{font-weight:500}
 <section class="dec"><h3>4. What a frame shows</h3>
 <p>Above every frame, in one line: where it is in the recording, when, and which step it belongs to.</p>
 <div class="opts">
-<div class="pane chosen"><header><h4>A. Number, time since the start, step and line, the judged mark</h4><span class="tag">recommended</span></header>
+<div class="pane chosen"><header><h4>A. Number, time since the start, step and line, the judged mark</h4><span class="tag">agreed</span></header>
 <div class="body"><div class="mini"><span class="fnum">frame 12 of 30</span> &nbsp;<span class="tt">+1.2 s</span> &nbsp;<span class="st"><code>see "welcome to #ops"</code> <span class="pos">m2.2f3.hc:23</span></span> <span class="jm">◆ judged</span><br><span class="s">opens in the room you quit in</span><br><span class="box">the screen, with an orange border</span></div></div>
 <ul><li><b>time since the start</b>, to a tenth of a second: how long a step waited is the difference;</li>
 <li><b>the step as written</b> and its scenario line, so it can be found in the <code>.hc</code> file, and <code>pane 2</code> when not pane 1;</li>
@@ -1328,7 +1339,7 @@ th{font-weight:500}
 <section class="dec"><h3>5. Edge cases</h3>
 <p>Both drawn from this run's frames; the run itself passed.</p>
 <div class="opts">
-<div class="pane chosen"><header><h4>A failed check opens at its last frame</h4><span class="tag">recommended</span></header>
+<div class="pane chosen"><header><h4>A failed check opens at its last frame</h4><span class="tag">agreed</span></header>
 <p>As if the second check's <code>see "new messages" in red</code> had failed: the recording opens on that step's last frame, with ✗ in the step list, a red border, and the error under the step line. The checks after it did not run, so the recording ends there. With no failure, it opens at frame 1.</p>
 <div class="body"><style>#c1:checked~.g .f1{display:block}#c2:checked~.g .f2{display:block}#c3:checked~.g .f3{display:block}#c4:checked~.g .f4{display:block}#c5:checked~.g .f5{display:block}#c6:checked~.g .f6{display:block}#c7:checked~.g .f7{display:block}#c8:checked~.g .f8{display:block}#c9:checked~.g .f9{display:block}#c1:checked~.g .sc0{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c2:checked~.g .sc1{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c3:checked~.g .sc2{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c4:checked~.g .sc3{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c5:checked~.g .sc4{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c6:checked~.g .sc5{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c7:checked~.g .sc6{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c8:checked~.g .sc7{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#c9:checked~.g .sc8{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}</style><section class="rec" aria-label="a failed check"><input type="radio" name="c" id="c1" aria-label="frame 1: quit"><input type="radio" name="c" id="c2" aria-label="frame 2: start"><input type="radio" name="c" id="c3" aria-label="frame 3: see &quot;welcome to #ops&quot;"><input type="radio" name="c" id="c4" aria-label="frame 4: row &quot;#design&quot; lacks ●"><input type="radio" name="c" id="c5" aria-label="frame 5: key ctrl+k"><input type="radio" name="c" id="c6" aria-label="frame 6: type design"><input type="radio" name="c" id="c7" aria-label="frame 7: key enter"><input type="radio" name="c" id="c8" aria-label="frame 8: see &quot;new messages&quot; above &quot;posted while you were away&quot;"><input type="radio" name="c" id="c9" checked aria-label="frame 9: see &quot;new messages&quot; in red"><div class="g"><div class="view"><div class="fr f1"><div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="c2" class="">next ›</label><label for="c9" class="">last ⏭</label></div><div class="frhead"><span class="fnum">frame 1 of 9</span><span class="tt">+1.3 s</span><span class="st"><code>quit</code> <span class="pos">m2.2f3.hc:26</span></span></div><div class="frcheck">rule above what was posted while closed, no unread mark</div><label for="c1" class="screens" title="click, then ← → to step"><div class="scr"><span class="pl">pane 1</span><pre><span class="empty">(the client has exited; the pane is empty)</span></pre></div></label></div><div class="fr f2"><div class="frnav"><label for="c1" class="">⏮ first</label><label for="c1" class="">‹ prev</label><label for="c3" class="">next ›</label><label for="c9" class="">last ⏭</label></div><div class="frhead"><span class="fnum">frame 2 of 9</span><span class="tt">+1.4 s</span><span class="st"><code>start</code> <span class="pos">m2.2f3.hc:28</span></span></div><div class="frcheck">rule above what was posted while closed, no unread mark</div><label for="c2" class="screens" title="click, then ← → to step"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
 <span style="opacity: 0.5">127.0.0.1:59185</span>         <span style="opacity: 0.5">│</span>
@@ -1571,7 +1582,7 @@ th{font-weight:500}
 <span style="font-weight: bold">› </span>
 <span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
 </pre></div></label></div></div><div class="side"><div class="sidehead">Steps <span>◆ judged</span></div><ol class="steps"><li class="ck">✗ rule above what was posted while closed, no unread mark</li><li><label for="c1" class="sc0"><code>quit</code> <span class="pos">:26</span></label></li><li><label for="c2" class="sc1"><code>start</code> <span class="pos">:28</span></label></li><li><label for="c3" class="sc2"><code>see &quot;welcome to #ops&quot;</code> <span class="jm">◆</span> <span class="pos">:29</span></label></li><li><label for="c4" class="sc3"><code>row &quot;#design&quot; lacks ●</code> <span class="jm">◆</span> <span class="pos">:30</span></label></li><li><label for="c5" class="sc4"><code>key ctrl+k</code> <span class="pos">:31</span></label></li><li><label for="c6" class="sc5"><code>type design</code> <span class="pos">:32</span></label></li><li><label for="c7" class="sc6"><code>key enter</code> <span class="pos">:33</span></label></li><li><label for="c8" class="sc7"><code>see &quot;new messages&quot; above &quot;posted while you were away&quot;</code> <span class="jm">◆</span> <span class="pos">:34</span></label></li><li><label for="c9" class="sc8"><code>see &quot;new messages&quot; in red</code> <span class="fm">✗</span> <span class="pos">:35</span></label></li></ol></div></div></section></div></div>
-<div class="pane chosen"><header><h4>"N frames left out" at the cap</h4><span class="tag">recommended</span></header>
+<div class="pane chosen"><header><h4>"N frames left out" at the cap</h4><span class="tag">agreed</span></header>
 <p>Past 600 frames or 8 MiB per scenario (16 MiB per page), every step keeps its last frame and the frames between are thinned evenly. The page says so at the top ("1,214 frames captured, 600 kept"), in the step list where frames went, and above the first frame after a gap. Drawn here on the first check, with made-up counts.</p>
 <div class="body"><style>#d1:checked~.g .f1{display:block}#d2:checked~.g .f2{display:block}#d3:checked~.g .f3{display:block}#d4:checked~.g .f4{display:block}#d5:checked~.g .f5{display:block}#d6:checked~.g .f6{display:block}#d7:checked~.g .f7{display:block}#d8:checked~.g .f8{display:block}#d9:checked~.g .f9{display:block}#d10:checked~.g .f10{display:block}#d11:checked~.g .f11{display:block}#d12:checked~.g .f12{display:block}#d1:checked~.g .sd0{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d2:checked~.g .sd1{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d3:checked~.g .sd2{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d4:checked~.g .sd3{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d5:checked~.g .sd4{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d6:checked~.g .sd5{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d7:checked~.g .sd6{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d8:checked~.g .sd7{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d9:checked~.g .sd8{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d10:checked~.g .sd9{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d11:checked~.g .sd10{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}#d12:checked~.g .sd11{background:var(--hl);box-shadow:inset 3px 0 0 var(--acc)}</style><section class="rec" aria-label="frames left out at the cap"><input type="radio" name="d" id="d1" aria-label="frame 1: start"><input type="radio" name="d" id="d2" aria-label="frame 2: see &quot;welcome to #design&quot;"><input type="radio" name="d" id="d3" aria-label="frame 3: key ctrl+k"><input type="radio" name="d" id="d4" aria-label="frame 4: type design"><input type="radio" name="d" id="d5" checked aria-label="frame 5: key enter"><input type="radio" name="d" id="d6" aria-label="frame 6: key ctrl+k"><input type="radio" name="d" id="d7" aria-label="frame 7: type ops"><input type="radio" name="d" id="d8" aria-label="frame 8: key enter"><input type="radio" name="d" id="d9" aria-label="frame 9: see &quot;welcome to #ops&quot;"><input type="radio" name="d" id="d10" aria-label="frame 10: quit"><input type="radio" name="d" id="d11" aria-label="frame 11: start"><input type="radio" name="d" id="d12" aria-label="frame 12: see &quot;welcome to #ops&quot;"><div class="g"><div class="view"><div class="fr f1"><div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="d2" class="">next ›</label><label for="d12" class="">last ⏭</label></div><div class="frhead"><span class="fnum">frame 1 of 12</span><span class="tt">+0.6 s</span><span class="st"><code>start</code> <span class="pos">m2.2f3.hc:12</span></span></div><div class="frcheck">opens in the room you quit in</div><div class="gap">1,214 frames captured, 600 kept: past the cap, each step keeps its last frame and the frames between are thinned</div><label for="d1" class="screens" title="click, then ← → to step"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
 <span style="opacity: 0.5">127.0.0.1:59185</span>         <span style="opacity: 0.5">│</span>
@@ -1911,7 +1922,7 @@ th{font-weight:500}
 <ul class="plain">
 <li><b>What becomes a frame:</b> a capture of every client pane after each step that sends input (<code>start</code>, <code>quit</code>, <code>key</code>, <code>type</code>), and each poll while a <code>see</code>, <code>see-not</code> or <code>row</code> waits; kept when any pane differs from the frame before. Timing is as fine as the captures: <code>type</code> shows its text in one jump, and not every repaint is seen.</li>
 <li><b>Reverse video</b> (the current row in the sidebar, the room switcher's choice): rex captures it as <code>filter: invert(100%)</code>, which today's report draws as dark text on the dark screen, so the row looks empty. Found while making this page; the report's CSS draws it as reverse instead, for screens and frames alike, as this page does.</li>
-<li><b>The server's pane</b> is not in the recording: its log is at the end of the report, as today.</li>
+<li><b>Log lines beside each frame: later</b> (docs/BACKLOG.md). Each frame could show, folded, the log lines written since the frame before, but aprond writes only a few lines at startup, and the UI has no <code>--debug</code> frame log yet, so they would be empty. The server's pane is not recorded; its log stays at the end of the report.</li>
 <li><b>The checks' own screens</b> stay under each check as today (and in the comment, as text); each gets a link to its frame. Dropping them to save size can come later, if pages grow too big.</li>
 <li><b>Several scenarios</b> in one run: each report page has its own recording, one radio group each, so the keys of one never move another.</li>
 <li><b>Escaping:</b> the frames' text is escaped and their styles filtered as the report's screens are (<code>redraw</code>); the step text from the pull request is escaped by the template. Redaction for publishing comes with pull request 2.</li>
@@ -1919,9 +1930,34 @@ th{font-weight:500}
 
 <h2 class="sec">What comes next</h2>
 <ul class="plain">
-<li><b>Once the options are agreed:</b> the runner keeps the frames, with the caps and thinning; the stepper in the report template; tests (repeated frames dropped, caps and thinning, no script on the page, text escaped, the failed check's starting frame, keyboard stepping); a hand check with #73's scenario; the code and security reviews.</li>
+<li><b>Once the options are agreed:</b> the runner keeps the frames, with the caps and thinning; the stepper in the report template; tests (repeated frames dropped, caps and thinning, the page's only script is the playback script with its hash in the policy, text escaped, the failed check's starting frame, keyboard stepping, the stepper working with script off); a hand check with #73's scenario; the code and security reviews.</li>
 <li><b>Not in this pull request:</b> publishing to Pages (pull request 2), the animated SVG for comments (open question 3).</li>
 </ul>
 </div></div>
+<script>
+// Playback for each recording: the one script the report allows (by its hash). Without it the stepper still works.
+(()=>{for(const rec of document.querySelectorAll(".rec")){
+const rs=[...rec.querySelectorAll(":scope>input[type=radio]")];if(rs.length<2)continue;
+const bar=document.createElement("div");bar.className="play";
+const pp=document.createElement("button");pp.type="button";pp.className="pp";
+const sp=document.createElement("span");sp.className="sp";sp.setAttribute("role","group");sp.setAttribute("aria-label","speed");
+for(const[l,f]of[["0.5×",2],["1×",1],["2×",.5]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.dataset.f=f;b.setAttribute("aria-pressed",f===1);sp.append(b)}
+bar.append(pp,sp);rec.insertBefore(bar,rec.querySelector(".g"));
+let timer=null,ms=1000;
+const cur=()=>rs.findIndex(r=>r.checked);
+const go=i=>{rs[i].checked=true};
+const show=()=>{pp.textContent=timer?"⏸ pause":"▶ play";pp.setAttribute("aria-pressed",!!timer)};
+const stop=()=>{clearInterval(timer);timer=null;show()};
+const tick=()=>{const i=cur();if(i>=rs.length-1)stop();else go(i+1)};
+const start=()=>{if(cur()>=rs.length-1)go(0);timer=setInterval(tick,ms);show()};
+pp.addEventListener("click",()=>timer?stop():start());
+sp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ms=1000*b.dataset.f;for(const x of sp.children)x.setAttribute("aria-pressed",x===b);if(timer){clearInterval(timer);timer=setInterval(tick,ms)}});
+rec.querySelector(".g").addEventListener("click",e=>{if(timer&&e.target.closest("label"))stop()});
+rs.forEach(r=>r.addEventListener("keydown",e=>{
+if(e.key==="Home"||e.key==="End"){stop();const t=rs[e.key==="Home"?0:rs.length-1];t.checked=true;t.focus();e.preventDefault()}
+else if(e.key===" "){pp.click();e.preventDefault()}
+else if(e.key.startsWith("Arrow")&&timer)stop()}));
+show()}})();
+</script>
 </body>
 </html>
