@@ -129,8 +129,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/71">#71</a></p><ul><li><b>Code review (high):</b> 6 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b> found the same main problem as the code review, a missing track isn&#39;t a join, in three forms (history gained later, pending rooms at a disconnect, N70).</li><li><b>Re-check of the fixes:</b> found that the joined mark was never cleared, so a joined room you had read would turn all-unread again after an N3 restart.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/72">#72</a></p><ul><li><b>Code review (high):</b> 6 findings, all fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b></li><li><b>Re-check of the fixes:</b> found that <code>dnd</code> turned on or off in another client during a session was ignored until the next sign-in.</li><li><b>Added after the first reviews, at your request</b> (the web client&#39;s Preferences): <code>notify_about</code>, and honoring pause, <code>dnd</code> and mutes.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>7 runs: 6 passed, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>6 runs: 5 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>8 runs: 7 passed, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>7 runs: 6 passed, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 4 h 41 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
