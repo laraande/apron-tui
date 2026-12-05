@@ -1,37 +1,37 @@
 {
  "date": "2026-12-04",
- "commit": "508e705a5fba62d2ffd3062b514fa6b1beba3ce1",
+ "commit": "fe873e917d2e0b2e2feee1e3a357767145fc71d0",
  "lines": {
   "ci": 671,
-  "docs": 10338,
+  "docs": 10496,
   "integration": 187,
-  "production": 18765,
-  "testdata": 4344,
+  "production": 19467,
+  "testdata": 4589,
   "testinfra": 613,
-  "tests": 24880,
+  "tests": 25779,
   "tooling": 3751,
-  "website": 5127
+  "website": 5797
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 5298,
-   "tests": 4604
+   "code": 5682,
+   "tests": 5000
   },
   {
    "path": "internal/client",
-   "code": 3225,
-   "tests": 6308
+   "code": 3425,
+   "tests": 6607
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3011,
-   "tests": 4747
+   "code": 3012,
+   "tests": 4749
   },
   {
    "path": "internal/store",
-   "code": 1666,
-   "tests": 2444
+   "code": 1766,
+   "tests": 2617
   },
   {
    "path": "internal/auth",
@@ -70,8 +70,8 @@
   },
   {
    "path": "internal/config",
-   "code": 273,
-   "tests": 353
+   "code": 290,
+   "tests": 382
   },
   {
    "path": "internal/out",
@@ -94,16 +94,16 @@
    "cmd/apron-tui/tail.go:242,253"
   ],
   [
-   "internal/ui/view.go:43,44",
-   "internal/ui/view.go:45,46"
-  ],
-  [
    "internal/ui/help.go:489,494",
    "internal/ui/switcher.go:180,185"
+  ],
+  [
+   "internal/ui/view.go:45,46",
+   "internal/ui/view.go:47,48"
   ]
  ],
- "funcs": 1003,
- "avg_cyclo": 5.34,
+ "funcs": 1045,
+ "avg_cyclo": 5.36,
  "hot": [
   {
    "score": 70,
@@ -127,7 +127,7 @@
    "score": 55,
    "pkg": "ui",
    "func": "(*Shell).roomEvent",
-   "at": "internal/ui/rooms.go:218"
+   "at": "internal/ui/rooms.go:221"
   },
   {
    "score": 54,
@@ -157,27 +157,27 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1602
+   "lines": 1624
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1367
+   "lines": 1369
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 935
+   "lines": 955
   },
   {
    "file": "cmd/apron-tui/signin.go",
    "lines": 934
   },
   {
-   "file": "cmd/apron-tui/tail.go",
-   "lines": 870
+   "file": "internal/ui/view.go",
+   "lines": 892
   },
   {
-   "file": "internal/ui/view.go",
-   "lines": 828
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 870
   }
  ]
 }
