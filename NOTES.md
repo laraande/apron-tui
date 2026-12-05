@@ -158,7 +158,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted` | open, interim; clarification needed; decide for the bell in M2.2f2 |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2) |
+| N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack` | open, interim; the user's decision (M2.2f2) |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2270,9 +2271,54 @@ mention of me is not counted, and is not shown as a mention.
 - Question (upstream, clarification needed): does a mention added by an
   edit to a read message make the room unread, or notify? The bell of
   M2.2f2 needs the answer.
-- Interim: not counted; the message stays read.
-- Code: `internal/store/unread.go` (`unread`).
-- Tests: `TestN99_MentionAddedBelowRNotCounted`.
+- Interim (M2.2f1): not counted; the message stays read.
+- Interim, decided by the user for M2.2f2 (2026-12-05): a **live** edit
+  that adds me to the mentions of a message at or below `R` rings the
+  bell (design §8.11) and counts as an unread mention until that message
+  itself has been drawn while in view (the UI says so, `ReadEdited`); a
+  read of the room does not clear it, and `R` stays where it is. The room
+  opens at the oldest such message. In the room in view, the edit rings
+  while that message is not drawn. An edit that takes the mention away
+  again, or a tombstone, takes it back, and so does another user_id. A
+  recovery's snapshot does not count: what was there at the last read is
+  not known; nor does an edit to a message not held. The store still
+  counts by `message_id`; the session keeps these messages beside it.
+- Code: `internal/store/unread.go` (`unread`), `internal/client/bell.go`
+  (`liveApply`), `internal/client/unread.go` (`editMention`),
+  `internal/ui/unread.go` (`readCurrent`, `open`).
+- Tests: `TestN99_MentionAddedBelowRNotCounted` (store),
+  `TestN99_EditMentionBelowRRingsAndIsUnread` (client),
+  `TestN99_EditedMentionOpensAndReads` (ui),
+  `TestN99_EditedMentionClearsOnlyWhenDrawn`,
+  `TestN99_EditedMentionsGoWithUserID` (client).
+
+### N100. What a history load rings for (design §8.11; §4.9.2)
+
+Design §8.11 rings for **live** messages, and once for a recovery that
+found mentions. The spec's triggers (§4.9.2) are for push, which the
+server sends whatever the client saw; it says nothing of what a client
+that was away for a while rings for when it comes back.
+
+- Question (ours): what rings once a history load brings messages that
+  did not come live?
+- Interim, decided by the user in the M2.2f2 review (2026-12-05): a
+  recovery after the first (a reconnect, a retry, a restart) rings once
+  per room when it ends with more mentions, or more unread messages, than
+  when it started: the ring carries mentions, private, and joined as they
+  apply, and the chosen triggers (`notify_about`) decide (replies stay
+  out: their target may not be held). The first load of a room joined
+  while running rings once for what it holds (N96 counts it all unread).
+  The first load of a room at start rings nothing: it counts as read
+  (N96). A recovery cut short by losing its track (a connection without
+  history or without a listing) ends there, so that it does not ring
+  later for what rang live meanwhile (found by the reviews). Pause, `dnd`
+  and room mutes that the server sends silence these too (§4.5).
+- A thread is private when its own record or its room's says so, as the
+  web client (`notify-scopes.ts`).
+- Code: `internal/client/unread.go` (`missed`, `ringMissed`),
+  `internal/client/bell.go`.
+- Tests: `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`,
+  `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`.
 
 ## Closed
 
