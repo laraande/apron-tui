@@ -9,7 +9,7 @@ runner's flags are described in handcheck/README.md.
 ## The goal
 
 A hand check today is a run on the developer's Mac, with a report page in
-the local cache (one per scenario, the newest 20 kept); with #75 (open),
+the local cache (one per scenario, the newest 20 kept); with #75,
 if the developer says yes, also a comment on the pull request with the
 results and the screens as text. The end state:
 

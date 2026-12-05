@@ -212,8 +212,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Hand-check reports on Pages, and an independent runner
 
 - **What:** a hand check (`make handcheck PR=<n>`) writes its report to
-  the local cache, and with #75 (open) will be able to post its results on
-  the pull request as a text comment; the styled report and screens stay
+  the local cache, and with #75 can post its results on the pull
+  request as a text comment; the styled report and screens stay
   on the machine that ran it, and only the author's machine runs it.
 - **Proposal:** docs/HANDCHECK.md: first a recording of each run, stepped
   through frame by frame on the report page; then publishing from the Mac
@@ -224,8 +224,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   re-checks open pull requests in a container with no token, no private
   files, and no network beyond its own server while the client runs. Five
   pull requests, listed there.
-- **Why later:** the comment (#75) comes first, then the recording (pull
-  request 1 in docs/HANDCHECK.md); open questions in
+- **Why later:** the recording (pull request 1 in docs/HANDCHECK.md)
+  comes first; open questions in
   docs/HANDCHECK.md (who holds write access once the Apps publish, which
   pull requests the Pi runs).
 - **Done when:** a pull request shows a `handcheck (pi)` check from the
