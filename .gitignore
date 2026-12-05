@@ -1,2 +1,5 @@
 # The binary that README.md builds in the repo root
 /apron-tui
+
+# make pi
+/apron-tui-linux-arm64

@@ -11,6 +11,12 @@ are not part of apron-tui.
   gets one as a bar after `<body>`; the files in `docs/mockups` are left
   as they are.
 
+- `handcheck`: plays a hand-check scenario (`handcheck/README.md`): it
+  builds the client and a pinned server, starts the server empty, sets up
+  accounts, rooms and messages, runs the client in rex panes, and checks
+  what they show. The project file `handcheck/handcheck.conf` holds what
+  is specific to apron-tui and aprond.
+
 A tool may move to a module of its own and serve other projects, so:
 
 - it imports only the standard library, in its code and in its tests;

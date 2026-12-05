@@ -1,0 +1,125 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestTokenize(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"   # only a comment", nil},
+		{"see  \"new messages\" above \"a b\"", []string{"see", "new messages", "above", "a b"}},
+		{`type "say \"hi\" \\ there"`, []string{"type", `say "hi" \ there`}},
+		{`post bob ops "a # not a comment" # a comment`, []string{"post", "bob", "ops", "a # not a comment"}},
+		{`see ""`, []string{"see", ""}},
+		{"key\tctrl+c\r", []string{"key", "ctrl+c"}},
+		{"type C# # comment", []string{"type", "C#"}},
+		{"see foo#1", []string{"see", "foo#1"}},
+	} {
+		got, err := tokenize(c.in)
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("tokenize(%q) = %q, %v; want %q", c.in, got, err, c.want)
+		}
+	}
+	if _, err := tokenize(`see "open`); err == nil {
+		t.Error("an unclosed quote is accepted")
+	}
+}
+
+func write(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestParseFileIncludesAndPanes(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "worlds/two.hc", "user bob guest Bob\nroom ops by bob with me say \"hi\"\n")
+	p := write(t, dir, "s.hc", "me email me@x.test\ninclude worlds/two.hc\ncheck \"one\"\n  start on 2\n  see \"hi\" on 2\n  key ctrl+k\n")
+	steps, err := parseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range steps {
+		got = append(got, s.pane+":"+s.String())
+	}
+	want := []string{
+		"1:me email me@x.test", "1:user bob guest Bob", `1:room ops by bob with me say hi`,
+		"1:check one", "2:start on 2", "2:see hi on 2", "1:key ctrl+k",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("steps:\n%q\nwant\n%q", got, want)
+	}
+	if !strings.HasSuffix(steps[1].pos, "two.hc:1") {
+		t.Errorf("an included step's position is %s", steps[1].pos)
+	}
+}
+
+func TestParseFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "loop.hc", "include loop.hc\n")
+	for _, c := range []struct{ body, want string }{
+		{"frobnicate\n", "unknown command"},
+		{"see \"a\" in purple\n", "known colors are"},
+		{"see \"a\" beside \"b\"\n", "see TEXT"},
+		{"row \"#ops\" holds \"●\"\n", "row TEXT has|lacks MARK"},
+		{"me passkey\n", "me guest"},
+		{"user me guest\n", "me is the client's account"},
+		{"user bob email\n", "user NAME guest"},
+		{"room ops by\n", "room TITLE by USER"},
+		{"room ops by bob with\n", "with needs at least one name"},
+		{"room ops by bob say\n", "room TITLE by USER"},
+		{"post bob ops\n", "post USER ROOM TEXT"},
+		{"start now\n", "takes no arguments"},
+		{"see \"a\" on 9\n", "a pane is 1 to 4"},
+		{"key\n", "key KEY"},
+		{"type a b\n", "type TEXT"},
+		{"check\n", "check LABEL"},
+		{"see-not\n", "see-not TEXT"},
+		{"server\n", "the server's own flags"},
+		{"server title x\n", "the server's own flags"},
+		{"include\n", "include takes one path"},
+		{"include missing.hc\n", "no such file"},
+		{"include loop.hc\n", "nest too deep"},
+		{"see \"open\n", "unclosed quote"},
+	} {
+		p := write(t, dir, "s.hc", c.body)
+		_, err := parseFile(p)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: error %v, want it to say %q", c.body, err, c.want)
+		}
+	}
+}
+
+func TestParseFileAccepts(t *testing.T) {
+	dir := t.TempDir()
+	p := write(t, dir, "s.hc", `server --title "Demo" --disable-guests
+me guest
+me guest Ann
+user bob email bob@x.test
+room ops by bob
+room ops by bob with me carol
+room ops by bob say "x"
+see "a" above "b" in red
+see "a" in reverse on 3
+row "#ops" has "●"
+pause
+`)
+	if _, err := parseFile(p); err != nil {
+		t.Fatal(err)
+	}
+}

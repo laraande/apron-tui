@@ -1,0 +1,196 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// actor is one signed-in connection to the test server: a user the
+// scenario posts as, or the sign-in of the client's account.
+type actor struct {
+	name   string
+	ws     *wsConn
+	userID string
+	prefix string // request ids: unique per run, since a server may dedupe ids per user
+	n      int
+	msgs   chan []byte // from read, which runs all the time so pings are answered
+	err    error       // why msgs closed; read once msgs is closed
+}
+
+// apronError is an error reply (spec 1.1).
+type apronError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *apronError) Error() string { return fmt.Sprintf("error %d: %s", e.Code, e.Message) }
+
+const callTimeout = 10 * time.Second
+
+// connect dials the server and reads its first frame.
+func connect(name, addr string) (*actor, error) {
+	ws, err := wsDial(addr, callTimeout)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	var p [4]byte
+	rand.Read(p[:])
+	a := &actor{name: name, ws: ws, prefix: "hc" + hex.EncodeToString(p[:]) + "-", msgs: make(chan []byte, 1024)}
+	if _, err := ws.Read(time.Now().Add(callTimeout)); err != nil {
+		ws.Close()
+		return nil, fmt.Errorf("%s: no server frame: %w", name, err)
+	}
+	go a.read()
+	return a, nil
+}
+
+// read reads the connection for as long as it is open. A server pings an
+// idle connection and closes it without a pong (aprond: after 30 s and
+// 10 more), and a scenario can wait longer than that between two calls
+// (-step, pause). Notifications are dropped: only replies matter.
+func (a *actor) read() {
+	for {
+		m, err := a.ws.Read(time.Time{})
+		if err != nil {
+			a.err = err
+			close(a.msgs)
+			return
+		}
+		// Only replies are wanted: notifications never fill the buffer.
+		var f struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(m, &f) != nil || f.ID == "" {
+			continue
+		}
+		select {
+		case a.msgs <- m:
+		default: // a reply to a call that gave up long ago
+		}
+	}
+}
+
+// call sends a request and waits for its reply, skipping notifications.
+func (a *actor) call(method string, params any) (json.RawMessage, error) {
+	a.n++
+	id := fmt.Sprintf("%s%d", a.prefix, a.n)
+	b, err := json.Marshal(map[string]any{"method": method, "id": id, "params": params})
+	if err != nil {
+		return nil, err
+	}
+	if err := a.ws.Write(b); err != nil {
+		return nil, fmt.Errorf("%s: %s: %w", a.name, method, err)
+	}
+	timer := time.NewTimer(callTimeout)
+	defer timer.Stop()
+	for {
+		var m []byte
+		select {
+		case msg, ok := <-a.msgs:
+			if !ok {
+				return nil, fmt.Errorf("%s: %s: %w", a.name, method, a.err)
+			}
+			m = msg
+		case <-timer.C:
+			return nil, fmt.Errorf("%s: %s: no reply within %s", a.name, method, callTimeout)
+		}
+		var f struct {
+			ID     string          `json:"id"`
+			Result json.RawMessage `json:"result"`
+			Error  *apronError     `json:"error"`
+		}
+		if json.Unmarshal(m, &f) != nil || f.ID != id {
+			continue
+		}
+		if f.Error != nil {
+			return nil, fmt.Errorf("%s: %s: %w", a.name, method, f.Error)
+		}
+		return f.Result, nil
+	}
+}
+
+// signedIn reads `you.user_id` and `token` from an auth result.
+func (a *actor) signedIn(res json.RawMessage) (token string, err error) {
+	var r struct {
+		You struct {
+			UserID string `json:"user_id"`
+		} `json:"you"`
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(res, &r); err != nil {
+		return "", err
+	}
+	if r.You.UserID == "" {
+		return "", fmt.Errorf("%s: auth result without you.user_id", a.name)
+	}
+	a.userID = r.You.UserID
+	return r.Token, nil
+}
+
+// guest signs in as a new guest with a display name.
+func (a *actor) guest(display string) error {
+	res, err := a.call("auth", map[string]any{"scheme": "guest", "name": display})
+	if err != nil {
+		return err
+	}
+	_, err = a.signedIn(res)
+	return err
+}
+
+// email signs in by email: it asks for a code, waits for code(addr) to
+// return it (the test server writes it to its log), and approves. It
+// returns the session token.
+func (a *actor) email(addr string, code func(addr string) (string, error)) (string, error) {
+	if _, err := a.call("auth", map[string]any{"scheme": "email", "email": addr}); err != nil {
+		return "", err
+	}
+	c, err := code(addr)
+	if err != nil {
+		return "", err
+	}
+	res, err := a.call("auth", map[string]any{"scheme": "email", "token": c})
+	if err != nil {
+		return "", err
+	}
+	tok, err := a.signedIn(res)
+	if err == nil && tok == "" {
+		err = fmt.Errorf("%s: email sign-in returned no token", a.name)
+	}
+	return tok, err
+}
+
+// makeRoom creates a room with a title and returns its id.
+func (a *actor) makeRoom(title string) (string, error) {
+	res, err := a.call("room_set", map[string]any{"title": title})
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		RoomID string `json:"room_id"`
+	}
+	if err := json.Unmarshal(res, &r); err != nil || r.RoomID == "" {
+		return "", fmt.Errorf("%s: room_set returned no room_id", a.name)
+	}
+	return r.RoomID, nil
+}
+
+// join adds userID (or a itself, when empty) to a room.
+func (a *actor) join(room, userID string) error {
+	p := map[string]any{"room_id": room}
+	if userID != "" {
+		p["user_id"] = userID
+	}
+	_, err := a.call("room_join", p)
+	return err
+}
+
+// post sends a plain-text message to a room.
+func (a *actor) post(room, text string) error {
+	_, err := a.call("message", map[string]any{"room_id": room, "body": map[string]any{"text": text}})
+	return err
+}
+
+func (a *actor) close() { a.ws.Close() }

@@ -1,0 +1,667 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// runner plays a scenario against a fresh server and fresh client files.
+type runner struct {
+	c          *conf
+	rex        *rexDriver
+	out        io.Writer
+	in         *bufio.Reader
+	stepMode   bool
+	ref        string // -ref: build the client at this branch of the checkout
+	clientDesc string // for the report
+	timeout    time.Duration
+	cols       int
+	rows       int
+
+	dir, config, state string
+	client             string
+	listen, address    string
+	logPath            string
+	serverBlock        string
+
+	base   string        // the cache directory: run/, server/, reports/
+	checks []checkReport // what the report shows, one per check (and setup)
+
+	judged string // the HTML of the screen the last check was judged on
+
+	panes   map[string]string // pane → block
+	actors  map[string]*actor
+	rooms   map[string]string          // title → room id
+	members map[string]map[string]bool // room id → actor names in it
+	meKind  string
+	meID    string
+}
+
+// result is one check's outcome.
+type result struct {
+	label string
+	err   error
+	ran   bool
+}
+
+func (r *runner) ph(extra map[string]string) map[string]string {
+	m := map[string]string{
+		"bin": r.client, "config": r.config, "state": r.state,
+		"address": r.address, "listen": r.listen,
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
+// prepare makes the run's directory, builds both programs, and starts the
+// server in its pane.
+func (r *runner) prepare(checkout string, steps []step) error {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	base := filepath.Join(cache, "handcheck")
+	r.base = base
+	// Panes of the last run still use its files: close them first.
+	if err := r.rex.clear(); err != nil {
+		return err
+	}
+	r.dir = filepath.Join(base, "run")
+	if err := os.RemoveAll(r.dir); err != nil {
+		return err
+	}
+	r.config, r.state = filepath.Join(r.dir, "config"), filepath.Join(r.dir, "state")
+	for _, d := range []string{r.config, r.state} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return err
+		}
+	}
+	// Before anything runs the client (login too): it must not reach the
+	// user's own files.
+	if err := r.checkEnv(r.clientEnv()); err != nil {
+		return err
+	}
+	if r.ref != "" {
+		var commit string
+		fmt.Fprintln(r.out, "building the client at", r.ref, "from", checkout)
+		if r.client, commit, err = buildClientAt(checkout, r.ref, r.c.vals["client-build"][0], filepath.Join(base, "client")); err != nil {
+			return err
+		}
+		r.clientDesc = r.ref + " (" + commit[:12] + ") in " + checkout
+	} else {
+		fmt.Fprintln(r.out, "building the client in", checkout)
+		if r.client, err = buildClient(checkout, r.c.vals["client-build"][0], r.dir); err != nil {
+			return err
+		}
+		r.clientDesc = checkout + " as it is"
+	}
+	repo := r.c.vals["server-repo"][0]
+	if !filepath.IsAbs(repo) {
+		repo = filepath.Join(r.c.root, repo)
+	}
+	fmt.Fprintln(r.out, "building the server at", r.c.vals["server-commit"][0], "from", repo)
+	srv, err := buildServer(repo, r.c.vals["server-commit"][0], r.c.vals["server-build"][0], filepath.Join(base, "server"))
+	if err != nil {
+		return err
+	}
+	if r.listen, err = freePort(); err != nil {
+		return err
+	}
+	r.address = "ws://" + r.listen + r.c.vals["server-path"][0]
+	r.logPath = filepath.Join(r.dir, "server.log")
+	args := expand(r.c.vals["server-args"], r.ph(nil))
+	for _, s := range steps {
+		if s.cmd == "server" {
+			args = append(args, s.args...)
+		}
+	}
+	// The pane shows the server's log, and the runner reads it from the
+	// file (for email sign-in codes).
+	argv := append([]string{"/usr/bin/env", "HC_LOG=" + r.logPath, "/bin/sh", "-c", `"$@" 2>&1 | tee "$HC_LOG"`, "sh", srv}, args...)
+	if r.serverBlock, err = r.rex.startServer(argv); err != nil {
+		return err
+	}
+	return waitTCP(r.listen, 15*time.Second)
+}
+
+func freePort() (string, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	defer l.Close()
+	return l.Addr().String(), nil
+}
+
+func waitTCP(addr string, d time.Duration) error {
+	end := time.Now().Add(d)
+	for {
+		c, err := net.DialTimeout("tcp", addr, time.Second)
+		if err == nil {
+			c.Close()
+			return nil
+		}
+		if time.Now().After(end) {
+			return fmt.Errorf("the server did not listen on %s within %s (see its pane)", addr, d)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// play runs the steps and reports each check. Setup steps before the
+// first check report as "setup". The first failure stops the run: later
+// checks build on the earlier ones.
+func (r *runner) play(steps []step) []result {
+	results := []result{{label: "setup", ran: true}}
+	cur := &results[0]
+	r.checks = []checkReport{{Label: "setup", Status: "pass"}}
+	failed := false
+	for _, s := range steps {
+		if s.cmd == "check" {
+			if failed {
+				results = append(results, result{label: s.args[0]})
+				r.checks = append(r.checks, checkReport{Label: s.args[0], Status: "notrun"})
+				continue
+			}
+			r.report(*cur)
+			results = append(results, result{label: s.args[0], ran: true})
+			r.checks = append(r.checks, checkReport{Label: s.args[0], Status: "pass"})
+			cur = &results[len(results)-1]
+			fmt.Fprintf(r.out, "\n▶ %s\n", s.args[0])
+			continue
+		}
+		if failed || s.cmd == "server" {
+			continue
+		}
+		if r.stepMode {
+			fmt.Fprintf(r.out, "  next: %s  (%s) — Enter runs it ", s, s.pos)
+			r.in.ReadString('\n')
+		} else {
+			fmt.Fprintf(r.out, "  %s\n", s)
+		}
+		err := r.do(s)
+		r.record(s, err)
+		r.judged = "" // a later step that fails before it looks shows no screen
+		if err != nil {
+			cur.err = fmt.Errorf("%s: %s: %w", s.pos, s, err)
+			failed = true
+		}
+	}
+	r.report(*cur)
+	return results
+}
+
+// record adds a step to the report: with the screen a check was judged
+// on, and the pane's screen for a client step that failed.
+func (r *runner) record(s step, err error) {
+	c := &r.checks[len(r.checks)-1]
+	sh := shot{Pos: s.pos, Step: s.String(), Pane: s.pane}
+	if err != nil {
+		c.Status = "fail"
+		sh.Err, _, _ = strings.Cut(err.Error(), "; the screen was")
+	}
+	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
+	switch b, ok := r.panes[s.pane]; {
+	case judged && r.judged != "":
+		sh.Screen = redraw(r.judged) // the very screen it was judged on
+	case ok && clientCmds[s.cmd] && err != nil:
+		if h, cerr := r.rex.capture(b, true); cerr == nil {
+			sh.Screen = redraw(h)
+		}
+	}
+	c.Steps = append(c.Steps, sh)
+}
+
+func (r *runner) report(res result) {
+	if res.err != nil {
+		fmt.Fprintf(r.out, "✗ FAIL %s\n%v\n", res.label, res.err)
+	} else if res.label != "setup" {
+		fmt.Fprintf(r.out, "✓ PASS %s\n", res.label)
+	}
+}
+
+func (r *runner) do(s step) error {
+	switch s.cmd {
+	case "me":
+		return r.doMe(s.args)
+	case "user":
+		return r.doUser(s.args)
+	case "room":
+		return r.doRoom(s.args)
+	case "post":
+		return r.doPost(s.args)
+	case "pause":
+		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
+		r.in.ReadString('\n')
+		return nil
+	case "start":
+		return r.doStart(s.pane)
+	case "quit":
+		return r.doQuit(s.pane)
+	}
+	block, ok := r.panes[s.pane]
+	if !ok {
+		return fmt.Errorf("pane %s has not been started", s.pane)
+	}
+	switch s.cmd {
+	case "key":
+		return r.rex.keys(block, s.args)
+	case "type":
+		return r.rex.send(block, s.args[0])
+	case "see", "see-not", "row":
+		return r.expect(block, s)
+	}
+	return fmt.Errorf("unknown command")
+}
+
+// newActor connects for a user or the client's account.
+func (r *runner) newActor(name string) (*actor, error) {
+	return connect(name, r.address)
+}
+
+func (r *runner) doUser(a []string) error {
+	if r.actors[a[0]] != nil {
+		return fmt.Errorf("user %s is already set up", a[0])
+	}
+	act, err := r.newActor(a[0])
+	if err != nil {
+		return err
+	}
+	if a[1] == "guest" {
+		display := a[0]
+		if len(a) > 2 {
+			display = a[2]
+		}
+		err = act.guest(display)
+	} else {
+		_, err = act.email(a[2], r.codeFor())
+	}
+	if err != nil {
+		act.close()
+		return err
+	}
+	r.actors[a[0]] = act
+	return nil
+}
+
+func (r *runner) doMe(a []string) error {
+	if r.meKind != "" {
+		return fmt.Errorf("the client's account is already set up")
+	}
+	env := r.clientEnv()
+	if err := r.checkEnv(env); err != nil {
+		return err
+	}
+	var cmd *exec.Cmd
+	if a[0] == "guest" {
+		name := "Me"
+		if len(a) > 1 {
+			name = a[1]
+		}
+		argv := expand(r.c.vals["login-guest"], r.ph(map[string]string{"name": name}))
+		cmd = exec.Command(argv[0], argv[1:]...)
+	} else {
+		act, err := r.newActor("me")
+		if err != nil {
+			return err
+		}
+		tok, err := act.email(a[1], r.codeFor())
+		act.close()
+		if err != nil {
+			return err
+		}
+		r.meID = act.userID
+		argv := expand(r.c.vals["login-token"], r.ph(nil))
+		cmd = exec.Command(argv[0], argv[1:]...)
+		cmd.Stdin = strings.NewReader(tok + "\n")
+	}
+	cmd.Env = append(os.Environ(), env...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("storing the account: %v\n%s", err, out)
+	}
+	r.meKind = a[0]
+	return nil
+}
+
+// clientEnv is the client's environment, checked to point into the
+// run's directory.
+func (r *runner) clientEnv() []string {
+	return expand(r.c.vals["client-env"], r.ph(nil))
+}
+
+func (r *runner) checkEnv(env []string) error {
+	for _, kv := range env {
+		_, v, _ := strings.Cut(kv, "=")
+		if strings.ContainsRune(v, filepath.ListSeparator) {
+			return fmt.Errorf("client-env %s is a list of paths; give one path in the run's directory", kv)
+		}
+		rel, err := filepath.Rel(r.dir, filepath.Clean(v))
+		if err != nil || !filepath.IsAbs(v) || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("client-env %s is outside the run's directory %s; refusing to start the client", kv, r.dir)
+		}
+	}
+	return nil
+}
+
+// codeFor returns a function that waits for the server's log to carry an
+// email sign-in code for an address, on a line written after now.
+func (r *runner) codeFor() func(addr string) (string, error) {
+	off := int64(0)
+	if fi, err := os.Stat(r.logPath); err == nil {
+		off = fi.Size()
+	}
+	match, field := r.c.vals["code-match"][0], r.c.vals["code-match"][1]
+	return func(addr string) (string, error) {
+		end := time.Now().Add(10 * time.Second)
+		for time.Now().Before(end) {
+			if code, ok := findCode(r.logPath, off, match, field, addr); ok {
+				return code, nil
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return "", fmt.Errorf("no sign-in code for %s in the server's log", addr)
+	}
+}
+
+// findCode reads the log from off for a line with match, to=addr and
+// field=CODE.
+func findCode(path string, off int64, match, field, addr string) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	if _, err := f.Seek(off, io.SeekStart); err != nil {
+		return "", false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 16<<20))
+	if err != nil {
+		return "", false
+	}
+	// Only whole lines: the log is written through a pipe, so its last
+	// line may be half there.
+	if j := strings.LastIndexByte(string(data), '\n'); j >= 0 {
+		data = data[:j]
+	} else {
+		return "", false
+	}
+	for _, l := range strings.Split(string(data), "\n") {
+		if !strings.Contains(l, match) || logField(l, "to") != addr {
+			continue
+		}
+		if c := logField(l, strings.TrimSuffix(field, "=")); c != "" {
+			return c, true
+		}
+	}
+	return "", false
+}
+
+// logField reads key=value from a log line (slog's text format), with a
+// quoted value unquoted.
+func logField(line, key string) string {
+	i := strings.Index(" "+line, " "+key+"=")
+	if i < 0 {
+		return ""
+	}
+	v := line[i+len(key)+1:]
+	if strings.HasPrefix(v, `"`) {
+		if u, err := strconv.QuotedPrefix(v); err == nil {
+			s, _ := strconv.Unquote(u)
+			return s
+		}
+	}
+	if j := strings.IndexByte(v, ' '); j >= 0 {
+		v = v[:j]
+	}
+	return v
+}
+
+func (r *runner) doRoom(a []string) error {
+	title, by := a[0], a[2]
+	act := r.actors[by]
+	if act == nil {
+		return fmt.Errorf("no user %s (add a user line first)", by)
+	}
+	if _, ok := r.rooms[title]; ok {
+		return fmt.Errorf("room %s is already made", title)
+	}
+	id, err := act.makeRoom(title)
+	if err != nil {
+		return err
+	}
+	r.rooms[title] = id
+	r.members[id] = map[string]bool{by: true}
+	fmt.Fprintf(r.out, "    room %s is %s\n", title, id)
+	rest := a[3:]
+	if len(rest) > 0 && rest[0] == "with" {
+		rest = rest[1:]
+		for len(rest) > 0 && rest[0] != "say" {
+			name := rest[0]
+			rest = rest[1:]
+			uid := ""
+			switch {
+			case name == "me" && r.meID != "":
+				uid = r.meID
+			case name == "me":
+				return fmt.Errorf("with me needs `me email …` before it: a guest account's user id is new on every start")
+			case r.actors[name] != nil:
+				uid = r.actors[name].userID
+				r.members[id][name] = true
+			default:
+				return fmt.Errorf("no user %s", name)
+			}
+			if err := act.join(id, uid); err != nil {
+				return err
+			}
+		}
+	}
+	if len(rest) == 2 {
+		return act.post(id, rest[1])
+	}
+	return nil
+}
+
+func (r *runner) doPost(a []string) error {
+	act := r.actors[a[0]]
+	if act == nil {
+		return fmt.Errorf("no user %s", a[0])
+	}
+	id, ok := r.rooms[a[1]]
+	if !ok {
+		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	}
+	if !r.members[id][a[0]] {
+		if err := act.join(id, ""); err != nil {
+			return err
+		}
+		r.members[id][a[0]] = true
+	}
+	return act.post(id, a[2])
+}
+
+func (r *runner) doStart(pane string) error {
+	if b, ok := r.panes[pane]; ok {
+		done, _, err := r.rex.exited(b)
+		if err != nil {
+			return err
+		}
+		if !done {
+			return fmt.Errorf("pane %s still runs the client: quit it first", pane)
+		}
+		if err := r.rex.close(b); err != nil {
+			return err
+		}
+		delete(r.panes, pane)
+	}
+	env := r.clientEnv()
+	if err := r.checkEnv(env); err != nil {
+		return err
+	}
+	argv := append(append([]string{"/usr/bin/env"}, env...), expand(r.c.vals["client-run"], r.ph(nil))...)
+	anchor, dir, ratio := r.serverBlock, "right", 70
+	if pane != "1" {
+		n, _ := strconv.Atoi(pane)
+		for p := n - 1; p >= 1; p-- {
+			if b, ok := r.panes[strconv.Itoa(p)]; ok {
+				anchor, dir, ratio = b, "below", 50
+				break
+			}
+		}
+	}
+	b, err := r.rex.startClient(anchor, dir, ratio, pane, argv)
+	if err != nil {
+		return err
+	}
+	r.panes[pane] = b
+	// The size applies when no rex app owns the pane; otherwise the app's
+	// size stands, and the checks do not depend on it.
+	r.rex.resize(b, r.cols, r.rows)
+	return nil
+}
+
+func (r *runner) doQuit(pane string) error {
+	b, ok := r.panes[pane]
+	if !ok {
+		return fmt.Errorf("pane %s has not been started", pane)
+	}
+	if done, how, err := r.rex.exited(b); err != nil {
+		return err
+	} else if done {
+		return fmt.Errorf("the client had already exited (%s)", orOK(how))
+	}
+	if err := r.rex.keys(b, r.c.vals["quit-keys"]); err != nil {
+		return err
+	}
+	end := time.Now().Add(2 * r.timeout)
+	for {
+		done, how, err := r.rex.exited(b)
+		if err != nil {
+			return err
+		}
+		if done && how != "" {
+			return fmt.Errorf("the client quit with %s (see its pane)", how)
+		}
+		if done {
+			return nil
+		}
+		if time.Now().After(end) {
+			return fmt.Errorf("the client did not exit within %s of %s", 2*r.timeout, strings.Join(r.c.vals["quit-keys"], " "))
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func orOK(how string) string {
+	if how == "" {
+		return "exit code 0"
+	}
+	return how
+}
+
+// settle is how long a "not on screen" check waits to be sure.
+const settle = time.Second
+
+// expect polls the pane's screen until the check holds or time runs out.
+func (r *runner) expect(block string, s step) error {
+	r.judged = ""
+	// A negative check also needs settle after it first holds.
+	end := time.Now().Add(r.timeout + settle)
+	var since time.Time // when a negative check first held
+	var last string
+	for {
+		ok, negative, screen, err := r.holds(block, s)
+		if err != nil {
+			return err
+		}
+		last = screen
+		switch {
+		case ok && !negative:
+			return nil
+		case ok && since.IsZero():
+			since = time.Now()
+		case ok && time.Since(since) >= settle:
+			return nil
+		case !ok:
+			since = time.Time{}
+		}
+		if time.Now().After(end) {
+			return fmt.Errorf("not so within %s; the screen was:\n%s", r.timeout+settle, indent(last))
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+}
+
+// holds evaluates a check once. negative is true for checks that must
+// stay true (see-not, row … lacks).
+func (r *runner) holds(block string, s step) (ok, negative bool, screen string, err error) {
+	// One capture, with its styles: the text is read from it, colors are
+	// checked on it, and the report shows it.
+	h, err := r.rex.capture(block, true)
+	if err != nil {
+		return
+	}
+	r.judged = h
+	runs := parseRuns(h)
+	var tb strings.Builder
+	for _, run := range runs {
+		tb.WriteString(run.text)
+	}
+	screen = strings.TrimRight(tb.String(), "\n")
+	lines := strings.Split(screen, "\n")
+	a := s.args
+	switch s.cmd {
+	case "see-not":
+		// An empty screen proves nothing: wait for the client to draw.
+		return strings.TrimSpace(screen) != "" && !strings.Contains(screen, a[0]), true, screen, nil
+	case "row":
+		seg, found := rowSegment(lines, a[0])
+		if !found {
+			// The row must be there for has or lacks to mean anything.
+			return false, a[1] == "lacks", screen, nil
+		}
+		has := strings.Contains(seg, a[2])
+		if a[1] == "has" {
+			return has, false, screen, nil
+		}
+		return !has, true, screen, nil
+	}
+	// see TEXT [above TEXT] [in COLOR]
+	i := lineOf(lines, a[0])
+	if i < 0 {
+		return false, false, screen, nil
+	}
+	rest := a[1:]
+	if len(rest) >= 2 && rest[0] == "above" {
+		j := lastLineOf(lines, rest[1])
+		if j < 0 || i >= j {
+			return false, false, screen, nil
+		}
+		rest = rest[2:]
+	}
+	if len(rest) == 2 {
+		_, colored := textInColor(runs, a[0], rest[1])
+		return colored, false, screen, nil
+	}
+	return true, false, screen, nil
+}
+
+func indent(s string) string {
+	s = strings.TrimRight(s, "\n")
+	return "    │ " + strings.ReplaceAll(s, "\n", "\n    │ ")
+}
+
+func (r *runner) closeActors() {
+	for _, a := range r.actors {
+		a.close()
+	}
+}

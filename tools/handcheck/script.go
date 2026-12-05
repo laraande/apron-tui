@@ -1,0 +1,236 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// step is one line of a scenario.
+type step struct {
+	pos  string // file:line, for messages
+	cmd  string
+	args []string
+	pane string // the client pane ("1" unless `on N`)
+}
+
+func (s step) String() string {
+	var b strings.Builder
+	b.WriteString(s.cmd)
+	for _, a := range s.args {
+		b.WriteByte(' ')
+		if a == "" || strings.ContainsAny(a, " \t\"#\\") {
+			b.WriteString(strconv.Quote(a))
+		} else {
+			b.WriteString(a)
+		}
+	}
+	if s.pane != "1" && s.pane != "" {
+		b.WriteString(" on " + s.pane)
+	}
+	return b.String()
+}
+
+// clientCmds take `on N` and act on a client pane.
+var clientCmds = map[string]bool{
+	"start": true, "quit": true, "key": true, "type": true,
+	"see": true, "see-not": true, "row": true,
+}
+
+// parseFile reads a scenario, with its includes, into steps.
+func parseFile(path string) ([]step, error) {
+	return parseFileDepth(path, 0)
+}
+
+func parseFileDepth(path string, depth int) ([]step, error) {
+	if depth > 8 {
+		return nil, fmt.Errorf("%s: includes nest too deep", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var out []step
+	for i, line := range strings.Split(string(data), "\n") {
+		pos := fmt.Sprintf("%s:%d", path, i+1)
+		words, err := tokenize(line)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", pos, err)
+		}
+		if len(words) == 0 {
+			continue
+		}
+		s := step{pos: pos, cmd: words[0], args: words[1:], pane: "1"}
+		if s.cmd == "include" {
+			if len(s.args) != 1 {
+				return nil, fmt.Errorf("%s: include takes one path", pos)
+			}
+			p := s.args[0]
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(filepath.Dir(path), p)
+			}
+			inc, err := parseFileDepth(p, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, inc...)
+			continue
+		}
+		if clientCmds[s.cmd] {
+			if n := len(s.args); n >= 2 && s.args[n-2] == "on" {
+				s.pane = s.args[n-1]
+				if p, err := strconv.Atoi(s.pane); err != nil || p < 1 || p > 4 {
+					return nil, fmt.Errorf("%s: on %q: a pane is 1 to 4", pos, s.pane)
+				}
+				s.args = s.args[:n-2]
+			}
+		}
+		if err := validate(s); err != nil {
+			return nil, fmt.Errorf("%s: %s: %w", pos, s.cmd, err)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+// tokenize splits a line into words: whitespace separates, "double
+// quotes" group (with \" and \\ inside), and # at the start of a word
+// starts a comment (C# is a word).
+func tokenize(line string) ([]string, error) {
+	var words []string
+	var cur strings.Builder
+	in, quoted := false, false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case quoted && c == '\\' && i+1 < len(line):
+			i++
+			cur.WriteByte(line[i])
+		case quoted && c == '"':
+			quoted = false
+		case quoted:
+			cur.WriteByte(c)
+		case c == '"':
+			quoted, in = true, true
+		case c == '#' && !in:
+			i = len(line)
+		case c == ' ' || c == '\t' || c == '\r':
+			if in {
+				words = append(words, cur.String())
+				cur.Reset()
+				in = false
+			}
+		default:
+			cur.WriteByte(c)
+			in = true
+		}
+	}
+	if quoted {
+		return nil, fmt.Errorf("unclosed quote")
+	}
+	if in {
+		words = append(words, cur.String())
+	}
+	return words, nil
+}
+
+// validate checks a step's arguments, so a typo fails before anything is
+// built or started.
+func validate(s step) error {
+	a := s.args
+	switch s.cmd {
+	case "server":
+		// More arguments for the server, such as --title "Demo": its own
+		// flags, added after server-args of the project file.
+		if len(a) == 0 || !strings.HasPrefix(a[0], "-") {
+			return fmt.Errorf("server ARGS...: the server's own flags, such as --disable-guests")
+		}
+	case "me":
+		switch {
+		case len(a) >= 1 && len(a) <= 2 && a[0] == "guest":
+		case len(a) == 2 && a[0] == "email":
+		default:
+			return fmt.Errorf("me guest [NAME] | me email ADDRESS")
+		}
+	case "user":
+		switch {
+		case len(a) >= 2 && len(a) <= 3 && a[1] == "guest":
+		case len(a) == 3 && a[1] == "email":
+		default:
+			return fmt.Errorf("user NAME guest [DISPLAY] | user NAME email ADDRESS")
+		}
+		if a[0] == "me" {
+			return fmt.Errorf("me is the client's account; name the user otherwise")
+		}
+	case "room":
+		if len(a) < 3 || a[1] != "by" {
+			return fmt.Errorf("room TITLE by USER [with NAME...] [say TEXT]")
+		}
+		rest := a[3:]
+		if len(rest) > 0 && rest[0] == "with" {
+			rest = rest[1:]
+			n := 0
+			for len(rest) > 0 && rest[0] != "say" {
+				rest, n = rest[1:], n+1
+			}
+			if n == 0 {
+				return fmt.Errorf("with needs at least one name")
+			}
+		}
+		if len(rest) > 0 {
+			if rest[0] != "say" || len(rest) != 2 {
+				return fmt.Errorf("room TITLE by USER [with NAME...] [say TEXT]")
+			}
+		}
+	case "post":
+		if len(a) != 3 {
+			return fmt.Errorf("post USER ROOM TEXT")
+		}
+	case "start", "quit", "pause":
+		if len(a) != 0 {
+			return fmt.Errorf("takes no arguments")
+		}
+	case "key":
+		if len(a) == 0 {
+			return fmt.Errorf("key KEY... (rex key names, such as ctrl+n or enter)")
+		}
+	case "type":
+		if len(a) != 1 {
+			return fmt.Errorf("type TEXT")
+		}
+	case "check":
+		if len(a) != 1 {
+			return fmt.Errorf("check LABEL")
+		}
+	case "see":
+		if len(a) == 0 {
+			return fmt.Errorf("see TEXT [above TEXT] [in COLOR]")
+		}
+		rest := a[1:]
+		if len(rest) >= 2 && rest[0] == "above" {
+			rest = rest[2:]
+		}
+		if len(rest) >= 2 && rest[0] == "in" {
+			if _, ok := colors[rest[1]]; !ok {
+				return fmt.Errorf("in %q: known colors are %s", rest[1], colorNames())
+			}
+			rest = rest[2:]
+		}
+		if len(rest) != 0 {
+			return fmt.Errorf("see TEXT [above TEXT] [in COLOR]")
+		}
+	case "see-not":
+		if len(a) != 1 {
+			return fmt.Errorf("see-not TEXT")
+		}
+	case "row":
+		if len(a) != 3 || (a[1] != "has" && a[1] != "lacks") {
+			return fmt.Errorf("row TEXT has|lacks MARK")
+		}
+	default:
+		return fmt.Errorf("unknown command")
+	}
+	return nil
+}

@@ -1,0 +1,181 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// prRepos makes a "remote" with main and pull request 7 (which adds
+// handcheck/new.hc and changes nothing else there), and a clone of it.
+func prRepos(t *testing.T) (remote, clone string) {
+	t.Helper()
+	g := func(dir string, args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Env = cleanGitEnv(os.Environ())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	remote = t.TempDir()
+	write(t, remote, "handcheck/handcheck.conf", "x\n")
+	write(t, remote, "handcheck/old.hc", "pause\n")
+	write(t, remote, "README", "r\n")
+	g(remote, "init", "-q", "-b", "main")
+	g(remote, "add", ".")
+	g(remote, "commit", "-q", "-m", "base")
+	g(remote, "switch", "-q", "-c", "feature")
+	write(t, remote, "handcheck/new.hc", "pause\n")
+	write(t, remote, "README", "changed\n")
+	g(remote, "add", ".")
+	g(remote, "commit", "-q", "-m", "pr")
+	g(remote, "update-ref", "refs/pull/7/head", "feature")
+	g(remote, "switch", "-q", "main")
+	clone = filepath.Join(t.TempDir(), "clone")
+	g(filepath.Dir(clone), "clone", "-q", remote, clone)
+	return remote, clone
+}
+
+func TestPRScenarios(t *testing.T) {
+	_, clone := prRepos(t)
+	head, base, err := fetchPR(clone, "origin", "main", "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := git(clone, "branch", "--show-current"); b != "main" {
+		t.Errorf("the checkout moved to %q", b)
+	}
+	dir := filepath.Join(t.TempDir(), "pr")
+	got, err := prScenarios(clone, head, base, "handcheck", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != filepath.Join(dir, "handcheck", "new.hc") {
+		t.Fatalf("scenarios: %q", got)
+	}
+	// The pull request's copy has the project file, so the scenario finds it.
+	if c, err := findConf(got[0]); err != nil || c != filepath.Join(dir, "handcheck", "handcheck.conf") {
+		t.Errorf("conf: %q, %v", c, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "README")); err == nil {
+		t.Error("files outside the scenarios were written")
+	}
+	if _, _, err := fetchPR(clone, "origin", "main", "8"); err == nil || !strings.Contains(err.Error(), "pull request 8") {
+		t.Errorf("unknown pull request: %v", err)
+	}
+	for _, bad := range [][3]string{{"-x", "main", "7"}, {"origin", "--upload-pack=x", "7"}, {"origin", "main", "7;x"}} {
+		if _, _, err := fetchPR(clone, bad[0], bad[1], bad[2]); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestLocalScenarios(t *testing.T) {
+	_, clone := prRepos(t)
+	if got, err := localScenarios(clone, "origin", "main", "handcheck"); err != nil || len(got) != 0 {
+		t.Fatalf("a clean checkout: %q, %v", got, err)
+	}
+	write(t, clone, "handcheck/old.hc", "pause\npause\n") // changed, not committed
+	write(t, clone, "handcheck/mine.hc", "pause\n")       // new, untracked
+	write(t, clone, "handcheck/notes.txt", "x\n")
+	got, err := localScenarios(clone, "origin", "main", "handcheck")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Join(clone, "handcheck", "old.hc"), filepath.Join(clone, "handcheck", "mine.hc")}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("scenarios: %q, want %q", got, want)
+	}
+}
+
+const testConf = `client-build ./cmd/c
+client-env XDG_CONFIG_HOME={config} XDG_STATE_HOME={state}
+client-run {bin}
+login-token {bin} login --token-stdin {address}
+login-guest {bin} login --guest --name {name} {address}
+quit-keys ctrl+c
+server-repo ../../srv
+server-commit 1111111
+server-build ./cmd/s
+server-args --addr {listen}
+server-path /ws
+code-match "code" code=
+`
+
+// A pull request's handcheck.conf can name the server commit, and nothing
+// else: the commands and paths are this checkout's.
+func TestPRConfTakesOnlyTheServerCommit(t *testing.T) {
+	local := write(t, t.TempDir(), "handcheck.conf", testConf)
+	theirs := strings.NewReplacer("client-run {bin}", "client-run /bin/sh -c evil",
+		"XDG_STATE_HOME={state}", "STATE={state}", "server-commit 1111111", "server-commit 2222222").Replace(testConf)
+	pr := write(t, t.TempDir(), "handcheck.conf", theirs)
+	c, err := prConf(local, pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.vals["client-run"], " "); got != "{bin}" {
+		t.Errorf("client-run %q", got)
+	}
+	if got := strings.Join(c.vals["client-env"], " "); !strings.Contains(got, "XDG_STATE_HOME") {
+		t.Errorf("client-env %q", got)
+	}
+	if c.vals["server-commit"][0] != "2222222" || c.root != filepath.Dir(local) {
+		t.Errorf("server-commit %q, root %q", c.vals["server-commit"], c.root)
+	}
+	// A pull request without a conf: this checkout's, as it is.
+	if c, err := prConf(local, filepath.Join(t.TempDir(), "handcheck.conf")); err != nil || c.vals["server-commit"][0] != "1111111" {
+		t.Errorf("no PR conf: %v %v", c, err)
+	}
+	bad := write(t, t.TempDir(), "handcheck.conf", "server-commit HEAD~1\n")
+	if _, err := prConf(local, bad); err == nil || !strings.Contains(err.Error(), "not a commit hash") {
+		t.Errorf("bad server-commit: %v", err)
+	}
+}
+
+func TestScenarioFilesZAndFolder(t *testing.T) {
+	got := scenarioFiles("handcheck/a.hc\x00handcheck/é b.hc\x00other/c.hc\x00handcheck/a.hc\x00handcheck/n.txt\x00", "./handcheck/")
+	if strings.Join(got, "|") != "handcheck/a.hc|handcheck/é b.hc" {
+		t.Errorf("scenarioFiles = %q", got)
+	}
+}
+
+// A refused name in the pull request's scenarios folder ends the run with
+// an error, even with more of the archive after it than a pipe holds.
+func TestPRScenariosRefusedNameDoesNotHang(t *testing.T) {
+	repo := t.TempDir()
+	g := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Env = cleanGitEnv(os.Environ())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write(t, repo, "handcheck/old.hc", "pause\n")
+	g("init", "-q", "-b", "main")
+	g("add", ".")
+	g("commit", "-q", "-m", "base")
+	g("switch", "-q", "-c", "feature")
+	write(t, repo, "handcheck/new.hc", "pause\n")
+	write(t, repo, "handcheck/notes..md", "x\n")
+	write(t, repo, "handcheck/zz.dat", strings.Repeat("0123456789abcdef", 1<<14)) // 256 KiB, after the bad name
+	g("add", ".")
+	g("commit", "-q", "-m", "pr")
+	done := make(chan error, 1)
+	go func() {
+		_, err := prScenarios(repo, "feature", "main", "handcheck", filepath.Join(t.TempDir(), "pr"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "leaves the directory") {
+			t.Errorf("prScenarios: %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("prScenarios hangs")
+	}
+}
