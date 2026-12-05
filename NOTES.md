@@ -155,6 +155,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
+| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead` | open, interim; as the web client; revisit after feedback |
+| N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
+| N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted` | open, interim; clarification needed; decide for the bell in M2.2f2 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2152,6 +2156,105 @@ the end of the wait, recovers the room by itself. The row said
   waits for the status bar's reconnect states (M2.4).
 - Tests: `TestN95_RetryNotStuck` (pane), `TestN95_RetryFailingAgainIsReported`
   (client).
+
+### N96. Where the read cursor starts without a saved or server cursor (design §4.5; §4.6)
+
+Until M3.x reads and sends the server's read cursor (`activity`, §4.6),
+apron-tui keeps `R` itself, in memory. At each start no room has one.
+Design §4.5 says what moves a missing `R` (the first attended view of the
+newest message), not what counts as unread before that. Counting the whole
+history would mark every room unread at each start; counting nothing would
+hide what arrives while the program starts.
+
+- Question (ours): what counts as unread in a room with no `R`?
+- Interim, as the web client does with no saved cursor (apron-web,
+  `read-positions.ts`, `unread.svelte.ts`; agreed on the M2.2f mockup,
+  decision 5A): what a tracked room holds after its first recovery of the
+  process, completed or failed, counts as read, and `R` starts at its
+  newest message, or at its head when that is greater (a failed recovery
+  holds little: the retry's page must not count). A later recovery (a
+  reconnect) does not move it, so what it brings is unread. A direct room
+  (no history, or a thread not opened) holds only what came live, so its
+  `R` starts at 0, from the first Live on; when it becomes tracked (a
+  thread opened), its first recovery's page counts as read up to the
+  oldest message that came live unread; a live message that came during
+  that recovery is applied with its page, and counts as read like it. `R` is set from the room's phase
+  (Live or Failed) at the end of each turn, not from an event, since a
+  failure is reported only once. Leaving a room, or its restart on another
+  log (N3), forgets its `R`. A change to another account forgets the
+  tracked rooms' `R` and starts the direct rooms' again at 0, counted for
+  the new user_id: what a direct room holds counts as unread for the new
+  account, while a tracked room's counts as read, on purpose (a direct
+  room has no recovery to settle at). A change of user_id on the same account (N70) counts
+  again for the new one only: your messages under the old one count as
+  unread after `R`. A message moved in (§4.4) with an id at or below `R`
+  is not unread. M2.2f3 saves `R` for the divider after a restart, not
+  for counting. To be revisited after feedback.
+- Found by the spec review, not fixed: on a server with `history` and
+  without `rooms`, the N6 probe page counts as unread in direct rooms. No
+  such server is known (N6).
+- Seen in the hand check (2026-12-04): a room joined while apron-tui runs
+  counts its first messages as read or unread depending on whether they
+  came before or after its first recovery ended (a race). Left as it is
+  until feedback.
+- Code: `internal/client/unread.go` (`settle`, `resetReads`,
+  `syncUnread`).
+- Tests: `TestN96_ReadStartsAfterFirstRecovery`,
+  `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`,
+  `TestN96_FailedThenRetryCountsAsRead`,
+  `TestN96_AppliedWithRecoveryCountsAsRead`.
+
+### N97. When the room in view counts as read (design §4.5)
+
+Design §4.5 moved `R` to the newest message drawn in the pane, so that
+reading through a room marks it read as it goes. The web client marks a
+room read only when its latest message is on screen, and then up to it
+(apron-web, `read-action.ts`).
+
+- Question (ours): which rule?
+- Interim, as the web client (the M2.2f mockup, decision 5A): `R` moves
+  only when any row of the room's newest message is drawn, while the
+  terminal is attended and the room was chosen by input; then to that
+  message. Reading through the middle moves nothing. The web client's
+  other rule, that a visible window marks read without focus, is not
+  followed: a terminal cannot tell that it is visible, and [UX-6, V-UX-6]
+  ask that a phone app in the background marks nothing read. To be
+  revisited after feedback.
+- Code: `internal/ui/unread.go` (`readCurrent`, `drawn`).
+- Tests: `TestN97_ReadOnlyWhenNewestDrawn`.
+
+### N98. What a room shows when its count is a lower bound and nothing held is unread (design §4.5, §8.4)
+
+Design §4.5 says that a room in failed mode always shows `+`, and the
+M2.2f mockup draws `(2+)` for mentions. It does not say what a room with
+a lower bound and no unread message held shows (`0+`), nor whether `●`
+takes a `+`. A reconnect whose recovery fails is the common case:
+messages may have been missed, and the room looks read.
+
+- Question (ours): what marks a room whose count is a lower bound of 0,
+  and an unread room without mentions whose count is a lower bound?
+- Interim: no mark for the first, `●` for the second; only the mention
+  count takes the `+`. The failed row in the pane (M2.2e) says that
+  history is missing. A direct room that eviction trimmed keeps its `+`
+  for the rest of the run, even once `R` is past what went (found by the
+  re-check of the review fixes; left until the failed mark is decided). To be decided with the failed mark of design §8.4
+  (M2.4).
+- Code: `internal/ui/unread.go` (`markOnly`).
+- Tests: `TestN98_LowerWithNothingUnreadHasNoMark`.
+
+### N99. A mention added by an edit to a message at or below `R` (§4.4, §4.6; design §4.5)
+
+§4.4 says that a save "mentions only the users that it adds to
+`mentions`", so an edit can mention someone new. The read cursor counts by
+`message_id > R` (§4.6), so an edit to a message already read that adds a
+mention of me is not counted, and is not shown as a mention.
+
+- Question (upstream, clarification needed): does a mention added by an
+  edit to a read message make the room unread, or notify? The bell of
+  M2.2f2 needs the answer.
+- Interim: not counted; the message stays read.
+- Code: `internal/store/unread.go` (`unread`).
+- Tests: `TestN99_MentionAddedBelowRNotCounted`.
 
 ## Closed
 
