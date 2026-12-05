@@ -165,7 +165,7 @@ The UI boundary:
 
 | Direction | Mechanism |
 |---|---|
-| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, `Watch` (the room the pane shows: its `RoomView` comes at once, also between connections, then after each change), ... Each returns at once. |
+| UI → client | Methods that enqueue a `client.Command` to the session loop: `Send`, `Save`, `React`, `Join`, `Leave`, `LoadOlder`, `LoadGap`, `SetRead`, `SetTyping`, `Me`, `Status`, `RunCommand`, `Retry`, `Discard`, `ReconnectNow`, `Watch` (the room the pane shows: its `RoomView` comes at once, also between connections, then after each change; its recovery goes first in the queue, unless it must run alone, N13), ... Each returns at once. |
 | client → UI | A channel of `client.Event`. A `tea.Cmd` waits on it and returns the event as a `tea.Msg`, then re-arms. |
 
 Events carry **immutable snapshots**, never pointers into live state:
