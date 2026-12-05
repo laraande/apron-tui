@@ -31,6 +31,10 @@ type Unread struct {
 	// log, was left, or the account changed), so it may be below the R the
 	// UI has. Otherwise R never moves back.
 	Reset bool
+	// Edited is the oldest message at or below R that a live edit made
+	// mention you (N99): it counts in Count and Mentions until the room
+	// is read, and the room opens at it. 0 for none.
+	Edited store.LogID
 }
 
 func (Unread) event() {}
@@ -51,6 +55,18 @@ type readState struct {
 	// sent is the Unread last sent; none before the first (hasSent).
 	sent    Unread
 	hasSent bool
+	// edited are the messages at or below r that a live edit made
+	// mention you (N99): unread mentions until the room is read.
+	edited map[store.LogID]bool
+	// recovering: a recovery after the first runs, and recMentions and
+	// recCount are the fewest mentions and messages counted since it
+	// started; more at its end ring once (missed).
+	recovering            bool
+	recMentions, recCount int
+	// joinRing: the room was joined while running and its first load just
+	// ended: it rings once for what it holds (the user's decision in the
+	// M2.2f2 review).
+	joinRing bool
 }
 
 // Read says that the room is read up to message id (docs/DESIGN.md §4.5):
@@ -68,6 +84,34 @@ func (s *Session) Read(room string, id store.LogID) {
 	s.readReq[room] = max(s.readReq[room], id)
 	s.readMu.Unlock()
 	s.poke()
+}
+
+// ReadEdited says that message id, which an edit made mention you, was
+// drawn while the room was in view (N99): it no longer counts. Each such
+// message is read only once it is drawn (the user's decision in the
+// M2.2f2 review). It never blocks.
+func (s *Session) ReadEdited(room string, id store.LogID) {
+	if room == "" || id <= 0 {
+		return
+	}
+	s.readMu.Lock()
+	if s.editReq == nil {
+		s.editReq = map[string][]store.LogID{}
+	}
+	if len(s.editReq[room]) < 64 {
+		s.editReq[room] = append(s.editReq[room], id)
+	}
+	s.readMu.Unlock()
+	s.poke()
+}
+
+// takeEdited returns the edited messages drawn since the last call.
+func (s *Session) takeEdited() map[string][]store.LogID {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	r := s.editReq
+	s.editReq = nil
+	return r
 }
 
 // takeReads returns the rooms read since the last call.
@@ -93,6 +137,9 @@ func (st *sessionState) newRead(room string, r store.LogID, direct bool) *readSt
 // recount counts the room's unread messages at its R again, walking the
 // whole room: when R starts, or your user_id changed.
 func (st *sessionState) recount(room string, rs *readState) {
+	// Edited mentions are the previous user_id's (found by the code
+	// review).
+	clear(rs.edited)
 	rs.counted, rs.count, rs.mentions = map[store.LogID]bool{}, 0, 0
 	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
 		rs.counted[id] = men
@@ -112,6 +159,12 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 			rs.mentions--
 		}
 	}
+	if rs.edited[id] {
+		// Still a message of the room that mentions you (N99)?
+		if c, men := st.store.UnreadOne(room, id, 0, st.userID); !c || !men {
+			delete(rs.edited, id)
+		}
+	}
 	if c, men := st.store.UnreadOne(room, id, rs.r, st.userID); c {
 		rs.counted[id] = men
 		rs.count++
@@ -123,7 +176,7 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 
 // read moves R to id: what is at or below it no longer counts. A room
 // joined while running that was read is no longer a join (found by the
-// re-check of the review fixes).
+// re-check of the review fixes). Edited mentions stay until drawn (N99).
 func (rs *readState) read(id store.LogID) {
 	rs.r, rs.joined = id, false
 	for k, men := range rs.counted {
@@ -154,6 +207,20 @@ func (st *sessionState) restartRead(room string) {
 		st.joined[room] = true
 	}
 	st.forgetRead(room)
+}
+
+// editMention notes that a live edit made message id of the room mention
+// you (N99): at or below R, it counts as an unread mention until the room
+// is read; after R, it counts already.
+func (st *sessionState) editMention(room string, id store.LogID) {
+	rs := st.reads[room]
+	if rs == nil || id > rs.r {
+		return
+	}
+	if rs.edited == nil {
+		rs.edited = map[store.LogID]bool{}
+	}
+	rs.edited[id] = true
 }
 
 // leftRead forgets a room the user left, or that a listing no longer
@@ -229,7 +296,8 @@ func (st *sessionState) settle(room string) {
 		if rs != nil {
 			r = rs.r
 		}
-		st.newRead(room, r, false).joined = true
+		rs := st.newRead(room, r, false)
+		rs.joined, rs.joinRing = true, true
 		return
 	}
 	r := st.store.Newest(room)
@@ -281,6 +349,13 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			rs.read(id)
 		}
 	}
+	for room, ids := range s.takeEdited() {
+		if rs := st.reads[room]; rs != nil {
+			for _, id := range ids {
+				delete(rs.edited, id)
+			}
+		}
+	}
 	// Before the first Live, the rooms to track are not known yet, and
 	// the changes are dropped: kept, they would grow with each message
 	// (found by the re-check of the review fixes); the first count walks
@@ -300,12 +375,21 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		}
 		st.update(room, rs, id)
 	})
+	st.missed(emit)
 	for room, rs := range st.reads {
 		if _, ok := st.store.Room(room); !ok {
 			delete(st.reads, room) // eviction dropped the room (N37)
 			continue
 		}
-		u := Unread{RoomID: room, R: rs.r, Count: rs.count, Mentions: rs.mentions, Lower: st.lower(room, rs.r)}
+		var edited store.LogID
+		for id := range rs.edited {
+			if edited == 0 || id < edited {
+				edited = id
+			}
+		}
+		n := len(rs.edited)
+		u := Unread{RoomID: room, R: rs.r, Count: rs.count + n, Mentions: rs.mentions + n,
+			Lower: st.lower(room, rs.r), Edited: edited}
 		sent := rs.sent
 		sent.Reset = false
 		if !rs.hasSent || u != sent {
@@ -314,6 +398,54 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			emit(u)
 		}
 	}
+}
+
+// missed rings once for each room whose recovery after the first, as
+// after a reconnect, ended with more mentions, or more messages, counted
+// than when it started (docs/DESIGN.md §8.11): its records do not ring one
+// by one. A first recovery rings nothing, what it brings being read
+// (N96), but for a room joined while running, whose first load rings
+// once for what it holds (the user's decisions in the M2.2f2 review). A
+// room whose recovery stopped without ending (it lost its track: a
+// connection without history or without a listing) ends it there: a stale
+// start would ring later for what rang live (found by the reviews).
+func (st *sessionState) missed(emit func(Event)) {
+	for room, rs := range st.reads {
+		if rs.direct {
+			continue
+		}
+		t := st.tracks[room]
+		switch {
+		case rs.joinRing:
+			rs.joinRing = false
+			st.ringMissed(room, rs, 0, 0, emit)
+		case t == nil || t.phase == PhaseLive || t.phase == PhaseFailed:
+			if rs.recovering {
+				rs.recovering = false
+				st.ringMissed(room, rs, rs.recMentions, rs.recCount, emit)
+			}
+		case !rs.recovering:
+			rs.recovering, rs.recMentions, rs.recCount = true, rs.mentions, rs.count
+		default:
+			rs.recMentions, rs.recCount = min(rs.recMentions, rs.mentions), min(rs.recCount, rs.count)
+		}
+	}
+}
+
+// ringMissed rings once for what came in the room beyond mentions and
+// count: mentions, and new messages, in a private room or not.
+func (st *sessionState) ringMissed(room string, rs *readState, mentions, count int, emit func(Event)) {
+	n := Notify{RoomID: room, Missed: true}
+	if rs.mentions > mentions {
+		n.Why |= WhyMention
+	}
+	if rs.count > count {
+		n.Why |= WhyJoined
+		if st.private(room) {
+			n.Why |= WhyPrivate
+		}
+	}
+	st.ring(n, emit)
 }
 
 // lower reports whether the room's counts at r are a lower bound

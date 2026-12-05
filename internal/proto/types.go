@@ -16,6 +16,7 @@ const (
 	MethodMessage = "message"
 	MethodPing    = "ping"
 	MethodPong    = "pong"
+	MethodStatus  = "status" // §4.5.3: mutes
 )
 
 // Server is the params of a server frame (§3.1). Each one fully replaces

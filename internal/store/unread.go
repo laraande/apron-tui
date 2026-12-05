@@ -112,6 +112,11 @@ func (s *Store) touch(roomID string, id LogID) {
 	ids[id] = true
 }
 
+// Mentions reports whether the snapshot's body.mentions holds user.
+func (m *Message) Mentions(user string) bool {
+	return user != "" && slices.Contains(m.mentions(), user)
+}
+
 // mentions is the snapshot's body.mentions, read once. A body or a list of
 // the wrong shape mentions no one: the message itself is shown all the
 // same.

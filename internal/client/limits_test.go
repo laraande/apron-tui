@@ -31,7 +31,7 @@ func flood(h *harness, c *fakeserver.Conn, room string, from, to int) []Event {
 				case e := <-h.events:
 					read++
 					switch e.(type) {
-					case MessageApplied, Unread:
+					case MessageApplied, Unread, Notify: // Notify: bell_test.go
 					default:
 						other = append(other, e)
 					}

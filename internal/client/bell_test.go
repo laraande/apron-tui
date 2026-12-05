@@ -1,0 +1,434 @@
+package client
+
+import (
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// bellEvents collects the events so far: the Notify events in order, and the
+// latest Unread per room.
+func bellEvents(h *harness) ([]Notify, map[string]Unread) {
+	var out []Notify
+	reads := map[string]Unread{}
+	for {
+		synctest.Wait()
+		read := 0
+	pass:
+		for {
+			select {
+			case e := <-h.events:
+				read++
+				switch e := e.(type) {
+				case Notify:
+					out = append(out, e)
+				case Unread:
+					e.Reset = false
+					reads[e.RoomID] = e
+				}
+			default:
+				break pass
+			}
+		}
+		if read == 0 {
+			return out, reads
+		}
+	}
+}
+
+// edit is a later snapshot of message id, by user, mentioning mentions.
+func edit(id, lg, room, user string, mentions ...string) string {
+	b := `{"message_id":"` + id + `","log_id":"` + lg + `","room_id":"` + room + `","from":{"user_id":"` + user + `"},"body":{"text":"x"`
+	if len(mentions) > 0 {
+		b += `,"mentions":["` + mentions[0] + `"]`
+	}
+	return b + `}}`
+}
+
+// docs/DESIGN.md §8.11: a live creation not from you rings when it
+// mentions you, replies to a message of yours, or is in a private room.
+func TestNotifyLive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		steps := []struct {
+			name, raw string
+			want      []Notify
+		}{
+			{"plain", from("110", "a", "bob"), []Notify{{RoomID: "a", Why: WhyJoined}}},
+			{"a mention", from("120", "a", "bob", "ada"), []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}},
+			{"your own, mentioning you", from("130", "a", "ada", "ada"), nil},
+			{"your message", from("140", "a", "ada"), nil},
+			{"a reply to yours", `{"message_id":"150","log_id":"150","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"140"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined}}},
+			{"a reply to bob's", `{"message_id":"160","log_id":"160","room_id":"a","from":{"user_id":"carol"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined}}},
+			{"a reply to one not held", `{"message_id":"170","log_id":"170","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"5"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined}}},
+			{"the mention again", from("120", "a", "bob", "ada"), nil},
+			{"an edit that keeps the mention", edit("120", "180", "a", "bob", "ada"), nil},
+			{"a tombstone", `{"message_id":"190","log_id":"190","room_id":"a","from":{"user_id":"bob"},"deleted":true,"body":{"mentions":["ada"]}}`, nil},
+		}
+		for _, s := range steps {
+			c.Notify("message", s.raw)
+			if got, _ := bellEvents(h); !slices.Equal(got, s.want) {
+				t.Errorf("%s: %+v, want %+v", s.name, got, s.want)
+			}
+		}
+	})
+}
+
+func TestNotifyPrivateRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
+		hr := c.Take("history", `{"room_id":"p"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
+		if got, _ := bellEvents(h); len(got) != 0 {
+			t.Errorf("the first recovery rang: %+v", got)
+		}
+		c.Notify("message", from("110", "p", "bob"))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined}}) {
+			t.Errorf("private room: %+v", got)
+		}
+	})
+}
+
+// docs/DESIGN.md §8.11: records from a recovery never ring one by one; a
+// recovery after the first that brought mentions rings once. What a
+// buffer held during it counts with it.
+func TestN100_MissedRingsOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "130", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Notify("message", from("140", "a", "bob", "ada"))
+		c.Reply(hr.ID, page("110", "130", false, "130", "1", from("110", "a", "bob", "ada"), from("120", "a", "bob", "ada"), from("130", "a", "bob")))
+		rings, reads := bellEvents(h)
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, Missed: true}}) {
+			t.Errorf("rings: %+v", rings)
+		}
+		if u := reads["a"]; u.Mentions != 3 {
+			t.Errorf("unread: %+v", u)
+		}
+		// Without mentions, a reconnect rings for the joined room only.
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "150", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("150", "150", false, "150", "1", from("150", "a", "bob")))
+		if rings, _ := bellEvents(h); !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true}}) {
+			t.Errorf("no mentions: %+v", rings)
+		}
+	})
+}
+
+// N99 (the user's decision for M2.2f2): a live edit that adds you to the
+// mentions of a message already read rings, and counts as an unread
+// mention until the room is read; the room opens at it.
+func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "bob"))
+		c.Notify("message", from("120", "a", "bob"))
+		bellEvents(h)
+		h.s.Read("a", 120)
+		bellEvents(h)
+		c.Notify("message", edit("110", "130", "a", "bob", "ada"))
+		rings, reads := bellEvents(h)
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Edited: 110}}) {
+			t.Errorf("rings: %+v", rings)
+		}
+		if u := reads["a"]; u != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1, Edited: 110}) {
+			t.Errorf("after the edit: %+v", u)
+		}
+		// An edit that takes the mention away again: no longer unread.
+		c.Notify("message", edit("110", "140", "a", "bob"))
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 120}) {
+			t.Errorf("mention taken back: %+v", reads["a"])
+		}
+		c.Notify("message", edit("110", "150", "a", "bob", "ada"))
+		bellEvents(h)
+		// Drawn: read.
+		h.s.ReadEdited("a", 110)
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 120}) {
+			t.Errorf("after Read: %+v", reads["a"])
+		}
+		// After R, an edit that adds the mention counts as any mention.
+		c.Notify("message", from("160", "a", "bob"))
+		c.Notify("message", edit("160", "170", "a", "bob", "ada"))
+		rings, reads = bellEvents(h)
+		want := []Notify{{RoomID: "a", Why: WhyJoined}, {RoomID: "a", Why: WhyMention, Edited: 160}}
+		if !slices.Equal(rings, want) || reads["a"] != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1}) {
+			t.Errorf("after R: %+v %+v", rings, reads["a"])
+		}
+	})
+}
+
+// Found by the code and spec reviews: a message in the default room
+// (no room_id) rings nothing: no pane or mark shows that room.
+func TestNotifyDefaultRoomSilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("message", `{"message_id":"110","log_id":"110","from":{"user_id":"bob"},"body":{"text":"x","mentions":["ada"]}}`)
+		if got, _ := bellEvents(h); len(got) != 0 {
+			t.Errorf("the default room rang: %+v", got)
+		}
+	})
+}
+
+// A reply rings when its embedded reply_to snapshot says the message is
+// yours, held as a row or not (found by the code review: the comment said
+// otherwise).
+func TestNotifyReplyToEmbeddedYours(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("message", `{"message_id":"110","log_id":"110","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"50","log_id":"50","room_id":"a","from":{"user_id":"ada"},"body":{"text":"old"}},"body":{"text":"x"}}`)
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined}}) {
+			t.Errorf("reply to an embedded message of yours: %+v", got)
+		}
+	})
+}
+
+// The user's decision (M2.2f2 review): a room joined while running rings
+// once when its first load ends, if it is private or mentions you.
+func TestN100_JoinedRoomRingsOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("room_update", `{"joined":[{"room_id":"p","log_id":"200","private":true,"latest_log_id":"210","history_log_id":"200"}]}`)
+		hr := c.Take("history", `{"room_id":"p"}`)
+		c.Notify("message", from("220", "p", "bob"))
+		c.Reply(hr.ID, page("210", "210", false, "210", "200", from("210", "p", "bob")))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true}}) {
+			t.Errorf("a private room joined: %+v", got)
+		}
+		c.Notify("room_update", `{"joined":[`+roomRec("q", "310", "300")+`]}`)
+		hr = c.Take("history", `{"room_id":"q"}`)
+		c.Reply(hr.ID, page("310", "310", false, "310", "300", from("310", "q", "bob")))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "q", Why: WhyJoined, Missed: true}}) {
+			t.Errorf("a public room joined, no mention: %+v", got)
+		}
+		c.Notify("room_update", `{"joined":[`+roomRec("r", "410", "400")+`]}`)
+		hr = c.Take("history", `{"room_id":"r"}`)
+		c.Reply(hr.ID, page("410", "410", false, "410", "400", from("410", "r", "bob", "ada")))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "r", Why: WhyMention | WhyJoined, Missed: true}}) {
+			t.Errorf("a public room joined, mentioning you: %+v", got)
+		}
+	})
+}
+
+// The user's decision (M2.2f2 review): a later recovery rings once for
+// new messages in a private room, not only for mentions.
+func TestN100_MissedPrivateRings(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		p := func(latest string) string {
+			return `{"room_id":"p","log_id":"1","private":true,"latest_log_id":"` + latest + `","history_log_id":"1"}`
+		}
+		connect(t, c, listing(p("100")), nil)
+		hr := c.Take("history", `{"room_id":"p"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
+		bellEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(p("110")), nil)
+		hr = c.Take("history", `{"room_id":"p"}`)
+		c.Reply(hr.ID, page("110", "110", false, "110", "1", from("110", "p", "bob")))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true}}) {
+			t.Errorf("a private room after a reconnect: %+v", got)
+		}
+	})
+}
+
+// Found by the code and spec reviews: a recovery cut short by a
+// connection without history does not leave a stale base, which rang
+// again later for mentions that had rung live.
+func TestN100_MissedNotStaleAfterUntrack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "105", "1")), nil)
+		c.Take("history", `{"room_id":"a"}`)
+		bellEvents(h) // the recovery runs
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		// A server without history: the room's recovery stops.
+		c.SendServer(roomsServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		c.Notify("message", from("110", "a", "bob", "ada"))
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}) {
+			t.Errorf("live, no history: %+v", got)
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("110", "110", false, "110", "1", from("110", "a", "bob", "ada")))
+		for _, n := range bellEvents2(h) {
+			if n.Why&WhyMention != 0 {
+				t.Errorf("rang again for a mention that rang live: %+v", n)
+			}
+		}
+	})
+}
+
+// The user's decision (M2.2f2 review): each edited mention stays unread
+// until the UI says it drew that message (ReadEdited); a Read of the room
+// does not clear it.
+func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		for _, id := range []string{"110", "120", "130"} {
+			c.Notify("message", from(id, "a", "bob"))
+		}
+		bellEvents(h)
+		h.s.Read("a", 130)
+		bellEvents(h)
+		c.Notify("message", edit("110", "140", "a", "bob", "ada"))
+		c.Notify("message", edit("120", "150", "a", "bob", "ada"))
+		rings, reads := bellEvents(h)
+		if len(rings) != 2 || rings[1].Edited != 120 || reads["a"] != (Unread{RoomID: "a", R: 130, Count: 2, Mentions: 2, Edited: 110}) {
+			t.Fatalf("after two edits: %+v %+v", rings, reads["a"])
+		}
+		c.Notify("message", from("160", "a", "bob"))
+		bellEvents(h)
+		h.s.Read("a", 160)
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 2, Mentions: 2, Edited: 110}) {
+			t.Errorf("a Read cleared edited mentions: %+v", reads["a"])
+		}
+		h.s.ReadEdited("a", 110)
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 1, Mentions: 1, Edited: 120}) {
+			t.Errorf("110 drawn: %+v", reads["a"])
+		}
+		h.s.ReadEdited("a", 120)
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160}) {
+			t.Errorf("120 drawn: %+v", reads["a"])
+		}
+	})
+}
+
+// Found by the code review: edited mentions are the user_id's they were
+// made for; another user_id counts again without them.
+func TestN99_EditedMentionsGoWithUserID(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{History: true}), userID: "ada", readsYou: "ada"}
+	rs := st.newRead("a", 100, false)
+	st.editMention("a", 50)
+	st.userID = "eve"
+	var got []Unread
+	(&Session{}).syncUnread(st, func(e Event) {
+		if u, ok := e.(Unread); ok {
+			got = append(got, u)
+		}
+	})
+	if len(rs.edited) != 0 {
+		t.Errorf("edited kept for another user_id: %v", rs.edited)
+	}
+}
+
+func bellEvents2(h *harness) []Notify { n, _ := bellEvents(h); return n }
+
+// §4.5.3, the user's decision for M2.2f2 (as the web client's Pause): a
+// mute of everything silences the bell until it ends or is cleared; a
+// room's mute goes with the ring, for the UI to let mentions through;
+// each sign-in drops the mutes kept (§4.5.4).
+func TestNotifyMutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("status", `{"mute":60}`)
+		c.Notify("message", from("110", "a", "bob", "ada"))
+		if got := bellEvents2(h); len(got) != 0 {
+			t.Errorf("paused: %+v", got)
+		}
+		time.Sleep(61 * time.Second)
+		c.Notify("message", from("120", "a", "bob", "ada"))
+		if got := bellEvents2(h); len(got) != 1 {
+			t.Errorf("after the pause ended: %+v", got)
+		}
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("message", from("130", "a", "bob"))
+		c.Notify("status", `{"mute":false}`)
+		c.Notify("message", from("140", "a", "bob"))
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined}}) {
+			t.Errorf("paused, then resumed: %+v", got)
+		}
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		c.Notify("message", from("150", "a", "bob"))
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined, Muted: true}}) {
+			t.Errorf("room muted: %+v", got)
+		}
+		c.Notify("status", `{"mute":true}`)
+		// A new sign-in drops the mutes; the server sends those in effect.
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "150", "1")), nil)
+		bellEvents(h)
+		c.Notify("message", from("160", "a", "bob"))
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined}}) {
+			t.Errorf("after a sign-in: %+v", got)
+		}
+	})
+}
+
+// §4.5.1: a chosen dnd silences the bell, as a mute does.
+func TestNotifyDND(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		c.SendServer(histServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		bellEvents(h)
+		c.Notify("message", from("110", "a", "bob", "ada"))
+		if got := bellEvents2(h); len(got) != 0 {
+			t.Errorf("dnd: %+v", got)
+		}
+	})
+}
+
+// Found by the re-check of the review fixes: dnd chosen or ended in
+// another client comes as a user notification with you (§4.5.2).
+func TestNotifyDNDChanges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("user", `{"you":{"user_id":"ada","status":"dnd"}}`)
+		c.Notify("message", from("110", "a", "bob", "ada"))
+		if got := bellEvents2(h); len(got) != 0 {
+			t.Errorf("dnd chosen: %+v", got)
+		}
+		c.Notify("user", `{"you":{"user_id":"ada","status":"online"}}`)
+		c.Notify("message", from("120", "a", "bob", "ada"))
+		if got := bellEvents2(h); len(got) != 1 {
+			t.Errorf("dnd ended: %+v", got)
+		}
+	})
+}
