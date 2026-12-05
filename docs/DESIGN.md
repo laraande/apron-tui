@@ -466,6 +466,15 @@ Notices without a room:
 
 - A notice without `room_id` (A.1) goes to a per-server notice log and to the
   status bar, so that it shows even before any room exists.
+- An error from the server that replies to no request (no `id`, §1.1) is
+  shown the same way, as `server error: <message>`, the message through
+  `sanitize.Line`. The prefix is ours, so that server text under the
+  `apron-tui` mark never reads as one of the client's own notices (D§9.2).
+  It is shown also when the server then closes the connection (§1.1): the
+  close's reason is the close code and the close frame's own text, never
+  the error's message. Until the notice log (M2.4) it is a local notice
+  placed by N93. An id-less `denied` ends the session (D§5.5); its
+  message is the status bar's reason.
 - The notice that a server sends before `auth` on each connection (B.1)
   **replaces** the one from the previous connection instead of piling up.
 - A logged `~server` notice whose room is not in the sidebar (A.1: it reaches
@@ -2186,7 +2195,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 
 | Event | Text | Key |
 |---|---|---|
-| Command error, permission error (`forbidden` on edit, delete, join, post) | The server's `message`, sanitized. A failed command's text returns to the input. | - |
+| Command error, permission error (`forbidden` on edit, delete, join, post) | `"/edit" refused: <message>`, the server's `message` sanitized after a prefix of ours that names the command (D§9.2). A failed command's text returns to the input. | - |
+| Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else where a room-less notice goes (D§4.6). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
 | Request timed out | `"/kick" timed out — R retry` | `R` |
 | History failure | `history unavailable: <message> — R retry` | `R` |
 | Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
@@ -2656,7 +2666,10 @@ is an edit: the user edits and sends what they were shown.
   - a reply quote has the `↪` marker (ASCII `>`) in the gutter column and its
     own style; a markdown block quote is drawn with `│` behind the gutter, and
     a `↪` written in text stays behind it too;
-  - local rows carry the `apron-tui` mark.
+  - local rows carry the `apron-tui` mark; a local row that holds a
+    server's error text starts with a prefix of ours (`server error: `,
+    `"/edit" refused: `, `history unavailable: `, `failed: `; D§4.6,
+    D§8.5), so the server cannot write a row that reads as one of ours.
 - **Terminal embeds** can draw anything in their cells, also a fake pane. They
   are always inside our own border, and their colors end at it (S-L11).
 
@@ -3401,6 +3414,14 @@ Recovery is built and proven headless first, then the shell on top.
 - `Alt+k` in the input acts as `Esc`, `k`; `Ctrl+C` with the switcher open
   asks to quit [V-UX-8, V-UX-14].
 - Hostile-data UI test passes, including the input paths that exist [S-M11].
+- Every error the server sends reaches the user (D§4.6, D§8.5): a
+  `client` fakeserver test sends errors without `id` (one followed by a
+  close) and gets a `Notice` for each but `denied`; a `ui` test with the
+  fake client shows a `Notice` as `server error: <message>`, sanitized,
+  where N93 places it, with a message that imitates a client notice
+  (`now signed in as @x`); an error reply with a code the client does
+  not know, to a `message` post, fails its row with the server's message
+  (D§5.4); an id-less `denied` is the signed-out reason in the status bar.
 - **By hand in rex:** a 60-column split; kill the network for two minutes and
   for a day; sign in from inside the UI and cancel it; type on the phone
   keyboard; swipe to scroll and tap to select on the phone; put the phone app

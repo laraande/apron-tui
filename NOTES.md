@@ -152,6 +152,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound` | open, interim |
+| N93 | Where a server error without a request is shown before the notice log | ours | M2 | — | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2061,6 +2062,34 @@ spec review).
   keeps I1 and C. Without `history` the middle cannot come back, so the
   interim rule stays.
 - Tests: `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`.
+
+### N93. Where a server error without a request is shown before the notice log (§1.1; N43, N89)
+
+§1.1: an error that replies to no request has no `id`, and the server
+may close the connection after it. The client reports each one but
+`denied` (`client.Notice`), and `tail` prints it; the UI dropped it
+(found from outside feedback, 2026-12-04). A server that is full sends
+`retry_after` this way, maybe before the `server` frame (N43), and then
+closes: the close's reason is the close code and the close frame's own
+text, so the error's message shows only if the notice does. N89's rules
+for the server's notices do not fit: a notice held until sign-in may
+never show on a server that is full, and an error has no sender.
+
+- Interim, until the server's notice log (M2.4, design §8.13):
+  - The error is a local notice, `server error: <message>`, the message
+    through `sanitize.Line` (design §4.6, §9.2).
+  - It goes to the current room on its server, else the server's first
+    room, as N89 places a room-less notice. It is not held for sign-in.
+  - With no room on its server, the latest one is kept (earlier ones
+    are dropped) and is placed in a room once there is one. Until then
+    it is the server's reason where N79 shows one: in the status bar
+    when it is the current server, else on the server's sidebar row
+    (M2.2e). N79's reason, why the server is not connected, takes
+    precedence.
+  - An id-less `denied` is not a notice: it ends the session, and its
+    message is the signed-out reason (design §5.5; shown with UX-23 in
+    M2.4).
+- Tests: planned in M2.2e.
 
 ## Closed
 
