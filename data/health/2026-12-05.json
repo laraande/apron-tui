@@ -1,32 +1,32 @@
 {
  "date": "2026-12-05",
- "commit": "2330aa70a7716f0b4782e8c7b390a626f77abc73",
+ "commit": "8335f37d4ef80dec403018fd2d7846553a6f9a25",
  "lines": {
   "ci": 671,
-  "docs": 10584,
+  "docs": 10782,
   "integration": 187,
-  "production": 19976,
+  "production": 20319,
   "testdata": 4589,
   "testinfra": 613,
-  "tests": 26593,
-  "tooling": 3751,
+  "tests": 27147,
+  "tooling": 7388,
   "website": 5797
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 5773,
-   "tests": 5154
+   "code": 5897,
+   "tests": 5398
   },
   {
    "path": "internal/client",
-   "code": 3746,
-   "tests": 7156
+   "code": 3751,
+   "tests": 7197
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3028,
-   "tests": 4753
+   "code": 3212,
+   "tests": 4973
   },
   {
    "path": "internal/store",
@@ -60,8 +60,8 @@
   },
   {
    "path": "internal/persist",
-   "code": 411,
-   "tests": 517
+   "code": 441,
+   "tests": 566
   },
   {
    "path": "internal/debuglog",
@@ -102,8 +102,8 @@
    "internal/ui/view.go:47,48"
   ]
  ],
- "funcs": 1073,
- "avg_cyclo": 5.38,
+ "funcs": 1100,
+ "avg_cyclo": 5.36,
  "hot": [
   {
    "score": 70,
@@ -124,7 +124,7 @@
    "at": "internal/store/room.go:156"
   },
   {
-   "score": 55,
+   "score": 56,
    "pkg": "ui",
    "func": "(*Shell).roomEvent",
    "at": "internal/ui/rooms.go:221"
@@ -167,7 +167,7 @@
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1389
+   "lines": 1398
   },
   {
    "file": "internal/ui/pane.go",
