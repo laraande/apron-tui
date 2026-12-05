@@ -77,6 +77,9 @@ type server struct {
 	// was shown for (states.go).
 	guest         bool
 	warnedVersion int
+	// lastErr is the latest server error without a request (N93), raw
+	// and prefixed, kept while the server has no room to show it in.
+	lastErr string
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep and up are where its pane was last said to be scrolled

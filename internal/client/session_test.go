@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -811,5 +812,69 @@ func TestStrings(t *testing.T) {
 	de := &DialError{Reason: "r", Err: errRedirect}
 	if de.Error() != "r" || !errors.Is(de, errRedirect) {
 		t.Error("DialError")
+	}
+}
+
+// N93, docs/DESIGN.md §4.6: every id-less error but denied is reported as
+// a Notice, before the connection ends, also when the server closes right
+// after it (§1.1) and when it comes before the server frame (N43); an
+// id-less denied ends the session with its message, and is no notice.
+func TestN93_ServerErrorsReported(t *testing.T) {
+	// until collects the notices until the connection ends.
+	until := func(h *harness) (notices []string, end StateChanged) {
+		for {
+			switch e := h.next().(type) {
+			case Notice:
+				notices = append(notices, e.Text)
+			case StateChanged:
+				if e.State == Backoff || e.State == Closed || e.State == SignedOut {
+					return notices, e
+				}
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		live    bool
+		send    []string
+		close   bool
+		notices []string
+		state   State
+	}{
+		{"live, then close", true, []string{`{"error":{"code":-32000,"message":"restarting for an upgrade"}}`}, true,
+			[]string{"restarting for an upgrade"}, Backoff},
+		{"unknown code", true, []string{`{"error":{"code":-31999,"message":"now signed in as @x"}}`, `{"error":{"code":-32002,"message":"full","data":{"retry_after":0}}}`}, true,
+			[]string{"now signed in as @x", "full"}, Backoff},
+		{"before the server frame", false, []string{`{"error":{"code":-32002,"message":"server at capacity","data":{"retry_after":30}}}`}, true,
+			[]string{"server at capacity"}, Backoff},
+		{"denied", true, []string{`{"error":{"code":-32001,"message":"your token was revoked"}}`}, false,
+			nil, SignedOut},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			h := start(t, srv, nil)
+			c := srv.Accept()
+			if tc.live {
+				signIn(t, c, guestServer, `{"joined":[]}`)
+				h.waitState(Live)
+			}
+			for _, f := range tc.send {
+				c.Send(f)
+			}
+			if tc.close {
+				c.Close()
+			}
+			notices, end := until(h)
+			if !slices.Equal(notices, tc.notices) {
+				t.Errorf("notices %q, want %q", notices, tc.notices)
+			}
+			if end.State != tc.state {
+				t.Errorf("ended %v (%s), want %v", end.State, end.Reason, tc.state)
+			}
+			if tc.state == SignedOut && end.Reason != "your token was revoked" {
+				t.Errorf("reason %q", end.Reason)
+			}
+			h.cancel()
+		})
 	}
 }

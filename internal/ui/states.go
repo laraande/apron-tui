@@ -132,12 +132,47 @@ func (m *Shell) stateEvent(i int, ev client.Event) {
 		if ev.State == client.SignedOut {
 			s.guest = false
 		}
-		for ref, p := range m.panes {
-			if ref.srv == i && p.retrying {
-				p.retrying, p.dirty = false, true
+		if ev.State != client.Live && ev.State != client.Listing {
+			// N95: the connection changed; a re-list keeps it (the
+			// re-check of the review fixes).
+			for ref, p := range m.panes {
+				if ref.srv == i && p.retrying {
+					p.retrying, p.dirty = false, true
+				}
 			}
 		}
+		if ev.State == client.Connecting {
+			// N93: an error kept for want of a room belongs to the
+			// connection it came on (the M2.2e code review).
+			s.lastErr = ""
+		}
+	case client.Notice:
+		// N93, D§4.6: an error that replies to no request (§1.1). The
+		// prefix is ours, so the server's text never reads as one of the
+		// client's notices (D§9.2). The latest one waits for a room.
+		s.lastErr = "server error: " + sanitize.Line(ev.Text).String()
 	}
+	if s.lastErr != "" {
+		if ref, ok := m.serverRoom(i); ok {
+			m.addOwn(ref, s.lastErr, false, false)
+			s.lastErr = ""
+		}
+	}
+}
+
+// serverRoom is where a notice of server i without a room goes: the
+// current room when it is on that server, else the server's first room
+// (N89, N93); ok is false when the server has none.
+func (m *Shell) serverRoom(i int) (roomRef, bool) {
+	if m.cur.srv == i && m.roomOf(m.cur) != nil {
+		return m.cur, true
+	}
+	for _, r := range m.order {
+		if r.ref.srv == i {
+			return r.ref, true
+		}
+	}
+	return roomRef{}, false
 }
 
 // pend queues a notice about a server, once per text, and at most

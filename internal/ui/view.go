@@ -430,6 +430,10 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			// The reason is in the status bar; a row for it in the pane
 			// comes with the pane's state rows (M2.2e).
 			add(line{glyph("not connected", stFaint)}, false)
+		case s.lastErr != "" && &m.servers[i] != m.current():
+			// N93: a server error with no room to show it in yet; the
+			// current server's is in the status bar.
+			add(line{sp(sanitize.Fit(sanitize.Line(s.lastErr), w-1), stFaint)}, false)
 		case s.signedOut:
 			// "· Enter to sign in" comes with the sign-in (M2.3).
 			add(line{glyph("signed out", stFaint)}, false)
@@ -464,7 +468,7 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 		if s.titled() {
 			room = append(room, false)
 		}
-		if s.problem != "" || s.signedOut {
+		if s.problem != "" || (s.lastErr != "" && &m.servers[i] != m.current()) || s.signedOut {
 			room = append(room, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
@@ -637,6 +641,10 @@ func (m *Shell) status(w int) line {
 				items = append(items, sanitize.Line("guest (new identity)"))
 			}
 			reason = sanitize.Line(s.problem)
+			if s.problem == "" {
+				// N93: until it is placed in a room; N79's reason first.
+				reason = sanitize.Line(s.lastErr)
+			}
 		}
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
 		rooms := len(m.order) > 0

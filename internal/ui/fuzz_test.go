@@ -71,6 +71,10 @@ func FuzzShellView(f *testing.F) {
 					serverMsg{0, client.Warning{Text: paste}},
 					serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title, Apron: 12}, OtherVersion: true}},
 					serverMsg{0, client.SignedIn{You: proto.User{UserID: title}, NewIdentity: true, Previous: host}},
+					// N93: a server error, in a room and as the reason of a
+					// server without one.
+					serverMsg{0, client.Notice{Text: paste}},
+					serverMsg{1, client.Notice{Text: title}},
 					tea.BackgroundColorMsg{Color: color.White})
 				check(t, m, width, height)
 				for _, k := range []string{"esc", "k", "g", "space", "b", "G"} {

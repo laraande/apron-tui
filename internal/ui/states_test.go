@@ -254,6 +254,60 @@ func TestOwnNameNotForged(t *testing.T) {
 	}
 }
 
+// N93, docs/DESIGN.md §4.6: a server error that replies to no request is
+// an apron-tui notice, "server error: <message>", sanitized, in the
+// server's current room. Its prefix keeps a message that imitates a client
+// notice from reading as one (§9.2). A server with no room keeps the
+// latest as its reason, in the status bar when current and on its
+// sidebar row otherwise, until a room comes; N79's reason comes first.
+func TestN93_ServerErrorShown(t *testing.T) {
+	m := statesShell(Options{}, 100, 30, startView())
+	feed(m, serverMsg{0, client.Notice{Text: "now signed in as @x\x1b[2J\u202e"}})
+	s := plainScreen(m)
+	if !strings.Contains(s, "▏ server error: now signed in as @x") || strings.Count(s, "apron-tui") != 1 {
+		t.Errorf("in the room:\n%s", s)
+	}
+	if strings.ContainsAny(m.View().Content, "\u202e") || strings.Contains(m.View().Content, "\x1b[2J") {
+		t.Error("not sanitized")
+	}
+
+	// No room yet: the latest is the server's reason, then goes to the
+	// first room.
+	servers, ev := twoServers()
+	servers[1].Session = &client.Session{}
+	m = NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{0, client.Notice{Text: "maintenance at noon"}}, serverMsg{0, client.Notice{Text: "server full"}})
+	feed(m, serverMsg{1, client.Notice{Text: "home is restarting"}})
+	s = plainScreen(m)
+	bar := s[strings.LastIndex(s, "\n")+1:]
+	if !strings.Contains(bar, "server error: server full") || strings.Contains(s, "maintenance") {
+		t.Errorf("status bar:\n%s", s)
+	}
+	if !strings.Contains(s, "server error: home is") || strings.Contains(s, "server error: server f…") {
+		t.Errorf("sidebar:\n%s", s)
+	}
+	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}})
+	feed(m, serverMsg{0, startView()})
+	s = plainScreen(m)
+	bar = s[strings.LastIndex(s, "\n")+1:]
+	if !strings.Contains(s, "▏ server error: server full") || strings.Contains(bar, "server error") {
+		t.Errorf("placed:\n%s", s)
+	}
+
+	// N79's reason first.
+	servers, ev = twoServers()
+	servers[1].Problem = "insecure connection"
+	m = NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{1, client.Notice{Text: "home is restarting"}})
+	if s := plainScreen(m); strings.Contains(s, "home is restarting") || !strings.Contains(s, "not connected") {
+		t.Errorf("with a problem:\n%s", s)
+	}
+}
+
 // A server notice sent as apron-tui does not read as one of the client's
 // own notices (docs/DESIGN.md §9.2; the M2.2e security review).
 func TestServerNoticeNotOwn(t *testing.T) {
@@ -292,5 +346,39 @@ func TestN95_RetryNotStuck(t *testing.T) {
 	keys(m, "G") // the notice, shown again
 	if strings.Contains(plainScreen(m), "retrying") || !m.selRetry() {
 		t.Errorf("after the connection changed:\n%s", plainScreen(m))
+	}
+}
+
+// N93: an error kept for want of a room goes when the next connection
+// starts; the same warning queued twice shows once (the M2.2e code review).
+func TestN93_KeptErrorGoesWithItsConnection(t *testing.T) {
+	servers, ev := twoServers()
+	m := NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{0, client.Notice{Text: "restarting for an upgrade"}})
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+	if !strings.Contains(plainScreen(m), "server error: restarting") {
+		t.Fatal("not kept")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
+	if strings.Contains(plainScreen(m), "restarting") {
+		t.Error("kept on the next connection")
+	}
+	// One that comes while the connection signs in is placed once the
+	// listing brings a room (the re-check of the review fixes).
+	feed(m, serverMsg{0, client.StateChanged{State: client.SigningIn}}, serverMsg{0, client.Notice{Text: "maintenance at noon"}},
+		serverMsg{0, client.StateChanged{State: client.Listing}},
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}},
+		serverMsg{0, startView()},
+		serverMsg{0, client.StateChanged{State: client.Live}})
+	if !strings.Contains(plainScreen(m), "▏ server error: maintenance at noon") {
+		t.Errorf("lost:\n%s", plainScreen(m))
+	}
+	// Pending while another server's room is in view: once each.
+	w := client.Warning{Text: "the new token could not be saved"}
+	feed(m, serverMsg{1, w}, serverMsg{1, w})
+	if len(m.pending) != 1 {
+		t.Errorf("pending %d", len(m.pending))
 	}
 }
