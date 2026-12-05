@@ -181,7 +181,9 @@ func (m *Shell) readCurrent() {
 		return
 	}
 	if !was && m.pv.opened && r.read.unread > 0 {
-		p.setDiv(r.read.r)
+		// Where the last run read to stays marked (found by the code and
+		// spec reviews: the first key in the restored room moved it).
+		p.setDiv(m.divFor(m.cur, r))
 	}
 	// N97: read only once the newest message is drawn, and up to it.
 	items := m.items()
@@ -189,7 +191,11 @@ func (m *Shell) readCurrent() {
 	if k < 0 {
 		return
 	}
-	if id := items[k].key.id; id > r.read.r && m.drawn(k) {
+	if id := items[k].key.id; id <= r.read.r && m.drawn(k) {
+		// Read already, as what a room held at start (N96): the last
+		// run's cursor is passed all the same (state.go).
+		m.passSaved(id)
+	} else if id > r.read.r && m.drawn(k) {
 		m.read(id)
 		// Read up to the newest message: nothing after it is unread but
 		// edited mentions, which stay until drawn (N99); the session's
@@ -210,11 +216,14 @@ func (m *Shell) readCurrent() {
 	}
 }
 
-// read tells the current room's session that it is read up to id.
+// read tells the current room's session that it is read up to id, and
+// saves it (state.go).
 func (m *Shell) read(id store.LogID) {
-	if s := &m.servers[m.cur.srv]; s.session != nil {
+	s := &m.servers[m.cur.srv]
+	if s.session != nil {
 		s.session.Read(m.cur.id, id)
 	}
+	m.saveRead(s, m.cur.id, id)
 }
 
 // messageAt is the index of message id among items; -1 for none, or for
@@ -304,13 +313,16 @@ func (m *Shell) open(w, n int) {
 		return
 	}
 	m.pv.opened = true
-	p.setDiv(r.read.r)
+	// After a restart, the divider goes where the last run read to, though
+	// what the room held at start counts as read (state.go; N96).
+	div := m.divFor(m.cur, r)
+	p.setDiv(div)
 	items := m.items()
 	k := p.divK
 	if e := messageAt(items, r.read.edited); e >= 0 {
 		k = e // the mention first: it is older than the divider
 	}
-	if r.read.unread == 0 || k < 0 {
+	if r.read.unread == 0 && div == r.read.r || k < 0 {
 		return
 	}
 	if m.selecting() {

@@ -261,6 +261,8 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		return true
 	case client.Unread:
 		s.unreadEvent(ev)
+	case client.RoomRestarted:
+		m.forgetRead(s, ev.RoomID)
 	case client.RoomRecovered:
 		if r := s.rooms[ev.RoomID]; r != nil {
 			r.failed = false
@@ -298,11 +300,14 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 			s.forgetRecovered()
 		}
 		s.you(ev.You)
+		s.noSave = ev.NewIdentity && !ev.TokenIssued
+		m.loadState(i, ev.Previous, false)
 	case client.IdentityChanged:
 		if !ev.SameAccount {
 			s.forgetRecovered()
 		}
 		s.you(ev.You)
+		m.loadState(i, ev.Previous, ev.SameAccount)
 	case client.YouUpdated:
 		s.you(ev.You)
 		return true
@@ -310,6 +315,7 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		s.live = ev.State == client.Live
 		switch ev.State {
 		case client.Live:
+			m.restoreEnds(i)
 			if !s.listed {
 				// No listing on this connection: the session tracks no
 				// room now (docs/DESIGN.md §5.2, N62).
@@ -385,7 +391,11 @@ func (m *Shell) reorder() {
 	// current (docs/DESIGN.md §8.4).
 	if !m.moved || m.roomOf(m.cur) == nil {
 		m.cur = roomRef{}
-		if len(m.order) > 0 {
+		switch {
+		case !m.moved && m.roomOf(m.restore) != nil:
+			// The last run's room (docs/DESIGN.md §8.4; slice M2.2f3).
+			m.cur = m.restore
+		case len(m.order) > 0:
 			m.cur = m.order[0].ref
 		}
 	}

@@ -1,0 +1,252 @@
+package main
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+const stateAddr = "wss://chat.example/ws"
+
+// stateDirFor is a private state directory (docs/DESIGN.md §9.6).
+func stateDirFor(t *testing.T) string {
+	t.Helper()
+	sd := filepath.Join(t.TempDir(), "state")
+	if err := os.Mkdir(sd, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return sd
+}
+
+func statePath(t *testing.T, sd string) string {
+	t.Helper()
+	return persist.StateFile(persist.ServerDir(sd, stateAddr))
+}
+
+// docs/DESIGN.md §6.2 (slice M2.2f3): the UI's state.json keeps the room
+// current and the read cursors, by user_id, and keeps the checkpoints a
+// file holds; it writes at once, then at most every 2 s, and on Close.
+// Writes run in the background (TestStateWritesInBackground).
+func TestStateSaves(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sd := stateDirFor(t)
+		st, note := openState(sd, stateAddr)
+		if st == nil || note != "" {
+			t.Fatalf("%v, %q", st, note)
+		}
+		st.SetRead("ada", "g", 120)
+		synctest.Wait()
+		p, how, err := persist.LoadPositions(statePath(t, sd), stateAddr)
+		if err != nil || how != persist.Loaded || p.Rooms("ada")["g"].Read != "120" {
+			t.Fatalf("the first change is written at once: %v %v %v", how, err, p.Rooms("ada"))
+		}
+		st.SetActiveRoom("ada", "g")
+		time.Sleep(saveEvery / 2)
+		synctest.Wait()
+		if p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "" {
+			t.Errorf("written before %v", saveEvery)
+		}
+		time.Sleep(saveEvery / 2)
+		synctest.Wait()
+		if p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "g" {
+			t.Errorf("not written after %v", saveEvery)
+		}
+		st.SetRead("ada", "o", 7)
+		st.Close()
+		if p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr); p.Rooms("ada")["o"].Read != "7" {
+			t.Error("not written on Close")
+		}
+		st.SetRead("ada", "o", 8) // after Close: not saved
+		if p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr); p.Rooms("ada")["o"].Read != "7" {
+			t.Error("written after Close")
+		}
+
+		st, _ = openState(sd, stateAddr)
+		defer st.Close()
+		want := map[string]store.LogID{"g": 120, "o": 7}
+		if got := st.Reads("ada"); !maps.Equal(got, want) || st.ActiveRoom("ada") != "g" || st.ActiveRoom("bob") != "" {
+			t.Errorf("read back %v, %q", got, st.ActiveRoom("ada"))
+		}
+	})
+}
+
+// docs/DESIGN.md §6.2: a second UI process reads the state but saves
+// none, and says so.
+func TestStateSecondProcess(t *testing.T) {
+	sd := stateDirFor(t)
+	first, _ := openState(sd, stateAddr)
+	first.SetActiveRoom("ada", "g")
+	first.Close()
+	first, _ = openState(sd, stateAddr)
+	defer first.Close()
+	second, note := openState(sd, stateAddr)
+	if second == nil || !strings.Contains(note, "another apron-tui runs for this server; this one saves no state") {
+		t.Fatalf("%v, %q", second, note)
+	}
+	if second.ActiveRoom("ada") != "g" {
+		t.Error("the second process does not read the state")
+	}
+	second.SetActiveRoom("ada", "o")
+	second.Close()
+	if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "g" {
+		t.Error("the second process saved")
+	}
+}
+
+// docs/DESIGN.md §7.7: a newer file is neither used nor written; one
+// that is not a state file of this server is replaced; values that are
+// not ids are no positions; tail's checkpoints are kept.
+func TestStateFileRules(t *testing.T) {
+	sd := stateDirFor(t)
+	if _, err := persist.EnsureServerDir(sd, stateAddr); err != nil {
+		t.Fatal(err)
+	}
+	path := statePath(t, sd)
+	if err := persist.WritePrivate(path, []byte(`{"version": 2}`)); err != nil {
+		t.Fatal(err)
+	}
+	if st, note := openState(sd, stateAddr); st != nil || !strings.Contains(note, "written by a newer apron-tui") {
+		t.Fatalf("a newer file: %v, %q", st, note)
+	}
+	if b, _ := os.ReadFile(path); string(b) != `{"version": 2}` {
+		t.Errorf("the newer file was changed: %s", b)
+	}
+
+	body := `{"version": 1, "address": "` + stateAddr + `", "users": {"ada": {"rooms": {
+		"g": {"checkpoint": "100", "read": "90"}, "x": {"read": "not an id"}, "bad id": {"read": "5"}},
+		"active_room": "\u001b[2J"}}}`
+	if err := persist.WritePrivate(path, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	st, note := openState(sd, stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("%v, %q", st, note)
+	}
+	if got := st.Reads("ada"); !maps.Equal(got, map[string]store.LogID{"g": 90}) || st.ActiveRoom("ada") != "" {
+		t.Errorf("read %v, active %q", got, st.ActiveRoom("ada"))
+	}
+	st.SetRead("ada", "g", 95)
+	st.Close()
+	p, _, _ := persist.LoadPositions(path, stateAddr)
+	if g := p.Rooms("ada")["g"]; g.Checkpoint != "100" || g.Read != "95" {
+		t.Errorf("g %+v", g)
+	}
+
+	if err := persist.WritePrivate(path, []byte(`{"version": 1, "address": "wss://other.example/ws", "users": {}}`)); err != nil {
+		t.Fatal(err)
+	}
+	st, note = openState(sd, stateAddr)
+	if st == nil || note != "" {
+		t.Fatalf("another address: %v, %q", st, note)
+	}
+	st.SetActiveRoom("ada", "g")
+	st.Close()
+	if p, how, _ := persist.LoadPositions(path, stateAddr); how != persist.Loaded || p.ActiveRoom("ada") != "g" {
+		t.Errorf("not replaced: %v", how)
+	}
+}
+
+// A logout removes the server's directory with state.lock: saving stops,
+// so that it does not write the file of another process (as tail).
+func TestStateStopsAfterLogout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sd := stateDirFor(t)
+		st, _ := openState(sd, stateAddr)
+		st.SetActiveRoom("ada", "g")
+		synctest.Wait()
+		if err := os.RemoveAll(filepath.Dir(statePath(t, sd))); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(saveEvery)
+		st.SetActiveRoom("ada", "o")
+		st.Close()
+		if _, err := os.Stat(filepath.Dir(statePath(t, sd))); !os.IsNotExist(err) {
+			t.Errorf("written after a logout: %v", err)
+		}
+	})
+}
+
+// Found by the code review: a write (an fsync, slow on the Pi's SD card)
+// never runs on the caller's goroutine, the UI's; Close waits for it.
+func TestStateWritesInBackground(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sd := stateDirFor(t)
+		st, _ := openState(sd, stateAddr)
+		release := make(chan struct{})
+		var writes int
+		st.write = func(path string, b []byte) error {
+			<-release
+			writes++
+			return persist.WritePrivate(path, b)
+		}
+		st.SetActiveRoom("ada", "g")
+		synctest.Wait() // its write runs, and waits
+		done := make(chan struct{})
+		go func() {
+			st.SetActiveRoom("ada", "o")
+			st.SetRead("ada", "g", 5)
+			close(done)
+		}()
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Fatal("a change waited for a write")
+		}
+		close(release)
+		st.Close()
+		p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr)
+		if p.ActiveRoom("ada") != "o" || p.Rooms("ada")["g"].Read != "5" || writes == 0 {
+			t.Errorf("after Close: %q %v, %d writes", p.ActiveRoom("ada"), p.Rooms("ada"), writes)
+		}
+		// A cursor of 0 forgets the room's (a log that started over, N3).
+		st, _ = openState(sd, stateAddr)
+		st.SetRead("ada", "g", 0)
+		st.Close()
+		if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.Rooms("ada")["g"].Read != "" {
+			t.Errorf("not forgotten: %v", p.Rooms("ada"))
+		}
+	})
+}
+
+// Found by the re-check of the review fixes: writes never overlap, so an
+// older snapshot cannot land after a newer one; the change made during a
+// slow write is written after it.
+func TestStateOneWriteAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sd := stateDirFor(t)
+		st, _ := openState(sd, stateAddr)
+		release := make(chan struct{})
+		started := 0
+		st.write = func(path string, b []byte) error {
+			started++
+			if started == 1 {
+				<-release
+			}
+			return persist.WritePrivate(path, b)
+		}
+		st.SetActiveRoom("ada", "g")
+		synctest.Wait()
+		st.SetActiveRoom("ada", "o")
+		time.Sleep(3 * saveEvery)
+		synctest.Wait()
+		if started != 1 {
+			t.Fatalf("%d writes at once", started)
+		}
+		close(release)
+		synctest.Wait()
+		time.Sleep(saveEvery)
+		synctest.Wait()
+		if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "o" || started != 2 {
+			t.Errorf("active %q, %d writes", p.ActiveRoom("ada"), started)
+		}
+		st.Close()
+	})
+}

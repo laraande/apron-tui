@@ -539,6 +539,15 @@ func (l *loop) pump() {
 	}
 	l.pumping = true
 	defer func() { l.pumping = false }()
+	// The room the UI shows goes first, as the last run's room restored
+	// at start (docs/DESIGN.md §8.4; slice M2.2f3); but not one that must
+	// run alone (N13), which every room behind it would wait for (found by
+	// the code review).
+	if w := l.s.watched(); w != "" {
+		if k := slices.Index(l.queue, w); k > 0 && (l.st.tracks[w] == nil || pageLimit(l.st.tracks[w]) != MinPageLimit) {
+			l.queue = slices.Insert(slices.Delete(l.queue, k, k+1), 0, w)
+		}
+	}
 	for l.running < Slots && len(l.queue) > 0 && l.state != Closed && l.alone == nil {
 		id := l.queue[0]
 		t := l.st.tracks[id]

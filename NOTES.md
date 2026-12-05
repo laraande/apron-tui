@@ -155,11 +155,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
-| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead` | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack` | open, interim; the user's decision (M2.2f2) |
+| N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2209,9 +2210,13 @@ hide what arrives while the program starts.
   one through a failed first recovery and a restart on another log (N3),
   until it is read.
   A thread is read as before: it recovers when you open it.
+- Since M2.2f3 the UI saves `R` in state.json (`read`), and the next
+  start places a room's divider after it without counting: the room opens
+  with `new messages` where the last run read to, and no mark. Once its
+  newest message is drawn in view, the saved `R` moves there.
 - Code: `internal/client/unread.go` (`settle`, `joinedRead`, `listed`,
   `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
-  (`trackListed`, `liveRoomUpdate`).
+  (`trackListed`, `liveRoomUpdate`), `internal/ui/state.go`.
 - Tests: `TestN96_ReadStartsAfterFirstRecovery`,
   `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`,
   `TestN96_FailedThenRetryCountsAsRead`,
@@ -2221,7 +2226,8 @@ hide what arrives while the program starts.
   `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`,
   `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`,
   `TestN96_LeftUntrackedRoomForgetsR`,
-  `TestN96_JoinedRoomReadThenRestartedIsRead`.
+  `TestN96_JoinedRoomReadThenRestartedIsRead`,
+  `TestN96_SavedReadPlacesDividerOnly` (ui).
 
 ### N97. When the room in view counts as read (design §4.5)
 
@@ -2319,6 +2325,34 @@ that was away for a while rings for when it comes back.
   `internal/client/bell.go`.
 - Tests: `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`,
   `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`.
+
+### N101. What the saved read cursor is keyed by, and how long it lives (design §6.2)
+
+Design §6.2 gives state.json a `read` per room and `active_room`, by
+user_id, and drops `C0` for rooms not listed; it does not say how long a
+`read` lives. The spec has nothing on a client's own saved state.
+
+- Question (ours): which saved `read` and `active_room` stay, and when do
+  they go?
+- Interim (M2.2f3): `read` is keyed by room_id alone, threads included
+  (as the §6.2 example). It stays through leaving the room (§6.4
+  "Leaving") and is never pruned, so the file grows with the rooms you
+  visit. It only moves forward: a saved `read` above the room's ids (a
+  log with lower ids, the newest message deleted) places no divider and
+  waits until the room passes it. A room whose log started over (N3,
+  `RoomRestarted`) forgets it (found by the code review). The same
+  account under a new user_id (N70) takes the old entry when it has none;
+  a removed account's entry (N71) stays, and a new account given its
+  user_id (N94) would get its dividers and last room, which counts
+  nothing and sends nothing. A server that never connects in a run keeps
+  its `active_room`, so with several servers the next start may restore
+  that one. The last run's room is named to its session before the
+  listing; if it is gone, the session keeps it marked opened (N91) for
+  the run, which matters only if you rejoin it as a thread.
+- Revisit with M3 (server-kept read cursors, checkpoints in the UI).
+- Code: `internal/ui/state.go`, `cmd/apron-tui/state.go`.
+- Tests: `TestN101_RestartForgetsSavedRead`,
+  `TestN101_SavedReadAboveRNotLowered`.
 
 ## Closed
 

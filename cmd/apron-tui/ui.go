@@ -59,6 +59,12 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		return 1
 	}
 	var servers []ui.Server
+	var states []*uiState
+	defer func() {
+		for _, st := range states {
+			st.Close() // docs/DESIGN.md §6.2: saved on exit
+		}
+	}()
 	if len(cfg.Servers) > 0 {
 		sd, err := env.stateDir()
 		if err != nil {
@@ -78,7 +84,18 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 				continue
 			}
 			seen[addr] = true
-			servers = append(servers, uiServer(env, store, addr))
+			srv := uiServer(env, store, addr)
+			if srv.Session != nil {
+				// docs/DESIGN.md §6.2 (slice M2.2f3): the last run's room
+				// and read cursors.
+				st, note := openState(sd, addr)
+				if st != nil {
+					srv.State = st
+					states = append(states, st)
+				}
+				srv.Note = note
+			}
+			servers = append(servers, srv)
 		}
 	}
 	// config.toml's ascii, when set, overrides the locale (docs/DESIGN.md §8.1).

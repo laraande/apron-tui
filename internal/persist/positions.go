@@ -11,8 +11,8 @@ import (
 	"slices"
 )
 
-// Positions files: tail-<name>.json, and later state.json (docs/DESIGN.md
-// §6.2). They hold positions only: losing one costs a fetch, never a
+// Positions files: tail-<name>.json, and the UI's state.json
+// (docs/DESIGN.md §6.2). They hold positions only: losing one costs a fetch, never a
 // message (docs/DESIGN.md §7.7).
 
 // PositionsVersion is the version of the positions files this build reads
@@ -43,6 +43,12 @@ func TailFile(serverDir, name string) string {
 func TailLock(serverDir, name string) string {
 	return filepath.Join(serverDir, "tail-"+name+".lock")
 }
+
+// StateFile and StateLock are the UI's positions file and its lock, in a
+// server's directory (docs/DESIGN.md §6.2): one UI process writes it.
+func StateFile(serverDir string) string { return filepath.Join(serverDir, "state.json") }
+
+func StateLock(serverDir string) string { return filepath.Join(serverDir, "state.lock") }
 
 // Load is how a positions file was found.
 type Load int
@@ -168,32 +174,74 @@ func (p *Positions) Rooms(user string) map[string]Position {
 // SetCheckpoint sets the checkpoint of a room of user. An empty c forgets
 // it; the room's read cursor stays (docs/DESIGN.md §6.4 "Leaving").
 func (p *Positions) SetCheckpoint(user, room, c string) {
+	p.set(user, room, func(pos *Position) { pos.Checkpoint = c })
+}
+
+// SetRead sets the read cursor of a room of user; an empty r forgets it.
+// The checkpoint stays.
+func (p *Positions) SetRead(user, room, r string) {
+	p.set(user, room, func(pos *Position) { pos.Read = r })
+}
+
+func (p *Positions) set(user, room string, f func(*Position)) {
 	u := p.f.Users[user]
 	if u == nil {
-		if c == "" {
-			return
-		}
 		u = &userPositions{Rooms: map[string]Position{}}
-		p.f.Users[user] = u
 	}
 	pos := u.Rooms[room]
-	pos.Checkpoint = c
+	f(&pos)
 	if pos == (Position{}) {
 		delete(u.Rooms, room)
-		if len(u.Rooms) == 0 && u.ActiveRoom == "" {
-			delete(p.f.Users, user)
-		}
+	} else {
+		u.Rooms[room] = pos
+	}
+	p.put(user, u)
+}
+
+// put keeps user's entry, unless it holds nothing.
+func (p *Positions) put(user string, u *userPositions) {
+	if len(u.Rooms) == 0 && u.ActiveRoom == "" {
+		delete(p.f.Users, user)
 		return
 	}
-	u.Rooms[room] = pos
+	p.f.Users[user] = u
+}
+
+// ActiveRoom is the room user had current in the UI's last run; "" for
+// none (docs/DESIGN.md §6.2, §8.4).
+func (p *Positions) ActiveRoom(user string) string {
+	if u := p.f.Users[user]; u != nil {
+		return u.ActiveRoom
+	}
+	return ""
+}
+
+// SetActiveRoom sets the room user has current; "" for none.
+func (p *Positions) SetActiveRoom(user, room string) {
+	u := p.f.Users[user]
+	if u == nil {
+		u = &userPositions{Rooms: map[string]Position{}}
+	}
+	u.ActiveRoom = room
+	p.put(user, u)
 }
 
 // Save writes the file: a temp file, synced, then renamed (WritePrivate).
 // The directory must have passed EnsureDir.
 func (p *Positions) Save() error {
-	b, err := json.Marshal(p.f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	path, b, err := p.Snapshot()
 	if err != nil {
 		return err
 	}
-	return WritePrivate(p.path, append(b, '\n'))
+	return WritePrivate(path, b)
+}
+
+// Snapshot is what Save writes, and where: a caller can write it later,
+// on another goroutine.
+func (p *Positions) Snapshot() (path string, data []byte, err error) {
+	b, err := json.Marshal(p.f, json.Deterministic(true), jsontext.Multiline(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return "", nil, err
+	}
+	return p.path, append(b, '\n'), nil
 }

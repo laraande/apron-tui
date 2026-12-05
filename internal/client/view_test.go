@@ -519,3 +519,24 @@ func TestScrolledReachesStore(t *testing.T) {
 		}
 	})
 }
+
+// docs/DESIGN.md §8.4 (slice M2.2f3): the room the UI shows, as the last
+// run's room restored at start, recovers before the rooms the listing
+// queued ahead of it.
+func TestWatchedRoomRecoversFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		h.s.Watch("f")
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1"), roomRec("c", "10", "1"),
+			roomRec("d", "10", "1"), roomRec("e", "10", "1"), roomRec("f", "10", "1")), nil)
+		synctest.Wait()
+		if _, ok := c.TryTake("history", `{"room_id":"f"}`); !ok {
+			t.Error("the watched room is not among the first recoveries")
+		}
+		if _, ok := c.TryTake("history", `{"room_id":"d"}`); ok {
+			t.Error("more recoveries than slots")
+		}
+	})
+}

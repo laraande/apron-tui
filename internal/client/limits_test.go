@@ -610,3 +610,31 @@ func TestN69_FailedRoomEvictsAboveC(t *testing.T) {
 		c.Take("history", `{"room_id":"a","after":"101"}`)
 	})
 }
+
+// Found by the code review of M2.2f3: a watched room that must recover
+// alone (N13) does not go ahead of the queue, where every other room
+// would wait for it; it waits its turn, as before.
+func TestN13_WatchedMinLimitWaitsItsTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "10", "1"), roomRec("b", "10", "1"), roomRec("c", "10", "1")), nil)
+		for range 3 {
+			hr := c.Take("history", "")
+			c.Reply(hr.ID, page("", "", false, "10", "1"))
+		}
+		synctest.Wait()
+		onLoop(h, func(*loop) { h.s.st.tracks["c"].limit = MinPageLimit })
+		h.s.Watch("c")
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "20", "1"), roomRec("b", "20", "1"), roomRec("c", "20", "1")), nil)
+		synctest.Wait()
+		for _, room := range []string{"a", "b"} {
+			if _, ok := c.TryTake("history", `{"room_id":"`+room+`"}`); !ok {
+				t.Errorf("%s waits for the watched room that runs alone", room)
+			}
+		}
+	})
+}
