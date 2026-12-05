@@ -21,6 +21,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"html/template"
 	"io"
 	"os"
 	"path/filepath"
@@ -192,7 +193,7 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	r := &runner{
 		c: c, rex: &rexDriver{r: rexCLI{}, session: o.session, window: o.window},
 		out: stdout, in: bufio.NewReader(stdin), stepMode: o.stepMode, ref: o.ref,
-		timeout: o.timeout, cols: o.cols, rows: o.rows,
+		timeout: o.timeout, cols: o.cols, rows: o.rows, inputWait: inputWait,
 		panes: map[string]string{}, actors: map[string]*actor{},
 		rooms: map[string]string{}, members: map[string]map[string]bool{},
 	}
@@ -215,6 +216,7 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 		}
 		rep.Log = string(b)
 	}
+	rep.Rec = r.rec.view(r.checks, pageBudget(rep))
 	for _, c := range r.checks[1:] {
 		switch c.Status {
 		case "pass":
@@ -264,3 +266,18 @@ func summary(w io.Writer, results []result) error {
 	}
 	return nil
 }
+
+// pageBudget is what the rest of the page leaves the recording of its cap.
+func pageBudget(rep report) int {
+	budget := maxPageBytes - len(template.HTMLEscapeString(rep.Log)) - 64<<10
+	for _, c := range rep.Checks {
+		for _, st := range c.Steps {
+			budget -= len(st.Screen)
+		}
+	}
+	return budget
+}
+
+// inputWait is how long a step that sends input waits for the screen to
+// change before the recording takes its frame.
+const inputWait = 500 * time.Millisecond
