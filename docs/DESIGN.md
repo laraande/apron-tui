@@ -340,21 +340,30 @@ are three, and a room is always in exactly one:
   clock). A message that is shown only by its snapshot's `log_id` is marked
   `↑ earlier message`, because its neighbours in time are not loaded.
 
-Local rows that the pane adds. They are never in the store, and all use one
-notice style, marked `apron-tui`, so that they cannot be confused with a
-message (D§9.2):
+Local rows that the pane adds. They are never in the store, and cannot be
+confused with a message (D§9.2). A row that marks a position is drawn
+centered between dots, `··· text ···` (ASCII `... text ...`), dim, from
+column 0: every line a message draws starts in the gutter, so no message can
+draw one. The failure and removed-account rows are in the warning color. A
+row too long for the pane breaks at its `·` first, the dots before the first
+line and after the last. A local notice has a header of its own, `apron-tui`,
+in the notice color, and its text in italics behind the gutter, like the
+server's notices (M2.2e mockup):
 
 | Row | Where | Action |
 |---|---|---|
 | **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···` | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). | `Enter` or scrolling into it runs `LoadGap` (D§6.4). `m` marks the room read past it (D§4.5). |
-| **Older** `··· earlier messages · scroll up to load ···` | Above the oldest segment, unless the start is reached. | Scrolling to the top runs `LoadOlder`. |
+| **Older** `··· earlier messages · scroll up to load ···` (until M2.4 loads them: `··· earlier messages not loaded ···`) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Scrolling to the top runs `LoadOlder`. |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
-| **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5). | - |
+| **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
 | **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`) | Failed mode, at the position of `C`, or at the top. | `R` runs `Recover` (D§6.5). |
 | **No history** `··· reconnected; messages sent meanwhile are not available ···` | Direct mode on a server without `history`: after the newest message that the room showed at each reconnect. | - |
-| **Loading** `loading…` | In place of the pane until the first page of a room arrives (D§8.5). | - |
+| **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
+| **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
+| **Removed account** `··· 3 messages from a removed account ···` | One row for each run of messages of another account the server removed, where they were, without the name (N74). | - |
+| **Loading** `loading…` | In the middle of the pane, in place of it, until the first page of a room arrives (D§8.5). | - |
 | **Pending** (outbox) | At the bottom of the pane (D§5.4). | `R`, `x`, `e` |
-| **Local notice** | Near the input: errors, timeouts, history failure (D§8.5). | `R` where a retry exists |
+| **Local notice** | At the end of the room, above the input: errors, timeouts, history failure, messages about a server (D§8.5). | `R` where a retry exists |
 
 Derived per message, at render time:
 
@@ -1990,6 +1999,7 @@ A test walks the binding table and fails if an action has only extras.
 | Selection mode | `Esc`; `Up` in an empty input | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
+| Retry | `R` in selection mode, on a selected failure row or retry notice (D§8.6) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
@@ -2198,12 +2208,15 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Command error, permission error (`forbidden` on edit, delete, join, post) | `"/edit" refused: <message>`, the server's `message` sanitized after a prefix of ours that names the command (D§9.2). A failed command's text returns to the input. | - |
 | Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else where a room-less notice goes (D§4.6). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
 | Request timed out | `"/kick" timed out — R retry` | `R` |
-| History failure | `history unavailable: <message> — R retry` | `R` |
+| History failure | `history unavailable: <message> — R retry`, as well as the failure row (D§4.4): the row marks where messages may be missing, the notice gives the server's reason and stays near the input. `R` works on either (M2.2e mockup). | `R` |
 | Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
 | Identity change, token advice, guest notice | D§5.7, D§7.2 | - |
+| A server, not a room: not connected and why (N79), another protocol version (spec 3.1), a token that could not be saved (D§7.6) | `dev box is not connected: <reason>`, `Old Chat speaks Apron v12; some features may not work`, the `Warning` text. Once, in the room in view, or in the first room of that server opened. The sidebar keeps `not connected`. With no room at all, the reason is in the middle of the pane (M2.2e mockup). | - |
 
-`R` acts on the selected notice or pending row in selection mode. The status
-bar hint names the key while such a row exists.
+`R` acts on the selected notice, failure row, or pending row in selection
+mode; selection mode stops on those rows and on notices, and skips the
+other local rows. While one is selected, the status bar hint starts with
+`R retry`.
 
 ### 8.6 Selection mode
 

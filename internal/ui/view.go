@@ -81,6 +81,8 @@ const (
 	stNewer   // the newer-messages row: reverse video
 	// The sidebar cursor (slice M2.2d4).
 	stCursorCur // its ▶ on the current room's row: bold, reverse video
+	// The pane's state rows (slice M2.2e).
+	stWarn // the failure and removed-account rows: the warning color
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -207,6 +209,11 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold().Reverse(true)
 	case stNewer:
 		return a.Reverse(true)
+	case stWarn:
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Yellow)
 	case badgeInput, badgeSelect, badgeHelp, badgeSwitch, badgeRooms:
 		a = a.Bold()
 		if noColor {
@@ -624,6 +631,11 @@ func (m *Shell) status(w int) line {
 			// At most Ident's 64 cells; an untitled server's host keeps its
 			// end there too (N78).
 			items = append(items, sanitize.Line(stateText(*s)), s.nameIn(sanitize.MaxIdentWidth))
+			if s.guest {
+				// D§5.1: next to the title while the account is a guest
+				// without a token.
+				items = append(items, sanitize.Line("guest (new identity)"))
+			}
 			reason = sanitize.Line(s.problem)
 		}
 		hint = "Esc select" + g.sep + "Ctrl+C quits"
@@ -648,6 +660,11 @@ func (m *Shell) status(w int) line {
 				"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
 				"j/k move" + g.sep + left + "? help" + g.sep + "i back",
 				"? help" + g.sep + "i back",
+			}
+			if m.selRetry() {
+				// The M2.2e mockup: R first while a row that offers it is
+				// selected.
+				hints = []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
 			}
 		case top == modeRooms:
 			// The M2.2d4 mockup's hints, longest first.

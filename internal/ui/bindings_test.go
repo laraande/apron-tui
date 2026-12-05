@@ -161,6 +161,9 @@ func TestLookup(t *testing.T) {
 		{"left", rooms, true, 0},
 		{"ctrl+n", rooms, true, actNextRoom},
 		{"shift+up", rooms, true, actScrollUp}, // an extra that holds anywhere: the shell ignores it in ROOMS
+		{"R", sel, true, actRetry},
+		{"R", rooms, true, 0},
+		{"R", in, true, 0},
 	} {
 		if got := lookup(tc.key, tc.md, tc.empty); got != tc.want {
 			t.Errorf("lookup(%q, %s, empty %v) = %d, want %d", tc.key, tc.md.badge(), tc.empty, got, tc.want)
@@ -177,7 +180,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Help", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Reconnect now", "Mouse capture on/off",
 		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

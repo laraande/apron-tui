@@ -1,0 +1,25 @@
+[1m10.0.0.5:8080[m [2m│[m                                                         
+[2mnot connected[m [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m              [1m10.0.0.5:8080 is not connected[m             
+              [2m│[m        [2mws:// to another machine is not encrypted[m        
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;44;30m INSERT [m not connected[2m · [m10.0.0.5:8080[2m · [mws:// to another machine is no…
+-- cursor 2,22

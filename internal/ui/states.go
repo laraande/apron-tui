@@ -1,0 +1,435 @@
+package ui
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The pane's state rows (docs/DESIGN.md §4.4, §8.5; slice M2.2e, the
+// mockup's agreed options): the local rows of a room's view (start, older,
+// failure, no history, memory, a removed account's messages) drawn
+// centered between dots from column 0, where no message can draw;
+// `loading…` in the middle of a pane that has no page yet; and the
+// client's own notices, under an `apron-tui` header: the reason a room's
+// history failed, and the messages about a server (not connected, another
+// protocol version, a token not saved) or an identity (a guest's new one).
+
+// ownName heads the client's own notices (docs/DESIGN.md §4.4, §9.2).
+const ownName = "apron-tui"
+
+// localRow is a local row of a room's view: never in the store's messages.
+type localRow struct {
+	kind  store.RowKind
+	from  store.LogID // RowFailure: C, or 0 at the top; RowGap: the range
+	to    store.LogID
+	count int  // RowRemoved
+	load  bool // RowGap, RowOlder: Loadable
+}
+
+// ownNote is one of the client's own notices in a room's pane.
+type ownNote struct {
+	key   itemKey
+	at    time.Time
+	text  string // raw: server data in it goes through render
+	retry bool   // R retries the room's history
+}
+
+// pendNote is a notice about a server that waits for a room to show it
+// in: the room in view when it is that server's, or any room for one
+// that is not connected (the M2.2e mockup's decision 5).
+type pendNote struct {
+	srv     int
+	anyRoom bool
+	text    string
+}
+
+// lastKey is past every message: a failure's notice stays at the end of
+// the room, above the input, while live messages arrive (decision 3).
+const lastKey = store.LogID(1<<63 - 1)
+
+// addOwn adds one of the client's notices to ref's pane: after the newest
+// item it has, or with last at the very end.
+func (m *Shell) addOwn(ref roomRef, text string, retry, last bool) {
+	p := m.paneOf(ref)
+	after := store.LogID(m.clock().UnixMilli())
+	if last {
+		after = lastKey
+	} else if p.view != nil {
+		for _, r := range p.view.Rows {
+			if r.Kind == store.RowMessage {
+				after = max(after, r.Msg.ID)
+			}
+		}
+	}
+	m.seq++
+	p.own = append(p.own, ownNote{key: itemKey{after, m.seq, 0}, at: m.clock(), text: text, retry: retry})
+	if len(p.own) > maxNotices {
+		p.own = p.own[1:]
+	}
+	p.dirty = true
+}
+
+// dropFailure takes away a room's failure notice and its retrying mark.
+func (p *paneData) dropFailure() {
+	n := len(p.own)
+	p.own = slices.DeleteFunc(p.own, func(o ownNote) bool { return o.retry })
+	if len(p.own) != n || p.retrying {
+		p.dirty = true
+	}
+	p.retrying = false
+}
+
+// stateEvent applies what the state rows show of a session event of
+// server i.
+func (m *Shell) stateEvent(i int, ev client.Event) {
+	s := &m.servers[i]
+	switch ev := ev.(type) {
+	case client.RoomRecovery:
+		ref := roomRef{i, ev.RoomID}
+		if m.roomOf(ref) != nil {
+			p := m.paneOf(ref)
+			p.dropFailure()
+			if ev.Phase == client.PhaseFailed {
+				// D§8.5: the server's reason, near the input; R retries.
+				m.addOwn(ref, "history unavailable: "+ev.Reason+" — R retry", true, true)
+			}
+		}
+	case client.RoomRecovered:
+		if p := m.panes[roomRef{i, ev.RoomID}]; p != nil {
+			p.dropFailure()
+		}
+	case client.Warning:
+		m.pend(pendNote{srv: i, text: ev.Text})
+	case client.ServerChanged:
+		if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
+			s.warnedVersion = ev.Server.Apron
+			name := ev.Server.Title
+			if strings.TrimSpace(name) == "" {
+				name = s.addr
+			}
+			m.pend(pendNote{srv: i, text: name + " speaks Apron v" + strconv.Itoa(ev.Server.Apron) + "; some features may not work"})
+		}
+	case client.SignedIn:
+		s.guest = ev.NewIdentity
+		if ev.NewIdentity && ev.Previous != "" && ev.Previous != ev.You.UserID {
+			// D§5.7: a guest without a token is new on every connection;
+			// each of its rooms says so once.
+			text := "you are now @" + ev.You.UserID + " · messages sent as @" + ev.Previous + " can no longer be edited from here"
+			for _, r := range m.order {
+				if r.ref.srv == i {
+					m.addOwn(r.ref, text, false, false)
+				}
+			}
+		}
+	case client.StateChanged:
+		if ev.State == client.SignedOut {
+			s.guest = false
+		}
+		for ref, p := range m.panes {
+			if ref.srv == i && p.retrying {
+				p.retrying, p.dirty = false, true
+			}
+		}
+	}
+}
+
+// pend queues a notice about a server, once per text, and at most
+// maxHeld of them (the M2.2e code review: a warning on every connection
+// while another server's room is in view).
+func (m *Shell) pend(n pendNote) {
+	m.pending = slices.DeleteFunc(m.pending, func(o pendNote) bool { return o == n })
+	m.pending = append(m.pending, n)
+	if len(m.pending) > maxHeld {
+		m.pending = m.pending[1:]
+	}
+}
+
+// placePending shows the notices about servers that wait for a room: in
+// the current room when it is that server's, or for one that is not
+// connected, in any room (decision 5).
+func (m *Shell) placePending() {
+	if len(m.pending) == 0 || m.roomOf(m.cur) == nil {
+		return
+	}
+	keep := m.pending[:0]
+	for _, n := range m.pending {
+		if n.anyRoom || n.srv == m.cur.srv {
+			m.addOwn(m.cur, n.text, false, false)
+			continue
+		}
+		keep = append(keep, n)
+	}
+	m.pending = keep
+}
+
+// notConnected queues, for each listed server that cannot connect (N79),
+// a notice that says why.
+func (m *Shell) notConnected() {
+	for i, s := range m.servers {
+		if s.problem != "" {
+			m.pend(pendNote{srv: i, anyRoom: true, text: s.name().String() + " is not connected: " + s.problem})
+		}
+	}
+}
+
+// ownItem is an item for one of the client's notices.
+func ownItem(o ownNote) item {
+	return item{key: o.key, notice: true, sys: true, own: true, retry: o.retry, at: o.at, userID: ownName,
+		m: proto.Message{From: &proto.User{UserID: ownName}, Body: &proto.Body{Text: proto.Some(o.text)}}}
+}
+
+// localText is a local row's words (docs/DESIGN.md §4.4). Until M2.4
+// loads them, the older row does not promise a scroll that does nothing.
+func (m *Shell) localText(it *item) string {
+	l := it.local
+	sep := m.glyphs().sep
+	switch l.kind {
+	case store.RowOlder:
+		if !l.load {
+			return "earlier messages" + sep + "not available"
+		}
+		return "earlier messages not loaded"
+	case store.RowStart:
+		return "start of the history the server keeps"
+	case store.RowDiscarded:
+		return "earlier messages are no longer kept by the server"
+	case store.RowFailure:
+		if it.retrying {
+			return "retrying the history" + m.glyphs().ell
+		}
+		if l.from == 0 {
+			return "history unavailable: earlier messages are not loaded" + sep + "R retry"
+		}
+		return "history unavailable: messages after " + time.UnixMilli(int64(l.from)).In(m.zone()).Format("15:04") + " may be missing" + sep + "R retry"
+	case store.RowNoHistory:
+		return "reconnected; messages sent meanwhile are not available"
+	case store.RowNoHistoryTop:
+		return "this server keeps no history; earlier messages are not shown"
+	case store.RowMemory:
+		return "memory limit reached; older messages are not kept"
+	case store.RowRemoved:
+		t := strconv.Itoa(l.count) + " message"
+		if l.count != 1 {
+			t += "s"
+		}
+		return t + " from a removed account"
+	case store.RowGap:
+		// Loading a gap is M2.4; until then it says what is missing.
+		z := m.zone()
+		return "not loaded: " + time.UnixMilli(int64(l.from)).In(z).Format("15:04") + " – " + time.UnixMilli(int64(l.to)).In(z).Format("15:04") +
+			sep + "messages above may be out of date"
+	}
+	return ""
+}
+
+// localLines draws a local row at width w: centered between dots from
+// column 0, dim; the failure and removed-account rows in the warning
+// color. Too long for one line, it breaks at its · first, the dots before
+// the first line and after the last (decision 1).
+func (m *Shell) localLines(it *item, w int) []line {
+	dots := "··· "
+	if m.opts.ASCII {
+		dots = "... "
+	}
+	st := stFaint
+	if k := it.local.kind; k == store.RowFailure || k == store.RowRemoved {
+		st = stWarn
+	}
+	text := m.localText(it)
+	inner := max(w-4, 1) // room for the selection mark on either side
+	whole := dots + text + reverse(dots)
+	var parts []string
+	if sanitize.Line(whole).Width() <= inner {
+		parts = []string{whole}
+	} else {
+		parts = breakAt(text, m.glyphs().sep, max(inner-2*sanitize.Line(dots).Width(), 1))
+		parts[0] = dots + parts[0]
+		parts[len(parts)-1] += reverse(dots)
+	}
+	var out []line
+	for _, p := range parts {
+		t := fitIn(sanitize.Line(p), inner)
+		left := max((w-t.Width())/2, 0)
+		out = append(out, line{glyph(strings.Repeat(" ", left), stPlain), sp(t, st)})
+	}
+	return out
+}
+
+func reverse(dots string) string { return " " + strings.TrimSpace(dots) }
+
+// breakAt breaks text into lines of at most w cells: at sep where it can,
+// keeping the separator's dot at the end of a line, else at spaces.
+func breakAt(text, sep string, w int) []string {
+	var lines []string
+	cur := ""
+	add := func(p string) { lines = append(lines, wrapWords(p, w)...) }
+	for i, part := range strings.Split(text, sep) {
+		piece := part
+		if i > 0 {
+			piece = strings.TrimLeft(sep, " ") + part // "· part"
+		}
+		switch {
+		case cur == "":
+			cur = part
+		case sanitize.Line(cur+" "+piece).Width() <= w:
+			cur += " " + piece
+		default:
+			add(cur + " " + strings.TrimRight(strings.TrimLeft(sep, " "), " "))
+			cur = part
+		}
+	}
+	add(cur)
+	return lines
+}
+
+// wrapWords wraps s at spaces to w cells; a word longer than w is cut.
+func wrapWords(s string, w int) []string {
+	var out []string
+	cur := ""
+	for _, word := range strings.Fields(s) {
+		switch {
+		case cur == "":
+			cur = word
+		case sanitize.Line(cur+" "+word).Width() <= w:
+			cur += " " + word
+		default:
+			out = append(out, cur)
+			cur = word
+		}
+	}
+	if cur != "" || len(out) == 0 {
+		out = append(out, cur)
+	}
+	return out
+}
+
+// fitIn is t cut to w cells when it is wider, and as it is otherwise:
+// sanitize.Fit pads, and a centered row must not be.
+func fitIn(t sanitize.Safe, w int) sanitize.Safe {
+	if t.Width() > w {
+		return sanitize.Fit(t, w)
+	}
+	return t
+}
+
+// selectedLocal is a local row's line with the selection mark at column 0
+// (docs/DESIGN.md §8.6), and the tint where there is one.
+func (m *Shell) selectedLocal(l line, first bool) line {
+	tint := m.tint()
+	st := stMarkRev
+	if tint != nil {
+		st = stMark
+	}
+	mark := m.glyphs().mark
+	if !first {
+		mark = "  "
+		st = stPlain
+	}
+	var out line
+	out = append(out, glyph(mark, st))
+	skip := 2
+	for _, s := range l {
+		if skip > 0 {
+			w := s.text.Width()
+			if w <= skip {
+				skip -= w
+				continue
+			}
+			s = s.with(sanitize.Line(strings.Repeat(" ", w-skip)))
+			skip = 0
+		}
+		out = append(out, s)
+	}
+	if tint != nil {
+		for i := range out {
+			out[i].bg = tint
+		}
+	}
+	return out
+}
+
+// selRetry reports whether the selected item offers R: a failure row or
+// a failure's notice.
+func (m *Shell) selRetry() bool {
+	items := m.items()
+	if !m.selecting() || !m.pv.hasSel || len(items) == 0 {
+		return false
+	}
+	it := &items[index(items, m.pv.sel)]
+	return it.key == m.pv.sel && !it.retrying && (it.retry || it.local != nil && it.local.kind == store.RowFailure)
+}
+
+// retry is R (docs/DESIGN.md §8.6): on a selected failure row or a
+// failure's notice, the room's recovery runs again from its unchanged C
+// (§6.5); anywhere else nothing happens, since a phone keyboard may have
+// capitalized r.
+func (m *Shell) retry() {
+	if !m.selRetry() {
+		return
+	}
+	s := &m.servers[m.cur.srv]
+	if s.session == nil {
+		return
+	}
+	s.session.Retry(m.cur.id)
+	// N95: the client says how it went (RoomRecovery). Between connections
+	// Retry does nothing, as a reconnect recovers every room: no
+	// "retrying" then, and any change of the connection clears it, so R
+	// never waits on a result that will not come (the M2.2e reviews).
+	if s.state == client.Live {
+		p := m.paneOf(m.cur)
+		p.retrying, p.dirty = true, true
+	}
+}
+
+// selectable: the selection stops on messages, notices, and rows that
+// offer a key (the failure row's R); the other local rows it passes.
+func (it *item) selectable() bool { return it.local == nil || it.local.kind == store.RowFailure }
+
+// noRoomLines is the pane with no room at all: when a server is not
+// connected, why, in the middle (the M2.2e mockup).
+func (m *Shell) noRoomLines(w, n int) []line {
+	out := make([]line, n)
+	for i := range out {
+		out[i] = line{}.fit(w)
+	}
+	var text []line
+	for _, s := range m.servers {
+		if s.problem == "" {
+			continue
+		}
+		head := fitIn(sanitize.Ident(s.name().String()+" is not connected"), w)
+		text = append(text, line{glyph(strings.Repeat(" ", max((w-head.Width())/2, 0)), stPlain), sp(head, stBold)})
+		for _, l := range wrapWords(sanitize.Line(s.problem).String(), max(min(w-4, 56), 1)) {
+			t := fitIn(sanitize.Line(l), w)
+			text = append(text, line{glyph(strings.Repeat(" ", max((w-t.Width())/2, 0)), stPlain), sp(t, stFaint)})
+		}
+	}
+	at := max((n-len(text))/2, 0)
+	for i, l := range text {
+		if at+i < n {
+			out[at+i] = l.fit(w)
+		}
+	}
+	return out
+}
+
+// loadingLines is a pane whose first page has not come: `loading…` in the
+// middle (decision 2).
+func (m *Shell) loadingLines(w, n int) []line {
+	out := make([]line, n)
+	for i := range out {
+		out[i] = line{}.fit(w)
+	}
+	t := "loading" + m.glyphs().ell
+	l := line{glyph(strings.Repeat(" ", max((w-len([]rune(t)))/2, 0)), stPlain), glyph(t, stFaint)}
+	out[max((n-1)/2, 0)] = l.fit(w)
+	return out
+}

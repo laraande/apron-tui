@@ -44,6 +44,8 @@ const (
 	actCursorLast  // the cursor to the last row
 	actCursorGo    // switch to the cursor's room, then type
 	actCursorBack  // back to the messages without switching
+	// The pane's state rows (slice M2.2e).
+	actRetry // R on a selected failure row or retry notice
 )
 
 // scope is where a key has its binding.
@@ -139,6 +141,9 @@ var bindings = []row{
 	{act: actCursorLast, name: "Sidebar cursor", keys: []binding{always("G", inRooms)}, works: true, help: "Last room"},
 	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, then type"},
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
+	// R acts only on a selected row that offers it: a phone keyboard may
+	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).
+	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry (on a failure row)"},
 	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},

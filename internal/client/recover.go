@@ -95,6 +95,10 @@ type track struct {
 	// failed: the last recovery failed and none has completed since. The
 	// store's failed flag can be cleared by a reset meanwhile.
 	failed bool
+	// retried (N95): Session.Retry started the running recovery; its failure is
+	// reported even when it repeats one (the R key waits for a result,
+	// found in the M2.2e reviews).
+	retried bool
 	// delay runs Recover again when a long retry_after wait is over; while
 	// it runs, frames and Retry do not (N65).
 	delay *time.Timer
@@ -485,6 +489,7 @@ func (s *Session) Retry(room string) {
 		// listing start the recoveries (beginBuffering, trackListed).
 		if l != nil && l.listed && l.phase(room) == PhaseFailed {
 			l.st.tracks[room].tooLarge = false
+			l.st.tracks[room].retried = true
 			l.enqueue(room)
 			l.pump()
 		}
@@ -922,7 +927,7 @@ func (l *loop) complete(t *track, r *recovery) {
 		}
 	}
 	wasFailed := t.failed
-	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed = PhaseLive, true, nil, false, 0, false
+	t.phase, t.tipped, t.rec, t.failed, t.waits, t.delayed, t.retried = PhaseLive, true, nil, false, 0, false, false
 	t.minH, t.dropLo, t.limit = 0, 0, 0
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, false)
@@ -1060,8 +1065,8 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 	reason := ev.Reason
 	l.release(r)
 	l.applyBuffer(r, 0)
-	again := t.failed
-	t.phase, t.rec, t.failed = PhaseFailed, nil, true
+	again := t.failed && !t.retried
+	t.phase, t.rec, t.failed, t.retried = PhaseFailed, nil, true, false
 	l.store.SetRecovering(r.room, false)
 	l.store.SetFailed(r.room, true)
 	l.s.log.Info("recovery failed", "room_id", r.room, "reason", reason)

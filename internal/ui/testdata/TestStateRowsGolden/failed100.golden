@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[7m1 [m[7m#general[m[7m             [m [2m│[m                                                                           
+[2m2 [m#ops                  [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mhome.example:8443/ws[m    [2m│[m                                                                           
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m                    [2m··· earlier messages not loaded ···[m                    
+                        [2m│[m                                                                           
+                        [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+                        [2m│[m [1;31mAlice[m  [2m13:40[m                                                              
+                        [2m│[m [2m▏ [mv0.4.0 tagged                                                           
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mBob[m  [2m14:00[m                                                                
+                        [2m│[m [2m▏ [mbuilding the packages                                                   
+                        [2m│[m                                                                           
+                        [2m│[m       [33m··· history unavailable: messages after 14:00 may be missing ·[m      
+                        [2m│[m                                [33mR retry ···[m                                
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mBob[m  [2m14:30[m                                                                
+                        [2m│[m [2m▏ [mpackages are up                                                         
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mAlice[m  [2m14:41[m                                                              
+                        [2m│[m [2m▏ [mnotes are out too                                                       
+                        [2m│[m                                                                           
+                        [2m│[m [1;36mapron-tui[m  [2m09:50[m                                                          
+                        [2m│[m [2m▏ [m[3;36mhistory unavailable: the history request timed out — R retry[m            
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m INSERT [m live[2m · [mExample Chat                                               [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,28

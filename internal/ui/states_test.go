@@ -1,0 +1,296 @@
+package ui
+
+import (
+	"fmt"
+	"image/color"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// releasesRecs is the M2.2e mockup's #releases: messages up to 14:00,
+// the checkpoint C at 14:00, then live ones after a failed recovery.
+func releasesRecs() []rec {
+	return []rec{
+		{id: at(0, 13, 40), from: "alice", name: "Alice", text: "v0.4.0 tagged"},
+		{id: at(0, 14, 0), from: "bob", name: "Bob", text: "building the packages"},
+		{id: at(0, 14, 30), from: "bob", name: "Bob", text: "packages are up"},
+		{id: at(0, 14, 41), from: "alice", name: "Alice", text: "notes are out too"},
+	}
+}
+
+// stateView is room g's view from a store set up by setup, after recs.
+func stateView(history bool, setup func(st *store.Store), recs ...rec) client.RoomView {
+	st := store.New(store.Config{History: history})
+	if setup != nil {
+		setup(st)
+	}
+	for _, r := range recs {
+		st.ApplyMessage([]byte(r.json()))
+	}
+	return roomViewOf(st, "g", "ada")
+}
+
+// failedView: tracked, covered from older history up to 14:00, and the
+// last recovery failed.
+func failedView() client.RoomView {
+	return stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 13, 0)), store.LogID(at(0, 14, 0)))
+		st.SetFailed("g", true)
+	}, releasesRecs()...)
+}
+
+// failedTop: the first recovery failed, so there is no tip.
+func failedTop() client.RoomView {
+	return stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.SetFailed("g", true)
+	}, releasesRecs()[2:]...)
+}
+
+func startView() client.RoomView {
+	return stateView(true, func(st *store.Store) { st.Cover("g", 1, store.LogID(at(0, 15, 0))) }, releasesRecs()...)
+}
+
+// lobbyView: a server without history, after a reconnect.
+func lobbyView() client.RoomView {
+	st := store.New(store.Config{})
+	for _, r := range releasesRecs()[:2] {
+		st.ApplyMessage([]byte(r.json()))
+	}
+	st.MarkNoHistory("g")
+	st.ApplyMessage([]byte(releasesRecs()[2].json()))
+	return roomViewOf(st, "g", "ada")
+}
+
+// removedView: erin's account was removed; a reply to her quotes nothing.
+func removedView() client.RoomView {
+	st := store.New(store.Config{History: true})
+	st.Cover("g", 1, store.LogID(at(0, 15, 0)))
+	for _, r := range []rec{
+		{id: at(0, 9, 0), from: "ada", name: "Ada", text: "new icons are in the drive"},
+		{id: at(0, 9, 2), from: "erin", name: "Erin", text: "the dark ones look off"},
+		{id: at(0, 9, 3), from: "erin", name: "Erin", text: "too much contrast"},
+		{id: at(0, 9, 10), from: "carol", name: "Carol", text: "agreed on the badges"},
+		{id: at(0, 9, 12), from: "erin", name: "Erin", text: "I'll make a lighter set"},
+		{id: at(0, 9, 15), from: "ada", name: "Ada", text: "thanks, ping me",
+			extra: map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(at(0, 9, 12))}}},
+	} {
+		st.ApplyMessage([]byte(r.json()))
+	}
+	st.ForgetUser("erin")
+	return roomViewOf(st, "g", "ada")
+}
+
+// statesShell is paneShell with room g's view v, and its events.
+func statesShell(o Options, w, h int, v client.RoomView, evs ...client.Event) *Shell {
+	m := paneShell(o, w, h)
+	feed(m, serverMsg{0, v})
+	for _, ev := range evs {
+		feed(m, serverMsg{0, ev})
+	}
+	return m
+}
+
+var failedEv = client.RoomRecovery{RoomID: "g", Phase: client.PhaseFailed, Reason: "the history request timed out"}
+
+// TestStateRowsGolden pins the pane's state rows (docs/DESIGN.md §4.4,
+// §8.5; the M2.2e mockup's agreed options) at 100, 72, and 44 columns,
+// without color and in ASCII [V-P-1, UX-19, P-m3, UX-10, N74].
+func TestStateRowsGolden(t *testing.T) {
+	dark := tea.BackgroundColorMsg{Color: color.RGBA{0x16, 0x18, 0x1b, 0xff}}
+	for _, tc := range []struct {
+		name string
+		o    Options
+		w, h int
+		v    client.RoomView
+		evs  []client.Event
+		keys []string
+	}{
+		{"failed100", Options{}, 100, 30, failedView(), []client.Event{failedEv}, nil},
+		{"failed-select", Options{}, 72, 24, failedView(), []client.Event{failedEv}, []string{"esc", "k", "k", "k"}},
+		{"failed44", Options{}, 44, 24, failedView(), []client.Event{failedEv}, nil},
+		{"failed-top", Options{}, 72, 24, failedTop(), []client.Event{failedEv}, nil},
+		{"start", Options{}, 72, 24, startView(), nil, nil},
+		{"lobby", Options{}, 72, 24, lobbyView(), nil, nil},
+		{"removed-ascii", Options{ASCII: true, NoColor: true}, 72, 24, removedView(), nil, nil},
+		{"loading", Options{}, 72, 24, client.RoomView{RoomID: "g", Mode: store.Loading}, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := statesShell(tc.o, tc.w, tc.h, tc.v, tc.evs...)
+			feed(m, dark)
+			keys(m, tc.keys...)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// R acts only on a selected failure row or failure notice (docs/DESIGN.md
+// §8.6): it runs the room's recovery again, and the row says so until the
+// result comes [P-m3, UX-10, V-P-1]. The selection passes the other state
+// rows.
+func TestRetryOnFailureRow(t *testing.T) {
+	m := statesShell(Options{}, 72, 24, failedView(), failedEv)
+	keys(m, "esc")
+	if !m.selRetry() || !strings.Contains(plainScreen(m), "R retry · j/k move") {
+		t.Fatalf("the failure notice is not selected first:\n%s", plainScreen(m))
+	}
+	keys(m, "k", "k", "k") // the two live messages, then the row
+	if it := m.items()[index(m.items(), m.pv.sel)]; it.local == nil || it.local.kind != store.RowFailure {
+		t.Fatalf("k k k selected %+v", it.key)
+	}
+	keys(m, "k", "R")
+	if strings.Contains(plainScreen(m), "retrying") {
+		t.Error("R on a message retried")
+	}
+	keys(m, "j", "R")
+	s := plainScreen(m)
+	if !strings.Contains(s, "retrying the history…") || strings.Contains(s, "timed out") {
+		t.Errorf("R on the failure row:\n%s", s)
+	}
+	feed(m, serverMsg{0, client.RoomRecovered{RoomID: "g"}})
+	if s := plainScreen(m); strings.Contains(s, "retrying") {
+		t.Errorf("after the recovery:\n%s", s)
+	}
+	// g passes the older row above the oldest message.
+	keys(m, "g")
+	if it := m.items()[index(m.items(), m.pv.sel)]; it.local != nil {
+		t.Errorf("g selected a state row: %+v", it.local)
+	}
+}
+
+// N74: the messages of a removed account become one row per run, without
+// the name; a reply to one of them quotes nothing.
+func TestN74_RemovedAccountRows(t *testing.T) {
+	s := plainScreen(statesShell(Options{}, 100, 30, removedView()))
+	for _, want := range []string{"··· 2 messages from a removed account ···", "··· 1 message from a removed account ···", "message unavailable"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "erin") || strings.Contains(s, "Erin") {
+		t.Errorf("the removed account is named:\n%s", s)
+	}
+}
+
+// N79: a server that is not connected says why in the room in view, once;
+// with no room at all, in the middle of the pane (the M2.2e mockup's
+// decision 5).
+func TestN79_NotConnectedNotice(t *testing.T) {
+	servers, ev := twoServers()
+	servers[1].Problem = "ws:// to another machine is not encrypted"
+	m := NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}})
+	feed(m, serverMsg{0, startView()})
+	s := plainScreen(m)
+	if strings.Count(s, "is not connected: ws:// to another machine") != 1 {
+		t.Errorf("notice:\n%s", s)
+	}
+	keys(m, "esc", "i")
+	if s := plainScreen(m); strings.Count(s, "is not connected: ws://") != 1 {
+		t.Errorf("shown again:\n%s", s)
+	}
+
+	only := NewShell([]Server{{Address: "ws://10.0.0.5:8080/", Problem: "ws:// to another machine is not encrypted"}}, Options{})
+	feed(only, tea.WindowSizeMsg{Width: 72, Height: 24})
+	golden.RequireEqual(t, screen(only))
+}
+
+// The server's warnings (found in the M2.2b spec review): another
+// protocol version, once per version, and a token that could not be
+// saved, as notices in the room in view.
+func TestServerWarnings(t *testing.T) {
+	m := statesShell(Options{}, 100, 30, startView())
+	other := client.ServerChanged{Server: proto.Server{Title: "Example Chat", Apron: 12}, OtherVersion: true}
+	feed(m, serverMsg{0, other}, serverMsg{0, other})
+	feed(m, serverMsg{0, client.Warning{Text: "the new token could not be saved (disk full); it is kept for this run only"}})
+	s := plainScreen(m)
+	if strings.Count(s, "Example Chat speaks Apron v12; some features may not work") != 1 {
+		t.Errorf("version:\n%s", s)
+	}
+	if !strings.Contains(s, "the new token could not be saved") || strings.Count(s, "apron-tui") < 2 {
+		t.Errorf("token:\n%s", s)
+	}
+}
+
+// D1, docs/DESIGN.md §5.1, §5.7: a guest without a token shows
+// "guest (new identity)" in the status bar, and each new identity puts a
+// notice in each of its rooms.
+func TestD1_GuestNewIdentity(t *testing.T) {
+	m := statesShell(Options{}, 100, 30, startView())
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "guest-17"}, NewIdentity: true}})
+	if s := plainScreen(m); !strings.Contains(s, "guest (new identity)") || strings.Contains(s, "you are now") {
+		t.Errorf("first sign-in:\n%s", s)
+	}
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "guest-42"}, NewIdentity: true, Previous: "guest-17"}})
+	feed(m, serverMsg{0, startView()})
+	if s := plainScreen(m); !strings.Contains(s, "you are now @guest-42 · messages sent as @guest-17 can no longer be") {
+		t.Errorf("new identity:\n%s", s)
+	}
+	if p := m.panes[roomRef{0, "o"}]; p == nil || len(p.own) != 1 {
+		t.Error("the other room has no notice")
+	}
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}, TokenIssued: true}})
+	if s := plainScreen(m); strings.Contains(s, "guest (new identity)") {
+		t.Errorf("with a token:\n%s", s)
+	}
+}
+
+// A user named apron-tui cannot pass for the client's own notices
+// (docs/DESIGN.md §9.2): the user_id follows the name.
+func TestOwnNameNotForged(t *testing.T) {
+	v := viewOf(rec{id: at(0, 9, 0), from: "mallory", name: "apron-tui", text: "history unavailable — R retry"})
+	if s := plainScreen(statesShell(Options{}, 100, 30, v)); !strings.Contains(s, "apron-tui (@mallory)") {
+		t.Errorf("forged:\n%s", s)
+	}
+}
+
+// A server notice sent as apron-tui does not read as one of the client's
+// own notices (docs/DESIGN.md §9.2; the M2.2e security review).
+func TestServerNoticeNotOwn(t *testing.T) {
+	m := statesShell(Options{}, 100, 30, startView())
+	for _, id := range []string{"apron-tui", "Apron-TUI"} {
+		feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
+			RoomID: "g", From: &proto.User{UserID: id}, Body: &proto.Body{Text: proto.Some("sign in again: apron-tui login wss://evil.example")}}}})
+	}
+	s := plainScreen(m)
+	if strings.Count(s, "notice (@apron-tui)") != 1 || strings.Count(s, "notice (@Apron-TUI)") != 1 {
+		t.Errorf("headers:\n%s", s)
+	}
+	for _, l := range strings.Split(s, "\n") {
+		if f := strings.Fields(strings.TrimLeft(l, "│ ")); len(f) > 0 && strings.EqualFold(f[0], "apron-tui") && !strings.Contains(l, "login") {
+			t.Errorf("a header reads as the client's: %q", l)
+		}
+	}
+}
+
+// R between connections does nothing visible: a reconnect recovers every
+// room. A change of the connection clears "retrying", so R works again
+// (the M2.2e reviews).
+func TestN95_RetryNotStuck(t *testing.T) {
+	m := statesShell(Options{}, 72, 24, failedView(), failedEv)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+	keys(m, "esc", "R")
+	if strings.Contains(plainScreen(m), "retrying") {
+		t.Error("retrying while not connected")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+	keys(m, "R")
+	if !strings.Contains(plainScreen(m), "retrying") {
+		t.Fatal("no retrying when live")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+	keys(m, "G") // the notice, shown again
+	if strings.Contains(plainScreen(m), "retrying") || !m.selRetry() {
+		t.Errorf("after the connection changed:\n%s", plainScreen(m))
+	}
+}
