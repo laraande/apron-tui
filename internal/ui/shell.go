@@ -33,6 +33,23 @@ type Server struct {
 	// may have an account (N79): the shell shows it as "not connected" with
 	// the reason. Session is nil then.
 	Problem string
+	// State is the server's saved state (state.json); nil saves nothing.
+	State State
+	// Note, when not empty, is said once in a notice: as why nothing is
+	// saved.
+	Note string
+}
+
+// State is a server's saved state (state.json, docs/DESIGN.md §6.2), by
+// user_id: the room current in the last run (§8.4), and each room's read
+// cursor R, which places the "new messages" divider after a restart but
+// counts nothing (§4.5; slice M2.2f3). The shell calls it from its own
+// goroutine; it saves on its own schedule.
+type State interface {
+	ActiveRoom(user string) string
+	Reads(user string) map[string]store.LogID
+	SetActiveRoom(user, room string)
+	SetRead(user, room string, r store.LogID) // r 0 forgets the room's
 }
 
 // Options are the settings the shell draws with.
@@ -113,6 +130,15 @@ type server struct {
 	// youID and youName are yours, from the latest sign-in: a room's
 	// people are told apart from you (N86).
 	youID, youName string
+
+	// saved is the server's saved state, nil for none; savedRead holds
+	// youID's read cursors as saved, by the last run or this one, and
+	// noSave says the identity is a guest that is new on each connection,
+	// whose state could never be used (state.go).
+	saved       State
+	savedRead   map[string]store.LogID
+	noSave      bool
+	restoreRead bool // the last run's room was read (state.go)
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -140,6 +166,10 @@ type Shell struct {
 	cur    roomRef
 	recent []roomRef
 	moved  bool // the user chose a room; until then the first row is current
+	// restore is the last run's room (state.json's active_room), current
+	// until the user moves once it is listed; active is the room last
+	// saved as current (state.go).
+	restore, active roomRef
 
 	// The sidebar cursor (cursor.go): its room, while in ROOMS, and the
 	// sidebar's first row, which moves only as far as the cursor or the
@@ -212,7 +242,10 @@ func NewShell(servers []Server, o Options) *Shell {
 	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0}
 	for _, s := range servers {
 		m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
-			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem})
+			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem, saved: s.State})
+		if s.Note != "" {
+			m.pend(pendNote{srv: len(m.servers) - 1, text: s.Note})
+		}
 	}
 	m.notConnected()
 	if o.Note != "" {
@@ -253,6 +286,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.settle()
 	m.scrolled()
 	m.readCurrent()
+	m.saveActive()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -312,8 +346,13 @@ func (m *Shell) watchCurrent() {
 	for i := range m.servers {
 		s := &m.servers[i]
 		want := ""
-		if m.cur.srv == i && m.roomOf(m.cur) != nil {
+		switch {
+		case m.cur.srv == i && m.roomOf(m.cur) != nil:
 			want = m.cur.id
+		case !m.moved && m.restore.srv == i && m.restore.id != "" && !s.listed:
+			// The last run's room, named before the listing so that it
+			// recovers first (docs/DESIGN.md §8.4; slice M2.2f3).
+			want = m.restore.id
 		}
 		if s.watching != want {
 			s.watching, s.keep, s.up = want, 0, false

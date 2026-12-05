@@ -101,9 +101,11 @@ sending come in the next versions. What it has:
   the first message you have not read. A room counts as read once its
   newest message has been on screen while you were using the terminal.
   What a room holds when apron-tui starts counts as read: for now
-  apron-tui keeps its own read marks, in memory, and only messages that
-  arrive while it runs are unread. A room you are added to while it runs
-  is unread in full. When someone edits a message you have read so that
+  apron-tui keeps its own read marks, and only messages that arrive while
+  it runs are unread. It remembers where you read to, so after a restart a
+  room opens with the `new messages` rule where you left off, though the
+  room is not marked unread. A room you are added to while it runs is
+  unread in full. When someone edits a message you have read so that
   it mentions you, the room shows the mention again and opens at that
   message, which stays unread until it has been on screen.
 - **The bell:** apron-tui rings the terminal's bell when a message
@@ -123,6 +125,10 @@ sending come in the next versions. What it has:
   the window, ends it. A room that became current without a key (at start,
   or when the room you were in went away) is not marked read until you
   press one.
+- **Where you were:** apron-tui starts in the room you were in when it
+  last quit, and loads that room first. If you have left that room, it
+  starts in the first room of the sidebar. A second apron-tui on the same
+  server works, but saves neither, and says so.
 
 - **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
   narrow one of 14; below 60 no sidebar and a one-line header instead;
@@ -452,6 +458,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
 | `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`[]`, or `["bell"]`, the default), whether the bell rings, and `notify_about`, what it rings for. The program never writes it; settings it does not know are ignored. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
+| `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |
 

@@ -434,8 +434,11 @@ Per room, `R` is my read cursor, a `message_id`:
   before it. A top-level room you join while apron-tui runs (a
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
-  0: all it holds counts as unread. M2.2f3 saves `R` to place the divider
-  after a restart, not to count.
+  0: all it holds counts as unread. M2.2f3 saves `R` (state.json's
+  `read`, D§6.2) to place the divider after a restart, not to count: a
+  room opens with the divider after the saved `R` when that is below the
+  `R` it starts at, and once its newest message is drawn in view, the
+  saved `R` moves there, though `R` itself does not move.
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
   until a key, a click, or a FocusIn (the M2.2f mockup's decision 4B):
@@ -997,6 +1000,17 @@ D§7.7.
   room's `C`, `T`, or `R` changes under I2. It writes at most every 2 s, on
   disconnect, on an identity change, and on exit. A write is: temp file in the
   same directory (`os.CreateTemp`), mode 0600, `fsync`, `rename`.
+- **What the UI writes** (M2.2f3): `active_room` and each room's `read`,
+  at most every 2 s and on exit; it carries `checkpoint` through unchanged
+  until M3 saves it, with the thread "changed" mark that needs it. In the
+  UI `C0` is never a resume point (below), so nothing else uses it before
+  then. The writes run on a timer's goroutine, never the UI's (an fsync
+  on the Pi's SD card can take long); a failed one is tried again at the
+  next change. A guest that is new on every connection saves nothing (as
+  `tail`, N68). The same account under a new user_id (N70) takes the old
+  one's entry when it has none, as the client does for `C`; a room whose
+  log started over (N3) forgets its `read`. What `read` is kept for, and
+  its limits: N101.
 - **Single writer:** the UI process takes `state.lock`. A second UI process on
   the same server runs with persistence off, and says so. `tail` writes only
   its own file, `tail-<name>.json`, which has the shape above without
@@ -2152,8 +2166,15 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   no favorites or per-user order (`room_list` gives an activity order when
   listing, §4.2.1); refining the order is in docs/BACKLOG.md. The order of
   rooms is stable while counts fill in after a start. The `active_room` of
-  the last run is restored and recovered first (M2.2f; until then, the
-  first row is current until the user moves). When the current room goes
+  the last run is restored and recovered first (M2.2f3): it is current
+  until the user moves, made current without a key (D§4.5), and named to
+  its session at the sign-in, before the listing, so that its recovery is
+  queued first (D§3, `Watch`). Without one, or once its server is live
+  without it, the first row is current until the user moves; a later join
+  of that room does not make it current. Only a room the user chose is
+  saved as `active_room`: on its server, with none on the others, also on
+  a server that signs in after the choice. A server that never connects
+  in a run keeps its own (N101). When the current room goes
   (left, or signed out), the first row becomes current.
 - **Rows.** A room is `#name` (a title that starts with `#` is shown as
   written, N82); a private room `🔒 name` (ASCII `[p] name`),

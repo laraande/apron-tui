@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -170,4 +171,57 @@ func FuzzParsePositions(f *testing.F) {
 			t.Fatalf("save: %v", err)
 		}
 	})
+}
+
+// The UI's state.json (docs/DESIGN.md §6.2; slice M2.2f3): read cursors
+// and the last run's room, beside the checkpoints a tail kept.
+func TestPositionsReadAndActiveRoom(t *testing.T) {
+	dir := t.TempDir()
+	if StateFile(dir) != dir+"/state.json" || StateLock(dir) != dir+"/state.lock" {
+		t.Errorf("%s, %s", StateFile(dir), StateLock(dir))
+	}
+	path := positionsPath(t)
+	p, _, err := LoadPositions(path, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetCheckpoint("ada", "general", "100")
+	p.SetRead("ada", "general", "90")
+	p.SetRead("ada", "ops", "200")
+	p.SetActiveRoom("ada", "ops")
+	p.SetActiveRoom("bob", "general") // a user with only a room current
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	p, how, err := LoadPositions(path, addr)
+	if err != nil || how != Loaded {
+		t.Fatalf("%v, %v", how, err)
+	}
+	want := map[string]Position{"general": {Checkpoint: "100", Read: "90"}, "ops": {Read: "200"}}
+	if got := p.Rooms("ada"); !maps.Equal(got, want) {
+		t.Errorf("ada %v", got)
+	}
+	if p.ActiveRoom("ada") != "ops" || p.ActiveRoom("bob") != "general" || p.ActiveRoom("carol") != "" {
+		t.Errorf("active rooms %q %q", p.ActiveRoom("ada"), p.ActiveRoom("bob"))
+	}
+	// Forgetting: the read cursor alone, then the room current; a user
+	// with nothing left goes.
+	p.SetRead("ada", "general", "")
+	p.SetRead("ada", "ops", "")
+	want = map[string]Position{"general": {Checkpoint: "100"}}
+	if got := p.Rooms("ada"); !maps.Equal(got, want) {
+		t.Errorf("after forgetting reads: %v", got)
+	}
+	p.SetActiveRoom("bob", "")
+	if got := p.Users(); !slices.Equal(got, []string{"ada"}) {
+		t.Errorf("users %v", got)
+	}
+	p.SetCheckpoint("ada", "general", "")
+	if got := p.Users(); len(got) != 1 {
+		t.Errorf("a user with a room current stays: %v", got)
+	}
+	p.SetActiveRoom("ada", "")
+	if got := p.Users(); len(got) != 0 {
+		t.Errorf("users %v", got)
+	}
 }
