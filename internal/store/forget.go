@@ -134,6 +134,7 @@ func (s *Store) forgetIn(room string, hm map[LogID]*Message, uid string) bool {
 // dropMessage forgets one message and its reaction sets.
 func (s *Store) dropMessage(id LogID, m *Message) {
 	delete(s.homed[m.RoomID], id)
+	s.touch(m.RoomID, id)
 	delete(s.msgs, id)
 	s.bytes -= msgSize(m)
 	if g, ok := s.gone[id]; ok {

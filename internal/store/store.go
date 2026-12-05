@@ -64,6 +64,11 @@ type Store struct {
 	// (ForgetUser): their records are ignored from then on. At most
 	// maxRemoved; not counted in bytes.
 	removed map[string]bool
+	// changed holds, per room, the messages that changed since
+	// TakeChanged (unread.go); unreadWork counts what the unread counts
+	// looked at.
+	changed    map[string]map[LogID]bool
+	unreadWork int
 }
 
 // New returns an empty store.
@@ -114,6 +119,10 @@ type Message struct {
 	// save can send back every client field (docs/DESIGN.md §4.2). Never
 	// modified.
 	Raw jsontext.Value
+
+	// mentioned is body.mentions, once mentionsRead (unread.go).
+	mentioned    []string
+	mentionsRead bool
 }
 
 type trimmed struct {
@@ -209,6 +218,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 	if old != nil && !wins(m.Log, m.Deleted, old.Log, old.Deleted) {
 		if delivered && !old.Delivered {
 			old.Delivered = true
+			s.touch(old.RoomID, id)
 			return true
 		}
 		return changed
@@ -217,6 +227,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		m.Delivered = m.Delivered || old.Delivered
 		delete(s.homed[old.RoomID], id) // a move leaves the source room (§4.4)
 		s.bytes -= msgSize(old)
+		s.touch(old.RoomID, id)
 	}
 	s.msgs[id] = m
 	s.bytes += msgSize(m)
@@ -229,6 +240,7 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		s.grown[m.RoomID] = true
 	}
 	hm[id] = m
+	s.touch(m.RoomID, id)
 	return true
 }
 
@@ -248,6 +260,7 @@ func (s *Store) belowFloor(id, lg LogID, room string, move bool) {
 		delete(s.homed[old.RoomID], id)
 		delete(s.msgs, id)
 		s.bytes -= msgSize(old)
+		s.touch(old.RoomID, id)
 		move = move || old.RoomID != room || old.Moved
 	}
 	if move {

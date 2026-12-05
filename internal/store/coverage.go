@@ -152,6 +152,7 @@ func (s *Store) dropMessages(roomID string, x LogID) {
 			delete(s.homed[roomID], id)
 			delete(s.msgs, id)
 			s.bytes -= msgSize(m)
+			s.touch(roomID, id)
 		}
 	}
 }
