@@ -59,6 +59,7 @@ func redraw(captured string) template.HTML {
 				keep = append(keep, strings.TrimSpace(d))
 			}
 		}
+		keep = reverse(keep)
 		text := template.HTMLEscapeString(r.text)
 		if len(keep) == 0 {
 			b.WriteString(text)
@@ -67,6 +68,32 @@ func redraw(captured string) template.HTML {
 		fmt.Fprintf(&b, `<span style="%s">%s</span>`, template.HTMLEscapeString(strings.Join(keep, ";")), text)
 	}
 	return template.HTML(b.String())
+}
+
+// reverse draws rex's reverse video (filter: invert(100%), which on the
+// report's dark screens would turn light text dark on nothing) as reverse:
+// the text's color becomes the background and the background its color.
+func reverse(decls []string) []string {
+	inverted := false
+	fg, bg := "#ddd", "#1e1e1e" // the screen's own colors
+	var out []string
+	for _, d := range decls {
+		k, v, _ := strings.Cut(d, ":")
+		switch k = strings.TrimSpace(k); {
+		case k == "filter":
+			inverted = true
+		case k == "color":
+			fg = strings.TrimSpace(v)
+		case k == "background-color":
+			bg = strings.TrimSpace(v)
+		default:
+			out = append(out, d)
+		}
+	}
+	if !inverted {
+		return decls
+	}
+	return append(out, "background-color: "+fg, "color: "+bg)
 }
 
 // writeReport writes the report under dir/<time>-<scenario>/index.html,
@@ -128,6 +155,7 @@ h1{font-size:20px}h2{font-size:17px;margin-top:28px}
 .step{margin:10px 0 4px;font-family:ui-monospace,monospace;font-size:13px}
 .err{white-space:pre-wrap;color:#cf222e;font-family:ui-monospace,monospace;font-size:13px}
 pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px}
+pre.screen span[style*="invert(100%)"]{filter:none!important;background:#ddd;color:#1e1e1e!important}
 details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
 .meta{color:#555;font-size:13px}
 </style></head><body>
