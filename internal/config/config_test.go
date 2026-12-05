@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -191,6 +192,69 @@ func TestLoadAttendTimes(t *testing.T) {
 		}
 		if err != nil || c.AwayAfter != tc.away || c.IdleAfter != tc.idle {
 			t.Errorf("%q: %v, %v, err %v", tc.body, c.AwayAfter, c.IdleAfter, err)
+		}
+	}
+}
+
+// config.toml's notify (docs/DESIGN.md §8.11; M2.2f2): unset is nil, the
+// bell; [] is none; a value other than bell, osc9, and osc777, or not a
+// list, is an error that names the file and the key.
+func TestLoadNotify(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want []string
+		err  bool
+	}{
+		{"", nil, false},
+		{"notify = []\n", []string{}, false},
+		{"notify = [\"bell\"]\n", []string{"bell"}, false},
+		{"notify = [\"bell\", \"osc9\", \"bell\", \"osc777\"]\n", []string{"bell", "osc9", "osc777"}, false},
+		{"notify = \"bell\"\n", nil, true},
+		{"notify = [\"beep\"]\n", nil, true},
+		{"notify = [1]\n", nil, true},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err {
+			if err == nil || !strings.Contains(err.Error(), ConfigFile) || !strings.Contains(err.Error(), "notify") {
+				t.Errorf("%q: err %v, want one naming %s and notify", tc.body, err, ConfigFile)
+			}
+			continue
+		}
+		if err != nil || !slices.Equal(c.Notify, tc.want) || (c.Notify == nil) != (tc.want == nil) {
+			t.Errorf("%q: %#v, err %v", tc.body, c.Notify, err)
+		}
+	}
+}
+
+// config.toml's notify_about (the user's decision for M2.2f2, as the web
+// client's "Notify me about"): unset is nil, the default; at least one of
+// mentions, replies, private, and joined; anything else is an error.
+func TestLoadNotifyAbout(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want []string
+		err  bool
+	}{
+		{"", nil, false},
+		{"notify_about = [\"joined\", \"mentions\", \"joined\"]\n", []string{"joined", "mentions"}, false},
+		{"notify_about = [\"mentions\", \"replies\", \"private\", \"joined\"]\n", []string{"mentions", "replies", "private", "joined"}, false},
+		{"notify_about = []\n", nil, true},
+		{"notify_about = [\"everything\"]\n", nil, true},
+		{"notify_about = \"mentions\"\n", nil, true},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err {
+			if err == nil || !strings.Contains(err.Error(), "notify_about") || !strings.Contains(err.Error(), "notify = []") {
+				t.Errorf("%q: err %v", tc.body, err)
+			}
+			continue
+		}
+		if err != nil || !slices.Equal(c.NotifyAbout, tc.want) {
+			t.Errorf("%q: %#v, err %v", tc.body, c.NotifyAbout, err)
 		}
 	}
 }

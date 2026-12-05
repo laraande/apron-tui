@@ -43,6 +43,10 @@ type readState struct {
 	// unread and mentions are the counts after R; lower: a lower bound.
 	unread, mentions int
 	lower            bool
+	// edited: the oldest message at or below R that an edit made mention
+	// you (N99); 0 for none. The room opens at it, and it is read once it
+	// is drawn.
+	edited store.LogID
 }
 
 func (m *Shell) awayAfter() time.Duration {
@@ -156,7 +160,7 @@ func (s *server) unreadEvent(ev client.Unread) {
 		// The counts are for an older R; the next event brings the new.
 		return
 	}
-	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, lower: ev.Lower}
+	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, lower: ev.Lower, edited: ev.Edited}
 }
 
 // readCurrent runs after each update: when the current room comes into
@@ -182,15 +186,49 @@ func (m *Shell) readCurrent() {
 	// N97: read only once the newest message is drawn, and up to it.
 	items := m.items()
 	k := newestMessage(items)
-	if k < 0 || items[k].key.id <= r.read.r || !m.drawn(k) {
+	if k < 0 {
 		return
 	}
-	id := items[k].key.id
+	if id := items[k].key.id; id > r.read.r && m.drawn(k) {
+		m.read(id)
+		// Read up to the newest message: nothing after it is unread but
+		// edited mentions, which stay until drawn (N99); the session's
+		// next Unread has their count.
+		e := r.read.edited
+		r.read = readState{known: true, r: id, edited: e}
+		if e != 0 {
+			r.read.unread, r.read.mentions = 1, 1
+		}
+	}
+	// N99: a message read before that an edit made mention you is read
+	// once it is drawn, itself; R stays. The session sends the next one.
+	if e := messageAt(items, r.read.edited); e >= 0 && m.drawn(e) {
+		if s := &m.servers[m.cur.srv]; s.session != nil {
+			s.session.ReadEdited(m.cur.id, r.read.edited)
+		}
+		r.read.edited = 0
+	}
+}
+
+// read tells the current room's session that it is read up to id.
+func (m *Shell) read(id store.LogID) {
 	if s := &m.servers[m.cur.srv]; s.session != nil {
 		s.session.Read(m.cur.id, id)
 	}
-	// Read up to the newest message: nothing after it is unread.
-	r.read = readState{known: true, r: id}
+}
+
+// messageAt is the index of message id among items; -1 for none, or for
+// id 0.
+func messageAt(items []item, id store.LogID) int {
+	if id == 0 {
+		return -1
+	}
+	for k := range items {
+		if items[k].local == nil && !items[k].notice && items[k].key.id == id {
+			return k
+		}
+	}
+	return -1
 }
 
 // newestMessage is the index of the newest message among items; -1 for
@@ -256,8 +294,9 @@ func (p *paneData) divAt(you string) int {
 
 // open places a room that was just made current: the divider at R, and
 // with unread messages the pane scrolled so that the divider is in its
-// upper third, the input keeping the keys (docs/DESIGN.md §4.5). It waits
-// until R is known and the room has rows.
+// upper third, the input keeping the keys (docs/DESIGN.md §4.5); or a
+// message read before that an edit made mention you, when the pane holds
+// it (N99). It waits until R is known and the room has rows.
 func (m *Shell) open(w, n int) {
 	r := m.roomOf(m.cur)
 	p := m.panes[m.cur]
@@ -267,18 +306,22 @@ func (m *Shell) open(w, n int) {
 	m.pv.opened = true
 	p.setDiv(r.read.r)
 	items := m.items()
-	if r.read.unread == 0 || p.divK < 0 {
+	k := p.divK
+	if e := messageAt(items, r.read.edited); e >= 0 {
+		k = e // the mention first: it is older than the divider
+	}
+	if r.read.unread == 0 || k < 0 {
 		return
 	}
 	if m.selecting() {
 		// Opened in selection mode (a number key there): the first
 		// unread message is selected, the divider above it in view
 		// (found by the hand check: the newest was, and it was read).
-		m.pv.sel, m.pv.hasSel = items[p.divK].key, true
+		m.pv.sel, m.pv.hasSel = items[k].key, true
 		m.pv.seen = m.seenAll(items)
 	}
-	c := m.layoutAround(w, p.divK, n, 2*n)
-	rule := c.first[p.divK] - 1 // the divider's row, above the message
+	c := m.layoutAround(w, k, n, 2*n)
+	rule := c.first[k] - 1 // the divider's row, above the message
 	top := max(rule-n/3, 0)
 	if c.end == len(items) && top >= len(c.rows)-n {
 		return // it shows from the bottom
