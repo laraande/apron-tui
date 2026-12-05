@@ -1,0 +1,273 @@
+package client
+
+import (
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Read cursors and unread counts (docs/DESIGN.md §4.5; slice M2.2f1). The
+// session keeps each room's read cursor R, here in memory only: M3.x reads
+// and sends the server's (activity), and M2.2f3 saves it for the divider
+// after a restart. The UI says when a room is read (Read); the session
+// counts what the store holds after R, and sends the counts as Unread
+// events when they change.
+
+// Unread is a room's read cursor and what is unread after it. It is sent
+// when one of them changes, and once a room's R is known: for a tracked
+// room, after its first recovery of this process completed or failed; for
+// a direct room, when its first message comes.
+type Unread struct {
+	RoomID string
+	// R is the read cursor, a message_id; 0 when every message counts.
+	R store.LogID
+	// Count is the shown messages after R that are not yours and not
+	// tombstones; Mentions those among them that mention you
+	// (body.mentions).
+	Count, Mentions int
+	// Lower: the counts are a lower bound. The room's tip does not reach
+	// back to R, its last recovery failed, or a direct room lost messages
+	// (docs/DESIGN.md §4.5).
+	Lower bool
+	// Reset: the room's R started again (the room restarted on another
+	// log, was left, or the account changed), so it may be below the R the
+	// UI has. Otherwise R never moves back.
+	Reset bool
+}
+
+func (Unread) event() {}
+
+// readState is the session's state of one room's read cursor.
+type readState struct {
+	r store.LogID
+	// counted holds the messages counted as unread at r, each with whether
+	// it mentions you; count and mentions are its sizes. It changes one
+	// message at a time (store.TakeChanged), so a busy room is not walked
+	// again for each message (the Pi budget; found by the code review).
+	counted         map[store.LogID]bool
+	count, mentions int
+	// direct: made while the room was not tracked. Its first recovery
+	// settles it again (N96).
+	direct bool
+	// sent is the Unread last sent; none before the first (hasSent).
+	sent    Unread
+	hasSent bool
+}
+
+// Read says that the room is read up to message id (docs/DESIGN.md §4.5):
+// its R moves there, never back. The UI calls it when the room's newest
+// message is drawn in its pane while the terminal is attended. It never
+// blocks; the session applies it at its next turn.
+func (s *Session) Read(room string, id store.LogID) {
+	if room == "" || id <= 0 {
+		return
+	}
+	s.readMu.Lock()
+	if s.readReq == nil {
+		s.readReq = map[string]store.LogID{}
+	}
+	s.readReq[room] = max(s.readReq[room], id)
+	s.readMu.Unlock()
+	s.poke()
+}
+
+// takeReads returns the rooms read since the last call.
+func (s *Session) takeReads() map[string]store.LogID {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	r := s.readReq
+	s.readReq = nil
+	return r
+}
+
+// newRead makes the room's read state at r and counts it.
+func (st *sessionState) newRead(room string, r store.LogID, direct bool) *readState {
+	if st.reads == nil {
+		st.reads = map[string]*readState{}
+	}
+	rs := &readState{r: r, direct: direct}
+	st.reads[room] = rs
+	st.recount(room, rs)
+	return rs
+}
+
+// recount counts the room's unread messages at its R again, walking the
+// whole room: when R starts, or your user_id changed.
+func (st *sessionState) recount(room string, rs *readState) {
+	rs.counted, rs.count, rs.mentions = map[store.LogID]bool{}, 0, 0
+	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
+		rs.counted[id] = men
+		rs.count++
+		if men {
+			rs.mentions++
+		}
+	})
+}
+
+// update counts one message again.
+func (st *sessionState) update(room string, rs *readState, id store.LogID) {
+	if men, had := rs.counted[id]; had {
+		delete(rs.counted, id)
+		rs.count--
+		if men {
+			rs.mentions--
+		}
+	}
+	if c, men := st.store.UnreadOne(room, id, rs.r, st.userID); c {
+		rs.counted[id] = men
+		rs.count++
+		if men {
+			rs.mentions++
+		}
+	}
+}
+
+// read moves R to id: what is at or below it no longer counts.
+func (rs *readState) read(id store.LogID) {
+	rs.r = id
+	for k, men := range rs.counted {
+		if k <= id {
+			delete(rs.counted, k)
+			rs.count--
+			if men {
+				rs.mentions--
+			}
+		}
+	}
+}
+
+// forgetRead forgets the room's R: the user left it, the account changed,
+// or it restarted on another log. It starts again as a new room.
+func (st *sessionState) forgetRead(room string) {
+	delete(st.reads, room)
+}
+
+// resetReads forgets the read cursors at a change to another account:
+// they were the previous one's. A tracked room's R starts again after its
+// next recovery; a direct room's at 0, with what it holds counted for the
+// new user_id, and sent again (found by the code review: the UI forgot
+// them, and nothing came again).
+func (st *sessionState) resetReads() {
+	for room, rs := range st.reads {
+		if rs.direct {
+			st.reads[room] = &readState{direct: true, counted: map[store.LogID]bool{}}
+			st.readsYou = "" // count again for the new user_id
+		} else {
+			delete(st.reads, room)
+		}
+	}
+}
+
+// settle gives a tracked room its R once its first recovery of this
+// process ended, completed or failed (N96): what it holds then counts as
+// read, as the web client does with no saved cursor (the M2.2f mockup's
+// decision 5). R is the room's newest message, or its head when that is
+// greater: a failed recovery holds little, and the retry's page must not
+// count (found by the spec review). A room that was direct, and has
+// messages that came live unread, keeps them unread: R goes just below
+// the oldest of them.
+func (st *sessionState) settle(room string) {
+	r := st.store.Newest(room)
+	if ri, ok := st.store.Room(room); ok {
+		r = max(r, ri.Head)
+	}
+	if rs := st.reads[room]; rs != nil && rs.count > 0 {
+		lo := r + 1
+		for id := range rs.counted {
+			lo = min(lo, id)
+		}
+		r = max(rs.r, lo-1)
+	} else if rs != nil {
+		r = max(r, rs.r)
+	}
+	st.newRead(room, r, false)
+}
+
+// syncUnread applies the reads the UI made, counts again what changed,
+// and sends each room's Unread that differs from the last one sent. It
+// runs after each turn of the loop, and between connections after a
+// Read. A tracked room's R waits for its first recovery to end (settle);
+// a direct room's starts at 0 with its first message after the first
+// Live: it holds nothing from before this process (N96).
+func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
+	if st.store == nil {
+		return
+	}
+	if st.readsYou != st.userID {
+		// Another user_id: what is yours changed.
+		st.readsYou = st.userID
+		for room, rs := range st.reads {
+			st.recount(room, rs)
+		}
+	}
+	// The R of a tracked room is set from its phase, not from an event:
+	// a failure reported once is not reported again (found by the spec
+	// review).
+	for room, t := range st.tracks {
+		if t.phase != PhaseLive && t.phase != PhaseFailed || room == "" {
+			continue
+		}
+		if rs := st.reads[room]; rs == nil || rs.direct {
+			st.settle(room)
+		}
+	}
+	for room, id := range s.takeReads() {
+		if rs := st.reads[room]; rs != nil && id > rs.r {
+			rs.read(id)
+		}
+	}
+	// Before the first Live, the rooms to track are not known yet, and
+	// the changes are dropped: kept, they would grow with each message
+	// (found by the re-check of the review fixes); the first count walks
+	// the room anyway. After settle: a room that settles this turn counts
+	// what it held before, and what came with its recovery is read (N96).
+	st.store.TakeChanged(func(room string, id store.LogID) {
+		if !st.wasLive || room == "" {
+			return // no pane shows the default room
+		}
+		rs := st.reads[room]
+		if rs == nil {
+			if t := st.tracks[room]; t != nil && t.phase != PhaseDirect {
+				return // its R waits for its recovery
+			}
+			st.newRead(room, 0, true)
+			return
+		}
+		st.update(room, rs, id)
+	})
+	for room, rs := range st.reads {
+		if _, ok := st.store.Room(room); !ok {
+			delete(st.reads, room) // eviction dropped the room (N37)
+			continue
+		}
+		u := Unread{RoomID: room, R: rs.r, Count: rs.count, Mentions: rs.mentions, Lower: st.lower(room, rs.r)}
+		sent := rs.sent
+		sent.Reset = false
+		if !rs.hasSent || u != sent {
+			u.Reset = !rs.hasSent
+			rs.sent, rs.hasSent = u, true
+			emit(u)
+		}
+	}
+}
+
+// lower reports whether the room's counts at r are a lower bound
+// (docs/DESIGN.md §4.5): its last recovery failed, it is covered and its
+// tip does not reach back to r, nor to the floor, or it is direct and lost
+// messages after r (eviction, or a reconnect without history; the M2.2f
+// mockup's #lobby).
+func (st *sessionState) lower(room string, r store.LogID) bool {
+	if t := st.tracks[room]; t != nil && t.phase == PhaseFailed {
+		return true
+	}
+	switch st.store.Mode(room) {
+	case store.Failed:
+		return true
+	case store.Covered:
+		tip, ok := st.store.Tip(room)
+		if !ok {
+			return true
+		}
+		ri, _ := st.store.Room(room)
+		return tip.Lo > r+1 && !(ri.Floor > 0 && tip.Lo <= ri.Floor)
+	}
+	return st.store.Incomplete(room, r)
+}

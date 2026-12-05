@@ -51,6 +51,7 @@ func FuzzApplyHistory(f *testing.F) {
 func FuzzApplyRecord(f *testing.F) {
 	f.Add([]byte(`{"message_id":"5","log_id":"6","room_id":"r","body":{"text":"x"},"reply_to":{"message_id":"4","log_id":"4","room_id":"q","reply_to":{"message_id":"3","log_id":"3"}}}`))
 	f.Add([]byte(`{"message_id":"5","log_id":"5","deleted":true}`))
+	f.Add([]byte(`{"message_id":"5","log_id":"5","room_id":"r","from":{"user_id":"v"},"body":{"mentions":["u",1]}}`))
 	f.Add([]byte(`{"room_id":"r","log_id":"3","title":"t","latest_log_id":"9","history_log_id":null,"members":[{"user_id":"u"}],"member_count":3}`))
 	f.Add([]byte(`{"log_id":"7","message_id":"5","room_id":"r","reactions":[{"from":{"user_id":"u"},"emojis":["👍\ufe0f","👍"]},{"from":{"user_id":"v"},"emojis":[]}]}`))
 	f.Add([]byte(`{"log_id":"8","room_id":"r","members":[{"user":{"user_id":"u"},"joined":false}]}`))
@@ -71,6 +72,10 @@ func FuzzApplyRecord(f *testing.F) {
 			for room := range s.rooms {
 				s.Members(room)
 				s.View(room)
+				// The unread count reads each snapshot's mentions (M2.2f1).
+				if n, men := unreadCount(t, s, room, 0, "u"); men > n || n > len(s.homed[room]) {
+					t.Fatalf("unread %d, mentions %d", n, men)
+				}
 				s.Trim(room, 5)
 				s.View(room)
 			}

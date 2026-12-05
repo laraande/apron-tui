@@ -135,6 +135,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// N91: the threads the previous account opened are not this
 		// one's; the watched room still counts (trackable).
 		clear(l.st.opened)
+		l.st.resetReads() // the read cursors are the previous account's
 	}
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {

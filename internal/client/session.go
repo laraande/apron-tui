@@ -143,6 +143,10 @@ type Session struct {
 	watchUp   bool // scrolled up: not at the bottom
 	watchNew  bool
 	watchPoke chan struct{}
+	// The rooms read since the loop last took them (Read, unread.go);
+	// watchPoke pokes for them too.
+	readMu  sync.Mutex
+	readReq map[string]store.LogID
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -251,6 +255,10 @@ type sessionState struct {
 	// tracked and recovers like a top-level room (docs/DESIGN.md §6.3;
 	// §4.3.5 "a thread loads when the user opens it"; N91).
 	opened map[string]bool
+	// reads are the rooms' read cursors (unread.go), and readsYou the
+	// user_id their counts were made for.
+	reads    map[string]*readState
+	readsYou string
 }
 
 // loop is the state of one connection.
@@ -333,8 +341,10 @@ func (s *Session) Run(ctx context.Context) error {
 		l.stopTimers()
 		l.endConnection()
 		l.releaseAll(cancel)
-		// A change that waited for its RoomView is sent now.
+		// A change that waited for its RoomView is sent now, and the
+		// counts the last turn changed.
 		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
+		s.syncUnread(st, func(e Event) { s.emit(ctx, e) })
 		if ctx.Err() != nil {
 			if !l.connAt.IsZero() {
 				// Ended by the program (Ctrl-C, or the caller stopped it).
@@ -390,6 +400,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			} else {
 				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
 			}
+			s.syncUnread(s.st, func(e Event) { s.emit(ctx, e) })
 		case <-ctx.Done():
 			return false
 		}
@@ -641,14 +652,19 @@ func (l *loop) run() error {
 			if _, due := m.(viewDueMsg); !due {
 				l.viewChanged()
 			}
+			l.s.syncUnread(l.st, l.emit)
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
 			l.viewChanged()
+			l.s.syncUnread(l.st, l.emit)
 		case <-l.s.watchPoke:
 			l.openWatched()
 			if l.s.takeNew() {
 				l.s.sendView(l.st, l.emit, true)
+				// A Read made with the Watch comes with the same poke
+				// (found by the code review: it waited for a frame).
+				l.s.syncUnread(l.st, l.emit)
 				break
 			}
 			// Only the scroll position changed: the store learns it, and
@@ -659,6 +675,7 @@ func (l *loop) run() error {
 			if l.evict() {
 				l.viewChanged()
 			}
+			l.s.syncUnread(l.st, l.emit)
 		}
 	}
 }
@@ -1143,6 +1160,11 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	}
 	prev := l.st.userID
 	l.newIdentity = prev != "" && prev != ar.You.UserID
+	if l.newIdentity {
+		// Another account: the read cursors were the previous one's
+		// (found by the code review: only changeIdentity forgot them).
+		l.st.resetReads()
+	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")

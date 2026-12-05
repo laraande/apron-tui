@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
@@ -167,6 +168,8 @@ func TestUIOptions(t *testing.T) {
 		{"ascii = false\n", nil, ui.Options{}},
 		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true}},
 		{"", map[string]string{"LANG": "en_US.UTF-8", "NO_COLOR": "1"}, ui.Options{NoColor: true}},
+		// The attended times (docs/DESIGN.md §4.5).
+		{"away_after = \"3s\"\nidle_after = \"2m\"\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{AwayAfter: 3 * time.Second, IdleAfter: 2 * time.Minute}},
 	} {
 		var r uiRun
 		env := uiTestEnv(t, "", tc.settings, "", tc.env, &r, nil)

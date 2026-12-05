@@ -30,7 +30,9 @@ func flood(h *harness, c *fakeserver.Conn, room string, from, to int) []Event {
 				select {
 				case e := <-h.events:
 					read++
-					if _, ok := e.(MessageApplied); !ok {
+					switch e.(type) {
+					case MessageApplied, Unread:
+					default:
 						other = append(other, e)
 					}
 				default:

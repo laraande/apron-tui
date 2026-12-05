@@ -29,6 +29,11 @@ type paneView struct {
 	// bottom: the newest rows are in view, so arriving messages come into
 	// view too; scrolled up, the pane stays (found by the hand check).
 	bottom bool
+	// opened: the room was placed (unread.go, open); held: the input has
+	// the keys, and the pane stays where open put it, the divider in its
+	// upper third, until it reaches the bottom or selection mode starts.
+	opened bool
+	held   bool
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -90,10 +95,10 @@ func (m *Shell) paneSize() (int, int) {
 // selection outside the window, after g or G, moves the view to it.
 func (m *Shell) viewLayout(w, n int) *paneLayout {
 	items := m.items()
-	if !m.selecting() || len(items) == 0 {
+	if (!m.selecting() && !m.pv.held) || len(items) == 0 {
 		return m.layout(w, n)
 	}
-	if !m.pv.anchored || m.pv.bottom {
+	if m.selecting() && (!m.pv.anchored || m.pv.bottom) {
 		// At the newest rows: they and a page above, if that holds the
 		// selected message; else the view stays on it (settle).
 		c := m.layout(w, 2*n)
@@ -147,7 +152,7 @@ func (m *Shell) covers(c *paneLayout, n int) bool {
 func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
 	w, n := m.paneSize()
 	items := m.items()
-	if !m.selecting() || m.pv.bottom || w <= 0 || n <= 0 || len(items) == 0 {
+	if (!m.selecting() && !m.pv.held) || m.pv.bottom || w <= 0 || n <= 0 || len(items) == 0 {
 		return 0, true
 	}
 	c := m.viewLayout(w, n)
@@ -227,8 +232,16 @@ func (m *Shell) settle() {
 		return
 	}
 	last := len(items) - 1
+	if !m.pv.opened {
+		m.open(w, n)
+		items = m.items()
+	}
 	if !m.selecting() {
-		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true}
+		if m.pv.held && m.hold(w, n) {
+			m.pv.seen = m.seenAll(items)
+			return
+		}
+		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened}
 		return
 	}
 	if !m.pv.hasSel {
@@ -292,7 +305,15 @@ func (m *Shell) enterSelect() {
 	if !m.selecting() {
 		m.push(modeSelection)
 	}
-	m.pv.hasSel, m.pv.anchored = false, false
+	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 {
+		// Opened at the divider: selection starts on the first unread
+		// message, where the pane is (the M2.2f mockup).
+		m.pv.held, m.pv.sel, m.pv.hasSel = false, p.items[p.divK].key, true
+		m.pv.seen = m.seenAll(p.items)
+		m.settle()
+		return
+	}
+	m.pv.hasSel, m.pv.anchored, m.pv.held = false, false, false
 	m.settle()
 }
 

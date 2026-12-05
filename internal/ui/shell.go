@@ -42,6 +42,11 @@ type Options struct {
 	// NoColor draws with attributes but no color (NO_COLOR): the mode
 	// badge is reverse video.
 	NoColor bool
+	// AwayAfter is how long focus must be out before the status bar says
+	// "away"; IdleAfter how long without input the terminal stays
+	// attended (config.toml's away_after and idle_after; unread.go).
+	// 0: the defaults, 10 s and 5 minutes.
+	AwayAfter, IdleAfter time.Duration
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -165,6 +170,19 @@ type Shell struct {
 	now func() time.Time
 	loc *time.Location
 
+	// Attention (unread.go): focus out since when, the last input, and
+	// whether the current room was chosen by input (decision 4B);
+	// wasInView and viewRef: the room that was in view after the last
+	// update; tickAt: when the attended timer fires.
+	focusOut   bool
+	focusOutAt time.Time
+	lastInput  time.Time
+	chosen     bool
+	wasInView  bool
+	viewRef    roomRef
+	tickAt     time.Time
+	ticking    bool // Init ran: the shell runs, and ticks
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -184,8 +202,12 @@ func NewShell(servers []Server, o Options) *Shell {
 }
 
 // Init asks for the terminal's background, for the selection's tint
-// (docs/DESIGN.md §8.6).
-func (m *Shell) Init() tea.Cmd { return tea.RequestBackgroundColor }
+// (docs/DESIGN.md §8.6), and starts the attended timer (unread.go).
+func (m *Shell) Init() tea.Cmd {
+	m.ticking = true
+	m.attend(nil)
+	return tea.Batch(tea.RequestBackgroundColor, m.attendTimer())
+}
 
 func (m *Shell) top() mode { return m.stack[len(m.stack)-1] }
 
@@ -198,12 +220,22 @@ func (m *Shell) pop() {
 }
 
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	prev := m.cur
+	input := m.attend(msg)
 	cmd := m.update(msg)
 	m.settleRooms()
+	if m.cur != prev && !input {
+		// Made current on its own: not read until input (decision 4B).
+		m.chosen = false
+	}
 	m.watchCurrent()
 	m.placePending()
 	m.settle()
 	m.scrolled()
+	m.readCurrent()
+	if t := m.attendTimer(); t != nil {
+		cmd = tea.Batch(cmd, t)
+	}
 	return m, cmd
 }
 
@@ -213,6 +245,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.bg = msg.Color
+	case attendTick:
+		if msg.at.Equal(m.tickAt) {
+			m.tickAt = time.Time{}
+		}
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.PasteMsg:
@@ -246,7 +282,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 // watchCurrent has each server's session watch the current room when it
 // is on that server, and none otherwise (client.Session.Watch). It must
 // stay the UI's only caller of Watch, keyed on m.cur alone: watching loads
-// a room, opens a joined thread (N91), and with slice f marks it read, so
+// a room, opens a joined thread (N91), and leads to marking it read, so
 // the sidebar cursor passing a room must not reach it
 // (TestN91_CursorPassingThreadDoesNotOpenIt, TestWatchHasOneCaller).
 func (m *Shell) watchCurrent() {

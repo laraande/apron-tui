@@ -410,8 +410,10 @@ Per room, `R` is my read cursor, a `message_id`:
   `read_message_id` of **other** users is ignored: the client shows no read
   receipts.
 - **What moves `R`.** While the room is in view and the terminal is
-  **attended**, `R` advances to the newest message that is drawn in the
-  viewport, **but never across content that is not loaded**. The candidate is
+  **attended**, `R` advances to the room's newest message once any row of
+  it is drawn in the viewport, as the web client does (N97; the M2.2f
+  mockup's decision 5): reading through the middle of a room moves
+  nothing. It never moves **across content that is not loaded** (M2.4). The candidate is
   held back when a gap row, a failure row, or the "older" row lies between
   the message at `R` and the candidate. So `R` moves freely inside the
   segment that holds it, and from one segment to the next only after the gap
@@ -425,14 +427,30 @@ Per room, `R` is my read cursor, a `message_id`:
   loaded.
 - When no `R` is known for a room (a new account, and a server that keeps no
   cursors), there is nothing to hold back: the first attended view of the
-  room's newest message sets `R`.
+  room's newest message sets `R`. Until M3.x reads the server's cursor, no
+  room has an `R` at start (N96): what a tracked room holds after its first
+  recovery of the process counts as read, so `R` starts at its newest
+  message; a direct room holds only what came live, so its `R` starts
+  before it. M2.2f3 saves `R` to place the divider after a restart, not
+  to count.
+- **A room made current without a key** (the first row at start, the last
+  run's room, or the first row after the current room went) is not in view
+  until a key, a click, or a FocusIn (the M2.2f mockup's decision 4B):
+  nobody chose it.
 - **Attended** (UX-6, V-UX-6). The client cannot see the user. It uses the two
   signals that a terminal can give, and both must hold:
   1. **Focus.** No FocusOut event since the last input or FocusIn. Focus
      reporting often does not arrive through tmux, rex, or nested SSH, so a
      terminal that never sent a focus event counts as focused.
   2. **Recent input.** A key, mouse, or paste event, or a FocusIn, within the
-     last 5 minutes. This is the idle timer of D§8.9, with the same setting.
+     last 5 minutes (`idle_after = "5m"` in config.toml). This is the idle
+     timer of D§8.9, with the same setting.
+
+  The status bar says so (D§8.1): `away · not marking read · any key` once
+  focus has been out for `away_after` (`"10s"`), `idle · ...` after
+  `idle_after`. Marking read stops at once on a FocusOut all the same
+  (the M2.2f mockup's decision 3A). Focus reporting is turned on
+  (`CSI ? 1004 h`).
 
   A phone app that goes to the background without a FocusOut therefore stops
   marking messages read after at most 5 minutes. The cost is on the safe side:
@@ -449,14 +467,23 @@ Per room, `R` is my read cursor, a `message_id`:
   the tip reached the floor. Otherwise the sidebar shows the count with a `+`
   (a lower bound). Recovery tries to make it exact (D§6.4 step 7). A room in
   failed mode always shows `+`. A room in direct mode shows the plain count
-  of what was delivered: there is nothing more to learn. Until a tracked room
+  of what was delivered: there is nothing more to learn, unless eviction
+  trimmed it or it reconnected without history after a message past `R`,
+  when messages may be missing and the count is a lower bound (the M2.2f
+  mockup's #lobby). Only a mention count draws the `+`; a lower bound
+  with nothing unread held draws no mark (N98). Until a tracked room
   has recovered once, the sidebar shows `…` in place of a count.
 - **Where a room opens.** With unread messages, the pane opens with the "new
   messages" divider in its upper third, not at the bottom, so that the unread
   part is read in order and a gap below it is met from above (D§6.4
   `LoadGap`). Without unread messages it opens at the bottom.
 - The "new messages" divider sits after message `R`, at the value `R` had when
-  the room was opened or the terminal became attended again.
+  the room was opened or the terminal became attended again; on coming
+  back, only if something arrived meanwhile, so a short switch to another
+  window keeps it. It shows only with a message not from me after it, and
+  stays while the room is current. Opened from the input, the input keeps
+  the keys and `Esc` selects the first unread message; opened from
+  selection mode, that message is selected.
 
 ### 4.6 What is stored, what is transient, and how much
 
@@ -1877,14 +1904,16 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 |---|---|
 | ≥ 90 columns | Full: sidebar 24 columns, pane, input, status bar. |
 | 60–89 | Narrow sidebar, 14 columns: names cut with `…`, counts kept. |
-| < 60 | No sidebar. A one-line room header shows `#room · server · 3 unread elsewhere`. The switcher is the way to move. |
+| < 60 | No sidebar. A one-line room header shows `#room · server · 3 unread elsewhere (1)`, the mentions among them in parentheses; `3 unread` where that does not fit, the server's title giving way first. The switcher is the way to move. |
 | < 30 columns or < 8 rows | A single line: `apron-tui: terminal too small`. |
 
 - **Status bar**, by priority; what does not fit is dropped from the right:
   mode badge, connection state, server title, outbox count, typing line, key
   hint. Only the badge has a background, in the mode's color (`INSERT` blue,
   `SELECT` yellow); without color it is reverse video. The key hint is dim,
-  on the right (M2.2b mockup).
+  on the right (M2.2b mockup). While the terminal is not attended (D§4.5)
+  the hint is `away · not marking read · any key` (or `idle`), in the
+  warning color, shorter where it does not fit (M2.2f mockup).
 - **Lines:** a `│` between the sidebar and the pane and a `─` above the
   input, joined by `┴` (ASCII `|`, `-`, `+`). They cost one column and one
   row, and work without color (M2.2b mockup).
@@ -2104,7 +2133,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Server heading | `server.title`, with the address host next to it (§3.1) | - | Address only |
 | Joined threads nested under their room | `parent_room_id` (§4.2) | `rooms` | Not shown |
 | Private marker `🔒` (ASCII `[p]`) | `private: true` (§4.2.4) | `rooms` | None |
-| Unread `●` and bold; mentions `(3)`; lower bound `3+`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
+| Unread `●` and bold; mentions `(3)`; lower bound `(3+)`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
 | Thread "changed" `◦` | D§6.4 | `rooms` | - |
 | Muted `[m]` and dim | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
@@ -2131,7 +2160,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `->`). A public thread has no `#` to tell it from a private one, so a
   lock (or `[p]`) at the start of its title is dropped; a private thread
   keeps its lock wherever it is named, `#room › 🔒 thread`. The current
-  room is drawn in reverse video, in every mode. A room the session tracks shows `…` at
+  room is drawn in reverse video, in every mode. **Unread marks** (the
+  M2.2f mockup's decision 1A): at the row's end, after a space, `●` (ASCII
+  `o`) for unread messages, the mention count `(2)` in the mention color
+  in its place when one mentions me, `(2+)` for a lower bound; the name
+  bold. On the current room's row the mark keeps its weight in the row's
+  reverse video. The switcher's rows carry the same marks. A room the session tracks shows `…` at
   the row's end until it has recovered once, or its recovery failed (the
   failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
   it tracks; the UI does not work it out. Under 60 columns there
@@ -2195,7 +2229,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
 | Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
 | Long messages | A message over 30 lines is folded to 10 with `… 42 more lines · Enter`; Enter in selection mode unfolds. | - | - |
-| "New messages" divider | Read cursor `R` | - | Local cursor |
+| "New messages" divider | Read cursor `R` (D§4.5). A heavy red rule across the pane with `new messages` at its right, `━` (ASCII `=`), after a blank row and before the first unread message's header (M2.2f mockup, decision 2A). | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
 | Loading | `loading…` until the room's first page arrives | `history` | - |
 | Scrolling to the top loads older | `LoadOlder` (D§6.4) | `history` | "No earlier messages on this server" |

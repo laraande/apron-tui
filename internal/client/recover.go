@@ -606,6 +606,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	// is fine. It applies only to an H that a frame gave.
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
+		l.st.forgetRead(room) // another log: R was the old one's
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -988,6 +989,7 @@ func (l *loop) knownOf(user string) map[string]proto.LogID {
 func (l *loop) forget(room string) {
 	// A room left or reset is opened again by watching it (N91).
 	delete(l.st.opened, room)
+	l.st.forgetRead(room)
 	if l.st.known != nil {
 		delete(l.knownOf(l.st.userID), room)
 	}

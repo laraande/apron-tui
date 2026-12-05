@@ -1,0 +1,21 @@
+[1mExample Chat[m  [2m│[m [2m▏ [mmessage g                                             
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[1;7m#general[m[7m [m[1;7m ●[m [2m│[m [1mcarol[m  [2m08:07[m                                            
+[2m2 [m#ops        [2m│[m [2m▏ [mmessage h                                             
+              [2m│[m                                                         
+[1m…example:8443[m [2m│[m ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[1m new messages[m
+[2msigned out[m    [2m│[m [1mbob[m  [2m08:08[m                                              
+              [2m│[m [2m▏ [mmessage i                                             
+              [2m│[m                                                         
+              [2m│[m [1mcarol[m  [2m08:09[m                                            
+              [2m│[m [2m▏ [mmessage j                                             
+              [2m│[m                                                         
+              [2m│[m [1mbob[m  [2m08:10[m                                              
+              [2m│[m [2m▏ [mmessage k                                             
+              [2m│[m                                                         
+              [2m│[m [1mcarol[m  [2m08:11[m                                            
+              [2m│[m [2m▏ [mmessage l                                             
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;7m INSERT [m live[2m · [mExample Chat                   [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,18

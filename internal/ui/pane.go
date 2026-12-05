@@ -94,7 +94,12 @@ type paneData struct {
 	retrying bool
 	items    []item
 	dirty    bool // items are to be built again
-	rev      int  // counts the builds: the layout's cache key
+	// The "new messages" divider (unread.go): after message div, when
+	// hasDiv; divK is the item it goes above, -1 for none.
+	div    store.LogID
+	hasDiv bool
+	divK   int
+	rev    int // counts the builds: the layout's cache key
 	// parsed holds each message's parsed snapshot, by message_id, for the
 	// snapshot's log_id; bodies its rendered body (paneBody).
 	parsed map[store.LogID]parsedMsg
@@ -147,7 +152,7 @@ func (m *Shell) paneOf(ref roomRef) *paneData {
 	}
 	p := m.panes[ref]
 	if p == nil {
-		p = &paneData{parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}}
+		p = &paneData{parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}, divK: -1}
 		m.panes[ref] = p
 	}
 	return p
@@ -401,6 +406,11 @@ func (p *paneData) build(youID, youName string) {
 		p.items = append(p.items, ownItem(o))
 	}
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
+	you := p.you() // the session's user_id, as for reactions
+	if you == "" {
+		you = youID
+	}
+	p.divK = p.divAt(you)
 	for k := range p.bodies {
 		if _, ok := slices.BinarySearchFunc(p.items, k, func(it item, k itemKey) int { return it.key.cmp(k) }); !ok {
 			delete(p.bodies, k)
@@ -420,6 +430,7 @@ const (
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
+	partDivider               // the "new messages" divider (unread.go)
 )
 
 // prow is one row of the pane's layout.
@@ -541,7 +552,13 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 				add(nil, -1, partNone)
 			}
 			add(m.daySep(at, now, w), -1, partDay)
-		} else if head[k] {
+		}
+		switch {
+		case k == p.divK:
+			// The divider: a blank row, then the rule; a header follows.
+			add(nil, -1, partNone)
+			add(m.divider(w), -1, partDivider)
+		case head[k] && !newDay[k]:
 			add(nil, -1, partNone)
 		}
 		c.first[k] = len(c.rows)
@@ -586,7 +603,7 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 		}
 		day := it.at.In(m.zone()).Format(time.DateOnly)
 		newDay[k], lastDay = day != lastDay, day
-		head[k] = newDay[k] || it.notice || p.items[k-1].notice || p.items[k-1].local != nil ||
+		head[k] = newDay[k] || k == p.divK || it.notice || p.items[k-1].notice || p.items[k-1].local != nil ||
 			it.userID != p.items[k-1].userID || it.at.Sub(groupAt) > groupSpan
 		if head[k] {
 			groupAt = it.at
@@ -614,11 +631,14 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	if head[k] {
 		rows++ // the header
 	}
+	if newDay[k] {
+		rows += 1 + b2i(k > 0) // the separator, after a blank row
+	}
 	switch {
-	case newDay[k] && k > 0:
-		rows += 2 // a blank row and the separator
-	case newDay[k] || head[k]:
-		rows++ // the separator, or a blank row
+	case k == p.divK:
+		rows += 2 // a blank row and the divider
+	case head[k] && !newDay[k]:
+		rows++ // a blank row
 	}
 	return rows
 }
