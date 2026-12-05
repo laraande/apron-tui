@@ -209,6 +209,60 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** alerts are on, Dependabot opens its first PR or reports
   none due, and README's Development section says how its PRs are handled.
 
+### Hand-check reports on Pages, and an independent runner
+
+- **What:** a hand check (`make handcheck PR=<n>`) writes its report to
+  the local cache, and with #75 (open) will be able to post its results on
+  the pull request as a text comment; the styled report and screens stay
+  on the machine that ran it, and only the author's machine runs it.
+- **Proposal:** docs/HANDCHECK.md: first a recording of each run, stepped
+  through frame by frame on the report page; then publishing from the Mac
+  to this repository's `gh-pages` under `handcheck/pr-<n>/`, with
+  a link to the page in the comment; a
+  `run.json` with all a run needs to be repeated; later a check run per
+  runner from a GitHub App per runner, and a runner on the Pi that
+  re-checks open pull requests in a container with no token, no private
+  files, and no network beyond its own server while the client runs. Five
+  pull requests, listed there.
+- **Why later:** the comment (#75) comes first, then the recording (pull
+  request 1 in docs/HANDCHECK.md); open questions in
+  docs/HANDCHECK.md (who holds write access once the Apps publish, which
+  pull requests the Pi runs).
+- **Done when:** a pull request shows a `handcheck (pi)` check from the
+  Pi's App, linking to a published report that `run.json`'s command
+  repeats.
+
+### One hand-check comment per pull request
+
+- **What:** each published hand check posts a new comment, so a pull
+  request checked after several pushes collects a comment per run.
+- **Proposal:** the runner keeps one comment per pull request and runner,
+  found by a hidden marker in its body (`<!-- handcheck:mac -->`) among
+  the comments the signed-in user wrote, and edits it on each run: the
+  latest run on top, earlier runs as one line each (commit, result, link
+  to its page). As Codecov and preview bots do.
+- **Why later:** chosen during the design of hand-check publishing
+  (2026-12-05): the recording and publishing come first.
+- **Done when:** a second run on the same pull request edits the
+  runner's comment instead of adding one, and the earlier run is still
+  listed with its link.
+
+### Approved screen baselines for hand checks
+
+- **What:** a hand check asserts what it names ("this text, in red, above
+  that"); a change to anything else on the screen passes unnoticed.
+- **Proposal:** as visual-regression tools do (Chromatic, Percy, Argos),
+  each judged screen is compared with an approved baseline kept in the
+  repository (the screen as text plus its colors, like the teatest
+  goldens); a difference is shown on the report and needs approving,
+  which commits the new baseline in the pull request.
+- **Why later:** chosen during the design of hand-check publishing
+  (2026-12-05); scenario checks come first, and baselines need a way to
+  approve changes and to ignore what always changes (times, ports).
+- **Done when:** a pull request that changes a screen a scenario looks at
+  shows the difference on its report, and approving it updates the
+  baseline.
+
 ### Sign-in conformance in CI
 
 - **What:** `go test -tags conformance ./cmd/apron-conform-adapter` runs the
