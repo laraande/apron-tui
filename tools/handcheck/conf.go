@@ -13,6 +13,7 @@ import (
 // fills in: {bin}, {config}, {state}, {address}, {listen}, {name}.
 type conf struct {
 	path string
+	root string // relative paths in it start here: its folder, or the checkout's for a pull request's copy
 	vals map[string][]string
 }
 
@@ -37,7 +38,7 @@ func readConf(path string) (*conf, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &conf{path: path, vals: map[string][]string{}}
+	c := &conf{path: path, root: filepath.Dir(path), vals: map[string][]string{}}
 	for i, line := range strings.Split(string(data), "\n") {
 		w, err := tokenize(line)
 		if err != nil {

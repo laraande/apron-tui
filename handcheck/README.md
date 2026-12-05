@@ -1,27 +1,30 @@
 # Hand-check scenarios
 
-Each pull request's "Try it by hand" checkboxes can come with a scenario
-here, a short script that `tools/handcheck` plays in rex: it builds
-apron-tui from a checkout and aprond at the commit in `handcheck.conf`,
-starts the server with nothing in it, sets up accounts, rooms and
-messages, runs apron-tui in panes of the `handcheck` window, and checks
-what each pane shows. It prints PASS or FAIL per check, and on a failure
-the line that failed and the screen it saw.
+Each pull request's "Try it by hand" can come with a scenario here, a
+short script that `tools/handcheck` plays in rex: it builds apron-tui and
+aprond (at the commit in `handcheck.conf`), starts the server with
+nothing in it, sets up accounts, rooms and messages, runs apron-tui in
+panes of the `handcheck` window, and checks what each pane shows. It
+prints PASS or FAIL per check, and the link to a report.
 
 ```sh
-# from the repository root, inside rex
-go run ./tools/handcheck handcheck/m2.2f3.hc
-# the client from another checkout, such as a pull request's worktree
-go run ./tools/handcheck -client ../apron-tui-pr handcheck/m2.2f3.hc
-# stop before each step: look, or press keys in the pane, then Enter
-go run ./tools/handcheck -step handcheck/m2.2f3.hc
+# inside rex, from any checkout of this repository
+make handcheck PR=73     # pull request 73: built at its head, its scenarios
+make handcheck           # this checkout as it is, with the scenarios it adds or changes
+make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
+make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 ```
 
+`PR=` fetches the pull request's head into `refs/handcheck/pr-N` (no
+branch is switched or changed, and no worktree is made), builds the
+client at it as committed, and plays the scenarios the pull request adds
+or changes under `handcheck/`, as it has them. Without `PR=`, the client
+is this checkout's files as they are, and the scenarios are the ones it
+adds or changes against `origin/main`, committed or not.
+
 It needs `../apron-server-go` beside this repository with the commit named
-in `handcheck.conf`, and rex (`REX_SESSION` is set inside it; otherwise
-pass `-session`). Other flags: `-timeout` (how long a check waits for the
-screen, 5s), `-size` (the panes' size when no rex app is showing them,
-100x30), `-window` (the window's label, `handcheck`).
+in `handcheck.conf`, and rex. `go run ./tools/handcheck -help` lists the
+flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).
 
 ## Judging a run: the report, not the panes
 

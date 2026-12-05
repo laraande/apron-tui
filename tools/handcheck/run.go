@@ -15,14 +15,16 @@ import (
 
 // runner plays a scenario against a fresh server and fresh client files.
 type runner struct {
-	c        *conf
-	rex      *rexDriver
-	out      io.Writer
-	in       *bufio.Reader
-	stepMode bool
-	timeout  time.Duration
-	cols     int
-	rows     int
+	c          *conf
+	rex        *rexDriver
+	out        io.Writer
+	in         *bufio.Reader
+	stepMode   bool
+	ref        string // -ref: build the client at this branch of the checkout
+	clientDesc string // for the report
+	timeout    time.Duration
+	cols       int
+	rows       int
 
 	dir, config, state string
 	client             string
@@ -89,13 +91,23 @@ func (r *runner) prepare(checkout string, steps []step) error {
 	if err := r.checkEnv(r.clientEnv()); err != nil {
 		return err
 	}
-	fmt.Fprintln(r.out, "building the client in", checkout)
-	if r.client, err = buildClient(checkout, r.c.vals["client-build"][0], r.dir); err != nil {
-		return err
+	if r.ref != "" {
+		var commit string
+		fmt.Fprintln(r.out, "building the client at", r.ref, "from", checkout)
+		if r.client, commit, err = buildClientAt(checkout, r.ref, r.c.vals["client-build"][0], filepath.Join(base, "client")); err != nil {
+			return err
+		}
+		r.clientDesc = r.ref + " (" + commit[:12] + ") in " + checkout
+	} else {
+		fmt.Fprintln(r.out, "building the client in", checkout)
+		if r.client, err = buildClient(checkout, r.c.vals["client-build"][0], r.dir); err != nil {
+			return err
+		}
+		r.clientDesc = checkout + " as it is"
 	}
 	repo := r.c.vals["server-repo"][0]
 	if !filepath.IsAbs(repo) {
-		repo = filepath.Join(filepath.Dir(r.c.path), repo)
+		repo = filepath.Join(r.c.root, repo)
 	}
 	fmt.Fprintln(r.out, "building the server at", r.c.vals["server-commit"][0], "from", repo)
 	srv, err := buildServer(repo, r.c.vals["server-commit"][0], r.c.vals["server-build"][0], filepath.Join(base, "server"))

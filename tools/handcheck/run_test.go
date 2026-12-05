@@ -456,7 +456,8 @@ func TestRunFlags(t *testing.T) {
 		args []string
 		want string
 	}{
-		{nil, "usage"},
+		{[]string{"-session", "s", "-pr", "12a"}, "not a pull request number"},
+		{[]string{"-session", "s", "-pr", "7", "-ref", "x"}, "give one"},
 		{[]string{"-size", "10", "x.hc"}, "COLUMNSxROWS"},
 		{[]string{"-session", "", "x.hc"}, "no rex session"},
 		{[]string{"-session", "s", filepath.Join(t.TempDir(), "missing.hc")}, "no such file"},
@@ -773,5 +774,43 @@ func TestWriteRefusesAnOversizedMessage(t *testing.T) {
 	w := &wsConn{c: a}
 	if err := w.Write(make([]byte, maxMessage+1)); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Errorf("Write: %v", err)
+	}
+}
+
+// -ref builds the client from a branch of its repository, as committed:
+// no worktree, and the checkout's own changes do not count.
+func TestBuildClientAtRef(t *testing.T) {
+	repo := t.TempDir()
+	write(t, repo, "go.mod", "module example.test/cli\n\ngo 1.21\n")
+	write(t, repo, "cmd/c/main.go", "package main\n\nfunc main() {}\n")
+	git := func(args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Env = cleanGitEnv(os.Environ())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("add", ".")
+	git("commit", "-q", "-m", "x")
+	git("branch", "m2/state")
+	write(t, repo, "cmd/c/main.go", "package main\n\nthis does not compile\n")
+	cache := t.TempDir()
+	bin, sha, err := buildClientAt(repo, "m2/state", "./cmd/c", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sha != git("rev-parse", "m2/state") || !strings.HasPrefix(bin, filepath.Join(cache, sha)) {
+		t.Errorf("built %s at %s", bin, sha)
+	}
+	for _, bad := range []string{"-x", "--output=/tmp/x", "a b", ""} {
+		if _, _, err := buildClientAt(repo, bad, "./cmd/c", cache); err == nil || !strings.Contains(err.Error(), "not a branch") {
+			t.Errorf("ref %q: %v", bad, err)
+		}
+	}
+	if _, _, err := buildClientAt(repo, "no/such", "./cmd/c", cache); err == nil || !strings.Contains(err.Error(), "fetch") {
+		t.Errorf("unknown ref: %v", err)
 	}
 }

@@ -5,7 +5,7 @@
 // failure the screen it saw, and writes a report page with the screen
 // each check was judged on.
 //
-//	handcheck [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window handcheck] <scenario.hc>
+//	handcheck [-pr N | -ref BRANCH] [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window handcheck] <scenario.hc>
 //
 // The scenario language and the project file are described in
 // handcheck/README.md of the project that uses it; the project file,
@@ -42,17 +42,23 @@ var errFailed = errors.New("a check failed")
 
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet("handcheck", flag.ContinueOnError)
-	client := fs.String("client", ".", "the checkout to build the client from")
+	client := fs.String("client", ".", "the checkout (or repository, with -ref or -pr) to build the client from")
+	ref := fs.String("ref", "", "build the client at this branch, tag or commit of -client's repository, as committed")
+	pr := fs.String("pr", "", "a pull request: fetch its head (into refs/handcheck/), build the client there, and play the scenarios it adds or changes")
+	remote := fs.String("remote", "origin", "the remote of -pr, and of -base")
+	baseBranch := fs.String("base", "main", "the branch that scenarios are changed against")
+	folder := fs.String("scenarios", "handcheck", "the folder of scenarios, in the repository")
 	stepMode := fs.Bool("step", false, "stop before each step until Enter is pressed")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long a check waits for the screen")
 	size := fs.String("size", "100x30", "the client panes' size, COLUMNSxROWS")
 	window := fs.String("window", "handcheck", "the label of the rex window to use")
 	session := fs.String("session", os.Getenv("REX_SESSION"), "the rex session (default $REX_SESSION)")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: handcheck [flags] [scenario.hc...]\n\nWith no scenario: those the pull request (-pr) or this checkout adds or changes.")
+		fs.PrintDefaults()
+	}
 	if err := fs.Parse(args); err != nil {
 		return err
-	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: handcheck [flags] <scenario.hc>")
 	}
 	var cols, rows int
 	if _, err := fmt.Sscanf(*size, "%dx%d", &cols, &rows); err != nil || cols < 20 || rows < 5 {
@@ -61,7 +67,73 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if *session == "" {
 		return fmt.Errorf("no rex session: run it in rex, or pass -session")
 	}
-	script := fs.Arg(0)
+	if *pr != "" && *ref != "" {
+		return fmt.Errorf("-pr and -ref: give one")
+	}
+	checkout, err := filepath.Abs(*client)
+	if err != nil {
+		return err
+	}
+	scripts := fs.Args()
+	confRoot := "" // a pull request's copy of the scenarios still finds the server beside the checkout
+	what := "this checkout"
+	if *pr != "" {
+		head, baseRef, err := fetchPR(checkout, *remote, *baseBranch, *pr)
+		if err != nil {
+			return err
+		}
+		*ref, what = head, "pull request "+*pr
+		if len(scripts) == 0 {
+			cache, err := os.UserCacheDir()
+			if err != nil {
+				return err
+			}
+			dir := filepath.Join(cache, "handcheck", "pr", *pr)
+			if scripts, err = prScenarios(checkout, head, baseRef, *folder, dir); err != nil {
+				return err
+			}
+			confRoot = filepath.Join(checkout, filepath.FromSlash(*folder))
+		}
+	} else if len(scripts) == 0 {
+		if scripts, err = localScenarios(checkout, *remote, *baseBranch, *folder); err != nil {
+			return err
+		}
+	}
+	if len(scripts) == 0 {
+		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
+	}
+	o := options{checkout: checkout, ref: *ref, confRoot: confRoot, stepMode: *stepMode,
+		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}
+	failed := false
+	for i, script := range scripts {
+		if len(scripts) > 1 {
+			fmt.Fprintf(stdout, "\n=== %s (%d of %d)\n", script, i+1, len(scripts))
+		}
+		err := runOne(o, script, stdin, stdout)
+		if errors.Is(err, errFailed) {
+			failed = true
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", script, err)
+		}
+	}
+	if failed {
+		return errFailed
+	}
+	return nil
+}
+
+type options struct {
+	checkout, ref, confRoot string
+	stepMode                bool
+	timeout                 time.Duration
+	cols, rows              int
+	session, window         string
+}
+
+// runOne plays one scenario and writes its report.
+func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	steps, err := parseFile(script)
 	if err != nil {
 		return err
@@ -74,25 +146,24 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	checkout, err := filepath.Abs(*client)
-	if err != nil {
-		return err
+	if o.confRoot != "" {
+		c.root = o.confRoot
 	}
 	r := &runner{
-		c: c, rex: &rexDriver{r: rexCLI{}, session: *session, window: *window},
-		out: stdout, in: bufio.NewReader(stdin), stepMode: *stepMode,
-		timeout: *timeout, cols: cols, rows: rows,
+		c: c, rex: &rexDriver{r: rexCLI{}, session: o.session, window: o.window},
+		out: stdout, in: bufio.NewReader(stdin), stepMode: o.stepMode, ref: o.ref,
+		timeout: o.timeout, cols: o.cols, rows: o.rows,
 		panes: map[string]string{}, actors: map[string]*actor{},
 		rooms: map[string]string{}, members: map[string]map[string]bool{},
 	}
 	defer r.closeActors()
-	if err := r.prepare(checkout, steps); err != nil {
+	if err := r.prepare(o.checkout, steps); err != nil {
 		return err
 	}
 	started := time.Now()
 	results := r.play(steps)
 	rep := report{
-		Scenario: script, Client: checkout, Server: c.vals["server-commit"][0],
+		Scenario: script, Client: r.clientDesc, Server: c.vals["server-commit"][0],
 		Started: started.Format("2006-01-02 15:04:05"), Checks: r.checks,
 	}
 	if b, err := os.ReadFile(r.logPath); err == nil {
@@ -122,7 +193,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	} else {
 		fmt.Fprintln(stdout, "\nreport: file://"+p)
 	}
-	return summary(stdout, results, *window)
+	return summary(stdout, results, o.window)
 }
 
 func summary(w io.Writer, results []result, window string) error {

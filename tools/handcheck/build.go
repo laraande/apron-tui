@@ -21,6 +21,10 @@ func buildClient(checkout, pkg, dir string) (string, error) {
 	return bin, goBuild(checkout, pkg, bin)
 }
 
+// refRE is what -ref takes: a branch, tag or commit name, never an
+// option or a revision expression.
+var refRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./-]*$`)
+
 // buildServer builds the server at a commit, once: the binary is kept in
 // cache/<commit>. The commit is read from the repository with git
 // archive, so its checkout is left as it is.
@@ -28,13 +32,41 @@ func buildServer(repo, commit, pkg, cache string) (string, error) {
 	if !commitRE.MatchString(commit) {
 		return "", fmt.Errorf("server-commit %q: not a commit hash", commit)
 	}
-	rp := exec.Command("git", "-C", repo, "rev-parse", "--verify", "--quiet", commit+"^{commit}")
+	full, err := resolve(repo, commit)
+	if err != nil {
+		return "", err
+	}
+	return buildCommit(repo, full, pkg, cache)
+}
+
+// buildClientAt builds the client at a branch (or tag, or commit) of its
+// repository, as committed: no worktree or switch needed, and the
+// checkout's own changes do not count. It returns the commit too.
+func buildClientAt(repo, ref, pkg, cache string) (bin, commit string, err error) {
+	if !refRE.MatchString(ref) || strings.Contains(ref, "..") {
+		return "", "", fmt.Errorf("-ref %q: not a branch, tag or commit name", ref)
+	}
+	if commit, err = resolve(repo, ref); err != nil {
+		return "", "", err
+	}
+	bin, err = buildCommit(repo, commit, pkg, cache)
+	return bin, commit, err
+}
+
+// resolve is the full hash of rev's commit in repo.
+func resolve(repo, rev string) (string, error) {
+	rp := exec.Command("git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options", rev+"^{commit}")
 	rp.Env = cleanGitEnv(os.Environ())
 	out, err := rp.Output()
 	if err != nil {
-		return "", fmt.Errorf("%s has no commit %s (fetch it there first)", repo, commit)
+		return "", fmt.Errorf("%s has no commit %s (fetch it there first)", repo, rev)
 	}
-	full := strings.TrimSpace(string(out))
+	return strings.TrimSpace(string(out)), nil
+}
+
+// buildCommit builds pkg at the full commit hash, once, into
+// cache/<commit>.
+func buildCommit(repo, full, pkg, cache string) (string, error) {
 	dir := filepath.Join(cache, full)
 	bin := filepath.Join(dir, "server")
 	if _, err := os.Stat(bin); err == nil {
