@@ -123,7 +123,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <span class="id">M2.2f</span> count a room joined while running as unread (M2.2f1)</li><li title="feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)"><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <span class="id">M2.2f</span> the bell, with notify and notify_about in config.toml (M2.2f2)</li><li class="off" title="feat(ui): start in the last run&#39;s room, with the divider where you read to (M2.2f3)"><a href="https://github.com/laraande/apron-tui/pull/73">#73</a> start in the last run&#39;s room, with the divider where you read to (M2.2f3)</li><li class="off" title="build: a Makefile, and a hand-check runner played with make handcheck PR=N"><a href="https://github.com/laraande/apron-tui/pull/74">#74</a> a Makefile, and a hand-check runner played with make handcheck PR=N</li><li class="off" title="feat(handcheck): offer to post a pull request run&#39;s report as a comment"><a href="https://github.com/laraande/apron-tui/pull/75">#75</a> offer to post a pull request run&#39;s report as a comment</li><li class="off" title="docs(handcheck): recordings, publishing and independent runs for hand checks"><a href="https://github.com/laraande/apron-tui/pull/76">#76</a> recordings, publishing and independent runs for hand checks</li></ul></dd>
   <dt>To plan</dt><dd>2 of 6 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(handcheck): a recording of each run, with a frame stepper on the report"><a href="https://github.com/laraande/apron-tui/pull/77">#77</a> a recording of each run, with a frame stepper on the report</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(handcheck): a recording of each run, with a frame stepper and playback"><a href="https://github.com/laraande/apron-tui/pull/77">#77</a> a recording of each run, with a frame stepper and playback</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1)</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 6 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/71">#71</a></p><ul><li><b>Code review (high):</b> 6 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b> found the same main problem as the code review, a missing track isn&#39;t a join, in three forms (history gained later, pending rooms at a disconnect, N70).</li><li><b>Re-check of the fixes:</b> found that the joined mark was never cleared, so a joined room you had read would turn all-unread again after an N3 restart.</li></ul>
@@ -163,8 +163,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/69">#69</a></p><ul><li><b>Security review:</b> one finding, fixed.</li><li><b>Code review:</b> six findings, all fixed:</li><li><b>Re-check of the fixes:</b> five findings, fixed by hand:</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/70">#70</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), all fixed with a test that failed first:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): no spec MUST broken.</li><li><b>Re-check of the fixes</b> (spec-architect): no blocking bug.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>67 runs: 61 passed, 6 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>66 runs: 66 passed · median 1 min</dd>
+  <dt>CI</dt><dd>66 runs: 60 passed, 6 cancelled · median 2 min</dd>
+  <dt>CodeQL</dt><dd>65 runs: 65 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 29 min, longest 7 h 27 min (<a href="https://github.com/laraande/apron-tui/pull/55">#55</a>)</dd>
  </dl>
 </article>
@@ -289,7 +289,7 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Open previews</h2>
- <ul><li><a href="https://github.com/laraande/apron-tui/pull/77">#77</a> <span class="tag">draft</span> feat(handcheck): a recording of each run, with a frame stepper on the report
+ <ul><li><a href="https://github.com/laraande/apron-tui/pull/77">#77</a> feat(handcheck): a recording of each run, with a frame stepper and playback
  <span class="links"><a class="mock" href="pr-preview/pr-77/mockups/handcheck-recording.html">handcheck-recording</a> · <a href="pr-preview/pr-77/">preview</a></span></li></ul>
 </section>
 <section>
