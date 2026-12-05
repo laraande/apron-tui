@@ -161,7 +161,7 @@ func TestUntar(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dir, "link")); err == nil {
 		t.Error("a symlink was written")
 	}
-	for _, bad := range []string{"../escape", "/abs", "a/../../escape"} {
+	for _, bad := range []string{"../escape", "/abs", "a/../../escape", "a/../b", ""} {
 		if err := untar(mk([2]string{bad, "x"}), t.TempDir()); err == nil {
 			t.Errorf("%s is accepted", bad)
 		}

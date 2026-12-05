@@ -84,11 +84,13 @@ func untar(r io.Reader, dir string) error {
 		if err != nil {
 			return err
 		}
-		name := filepath.Clean(h.Name)
-		if filepath.IsAbs(name) || name == ".." || strings.HasPrefix(name, ".."+string(filepath.Separator)) {
+		// IsLocal: relative, no "..", and not a reserved name. A ".." anywhere
+		// is refused too, even when it would stay inside: git archive of a Go
+		// module never writes one.
+		if !filepath.IsLocal(h.Name) || strings.Contains(h.Name, "..") {
 			return fmt.Errorf("archive path %q leaves the directory", h.Name)
 		}
-		p := filepath.Join(dir, name)
+		p := filepath.Join(dir, filepath.Clean(h.Name))
 		switch h.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(p, 0o755); err != nil {

@@ -765,3 +765,13 @@ func TestReportShowsNoStaleScreen(t *testing.T) {
 		t.Errorf("the failed step on pane 2: %+v", steps[2])
 	}
 }
+
+func TestWriteRefusesAnOversizedMessage(t *testing.T) {
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+	w := &wsConn{c: a}
+	if err := w.Write(make([]byte, maxMessage+1)); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Errorf("Write: %v", err)
+	}
+}

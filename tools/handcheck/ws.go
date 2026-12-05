@@ -94,8 +94,11 @@ func (w *wsConn) Write(msg []byte) error {
 }
 
 func (w *wsConn) writeFrame(op byte, payload []byte) error {
-	hdr := []byte{0x80 | op}
 	n := len(payload)
+	if n > maxMessage {
+		return fmt.Errorf("websocket: a %d-byte message is too large (limit %d)", n, maxMessage)
+	}
+	hdr := []byte{0x80 | op}
 	switch {
 	case n < 126:
 		hdr = append(hdr, 0x80|byte(n))
