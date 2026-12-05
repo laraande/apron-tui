@@ -1,27 +1,27 @@
 {
  "date": "2026-12-04",
- "commit": "99c01a9d8970f01515c2db4e4abfabb5de575414",
+ "commit": "508e705a5fba62d2ffd3062b514fa6b1beba3ce1",
  "lines": {
   "ci": 671,
-  "docs": 10263,
+  "docs": 10338,
   "integration": 187,
-  "production": 18083,
-  "testdata": 4113,
+  "production": 18765,
+  "testdata": 4344,
   "testinfra": 613,
-  "tests": 24219,
+  "tests": 24880,
   "tooling": 3751,
-  "website": 4399
+  "website": 5127
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 4820,
-   "tests": 4282
+   "code": 5298,
+   "tests": 4604
   },
   {
    "path": "internal/client",
-   "code": 3199,
-   "tests": 6202
+   "code": 3225,
+   "tests": 6308
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/store",
-   "code": 1488,
-   "tests": 2211
+   "code": 1666,
+   "tests": 2444
   },
   {
    "path": "internal/auth",
@@ -102,8 +102,8 @@
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 974,
- "avg_cyclo": 5.27,
+ "funcs": 1003,
+ "avg_cyclo": 5.34,
  "hot": [
   {
    "score": 70,
@@ -118,7 +118,7 @@
    "at": "internal/render/markdown.go:214"
   },
   {
-   "score": 55,
+   "score": 56,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
    "at": "internal/store/room.go:156"
@@ -142,6 +142,12 @@
    "at": "cmd/apron-tui/login.go:128"
   },
   {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).stateEvent",
+   "at": "internal/ui/states.go:91"
+  },
+  {
    "score": 41,
    "pkg": "store",
    "func": "(*Store).evictSteps",
@@ -151,11 +157,15 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1601
+   "lines": 1602
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1362
+   "lines": 1367
+  },
+  {
+   "file": "internal/ui/pane.go",
+   "lines": 935
   },
   {
    "file": "cmd/apron-tui/signin.go",
@@ -166,12 +176,8 @@
    "lines": 870
   },
   {
-   "file": "internal/ui/pane.go",
-   "lines": 870
-  },
-  {
    "file": "internal/ui/view.go",
-   "lines": 803
+   "lines": 828
   }
  ]
 }
