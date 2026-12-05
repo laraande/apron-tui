@@ -474,7 +474,12 @@ submodule.
 
 ```sh
 go test -race ./...
+make check        # all that CI runs (make help lists the targets)
 ```
+
+To check a pull request by hand, run `make handcheck PR=<number>` inside
+rex: it plays the pull request's scenarios against a fresh local server
+and writes a report ([handcheck/README.md](handcheck/README.md)).
 
 The spec's sign-in conformance tests check how `apron-tui login` and `tail`
 sign in, including against hostile servers. Run them for any change to
@@ -482,6 +487,7 @@ sign-in (they need [uv](https://docs.astral.sh/uv/)):
 
 ```sh
 go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+make conform      # the same, only when the branch changes sign-in code
 ```
 
 [docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to
