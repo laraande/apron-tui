@@ -84,7 +84,8 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	if cfg.ASCII != nil {
 		ascii = *cfg.ASCII
 	}
-	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != ""}
+	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter}
 	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1

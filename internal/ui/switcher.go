@@ -282,6 +282,15 @@ func (m *Shell) switchRow(mt match, w int, chosen bool) line {
 		}
 		flush()
 	}
+	// The sidebar's mark (the M2.2f mockup), before the server tag.
+	if r := m.roomOf(mt.row.ref); r != nil {
+		if mk, ok := m.mark(r, false); ok {
+			if chosen && mk.st != stMention {
+				mk.st = stChosen
+			}
+			tag = append(line{mk}, tag...)
+		}
+	}
 	room := w - tag.width()
 	name = name.fit(room)
 	if chosen {

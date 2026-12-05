@@ -1,0 +1,23 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[1;7m🔒 ada, …[m[1;7m ●[m [2m│[m                                                         
+[2m2 [m[1m#design-…[m[1m ●[m [2m│[m                                                         
+[2m3 [m#general    [2m│[m                                                         
+[2m4 [m[1m#ops[m   [1;33m (2)[m [2m│[m                                                         
+[2m5 [m[2m ↳ [mdeploy … [2m│[m                                                         
+[2m6 [m[2m ↳ [mpager r… [2m│[m                                                         
+[2m7 [m#random  [2m …[m [2m│[m                                                         
+              [2m│[m                                                         
+[1mHome Lab[m      [2m│[m                                                         
+[2mhome.example[m  [2m│[m                                                         
+[2m8 [m#rm-1a07d4  [2m│[m                                                         
+[2m9 [m[1m#rm-4…[m[1;33m (1+)[m [2m│[m                                                         
+[2m  [m#rm-8c11e0  [2m│[m                                                         
+[2m  [m#rm-c07e3b  [2m│[m                                                         
+[2m  [m#rm-f3d2a6  [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;44;30m INSERT [m live[2m · [mExample Chat                   [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,20

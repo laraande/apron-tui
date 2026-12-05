@@ -37,13 +37,15 @@ type glyphs struct {
 	// with their up arrow (slice M2.2d4); the key hints' arrows.
 	mark, down, up string
 	left, right    string
+	// The unread mark (slice M2.2f1).
+	dot string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->"}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o"}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -83,6 +85,11 @@ const (
 	stCursorCur // its ▶ on the current room's row: bold, reverse video
 	// The pane's state rows (slice M2.2e).
 	stWarn // the failure and removed-account rows: the warning color
+	// Unread marks (slice M2.2f1).
+	stMention     // a mention count: bold, in the mention color (yellow)
+	stCurBold     // a mark or name on the current room's row: bold, reverse video
+	stDivider     // the divider's rule: red
+	stDividerText // the divider's words: bold, red
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -205,8 +212,22 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.ForegroundColor(paneColors[st-stAuthor0])
 	case stMark:
 		return a.Bold()
-	case stMarkRev, stCursorCur:
+	case stMarkRev, stCursorCur, stCurBold:
 		return a.Bold().Reverse(true)
+	case stMention:
+		a = a.Bold()
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Yellow)
+	case stDivider, stDividerText:
+		if st == stDividerText {
+			a = a.Bold()
+		}
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Red)
 	case stNewer:
 		return a.Reverse(true)
 	case stWarn:
@@ -252,6 +273,8 @@ func (m *Shell) View() tea.View {
 	v.AltScreen = true
 	v.WindowTitle = "apron-tui" // fixed: never server data (§8.1)
 	v.Cursor = cursor
+	// FocusIn and FocusOut, for the attended rule (docs/DESIGN.md §4.5).
+	v.ReportFocus = true
 	return v
 }
 
@@ -502,16 +525,29 @@ func (m *Shell) roomRow(k, w int) line {
 	if row.thread {
 		head = append(head, glyph(g.thread, stFaint))
 	}
+	cur := row.ref == m.cur
+	// The mark at the row's end, after a space, and the name bold while
+	// the room has unread messages (the M2.2f mockup's decision 1A).
 	var tail line
-	if r.tracked && !r.ready {
-		tail = line{glyph(" "+g.ell, stFaint)}
+	if mk, ok := m.mark(r, cur); ok {
+		tail = line{mk}
+	}
+	name := stPlain
+	if r.unreadName() {
+		name = stBold
 	}
 	room := max(w-head.width()-tail.width(), 0)
-	l := head.cat(line{sp(r.label(g, row.thread), stPlain)}.fit(room)).cat(tail).fit(w)
+	l := head.cat(line{sp(r.label(g, row.thread), name)}.fit(room)).cat(tail).fit(w)
 	switch {
-	case row.ref == m.cur:
+	case cur:
+		// Reverse video; what is bold stays bold in it, so the mark does
+		// not vanish into the bar.
 		for i := range l {
-			l[i].st = stCurrent
+			if l[i].st == stBold || l[i].st == stCurBold {
+				l[i].st = stCurBold
+			} else {
+				l[i].st = stCurrent
+			}
 		}
 		if isCursor {
 			l[0].st = stCursorCur
@@ -551,7 +587,30 @@ func (m *Shell) header(w int) line {
 	if row, ok := m.rowOfRef(m.cur); ok {
 		g := m.glyphs()
 		sep := glyph(g.sep, stFaint)
-		l := line{sp(m.fullName(row), stBold), sep, sp(s.nameIn(max(w-m.fullName(row).Width()-sep.text.Width(), minTitle)), stFaint)}
+		name := m.fullName(row)
+		// Unread elsewhere in place of the hint (docs/DESIGN.md §8.1, the
+		// M2.2f mockup): "· 2 unread elsewhere (1)", or "· 2 unread" where
+		// that does not fit; the server's title gives way first.
+		if n, men := m.elsewhere(); n > 0 {
+			var tail line
+			for _, words := range []string{" unread elsewhere", " unread"} {
+				tail = line{sep, glyph(strconv.Itoa(n)+words, stBold)}
+				if men > 0 {
+					tail = append(tail, glyph(" ("+strconv.Itoa(men)+")", stMention))
+				}
+				if name.Width()+sep.text.Width()+minTitle+tail.width() <= w {
+					break
+				}
+			}
+			if name.Width()+sep.text.Width()+minTitle+tail.width() > w {
+				// The title goes before the count is cut (found by the
+				// code review).
+				return append(line{sp(name, stBold)}, tail...)
+			}
+			room := w - name.Width() - sep.text.Width() - tail.width()
+			return append(line{sp(name, stBold), sep, sp(s.nameIn(room), stFaint)}, tail...)
+		}
+		l := line{sp(name, stBold), sep, sp(s.nameIn(max(w-name.Width()-sep.text.Width(), minTitle)), stFaint)}
 		if hint := glyph(g.sep+"Ctrl+K rooms", stFaint); l.width()+hint.text.Width() <= w {
 			l = append(l, hint)
 		}
@@ -689,6 +748,11 @@ func (m *Shell) status(w int) line {
 			hint = "Esc close"
 		}
 	}
+	hintSt := stFaint
+	if a := m.away(); a != "" && !m.welcome {
+		// Not attended (the M2.2f mockup's decision 3A), in every mode.
+		hints, hintSt = []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a}, stWarn
+	}
 	sepW := sanitize.Line(g.sep).Width()
 	need := func(n int, withHint bool) int {
 		t := badge.text.Width()
@@ -735,7 +799,7 @@ func (m *Shell) status(w int) line {
 	}
 	if withHint {
 		gap := w - l.width() - sanitize.Line(hint).Width()
-		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, stFaint))
+		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
 	}
 	return l.fit(w)
 }

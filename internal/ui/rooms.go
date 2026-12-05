@@ -38,6 +38,8 @@ type room struct {
 	people *client.People
 	pname  sanitize.Safe // its name from people, worked out by namePeople
 	key    string        // the sort key (sortKey)
+	// read is its read cursor and unread counts (unread.go).
+	read readState
 }
 
 // roomRef names a room: the server's index and the room_id.
@@ -210,6 +212,7 @@ func (s *server) untrackAll() {
 func (s *server) forgetRecovered() {
 	for _, r := range s.rooms {
 		r.ready = r.failed
+		r.read = readState{} // the session forgot the account's cursors
 	}
 }
 
@@ -235,7 +238,7 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		for _, c := range ev.Joined {
 			r := newRoom(c)
 			if o := old[c.ID]; o != nil {
-				r.ready, r.failed = o.ready, o.failed
+				r.ready, r.failed, r.read = o.ready, o.failed, o.read
 			}
 			s.addRoom(r)
 		}
@@ -248,7 +251,7 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 			}
 			r := newRoom(c)
 			if o != nil {
-				r.ready, r.failed = o.ready, o.failed
+				r.ready, r.failed, r.read = o.ready, o.failed, o.read
 			}
 			s.addRoom(r)
 		}
@@ -256,6 +259,8 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 			delete(s.rooms, id)
 		}
 		return true
+	case client.Unread:
+		s.unreadEvent(ev)
 	case client.RoomRecovered:
 		if r := s.rooms[ev.RoomID]; r != nil {
 			r.failed = false

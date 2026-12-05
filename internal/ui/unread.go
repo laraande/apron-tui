@@ -1,0 +1,371 @@
+package ui
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Unread marks (docs/DESIGN.md §4.5, §8.4, §8.5; slice M2.2f1, the M2.2f
+// mockup's agreed options): each room's read cursor R and counts come from
+// its session (client.Unread); the shell decides when the room in view is
+// read, and draws the marks, the "new messages" divider, and where an
+// unread room opens.
+//
+// A room is read only while it is in view: current, the terminal
+// attended, and chosen by a key (4B). Then R moves to the room's newest
+// message once any row of it is drawn in the pane, as the web client does
+// (N97); reading through the middle moves nothing.
+
+// The defaults of config.toml's away_after and idle_after (the M2.2f
+// mockup's decision 3).
+const (
+	defaultAwayAfter = 10 * time.Second
+	defaultIdleAfter = 5 * time.Minute
+)
+
+// attendTick wakes the shell when the attended state may change: idle
+// time ran out, or "away" is due in the status bar.
+type attendTick struct{ at time.Time }
+
+// readState is what the shell knows of a room's read cursor, from its
+// session's Unread events.
+type readState struct {
+	known bool        // an Unread came: R is known
+	r     store.LogID // R: read up to this message_id
+	// unread and mentions are the counts after R; lower: a lower bound.
+	unread, mentions int
+	lower            bool
+}
+
+func (m *Shell) awayAfter() time.Duration {
+	if m.opts.AwayAfter > 0 {
+		return m.opts.AwayAfter
+	}
+	return defaultAwayAfter
+}
+
+func (m *Shell) idleAfter() time.Duration {
+	if m.opts.IdleAfter > 0 {
+		return m.opts.IdleAfter
+	}
+	return defaultIdleAfter
+}
+
+// attend notes what msg says of the user (docs/DESIGN.md §4.5): a key,
+// mouse, or paste event, or a FocusIn, is input; a FocusOut ends
+// attention at once. It reports whether msg was input.
+func (m *Shell) attend(msg tea.Msg) bool {
+	if m.lastInput.IsZero() {
+		// The start counts as input: the terminal was just used.
+		m.lastInput = m.clock()
+	}
+	switch msg.(type) {
+	case tea.FocusMsg:
+		// Coming back to the window. A FocusIn without a FocusOut before
+		// it is a terminal saying where focus is as reporting starts: no
+		// one chose anything (decision 4B; found by the code review).
+		if !m.focusOut {
+			return false
+		}
+		m.lastInput, m.focusOut, m.chosen = m.clock(), false, true
+		return true
+	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg:
+		m.lastInput, m.focusOut, m.chosen = m.clock(), false, true
+		return true
+	case tea.BlurMsg:
+		if !m.focusOut {
+			m.focusOut, m.focusOutAt = true, m.clock()
+		}
+	}
+	return false
+}
+
+// attended: no FocusOut since the last input, and input within
+// idle_after (docs/DESIGN.md §4.5). A terminal that never sends focus
+// events counts as focused.
+func (m *Shell) attended() bool {
+	return !m.focusOut && m.clock().Sub(m.lastInput) < m.idleAfter()
+}
+
+// inView reports whether the current room is read as it is drawn: the
+// terminal is attended, the room was chosen, by a key, or by input since
+// it became current on its own (at start, or after the current room went;
+// the M2.2f mockup's decision 4B), and no overlay covers the pane (the
+// switcher and help can cover all of it; found by the code review).
+func (m *Shell) inView() bool {
+	return m.roomOf(m.cur) != nil && m.chosen && m.attended() &&
+		!slices.Contains(m.stack, modeSwitch) && !slices.Contains(m.stack, modeHelp)
+}
+
+// away is what the status bar says while the terminal is not attended
+// (the M2.2f mockup's decision 3A): "away" once focus has been out for
+// away_after, "idle" after idle_after without input; "" otherwise.
+// Marking read stops at once all the same.
+func (m *Shell) away() string {
+	switch {
+	case m.focusOut && m.clock().Sub(m.focusOutAt) >= m.awayAfter():
+		return "away"
+	case !m.focusOut && !m.attended():
+		return "idle"
+	}
+	return ""
+}
+
+// attendTimer is the tick for the next change of attended or away; nil
+// when one is due at that time or sooner, or none is due. Init starts the
+// ticks: a shell that was not started (the tests) has none, and moves
+// its clock itself.
+func (m *Shell) attendTimer() tea.Cmd {
+	if !m.ticking {
+		return nil
+	}
+	now := m.clock()
+	var at time.Time
+	if m.focusOut {
+		if t := m.focusOutAt.Add(m.awayAfter()); t.After(now) {
+			at = t
+		}
+	} else if t := m.lastInput.Add(m.idleAfter()); t.After(now) {
+		at = t
+	}
+	if at.IsZero() || (!m.tickAt.IsZero() && !at.Before(m.tickAt)) {
+		// When the tick due comes early, it sets the next one.
+		return nil
+	}
+	m.tickAt = at
+	return tea.Tick(at.Sub(now), func(time.Time) tea.Msg { return attendTick{at} })
+}
+
+// unreadEvent applies a session's Unread to its room. R never moves back,
+// so a Read the session has not applied yet stays, unless the session's R
+// started again (Reset: found by the code review).
+func (s *server) unreadEvent(ev client.Unread) {
+	r := s.rooms[ev.RoomID]
+	if r == nil {
+		return
+	}
+	if ev.R < r.read.r && !ev.Reset {
+		// The counts are for an older R; the next event brings the new.
+		return
+	}
+	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, lower: ev.Lower}
+}
+
+// readCurrent runs after each update: when the current room comes into
+// view again with messages that came meanwhile, its divider moves to R
+// (docs/DESIGN.md §4.5; only then, so a short switch to another window
+// keeps it); and while it is in view, R moves to its newest message once
+// that is drawn.
+func (m *Shell) readCurrent() {
+	in := m.inView()
+	was := m.wasInView && m.viewRef == m.cur
+	m.wasInView, m.viewRef = in, m.cur
+	if !in {
+		return
+	}
+	r := m.roomOf(m.cur)
+	p := m.panes[m.cur]
+	if p == nil || !r.read.known {
+		return
+	}
+	if !was && m.pv.opened && r.read.unread > 0 {
+		p.setDiv(r.read.r)
+	}
+	// N97: read only once the newest message is drawn, and up to it.
+	items := m.items()
+	k := newestMessage(items)
+	if k < 0 || items[k].key.id <= r.read.r || !m.drawn(k) {
+		return
+	}
+	id := items[k].key.id
+	if s := &m.servers[m.cur.srv]; s.session != nil {
+		s.session.Read(m.cur.id, id)
+	}
+	// Read up to the newest message: nothing after it is unread.
+	r.read = readState{known: true, r: id}
+}
+
+// newestMessage is the index of the newest message among items; -1 for
+// none.
+func newestMessage(items []item) int {
+	for k := len(items) - 1; k >= 0; k-- {
+		if items[k].local == nil && !items[k].notice {
+			return k
+		}
+	}
+	return -1
+}
+
+// drawn reports whether any row of item k is drawn in the pane, above the
+// newer-messages row.
+func (m *Shell) drawn(k int) bool {
+	w, n := m.paneSize()
+	if w <= 0 || n <= 0 {
+		return false
+	}
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(m.items()) || c.first[k] < 0 {
+		return false
+	}
+	top := m.paneTop(c, n)
+	end := min(top+n, len(c.rows)) - 1
+	if m.newer(c, top+n-1) > 0 {
+		end = top + n - 2
+	}
+	return c.first[k] <= end && c.last[k] >= top
+}
+
+// setDiv places the divider after message id; it shows only with a
+// message after it that is not yours.
+func (p *paneData) setDiv(id store.LogID) {
+	if !p.hasDiv || p.div != id {
+		p.div, p.hasDiv, p.dirty = id, true, true
+	}
+}
+
+// divAt is the index of the item the divider goes above: the first
+// message after the divider, when a message not from you comes after it;
+// -1 for none (the M2.2f mockup).
+func (p *paneData) divAt(you string) int {
+	if !p.hasDiv {
+		return -1
+	}
+	first := -1
+	for k := range p.items {
+		it := &p.items[k]
+		if it.local != nil || it.notice || it.key.id <= p.div {
+			continue
+		}
+		if first < 0 {
+			first = k
+		}
+		if it.userID != you || you == "" {
+			return first
+		}
+	}
+	return -1
+}
+
+// open places a room that was just made current: the divider at R, and
+// with unread messages the pane scrolled so that the divider is in its
+// upper third, the input keeping the keys (docs/DESIGN.md §4.5). It waits
+// until R is known and the room has rows.
+func (m *Shell) open(w, n int) {
+	r := m.roomOf(m.cur)
+	p := m.panes[m.cur]
+	if r == nil || p == nil || !r.read.known {
+		return
+	}
+	m.pv.opened = true
+	p.setDiv(r.read.r)
+	items := m.items()
+	if r.read.unread == 0 || p.divK < 0 {
+		return
+	}
+	if m.selecting() {
+		// Opened in selection mode (a number key there): the first
+		// unread message is selected, the divider above it in view
+		// (found by the hand check: the newest was, and it was read).
+		m.pv.sel, m.pv.hasSel = items[p.divK].key, true
+		m.pv.seen = m.seenAll(items)
+	}
+	c := m.layoutAround(w, p.divK, n, 2*n)
+	rule := c.first[p.divK] - 1 // the divider's row, above the message
+	top := max(rule-n/3, 0)
+	if c.end == len(items) && top >= len(c.rows)-n {
+		return // it shows from the bottom
+	}
+	m.setTop(c, top)
+	m.pv.held, m.pv.bottom = m.pv.anchored && !m.selecting(), false
+}
+
+// hold keeps the input's pane where open put it; false when that is at
+// the bottom now, where the pane follows the newest rows again.
+func (m *Shell) hold(w, n int) bool {
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(m.items()) {
+		return false
+	}
+	top := m.paneTop(c, n)
+	if c.end == len(m.items()) && top >= len(c.rows)-n {
+		return false
+	}
+	m.setTop(c, top)
+	return m.pv.anchored
+}
+
+// divider is the "new messages" rule: a heavy red rule with the words at
+// the right (ASCII ===; the M2.2f mockup's decision 2A).
+func (m *Shell) divider(w int) line {
+	rule := "━"
+	if m.opts.ASCII {
+		rule = "="
+	}
+	const t = " new messages"
+	return line{glyph(strings.Repeat(rule, max(w-len(t), 0)), stDivider), glyph(t, stDividerText)}
+}
+
+// mark is a room's unread mark at its row's end (the M2.2f mockup's
+// decision 1A): … while the count is not known, (2) for mentions, (2+)
+// for a lower bound, ● (ASCII o) for unread messages; none when read, or
+// when nothing held is unread, even with a lower bound (N98).
+// cur: the room is current, and the mark takes its row's reverse video.
+func (m *Shell) mark(r *room, cur bool) (seg, bool) {
+	mk, ok := m.markOnly(r, cur)
+	// The space before it in its style, as the … was drawn before.
+	return mk.with(sanitize.Line(" " + mk.text.String())), ok
+}
+
+func (m *Shell) markOnly(r *room, cur bool) (seg, bool) {
+	g := m.glyphs()
+	if r.tracked && !r.ready {
+		st := stFaint
+		if cur {
+			st = stCurrent
+		}
+		return glyph(g.ell, st), true
+	}
+	if r.read.mentions > 0 {
+		t := "(" + strconv.Itoa(r.read.mentions)
+		if r.read.lower {
+			t += "+"
+		}
+		st := stMention
+		if cur {
+			st = stCurBold
+		}
+		return glyph(t+")", st), true
+	}
+	if r.read.unread > 0 {
+		st := stBold
+		if cur {
+			st = stCurBold
+		}
+		return glyph(g.dot, st), true
+	}
+	return seg{}, false
+}
+
+// unreadName: the room's name is bold in the sidebar.
+func (r *room) unreadName() bool { return !(r.tracked && !r.ready) && r.read.unread > 0 }
+
+// elsewhere counts the rooms other than the current one with unread
+// messages, and the mentions among them: the header's "2 unread
+// elsewhere (1)" without a sidebar (docs/DESIGN.md §8.1).
+func (m *Shell) elsewhere() (rooms, mentions int) {
+	for _, row := range m.order {
+		if r := m.roomOf(row.ref); row.ref != m.cur && r != nil && r.unreadName() {
+			rooms++
+			mentions += r.read.mentions
+		}
+	}
+	return rooms, mentions
+}

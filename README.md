@@ -92,6 +92,24 @@ sending come in the next versions. What it has:
   switching; `Esc` (or `i`) goes back to typing. When rooms are cut off,
   the sidebar says how many: `↑ 3 more`, `↓ 5 more`. Under 60 columns,
   with no sidebar, `←` opens the switcher.
+- **Unread messages:** a room with messages you have not read shows `●`
+  (ASCII `o`) at the end of its sidebar row and its name in bold; mentions
+  of you show as a count instead, `(2)`, or `(2+)` when there may be more
+  than apron-tui has seen. `…` means the room is still catching up.
+  Without a sidebar, the header says `3 unread elsewhere`. An unread room
+  opens with a red `new messages` rule in the upper part of the pane, above
+  the first message you have not read. A room counts as read once its
+  newest message has been on screen while you were using the terminal.
+  What a room holds when apron-tui starts counts as read: for now
+  apron-tui keeps its own read marks, in memory, and only messages that
+  arrive while it runs are unread.
+- **Away and idle:** after the terminal loses focus, or after 5 minutes
+  without a key, nothing is marked read, so a phone app left in the
+  background does not read your rooms. The status bar says `away · not
+  marking read · any key` (or `idle · ...`); any key, or coming back to
+  the window, ends it. A room that became current without a key (at start,
+  or when the room you were in went away) is not marked read until you
+  press one.
 
 - **Layouts by width:** from 90 columns a sidebar of 24 columns; from 60 a
   narrow one of 14; below 60 no sidebar and a one-line header instead;
@@ -118,7 +136,10 @@ sending come in the next versions. What it has:
 `NO_COLOR` (any value) draws without color: the mode badge is in reverse
 video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
 instead of line and other symbols; `ascii = true` or `ascii = false` in
-`config.toml` overrides the locale.
+`config.toml` overrides the locale. `idle_after = "5m"` in `config.toml`
+sets how long without a key the terminal stays in use, and
+`away_after = "10s"` how long after losing focus the status bar says
+`away`; each is a time such as `"30s"` or `"10m"`, at most `"24h"`.
 
 In tmux, a lone `Esc` arrives only after tmux's `escape-time`
 (`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
@@ -409,7 +430,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale. The program never writes it; settings it does not know are ignored. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`. The program never writes it; settings it does not know are ignored. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/logs/<key>/debug.log` | Only with `--debug`: one log per server (`<key>` is a hash of the address; the first line of each file names the server, and `tail` and `login` print the path). Every line has a `run` field to tell apart two commands on the same server. `logout` does not remove it. A `debug.log` directly in `~/.local/state/apron-tui/` is from an older version and can be deleted. |

@@ -77,7 +77,17 @@ type Config struct {
 	// false the line glyphs, whatever the locale (docs/DESIGN.md §8.1);
 	// nil when the file does not set it, and the locale decides.
 	ASCII *bool
+	// AwayAfter and IdleAfter are config.toml's `away_after` and
+	// `idle_after` (docs/DESIGN.md §4.5, §8.1): how long focus is out
+	// before the status bar says "away", and how long without input the
+	// terminal stays attended. 0 when the file does not set them: the
+	// defaults (10 s and 5 minutes) are the UI's.
+	AwayAfter, IdleAfter time.Duration
 }
+
+// MaxAttendTime bounds away_after and idle_after: a day. A longer time
+// would mark rooms read for a terminal nobody has looked at in days.
+const MaxAttendTime = 24 * time.Hour
 
 type serversFile struct {
 	Version int      `toml:"version,omitzero"` // 0: none, which is version 1
@@ -111,6 +121,21 @@ func Load(dir string) (Config, error) {
 			return c, fmt.Errorf("%s: ascii must be true or false", filepath.Join(dir, ConfigFile))
 		}
 		c.ASCII = &b
+	}
+	for _, d := range []struct {
+		key string
+		to  *time.Duration
+	}{{"away_after", &c.AwayAfter}, {"idle_after", &c.IdleAfter}} {
+		v, ok := settings[d.key]
+		if !ok {
+			continue
+		}
+		t, isString := v.(string)
+		n, err := time.ParseDuration(t)
+		if !isString || err != nil || n <= 0 || n > MaxAttendTime {
+			return c, fmt.Errorf("%s: %s must be a time such as \"10s\" or \"5m\", above 0 and at most 24h", filepath.Join(dir, ConfigFile), d.key)
+		}
+		*d.to = n
 	}
 	var sf serversFile
 	if err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {

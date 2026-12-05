@@ -161,6 +161,40 @@ func TestLoadASCII(t *testing.T) {
 	}
 }
 
+// config.toml's away_after and idle_after (docs/DESIGN.md §4.5, §8.1; the
+// M2.2f mockup's decision 3): times such as "10s"; unset is 0, the UI's
+// default; not a string, not a time, 0 or less, or over a day is an error
+// that names the file and the key.
+func TestLoadAttendTimes(t *testing.T) {
+	for _, tc := range []struct {
+		body       string
+		away, idle time.Duration
+		err        string
+	}{
+		{"", 0, 0, ""},
+		{"away_after = \"30s\"\nidle_after = \"10m\"\n", 30 * time.Second, 10 * time.Minute, ""},
+		{"idle_after = \"24h\"\n", 0, 24 * time.Hour, ""},
+		{"away_after = 10\n", 0, 0, "away_after"},
+		{"away_after = \"soon\"\n", 0, 0, "away_after"},
+		{"idle_after = \"0s\"\n", 0, 0, "idle_after"},
+		{"idle_after = \"-5m\"\n", 0, 0, "idle_after"},
+		{"idle_after = \"25h\"\n", 0, 0, "idle_after"},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), ConfigFile) || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%q: err %v, want one naming %s and %s", tc.body, err, ConfigFile, tc.err)
+			}
+			continue
+		}
+		if err != nil || c.AwayAfter != tc.away || c.IdleAfter != tc.idle {
+			t.Errorf("%q: %v, %v, err %v", tc.body, c.AwayAfter, c.IdleAfter, err)
+		}
+	}
+}
+
 // A typo in servers.toml is an error, not an empty server list.
 func TestLoadUnknownServersKey(t *testing.T) {
 	for _, body := range []string{"[[servers]]\naddress = \"x\"\n", "[[server]]\nadress = \"x\"\n"} {
