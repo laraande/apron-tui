@@ -146,7 +146,7 @@ func TestCoveredModeRows(t *testing.T) {
 	s.ApplyRoom(jsontext.Value(`{"room_id":"r","log_id":"1","latest_log_id":"60","history_log_id":"35"}`), FromFrame)
 	s.Trim("r", 35)
 	s.MarkDiscarded("r")
-	if _, rows := s.View("r"); rowsString(rows) != "start discarded 40 50 60" {
+	if _, rows := s.View("r"); rowsString(rows) != "discarded start 40 50 60" {
 		t.Errorf("after floor rows %s", rowsString(rows))
 	}
 }
@@ -417,7 +417,7 @@ func TestDiscardedMarkReplaced(t *testing.T) {
 		s.Trim("r", f)
 		s.MarkDiscarded("r")
 	}
-	if _, rows := s.View("r"); rowsString(rows) != "start discarded 90" {
+	if _, rows := s.View("r"); rowsString(rows) != "discarded start 90" {
 		t.Errorf("rows %s", rowsString(rows))
 	}
 }
@@ -494,5 +494,21 @@ func TestReplyTo(t *testing.T) {
 	s.ApplyMessage(msg(30, 30, "r"))
 	if m, _ := s.Message(30); m.ReplyTo != 0 {
 		t.Errorf("no reply_to: ReplyTo = %d", m.ReplyTo)
+	}
+}
+
+// The discarded row is above the start row also when a message shown by
+// an earlier message_id comes next (the M2.2e spec review).
+func TestDiscardedAboveStartAndEarlier(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("r", true)
+	s.Cover("r", 1, 200)
+	s.RaiseFloor("r", 100)
+	s.Trim("r", 100)
+	s.MarkDiscarded("r")
+	s.ApplyMessage(msg(50, 150, "r")) // message 50, edited at 150
+	s.ApplyMessage(msg(160, 160, "r"))
+	if _, rows := s.View("r"); !strings.HasPrefix(rowsString(rows), "discarded start ") {
+		t.Errorf("rows %s", rowsString(rows))
 	}
 }

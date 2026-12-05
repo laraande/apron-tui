@@ -247,6 +247,23 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	slices.SortStableFunc(rows, func(a, b Row) int {
 		return cmp.Or(cmp.Compare(a.key.pos, b.key.pos), cmp.Compare(a.key.rank, b.key.rank))
 	})
+	// With the start row at the top, the discarded row goes above it:
+	// "earlier messages are no longer kept", then "start of the history
+	// the server keeps" (found in the M2.2e hand check). Both take the
+	// top's key, above a message shown by an earlier message_id.
+	if len(rows) > 1 && rows[0].Kind == RowStart {
+		var top []Row
+		for _, x := range rows {
+			if x.Kind == RowDiscarded {
+				x.key = rows[0].key
+				top = append(top, x)
+			}
+		}
+		if len(top) > 0 {
+			rows = slices.DeleteFunc(rows, func(x Row) bool { return x.Kind == RowDiscarded })
+			rows = append(top, rows...)
+		}
+	}
 	return mode, rows
 }
 
