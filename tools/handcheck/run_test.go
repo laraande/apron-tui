@@ -1,0 +1,679 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeServer answers WebSocket requests the way the actor needs: a first
+// frame, then a reply per request with a notification before each, and a
+// ping before the first reply. handle answers one request.
+func fakeServer(t *testing.T, handle func(method string, params map[string]any) (any, *apronError)) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("Origin") != "" {
+			t.Errorf("the client sent Origin %q", req.Header.Get("Origin"))
+		}
+		hj := w.(http.Hijacker)
+		c, rw, err := hj.Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", wsAccept(req.Header.Get("Sec-WebSocket-Key")))
+		rw.Flush()
+		ws := &wsConn{c: c, r: rw.Reader}
+		send := func(op byte, b []byte) { serverFrame(c, op, b) }
+		send(0x1, []byte(`{"method":"server","params":{"protocol":"apron-go/10"}}`))
+		first := true
+		for {
+			m, err := ws.Read(time.Now().Add(5 * time.Second))
+			if err != nil {
+				return
+			}
+			var f struct {
+				Method string         `json:"method"`
+				ID     string         `json:"id"`
+				Params map[string]any `json:"params"`
+			}
+			json.Unmarshal(m, &f)
+			if first {
+				send(0x9, []byte("p")) // a ping the client must answer
+				first = false
+			}
+			send(0x1, []byte(`{"method":"user","params":{}}`))
+			res, aerr := handle(f.Method, f.Params)
+			var out []byte
+			if aerr != nil {
+				out, _ = json.Marshal(map[string]any{"id": f.ID, "error": aerr})
+			} else {
+				out, _ = json.Marshal(map[string]any{"id": f.ID, "result": res})
+			}
+			// Send the reply in two fragments.
+			half := len(out) / 2
+			serverFrameFin(c, 0x1, out[:half], false)
+			serverFrameFin(c, 0x0, out[half:], true)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
+}
+
+func serverFrame(c net.Conn, op byte, b []byte) { serverFrameFin(c, op, b, true) }
+
+// serverFrameFin writes an unmasked frame, as a server does.
+func serverFrameFin(c net.Conn, op byte, b []byte, fin bool) {
+	h := op
+	if fin {
+		h |= 0x80
+	}
+	hdr := []byte{h}
+	switch n := len(b); {
+	case n < 126:
+		hdr = append(hdr, byte(n))
+	case n <= 0xffff:
+		hdr = append(hdr, 126, byte(n>>8), byte(n))
+	default:
+		hdr = append(hdr, 127, 0, 0, 0, 0, byte(n>>24), byte(n>>16), byte(n>>8), byte(n))
+	}
+	c.Write(append(hdr, b...))
+}
+
+func TestActorAgainstFakeServer(t *testing.T) {
+	var mu sync.Mutex
+	var calls []string
+	addr := fakeServer(t, func(method string, p map[string]any) (any, *apronError) {
+		mu.Lock()
+		calls = append(calls, method)
+		mu.Unlock()
+		switch method {
+		case "auth":
+			if p["scheme"] == "email" && p["email"] != nil {
+				return map[string]any{}, nil
+			}
+			return map[string]any{"you": map[string]any{"user_id": "u7"}, "token": "tok"}, nil
+		case "room_set":
+			return map[string]any{"room_id": "r1"}, nil
+		case "room_join":
+			if p["user_id"] == "nobody" {
+				return nil, &apronError{Code: -32602, Message: "no such user"}
+			}
+			return map[string]any{}, nil
+		case "message":
+			return map[string]any{"message_id": strings.Repeat("9", 300)}, nil // a 16-bit length
+		}
+		return nil, &apronError{Code: -32601, Message: "unsupported"}
+	})
+	a, err := connect("bob", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	if err := a.guest("Bob"); err != nil || a.userID != "u7" {
+		t.Fatalf("guest: %v, %q", err, a.userID)
+	}
+	id, err := a.makeRoom("ops")
+	if err != nil || id != "r1" {
+		t.Fatalf("makeRoom: %q, %v", id, err)
+	}
+	if err := a.join("r1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.join("r1", "nobody"); err == nil || !strings.Contains(err.Error(), "no such user") {
+		t.Errorf("join error: %v", err)
+	}
+	if err := a.post("r1", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	tok, err := a.email("me@x.test", func(addr string) (string, error) { return "CODE", nil })
+	if err != nil || tok != "tok" {
+		t.Errorf("email: %q, %v", tok, err)
+	}
+	if _, err := a.email("me@x.test", func(string) (string, error) { return "", fmt.Errorf("no code") }); err == nil {
+		t.Error("a missing code is not an error")
+	}
+	if _, err := a.call("nonsense", nil); err == nil {
+		t.Error("an error reply is not an error")
+	}
+	if _, err := wsDial("wss://example.test/ws", time.Second); err == nil {
+		t.Error("wss is dialed")
+	}
+}
+
+func TestWSHandshakeRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "no", http.StatusForbidden)
+	}))
+	defer srv.Close()
+	if _, err := wsDial("ws"+strings.TrimPrefix(srv.URL, "http"), time.Second); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// fakeRex answers rex commands from a script of screens and records them.
+type fakeRex struct {
+	mu         sync.Mutex
+	calls      []string
+	windows    string
+	blocks     string
+	screens    []string // capture text, one per call; the last repeats
+	html       string
+	exited     bool
+	exitCode   int
+	exitOnKeys bool // the quit keys end the program
+	newID      int
+}
+
+func (f *fakeRex) run(args ...string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, strings.Join(args, " "))
+	switch {
+	case args[0] == "window" && args[1] == "list":
+		return []byte(f.windows), nil
+	case args[0] == "block" && args[1] == "list":
+		return []byte(f.blocks), nil
+	case args[0] == "window" && args[1] == "new", args[0] == "split":
+		f.newID++
+		return []byte(fmt.Sprintf(`{"block_ids":["block:new%d"]}`, f.newID)), nil
+	case args[0] == "send-key" && f.exitOnKeys:
+		f.exited = true
+		return []byte("{}"), nil
+	case args[0] == "capture":
+		if strings.Contains(strings.Join(args, " "), "--format=html") {
+			return []byte(f.html), nil
+		}
+		s := f.screens[0]
+		if len(f.screens) > 1 {
+			f.screens = f.screens[1:]
+		}
+		return []byte(s), nil
+	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "process":
+		if f.exited {
+			return []byte(fmt.Sprintf(`{"last_exit":{"exit_code":%d}}`, f.exitCode)), nil
+		}
+		return []byte(`{"processes":[]}`), nil
+	}
+	return []byte("{}"), nil
+}
+
+func (f *fakeRex) saw(prefix string) []string {
+	var out []string
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, prefix) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func TestRexDriverReplacesOnlyItsBlocks(t *testing.T) {
+	f := &fakeRex{
+		windows: `{"windows":[{"window_id":"w1","label":"other"},{"window_id":"w2","label":"handcheck"}]}`,
+		blocks:  `{"blocks":[{"block_id":"b1","label":"hc server","window_id":"w2"},{"block_id":"b2","label":"shell","window_id":"w2"},{"block_id":"b3","label":"hc client 1","window_id":"w2"},{"block_id":"b4","label":"hc server","window_id":"w1"}]}`,
+	}
+	d := &rexDriver{r: f, session: "s", window: "handcheck"}
+	if err := d.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.saw("block close"); len(got) != 1 || got[0] != "block close -s s b1 b3" {
+		t.Errorf("closed: %q", got)
+	}
+	// The window still has another's block: the server goes beside it.
+	id, err := d.startServer([]string{"srv"})
+	if err != nil || id != "block:new1" {
+		t.Fatalf("startServer: %q, %v", id, err)
+	}
+	if got := f.saw("split"); len(got) != 1 || !strings.Contains(got[0], "-b b1") || !strings.HasSuffix(got[0], "-- srv") {
+		t.Errorf("split: %q", got)
+	}
+	if got := f.saw("block rename"); len(got) != 1 || !strings.HasSuffix(got[0], "block:new1 hc server") {
+		t.Errorf("rename: %q", got)
+	}
+	// No window: a new one.
+	f2 := &fakeRex{windows: `{"windows":[]}`, blocks: `{"blocks":[]}`}
+	d2 := &rexDriver{r: f2, session: "s", window: "handcheck"}
+	if err := d2.clear(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d2.startServer([]string{"srv"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f2.saw("window new"); len(got) != 1 || !strings.Contains(got[0], "window new -s s handcheck") {
+		t.Errorf("window new: %q", got)
+	}
+	if done, _, err := d2.exited("b"); err != nil || done {
+		t.Errorf("exited = %v, %v", done, err)
+	}
+	f2.exited = true
+	if done, how, _ := d2.exited("b"); !done || how != "" {
+		t.Errorf("exit not seen: %v %q", done, how)
+	}
+	f2.exitCode = 3
+	if done, how, _ := d2.exited("b"); !done || how != "exit code 3" {
+		t.Errorf("exit code: %v %q", done, how)
+	}
+}
+
+func newTestRunner(t *testing.T, f *fakeRex) *runner {
+	dir := t.TempDir()
+	c := &conf{vals: map[string][]string{
+		"client-env": {"XDG_CONFIG_HOME={config}", "XDG_STATE_HOME={state}"},
+		"client-run": {"{bin}"},
+		"quit-keys":  {"ctrl+c"},
+	}}
+	return &runner{
+		c: c, rex: &rexDriver{r: f, session: "s", window: "handcheck"},
+		out: &strings.Builder{}, in: bufio.NewReader(strings.NewReader("\n\n\n")),
+		timeout: 600 * time.Millisecond, cols: 100, rows: 30,
+		dir: dir, config: filepath.Join(dir, "config"), state: filepath.Join(dir, "state"),
+		client: filepath.Join(dir, "client"), serverBlock: "srv",
+		panes: map[string]string{}, actors: map[string]*actor{},
+		rooms: map[string]string{}, members: map[string]map[string]bool{},
+	}
+}
+
+func mustParse(t *testing.T, body string) []step {
+	t.Helper()
+	p := write(t, t.TempDir(), "s.hc", body)
+	steps, err := parseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return steps
+}
+
+func TestPlayChecksAndStopsAtFailure(t *testing.T) {
+	f := &fakeRex{
+		screens: []string{"", "1 #ops ● │ hi\n──── new messages\nposted later"},
+		html:    `<div><div style="color: var(--vt-palette-1);">──── new messages</div></div>`,
+	}
+	r := newTestRunner(t, f)
+	steps := mustParse(t, `check "first"
+  start
+  see "new messages" above "posted later" in red
+  row "#ops" has "●"
+  key ctrl+k enter
+  type "ops"
+check "second"
+  see-not "posted later"
+check "third"
+  see "anything"
+`)
+	res := r.play(steps)
+	if len(res) != 4 || res[1].err != nil || res[2].err == nil || res[3].ran {
+		t.Fatalf("results: %+v", res)
+	}
+	if !strings.Contains(res[2].err.Error(), "s.hc:8") || !strings.Contains(res[2].err.Error(), "│ posted later") {
+		t.Errorf("the failure names the line and shows the screen: %v", res[2].err)
+	}
+	start := f.saw("split")
+	if len(start) != 1 || !strings.Contains(start[0], "-b srv --split right") || !strings.Contains(start[0], "/usr/bin/env XDG_CONFIG_HOME="+r.config) {
+		t.Errorf("start: %q", start)
+	}
+	if got := f.saw("send-key"); len(got) != 1 || !strings.HasSuffix(got[0], "ctrl+k enter") {
+		t.Errorf("keys: %q", got)
+	}
+	if got := f.saw("send "); len(got) != 1 || !strings.HasSuffix(got[0], " ops") {
+		t.Errorf("type: %q", got)
+	}
+	var out strings.Builder
+	if err := summary(&out, res, "handcheck"); err != errFailed || !strings.Contains(out.String(), "1 passed, 1 failed, 1 not run") {
+		t.Errorf("summary: %v %q", err, out.String())
+	}
+}
+
+func TestNegativeChecksWaitToBeSure(t *testing.T) {
+	f := &fakeRex{screens: []string{"", "x"}}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	begin := time.Now()
+	if err := r.do(mustParse(t, `see-not "absent"`)[0]); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(begin) < settle {
+		t.Error("see-not passed before the screen settled")
+	}
+	// A row that is not there does not pass "lacks".
+	r.timeout = 300 * time.Millisecond
+	if err := r.do(mustParse(t, `row "#ops" lacks "●"`)[0]); err == nil {
+		t.Error("lacks passed without the row")
+	}
+	f.screens = []string{"#ops ● │"}
+	if err := r.do(mustParse(t, `row "#ops" lacks "●"`)[0]); err == nil {
+		t.Error("lacks passed with the mark")
+	}
+	if err := r.do(mustParse(t, `see "x" in red`)[0]); err == nil {
+		t.Error("a color check passed without the text")
+	}
+}
+
+func TestStartQuitAndPanes(t *testing.T) {
+	f := &fakeRex{screens: []string{""}}
+	r := newTestRunner(t, f)
+	if err := r.do(mustParse(t, "key a")[0]); err == nil || !strings.Contains(err.Error(), "not been started") {
+		t.Errorf("key before start: %v", err)
+	}
+	if err := r.do(mustParse(t, "quit")[0]); err == nil {
+		t.Error("quit before start")
+	}
+	start := mustParse(t, "start")[0]
+	if err := r.do(start); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.do(start); err == nil || !strings.Contains(err.Error(), "quit it first") {
+		t.Errorf("a second start: %v", err)
+	}
+	if err := r.do(mustParse(t, "start on 2")[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.saw("split"); len(got) != 2 || !strings.Contains(got[1], "-b block:new1 --split below") {
+		t.Errorf("pane 2 goes below pane 1: %q", got)
+	}
+	r.timeout = 200 * time.Millisecond
+	if err := r.do(mustParse(t, "quit")[0]); err == nil || !strings.Contains(err.Error(), "did not exit") {
+		t.Errorf("quit without exit: %v", err)
+	}
+	f.exitOnKeys = true
+	if err := r.do(mustParse(t, "quit")[0]); err != nil {
+		t.Fatal(err)
+	}
+	// Already exited: quit says so instead of passing.
+	if err := r.do(mustParse(t, "quit")[0]); err == nil || !strings.Contains(err.Error(), "already exited") {
+		t.Errorf("quit after exit: %v", err)
+	}
+	if err := r.do(start); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.saw("block close"); len(got) != 1 || !strings.HasSuffix(got[0], "block:new1") {
+		t.Errorf("a restart closes the old pane: %q", got)
+	}
+}
+
+func TestClientEnvStaysInTheRun(t *testing.T) {
+	f := &fakeRex{screens: []string{""}}
+	r := newTestRunner(t, f)
+	r.c.vals["client-env"] = []string{"XDG_CONFIG_HOME={config}/../../escape"}
+	if err := r.checkEnv([]string{"XDG_CONFIG_HOME=/Users/me/.config"}); err == nil {
+		t.Error("a home directory is accepted")
+	}
+	if err := r.checkEnv(r.clientEnv()); err == nil {
+		t.Error("{config}/../../escape is accepted")
+	}
+	if err := r.checkEnv([]string{"A=" + r.dir}); err == nil {
+		t.Error("the run's directory itself is accepted")
+	}
+	if err := r.checkEnv([]string{"A=relative/config"}); err == nil {
+		t.Error("a relative path is accepted")
+	}
+	if err := r.checkEnv([]string{"A=" + r.dir + "/config"}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestSetupErrors(t *testing.T) {
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	for _, c := range []struct{ line, want string }{
+		{`room ops by bob`, "no user bob"},
+		{`post bob ops "x"`, "no user bob"},
+	} {
+		if err := r.do(mustParse(t, c.line)[0]); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.line, err)
+		}
+	}
+	r.actors["bob"] = &actor{}
+	if err := r.do(mustParse(t, `post bob ops "x"`)[0]); err == nil || !strings.Contains(err.Error(), "no room ops") {
+		t.Errorf("post to a missing room: %v", err)
+	}
+	if err := r.doUser([]string{"bob", "guest"}); err == nil {
+		t.Error("a user set up twice")
+	}
+	r.meKind = "guest"
+	if err := r.doMe([]string{"guest"}); err == nil {
+		t.Error("me set up twice")
+	}
+}
+
+func TestRunFlags(t *testing.T) {
+	var out strings.Builder
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "usage"},
+		{[]string{"-size", "10", "x.hc"}, "COLUMNSxROWS"},
+		{[]string{"-session", "", "x.hc"}, "no rex session"},
+		{[]string{"-session", "s", filepath.Join(t.TempDir(), "missing.hc")}, "no such file"},
+	} {
+		if err := run(c.args, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: %v", c.args, err)
+		}
+	}
+	dir := t.TempDir()
+	p := write(t, dir, "s.hc", "pause\n")
+	if err := run([]string{"-session", "s", p}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no handcheck.conf") {
+		t.Errorf("no conf: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, "handcheck.conf"), []byte("client-run x\n"), 0o644)
+	if err := run([]string{"-session", "s", p}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "is missing") {
+		t.Errorf("bad conf: %v", err)
+	}
+}
+
+func TestBuildServerAtCommitOnce(t *testing.T) {
+	repo := t.TempDir()
+	write(t, repo, "go.mod", "module example.test/srv\n\ngo 1.21\n")
+	write(t, repo, "cmd/s/main.go", "package main\n\nfunc main() {}\n")
+	git := func(args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "x")
+	sha := git("rev-parse", "HEAD")
+	// A later change in the checkout does not reach the build.
+	write(t, repo, "cmd/s/main.go", "package main\n\nthis does not compile\n")
+	cache := t.TempDir()
+	bin, err := buildServer(repo, sha[:12], "./cmd/s", cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(bin, filepath.Join(cache, sha)) {
+		t.Errorf("binary at %s", bin)
+	}
+	if _, err := os.Stat(filepath.Join(cache, sha, "src")); !os.IsNotExist(err) {
+		t.Error("the source is left behind")
+	}
+	again, err := buildServer(repo, sha, "./cmd/s", cache)
+	if err != nil || again != bin {
+		t.Errorf("second build: %s, %v", again, err)
+	}
+	if _, err := buildServer(repo, "0123456789abcdef", "./cmd/s", cache); err == nil || !strings.Contains(err.Error(), "fetch it") {
+		t.Errorf("unknown commit: %v", err)
+	}
+	if _, err := buildServer(repo, "HEAD~1;rm", "./cmd/s", cache); err == nil {
+		t.Error("a non-hash commit is accepted")
+	}
+	if _, err := buildClient(repo, "./cmd/s", t.TempDir()); err == nil || !strings.Contains(err.Error(), "go build") {
+		t.Errorf("a client that does not compile: %v", err)
+	}
+}
+
+func TestRoomsAndPostsAgainstFakeServer(t *testing.T) {
+	var mu sync.Mutex
+	var log []string
+	addr := fakeServer(t, func(method string, p map[string]any) (any, *apronError) {
+		mu.Lock()
+		defer mu.Unlock()
+		b, _ := json.Marshal(p)
+		log = append(log, method+" "+string(b))
+		switch method {
+		case "auth":
+			return map[string]any{"you": map[string]any{"user_id": "u-" + fmt.Sprint(p["name"])}}, nil
+		case "room_set":
+			return map[string]any{"room_id": "r-" + fmt.Sprint(p["title"])}, nil
+		}
+		return map[string]any{}, nil
+	})
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.address = addr
+	for _, line := range []string{
+		"user bob guest Bob", "user carol guest", `room ops by bob with carol say "hi"`,
+		`post carol ops "from carol"`, `room lounge by bob`, `post carol lounge "joins first"`,
+	} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	defer r.closeActors()
+	want := []string{
+		`auth {"name":"Bob","scheme":"guest"}`, `auth {"name":"carol","scheme":"guest"}`,
+		`room_set {"title":"ops"}`, `room_join {"room_id":"r-ops","user_id":"u-carol"}`,
+		`message {"body":{"text":"hi"},"room_id":"r-ops"}`, `message {"body":{"text":"from carol"},"room_id":"r-ops"}`,
+		`room_set {"title":"lounge"}`, `room_join {"room_id":"r-lounge"}`, `message {"body":{"text":"joins first"},"room_id":"r-lounge"}`,
+	}
+	if strings.Join(log, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(log, "\n"), strings.Join(want, "\n"))
+	}
+	for _, c := range []struct{ line, want string }{
+		{`room ops by bob`, "already made"},
+		{`room x by bob with me`, "needs `me email"},
+		{`room y by bob with dave`, "no user dave"},
+	} {
+		if err := r.do(mustParse(t, c.line)[0]); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.line, err)
+		}
+	}
+	r.meID = "u-me"
+	if err := r.do(mustParse(t, `room z by bob with me`)[0]); err != nil {
+		t.Fatal(err)
+	}
+	if last := log[len(log)-1]; last != `room_join {"room_id":"r-z","user_id":"u-me"}` {
+		t.Errorf("with me: %s", last)
+	}
+}
+
+func TestCodeForWaitsForANewLine(t *testing.T) {
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.c.vals["code-match"] = []string{"sign-in code", "code="}
+	r.logPath = filepath.Join(r.dir, "log")
+	os.WriteFile(r.logPath, []byte(`msg="sign-in code" to=a@x.test code=OLD`+"\n"), 0o600)
+	get := r.codeFor()
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		f, _ := os.OpenFile(r.logPath, os.O_APPEND|os.O_WRONLY, 0)
+		f.WriteString(`msg="sign-in code" to=a@x.test code=NEW` + "\n")
+		f.Close()
+	}()
+	if c, err := get("a@x.test"); err != nil || c != "NEW" {
+		t.Errorf("code = %q, %v", c, err)
+	}
+}
+
+func TestQuitReportsAFailedExit(t *testing.T) {
+	f := &fakeRex{screens: []string{""}, exitOnKeys: true, exitCode: 2}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	if err := r.do(mustParse(t, "quit")[0]); err == nil || !strings.Contains(err.Error(), "exit code 2") {
+		t.Errorf("quit: %v", err)
+	}
+}
+
+func TestRexArgumentsAfterDashes(t *testing.T) {
+	f := &fakeRex{screens: []string{""}}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	for _, line := range []string{`type "-1 --help"`, `key -x`} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := f.saw("send "); len(got) != 1 || got[0] != "send -s s -b c1 -- -1 --help" {
+		t.Errorf("send: %q", got)
+	}
+	if got := f.saw("send-key"); len(got) != 1 || got[0] != "send-key -s s -b c1 -- -x" {
+		t.Errorf("send-key: %q", got)
+	}
+}
+
+func TestAboveMatchesAnyPair(t *testing.T) {
+	f := &fakeRex{screens: []string{"posted later (in the sidebar)\nnew messages\nposted later"}}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	if err := r.do(mustParse(t, `see "new messages" above "posted later"`)[0]); err != nil {
+		t.Error(err)
+	}
+	r.timeout = 200 * time.Millisecond
+	if err := r.do(mustParse(t, `see "posted later" above "posted later (in"`)[0]); err == nil {
+		t.Error("a line is above itself")
+	}
+}
+
+func TestDoMeRefusesAnEnvOutsideTheRun(t *testing.T) {
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.c.vals["client-env"] = []string{"XDG_CONFIG_HOME={config}/../..", "XDG_STATE_HOME={state}"}
+	r.c.vals["login-guest"] = []string{"/bin/false"}
+	if err := r.doMe([]string{"guest"}); err == nil || !strings.Contains(err.Error(), "outside the run") {
+		t.Errorf("doMe: %v", err)
+	}
+}
+
+func TestActorAnswersPingsWhileIdle(t *testing.T) {
+	ponged := make(chan bool, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		c, rw, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", wsAccept(req.Header.Get("Sec-WebSocket-Key")))
+		rw.Flush()
+		ws := &wsConn{c: c, r: rw.Reader}
+		serverFrame(c, 0x1, []byte(`{"method":"server","params":{}}`))
+		// The actor makes no call: its pong must come on its own.
+		time.Sleep(100 * time.Millisecond)
+		serverFrame(c, 0x9, []byte("are you there"))
+		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_, op, payload, err := ws.readFrame()
+		ponged <- err == nil && op == 0xA && string(payload) == "are you there"
+		// Then a call still works.
+		m, err := ws.Read(time.Now().Add(2 * time.Second))
+		if err != nil {
+			return
+		}
+		var f struct {
+			ID string `json:"id"`
+		}
+		json.Unmarshal(m, &f)
+		serverFrame(c, 0x1, []byte(`{"id":"`+f.ID+`","result":{"room_id":"r"}}`))
+		time.Sleep(200 * time.Millisecond)
+	}))
+	defer srv.Close()
+	a, err := connect("bob", "ws"+strings.TrimPrefix(srv.URL, "http"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.close()
+	if !<-ponged {
+		t.Fatal("no pong to a ping while idle")
+	}
+	if id, err := a.makeRoom("x"); err != nil || id != "r" {
+		t.Errorf("call after the ping: %q, %v", id, err)
+	}
+}

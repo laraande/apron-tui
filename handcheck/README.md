@@ -1,0 +1,91 @@
+# Hand-check scenarios
+
+Each pull request's "Try it by hand" checkboxes can come with a scenario
+here, a short script that `tools/handcheck` plays in rex: it builds
+apron-tui from a checkout and aprond at the commit in `handcheck.conf`,
+starts the server with nothing in it, sets up accounts, rooms and
+messages, runs apron-tui in panes of the `handcheck` window, and checks
+what each pane shows. It prints PASS or FAIL per check, and on a failure
+the line that failed and the screen it saw.
+
+```sh
+# from the repository root, inside rex
+go run ./tools/handcheck handcheck/m2.2f3.hc
+# the client from another checkout, such as a pull request's worktree
+go run ./tools/handcheck -client ../apron-tui-pr handcheck/m2.2f3.hc
+# stop before each step: look, or press keys in the pane, then Enter
+go run ./tools/handcheck -step handcheck/m2.2f3.hc
+```
+
+It needs `../apron-server-go` beside this repository with the commit named
+in `handcheck.conf`, and rex (`REX_SESSION` is set inside it; otherwise
+pass `-session`). Other flags: `-timeout` (how long a check waits for the
+screen, 5s), `-size` (the panes' size when no rex app is showing them,
+100x30), `-window` (the window's label, `handcheck`).
+
+## What a run starts from
+
+Every run starts from nothing: aprond with `--store memory` on a free
+port of 127.0.0.1, and empty config and state folders for apron-tui in
+the user cache directory (`~/Library/Caches/handcheck/run` on macOS),
+replaced by the next run. Before anything runs apron-tui (`login` too),
+the runner checks that `client-env` places both its config and its state
+there, and that every variable of it points into that folder, so
+apron-tui never reads your own config, accounts or servers. aprond makes a
+`#General` room of its own.
+
+The window keeps the panes as they ended, and the server runs on until
+the next run, so the last screens can be read. The next run closes the
+panes the runner made (labeled `hc …`) and leaves any others alone.
+
+## The scenario language
+
+One step per line; `#` at the start of a word starts a comment; "double
+quotes" group words.
+Steps run in order. `check "LABEL"` starts a check: the steps after it,
+up to the next check, make it PASS or FAIL. Steps before the first check
+are setup. The first failure stops the run: later checks build on the
+earlier ones, so a check that must not depend on others goes in its own
+scenario.
+
+| Step | What it does |
+|---|---|
+| `include PATH` | the steps of another file, relative to this one (shared starting points) |
+| `server ARGS...` | more aprond flags, such as `server --title "Demo" --disable-guests` |
+| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start |
+| `me guest [NAME]` | the client's account as a guest: a new user on every start, so `with me` cannot name it |
+| *(no `me`)* | first run: no servers, the welcome screen |
+| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
+| `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
+| `post USER ROOM TEXT` | USER posts in the room (joining it first if needed) |
+| `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
+| `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
+| `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
+| `type TEXT` | types text as it is |
+| `see TEXT` | the pane shows TEXT |
+| `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
+| `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |
+| `see-not TEXT` | the pane does not show TEXT, and still does not a second later |
+| `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
+| `pause` | waits for Enter, to look at the panes |
+
+`start`, `quit`, `key`, `type`, `see`, `see-not` and `row` act on pane 1;
+add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
+the one before. A check waits for the screen up to the timeout (and a
+second more), so scenarios need no sleeps.
+
+## Writing one for a pull request
+
+Name it after the increment (`m2.2f3.hc`), say which PR it is for at the
+top, and give each checkbox of "Try it by hand" its own `check`, labeled
+as the checkbox says it. Check what you would look at: the text that
+proves it, its color or the row's mark. What still needs eyes (a layout
+on the phone, how something feels) stays a checkbox without a scenario.
+
+## `handcheck.conf`
+
+How the runner builds and runs apron-tui and aprond: the packages, the
+commands that store an account, the quit keys, the server's repository,
+commit, flags and WebSocket path, and the log line that carries an email
+sign-in code. Change `server-commit` in a commit of its own, and say why
+(such as the last commit with v10 behavior).
