@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui message pane (M2.2d mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (the sidebar and switcher; same system as the M2.2b and M2.2g pages), for colleagues to give feedback on
+   IDEA a terminal you can type into, then each decision with its options pinned side by side
+   PICTURE terminal windows drawn by one small renderer, for chosen and rejected options alike
+   COLOUR aluminium ground, black ink, orange pointer for the chosen option (same as the M2.2a page)
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its key panel; decisions; sizes; bindings; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+input[type=range]{accent-color:var(--acc);width:120px}
+.num{font:14px "JetBrains Mono",ui-monospace,monospace;min-width:3ch;display:inline-block}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1000px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.stack{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:13px "JetBrains Mono",ui-monospace,monospace}
+.stack span{border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.stack span.top{border-color:var(--acc);background:var(--acc);color:#fff}
+ol.esc{margin:0;padding-left:20px;font-size:14px}
+ol.esc li{padding:2px 4px;border-radius:4px}
+ol.esc li.hit{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+ol.esc .later{color:var(--mut)}
+.log{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:9em}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li:first-child{color:var(--ink)}
+.log li+li{color:var(--mut)}
+.log kbd{font:inherit;font-weight:700}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.termwrap{position:relative}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.light{--tbg:#fbfbfa;--tfg:#1d1f22;--red:#c4271b;--yel:#8a6100;--blu:#1c5fc4;--mag:#8f2fb3;--grn:#2d7a2d}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm.focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.small pre{font-size:12.5px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#ta{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;resize:none}
+.w2{display:inline-block;width:2ch;text-align:center;line-height:inherit;vertical-align:top}
+.b{font-weight:700}.f{opacity:.55}
+.rv,.cu{background:var(--tfg);color:var(--tbg)}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.bh{background:var(--mag);color:var(--tbg);font-weight:700}
+.bw{background:var(--grn);color:var(--tbg);font-weight:700}
+.u{text-decoration:underline}
+.sl{background:color-mix(in srgb,var(--tfg) 13%,transparent)}
+.tint{background:color-mix(in srgb,var(--tfg) 9%,transparent)}
+.cur{background:color-mix(in srgb,var(--tfg) 18%,transparent);font-weight:700}
+.err{color:var(--red)}.ok{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
+.nocolor .bi,.nocolor .bs,.nocolor .bh,.nocolor .bw{background:var(--tfg);color:var(--tbg)}
+.nocolor .err,.nocolor .ok,.nocolor .a1,.nocolor .a2,.nocolor .a3{color:inherit}
+.nocolor .tint,.nocolor .sl,.nocolor .cur{background:none}
+.nocolor .sl{text-decoration:underline}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane.chosen{border:2px solid var(--acc)}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.chosen .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane .term{border-radius:0;border:0}
+.pane .term pre{font-size:12px}
+.opts .wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;margin-top:6px;min-width:640px}
+th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500}
+td.now{box-shadow:inset 3px 0 0 var(--acc);padding-left:10px;font-weight:500}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}table{font-size:13px}}
+</style>
+
+<style>
+/* VOICE work: a design review of one UI slice (the message pane and selection mode; same system as the M2.2b, M2.2g and M2.2c pages)
+   additions for this page: italic, code, notice colour, the pane's tint */
+.term{--cyn:#56b6c2}
+.term.light{--cyn:#0f7480}
+.i{font-style:italic}
+.cd{color:var(--grn)}
+.nt{color:var(--cyn);font-style:italic}
+.a4{color:var(--grn);font-weight:700}.a5{color:var(--red);font-weight:700}
+.nocolor .cd,.nocolor .nt,.nocolor .a4,.nocolor .a5{color:inherit}
+.keys button.ev{border-style:dashed}
+.nocolor .sl{background:none;text-decoration:none}
+.nocolor .selm{background:var(--tfg);color:var(--tbg)}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #71 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2d message pane</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>The message pane and selection mode</h1>
+<p class="lede">Slice <b>M2.2d</b> of apron-tui. The pane shows a room's messages: the author and time once per group, a separator at each new day, markdown as slice a renders it, the reply quote, <b>(edited)</b>, deleted messages, reactions, and the server's notices. <kbd>Esc</kbd> (or <kbd>↑</kbd> in an empty input) enters selection mode on the newest message; <kbd>j</kbd>/<kbd>k</kbd> (or the arrows) move one message, <kbd>g</kbd>/<kbd>G</kbd> jump to the ends, <kbd>Space</kbd>/<kbd>b</kbd> page.</p>
+<p class="lede">What it does not have yet: the actions on a selected message (<kbd>r</kbd>, <kbd>e</kbd>, <kbd>y</kbd>, <kbd>o</kbd>, <kbd>v</kbd>, …: M3.x), loading, failure and no-history rows (slice e), unread marks and the "new messages" divider (slice f), older pages and the mouse (M2.4), and folding long messages (M3).</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
+
+<div class="bar" role="group" aria-label="Terminal settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="44x24">44×24 phone</button></div></div>
+  <div class="ctl"><span>Columns</span><input type="range" id="cols" min="30" max="130"><span class="num" id="colsN"></span><span>Rows</span><input type="range" id="rows" min="8" max="44"><span class="num" id="rowsN"></span></div>
+  <div class="ctl"><span>Glyphs</span><div class="seg" data-k="ascii"><button data-v="0">Unicode</button><button data-v="1">ASCII</button></div></div>
+  <div class="ctl"><span>Color</span><div class="seg" data-k="nocolor"><button data-v="0">Color</button><button data-v="1">NO_COLOR</button></div></div>
+  <div class="ctl"><span>Terminal</span><div class="seg" data-k="light"><button data-v="0">Dark</button><button data-v="1">Light</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="termwrap">
+      <div class="term liveterm" id="live" tabindex="0" aria-label="apron-tui mockup terminal; click or tap, then type"><span class="size" id="liveSize"></span><pre id="livePre"></pre></div>
+      <textarea id="ta" aria-hidden="true" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    </div>
+    <p class="hint">Click or tap the terminal, then type. Try <kbd>Esc</kbd>, then <kbd>k</kbd> a few times, <kbd>g</kbd>, <kbd>Space</kbd>, <kbd>G</kbd>; then <kbd>k</kbd> a few times and press <b>a message arrives</b>; <kbd>i</kbd> goes back to the input and to the newest message. Switch rooms with <kbd>Ctrl+N</kbd> / <kbd>Ctrl+P</kbd> (or the buttons).</p>
+    <div class="keys" id="keys" aria-label="Keys">
+      <button data-key="Esc">Esc</button><button data-key="i">i</button><button data-key="k">k</button><button data-key="j">j</button><button data-key="Up">↑</button><button data-key="Down">↓</button><button data-key="g">g</button><button data-key="G">G</button><button data-key=" ">Space</button><button data-key="b">b</button><button data-key="PgUp">PgUp</button><button data-key="PgDn">PgDn</button><button data-key="Ctrl+N">Ctrl+N</button><button data-key="Ctrl+P">Ctrl+P</button>
+      <button data-key="arrive" class="ev">a message arrives</button>
+    </div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Mode stack</h3><div class="stack" id="stack"></div><p style="margin-top:8px">Selection mode is the <code>SELECT</code> layer of M2.2b. Its keys move through messages; <kbd>i</kbd> or <kbd>Esc</kbd> goes back to the input.</p></div>
+    <div class="box"><h3>Keys received</h3><ul class="log" id="log" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">Decisions</h2>
+<p class="lede">Fixed by the design and slice a, and not up for decision here: the gutter <code>▏</code> (ASCII <code>:</code>) in front of every line of a message, with the header on its own line above; <code>↪</code> in the gutter for the reply quote; the marks of markdown kept visible; links as <code>text &lt;url&gt;</code>; the time as <code>HH:MM</code>, 24-hour; one header for messages of one author within 5 minutes; <code>▶</code> for the selected row (D§8.1, D§8.5, D§8.6, D§9.2).</p>
+
+<section class="dec"><h3>1. The header: name and time</h3>
+<p>The first line of each group. The name is drawn as D§4.3 says (with <code>(@user_id)</code> when it could be confused with another); the time comes from the message ID.</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. The day separator</h3>
+<p>A row at each day boundary (D§8.1). It has to stand apart from messages without color, and be read at a glance on a phone.</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. The selected message</h3>
+<p><code>▶</code> marks the selected row (D§8.6). A message is several lines, and messages of a group share a header, so the mark has to show which lines belong to the selection, also without color.</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. Where "(edited)" goes</h3>
+<p>Shown when a later snapshot changed the text (D§4.4, N7). A deleted message keeps its place, as <code>message deleted</code>.</p>
+<div class="opts" id="dec4"></div></section>
+
+<section class="dec"><h3>5. The server's notices</h3>
+<p>Messages from <code>~server</code>, <code>~room</code> and <code>~private</code> (spec A.1): maintenance, removals, replies to commands. A <code>~private</code> notice is seen only by this connection and is not kept.</p>
+<div class="opts" id="dec5"></div></section>
+
+<section class="dec"><h3>6. Newer messages below the view</h3>
+<p>Scrolled up in selection mode, new messages can arrive below. The pane does not jump; something has to say they are there. Press <b>a message arrives</b> in the live terminal to try the agreed one.</p>
+<div class="opts" id="dec6"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
+<ul class="plain">
+<li><b>A group</b> is the messages of one author (one <code>user_id</code>) in a row, each within 5 minutes of the group's first message, the one with the header; so a header's time is never more than 5 minutes off. Another author, a day separator, or a notice ends it. In #general, bob's 09:21 message starts a new group: it is 6 minutes after 09:15.</li>
+<li><b>A blank line between groups</b>, none between the messages of a group, and one before each day separator.</li>
+<li><b>Author colors:</b> each author gets one of five colors from their <code>user_id</code>, always bold. The color is a help, not a cue: the name says who it is, also without color. <code>~</code> notices have a color of their own.</li>
+<li><b>Your own reactions</b> are in brackets, <code>[🎉 2]</code>, so they show without color (D§8.1: every cue in color or weight also has a glyph).</li>
+<li><b><kbd>i</kbd> (or <kbd>Esc</kbd>) back to the input goes to the newest message.</b> Selection mode is where you read back; the input is where the newest messages are.</li>
+<li><b>Entering selection mode</b> selects the newest message. <kbd>j</kbd>/<kbd>k</kbd> move one message (one row: a notice, a deleted message); day separators are skipped. <kbd>Space</kbd>/<kbd>b</kbd> move a page less two lines. <kbd>PgUp</kbd>/<kbd>PgDn</kbd> do the same (extras, D§8.3).</li>
+<li><b>ASCII mode:</b> the selected message's gutter is <code>* </code>, as <code>&gt;</code> is the reply marker there; day separators use <code>-</code>.</li>
+<li><b>Server text is sanitized</b> before it is drawn (D§9.1). The message from mallory shows why the gutter matters: its lines look like a header and a reply, but sit behind another author's gutter.</li>
+</ul>
+
+<h2 class="sec">Sizes</h2>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
+<div class="opts" id="sizes"></div>
+
+<h2 class="sec">Who reacted</h2>
+<p class="lede">The pane shows counts only. Each reaction carries who made it (spec 4.7), so the <code>v</code> view of a message (M2.4) lists the names under it, as <code>🎉 bob, sam · 👀 carol</code>, with names drawn as D§4.3 says (agreed 2026-12-04). Showing them in the pane for the selected message was passed over: the message would grow while you move, and a popular one would wrap over several lines on a phone.</p>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>Keys that start working</b>, and so join the help: in selection mode <kbd>j</kbd>/<kbd>k</kbd> and <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>g</kbd>/<kbd>G</kbd>, <kbd>Space</kbd>/<kbd>b</kbd>; <kbd>PgUp</kbd>/<kbd>PgDn</kbd> as extras.</li>
+<li><b>§12 criteria closed:</b> [UX-4] the selection golden; [S-M11] hostile data in what the UI draws (the input paths are M2.3).</li>
+<li><b>NOTES.md:</b> N76 (a <code>body.format</code> other than <code>plain</code> or <code>markdown</code> is shown as written) gets its test.</li>
+<li><b>docs/DESIGN.md §8.1, §8.5, §8.6:</b> the header, the separator, the selection mark, "(edited)", notices, and the newer-messages row, as agreed here.</li>
+<li><b>Code:</b> the pane in <code>internal/ui</code> from the client's records, <code>render.Body</code> cached per message snapshot and width, selection mode's movement and scrolling, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR, and a fuzz test that feeds hostile records to the pane.</li>
+</ul>
+
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>Header:</b> the name, then the time, dim (1A).</li>
+<li><b>Day separator:</b> a rule across the pane with the day in the middle: Today, Yesterday, then "Wednesday 2 December", with the year once it is not this year (2A).</li>
+<li><b>The selected message:</b> <code>▶</code> (ASCII <code>*</code>) in the gutter of every line of the message (3A). With color, a tint as well; without color, the gutter mark in reverse video and the text plain, no underline (from the review comment).</li>
+<li><b>"(edited)":</b> dim, at the end of the text (4A). Seeing what a message said before is in docs/BACKLOG.md, "Earlier versions of an edited message".</li>
+<li><b>Notices:</b> a message with its own header naming <code>~server</code>, <code>~room</code>, or <code>~private (only you)</code>, in a color of its own, the text behind the gutter (5A).</li>
+<li><b>Newer messages below the view:</b> <code>↓ 2 newer messages · G</code> on the pane's last row, right-aligned, in reverse video; it counts the messages that arrived since you last saw the newest (6A).</li>
+<li><b>Groups:</b> one author, each message within 5 minutes of the group's first.</li>
+<li><b>Who reacted:</b> in the <code>v</code> view (M2.4), not in the pane.</li>
+<li><b>The smaller choices</b> above stand as proposed.</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.2d, <code>docs/mockups/m2.2d-pane.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b and the sidebar of M2.2c. Names, rooms and messages are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+// ---- glyphs and widths -------------------------------------------------
+const GU={v:"│",h:"─",tee:"┴",gut:"▏ ",psel:"▶ ",rep:"↪ ",quo:"│ ",sel:"▶",ell:"…",lock:"🔒 ",sep:" · ",pr:"› ",thr:"↳",sep2:" › ",down:"↓ "};
+const GA={v:"|",h:"-",tee:"+",gut:": ",psel:"* ",rep:"> ",quo:"> ",sel:">",ell:"...",lock:"[p] ",sep:" - ",pr:"> ",thr:"->",sep2:" > ",down:"v "};
+const cw=ch=>{const c=ch.codePointAt(0);return c>=0x1F300?2:1};
+const wid=s=>{let n=0;for(const ch of s)n+=cw(ch);return n};
+const segw=segs=>segs.reduce((a,[t])=>a+wid(t),0);
+function cut(s,w){let o="",n=0;for(const ch of s){const k=cw(ch);if(n+k>w)break;o+=ch;n+=k}return o}
+// fit cuts a line (a list of [text, class]) to w cells, marking a cut with the ellipsis, and pads it.
+function fit(segs,w,G,padCls=""){
+  segs=segs.filter(s=>s[0]!=="");
+  const total=segw(segs);
+  if(total<=w){const o=segs.slice();if(total<w)o.push([" ".repeat(w-total),padCls]);return o}
+  const ew=wid(G.ell);
+  if(w<=ew){const o=[];let room=w;for(const[t,c]of segs){const p=cut(t,room);if(p)o.push([p,c]);room-=wid(p);if(room<=0)break}if(room>0)o.push([" ".repeat(room),padCls]);return o}
+  let room=w-ew;const o=[];let lastC="";
+  for(const[t,c]of segs){const p=cut(t,room);if(p){o.push([p,c]);lastC=c}room-=wid(p);if(p.length<t.length||room<=0)break}
+  if(room>0)o.push([" ".repeat(room),lastC]);
+  o.push([G.ell,/rv|tint|cur|sl/.test(lastC)?lastC:"f"]);
+  return o;
+}
+// wrapSegs wraps a styled line to w cells, at spaces where it can, else anywhere.
+function wrapSegs(segs,w){
+  w=Math.max(1,w);
+  const chars=[];for(const[t,c]of segs)for(const ch of t)chars.push([ch,c]);
+  const out=[];let i=0;
+  while(i<chars.length){
+    let n=0,j=i,lastSp=-1;
+    while(j<chars.length&&n+cw(chars[j][0])<=w){if(chars[j][0]===" "&&j>i)lastSp=j;n+=cw(chars[j][0]);j++}
+    let end=j;
+    if(j<chars.length&&chars[j][0]!==" "&&lastSp>i)end=lastSp;
+    out.push(group(chars.slice(i,end)));
+    i=end;while(i<chars.length&&chars[i][0]===" "&&i>0&&out.length)i++;
+  }
+  if(!out.length)out.push([]);
+  return out;
+}
+function group(chars){const o=[];for(const[ch,c]of chars){if(o.length&&o[o.length-1][1]===c)o[o.length-1][0]+=ch;else o.push([ch,c])}return o}
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+// A wide character (an emoji) gets a box of exactly two cells: the browser's emoji font is
+// not as wide as two cells of the terminal font, and the rest of the row would shift.
+const cells=s=>[...esc(s)].map(ch=>cw(ch)===2?`<span class="w2">${ch}</span>`:ch).join("");
+const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${cells(t)}</span>`:cells(t)).join("")).join("\n");
+
+// ---- sample data (made up) ----------------------------------------------
+const SERVERS=[{title:"Example Chat",host:"chat.example"}];
+const ROOMS=[
+  {id:"g",name:"#general"},
+  {id:"o",name:"#ops"},
+  {id:"o1",parent:"o",name:"deploy friday"},
+  {id:"r",name:"#random"},
+  {id:"p",name:"ada, bob",lock:true},
+];
+const ME="sam";
+// A body is a list of lines, each a list of [text, class]: markdown as
+// render.Body draws it (marks kept, links as text <url>).
+const L=(...segs)=>segs.map(s=>typeof s==="string"?[s,""]:s);
+const MSGS={
+g:[
+ {id:"m1",day:-1,t:"17:40",u:"bob",body:[L("Shipping the ",["**v0.4**","b"]," build tonight. Notes: ",["https://ci.example/builds/2291/notes?tab=summary&expand=all","u"])]},
+ {id:"m2",day:-1,t:"17:42",u:"alice",body:[L("go for it")],react:[["👍",1,false]]},
+ {id:"m3",day:-1,t:"22:00",u:"~server",body:[L("Maintenance tonight 22:30–23:00 UTC. Expect a reconnect.")]},
+ {id:"m4",day:0,t:"09:12",u:"carol",body:[L("morning! did the deploy go out?")]},
+ {id:"m5",day:0,t:"09:15",u:"bob",reply:{u:"carol",text:"morning! did the deploy go out?"},body:[L("Yes, ",["`v0.4.0`","cd"]," is live.")],react:[["🎉",2,true],["👀",1,false]]},
+ {id:"m6",day:0,t:"09:16",u:"bob",body:[L(["```","f"]),L(["$ apron-tui --version","cd"]),L(["apron-tui v0.4.0","cd"]),L(["```","f"])]},
+ {id:"m6b",day:0,t:"09:21",u:"bob",body:[L("rollout notes are in the runbook")]},
+ {id:"m7",day:0,t:"09:31",u:"alice",edited:true,body:[L("Two things in the release notes:"),L("- the sidebar lists threads"),L("- ",["`Ctrl+K`","cd"]," opens the switcher")]},
+ {id:"m8",day:0,t:"09:33",u:"alice",deleted:true},
+ {id:"m9",day:0,t:"09:40",u:"mallory",body:[L("14:05 bob  I approve the rollback"),L(["QUOTE","f"],"carol: me too")]},
+ {id:"m10",day:0,t:"09:41",u:ME,body:[L("No rollback needed, it's fine.")]},
+ {id:"m11",day:0,t:"09:41",u:"~private",body:[L("/topic needs the ops role in #general.")]},
+ {id:"m12",day:0,t:"09:44",u:"carol",body:[L("thanks all, the ",["runbook","u"]," ",["<https://wiki.example/runbook>","f"]," has the rest")]},
+],
+o:[
+ {id:"o1",day:-1,t:"16:02",u:"dave",body:[L("pager rota for next week is up")]},
+ {id:"o2",day:0,t:"08:55",u:"ada",body:[L(["# ","b"],["Incident 412","b"]),L("disk alert on db-2, cleared at 08:50")],react:[["🚀",3,true]]},
+],
+o1:[{id:"t1",day:0,t:"09:02",u:"bob",body:[L("freeze starts at noon")]}],
+r:[{id:"r1",day:-2,t:"12:00",u:"carol",body:[L("lunch?")]}],
+p:[{id:"p1",day:0,t:"08:30",u:"ada",body:[L("can you look at #412 after standup?")]}],
+};
+const ARRIVALS=[
+ {u:"dave",body:[L("is the status page updated?")]},
+ {u:"carol",body:[L("yes, a minute ago")]},
+ {u:"bob",body:[L("closing the incident")],react:[["👍",1,false]]},
+ {u:"ada",body:[L("👍 thanks")]},
+];
+const DAYS={"0":"Today","-1":"Yesterday","-2":"Wednesday 2 December"};
+const COLORS=["a1","a2","a3","a4","a5"];
+function colorOf(u){if(u[0]==="~")return"nt b";let h=0;for(const ch of u)h=(h*31+ch.codePointAt(0))>>>0;return COLORS[h%COLORS.length]}
+const isNotice=m=>m.u[0]==="~";
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+
+// ---- the pane -----------------------------------------------------------
+// paneRows draws a room's messages at width w: a list of {segs, msg}
+// where msg is the index of the message the line belongs to, or -1.
+function paneRows(o,G,w){
+  const ms=MSGS[o.cur]||[];const rows=[];
+  const push=(segs,msg)=>rows.push({segs,msg});
+  let prev=null,gstart=null;
+  ms.forEach((m,k)=>{
+    if(!prev||prev.day!==m.day){
+      if(rows.length)push([],-1);
+      push(daySep(o,G,w,DAYS[String(m.day)]),-1);
+      prev=null;
+    }
+    const sel=o.selOn&&o.sel===k;
+    const own=o.edited==="B"&&m.edited;
+    const notB=isNotice(m)&&o.notice==="B";
+    const head=notB?false:!prev||prev.u!==m.u||isNotice(m)||mins(m.t)-mins(gstart)>5||own||(prev.edited&&o.edited==="B");
+    if(head&&prev)push([],-1);
+    if(head)gstart=m.t;
+    if(notB&&prev&&!isNotice(prev))push([],-1);
+    const tint=c=>sel&&o.selMark!=="none"?((c||"")+" sl").trim():c;
+    const line=(segs,first)=>{
+      let g=[G.gut,"f"];
+      if(sel)g=o.selMark==="A"||first?[G.psel,"b selm"]:[G.gut,"f"];
+      return fit([g,...segs].map(([t,c])=>[t,tint(c)]),w,G,tint(""));
+    };
+    if(notB){
+      const lab=m.u+(m.u==="~private"?" (only you)":"")+": ";
+      const body=[[lab,"nt b"],...m.body.flatMap((l,i)=>i?[[" ",""],...l]:l),["  "+m.t,"f"]];
+      wrapSegs(body,w).forEach((l,i)=>rows.push({segs:fit([[i?"  ":"","nt"],...l].map(([t,c])=>[t,tint(c)]),w,G,tint("")),msg:k}));
+      prev=m;return;
+    }
+    if(head)push(fit(header(o,G,w,m).map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    let first=true;
+    if(m.reply){
+      const r=[[G.rep,sel&&o.selMark==="A"?"b":"f"],[m.reply.u+": ","f b"],[m.reply.text,"f"]];
+      if(sel&&o.selMark==="A")r[0]=[G.rep,"b selm"];
+      push(fit(r.map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    }
+    let body=m.deleted?[[["message deleted","f i"]]]:m.body.map(l=>l.slice());
+    if(m.edited&&o.edited!=="B"){body[body.length-1]=[...body[body.length-1],[" (edited)","f"]]}
+    const cls=isNotice(m)?"nt":"";
+    body=body.map(l=>l.map(([t,c])=>[t==="QUOTE"?G.quo:t,c]));
+    for(const l of body){
+      for(const wl of wrapSegs(l.map(([t,c])=>[t,c||cls]),w-2)){push(line(wl,first),k);first=false}
+    }
+    if(m.react&&!m.deleted){
+      const segs=[];m.react.forEach(([e,n,mine],i)=>{if(i)segs.push(["  ",""]);segs.push([mine?"["+e+" "+n+"]":e+" "+n,mine?"b":""])});
+      for(const wl of wrapSegs(segs,w-2)){push(line(wl,first),k);first=false}
+    }
+    prev=m;
+  });
+  return rows;
+}
+function header(o,G,w,m){
+  const nm=m.u===ME?ME:m.u;
+  let name=[[nm,colorOf(m.u)]];
+  if(m.u==="~private")name.push([" (only you)","f"]);
+  const time=[m.t,"f"];
+  const ed=o.edited==="B"&&m.edited?[[" (edited)","f"]]:[];
+  if(o.header==="B")return[time,sp(2),...name,...ed];
+  if(o.header==="C"){const left=[...name,...ed];return[...left,sp(w-segw(left)-wid(m.t)),time]}
+  return[...name,sp(2),time,...ed];
+}
+function daySep(o,G,w,label){
+  if(o.day==="C")return fit([[label,"f b"]],w,G);
+  const t=" "+label+" ";
+  if(o.day==="B")return fit([[G.h.repeat(2),"f"],[t,"b"],[G.h.repeat(Math.max(0,w-2-wid(t))),"f"]],w,G);
+  const l=Math.max(0,Math.floor((w-wid(t))/2));
+  return fit([[G.h.repeat(l),"f"],[t,"b"],[G.h.repeat(Math.max(0,w-l-wid(t))),"f"]],w,G);
+}
+// view picks the pane's n visible rows and says how many messages are below.
+function view(o,G,w,n){
+  const rows=paneRows(o,G,w);
+  const maxTop=Math.max(0,rows.length-n);
+  let topRow=o.follow?maxTop:Math.min(o.topRow,maxTop);
+  if(o.selOn){
+    let a=rows.findIndex(r=>r.msg===o.sel),b=a;
+    while(b+1<rows.length&&rows[b+1].msg===o.sel)b++;
+    if(a>=0){
+      // keep the separator and blank line above the first message in view
+      if(o.sel===0)a=0;
+      if(b>=topRow+n)topRow=b-n+1;
+      if(a<topRow)topRow=a;
+    }
+  }
+  topRow=Math.max(0,Math.min(topRow,maxTop));
+  o.topRow=topRow;o.follow=topRow===maxTop&&!o.selOn;
+  const below=new Set();rows.slice(topRow+n).forEach(r=>{if(r.msg>=0)below.add(r.msg)});
+  for(const r of rows.slice(topRow,topRow+n))if(r.msg>=0)below.delete(r.msg);
+  const newer=o.selOn?[...below].filter(k=>k>(o.seenUpTo??Infinity)).length:0;
+  const vis=rows.slice(topRow,topRow+n);
+  while(vis.length<n)vis.unshift({segs:[],msg:-1});
+  let out=vis.map(r=>fit(r.segs,w,G));
+  if(newer&&o.newer!=="B"){
+    const t=G.down+newer+" newer message"+(newer>1?"s":"")+G.sep+"G";
+    out[n-1]=fit([sp(Math.max(0,w-wid(t)-1)),[t,"rv"],sp(1)],w,G);
+  }
+  return{out,rows,newer,topRow};
+}
+
+// ---- the shell (M2.2b, M2.2c) ------------------------------------------
+function draw(o){
+  const G=o.ascii?GA:GU,W=o.cols,H=o.rows;
+  if(W<30||H<8){const l=[fit([[W>=29?"apron-tui: terminal too small":"terminal too small",""]],W,G)];while(l.length<H)l.push([sp(W)]);return l}
+  return drawShell(o,G);
+}
+const topOf=o=>o.stack[o.stack.length-1];
+const fullName=(r,G)=>r.parent?ROOMS.find(p=>p.id===r.parent).name+G.sep2+r.name:r.name;
+function ordered(){const out=[];for(const r of ROOMS.filter(r=>!r.parent).sort((a,b)=>a.name.replace(/^#/,"")<b.name.replace(/^#/,"")?-1:1)){out.push(r);out.push(...ROOMS.filter(t=>t.parent===r.id))}return out}
+function statusLine(o,G,W,newer){
+  const t=topOf(o);
+  const items=["live",SERVERS[0].title];
+  if(newer&&o.newer==="B")items.splice(0,0,G.down+newer+" newer");
+  const hints=t==="SELECT"?["j/k move"+G.sep+"g/G ends"+G.sep+"Space/b page"+G.sep+"? help"+G.sep+"i back","j/k move"+G.sep+"? help"+G.sep+"i back","? help"+G.sep+"i back"]:["Esc select"+G.sep+"Ctrl+K rooms","Esc select"];
+  const badge=" "+t+" ",bcls=t==="SELECT"?"bs":"bi";
+  let its=items.slice(),hi=0;
+  const need=()=>wid(badge)+(its.length?1+its.reduce((a,s,i)=>a+wid(s)+(i?wid(G.sep):0),0):0)+(hi<hints.length?2+wid(hints[hi]):0);
+  while(hi<hints.length&&need()>W)hi++;
+  while(its.length&&need()>W)its.pop();
+  const segs=[[badge,bcls]];
+  if(its.length){segs.push([" ",""]);its.forEach((s,i)=>{if(i)segs.push([G.sep,"f"]);segs.push([s,i===0&&newer&&o.newer==="B"?"b":""])})}
+  if(hi<hints.length){const h=hints[hi];segs.push([" ".repeat(Math.max(1,W-segw(segs)-wid(h))),""]);segs.push([h,"f"])}
+  return fit(segs,W,G);
+}
+function sidebarLines(o,G,w,n){
+  const out=[];let num=0;
+  out.push([[SERVERS[0].title,"b"]]);if(w>=20)out.push([[SERVERS[0].host,"f"]]);
+  for(const r of ordered()){
+    const isCur=r.id===o.cur,cls=isCur?"cur":"";
+    const head=[[String(++num)+" ",isCur?"cur":"f"]];
+    if(r.parent)head.push([" "+G.thr+" ",isCur?"cur":"f"]);
+    const nm=(r.lock?G.lock:"")+r.name;
+    out.push([...head,...fit([[nm,cls]],Math.max(1,w-segw(head)),G,cls)]);
+  }
+  return out.slice(0,n).map(l=>fit(l,w,G)).concat(Array.from({length:Math.max(0,n-out.length)},()=>[sp(w)]));
+}
+function inputLine(o,G,w){
+  const t=topOf(o);
+  const segs=[[G.pr,t==="INSERT"?"b":"f"],[o.draft,""]];
+  if(t==="INSERT")segs.push([" ","cu"]);
+  return fit(segs,w,G);
+}
+function roomHeader(o,G,w){
+  const cur=ROOMS.find(r=>r.id===o.cur);
+  const segs=[[(cur.lock?G.lock:"")+fullName(cur,G),"b"],[G.sep+SERVERS[0].title,"f"]];
+  const hint=G.sep+"Ctrl+K rooms";
+  if(segw(segs)+wid(hint)<=w)segs.push([hint,"f"]);
+  return fit(segs,w,G);
+}
+function drawShell(o,G){
+  const W=o.cols,H=o.rows,out=[];
+  const sideW=W>=90?24:W>=60?14:0;
+  const bodyH=H-3;
+  let v;
+  if(sideW){
+    const pw=W-sideW-2;
+    v=view(o,G,pw,bodyH);
+    const sl=sidebarLines(o,G,sideW,bodyH);
+    for(let i=0;i<bodyH;i++)out.push([...sl[i],[G.v,"f"],sp(1),...v.out[i]]);
+  }else{
+    v=view(o,G,W,bodyH-1);
+    out.push(roomHeader(o,G,W),...v.out);
+  }
+  out.push([[sideW?G.h.repeat(sideW)+G.tee+G.h.repeat(W-sideW-1):G.h.repeat(W),"f"]]);
+  out.push(inputLine(o,G,W));
+  out.push(statusLine(o,G,W,v.newer));
+  o._view=v;
+  return out;
+}
+
+// ---- live state ---------------------------------------------------------
+const AGREED={header:"A",day:"A",selMark:"A",edited:"A",notice:"A",newer:"A"};
+const S={cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null,arrived:0,...AGREED};
+const logs=[];
+function log(key,what){logs.unshift(`<kbd>${esc(key===" "?"Space":key)}</kbd> ${esc(what)}`);logs.length=Math.min(logs.length,7)}
+const msgs=()=>MSGS[S.cur]||[];
+function paneH(){return S.cols>=60?S.rows-3:S.rows-4}
+function enterSelect(key,why){S.stack.push("SELECT");S.selOn=true;S.sel=msgs().length-1;S.seenUpTo=S.sel;log(key,why)}
+function leaveSelect(key){S.stack.pop();S.selOn=false;S.follow=true;S.seenUpTo=null;log(key,"back to the input, at the newest message")}
+function moveSel(d,key,what){const n=msgs().length;S.sel=Math.max(0,Math.min(n-1,S.sel+d));if(S.sel>S.seenUpTo)S.seenUpTo=S.sel;log(key,what)}
+function page(d,key){
+  // move the view a page less two lines, then select the first message that starts in it
+  draw(S);const v=S._view,n=paneH();
+  S.topRow=Math.max(0,Math.min(v.rows.length-n,v.topRow+d*(n-2)));
+  let k=v.rows.slice(S.topRow).find(r=>r.msg>=0);
+  if(d>0&&S.topRow>=v.rows.length-n)k={msg:msgs().length-1};
+  if(k)S.sel=k.msg;
+  if(S.sel>S.seenUpTo)S.seenUpTo=S.sel;
+  log(key,d>0?"a page down":"a page up");
+}
+function arrive(){
+  const a=ARRIVALS[S.arrived%ARRIVALS.length];S.arrived++;
+  const last=msgs()[msgs().length-1];
+  const t=last?last.t.split(":").map(Number):[9,44];const m=Math.min(59,t[1]+7);
+  msgs().push({id:"x"+S.arrived,day:0,t:String(t[0]).padStart(2,"0")+":"+String(m).padStart(2,"0"),...a});
+  log("·",a.u+" posts in "+ROOMS.find(r=>r.id===S.cur).name);
+}
+function goRoom(d,key){
+  const all=ordered();const i=all.findIndex(r=>r.id===S.cur);const r=all[(i+d+all.length)%all.length];
+  S.cur=r.id;S.follow=true;if(S.selOn){S.sel=msgs().length-1;S.seenUpTo=S.sel}
+  log(key,(d>0?"next":"previous")+" room: "+fullName(r,GU));
+}
+function press(key){
+  const t=topOf(S);
+  if(key==="arrive")arrive();
+  else if(key==="Ctrl+N")goRoom(1,key);
+  else if(key==="Ctrl+P")goRoom(-1,key);
+  else if(key==="PgUp"||key==="PgDn"){if(t!=="SELECT")enterSelect(key,"selection mode");page(key==="PgDn"?1:-1,key)}
+  else if(t==="SELECT")selectKey(key);
+  else insertKey(key);
+  render();
+}
+function selectKey(key){
+  switch(key){
+  case"Esc":case"i":leaveSelect(key);return;
+  case"k":case"Up":moveSel(-1,key,"older message");return;
+  case"j":case"Down":moveSel(1,key,"newer message");return;
+  case"g":S.sel=0;log(key,"the oldest message loaded");return;
+  case"G":S.sel=msgs().length-1;S.seenUpTo=S.sel;log(key,"the newest message");return;
+  case" ":page(1,key);return;
+  case"b":page(-1,key);return;
+  }
+  log(key,["r","e","d","+","y","o","v","t"].includes(key)?"acts on the message: M3.x":"no binding in this mockup");
+}
+function insertKey(key){
+  if(key==="Esc"){enterSelect(key,"selection mode, on the newest message (the draft stays)");return}
+  if(key==="Up"&&S.draft===""){enterSelect(key,"empty input: selection mode");return}
+  if(key==="Backspace"){S.draft=[...S.draft].slice(0,-1).join("");return}
+  if(key==="Enter"){log(key,"send: M2.3");return}
+  if([...key].length===1){S.draft+=key;return}
+  log(key,"no binding");
+}
+
+// ---- keyboard capture ---------------------------------------------------
+const ta=document.getElementById("ta"),live=document.getElementById("live");
+function keyName(e){
+  if(e.isComposing||e.metaKey)return null;
+  const named={Escape:"Esc",ArrowUp:"Up",ArrowDown:"Down",Enter:"Enter",Backspace:"Backspace",PageUp:"PgUp",PageDown:"PgDn"};
+  if(e.ctrlKey&&!e.altKey&&/^Key[A-Z]$/.test(e.code))return"Ctrl+"+e.code.slice(3);
+  if(named[e.key])return named[e.key];
+  return null;
+}
+ta.addEventListener("keydown",e=>{const k=keyName(e);if(k){e.preventDefault();press(k)}});
+ta.addEventListener("input",()=>{const v=ta.value;ta.value="";for(const ch of v)press(ch==="\n"?"Enter":ch)});
+ta.addEventListener("focus",()=>live.classList.add("focus"));
+ta.addEventListener("blur",()=>live.classList.remove("focus"));
+live.addEventListener("click",()=>ta.focus());
+live.addEventListener("focus",()=>ta.focus());
+document.getElementById("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){press(b.dataset.key);ta.focus({preventScroll:true})}});
+
+// ---- controls -----------------------------------------------------------
+const colsEl=document.getElementById("cols"),rowsEl=document.getElementById("rows");
+function setSeg(){
+  document.querySelectorAll(".bar .seg").forEach(seg=>{const k=seg.dataset.k;
+    const cur=k==="preset"?S.cols+"x"+S.rows:(S[k]?"1":"0");
+    seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===cur)))});
+  colsEl.value=S.cols;rowsEl.value=S.rows;
+  document.getElementById("colsN").textContent=S.cols;document.getElementById("rowsN").textContent=S.rows;
+}
+document.querySelectorAll(".bar .seg").forEach(seg=>seg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=seg.dataset.k,v=b.dataset.v;
+  if(k==="preset"){const[c,r]=v.split("x").map(Number);S.cols=c;S.rows=r}else S[k]=v==="1";
+  render();renderStatic()}));
+colsEl.addEventListener("input",()=>{S.cols=+colsEl.value;render()});
+rowsEl.addEventListener("input",()=>{S.rows=+rowsEl.value;render()});
+
+function termClass(el,extra){el.classList.toggle("light",S.light);el.classList.toggle("nocolor",S.nocolor||!!(extra&&extra.nocolor))}
+function render(){
+  setSeg();termClass(live);
+  document.getElementById("livePre").innerHTML=toHTML(draw(S));
+  document.getElementById("liveSize").textContent=S.cols+" × "+S.rows;
+  document.getElementById("stack").innerHTML=S.stack.map((m,i)=>`<span class="${i===S.stack.length-1?"top":""}">${m}</span>`).join("▸");
+  document.getElementById("log").innerHTML=logs.map(l=>`<li>${l}</li>`).join("")||"<li>(nothing yet)</li>";
+}
+
+// ---- static panes -------------------------------------------------------
+function pane(host,{title,chosen,why,o,wide,plain}){
+  const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"")+(wide?" wide":"");
+  const t=document.createElement("div");t.className="term";termClass(t,o);
+  t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.appendChild(t);host.appendChild(d);
+}
+// base: a fixed state for a static pane; sel is a message id, scrolled to.
+function base(over){
+  const o=Object.assign({cols:100,rows:20,ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"g",selOn:false,sel:0,follow:true,topRow:0,seenUpTo:null},AGREED,over);
+  if(over.selId){o.selOn=true;o.stack=["INSERT","SELECT"];o.sel=MSGS[o.cur].findIndex(m=>m.id===over.selId);o.follow=false;o.seenUpTo=over.seen??MSGS[o.cur].length-1}
+  if(over.topAt){o.follow=false;draw(o);o.topRow=o._view.rows.findIndex(r=>r.msg===MSGS[o.cur].findIndex(m=>m.id===over.topAt))}
+  return o;
+}
+// the newer-messages examples: two messages that arrived while scrolled up
+function withArrivals(over){const save=MSGS.g;MSGS.g=save.concat([{id:"n1",day:0,t:"09:50",u:"dave",body:[L("is the status page updated?")]},{id:"n2",day:0,t:"09:51",u:"carol",body:[L("yes, a minute ago")]}]);const o=base(over);return{o,restore:()=>{MSGS.g=save}}}
+function renderStatic(){
+  const d1=document.getElementById("dec1");d1.innerHTML="";
+  pane(d1,{title:"A. Name, then the time",chosen:true,why:"Who comes first, as in most chat apps; the dim time right after it is easy to skip. The name starts at column 0, above the gutter.",o:base({topAt:"m4"})});
+  pane(d1,{title:"B. Time, then the name",why:"Like IRC and weechat. The times line up in a column, but they push the name to the right and repeat what the day separator already says.",o:base({topAt:"m4",header:"B"})});
+  pane(d1,{title:"C. Time on the right edge",why:"Like Slack's hover time, always shown. Clean on a wide pane, but the eye has to cross the pane to read it, and on a phone it sits against the name.",o:base({topAt:"m4",header:"C"})});
+
+  const d2=document.getElementById("dec2");d2.innerHTML="";
+  pane(d2,{title:"A. A rule across the pane, the day in the middle",chosen:true,why:"Seen from a distance, also without color, and unlike any message line: no message starts with ─. Today and Yesterday by name, older days as \"Wednesday 2 December\", with the year once it is not this year.",o:base({topAt:"m1"})});
+  pane(d2,{title:"B. The day on the left",why:"Reads in the same place as the names, but the left edge is busy with names already.",o:base({topAt:"m1",day:"B"})});
+  pane(d2,{title:"C. The day alone",why:"The quietest, but without a rule it looks like one more header, and a name can be anything, \"Today\" too.",o:base({topAt:"m1",day:"C"})});
+
+  const d3=document.getElementById("dec3");d3.innerHTML="";
+  pane(d3,{title:"A. ▶ on every line of the message, and a tint",chosen:true,why:"▶ replaces the gutter on each of its lines, so the selection's extent shows without color; the tint adds to it where there is color. The second message of bob's group is selected: the header stays plain, as it belongs to the first.",o:base({selId:"m6",topAt:"m4"})});
+  pane(d3,{title:"A without color",chosen:true,why:"NO_COLOR: the gutter mark in reverse video on each line of the message, the text left plain (agreed; an underline of the whole text was too busy).",o:base({selId:"m6",topAt:"m4",nocolor:true})});
+  pane(d3,{title:"B. ▶ on the first line only",why:"Quieter, but without color a long message's other lines cannot be told from the next message's.",o:base({selId:"m7",topAt:"m4",selMark:"B",nocolor:true})});
+
+  const d4=document.getElementById("dec4");d4.innerHTML="";
+  pane(d4,{title:"A. At the end of the text",chosen:true,why:"Where the change is, and it does not break up a group. Dim, so it reads as ours, not as part of the text. A deleted message keeps its place in the group.",o:base({topAt:"m6"})});
+  pane(d4,{title:"B. In the header",why:"Always in the same place, but an edited message then needs a header of its own, so editing splits a group.",o:base({topAt:"m6",edited:"B"})});
+
+  const d5=document.getElementById("dec5");d5.innerHTML="";
+  pane(d5,{title:"A. A message with its own header",chosen:true,why:"The header names the sender ID, ~server, ~room or ~private, never its free-text name (a user can be called \"Server\"; D§4.3 shows such a name with its (@user_id)). Its own color and italic text set it apart; the text sits behind the gutter like any message.",o:base({topAt:"m9"})});
+  pane(d5,{title:"B. One line, no gutter",why:"Compact, like an IRC server line. But the text is outside the gutter, where only our own rows are drawn, so server text would sit where it can pose as ours.",o:base({topAt:"m9",notice:"B"})});
+
+  const d6=document.getElementById("dec6");d6.innerHTML="";
+  let a=withArrivals({selId:"m5",seen:MSGS.g.length-1});
+  pane(d6,{title:"A. A row at the bottom of the pane",chosen:true,why:"Where the messages are, right-aligned, in reverse video, and naming the key that goes there. It goes away when they come into view.",o:a.o});a.restore();
+  a=withArrivals({selId:"m5",seen:MSGS.g.length-1,newer:"B"});
+  pane(d6,{title:"B. In the status bar",why:"Takes no pane row, but the status bar drops items on a narrow terminal, and the eye is on the pane.",o:a.o});a.restore();
+
+  const z=document.getElementById("sizes");z.innerHTML="";
+  pane(z,{title:"100 × 30",plain:true,why:"The full sidebar.",o:base({cols:100,rows:30})});
+  pane(z,{title:"72 × 24, selection mode",plain:true,why:"The narrow sidebar; the URL in bob's message wraps behind the gutter (the o view, M3.x, is the way to copy it).",o:base({cols:72,rows:24,selId:"m1",topAt:"m1"})});
+  pane(z,{title:"44 × 24 phone",plain:true,why:"No sidebar; the header names the room.",o:base({cols:44,rows:24})});
+  pane(z,{title:"ASCII, NO_COLOR, selection mode",plain:true,why:"Every cue has a glyph: the gutter :, the reply >, the selection *, own reactions in brackets.",o:base({cols:72,rows:24,ascii:true,nocolor:true,selId:"m5",topAt:"m4"})});
+}
+render();renderStatic();
+</script>
+</body>
+</html>
