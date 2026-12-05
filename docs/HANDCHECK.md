@@ -115,11 +115,16 @@ The report page shows them in a **frame stepper**: the panes side by
 side as the report draws them, a frame at a time, with the step and the
 time beside it; previous and next, the first and last frame, and a jump
 to each check's frames. A scenario with a failed check opens at the
-first failed check's last frame. It is plain HTML and CSS (a radio
-button per frame, visually hidden but kept for keyboard stepping,
-`:checked` showing its frame, a radio group per scenario), with no
-script, so it works under the published pages' Content
-Security Policy as well as on the local page.
+first failed check's last frame. The stepper is plain HTML and CSS (a
+radio button per frame, visually hidden but kept for keyboard stepping,
+`:checked` showing its frame, a radio group per scenario), so it works
+with script off. One small inline script adds **playback**, as a chess
+site replays a game: play moves to the next frame about once a second
+(at half, normal or double speed) from the frame shown, and pause leaves
+you on the frame it stopped at, to step on from there; it also adds
+`Home` and `End`. The page allows that script by its SHA-256 hash in the
+Content Security Policy, and no other (chosen 2026-12-05, with the
+mockup).
 
 Limits, so a long run stays a usable page:
 
@@ -307,8 +312,11 @@ Pages is public, like the repository. Before a report leaves the machine:
   validation (numbers, 40-hex commits, the result values, the runner name
   from a fixed list). Every page carries a Content Security Policy as the
   first element of its `<head>` (a `<meta http-equiv>`: Pages can't send
-  headers): `default-src 'none'; style-src 'unsafe-inline'; img-src
-  'self'; base-uri 'none'; form-action 'none'`. Text from the pull request
+  headers): `default-src 'none'; script-src 'sha256-…'; style-src
+  'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'`,
+  where the hash is the recording's playback script's, fixed in the
+  runner on `main`: no other script runs, so text from the pull request
+  can never become one. Text from the pull request
   (scenario labels, screen text) is escaped, as the report already does;
   only the screen drawing (`redraw`, and the SVG) emits markup, and URLs
   are built only from numbers and hashes. The Pages origin is shared with

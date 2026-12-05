@@ -247,6 +247,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   runner's comment instead of adding one, and the earlier run is still
   listed with its link.
 
+### Log lines beside each frame of a hand-check recording
+
+- **What:** the recording shows what the panes drew at each step, not
+  what went over the wire: a check that fails because a frame never
+  came looks the same as one where the client dropped it.
+- **Proposal:** the runner notes how far a log had grown at each
+  capture, and each frame shows, folded, the lines written since the
+  frame before (as a trace viewer pairs each action with its network
+  events). The useful log is the client's frame log, redacted as
+  `--debug` already is for `login` and `tail`; aprond writes only a few
+  lines at startup.
+- **Why later:** chosen with the recording's mockup (2026-12-05): the UI
+  has no `--debug` frame log yet, so the lines would be empty.
+- **Done when:** the UI writes a `--debug` frame log, and a recording's
+  frame shows, folded, the frames the client sent and received since
+  the frame before.
+
 ### Approved screen baselines for hand checks
 
 - **What:** a hand check asserts what it names ("this text, in red, above
