@@ -30,7 +30,7 @@ func testReports() []*report {
 }
 
 func TestCommentBody(t *testing.T) {
-	body, err := commentBody("73", testReports(), nil, "macOS")
+	body, _, err := commentBody("73", testReports(), nil, "macOS")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestCommentBodyCutToTheLimit(t *testing.T) {
 	reps := testReports()
 	big := redraw(`<div style="white-space: pre;">` + strings.Repeat("a line of the screen\n", 4000) + `</div>`)
 	reps[0].Checks[1].Steps[0].Screen = big
-	body, err := commentBody("73", reps, nil, "macOS")
+	body, _, err := commentBody("73", reps, nil, "macOS")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestCommentIsInert(t *testing.T) {
 	reps[0].Scenario = "/x/handcheck/a` @you `b.hc"
 	reps[0].Checks[1].Label = evil
 	reps[0].Checks[1].Steps[0].Step = evil
-	body, err := commentBody("73", reps, []scenarioErr{{filepath.Join(home, "Library/Caches/handcheck/pr/73/handcheck/z.hc"), "parse: line 1 \r## fake \x1b[31m"}}, "r")
+	body, _, err := commentBody("73", reps, []scenarioErr{{filepath.Join(home, "Library/Caches/handcheck/pr/73/handcheck/z.hc"), "parse: line 1 \r## fake \x1b[31m"}}, "r")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,5 +248,48 @@ func TestCommentOutcome(t *testing.T) {
 	}
 	if got := clean("a\u200eb\u200fc\u061cd\u202ee", false); got != "abcde" {
 		t.Errorf("clean = %q", got)
+	}
+}
+
+// A user whose name is a word the comment itself uses (the CI runners'
+// user is "runner"; the table has a Runner row) can still post.
+func TestCommentUserNamedLikeAWord(t *testing.T) {
+	origPost, origInfo, origUser := postComment, runnerInfo, userName
+	t.Cleanup(func() { postComment, runnerInfo, userName = origPost, origInfo, origUser })
+	runnerInfo = func(string) string { return "linux amd64" }
+	posted := false
+	postComment = func(n, body string) (string, error) { posted = true; return "", nil }
+	for _, name := range []string{"runner", "check", "passed"} {
+		userName = func() string { return name }
+		posted = false
+		if err := offerComment("yes", "73", testReports(), nil, strings.NewReader(""), io.Discard); err != nil || !posted {
+			t.Errorf("user %q: %v, posted %v", name, err, posted)
+		}
+	}
+	// The user's name in what the run produced still stops it.
+	userName = func() string { return "runner" }
+	reps := testReports()
+	reps[0].Checks[1].Steps[0].Err = "in /home/Runner/x"
+	if err := offerComment("yes", "73", reps, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
+		t.Errorf("a screen with the user's name: %v", err)
+	}
+}
+
+func TestHasWord(t *testing.T) {
+	for _, c := range []struct {
+		s, w string
+		want bool
+	}{
+		{"/home/check/x", "check", true},
+		{"check", "check", true},
+		{"handcheck/a.hc", "check", false},
+		{"checks", "check", false},
+		{"a handcheck, then check.", "check", true},
+		{"éruner runer", "runer", true},
+		{"érunner", "runner", false},
+	} {
+		if got := hasWord(c.s, c.w); got != c.want {
+			t.Errorf("hasWord(%q, %q) = %v", c.s, c.w, got)
+		}
 	}
 }

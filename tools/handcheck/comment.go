@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A pull request's run can leave its report on the pull request, as a
@@ -97,7 +99,7 @@ func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io
 		return nil
 	}
 	checkout, _ := os.Getwd()
-	body, err := commentBody(n, reps, broken, runnerInfo(checkout))
+	body, runText, err := commentBody(n, reps, broken, runnerInfo(checkout))
 	if err != nil {
 		return err
 	}
@@ -109,7 +111,7 @@ func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io
 			fmt.Fprintln(out, "comment: file://"+cp)
 		}
 	}
-	if err := checkPublic(body); err != nil {
+	if err := checkPublic(runText); err != nil {
 		if mode == "yes" {
 			return fmt.Errorf("%w: %v", errNotPosted, err)
 		}
@@ -141,9 +143,14 @@ func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io
 // judged on, folded. Everything from the pull request (labels, steps,
 // screens, errors) is made inert; local paths are replaced. Folded
 // blocks that would pass GitHub's limit are left out whole, and named.
-func commentBody(n string, reps []*report, broken []scenarioErr, runner string) (string, error) {
+func commentBody(n string, reps []*report, broken []scenarioErr, runner string) (body, runText string, err error) {
+	// runText is all the run supplied (labels, steps, names, screens,
+	// errors, the runner line), for checkPublic: the comment's own words
+	// ("Runner", "passed") never count as the user's name.
+	var rt strings.Builder
+	rec := func(s string) string { rt.WriteString(s); rt.WriteByte('\n'); return s }
 	if len(reps) == 0 && len(broken) == 0 {
-		return "", errors.New("no report")
+		return "", "", errors.New("no report")
 	}
 	passed, failed, notRun := 0, len(broken), 0
 	for _, r := range reps {
@@ -165,7 +172,7 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 	if first != nil {
 		fmt.Fprintf(&b, "| Server | aprond `%s`, empty, on 127.0.0.1 |\n", short(first.Server))
 	}
-	fmt.Fprintf(&b, "| Runner | %s |\n", runner) // runnerInfo scrubs and quotes what it reads
+	fmt.Fprintf(&b, "| Runner | %s |\n", rec(runner)) // runnerInfo scrubs and quotes what it reads
 	if first != nil {
 		fmt.Fprintf(&b, "| When | %s |\n", first.Started)
 	}
@@ -177,45 +184,45 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 	var blockNames []string
 	for _, r := range reps {
 		if listed() {
-			fmt.Fprintf(&b, "Scenario %s\n\n", span(scenarioName(r.Scenario)))
+			fmt.Fprintf(&b, "Scenario %s\n\n", span(rec(scenarioName(r.Scenario))))
 		}
 		for _, c := range r.Checks {
 			if c.Label == "setup" && c.Status == "pass" {
 				continue
 			}
 			if listed() {
-				fmt.Fprintf(&b, "- %s %s\n", mark(c.Status), span(c.Label))
+				fmt.Fprintf(&b, "- %s %s\n", mark(c.Status), span(rec(c.Label)))
 			} else {
 				unlisted++
 			}
 			var d strings.Builder
-			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), htmlCode(c.Label))
+			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), htmlCode(rec(c.Label)))
 			for _, st := range c.Steps {
 				// A marker first: a line that starts with a code span of three
 				// backticks could open a code block.
-				fmt.Fprintf(&d, "- ▸ %s %s\n", span(st.Step), span(scenarioName(st.Pos)))
+				fmt.Fprintf(&d, "- ▸ %s %s\n", span(rec(st.Step)), span(rec(scenarioName(st.Pos))))
 				if st.Err != "" {
-					fmt.Fprintf(&d, "\n%s\n\n", fence(scrubText(st.Err)))
+					fmt.Fprintf(&d, "\n%s\n\n", fence(rec(scrubText(st.Err))))
 				}
 				if st.Screen != "" {
-					fmt.Fprintf(&d, "\n%s\n\n", fence(scrubText(screenText(string(st.Screen)))))
+					fmt.Fprintf(&d, "\n%s\n\n", fence(rec(scrubText(screenText(string(st.Screen))))))
 				}
 			}
 			d.WriteString("\n</details>\n")
 			blocks = append(blocks, d.String())
-			blockNames = append(blockNames, span(c.Label))
+			blockNames = append(blockNames, span(rec(c.Label)))
 		}
 		b.WriteString("\n")
 	}
 	for _, e := range broken {
 		name := scenarioName(e.name)
 		if listed() {
-			fmt.Fprintf(&b, "- ✗ %s could not run\n", span(name))
+			fmt.Fprintf(&b, "- ✗ %s could not run\n", span(rec(name)))
 		} else {
 			unlisted++
 		}
-		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", htmlCode(name), fence(scrubText(e.err))))
-		blockNames = append(blockNames, span(name))
+		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", htmlCode(rec(name)), fence(rec(scrubText(e.err)))))
+		blockNames = append(blockNames, span(rec(name)))
 	}
 	if unlisted > 0 {
 		fmt.Fprintf(&b, "- and %d more\n", unlisted)
@@ -247,7 +254,7 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 		}
 		b.WriteString(".\n")
 	}
-	return b.String(), nil
+	return b.String(), rt.String(), nil
 }
 
 // maxLabel caps a piece of text from the pull request shown inline.
@@ -388,10 +395,38 @@ func scrubText(s string) string {
 	return s
 }
 
-// checkPublic refuses a comment that still names the user, in any case.
-func checkPublic(body string) error {
-	if u, err := user.Current(); err == nil && len(u.Username) >= 3 && strings.Contains(strings.ToLower(body), strings.ToLower(u.Username)) {
-		return fmt.Errorf("the comment still names the user %q; not posted (comment.md, on this machine, shows where)", u.Username)
+// userName is the local user's name. Tests replace it.
+var userName = func() string {
+	if u, err := user.Current(); err == nil {
+		return u.Username
+	}
+	return ""
+}
+
+// hasWord reports whether w occurs in s with no letter or digit on either
+// side: a home path (/home/w/) counts, a longer word (handcheck) doesn't.
+func hasWord(s, w string) bool {
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for i := 0; ; {
+		j := strings.Index(s[i:], w)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(w)
+		before, _ := utf8.DecodeLastRuneInString(s[:start])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		if (start == 0 || !word(before)) && (end == len(s) || !word(after)) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+// checkPublic refuses a comment whose text from the run still names the
+// user (as a word, in any case).
+func checkPublic(runText string) error {
+	if u := userName(); len(u) >= 3 && hasWord(strings.ToLower(runText), strings.ToLower(u)) {
+		return fmt.Errorf("the comment still names the user %q; not posted (comment.md, on this machine, shows where)", u)
 	}
 	return nil
 }
