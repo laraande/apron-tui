@@ -431,8 +431,11 @@ Per room, `R` is my read cursor, a `message_id`:
   room has an `R` at start (N96): what a tracked room holds after its first
   recovery of the process counts as read, so `R` starts at its newest
   message; a direct room holds only what came live, so its `R` starts
-  before it. M2.2f3 saves `R` to place the divider after a restart, not
-  to count.
+  before it. A top-level room you join while apron-tui runs (a
+  membership change, or a later listing that names a room the account's
+  listings and joins have not named, as after a reconnect) starts at `R`
+  0: all it holds counts as unread. M2.2f3 saves `R` to place the divider
+  after a restart, not to count.
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
   until a key, a click, or a FocusIn (the M2.2f mockup's decision 4B):

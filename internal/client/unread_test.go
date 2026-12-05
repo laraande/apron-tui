@@ -358,3 +358,200 @@ func TestUnreadChangesDroppedBeforeLive(t *testing.T) {
 		t.Errorf("%d changes kept, %d read states", n, len(st.reads))
 	}
 }
+
+func TestN96_RoomJoinedWhileRunningCountsAll(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		unreads(h)
+		// Added to b: what it holds counts as unread, whether it came
+		// before its first recovery ended or with it (agreed after #70).
+		c.Notify("room_update", `{"joined":[`+roomRec("b", "20", "1")+`]}`)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Notify("message", from("30", "b", "bob"))
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "b", "bob", "ada"), from("20", "b", "ada")))
+		if u := unreads(h)["b"]; u != (Unread{RoomID: "b", Count: 2, Mentions: 1}) {
+			t.Errorf("a room joined while running: %+v", u)
+		}
+		c.Notify("message", from("40", "b", "bob"))
+		if u := unreads(h)["b"]; u != (Unread{RoomID: "b", Count: 3, Mentions: 1}) {
+			t.Errorf("then a live message: %+v", u)
+		}
+	})
+}
+
+func TestN96_RoomJoinedWhileDisconnectedCountsAll(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		unreads(h)
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1"), roomRec("b", "20", "1")), nil)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "b", "bob"), from("20", "b", "bob")))
+		got := unreads(h)
+		if u := got["b"]; u != (Unread{RoomID: "b", Count: 2}) {
+			t.Errorf("a room joined while disconnected: %+v", u)
+		}
+		if u, ok := got["a"]; ok {
+			t.Errorf("a room listed before changed: %+v", u)
+		}
+	})
+}
+
+func TestN96_NewAccountListingIsAStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		unreads(h)
+		c.Close()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"eve"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("b", "20", "1")))
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "b", "bob"), from("20", "b", "bob")))
+		// The new account's first listing is its start: what b holds is
+		// read, as at a start.
+		if u := unreads(h)["b"]; u != (Unread{RoomID: "b", R: 20}) {
+			t.Errorf("another account's room: %+v", u)
+		}
+	})
+}
+
+// Found by the code review: a room without a track at a later listing,
+// as on a server that had no history, was taken for one joined meanwhile.
+func TestN96_HistoryGainedIsNotAJoin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		signIn(t, c, roomsServer, `{"joined":[{"room_id":"a","title":"A"}]}`)
+		h.waitState(Live)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"guest_1"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "20", "1")))
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "a", "bob"), from("20", "a", "bob")))
+		if u := unreads(h)["a"]; u.R != 20 || u.Count != 0 {
+			t.Errorf("a room listed at start, history gained: %+v", u)
+		}
+	})
+}
+
+// Found by the code review: a room_update that names a room listed at
+// start, before its first recovery ended, is not a join.
+func TestN96_JoinedAgainIsNotAJoin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Notify("room_update", `{"joined":[`+roomRec("a", "100", "1")+`]}`)
+		c.Reply(hr.ID, page("90", "100", false, "100", "1", from("90", "a", "bob"), from("100", "a", "bob")))
+		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 100}) {
+			t.Errorf("a room listed at start: %+v", u)
+		}
+	})
+}
+
+// Found by the code review: a room joined while running that restarts on
+// another log (N3) during its first recovery still counts all as unread.
+func TestN96_JoinedRoomRestartedStaysJoined(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		unreads(h)
+		c.Notify("room_update", `{"joined":[`+roomRec("b", "20", "1")+`]}`)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("15", "20", true, "20", "1", from("15", "b", "bob"), from("20", "b", "bob")))
+		synctest.Wait()
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1"), roomRec("b", "10", "1")), nil)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("5", "10", false, "10", "1", from("5", "b", "bob"), from("10", "b", "bob")))
+		waitFor[RoomRestarted](h)
+		if u := unreads(h)["b"]; u.R != 0 || u.Count != 2 {
+			t.Errorf("a joined room restarted: %+v", u)
+		}
+	})
+}
+
+// Found by the code review: leaving a room that is not tracked forgets its
+// R, so joining it again counts all it holds.
+func TestN96_LeftUntrackedRoomForgetsR(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		signIn(t, c, roomsServer, `{"joined":[{"room_id":"a","title":"A"}]}`)
+		h.waitState(Live)
+		c.Notify("message", from("5", "a", "bob"))
+		unreads(h)
+		h.s.Read("a", 5)
+		unreads(h)
+		c.Notify("room_update", `{"left":[{"room_id":"a"}]}`)
+		synctest.Wait()
+		inspect(h, func(*store.Store) {})
+		if rs := h.s.st.reads["a"]; rs != nil && rs.r != 0 {
+			t.Errorf("left, R kept: %+v", rs.r)
+		}
+	})
+}
+
+// Found by the re-check of the review fixes: a joined room read since is
+// not a join after a restart on another log (N3).
+func TestN96_JoinedRoomReadThenRestartedIsRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "a", "bob")))
+		unreads(h)
+		c.Notify("room_update", `{"joined":[`+roomRec("b", "20", "1")+`]}`)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("15", "20", false, "20", "1", from("15", "b", "bob"), from("20", "b", "bob")))
+		unreads(h)
+		h.s.Read("b", 20)
+		unreads(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1"), roomRec("b", "10", "1")), nil)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("5", "10", false, "10", "1", from("5", "b", "bob"), from("10", "b", "bob")))
+		waitFor[RoomRestarted](h)
+		if u := unreads(h)["b"]; u.R != 10 || u.Count != 0 {
+			t.Errorf("a joined room read, then restarted: %+v", u)
+		}
+	})
+}

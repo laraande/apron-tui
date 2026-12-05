@@ -259,6 +259,14 @@ type sessionState struct {
 	// user_id their counts were made for.
 	reads    map[string]*readState
 	readsYou string
+	// readsListed: the account's first listing was applied. listedRooms
+	// are the rooms it and later listings or joins named, until left: a
+	// room not among them in a later listing, or in a room_update's
+	// joined, was joined while running. joined holds those, until their R
+	// starts at 0: all they hold counts as unread (N96).
+	readsListed bool
+	listedRooms map[string]bool
+	joined      map[string]bool
 }
 
 // loop is the state of one connection.

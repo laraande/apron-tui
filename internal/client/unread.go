@@ -45,8 +45,9 @@ type readState struct {
 	counted         map[store.LogID]bool
 	count, mentions int
 	// direct: made while the room was not tracked. Its first recovery
-	// settles it again (N96).
-	direct bool
+	// settles it again (N96). joined: settled as a room joined while
+	// running, at 0 (joinedRead).
+	direct, joined bool
 	// sent is the Unread last sent; none before the first (hasSent).
 	sent    Unread
 	hasSent bool
@@ -120,9 +121,11 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 	}
 }
 
-// read moves R to id: what is at or below it no longer counts.
+// read moves R to id: what is at or below it no longer counts. A room
+// joined while running that was read is no longer a join (found by the
+// re-check of the review fixes).
 func (rs *readState) read(id store.LogID) {
-	rs.r = id
+	rs.r, rs.joined = id, false
 	for k, men := range rs.counted {
 		if k <= id {
 			delete(rs.counted, k)
@@ -140,12 +143,65 @@ func (st *sessionState) forgetRead(room string) {
 	delete(st.reads, room)
 }
 
+// restartRead forgets the R of a room that restarted on another log (N3).
+// A room joined while running and not read since stays a join, its first
+// recovery having failed or not (found by the code review).
+func (st *sessionState) restartRead(room string) {
+	if rs := st.reads[room]; rs != nil && rs.joined {
+		if st.joined == nil {
+			st.joined = map[string]bool{}
+		}
+		st.joined[room] = true
+	}
+	st.forgetRead(room)
+}
+
+// leftRead forgets a room the user left, or that a listing no longer
+// names: its R, and that it was listed. A later join counts all it holds.
+func (st *sessionState) leftRead(room string) {
+	st.forgetRead(room)
+	delete(st.joined, room)
+	delete(st.listedRooms, room)
+}
+
+// listed notes a room a listing or a join named for this account.
+func (st *sessionState) listed(room string) {
+	if st.listedRooms == nil {
+		st.listedRooms = map[string]bool{}
+	}
+	st.listedRooms[room] = true
+}
+
+// joinedRead notes a room joined while running, by a membership change or
+// as a later listing shows: its R starts at 0 when its first recovery
+// ends, so all it holds counts as unread (N96; agreed with the user after
+// the hand check of #70). A room named before (listedRooms), or that has
+// an R, is not a join: a room_update may name a room again, and a room
+// may have had no track, on a server without history (found by the code
+// review).
+func (st *sessionState) joinedRead(room string) {
+	if st.listedRooms[room] {
+		return
+	}
+	if rs := st.reads[room]; rs != nil && !rs.direct {
+		return
+	}
+	if st.joined == nil {
+		st.joined = map[string]bool{}
+	}
+	st.joined[room] = true
+}
+
 // resetReads forgets the read cursors at a change to another account:
 // they were the previous one's. A tracked room's R starts again after its
 // next recovery; a direct room's at 0, with what it holds counted for the
 // new user_id, and sent again (found by the code review: the UI forgot
 // them, and nothing came again).
 func (st *sessionState) resetReads() {
+	// The new account's first listing is its start (N96).
+	st.readsListed = false
+	clear(st.joined)
+	clear(st.listedRooms)
 	for room, rs := range st.reads {
 		if rs.direct {
 			st.reads[room] = &readState{direct: true, counted: map[store.LogID]bool{}}
@@ -163,13 +219,24 @@ func (st *sessionState) resetReads() {
 // greater: a failed recovery holds little, and the retry's page must not
 // count (found by the spec review). A room that was direct, and has
 // messages that came live unread, keeps them unread: R goes just below
-// the oldest of them.
+// the oldest of them. A room joined while running (joinedRead) starts at
+// 0, or at what was read of it while direct.
 func (st *sessionState) settle(room string) {
+	rs := st.reads[room]
+	if st.joined[room] {
+		delete(st.joined, room)
+		var r store.LogID
+		if rs != nil {
+			r = rs.r
+		}
+		st.newRead(room, r, false).joined = true
+		return
+	}
 	r := st.store.Newest(room)
 	if ri, ok := st.store.Room(room); ok {
 		r = max(r, ri.Head)
 	}
-	if rs := st.reads[room]; rs != nil && rs.count > 0 {
+	if rs != nil && rs.count > 0 {
 		lo := r + 1
 		for id := range rs.counted {
 			lo = min(lo, id)
