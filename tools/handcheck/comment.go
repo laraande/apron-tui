@@ -145,8 +145,9 @@ func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io
 // blocks that would pass GitHub's limit are left out whole, and named.
 func commentBody(n string, reps []*report, broken []scenarioErr, runner string) (body, runText string, err error) {
 	// runText is all the run supplied (labels, steps, names, screens,
-	// errors, the runner line), for checkPublic: the comment's own words
-	// ("Runner", "passed") never count as the user's name.
+	// errors, the runner line) as it is posted, for checkPublic: the
+	// comment's own words ("Runner", "passed") never count as the user's
+	// name, and the quoting adds only characters that aren't letters.
 	var rt strings.Builder
 	rec := func(s string) string { rt.WriteString(s); rt.WriteByte('\n'); return s }
 	if len(reps) == 0 && len(broken) == 0 {
@@ -184,45 +185,45 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 	var blockNames []string
 	for _, r := range reps {
 		if listed() {
-			fmt.Fprintf(&b, "Scenario %s\n\n", span(rec(scenarioName(r.Scenario))))
+			fmt.Fprintf(&b, "Scenario %s\n\n", rec(span(scenarioName(r.Scenario))))
 		}
 		for _, c := range r.Checks {
 			if c.Label == "setup" && c.Status == "pass" {
 				continue
 			}
 			if listed() {
-				fmt.Fprintf(&b, "- %s %s\n", mark(c.Status), span(rec(c.Label)))
+				fmt.Fprintf(&b, "- %s %s\n", mark(c.Status), rec(span(c.Label)))
 			} else {
 				unlisted++
 			}
 			var d strings.Builder
-			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), htmlCode(rec(c.Label)))
+			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), rec(htmlCode(c.Label)))
 			for _, st := range c.Steps {
 				// A marker first: a line that starts with a code span of three
 				// backticks could open a code block.
-				fmt.Fprintf(&d, "- ▸ %s %s\n", span(rec(st.Step)), span(rec(scenarioName(st.Pos))))
+				fmt.Fprintf(&d, "- ▸ %s %s\n", rec(span(st.Step)), rec(span(scenarioName(st.Pos))))
 				if st.Err != "" {
-					fmt.Fprintf(&d, "\n%s\n\n", fence(rec(scrubText(st.Err))))
+					fmt.Fprintf(&d, "\n%s\n\n", rec(fence(scrubText(st.Err))))
 				}
 				if st.Screen != "" {
-					fmt.Fprintf(&d, "\n%s\n\n", fence(rec(scrubText(screenText(string(st.Screen))))))
+					fmt.Fprintf(&d, "\n%s\n\n", rec(fence(scrubText(screenText(string(st.Screen))))))
 				}
 			}
 			d.WriteString("\n</details>\n")
 			blocks = append(blocks, d.String())
-			blockNames = append(blockNames, span(rec(c.Label)))
+			blockNames = append(blockNames, rec(span(c.Label)))
 		}
 		b.WriteString("\n")
 	}
 	for _, e := range broken {
 		name := scenarioName(e.name)
 		if listed() {
-			fmt.Fprintf(&b, "- ✗ %s could not run\n", span(rec(name)))
+			fmt.Fprintf(&b, "- ✗ %s could not run\n", rec(span(name)))
 		} else {
 			unlisted++
 		}
-		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", htmlCode(rec(name)), fence(rec(scrubText(e.err)))))
-		blockNames = append(blockNames, span(rec(name)))
+		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", rec(htmlCode(name)), rec(fence(scrubText(e.err)))))
+		blockNames = append(blockNames, rec(span(name)))
 	}
 	if unlisted > 0 {
 		fmt.Fprintf(&b, "- and %d more\n", unlisted)
@@ -403,10 +404,11 @@ var userName = func() string {
 	return ""
 }
 
-// hasWord reports whether w occurs in s with no letter or digit on either
-// side: a home path (/home/w/) counts, a longer word (handcheck) doesn't.
+// hasWord reports whether w occurs in s with no letter on either side: a
+// home path (/home/w/) or w followed by digits (w2) counts, a longer word
+// (handcheck) doesn't.
 func hasWord(s, w string) bool {
-	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	word := unicode.IsLetter
 	for i := 0; ; {
 		j := strings.Index(s[i:], w)
 		if j < 0 {

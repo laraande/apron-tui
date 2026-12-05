@@ -266,6 +266,13 @@ func TestCommentUserNamedLikeAWord(t *testing.T) {
 			t.Errorf("user %q: %v, posted %v", name, err, posted)
 		}
 	}
+	// A name split by a character the comment drops is checked as posted.
+	userName = func() string { return "larsx" }
+	reps0 := testReports()
+	reps0[0].Checks[1].Label = "by lars\u200ex"
+	if err := offerComment("yes", "73", reps0, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
+		t.Errorf("a name joined by cleaning: %v", err)
+	}
 	// The user's name in what the run produced still stops it.
 	userName = func() string { return "runner" }
 	reps := testReports()
@@ -287,6 +294,8 @@ func TestHasWord(t *testing.T) {
 		{"a handcheck, then check.", "check", true},
 		{"éruner runer", "runer", true},
 		{"érunner", "runner", false},
+		{"/users/lars2/x", "lars", true},
+		{"lars1987@mail", "lars", true},
 	} {
 		if got := hasWord(c.s, c.w); got != c.want {
 			t.Errorf("hasWord(%q, %q) = %v", c.s, c.w, got)
