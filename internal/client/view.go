@@ -248,6 +248,7 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		n(uint64(r.From))
 		n(uint64(r.To))
 		flag(r.Loadable)
+		n(uint64(r.Count))
 		n(uint64(r.NotKept))
 		n(uint64(len(r.Reactions)))
 		for _, x := range r.Reactions {

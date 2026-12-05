@@ -72,6 +72,14 @@ type server struct {
 	state     client.State
 	signedOut bool   // no stored account, or the session ended signed out
 	problem   string // why it is not connected (Server.Problem), raw
+	// guest: the account is a guest without a token, new on every
+	// connection (decision D1); warnedVersion: the Apron version a notice
+	// was shown for (states.go).
+	guest         bool
+	warnedVersion int
+	// lastErr is the latest server error without a request (N93), raw
+	// and prefixed, kept while the server has no room to show it in.
+	lastErr string
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep and up are where its pane was last said to be scrolled
@@ -147,6 +155,9 @@ type Shell struct {
 	lay     *paneLayout
 	pv      paneView
 	seq     int
+	// pending are the notices about servers that wait for a room
+	// (states.go).
+	pending []pendNote
 	// bg is the terminal's background, once it said: the selection's tint.
 	bg color.Color
 	// now and loc are the clock and time zone of the times shown; nil for
@@ -168,6 +179,7 @@ func NewShell(servers []Server, o Options) *Shell {
 		m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
 			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem})
 	}
+	m.notConnected()
 	return m
 }
 
@@ -189,6 +201,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.update(msg)
 	m.settleRooms()
 	m.watchCurrent()
+	m.placePending()
 	m.settle()
 	m.scrolled()
 	return m, cmd
@@ -289,6 +302,7 @@ func (m *Shell) event(msg serverMsg) {
 		m.reorder()
 	}
 	m.paneEvent(msg.i, msg.ev)
+	m.stateEvent(msg.i, msg.ev)
 	s := &m.servers[msg.i]
 	switch ev := msg.ev.(type) {
 	case client.StateChanged:
@@ -395,6 +409,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
 		m.cursorKey(a)
+	case actRetry:
+		m.retry()
 	case actReconnect:
 		for _, s := range m.servers {
 			if s.session != nil {

@@ -92,7 +92,7 @@ func roomViewOf(st *store.Store, room, you string) client.RoomView {
 
 // viewOf stores recs and returns room g's view, signed in as ada.
 func viewOf(recs ...rec) client.RoomView {
-	st := store.New(store.Config{})
+	st := store.New(store.Config{History: true}) // direct mode without the top row of a server without history (M2.2e)
 	for _, r := range recs {
 		st.ApplyMessage([]byte(r.json()))
 		for uid, emojis := range r.reactions {
@@ -546,7 +546,7 @@ func TestN88_SystemIdentityHeaderByID(t *testing.T) {
 // (§2.3, §4.4): the text goes (found by the M2.2d2 spec review).
 func TestPaneRedactionRedrawn(t *testing.T) {
 	r := rec{id: at(0, 9, 30), from: "bob", name: "Bob", text: "secret-text"}
-	st := store.New(store.Config{})
+	st := store.New(store.Config{History: true}) // direct mode without the top row of a server without history (M2.2e)
 	st.ApplyMessage([]byte(r.json()))
 	m := paneShell(Options{}, 100, 30)
 	feed(m, serverMsg{0, roomViewOf(st, "g", "ada")})
@@ -625,7 +625,7 @@ func TestN17_NoticePlacement(t *testing.T) {
 	if _, ok := m.panes[roomRef{0, "zz"}]; ok {
 		t.Error("a pane for a room not in the sidebar")
 	}
-	st := store.New(store.Config{})
+	st := store.New(store.Config{History: true}) // direct mode without the top row of a server without history (M2.2e)
 	st.ApplyMessage([]byte(rec{id: at(0, 9, 40), from: "bob", name: "Bob", text: "older", room: "o"}.json()))
 	feed(m, serverMsg{0, roomViewOf(st, "o", "ada")})
 	p := m.panes[roomRef{0, "o"}]

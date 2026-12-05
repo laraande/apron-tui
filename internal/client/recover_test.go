@@ -1044,3 +1044,26 @@ func TestOpenThreadsRecoverJoinedThread(t *testing.T) {
 		}
 	})
 }
+
+// A Retry that fails again is reported, though a repeat failure on its
+// own is not: the R key waits for its result (found in the M2.2e
+// reviews: "retrying the history…" stayed for good).
+func TestN95_RetryFailingAgainIsReported(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		synctest.Wait()
+		waitFor[RoomRecovery](h)
+		h.s.Retry("a")
+		hr = c.Take("history", `{"room_id":"a","before":"100"}`)
+		c.ReplyError(hr.ID, -32603, "still down")
+		synctest.Wait()
+		if rr := waitFor[RoomRecovery](h); rr.Phase != PhaseFailed || !strings.Contains(rr.Reason, "still down") {
+			t.Errorf("event %+v", rr)
+		}
+	})
+}

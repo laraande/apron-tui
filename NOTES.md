@@ -133,12 +133,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
-| N74 | Does removing an account erase what it wrote? | upstream | M2 | — | open, interim |
+| N74 | Does removing an account erase what it wrote? | upstream | M2 | `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`, `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`, `TestN74_ManyRunsKeepOtherRows`, `TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows` | open, interim |
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
@@ -151,8 +151,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
-| N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound` | open, interim |
-| N93 | Where a server error without a request is shown before the notice log | ours | M2 | — | open, interim |
+| N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept` | open, interim |
+| N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
+| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused` | open, interim |
+| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1679,8 +1681,21 @@ spec offers no such choice.
 - Interim: follow the spec and forget the records (N71). The message pane
   (M2.2e) shows the gap instead of closing it silently: one row such as
   "3 messages from a removed account" where they were, without their
-  content.
-- Tests: none yet; the pane's tests come with M2.2e.
+  content, one row per run of them (the M2.2e mockup). A reply to one of
+  them quotes "message unavailable". A run is what the pane shows in a
+  row: any other row (a gap's too) ends it, and a message the pane does
+  not show is not counted. Records of the removed account that arrive
+  later on the same connection (a page sent before the removal) are
+  ignored, whatever their kind: messages, reaction sets, memberships,
+  member lists; their positions still count. For how long: N94. After a
+  user_id change (N70) only records under the removed `old.user_id` go:
+  the client keeps no map of earlier ids.
+- Code: `internal/store/forget.go` (`ForgetUser`), `internal/client`
+  (`userRemoved`, event `UserRemoved`), `internal/ui` (`RowRemoved`).
+- Tests: `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`,
+  `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`,
+  `TestN74_ManyRunsKeepOtherRows` (store), `TestN74_OtherAccountRemoved`
+  (client), `TestN74_RemovedAccountRows` (pane); `FuzzForgetUser`.
 
 ### N75. Markdown shown as written when it is long (§3.5.2, A.3)
 
@@ -1797,7 +1812,9 @@ first stopped the whole UI for any of them.
   `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`,
   `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`,
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
-  `TestN79_CancelledWhileAsking`.
+  `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` (M2.2e: the
+  pane says why once, as an `apron-tui` notice in the room in view, or in
+  the middle of the pane when there is no room).
 
 ### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
 
@@ -2054,7 +2071,8 @@ spec review).
   trimmed as at the bottom: to its newest 4 000, or its newest
   `EvictKeep`. What was being read may go; the pane moves to the oldest
   message kept, and loading older stops (`ViewLimited`). Slice e's
-  memory-limit row says why.
+  memory-limit row says why on a server without `history`, and the older
+  row stands at the top on one with it (`TestN92_TrimmedDirectRoomSaysNotKept`).
 - Target (M2.4, with gap rows): on a server with `history`, the pane stays
   where it is: the store keeps the view, a page around it, and the newest
   page, and drops the middle as a gap that loads again when scrolled down
@@ -2085,11 +2103,55 @@ never show on a server that is full, and an error has no sender.
     it is the server's reason where N79 shows one: in the status bar
     when it is the current server, else on the server's sidebar row
     (M2.2e). N79's reason, why the server is not connected, takes
-    precedence.
+    precedence. A kept error goes when the next connection starts: it
+    belongs to the connection it came on (the M2.2e code review).
   - An id-less `denied` is not a notice: it ends the session, and its
     message is the signed-out reason (design §5.5; shown with UX-23 in
     M2.4).
-- Tests: planned in M2.2e.
+- Code: `internal/ui/states.go` (`stateEvent`, `serverRoom`), the
+  status bar and sidebar in `internal/ui/view.go`.
+- Tests: `TestN93_ServerErrorsReported` (client: each error but `denied`
+  is a `Notice`, also before the server frame and when a close follows),
+  `TestN93_ServerErrorShown` (UI: placement, the prefix, sanitized, the
+  reason without a room, N79 first), `TestN93_KeptErrorGoesWithItsConnection`;
+  `FuzzShellView`.
+
+### N94. A removed account's user_id given to a new account (§3.3.1, §3.3.3; N74)
+
+§3.3.1 calls a `user_id` stable, which does not say it is never used
+again. After a removal (N74) the client ignores records of that user_id
+that arrive later, so a page sent before the removal brings nothing back.
+If the server gives the user_id to a new account (a guest id, a name
+registered again), ignoring it for good would drop every message of the
+new account without a trace (found in the M2.2e spec review).
+
+- Question: may a server give a removed account's `user_id` to a new
+  account? If not, the spec could say so in §3.3.1.
+- Interim: a removal is remembered for the connection only: frames sent
+  before it are the ones that can carry its records, and a new
+  connection's are not. A user notification that names the user_id as an
+  account that exists (`new` or `you`) ends it too.
+- Code: `internal/store/forget.go` (`NewConnection`, `Unremove`),
+  `internal/client` (`applyServer`, `userNotice`).
+- Tests: `TestN94_RemovedUserIDReused`.
+
+### N95. What `R` shows when the history cannot be retried now (design §6.5, §8.6; N65)
+
+`R` on a failure row asks the client to recover the room again
+(`Session.Retry`). Between connections, before the listing, or while the
+server's `retry_after` wait runs (N65), it does nothing: a reconnect, or
+the end of the wait, recovers the room by itself. The row said
+"retrying the history…" and `R` waited for a result that did not come
+(found in the M2.2e reviews).
+
+- Question (ours): what should the row say then?
+- Interim: "retrying the history…" only when the server is live; any
+  change of the connection clears it, and `R` never waits on it. A retry
+  that fails again is reported (`RoomRecovery`), though a repeat failure
+  on its own is not. Saying "waiting for the server" with the time left
+  waits for the status bar's reconnect states (M2.4).
+- Tests: `TestN95_RetryNotStuck` (pane), `TestN95_RetryFailingAgainIsReported`
+  (client).
 
 ## Closed
 

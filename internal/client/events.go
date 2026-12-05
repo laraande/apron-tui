@@ -90,6 +90,14 @@ type IdentityChanged struct {
 	SameAccount bool
 }
 
+// UserRemoved reports that the server removed another account and its
+// records (§3.3.3, N74): its messages left the store, and the views of
+// Rooms show a row in their place. UserID is raw server data.
+type UserRemoved struct {
+	UserID string
+	Rooms  []string // the rooms whose messages or members changed
+}
+
 // Warning is a problem of this client that the user should know about,
 // such as a token that could not be saved (docs/DESIGN.md §7.6). The
 // session goes on. Text may hold server data, such as a user_id.
@@ -239,5 +247,6 @@ func (RoomRecovery) event()    {}
 func (RoomRestarted) event()   {}
 func (CheckpointMoved) event() {}
 func (Warning) event()         {}
+func (UserRemoved) event()     {}
 func (IdentityChanged) event() {}
 func (YouUpdated) event()      {}

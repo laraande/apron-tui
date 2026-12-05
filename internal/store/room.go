@@ -186,7 +186,7 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			var cut map[string]bool
 			for _, u := range users {
 				uid, ok := userID(u)
-				if !ok {
+				if !ok || s.removed[uid] { // N74
 					continue
 				}
 				if _, dup := list[uid]; !dup && len(list) >= s.lim.Members {
@@ -308,6 +308,9 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 		if !ok || e.Joined.Kind() != 't' && e.Joined.Kind() != 'f' {
 			s.drop("membership", "invalid member")
 			continue
+		}
+		if s.removed[uid] {
+			continue // N74
 		}
 		old, ok := r.mships[uid]
 		if ok && lg <= old.log {

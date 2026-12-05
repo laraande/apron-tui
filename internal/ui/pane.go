@@ -39,12 +39,19 @@ const maxNotices = 200
 // notice after the newest message its room had when it came, or at the
 // time it came when that is later (n > 0, in arrival order). Notices have
 // no log_id (N17): they sit where they came.
+//
+// A local row of the view (states.go) sits after the message before it in
+// the view: at that message's id, n = 0, and sub > 0 in the view's order,
+// so before the notices that came after the message.
 type itemKey struct {
-	id store.LogID
-	n  int
+	id  store.LogID
+	n   int
+	sub int
 }
 
-func (a itemKey) cmp(b itemKey) int { return cmp.Or(cmp.Compare(a.id, b.id), cmp.Compare(a.n, b.n)) }
+func (a itemKey) cmp(b itemKey) int {
+	return cmp.Or(cmp.Compare(a.id, b.id), cmp.Compare(a.n, b.n), cmp.Compare(a.sub, b.sub))
+}
 
 // notice is a transient notice (§3.5.3, A.1), kept by the UI: the store
 // keeps none.
@@ -68,15 +75,26 @@ type item struct {
 	m      proto.Message
 	row    client.ViewRow // a message's row of the view
 	log    store.LogID    // the snapshot's log_id; 0 for a notice
+	// The pane's state rows (states.go): local is a local row of the
+	// view, nil for a message or notice; own marks one of the client's
+	// notices, retry one that R acts on, retrying a failure row whose
+	// retry runs.
+	local    *localRow
+	own      bool
+	retry    bool
+	retrying bool
 }
 
 // paneData is what the shell holds of one room's pane.
 type paneData struct {
 	view    *client.RoomView // the latest; nil until the first
 	notices []notice
-	items   []item
-	dirty   bool // items are to be built again
-	rev     int  // counts the builds: the layout's cache key
+	own     []ownNote // the client's own notices (states.go)
+	// retrying: R ran the room's recovery again, and no result came yet.
+	retrying bool
+	items    []item
+	dirty    bool // items are to be built again
+	rev      int  // counts the builds: the layout's cache key
 	// parsed holds each message's parsed snapshot, by message_id, for the
 	// snapshot's log_id; bodies its rendered body (paneBody).
 	parsed map[store.LogID]parsedMsg
@@ -240,7 +258,7 @@ func (m *Shell) addNotice(i int, msg proto.Message) {
 		after = max(after, n.key.id)
 	}
 	m.seq++
-	p.notices = append(p.notices, notice{key: itemKey{after, m.seq}, at: m.clock(), m: msg})
+	p.notices = append(p.notices, notice{key: itemKey{after, m.seq, 0}, at: m.clock(), m: msg})
 	if len(p.notices) > maxNotices {
 		p.notices = p.notices[1:]
 	}
@@ -322,10 +340,17 @@ func (p *paneData) build(youID, youName string) {
 	p.items = p.items[:0]
 	parsed := make(map[store.LogID]parsedMsg, len(p.parsed))
 	if p.view != nil {
+		var before store.LogID // the message before, in the view's order
+		sub := 0
 		for _, r := range p.view.Rows {
 			if r.Kind != store.RowMessage {
-				continue // slice e and M2.4 draw the other rows
+				sub++
+				p.items = append(p.items, item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
+					row: r, retrying: p.retrying && r.Kind == store.RowFailure,
+					local: &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, load: r.Loadable}})
+				continue
 			}
+			before, sub = r.Msg.ID, 0
 			pm, ok := p.parsed[r.Msg.ID]
 			if !ok || pm.log != r.Msg.Log || pm.deleted != r.Msg.Deleted {
 				// The store installed it, so its head parses; a body of
@@ -334,7 +359,7 @@ func (p *paneData) build(youID, youName string) {
 				proto.Unmarshal(r.Msg.Raw, &pm.m)
 			}
 			parsed[r.Msg.ID] = pm
-			it := item{key: itemKey{r.Msg.ID, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
+			it := item{key: itemKey{r.Msg.ID, 0, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
 			if pm.m.From != nil {
 				it.userID = pm.m.From.UserID
 			}
@@ -369,6 +394,12 @@ func (p *paneData) build(youID, youName string) {
 		}
 		p.items = append(p.items, it)
 	}
+	for _, o := range p.own {
+		if o.retry && p.retrying {
+			continue // its reason is stale while the retry runs
+		}
+		p.items = append(p.items, ownItem(o))
+	}
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
 	for k := range p.bodies {
 		if _, ok := slices.BinarySearchFunc(p.items, k, func(it item, k itemKey) int { return it.key.cmp(k) }); !ok {
@@ -388,6 +419,7 @@ const (
 	partBody                  // the text, labels, "(edited)"
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
+	partLocal                 // a state row (states.go)
 )
 
 // prow is one row of the pane's layout.
@@ -491,6 +523,18 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l.fit(w), k, pt}) }
 	for k := start; k < end; k++ {
 		it := &p.items[k]
+		if it.local != nil {
+			// A state row (states.go): a blank row above, then the row.
+			if k > 0 {
+				add(nil, -1, partNone)
+			}
+			c.first[k] = len(c.rows)
+			for _, l := range m.localLines(it, w) {
+				add(l, k, partLocal)
+			}
+			c.last[k] = len(c.rows) - 1
+			continue
+		}
 		at := it.at.In(m.zone())
 		if newDay[k] {
 			if k > 0 {
@@ -534,10 +578,16 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	defer func() { g.rev, g.loc, g.newDay, g.head = p.rev, m.zone(), newDay, head }()
 	newDay, head = make([]bool, len(p.items)), make([]bool, len(p.items))
 	var groupAt time.Time
+	lastDay := "" // of the last message or notice: a local row has no day
 	for k := range p.items {
 		it := &p.items[k]
-		newDay[k] = k == 0 || it.at.In(m.zone()).Format(time.DateOnly) != p.items[k-1].at.In(m.zone()).Format(time.DateOnly)
-		head[k] = newDay[k] || it.notice || p.items[k-1].notice || it.userID != p.items[k-1].userID || it.at.Sub(groupAt) > groupSpan
+		if it.local != nil {
+			continue // its own block (states.go), in no day or group
+		}
+		day := it.at.In(m.zone()).Format(time.DateOnly)
+		newDay[k], lastDay = day != lastDay, day
+		head[k] = newDay[k] || it.notice || p.items[k-1].notice || p.items[k-1].local != nil ||
+			it.userID != p.items[k-1].userID || it.at.Sub(groupAt) > groupSpan
 		if head[k] {
 			groupAt = it.at
 		}
@@ -550,6 +600,13 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 // M2.2d2 fixes: an estimate stopped short).
 func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	it := &p.items[k]
+	if it.local != nil {
+		rows := len(m.localLines(it, w))
+		if k > 0 {
+			rows++ // the blank row above
+		}
+		return rows
+	}
 	rows := len(m.body(p, it, w))
 	if !it.notice && !it.row.Msg.Deleted {
 		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
@@ -724,7 +781,9 @@ func authorName(u *proto.User, twin bool) sanitize.Safe {
 		return sanitize.Ident(id)
 	}
 	n := sanitize.Name(name, id)
-	if (twin && n.String() != sanitize.Ident(id).String()) || strings.IndexAny(n.String(), "~@#") == 0 {
+	// A user named apron-tui would pass for the client's own notices
+	// (states.go, docs/DESIGN.md §9.2): the user_id follows it too.
+	if (twin && n.String() != sanitize.Ident(id).String()) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName) {
 		return sanitize.Ident(n.String() + " (@" + sanitize.Ident(id).String() + ")")
 	}
 	return n
@@ -748,6 +807,12 @@ func (m *Shell) itemHeader(p *paneData, it *item, at time.Time) line {
 		if it.userID == "" {
 			// No sender named: claim no scope (M2.2d2 spec review).
 			l = line{glyph("notice", stNotice)}
+		}
+		if !it.own && sanitize.Key(it.userID) == sanitize.Key(ownName) {
+			// A server notice sent as apron-tui would read as one of the
+			// client's own (docs/DESIGN.md §9.2; the M2.2e security
+			// review): a plain notice, the sender after it.
+			l = line{glyph("notice ", stNotice), sp(sanitize.Ident("(@"+it.userID+")"), stFaint)}
 		}
 		if it.userID == "~private" {
 			l = append(l, glyph(" (only you)", stFaint))

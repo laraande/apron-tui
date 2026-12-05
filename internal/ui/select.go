@@ -156,6 +156,9 @@ func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
 	}
 	from := max(m.paneTop(c, n)-n, 0)
 	for k, f := range c.first {
+		if items[k].local != nil {
+			continue // a state row's key is the message before it, or 0
+		}
 		if f >= from || c.last[k] >= from {
 			// A notice's key is the newest message_id when it came, or the
 			// client's time when that is later: every item after it has a
@@ -229,10 +232,10 @@ func (m *Shell) settle() {
 		return
 	}
 	if !m.pv.hasSel {
-		m.pv.sel, m.pv.hasSel = items[last].key, true
+		m.pv.sel, m.pv.hasSel = items[stopAt(items, last)].key, true
 		m.pv.seen = m.seenAll(items)
 	}
-	k := index(items, m.pv.sel)
+	k := stopAt(items, index(items, m.pv.sel))
 	m.pv.sel = items[k].key
 	c := m.viewLayout(w, n)
 	if len(c.first) != len(items) {
@@ -293,22 +296,45 @@ func (m *Shell) enterSelect() {
 	m.settle()
 }
 
-// moveSel selects the item d items away, within the ends.
+// moveSel selects the next item the selection stops on (item.selectable),
+// d = 1 newer or -1 older; at the end it stays.
 func (m *Shell) moveSel(d int) {
 	items := m.items()
 	if len(items) == 0 {
 		return
 	}
-	m.selectAt(index(items, m.pv.sel) + d)
+	for k := index(items, m.pv.sel) + d; k >= 0 && k < len(items); k += d {
+		if items[k].selectable() {
+			m.pv.sel, m.pv.hasSel = items[k].key, true
+			return
+		}
+	}
 }
 
-// selectAt selects item k, within the ends.
+// selectAt selects item k, within the ends, or the nearest the selection
+// stops on.
 func (m *Shell) selectAt(k int) {
 	items := m.items()
 	if len(items) == 0 {
 		return
 	}
-	m.pv.sel, m.pv.hasSel = items[min(max(k, 0), len(items)-1)].key, true
+	m.pv.sel, m.pv.hasSel = items[stopAt(items, min(max(k, 0), len(items)-1))].key, true
+}
+
+// stopAt is item k when the selection stops on it, else the nearest newer
+// one, else the nearest older one; k itself when there is none.
+func stopAt(items []item, k int) int {
+	for j := k; j < len(items); j++ {
+		if items[j].selectable() {
+			return j
+		}
+	}
+	for j := k - 1; j >= 0; j-- {
+		if items[j].selectable() {
+			return j
+		}
+	}
+	return k
 }
 
 // page moves the view a page less two lines down (d = 1) or up (d = -1),
@@ -365,6 +391,12 @@ func (m *Shell) paneLines(w, n int) []line {
 	if w <= 0 || n <= 0 {
 		return out
 	}
+	if m.roomOf(m.cur) == nil {
+		return m.noRoomLines(w, n)
+	}
+	if p := m.panes[m.cur]; p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 {
+		return m.loadingLines(w, n)
+	}
 	c := m.viewLayout(w, n)
 	top := m.paneTop(c, n)
 	vis := c.rows[top:min(top+n, len(c.rows))]
@@ -376,7 +408,11 @@ func (m *Shell) paneLines(w, n int) []line {
 	for i, r := range vis {
 		l := r.l
 		if r.item >= 0 && r.item == selIdx {
-			l = m.selected(l, m.inRooms())
+			if r.part == partLocal {
+				l = m.selectedLocal(l, top+i == c.first[r.item])
+			} else {
+				l = m.selected(l, m.inRooms())
+			}
 		}
 		out[pad+i] = l
 	}
@@ -424,7 +460,7 @@ func (m *Shell) newerRow(k, w int) line {
 // from the oldest).
 func (m *Shell) scroll(a action) {
 	if items := m.items(); !m.pv.hasSel && len(items) > 0 {
-		m.pv.sel, m.pv.hasSel = items[len(items)-1].key, true
+		m.pv.sel, m.pv.hasSel = items[stopAt(items, len(items)-1)].key, true
 		m.pv.seen = m.seenAll(items)
 	}
 	switch a {

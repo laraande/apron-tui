@@ -142,7 +142,7 @@ func TestHelpFilter(t *testing.T) {
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Selection mode", "Selection mode, input empty",
 			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
-			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "This help",
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry (on a failure row)", "This help",
 			"Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
 			"Back to the messages", "This help"}},
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},

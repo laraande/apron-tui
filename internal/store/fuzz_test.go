@@ -77,3 +77,37 @@ func FuzzApplyRecord(f *testing.F) {
 		}
 	})
 }
+
+// FuzzForgetUser: a removal names a user_id from the server's bytes
+// (spec 3.3.3, N74). Whatever the records and the name, the byte total
+// stays equal to a recount, the views hold, and nothing of that user's
+// comes back.
+func FuzzForgetUser(f *testing.F) {
+	f.Add([]byte(`{"message_id":"5","log_id":"6","room_id":"r","from":{"user_id":"u"},"body":{"text":"x"}}`), "u")
+	f.Add([]byte(`{"log_id":"7","message_id":"5","room_id":"r","reactions":[{"from":{"user_id":"u"},"emojis":["x"]}]}`), "u")
+	f.Add([]byte(`{"room_id":"r","log_id":"3","members":[{"user_id":"u"}]}`), "")
+	f.Fuzz(func(t *testing.T, raw []byte, uid string) {
+		v := jsontext.Value(raw)
+		s := New(Config{History: true})
+		s.ApplyMessage(msgFrom(4, "r", uid))
+		s.ApplyMessage(v)
+		s.ApplyRoom(v, FromFrame)
+		s.ApplyReactions(v)
+		s.ApplyMembership(v)
+		s.ForgetUser(uid)
+		if got, want := s.Bytes(), recount(s); got != want {
+			t.Fatalf("Bytes() = %d, recount = %d", got, want)
+		}
+		for room := range s.rooms {
+			s.View(room)
+		}
+		for _, m := range s.msgs {
+			if uid != "" && m.From == uid {
+				t.Fatalf("message %d of %q kept", m.ID, uid)
+			}
+		}
+		if uid != "" && s.ApplyMessage(msgFrom(9, "r", uid)) {
+			t.Fatal("a record of the removed user applied")
+		}
+	})
+}

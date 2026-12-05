@@ -34,6 +34,15 @@ const (
 	RowDiscarded         // the room was cleared for a moved floor
 	RowFailure           // failed mode: at C (From), or at the top (From == 0)
 	RowNoHistory         // direct mode: a reconnect without history
+	// RowRemoved stands for Count messages of an account the server
+	// removed, where they were (ForgetUser, N74).
+	RowRemoved
+	// RowMemory: a room in direct mode was trimmed for memory; what went
+	// cannot be loaded again (docs/DESIGN.md §4.4, §4.6, N92).
+	RowMemory
+	// RowNoHistoryTop: the top of a room in direct mode on a server
+	// without history, unless RowMemory is there (the M2.2e mockup).
+	RowNoHistoryTop
 )
 
 // Row is one row of a pane. Msg.Raw shares the store's bytes: read only.
@@ -50,7 +59,9 @@ type Row struct {
 	// Loadable is true on RowGap and RowOlder when the room is tracked; when
 	// history went away they read "not available" (docs/DESIGN.md §4.4).
 	Loadable bool
-	key      rowKey
+	// Count is RowRemoved's number of messages.
+	Count int
+	key   rowKey
 }
 
 // rowKey orders rows: by position on the log clock, then rank. Messages
@@ -64,7 +75,9 @@ type rowKey struct {
 
 type modeState struct {
 	tracked, failed bool
-	marks           []Row // RowDiscarded and RowNoHistory, with their keys
+	marks           []Row // RowDiscarded, RowNoHistory and RowRemoved, with their keys
+	// memory: eviction trimmed the room while it had no segment (RowMemory).
+	memory bool
 }
 
 const maxMarks = 32
@@ -111,7 +124,7 @@ func (s *Store) MarkNoHistory(roomID string) {
 	}
 	r := s.room(roomID)
 	k := rowKey{newest, 2}
-	if n := len(r.mode.marks); n > 0 && r.mode.marks[n-1].Kind == RowNoHistory && r.mode.marks[n-1].key == k {
+	if slices.ContainsFunc(r.mode.marks, func(m Row) bool { return m.Kind == RowNoHistory && m.key == k }) {
 		return // nothing arrived since the last reconnect
 	}
 	r.addMark(Row{Kind: RowNoHistory, key: k})
@@ -132,9 +145,27 @@ func (r *room) trimMarks(x LogID) {
 
 func (r *room) addMark(row Row) {
 	r.mode.marks = append(r.mode.marks, row)
-	if len(r.mode.marks) > maxMarks {
-		r.mode.marks = r.mode.marks[1:]
+	if len(r.mode.marks) <= maxMarks {
+		return
 	}
+	// Past the bound the oldest mark of the most numerous kind goes, so
+	// many of one kind (a removed account's runs) never push out another
+	// (the discarded row; the M2.2e reviews). A removed row's count goes
+	// to the next one, so no message leaves without a trace (N74).
+	n := map[RowKind]int{}
+	most := row.Kind
+	for _, m := range r.mode.marks {
+		n[m.Kind]++
+		if n[m.Kind] > n[most] {
+			most = m.Kind
+		}
+	}
+	i := slices.IndexFunc(r.mode.marks, func(m Row) bool { return m.Kind == most })
+	if most == RowRemoved {
+		j := i + 1 + slices.IndexFunc(r.mode.marks[i+1:], func(m Row) bool { return m.Kind == RowRemoved })
+		r.mode.marks[j].Count += r.mode.marks[i].Count
+	}
+	r.mode.marks = slices.Delete(r.mode.marks, i, i+1)
 }
 
 // Mode returns the display mode of a room.
@@ -196,6 +227,11 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	if mode == Failed {
 		rows = append(rows, Row{Kind: RowFailure, From: c, key: rowKey{c, 2}})
 	}
+	if mode == Direct && r != nil && r.mode.memory {
+		rows = append(rows, Row{Kind: RowMemory})
+	} else if mode == Direct && !s.cfg.History {
+		rows = append(rows, Row{Kind: RowNoHistoryTop})
+	}
 	for i := 1; i < len(cov); i++ {
 		a, b := cov[i-1], cov[i]
 		rows = append(rows, Row{Kind: RowGap, From: a.Hi + 1, To: b.Lo - 1, Loadable: r.mode.tracked, key: rowKey{a.Hi, 2}})
@@ -211,6 +247,23 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	slices.SortStableFunc(rows, func(a, b Row) int {
 		return cmp.Or(cmp.Compare(a.key.pos, b.key.pos), cmp.Compare(a.key.rank, b.key.rank))
 	})
+	// With the start row at the top, the discarded row goes above it:
+	// "earlier messages are no longer kept", then "start of the history
+	// the server keeps" (found in the M2.2e hand check). Both take the
+	// top's key, above a message shown by an earlier message_id.
+	if len(rows) > 1 && rows[0].Kind == RowStart {
+		var top []Row
+		for _, x := range rows {
+			if x.Kind == RowDiscarded {
+				x.key = rows[0].key
+				top = append(top, x)
+			}
+		}
+		if len(top) > 0 {
+			rows = slices.DeleteFunc(rows, func(x Row) bool { return x.Kind == RowDiscarded })
+			rows = append(top, rows...)
+		}
+	}
 	return mode, rows
 }
 

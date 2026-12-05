@@ -74,6 +74,9 @@ func (s *Store) ApplyReactions(raw jsontext.Value) (changed bool) {
 			s.drop("reactions", "invalid from")
 			continue
 		}
+		if s.removed[uid] {
+			continue // N74: a removed account's set stays forgotten
+		}
 		old, ok := st.sets[uid]
 		if ok && lg <= old.log {
 			continue

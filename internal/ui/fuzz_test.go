@@ -65,6 +65,16 @@ func FuzzShellView(f *testing.F) {
 						RoomID: "a", From: &proto.User{UserID: draft, Name: proto.Some(title)}, Body: &proto.Body{Text: proto.Some(paste)}}}},
 					serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
 						From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some(title)}}}},
+					// The pane's state rows and the client's notices
+					// (M2.2e), with the server's strings in them.
+					serverMsg{0, client.RoomRecovery{RoomID: "a", Phase: client.PhaseFailed, Reason: draft}},
+					serverMsg{0, client.Warning{Text: paste}},
+					serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title, Apron: 12}, OtherVersion: true}},
+					serverMsg{0, client.SignedIn{You: proto.User{UserID: title}, NewIdentity: true, Previous: host}},
+					// N93: a server error, in a room and as the reason of a
+					// server without one.
+					serverMsg{0, client.Notice{Text: paste}},
+					serverMsg{1, client.Notice{Text: title}},
 					tea.BackgroundColorMsg{Color: color.White})
 				check(t, m, width, height)
 				for _, k := range []string{"esc", "k", "g", "space", "b", "G"} {
@@ -149,14 +159,18 @@ func hostileView(a, b, c, d string) client.RoomView {
 			extra: map[string]any{"body": map[string]any{"text": d, "format": "markdown", "embeds": []any{map[string]any{"kind": a, "title": c}}}}},
 		{id: at(0, 9, 3), from: a, room: "a", extra: map[string]any{"deleted": true}},
 	}
-	st := store.New(store.Config{})
-	for _, r := range recs {
+	st := store.New(store.Config{}) // a server without history: its top row (M2.2e)
+	for i, r := range recs {
 		st.ApplyMessage([]byte(r.json()))
 		for uid, emojis := range r.reactions {
 			b, _ := json.Marshal(map[string]any{"log_id": fmt.Sprint(r.id + 1), "message_id": fmt.Sprint(r.id), "room_id": "a",
 				"reactions": []any{map[string]any{"from": map[string]any{"user_id": uid}, "emojis": emojis}}})
 			st.ApplyReactions(b)
 		}
+		if i == 1 {
+			st.MarkNoHistory("a")
+		}
 	}
+	st.ForgetUser(a) // a removed account's row (N74)
 	return roomViewOf(st, "a", "ada")
 }
