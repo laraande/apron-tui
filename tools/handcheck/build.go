@@ -28,7 +28,9 @@ func buildServer(repo, commit, pkg, cache string) (string, error) {
 	if !commitRE.MatchString(commit) {
 		return "", fmt.Errorf("server-commit %q: not a commit hash", commit)
 	}
-	out, err := exec.Command("git", "-C", repo, "rev-parse", "--verify", "--quiet", commit+"^{commit}").Output()
+	rp := exec.Command("git", "-C", repo, "rev-parse", "--verify", "--quiet", commit+"^{commit}")
+	rp.Env = cleanGitEnv(os.Environ())
+	out, err := rp.Output()
 	if err != nil {
 		return "", fmt.Errorf("%s has no commit %s (fetch it there first)", repo, commit)
 	}
@@ -41,6 +43,7 @@ func buildServer(repo, commit, pkg, cache string) (string, error) {
 	src := filepath.Join(dir, "src")
 	os.RemoveAll(src)
 	cmd := exec.Command("git", "-C", repo, "archive", "--format=tar", full)
+	cmd.Env = cleanGitEnv(os.Environ())
 	var tarball, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &tarball, &errb
 	if err := cmd.Run(); err != nil {
@@ -109,4 +112,28 @@ func untar(r io.Reader, dir string) error {
 		}
 		// Links and other types are skipped: a Go module needs neither.
 	}
+}
+
+// gitRepoVars are the variables that point git at a repository (`git
+// rev-parse --local-env-vars`). A run started from a git hook or
+// `git rebase --exec` has them set for the repository it runs in.
+var gitRepoVars = map[string]bool{
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES": true, "GIT_CONFIG": true, "GIT_CONFIG_PARAMETERS": true,
+	"GIT_CONFIG_COUNT": true, "GIT_OBJECT_DIRECTORY": true, "GIT_DIR": true, "GIT_WORK_TREE": true,
+	"GIT_IMPLICIT_WORK_TREE": true, "GIT_GRAFT_FILE": true, "GIT_INDEX_FILE": true,
+	"GIT_NO_REPLACE_OBJECTS": true, "GIT_REPLACE_REF_BASE": true, "GIT_PREFIX": true,
+	"GIT_SHALLOW_FILE": true, "GIT_COMMON_DIR": true,
+}
+
+// cleanGitEnv is env without gitRepoVars, so git finds the repository
+// from -C alone.
+func cleanGitEnv(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if !gitRepoVars[k] && !strings.HasPrefix(k, "GIT_CONFIG_KEY_") && !strings.HasPrefix(k, "GIT_CONFIG_VALUE_") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }

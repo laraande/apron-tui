@@ -219,6 +219,13 @@ code-match "sign-in code" code=
 	}
 }
 
+func TestCleanGitEnv(t *testing.T) {
+	got := cleanGitEnv([]string{"PATH=/bin", "GIT_DIR=/r/.git", "GIT_WORK_TREE=/r", "GIT_CONFIG_KEY_0=x", "GIT_SSH_COMMAND=ssh", "HOME=/h"})
+	if strings.Join(got, " ") != "PATH=/bin GIT_SSH_COMMAND=ssh HOME=/h" {
+		t.Errorf("cleanGitEnv = %q", got)
+	}
+}
+
 // rex splits a long capture into several pre blocks, with no newline
 // between them: each block ends a line.
 func TestParseRunsBlocksEndLines(t *testing.T) {

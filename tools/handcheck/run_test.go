@@ -482,6 +482,8 @@ func TestBuildServerAtCommitOnce(t *testing.T) {
 	write(t, repo, "cmd/s/main.go", "package main\n\nfunc main() {}\n")
 	git := func(args ...string) string {
 		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		// Never the repository the test runs in (git rebase --exec sets GIT_DIR).
+		cmd.Env = cleanGitEnv(os.Environ())
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -716,6 +718,36 @@ func TestCheckEnvRefusesAPathList(t *testing.T) {
 	r := newTestRunner(t, &fakeRex{screens: []string{""}})
 	if err := r.checkEnv([]string{"XDG_CONFIG_DIRS=" + r.config + string(filepath.ListSeparator) + "/etc/xdg"}); err == nil || !strings.Contains(err.Error(), "list of paths") {
 		t.Errorf("checkEnv: %v", err)
+	}
+}
+
+// A run from a git hook or `git rebase --exec` inherits GIT_DIR and its
+// kind: the server build must still read the server's repository, and
+// never the repository that started it.
+func TestBuildServerIgnoresGitEnv(t *testing.T) {
+	repo := t.TempDir()
+	write(t, repo, "go.mod", "module example.test/srv\n\ngo 1.21\n")
+	write(t, repo, "cmd/s/main.go", "package main\n\nfunc main() {}\n")
+	git := func(dir string, args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Env = cleanGitEnv(os.Environ())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git(repo, "init", "-q")
+	git(repo, "add", ".")
+	git(repo, "commit", "-q", "-m", "x")
+	sha := git(repo, "rev-parse", "HEAD")
+	decoy := t.TempDir()
+	git(decoy, "init", "-q")
+	t.Setenv("GIT_DIR", filepath.Join(decoy, ".git"))
+	t.Setenv("GIT_WORK_TREE", decoy)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(decoy, ".git", "index"))
+	if _, err := buildServer(repo, sha, "./cmd/s", t.TempDir()); err != nil {
+		t.Fatalf("with GIT_DIR set: %v", err)
 	}
 }
 
