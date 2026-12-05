@@ -1,0 +1,112 @@
+# Hand-check scenarios
+
+Each pull request's "Try it by hand" can come with a scenario here, a
+short script that `tools/handcheck` plays in rex: it builds apron-tui and
+aprond (at the commit in `handcheck.conf`), starts the server with
+nothing in it, sets up accounts, rooms and messages, runs apron-tui in
+panes of the `handcheck` window, and checks what each pane shows. It
+prints PASS or FAIL per check, and the link to a report.
+
+```sh
+# inside rex, from any checkout of this repository
+make handcheck PR=73     # pull request 73: built at its head, its scenarios
+make handcheck           # this checkout as it is, with the scenarios it adds or changes
+make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
+make handcheck HCFLAGS=-step                   # stop before each step, until Enter
+```
+
+`PR=` builds and runs the pull request's code as you, at once: use it
+for pull requests you would check out and run anyway. The commands and
+paths come from this checkout's `handcheck.conf`; from the pull
+request's, only `server-commit` is taken.
+
+`PR=` fetches the pull request's head into `refs/handcheck/pr-N` (no
+branch is switched or changed, and no worktree is made), builds the
+client at it as committed, and plays the scenarios the pull request adds
+or changes under `handcheck/`, as it has them. Without `PR=`, the client
+is this checkout's files as they are, and the scenarios are the ones it
+adds or changes against `origin/main` (fetch it first), committed or
+not. With several scenarios, each runs, and a list at the end says which
+passed.
+
+It needs `../apron-server-go` beside this repository with the commit named
+in `handcheck.conf`, and rex. `go run ./tools/handcheck -help` lists the
+flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).
+
+## Judging a run: the report, not the panes
+
+Don't open the `handcheck` window while a run is going: a rex app that
+shows a pane takes over its size and sends it focus, and apron-tui marks
+rooms read by focus, so watching changes what is checked. Read the
+report instead. At the end the runner prints `report: file://…`, a page
+(in `~/Library/Caches/handcheck/reports/`, the newest 20 kept) with each
+check, its steps, the screen each `see`, `see-not` and `row` was judged
+on, in its colors, the screen of any step in a pane that failed, and the
+server's log. Open the window after the run to look at the panes as they ended.
+
+## What a run starts from
+
+Every run starts from nothing: aprond with `--store memory` on a free
+port of 127.0.0.1, and empty config and state folders for apron-tui in
+the user cache directory (`~/Library/Caches/handcheck/run` on macOS),
+replaced by the next run. Before anything runs apron-tui (`login` too),
+the runner checks that `client-env` places both its config and its state
+there, and that every variable of it points into that folder, so
+apron-tui never reads your own config, accounts or servers. aprond makes a
+`#General` room of its own.
+
+The window keeps the panes as they ended, and the server runs on until
+the next run, so the last screens can be read. The next run closes the
+panes the runner made (labeled `hc …`) and leaves any others alone.
+
+## The scenario language
+
+One step per line; `#` at the start of a word starts a comment; "double
+quotes" group words.
+Steps run in order. `check "LABEL"` starts a check: the steps after it,
+up to the next check, make it PASS or FAIL. Steps before the first check
+are setup. The first failure stops the run: later checks build on the
+earlier ones, so a check that must not depend on others goes in its own
+scenario.
+
+| Step | What it does |
+|---|---|
+| `include PATH` | the steps of another file, relative to this one (shared starting points) |
+| `server ARGS...` | more aprond flags, such as `server --title "Demo" --disable-guests` |
+| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start |
+| `me guest [NAME]` | the client's account as a guest: a new user on every start, so `with me` cannot name it |
+| *(no `me`)* | first run: no servers, the welcome screen |
+| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
+| `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
+| `post USER ROOM TEXT` | USER posts in the room (joining it first if needed) |
+| `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
+| `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
+| `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
+| `type TEXT` | types text as it is |
+| `see TEXT` | the pane shows TEXT |
+| `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
+| `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |
+| `see-not TEXT` | the pane does not show TEXT, and still does not a second later |
+| `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
+| `pause` | waits for Enter, to look at the panes |
+
+`start`, `quit`, `key`, `type`, `see`, `see-not` and `row` act on pane 1;
+add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
+the one before. A check waits for the screen up to the timeout (and a
+second more), so scenarios need no sleeps.
+
+## Writing one for a pull request
+
+Name it after the increment (`m2.2f3.hc`), say which PR it is for at the
+top, and give each checkbox of "Try it by hand" its own `check`, labeled
+as the checkbox says it. Check what you would look at: the text that
+proves it, its color or the row's mark. What still needs eyes (a layout
+on the phone, how something feels) stays a checkbox without a scenario.
+
+## `handcheck.conf`
+
+How the runner builds and runs apron-tui and aprond: the packages, the
+commands that store an account, the quit keys, the server's repository,
+commit, flags and WebSocket path, and the log line that carries an email
+sign-in code. Change `server-commit` in a commit of its own, and say why
+(such as the last commit with v10 behavior).
