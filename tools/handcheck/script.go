@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -230,7 +231,12 @@ func validate(s step) error {
 			return fmt.Errorf("row TEXT has|lacks MARK")
 		}
 	default:
-		return fmt.Errorf("unknown command")
+		return errUnknownCommand
 	}
 	return nil
 }
+
+// errUnknownCommand: a scenario line this runner doesn't know. A pull
+// request that adds a command uses it in its scenario too (see
+// runnerHint).
+var errUnknownCommand = errors.New("unknown command")
