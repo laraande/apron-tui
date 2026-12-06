@@ -69,7 +69,8 @@ Before it says `publishable:` and where the copy would go, it:
   public repository's `main`.
 
 A refused run prints why, one line each, and keeps the copy for you to
-read.
+read. Both programs are built with `-trimpath`, so no local path is in a
+stack trace.
 
 A publishable run then asks `Publish this report to Pages and post the
 comment on pull request <n>? [y/N]`, default no, in place of the
@@ -83,7 +84,7 @@ no terminal it publishes only with `PUBLISH=yes`; after a no,
   git's credentials, which should be the same account);
 - pushes the copy to `handcheck/pr-<n>/<commit>/<time>-mac/` on this
   repository's `gh-pages` (the remote's push URL must be this
-repository) with your git credentials, from a worktree of
+  repository) with your git credentials, from a worktree of
   its own (your checkout is not touched), and builds the lists
   `handcheck/pr-<n>/` (each run, newest first) and `handcheck/` (each pull
   request) again from the `run.json` files there; a push that loses a
@@ -96,8 +97,14 @@ repository) with your git credentials, from a worktree of
 `go run ./tools/handcheck publish <run dir>` publishes a copy rendered
 earlier (the run dir is the report's folder, the one holding `publish/`),
 with the same question. Only a copy that passed the checks, unchanged
-since (its files' sha256 are in `publish.json` beside it), is published. Both programs are built with `-trimpath`, so no local path is in a
-stack trace.
+since (its files' sha256 are in `publish.json` beside it), is published.
+
+Publishing needs nothing beyond what you push and comment with: git
+credentials that can push to this repository (no ruleset covers `gh-pages` today)
+and a signed-in `gh` that can comment on pull requests. A verifier that
+runs on its own machine with its own credentials (a GitHub App per
+runner, and the permissions it needs) is planned in docs/HANDCHECK.md,
+"Who can publish, and why it counts".
 
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
