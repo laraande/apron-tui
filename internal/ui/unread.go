@@ -40,9 +40,11 @@ type attendTick struct{ at time.Time }
 type readState struct {
 	known bool        // an Unread came: R is known
 	r     store.LogID // R: read up to this message_id
-	// unread and mentions are the counts after R; lower: a lower bound.
-	unread, mentions int
-	lower            bool
+	// unread, mentions, and replies are the counts after R (replies: to
+	// you, not mentioning you); lower: a lower bound. editedMentions of
+	// them are the edited mentions below (N99), mentions only.
+	unread, mentions, replies, editedMentions int
+	lower                                     bool
 	// edited: the oldest message at or below R that an edit made mention
 	// you (N99); 0 for none. The room opens at it, and it is read once it
 	// is drawn.
@@ -160,7 +162,8 @@ func (s *server) unreadEvent(ev client.Unread) {
 		// The counts are for an older R; the next event brings the new.
 		return
 	}
-	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, lower: ev.Lower, edited: ev.Edited}
+	r.read = readState{known: true, r: ev.R, unread: ev.Count, mentions: ev.Mentions, replies: ev.Replies,
+		editedMentions: ev.EditedMentions, lower: ev.Lower, edited: ev.Edited}
 }
 
 // readCurrent runs after each update: when the current room comes into

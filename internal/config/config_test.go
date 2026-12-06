@@ -196,9 +196,10 @@ func TestLoadAttendTimes(t *testing.T) {
 	}
 }
 
-// config.toml's notify (docs/DESIGN.md §8.11; M2.2f2): unset is nil, the
-// bell; [] is none; a value other than bell, osc9, and osc777, or not a
-// list, is an error that names the file and the key.
+// config.toml's notify (docs/DESIGN.md §8.11; M2.2f2, M2.2f4): unset is
+// nil, the record in the terminal; [] is none; a value other than status,
+// bell, osc9, and osc777, or not a list, is an error that names the file
+// and the key.
 func TestLoadNotify(t *testing.T) {
 	for _, tc := range []struct {
 		body string
@@ -208,6 +209,7 @@ func TestLoadNotify(t *testing.T) {
 		{"", nil, false},
 		{"notify = []\n", []string{}, false},
 		{"notify = [\"bell\"]\n", []string{"bell"}, false},
+		{"notify = [\"status\", \"bell\"]\n", []string{"status", "bell"}, false},
 		{"notify = [\"bell\", \"osc9\", \"bell\", \"osc777\"]\n", []string{"bell", "osc9", "osc777"}, false},
 		{"notify = \"bell\"\n", nil, true},
 		{"notify = [\"beep\"]\n", nil, true},

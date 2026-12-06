@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"time"
 
@@ -90,13 +91,8 @@ func (st *sessionState) why(room string, m store.Message, you string) NotifyWhy 
 	if m.Mentions(you) {
 		w |= WhyMention
 	}
-	if m.ReplyTo != 0 {
-		// The target as the store holds it: a row, or the snapshot
-		// embedded in this reply, which installs first (§3.5.4; found by
-		// the code review: a bare target not held rings nothing).
-		if t, ok := st.store.Message(m.ReplyTo); ok && t.From == you && !t.Deleted {
-			w |= WhyReply
-		}
+	if st.repliesToYou(m, you) {
+		w |= WhyReply
 	}
 	if st.private(room) {
 		w |= WhyPrivate
@@ -105,6 +101,109 @@ func (st *sessionState) why(room string, m store.Message, you string) NotifyWhy 
 		w |= WhyJoined
 	}
 	return w
+}
+
+// repliesToYou reports whether m replies to a message of you: the target
+// as the store holds it, a row, or the snapshot embedded in the reply,
+// which installs first (§3.5.4; found by the code review: a bare target
+// not held is not yours).
+func (st *sessionState) repliesToYou(m store.Message, you string) bool {
+	if m.ReplyTo == 0 || you == "" {
+		return false
+	}
+	t, ok := st.store.Message(m.ReplyTo)
+	return ok && t.From == you && !t.Deleted
+}
+
+// RoomScope is what a room is for the bell's triggers (notify_about), and
+// whether it is muted (§4.5.3): what the UI needs to count what is for
+// you in it (the record of docs/DESIGN.md §8.11; slice M2.2f4). It is
+// sent with a room's first Unread, and when it changes.
+type RoomScope struct {
+	RoomID string
+	// Private: the room, or the room of a thread, is private (§4.2.4);
+	// Joined: you are in it, or in the room of a thread.
+	Private, Joined bool
+	// Muted: the room, or the room of a thread, is muted (§4.5.3), until
+	// MutedUntil when that is not zero. No event comes when it ends.
+	Muted      bool
+	MutedUntil time.Time
+}
+
+// MutedAt reports whether the room is muted at now.
+func (r RoomScope) MutedAt(now time.Time) bool {
+	return r.Muted && (r.MutedUntil.IsZero() || now.Before(r.MutedUntil))
+}
+
+func (RoomScope) event() {}
+
+// Quiet says whether the server silences you: your status is dnd, or you
+// muted everything (§4.5.1, §4.5.3), until Until when that is not zero.
+// Nothing rings, and the UI shows no record in the terminal. It is sent
+// when it changes; off before the first. No event comes when Until
+// passes.
+type Quiet struct {
+	On    bool
+	Until time.Time
+}
+
+// At reports whether you are silenced at now.
+func (q Quiet) At(now time.Time) bool {
+	return q.On && (q.Until.IsZero() || now.Before(q.Until))
+}
+
+func (Quiet) event() {}
+
+// sendScope sends the room's RoomScope when it changed.
+func (st *sessionState) sendScope(room string, rs *readState, emit func(Event)) {
+	now := time.Now()
+	// The records are decoded only when they change: this runs for each
+	// room after each turn (the Pi budget; found by the code review).
+	private, parent := rs.own.get(st, room)
+	if !private && parent != "" {
+		private, _ = rs.parentRec.get(st, parent)
+	}
+	sc := RoomScope{RoomID: room, Private: private,
+		Joined: st.store.Joined(room) || parent != "" && st.store.Joined(parent)}
+	for _, r := range []string{room, parent} {
+		if !st.mutes.room(r, now) {
+			continue
+		}
+		until := st.mutes.rooms[r]
+		switch {
+		case !sc.Muted || until.IsZero():
+			sc.MutedUntil = until
+		case !sc.MutedUntil.IsZero():
+			sc.MutedUntil = maxTime(sc.MutedUntil, until)
+		}
+		sc.Muted = true
+	}
+	if !rs.scoped || sc != rs.scope {
+		rs.scope, rs.scoped = sc, true
+		emit(sc)
+	}
+}
+
+// sendQuiet sends Quiet when it changed.
+func (st *sessionState) sendQuiet(emit func(Event)) {
+	var q Quiet
+	switch {
+	case st.dnd:
+		q.On = true
+	case st.mutes.all(time.Now()):
+		q.On, q.Until = true, *st.mutes.everything
+	}
+	if q != st.quiet {
+		st.quiet = q
+		emit(q)
+	}
+}
+
+func maxTime(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
 }
 
 // ring emits n unless it matches nothing, or the server silences you:
@@ -121,6 +220,7 @@ func (st *sessionState) ring(n Notify, emit func(Event)) {
 // record is the room's record as the store holds it: its private flag and
 // parent.
 func (st *sessionState) record(room string) (private bool, parent string) {
+	st.recordWork++
 	ri, ok := st.store.Room(room)
 	if !ok || ri.Record == nil {
 		return false, ""
@@ -133,6 +233,27 @@ func (st *sessionState) record(room string) (private bool, parent string) {
 		return false, ""
 	}
 	return rec.Private, rec.Parent
+}
+
+// recCache is what a room's record says (record), kept until the store
+// holds another snapshot of it.
+type recCache struct {
+	ok      bool           // filled
+	raw     jsontext.Value // the record decoded; the store never changes one in place
+	private bool
+	parent  string
+}
+
+// get is record(room), decoded again only when the room's record changed:
+// comparing the bytes is far cheaper than decoding them. A record's
+// log_id alone does not tell (a record without one is 0, N2).
+func (c *recCache) get(st *sessionState, room string) (private bool, parent string) {
+	ri, _ := st.store.Room(room)
+	if !c.ok || !bytes.Equal(c.raw, ri.Record) || (c.raw == nil) != (ri.Record == nil) {
+		c.private, c.parent = st.record(room)
+		c.ok, c.raw = true, ri.Record
+	}
+	return c.private, c.parent
 }
 
 // private reports whether the room, or the room of a thread, is private
