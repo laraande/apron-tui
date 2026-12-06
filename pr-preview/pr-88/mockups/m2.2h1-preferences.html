@@ -86,7 +86,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Preferences, read-only</h1>
 <p class="lede">Slice <b>h1</b> of M2.2h. apron-tui's settings live in <code>config.toml</code>, which you edit by hand; today the only way to see what is in effect is to read the file and know the defaults. This overlay shows every setting with the value in effect, where it comes from, what it does and what it takes, and how to change it: edit the file, then restart. It changes nothing. Reloading (h2), pausing and muting from the terminal (h3) and editing on the screen (h4, deferred) come later.</p>
 <p class="lede">It also shows, read-only, what each server has set for you in another client (the web client's Preferences): <code>dnd</code>, notifications paused, muted rooms. apron-tui already follows them (f2); here you see why a room does not ring.</p>
-<p class="lede">An orange frame marks the <b>agreed</b> option (2026-12-06), a dashed one the <b>proposed</b> option of the decisions still open. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option (2026-12-06; decision 4 agreed 2026-12-06 too), a dashed one the <b>proposed</b> option of the decisions still open. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
@@ -347,7 +347,7 @@ function opt(el,o){
  {title:"B · left out until h3",why:"A muted room that does not ring looks like a bug, with nothing on the screen to say why.",pre:""},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · name, value and source on one row, what it does below",state:"proposed",why:"Values line up to scan; the source is at the right, bold when the file sets it. Where it does not fit (the phone), it moves to the start of the line below.",pre:'  notify_about   mentions, private   config.toml\n    What for: "mentions", "replies" (to you),\n    "private" (rooms), "joined" (every room you\n    joined).'},
+ {title:"A · name, value and source on one row, what it does below",state:"agreed",why:"Values line up to scan; the source is at the right, bold when the file sets it. Where it does not fit (the phone), it moves to the start of the line below.",pre:'  notify_about   mentions, private   config.toml\n    What for: "mentions", "replies" (to you),\n    "private" (rooms), "joined" (every room you\n    joined).'},
  {title:"B · a table, one row each",why:"Compact at 100 columns, but what a setting does and the values it takes do not fit, and on the phone not even the source does.",pre:"  setting        value              source\n  notify_about   mentions, private  config.toml"},
  {title:"C · as the file would be written",why:"Shows what to type, but hides what is a default, and a TOML comment per line is long.",pre:'# What for: "mentions", "replies", …\nnotify_about = ["mentions", "private"]\n# away_after = "10s"   (default)'},
 ].forEach(o=>opt("dec4",o));
