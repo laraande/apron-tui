@@ -106,6 +106,12 @@ runs on its own machine with its own credentials (a GitHub App per
 runner, and the permissions it needs) is planned in docs/HANDCHECK.md,
 "Who can publish, and why it counts".
 
+The runner (`tools/handcheck`) is always this checkout's, never the
+pull request's: the pull request is the code under test. A pull request
+that adds a scenario command and uses it can't run with it until it
+merges; the runner says so and prints how to run it from a worktree of
+the pull request instead (a run that can't be published).
+
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
 terminal, which sets `REX_BLOCK` (the runner uses that terminal's

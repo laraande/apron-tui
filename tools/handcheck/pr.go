@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -63,6 +64,42 @@ func fetchPR(checkout, remote, base string, n string) (head, baseRef string, err
 		return "", "", fmt.Errorf("fetching pull request %s from %s: %w", n, remote, err)
 	}
 	return head, baseRef, nil
+}
+
+// prChangesRunner reports whether a pull request changes the runner
+// (tools/handcheck, its tests aside), against the base it is checked
+// against.
+func prChangesRunner(checkout, head, baseRef string) bool {
+	changed, err := git(checkout, "diff", "--name-only", baseRef+"..."+head, "--",
+		"tools/handcheck", ":(exclude)tools/handcheck/*_test.go", ":(exclude)tools/handcheck/testdata")
+	return err == nil && changed != ""
+}
+
+// runnerHint explains an unknown command in a pull request's scenario
+// when the pull request changes the runner: the scenario needs the
+// runner it adds, which this checkout (the runner) doesn't have yet.
+// The runner always comes from the checkout make runs in, never from
+// the pull request (docs/HANDCHECK.md), so the hint says how to run the
+// pull request's own runner, and that such a run can't be published.
+func runnerHint(err error, pr, checkout string, changesRunner bool) error {
+	if !errors.Is(err, errUnknownCommand) || !changesRunner {
+		return err
+	}
+	// The pull request's ref is in the checkout's repository: name it,
+	// whatever folder this runs in.
+	wt := filepath.Join(filepath.Dir(checkout), filepath.Base(checkout)+"-pr"+pr)
+	return fmt.Errorf(`%w
+
+Pull request %s changes the runner (tools/handcheck), and its scenario
+uses a command this checkout's runner doesn't have yet. Run it with the
+pull request's own runner, from a checkout of it:
+
+  git -C %s worktree add --detach %s refs/handcheck/pr-%s
+  cd %s && make handcheck PR=%s
+
+(such a run can't be published: its runner is the code under review),
+or run it from here once the pull request is merged. When done:
+git -C %s worktree remove %s`, err, pr, checkout, wt, pr, wt, pr, checkout, wt)
 }
 
 // prScenarios writes the scenarios folder as pull request head has it

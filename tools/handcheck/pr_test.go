@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -177,5 +179,61 @@ func TestPRScenariosRefusedNameDoesNotHang(t *testing.T) {
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("prScenarios hangs")
+	}
+}
+
+func TestRunnerHint(t *testing.T) {
+	parse := fmt.Errorf("x.hc:17: status: %w", errUnknownCommand)
+	got := runnerHint(parse, "80", "/home/u/apron-tui", true)
+	for _, want := range []string{"x.hc:17: status: unknown command", "changes the runner",
+		"git -C /home/u/apron-tui worktree add --detach /home/u/apron-tui-pr80 refs/handcheck/pr-80", "cd /home/u/apron-tui-pr80 && make handcheck PR=80", "can't be published"} {
+		if !strings.Contains(got.Error(), want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+	}
+	if !errors.Is(got, errUnknownCommand) {
+		t.Error("the hint hides the error")
+	}
+	// No hint: the runner unchanged, or another error.
+	if runnerHint(parse, "80", "/c", false) != parse || runnerHint(errFailed, "80", "/c", true) != errFailed {
+		t.Error("hinted where it doesn't apply")
+	}
+}
+
+func TestPRChangesRunner(t *testing.T) {
+	dir := t.TempDir()
+	pubGit(t, dir, "init", "-q", "-b", "main")
+	write(t, dir, "handcheck/a.hc", "x\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "base")
+	pubGit(t, dir, "update-ref", "refs/handcheck/base", "HEAD")
+	write(t, dir, "handcheck/b.hc", "x\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "scenario only")
+	if prChangesRunner(dir, "HEAD", "refs/handcheck/base") {
+		t.Error("a scenario-only change counted as a runner change")
+	}
+	write(t, dir, "tools/handcheck/script_test.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "runner tests only")
+	if prChangesRunner(dir, "HEAD", "refs/handcheck/base") {
+		t.Error("a test-only change counted as a runner change")
+	}
+	write(t, dir, "tools/handcheck/script.go", "package main\n")
+	pubGit(t, dir, "add", ".")
+	pubGit(t, dir, "commit", "-q", "-m", "runner")
+	if !prChangesRunner(dir, "HEAD", "refs/handcheck/base") {
+		t.Error("a runner change not seen")
+	}
+}
+
+func TestUnknownCommandIsErrUnknownCommand(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "x.hc")
+	if err := os.WriteFile(p, []byte("check \"a\"\n  start\n  frobnicate\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := parseFile(p)
+	if !errors.Is(err, errUnknownCommand) || !strings.Contains(err.Error(), "x.hc:3: frobnicate: unknown command") {
+		t.Errorf("err %v", err)
 	}
 }
