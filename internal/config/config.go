@@ -85,9 +85,9 @@ type Config struct {
 	// defaults (10 s and 5 minutes) are the UI's.
 	AwayAfter, IdleAfter time.Duration
 	// Notify is config.toml's `notify` (docs/DESIGN.md §8.11): the
-	// outputs of what is for you, of "bell", "osc9", and "osc777"; nil
-	// when the file does not set it, which is ["bell"]. `notify = []`
-	// turns them off.
+	// outputs of what is for you, of "status", "bell", "osc9", and
+	// "osc777"; nil when the file does not set it, which is ["status"].
+	// `notify = []` turns them off.
 	Notify []string
 	// NotifyAbout is config.toml's `notify_about`: what rings, of
 	// "mentions", "replies", "private", and "joined" (the web client's
@@ -99,8 +99,9 @@ type Config struct {
 // NotifyScopes are the values of `notify_about`.
 var NotifyScopes = []string{"mentions", "replies", "private", "joined"}
 
-// NotifyOutputs are the values of `notify`. Only the bell works before M4.
-var NotifyOutputs = []string{"bell", "osc9", "osc777"}
+// NotifyOutputs are the values of `notify`: the record in the terminal
+// (OSC 7501) and the bell; OSC 9 and 777 work from M4.
+var NotifyOutputs = []string{"status", "bell", "osc9", "osc777"}
 
 // MaxAttendTime bounds away_after and idle_after: a day. A longer time
 // would mark rooms read for a terminal nobody has looked at in days.
@@ -166,7 +167,7 @@ func Load(dir string) (Config, error) {
 		if err != nil || len(n) == 0 {
 			// As in the web client, at least one stays on; notify = []
 			// turns the bell off.
-			return c, fmt.Errorf(`%s: notify_about holds one or more of "mentions", "replies", "private", and "joined"; notify = [] turns the bell off`, filepath.Join(dir, ConfigFile))
+			return c, fmt.Errorf(`%s: notify_about holds one or more of "mentions", "replies", "private", and "joined"; notify = [] turns notifications off`, filepath.Join(dir, ConfigFile))
 		}
 		c.NotifyAbout = n
 	}
@@ -424,11 +425,11 @@ func WriteServers(dir string, servers []Server) (err error) {
 // outputs reads `notify`: a list of NotifyOutputs, each at most once.
 func outputs(v any) ([]string, error) {
 	if _, ok := v.([]any); !ok {
-		return nil, errors.New(`notify must be a list such as ["bell"], or [] for none`)
+		return nil, errors.New(`notify must be a list such as ["status", "bell"], or [] for none`)
 	}
 	n, err := oneOf(v, NotifyOutputs, "notify")
 	if err != nil {
-		return nil, errors.New(`notify holds "bell", "osc9", or "osc777"`)
+		return nil, errors.New(`notify holds "status", "bell", "osc9", or "osc777"`)
 	}
 	return n, nil
 }

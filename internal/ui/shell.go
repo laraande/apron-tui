@@ -66,9 +66,12 @@ type Options struct {
 	// 0: the defaults, 10 s and 5 minutes.
 	AwayAfter, IdleAfter time.Duration
 	// Bell rings the terminal's bell for what is for you
-	// (docs/DESIGN.md §8.11): "bell" in config.toml's notify, the
-	// default (bell.go).
+	// (docs/DESIGN.md §8.11): "bell" in config.toml's notify (bell.go).
 	Bell bool
+	// Status keeps a record of what is unread in a terminal that answers
+	// the Program Status Protocol's query (docs/DESIGN.md §8.11):
+	// "status" in config.toml's notify, the default (status.go).
+	Status bool
 	// NotifyAbout is the triggers that ring (config.toml's notify_about);
 	// 0: DefaultNotifyAbout.
 	NotifyAbout client.NotifyWhy
@@ -139,6 +142,11 @@ type server struct {
 	savedRead   map[string]store.LogID
 	noSave      bool
 	restoreRead bool // the last run's room was read (state.go)
+
+	// scopes are the rooms' RoomScope, and quiet the latest Quiet: what
+	// the record in the terminal counts (status.go).
+	scopes map[string]client.RoomScope
+	quiet  client.Quiet
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -230,6 +238,9 @@ type Shell struct {
 	ring  bool
 	rang  int
 
+	// The record in the terminal (status.go).
+	record statusState
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -255,11 +266,12 @@ func NewShell(servers []Server, o Options) *Shell {
 }
 
 // Init asks for the terminal's background, for the selection's tint
-// (docs/DESIGN.md §8.6), and starts the attended timer (unread.go).
+// (docs/DESIGN.md §8.6), and whether it keeps records (status.go), and
+// starts the attended timer (unread.go).
 func (m *Shell) Init() tea.Cmd {
 	m.ticking = true
 	m.attend(nil)
-	return tea.Batch(tea.RequestBackgroundColor, m.attendTimer())
+	return tea.Batch(tea.RequestBackgroundColor, m.statusQuery(), m.attendTimer())
 }
 
 func (m *Shell) top() mode { return m.stack[len(m.stack)-1] }
@@ -275,7 +287,10 @@ func (m *Shell) pop() {
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	prev := m.cur
 	input := m.attend(msg)
-	cmd := m.update(msg)
+	var cmd tea.Cmd
+	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) {
+		cmd = m.update(msg)
+	}
 	m.settleRooms()
 	if m.cur != prev && !input {
 		// Made current on its own: not read until input (decision 4B).
@@ -292,6 +307,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if b := m.bell(); b != nil {
 		cmd = tea.Batch(cmd, b)
+	}
+	if t := m.syncStatus(); t != nil {
+		cmd = tea.Batch(cmd, t)
 	}
 	return m, cmd
 }
@@ -410,6 +428,8 @@ func (m *Shell) event(msg serverMsg) {
 		s.title = ev.Server.Title
 	case client.Notify:
 		m.bellEvent(msg.i, ev)
+	case client.RoomScope, client.Quiet:
+		m.statusEvent(msg.i, ev)
 	}
 }
 

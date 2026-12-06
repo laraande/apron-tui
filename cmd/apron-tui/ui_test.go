@@ -88,7 +88,7 @@ func TestUINoServers(t *testing.T) {
 	if code, stderr := uiTest(t, env); code != 0 || !r.called || len(r.servers) != 0 {
 		t.Errorf("code %d, ran %v, servers %v, stderr %q", code, r.called, r.servers, stderr)
 	}
-	if r.opts != (ui.Options{Bell: true}) {
+	if r.opts != (ui.Options{Status: true}) {
 		t.Errorf("opts %+v", r.opts)
 	}
 }
@@ -160,23 +160,26 @@ func TestUIOptions(t *testing.T) {
 		env      map[string]string
 		want     ui.Options
 	}{
-		{"", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true}},
-		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true, Bell: true}},
-		{"", map[string]string{"LANG": "C"}, ui.Options{ASCII: true, Bell: true}},
-		{"", nil, ui.Options{ASCII: true, Bell: true}}, // no locale is C
+		{"", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true}},
+		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true, Status: true}},
+		{"", map[string]string{"LANG": "C"}, ui.Options{ASCII: true, Status: true}},
+		{"", nil, ui.Options{ASCII: true, Status: true}}, // no locale is C
 		// The setting, when there, overrides the locale.
-		{"ascii = false\n", nil, ui.Options{Bell: true}},
-		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true, Bell: true}},
-		{"", map[string]string{"LANG": "en_US.UTF-8", "NO_COLOR": "1"}, ui.Options{NoColor: true, Bell: true}},
+		{"ascii = false\n", nil, ui.Options{Status: true}},
+		{"ascii = true\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{ASCII: true, Status: true}},
+		{"", map[string]string{"LANG": "en_US.UTF-8", "NO_COLOR": "1"}, ui.Options{NoColor: true, Status: true}},
 		// The attended times (docs/DESIGN.md §4.5).
-		{"away_after = \"3s\"\nidle_after = \"2m\"\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{AwayAfter: 3 * time.Second, IdleAfter: 2 * time.Minute, Bell: true}},
-		// The bell (docs/DESIGN.md §8.11): notify = [] turns it off; OSC 9
-		// and 777 come with M4, and a note says so.
+		{"away_after = \"3s\"\nidle_after = \"2m\"\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{AwayAfter: 3 * time.Second, IdleAfter: 2 * time.Minute, Status: true}},
+		// docs/DESIGN.md §8.11: the record by default (M2.2f4), the bell
+		// when named; notify = [] turns both off; OSC 9 and 777 come with
+		// M4, and a note says so.
+		{"notify = [\"status\", \"bell\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true, Bell: true}},
+		{"notify = [\"bell\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true}},
 		{"notify = []\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{}},
-		{"notify = [\"osc9\", \"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Note: "notify in config.toml: osc9 and osc777 not supported yet, coming in a later version; only the bell works now"}},
+		{"notify = [\"osc9\", \"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Note: "notify in config.toml: osc9 and osc777 not supported yet, coming in a later version; only status and bell work now"}},
 		// notify_about (as the web client's "Notify me about").
-		{"notify_about = [\"joined\", \"mentions\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, NotifyAbout: client.WhyJoined | client.WhyMention}},
-		{"notify = [\"bell\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, Note: "notify in config.toml: osc9 not supported yet, coming in a later version; only the bell works now"}},
+		{"notify_about = [\"joined\", \"mentions\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true, NotifyAbout: client.WhyJoined | client.WhyMention}},
+		{"notify = [\"bell\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, Note: "notify in config.toml: osc9 not supported yet, coming in a later version; only status and bell work now"}},
 	} {
 		var r uiRun
 		env := uiTestEnv(t, "", tc.settings, "", tc.env, &r, nil)

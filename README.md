@@ -108,16 +108,26 @@ sending come in the next versions. What it has:
   unread in full. When someone edits a message you have read so that
   it mentions you, the room shows the mention again and opens at that
   message, which stays unread until it has been on screen.
-- **The bell:** apron-tui rings the terminal's bell when a message
-  mentions you, replies to one of yours, or arrives in a private room (as
-  the web client's "Notify me about"; `notify_about` changes it), unless
-  that room is on screen while you use the terminal (while you are away or
-  idle, it rings for the room on screen too). What arrived while you were
-  disconnected, and the messages of a room you are added to, ring once. It
-  rings at most once a room in 10 seconds, and once a second overall.
-  Pausing notifications, or `dnd`, in another client (such as the web
-  client) silences it too, and a room muted there rings only for
-  mentions. `notify = []` in `config.toml` turns it off.
+- **Unread in Rex's panels:** in a terminal that keeps program status
+  records (Rex), while a mention, a reply to you, or a message in a
+  private room is unread (as the web client's "Notify me about";
+  `notify_about` changes it), apron-tui keeps one record in the terminal
+  saying how many, such as `2 mentions · 1 reply`, so Rex shows it on the
+  tab and in its watch panel while you are in another tab. It holds only
+  counts, never a room name or message text, and goes once you have read
+  them, and when apron-tui exits. Pausing notifications, or `dnd`, in
+  another client (such as the web client) takes it away, and a room muted
+  there counts only mentions. Terminals that do not answer apron-tui's
+  question at start (tmux, and so far every terminal but Rex) get nothing; the marks
+  in the sidebar stay. This is on by default.
+- **The bell**, if you turn it on (`notify = ["status", "bell"]` in
+  `config.toml`): apron-tui rings the terminal's bell for the same
+  messages, unless that room is on screen while you use the terminal
+  (while you are away or idle, it rings for the room on screen too). What
+  arrived while you were disconnected, and the messages of a room you are
+  added to, ring once. It rings at most once a room in 10 seconds, and
+  once a second overall. Pausing notifications, `dnd`, and mutes silence
+  it as they do the record.
 - **Away and idle:** after the terminal loses focus, or after 5 minutes
   without a key, nothing is marked read, so a phone app left in the
   background does not read your rooms. The status bar says `away · not
@@ -159,8 +169,11 @@ instead of line and other symbols; `ascii = true` or `ascii = false` in
 sets how long without a key the terminal stays in use, and
 `away_after = "10s"` how long after losing focus the status bar says
 `away`; each is a time such as `"30s"` or `"10m"`, at most `"24h"`.
-`notify = []` turns the bell off; the default is `notify = ["bell"]`.
-`notify_about` chooses what rings, as the web client's "Notify me about":
+`notify` chooses how you are told: `"status"`, the record in a terminal
+that keeps them (Rex), and `"bell"`, the terminal's bell. The default is
+`notify = ["status"]`; `notify = ["status", "bell"]` gives both, and
+`notify = []` neither.
+`notify_about` chooses what counts and rings, as the web client's "Notify me about":
 one or more of `"mentions"`, `"replies"`, `"private"` (every message in
 private rooms), and `"joined"` (every message in rooms you joined); the
 default is `["mentions", "replies", "private"]`.
@@ -456,7 +469,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`[]`, or `["bell"]`, the default), whether the bell rings, and `notify_about`, what it rings for. The program never writes it; settings it does not know are ignored. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

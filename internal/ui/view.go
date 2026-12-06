@@ -275,6 +275,9 @@ func (m *Shell) View() tea.View {
 	v.Cursor = cursor
 	// FocusIn and FocusOut, for the attended rule (docs/DESIGN.md §4.5).
 	v.ReportFocus = true
+	// The record of what is unread (status.go); nil until the terminal
+	// answered the query.
+	v.ProgramStatus = m.record.shown
 	return v
 }
 
