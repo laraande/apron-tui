@@ -628,6 +628,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** README lists the command; golden tests for one, several,
   and no servers, and an address with a query printed without it.
 
+### Start on the defaults when `config.toml` does not load
+
+- **What:** today a `config.toml` that does not load stops the UI at
+  start, with the error. With the Preferences' `e` and `r` (M2.2h2), the
+  UI could start on the defaults and open the Preferences on the error,
+  so it is fixed in place.
+- **Why later:** the user's call (2026-12-06, the M2.2h2 review): a
+  typo should not put you on the defaults without your noticing, and
+  the error at start is clear. Decide with a mockup of how the start
+  says it.
+- **Done when:** a test starts on a broken file and checks the defaults,
+  the overlay and its error; README says what happens.
+
 ### Memory limits: settings, and seeing them work
 
 - **What:** docs/DESIGN.md §4.6 says all memory limits are configurable,
