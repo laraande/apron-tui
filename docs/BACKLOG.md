@@ -712,6 +712,20 @@ legacy-safe set (docs/DESIGN.md §8.3).
   safe name in the download directory; an existing file is never
   replaced; a redirect or another origin is refused.
 
+### Set the avatar from a file
+
+- **What:** `/avatar <path>`, sending a picture as the user's avatar: a
+  `command` with one `upload` embed (spec 4.8.7, and the `/avatar` example
+  in 4.1). Noted in the spec review of the attachments design, 2026-12-06.
+- **Proposal:** the file steps of `/upload` (DESIGN §8.7: open once, the
+  checks, the question), sent as a `command` whose `text` is exactly
+  `/avatar`, with one `upload` embed whose `title` is the base name (the
+  spec 4.1 example); the path is never sent, as for `/upload`. The server
+  sets `avatar` and sends `user` when the write finishes.
+- **Why later:** it needs `command` (M3.x) and `/upload` (M4.x).
+- **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
+  the file checks of `/upload` hold.
+
 ### Image previews in the terminal
 
 - **What:** show `og.image` (the server's thumbnail) inside the message

@@ -49,7 +49,10 @@ Revised on 2026-12-03 with M2.2a (`internal/render`): N75, N76, and N77
 added.
 
 Revised on 2026-12-06 with the design for sending files (`/upload`,
-`send`): N105 and N106 added; N23 now covers uploads too.
+`send`): N105 and N106 added; N23 now covers uploads too. After the spec
+review of that design: N108 and N109 added; N18 covers uploads; N106
+shortened (the save rules moved to Design §8.7); `pipe_write_origins`
+renamed `write_origins`.
 
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9,
 with its text in §4's method table and §5.5) and in skipping empty lines on
@@ -105,7 +108,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
-| N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
+| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
@@ -192,9 +195,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observe on apron-go/11 and the demo what a timed mute echoes and whether `mute: false` comes at its end |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed` | open, interim; clarification needed |
-| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) uses the header and sniffs without it, 2026-12-06 |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) answers 413 `This upload is limited to N bytes`, 2026-12-06 |
+| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
+| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
+| N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -564,6 +569,10 @@ embed expires.
 - Interim: `pipe` retries with the same `id`. If the result has no
   `write_url`: with capability `edit`, delete the message and post it again as
   a new operation; without, stop with an error. Design §8.12.
+  `/upload` and `send` (2026-12-06) instead save the message with the
+  write-less embed left out and a new `upload` added (N108), so that a
+  caption is not deleted and posted again; without `edit`, a failure row
+  and `R`. Design §8.7, step 8.
 
 ### N19. Can a later `server` frame add or remove capabilities? (§3.1, §3.2.2)
 
@@ -649,7 +658,7 @@ network.
   host?
 - Interim (owner's decision D3): `pipe` refuses a `write_url` that is not on
   the server's origin, and follows no redirects. The user can allow other
-  origins per server (`pipe_write_origins` in the config; `--write-origin`
+  origins per server (`write_origins` in the config; `--write-origin`
   for one run). A refusal names the origin and deletes the empty embed
   message. Design §9.7, §8.12. The same rule covers `/upload` and `send`
   (Design §8.7, §8.12): they publish local files.
@@ -2501,8 +2510,12 @@ offers `og.image`, and how a browser treats the file when a reader opens
   `log`, `md`, `json`, `csv`, `zip`, `gz`, `mp4`, `mp3`, ...), not the
   system's MIME files, which differ between machines. An unknown extension
   sends no `Content-Type`, so the server can sniff.
+- Also open: §5.4 has the server forbid content sniffing for live text
+  only; nothing says how uploads are served, which is why "may a server
+  trust it" matters.
 - Observed: aprond at `3b08304` (`aprond/embeds.go`, `writeUpload`) uses
-  the header's type and sniffs the first bytes when there is none.
+  the header's type and sniffs the first bytes when there is none. To
+  observe: the demo and apron-go/11.
 - Design §8.7.
 - Tests: none yet (M4).
 
@@ -2517,24 +2530,22 @@ message sent with no caption is left with no text and no embed.
 - Question (upstream, clarification needed): should the server advertise
   its upload limit, or remove a message that is left empty when its only
   upload fails?
-- Interim: the client acts on the server's snapshot after the write
-  (§4.8.3), not on the `PUT` alone. When that snapshot leaves the message
-  with no text and no embed, it is deleted (`message {message_id, room_id,
-  deleted: true}`, with `edit`); a message that still has a caption or
-  another upload (`send` with several files) is kept, and its failure row
-  says which file was not sent. A `write_url` refused by origin (N23) is
-  handled the same way, without waiting for the write to time out: with
-  `edit`, the client removes the embed at once (a save that leaves out its
-  `embed_id`, §4.8.2), or deletes the message when nothing else is left; a
-  caption is kept. Without `edit`, the server drops the embed when its
-  write does not start in time (§4.8.3), and an empty message stays; the
-  failure row says so. `R` sends the file again: as a save that
-  adds a new `upload` embed (§4.8.2: an embed without `embed_id` is new)
-  when the message was kept and the server has `edit`; as a new message
-  when it was deleted or there is no `edit`. Either way it opens and checks
-  the file again and asks again (Design §8.7, steps 1–2).
-- Observed: aprond at `3b08304` answers `413` with `This upload is limited
-  to N bytes` (20 MiB by default, and a total per message).
+- Interim: the client acts on the server's snapshot of the embed after the
+  write (§4.8.3), not on the `PUT` alone. When a failed upload, or a
+  `write_url` refused by origin (N23), would leave the message with no text
+  and no embed, the message is deleted (`message {message_id, room_id,
+  deleted: true}`, with `edit`); a message with a caption or another upload
+  is kept, with the failed embed removed by a full save. Without `edit`,
+  the server drops the embed when its write does not start in time
+  (§4.8.3), and an empty message stays; the failure row says so. `R` sends
+  the file again. The save rules (full saves, one at a time, `invalid_params`)
+  and `R` are in Design §8.7, steps 7–9.
+- Observed (aprond source at `3b08304`): `413` with `This upload is
+  limited to N bytes` (20 MiB by default, and a total per message); a
+  message emptied by a failed write is published again with no embed and
+  is not deleted; a write must start within 5 minutes and be read within
+  15, two more limits a client learns only by failing (slow uplinks from
+  the Pi). To observe: what the demo does with an emptied message.
 - Design §8.7, §8.12.
 - Tests: none yet (M4).
 ### N107. Whether coming back from the editor counts as attention (§4.5.3, §4.6)
@@ -2556,6 +2567,40 @@ the user away the whole time.
   before handing the terminal over.
 - Code: `internal/ui/reload.go` (`prefsEdited`).
 - Tests: `TestN107_EditorReturnIsInputButReadsNothing`.
+
+### N108. Does a save that adds an `upload` embed get `write_url`? (§4.8.2, §4.8.3, §4.4)
+
+§4.8.2: an embed without `embed_id` in a save is new. §4.8.3: "The result
+of the `message` or `command` lists" the new embeds with `write_url`, and a
+save is a `message` request. But §4.4's only example result of a save is
+`{"message_id"}`, and no example shows a save that adds an upload.
+
+- Question (observe): does the result of a save that adds an `upload`
+  carry its `write_url`?
+- Interim: `R` and the N18 path use such a save (Design §8.7, steps 8–9).
+  If its result has no `write_url`, the embed it added is removed again and
+  `R` falls back to a new message without the caption.
+- Observed: aprond source at `3b08304` takes the same path for a new
+  message and a save (`aprond/messages.go`), so yes. To observe: the demo
+  and apron-go/11.
+- Tests: none yet (M4; `TestN108_SaveAddsUploadGetsWriteURL`).
+
+### N109. When a write has failed, and when its last snapshot comes (§4.8.3)
+
+§4.8.3: "If a write does not start in time, or the write of an upload
+fails, that snapshot has no embed", and "The server finishes each write
+exactly one time. It then publishes a snapshot". It does not say whether a
+`PUT` aborted in the middle of its body is a failed write, nor how long
+"in time" is, so a client cannot bound its wait for the last snapshot.
+
+- Question (upstream, clarification needed): is an aborted `PUT` a failed
+  write, published at once without the embed? Is there an upper bound for
+  "in time"?
+- Interim: wait for the snapshot (Design §8.7, step 7): the row says
+  `waiting for the server…`; when the request headers were never written,
+  the client removes the embed itself with `edit`. `send` waits 30 s.
+  aprond's source has a 5-minute start limit.
+- Tests: none yet (M4).
 
 ## Closed
 
