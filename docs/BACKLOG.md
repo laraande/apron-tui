@@ -617,7 +617,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   growing append or terminal embed whose title changes still print.
   `--json` keeps printing every change.
 - **First:** capture both snapshots of an upload with `tail --debug` on
-  apron-go/10 and record what changes between them as an `observed:` note
+  apron-go/11 and record what changes between them as an `observed:` note
   on N7.
 - **Why later:** `(updated)` is correct today, just noisy; the milestones
   come first.
