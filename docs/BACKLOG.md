@@ -232,6 +232,101 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   Pi's App, linking to a published report that `run.json`'s command
   repeats.
 
+### Run a pull request's own runner when it changes the runner
+
+- **What:** the runner always comes from the checkout `make handcheck`
+  runs in, never from the pull request, so a reader can trust it and a
+  run can be published. A pull request that adds a scenario command
+  (such as `status` in #80) uses it in its own scenario, which that
+  runner doesn't know until the pull request merges. Today the runner
+  says so, and `make handcheck PR=<n> RUNNER=pr` runs the pull
+  request's own runner when asked.
+- **Proposal:** when the pull request changes `tools/handcheck`, run
+  its own runner without being asked (as `RUNNER=pr` does), saying "runner from the pull request, at <commit>" in the
+  report and `run.json`; such a run is never publishable (its runner is
+  not on `main`), as now.
+- **Why later:** chosen 2026-12-06 after #80, the first pull request to
+  hit it: one case so far, and this is the code that decides what is
+  trustworthy. Build it if new commands turn out to be common.
+- **Done when:** `make handcheck PR=<n>` for a pull request that adds a
+  command and uses it passes without `RUNNER=pr`, and the report says
+  whose runner ran it.
+
+### Hand-check runners on the Mac, Linux and the Pi, isolated
+
+- **What:** `make handcheck PR=<n>` runs on the developer's Mac only. It
+  runs the pull request's client, its aprond commit and flags, and with
+  `RUNNER=pr` its runner, as you: your home folder, keychain, `gh` and
+  git credentials, rex sessions and network are all within reach (the
+  rule today: run only pull requests you have read). And a run on one
+  machine says nothing about the others: terminal and Unicode width,
+  `darwin` against `linux`, `amd64` against `arm64`, and timing differ.
+  docs/HANDCHECK.md plans an isolated runner on the Pi only ("The
+  independent runner").
+- **Proposal:** the same scenarios on three runners, `mac`, `linux` and
+  `pi`, each a check of its own on the pull request (`handcheck (mac)`,
+  `handcheck (linux)`, `handcheck (pi)`), so a pull request shows where
+  the platforms agree, and a difference between them is a finding in
+  itself. `linux` runs in a fresh cloud VM, one per run and destroyed
+  after it (arm64, so it shares the Pi's architecture though not its
+  speed), with the Pi design's rules:
+  - **nothing to steal**: no token, no key, no `gh` login, no files of
+    yours; it clones this repository and aprond's public repository
+    itself (both public, fetched anonymously). In the cloud that also
+    means no instance role or service account, the metadata endpoint
+    (169.254.169.254) blocked in every phase, and no credentials in the
+    VM's user-data;
+  - **network for the build only**: Go modules and the two
+    repositories, with a pinned Go and `GOTOOLCHAIN=local` (no toolchain
+    download), then only its own loopback while the client runs (an
+    egress rule, not a promise of the code it runs);
+  - **rex of its own**: a rex server inside the VM (Server & CLI's Linux
+    build); nothing in it reaches a rex server of yours, and you read its
+    report and recording instead of watching its panes;
+  - **the result is untrusted**: the pull request's client and aprond
+    run in the VM and can rewrite anything it writes, `publish.json`
+    and its hashes included. So the folder comes back as regular files
+    only (no links, fixed names, size limits), the publish step outside
+    reads only `run.json` (strictly, as the lists read gh-pages) and the
+    captures, and renders the pages and the comment itself, with the
+    redaction and leak checks; it never pushes the VM's HTML or posts
+    its comment text, and nobody opens the VM's report pages on the
+    developer's machine.
+
+  What the runner and the publish step need:
+  - **runner names and isolation**: `run.json` and the run's folder name
+    carry the runner (`linux`, isolation `vm`); the publish step accepts
+    only `mac` with isolation `none` or `container` today (`runners`,
+    `runDirRE` in tools/handcheck/pages.go), and `runnerName`
+    (tools/handcheck/publish.go) names a runner from its OS, which can't
+    tell the VM from the Pi (both `linux/arm64`): each runner's name
+    comes from its own configuration;
+  - **who vouches for a run from another machine**: `handcheck publish`
+    refuses a run whose runner isn't this machine's (`checkOwnRun`), so a
+    Mac can't publish the VM's run as it is. Either the VM's controller
+    publishes with credentials of its own (the runner's GitHub App,
+    docs/HANDCHECK.md "Who can publish, and why it counts"), or the
+    Mac publishes it labelled as the VM's run with the Mac as publisher;
+    which one is open.
+- **Why later:** asked about on 2026-12-06; the user plans a cloud VM for
+  Linux, beside the Mac and the Pi, to confirm behavior across clients.
+  A check per runner needs the GitHub Apps of docs/HANDCHECK.md's pull
+  request 4 first; until then each runner's result is its published
+  page and comment.
+  Open: which cloud and how a run starts (by hand, or per pull request
+  as the Pi runner's pull request 5b plans); how the report folder comes
+  back; who vouches for the run (above); and who pays for idle time.
+  Pull request 5a (docs/HANDCHECK.md, "Pull requests") is the same
+  isolation on the Pi.
+- **Done when:** one command starts a VM, runs `make handcheck PR=<n>`
+  in it with no credentials, brings back the report folder, and
+  destroys the VM; a scenario step that opens an outside connection
+  while the client runs fails there, and so does a read of the metadata
+  endpoint; the run says `linux`, isolation `vm`; the publish step
+  renders its pages from `run.json` and the captures alone; and the
+  published run names the VM as its runner, whoever publishes it, so a
+  pull request shows its result beside the Mac's.
+
 ### One hand-check comment per pull request
 
 - **What:** each published hand check posts a new comment, so a pull
@@ -263,6 +358,48 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the UI writes a `--debug` frame log, and a recording's
   frame shows, folded, the frames the client sent and received since
   the frame before.
+
+### Export a hand-check recording as asciicast
+
+- **What:** a hand check's recording plays only on its report page. To
+  replay a run in a terminal, or attach it to an issue, there is no file
+  a terminal player reads.
+- **Proposal:** write each scenario's pane as an asciicast file (asciinema's
+  format: JSON lines, a header and then timestamped output), named after
+  its page and pane (`1-<scenario>-2.cast`), beside the report and in the
+  publishable copy, so `asciinema play` replays it in a terminal:
+  - **from the frames the runner captured, after redaction**: rex captures
+    them as HTML, so the generator turns each frame's text and colors
+    back into a full-screen redraw, drops every control character in the
+    text, and writes only escape sequences it makes itself (cursor home,
+    clear, colors). `asciinema play` writes the cast to a terminal, so
+    nothing from the server reaches it as bytes;
+  - **checked like the pages**: the publish step's file names
+    (`pageNameRE`) accept `.cast` files, and the leak checks read each
+    cast's decoded event text with those escape sequences removed, as
+    they unescape HTML pages, so a secret split by a JSON escape or a
+    color change is still found.
+
+  Not:
+  - **recording the raw bytes** (`asciinema rec`): they are the
+    server-supplied output the security rules never write to a
+    terminal, and a sign-in code or a private host can be split across
+    escape sequences, cursor moves and redraws, where redaction and the
+    leak checks can't follow it;
+  - **uploading to asciinema.org**: a report would go to a third party,
+    outside the publish step's checks;
+  - **asciinema's web player on the report page**: a script and a
+    stylesheet from outside, added to the pages' content security
+    policy, vendored and pinned, to do what the report's playback
+    already does. A cast is also one terminal, where the report shows
+    the panes side by side, with the frame each check judged marked.
+- **Why later:** asked about on 2026-12-06. Nobody needs it yet: the report's
+  recording covers reading a run.
+- **Done when:** a run writes a `.cast` per scenario and pane that
+  `asciinema play` replays; the casts hold no escape sequence the
+  generator didn't make (a test feeds a frame with control characters);
+  they are in the publishable copy; and a test with a secret split by a
+  JSON escape or a color change shows the leak checks still refuse it.
 
 ### Approved screen baselines for hand checks
 

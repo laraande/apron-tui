@@ -46,6 +46,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "publish" {
 		return publishLater(args[1:], stdin, stdout)
 	}
+	if len(args) > 0 && args[0] == "with-pr-runner" {
+		return withPRRunner(args[1:], stdin, stdout)
+	}
 	fs := flag.NewFlagSet("handcheck", flag.ContinueOnError)
 	client := fs.String("client", ".", "the checkout (or repository, with -ref or -pr) to build the client from")
 	ref := fs.String("ref", "", "build the client at this branch, tag or commit of -client's repository, as committed")
@@ -92,6 +95,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	prCopy := "" // the pull request's copy of the scenarios folder
 	prDir := ""  // where that copy is: the folder holding it
 	baseRef := ""
+	changesRunner := false // the pull request changes tools/handcheck
 	what := "this checkout"
 	if *pr != "" {
 		head, bref, err := fetchPR(checkout, *remote, *baseBranch, *pr)
@@ -100,6 +104,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		baseRef = bref
 		*ref, what = head, "pull request "+*pr
+		changesRunner = prChangesRunner(checkout, head, baseRef)
 		if len(scripts) == 0 {
 			cache, err := os.UserCacheDir()
 			if err != nil {
@@ -170,7 +175,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return commentOutcome(err, offerComment(*comment, *pr, reps, broken, stdin, stdout), stdout)
 	}
 	if len(scripts) == 1 {
-		err := runOne(o, scripts[0], stdin, stdout)
+		err := runnerHint(runOne(o, scripts[0], stdin, stdout), *pr, checkout, changesRunner)
 		if err == nil || errors.Is(err, errFailed) {
 			fmt.Fprintf(stdout, "The %s window keeps the panes as they ended; the server runs there until the next run.\n", *window)
 			return offer(err)
@@ -192,7 +197,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			lines = append(lines, "✗ "+script+": a check failed")
 		default:
 			bad++
-			fmt.Fprintln(stdout, "handcheck:", err)
+			fmt.Fprintln(stdout, "handcheck:", runnerHint(err, *pr, checkout, changesRunner))
 			lines = append(lines, "✗ "+script+": "+err.Error())
 			broken = append(broken, scenarioErr{script, err.Error()})
 		}
