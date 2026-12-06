@@ -252,6 +252,81 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   command and uses it passes without `RUNNER=pr`, and the report says
   whose runner ran it.
 
+### Hand-check runners on the Mac, Linux and the Pi, isolated
+
+- **What:** `make handcheck PR=<n>` runs on the developer's Mac only. It
+  runs the pull request's client, its aprond commit and flags, and with
+  `RUNNER=pr` its runner, as you: your home folder, keychain, `gh` and
+  git credentials, rex sessions and network are all within reach (the
+  rule today: run only pull requests you have read). And a run on one
+  machine says nothing about the others: terminal and Unicode width,
+  `darwin` against `linux`, `amd64` against `arm64`, and timing differ.
+  docs/HANDCHECK.md plans an isolated runner on the Pi only ("The
+  independent runner").
+- **Proposal:** the same scenarios on three runners, `mac`, `linux` and
+  `pi`, each a check of its own on the pull request (`handcheck (mac)`,
+  `handcheck (linux)`, `handcheck (pi)`), so a pull request shows where
+  the platforms agree, and a difference between them is a finding in
+  itself. `linux` runs in a fresh cloud VM, one per run and destroyed
+  after it (arm64, so it shares the Pi's architecture though not its
+  speed), with the Pi design's rules:
+  - **nothing to steal**: no token, no key, no `gh` login, no files of
+    yours; it clones this repository and aprond's public repository
+    itself (both public, fetched anonymously). In the cloud that also
+    means no instance role or service account, the metadata endpoint
+    (169.254.169.254) blocked in every phase, and no credentials in the
+    VM's user-data;
+  - **network for the build only**: Go modules and the two
+    repositories, with a pinned Go and `GOTOOLCHAIN=local` (no toolchain
+    download), then only its own loopback while the client runs (an
+    egress rule, not a promise of the code it runs);
+  - **rex of its own**: a rex server inside the VM (Server & CLI's Linux
+    build); nothing in it reaches a rex server of yours, and you read its
+    report and recording instead of watching its panes;
+  - **the result is untrusted**: the pull request's client and aprond
+    run in the VM and can rewrite anything it writes, `publish.json`
+    and its hashes included. So the folder comes back as regular files
+    only (no links, fixed names, size limits), the publish step outside
+    reads only `run.json` (strictly, as the lists read gh-pages) and the
+    captures, and renders the pages and the comment itself, with the
+    redaction and leak checks; it never pushes the VM's HTML or posts
+    its comment text, and nobody opens the VM's report pages on the
+    developer's machine.
+
+  What the runner and the publish step need:
+  - **runner names and isolation**: `run.json` and the run's folder name
+    carry the runner (`linux`, isolation `vm`); the publish step accepts
+    only `mac` with isolation `none` or `container` today (`runners`,
+    `runDirRE` in tools/handcheck/pages.go), and `runnerName`
+    (tools/handcheck/publish.go) names a runner from its OS, which can't
+    tell the VM from the Pi (both `linux/arm64`): each runner's name
+    comes from its own configuration;
+  - **who vouches for a run from another machine**: `handcheck publish`
+    refuses a run whose runner isn't this machine's (`checkOwnRun`), so a
+    Mac can't publish the VM's run as it is. Either the VM's controller
+    publishes with credentials of its own (the runner's GitHub App,
+    docs/HANDCHECK.md "Who can publish, and why it counts"), or the
+    Mac publishes it labelled as the VM's run with the Mac as publisher;
+    which one is open.
+- **Why later:** asked about on 2026-12-06; the user plans a cloud VM for
+  Linux, beside the Mac and the Pi, to confirm behavior across clients.
+  A check per runner needs the GitHub Apps of docs/HANDCHECK.md's pull
+  request 4 first; until then each runner's result is its published
+  page and comment.
+  Open: which cloud and how a run starts (by hand, or per pull request
+  as the Pi runner's pull request 5b plans); how the report folder comes
+  back; who vouches for the run (above); and who pays for idle time.
+  Pull request 5a (docs/HANDCHECK.md, "Pull requests") is the same
+  isolation on the Pi.
+- **Done when:** one command starts a VM, runs `make handcheck PR=<n>`
+  in it with no credentials, brings back the report folder, and
+  destroys the VM; a scenario step that opens an outside connection
+  while the client runs fails there, and so does a read of the metadata
+  endpoint; the run says `linux`, isolation `vm`; the publish step
+  renders its pages from `run.json` and the captures alone; and the
+  published run names the VM as its runner, whoever publishes it, so a
+  pull request shows its result beside the Mac's.
+
 ### One hand-check comment per pull request
 
 - **What:** each published hand check posts a new comment, so a pull
