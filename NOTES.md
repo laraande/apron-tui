@@ -158,9 +158,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2) |
-| N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack` | open, interim; the user's decision (M2.2f2) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4) |
+| N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
+| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn` | open, interim; clarification needed |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2296,7 +2297,12 @@ mention of me is not counted, and is not shown as a mention.
   `TestN99_EditMentionBelowRRingsAndIsUnread` (client),
   `TestN99_EditedMentionOpensAndReads` (ui),
   `TestN99_EditedMentionClearsOnlyWhenDrawn`,
-  `TestN99_EditedMentionsGoWithUserID` (client).
+  `TestN99_EditedMentionsGoWithUserID` (client),
+  `TestN99_EditedMentionCountsAsMentionOnly` (ui).
+- M2.2f4: the status record in the terminal counts such a message as a
+  mention only (`Unread.EditedMentions`): with mentions left out of
+  `notify_about` it counts nowhere, as it rings nowhere, even in a
+  private room (found by the spec review).
 
 ### N100. What a history load rings for (design §8.11; §4.9.2)
 
@@ -2323,8 +2329,18 @@ that was away for a while rings for when it comes back.
   web client (`notify-scopes.ts`).
 - Code: `internal/client/unread.go` (`missed`, `ringMissed`),
   `internal/client/bell.go`.
+- M2.2f4: the status record in the terminal counts what is unread, not
+  what rang: a reply to you that a recovery brought counts as a reply
+  when its target is held then, though the recovery's ring leaves replies
+  out. Whether a message is a reply is decided when it is counted, from
+  what the store holds then: a reply that came before its target (a bare
+  `reply_to`, a page applied first) counts as a plain message, and a
+  reply to a message of yours deleted later stays a reply, until the
+  reply itself changes or the room is read (found by the spec and code
+  reviews).
 - Tests: `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`,
-  `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`.
+  `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`,
+  `TestN100_MissedReplyCounted`.
 
 ### N101. What the saved read cursor is keyed by, and how long it lives (design §6.2)
 
@@ -2353,6 +2369,28 @@ user_id, and drops `C0` for rooms not listed; it does not say how long a
 - Code: `internal/ui/state.go`, `cmd/apron-tui/state.go`.
 - Tests: `TestN101_RestartForgetsSavedRead`,
   `TestN101_SavedReadAboveRNotLowered`.
+
+### N102. When the mutes sent after a sign-in are all in (§4.5.4, §4.5.3)
+
+§4.5.4 says that at each sign-in clients drop the mutes they kept, and
+that after the `auth` result the server sends one `status` notification
+for each mute in effect. It gives no end to that list: a client cannot
+tell "no mutes" from "the mutes have not come yet".
+
+- Question (upstream, clarification needed): how does a client know that
+  the mutes of a sign-in are all in? Do they come before the server's
+  reply to the client's next request (here `room_list`), or is there a
+  marker?
+- Interim (M2.2f4): from the sign-in until the connection is Live (after
+  the listing's reply, and the rooms' recovery requests are sent), the
+  session keeps the dnd/mute state and the rooms' mutes it last told the
+  UI (`Quiet`, `RoomScope`); the bell already uses the state as it comes.
+  So a reconnect while everything is muted does not show the status
+  record's counts for a moment, which Rex could flag on the tab (found by
+  the spec review). Mutes that come later still apply when they come.
+- Code: `internal/client/session.go` (`holdScope`),
+  `internal/client/unread.go` (`syncUnread`).
+- Tests: `TestN102_MutesKeptOverSignIn`.
 
 ## Closed
 
