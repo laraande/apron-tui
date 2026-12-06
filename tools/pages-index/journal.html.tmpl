@@ -79,6 +79,12 @@
  <p style="margin-top:8px"><a href="health.html">Repo health →</a></p>
 </section>
 {{- end}}
+{{- if .HandChecks}}
+<section>
+ <h2>Hand checks</h2>
+ <p><a href="handcheck/">All published hand checks →</a></p>
+</section>
+{{- end}}
 {{- if or .Mockups .Proposed}}
 <section>
  <h2>Mockups</h2>

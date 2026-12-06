@@ -453,6 +453,9 @@ type Page struct {
 	Crumbs   []Crumb    // the trail of the page being drawn
 	Health   *Health    // main's pages only, when there are numbers or reviews
 	Review   *Review    // the review page being drawn
+	// HandChecks: the site has the hand checks that tools/handcheck
+	// publishes under handcheck/; main's pages only.
+	HandChecks bool
 }
 
 func (p Page) PRURL(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n) }
@@ -482,4 +485,13 @@ func render(name string, p Page) ([]byte, error) {
 		return nil, err
 	}
 	return b.Bytes(), nil
+}
+
+// hasHandChecks reports whether the site has the hand checks' list,
+// handcheck/index.html (tools/handcheck writes it), as a regular file.
+// The journal links it without a count: the list itself says which runs
+// it accepts.
+func hasHandChecks(site string) bool {
+	fi, err := os.Lstat(filepath.Join(site, "handcheck", "index.html"))
+	return err == nil && fi.Mode().IsRegular()
 }
