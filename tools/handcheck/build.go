@@ -66,10 +66,15 @@ func resolve(repo, rev string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+// buildFlags are go build's flags for every build. -trimpath keeps the
+// checkout's and the module cache's paths out of the binaries (and so out
+// of a stack trace on a published screen).
+var buildFlags = []string{"-trimpath"}
+
 // buildCommit builds pkg at the full commit hash, once, into
-// cache/<commit>-<package hash>.
+// cache/<commit>-<hash of the package and the flags>.
 func buildCommit(repo, full, pkg, cache string) (string, error) {
-	h := sha256.Sum256([]byte(pkg))
+	h := sha256.Sum256([]byte(pkg + "\x00" + strings.Join(buildFlags, " ")))
 	dir := filepath.Join(cache, full+"-"+hex.EncodeToString(h[:4]))
 	bin := filepath.Join(dir, "bin")
 	if _, err := os.Stat(bin); err == nil {
@@ -99,7 +104,7 @@ func buildCommit(repo, full, pkg, cache string) (string, error) {
 }
 
 func goBuild(dir, pkg, out string) error {
-	cmd := exec.Command("go", "build", "-o", out, pkg)
+	cmd := exec.Command("go", append(append([]string{"build"}, buildFlags...), "-o", out, pkg)...)
 	cmd.Dir = dir
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go build %s in %s: %v\n%s", pkg, dir, err, b)

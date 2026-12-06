@@ -37,6 +37,42 @@ commits tested, each check's result, and the screens each check was
 judged on, as text: no paths and no server log (it is public). It is not
 posted if it still names your user.
 
+After a `PR=` run the runner also renders what it would publish to this
+repository's Pages, into `publish/` beside the report: the run's page
+(the report with its recording, and a header saying what was tested, by
+which runner, what was redacted and how to repeat it), `run.json` (the
+commits, the runner and the results) and `log.txt` (the server's log).
+Nothing is sent: publishing comes later (docs/HANDCHECK.md). Before it
+says `publishable:` and where the copy would go, it:
+
+- replaces every sign-in code and token the run handled with `…`, and the
+  home directory, this checkout, the cache, the temporary folders, the
+  module cache and `GOROOT` with `~`, `$CHECKOUT`, `$CACHE`, `$TMPDIR`,
+  `$GOMODCACHE` and `$GOROOT`, in the screens, the frames, the log and
+  `run.json`;
+- refuses a copy that still holds your user name, this machine's name,
+  the home directory or a secret; a host from
+  `~/.config/handcheck/private-hosts` (one host or address per line, `#`
+  comments; a URL or `host:port` counts as its host; you fill it in,
+  with any server address that must stay private), in any spelling (a
+  file that exists but can't be read refuses every copy; with
+  `XDG_CONFIG_HOME` set it is `$XDG_CONFIG_HOME/handcheck/private-hosts`,
+  and the `publishable:` lines say which file was read); or, in a URL, an email address or an IPv4
+  address, a host other than loopback, the example and `.test` domains,
+  GitHub and the hosts the scenario names;
+- refuses a run that can't be repeated: scenarios named with `HC=` (they
+  come from this checkout, not the pull request), `-step` or a `pause`
+  step, `-size`, `-timeout` or `-scenarios` changed or `-base` other than
+  `main`, changes in the runner's `tools/handcheck`, `handcheck.conf`,
+  `Makefile`, `go.mod` or `go.sum` (the runner is the checkout you run
+  `make` in, whatever `-client` names), a runner at a commit not on
+  `origin/main`, a fork's pull request, or an aprond commit not on its
+  public repository's `main`.
+
+A refused run prints why, one line each, and keeps the copy for you to
+read. Both programs are built with `-trimpath`, so no local path is in a
+stack trace.
+
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
 terminal, which sets `REX_BLOCK` (the runner uses that terminal's

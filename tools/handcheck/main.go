@@ -83,12 +83,15 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	scripts := fs.Args()
 	prCopy := "" // the pull request's copy of the scenarios folder
+	prDir := ""  // where that copy is: the folder holding it
+	baseRef := ""
 	what := "this checkout"
 	if *pr != "" {
-		head, baseRef, err := fetchPR(checkout, *remote, *baseBranch, *pr)
+		head, bref, err := fetchPR(checkout, *remote, *baseBranch, *pr)
 		if err != nil {
 			return err
 		}
+		baseRef = bref
 		*ref, what = head, "pull request "+*pr
 		if len(scripts) == 0 {
 			cache, err := os.UserCacheDir()
@@ -100,6 +103,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 				return err
 			}
 			prCopy = filepath.Join(dir, filepath.FromSlash(*folder))
+			prDir = dir
 		}
 	} else if len(scripts) == 0 {
 		if scripts, err = localScenarios(checkout, *remote, *baseBranch, *folder); err != nil {
@@ -109,7 +113,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(scripts) == 0 {
 		return fmt.Errorf("%s adds or changes no %s/*.hc against %s: name a scenario (make handcheck HC=%s/<name>.hc)", what, *folder, *baseBranch, *folder)
 	}
-	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode,
+	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode, prDir: prDir,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}
 	if prCopy != "" {
 		o.conf = func(string) (*conf, error) {
@@ -119,11 +123,25 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	var reps []*report
 	var broken []scenarioErr // scenarios that could not run
 	o.reports = &reps
-	// After a pull request's run: its report as a comment there, if wanted.
+	// After a pull request's run: the copy it would publish, and its
+	// report as a comment there, if wanted.
 	offer := func(err error) error {
 		if *pr == "" || (len(reps) == 0 && len(broken) == 0) {
 			return err
 		}
+		// The runner is the code running now: `go run ./tools/handcheck`
+		// from its checkout, which -client need not be.
+		runnerDir, _ := os.Getwd()
+		var changed []string // flags that change what the run draws or checks
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "size" || f.Name == "timeout" || f.Name == "scenarios" {
+				if f.Value.String() != f.DefValue {
+					changed = append(changed, "-"+f.Name)
+				}
+			}
+		})
+		preparePublish(pubOptions{pr: *pr, remote: *remote, base: *baseBranch, runner: runnerDir, checkout: checkout,
+			baseRef: baseRef, prDir: prDir, stepMode: *stepMode, changed: changed}, reps, broken, stdout)
 		return commentOutcome(err, offerComment(*comment, *pr, reps, broken, stdin, stdout), stdout)
 	}
 	if len(scripts) == 1 {
@@ -169,6 +187,7 @@ type options struct {
 	cols, rows      int
 	session, window string
 	reports         *[]*report // each scenario's report is added here
+	prDir           string     // the folder holding the pull request's copy of the scenarios ("": none)
 }
 
 // runOne plays one scenario and writes its report.
@@ -231,6 +250,7 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	if r.checks[0].Status == "fail" {
 		rep.Failed++
 	}
+	r.forPublish(&rep, o, script, steps, started)
 	if p, err := writeReport(filepath.Join(r.base, "reports"), rep); err != nil {
 		fmt.Fprintln(stdout, "handcheck: the report:", err)
 	} else {

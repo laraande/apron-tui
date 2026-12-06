@@ -1,0 +1,541 @@
+package main
+
+import (
+	"encoding/json"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// pubGit runs git in dir for a test.
+func pubGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false"}, args...)...)
+	cmd.Env = cleanGitEnv(os.Environ())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// pubFixture is a runner checkout on main with a GitHub origin, a server
+// repository with its commit on origin/main, the GitHub and go stubs, and
+// a report of a passing run whose screens, frames and log hold a sign-in
+// code, a token and the home directory.
+type pubFixture struct {
+	o    pubOptions
+	rep  *report
+	home string
+}
+
+func newPubFixture(t *testing.T) *pubFixture {
+	t.Helper()
+	checkout := t.TempDir()
+	for _, f := range []string{"tools/handcheck/main.go", "handcheck/handcheck.conf", "Makefile", "go.mod", "go.sum"} {
+		write(t, checkout, f, "x\n")
+	}
+	pubGit(t, checkout, "init", "-q", "-b", "main")
+	pubGit(t, checkout, "add", ".")
+	pubGit(t, checkout, "commit", "-q", "-m", "base")
+	pubGit(t, checkout, "remote", "add", "origin", "git@github.com:Owner/repo.git")
+	pubGit(t, checkout, "update-ref", "refs/handcheck/base", "HEAD")
+
+	srv := t.TempDir()
+	write(t, srv, "main.go", "x\n")
+	pubGit(t, srv, "init", "-q", "-b", "main")
+	pubGit(t, srv, "add", ".")
+	pubGit(t, srv, "commit", "-q", "-m", "s")
+	pubGit(t, srv, "remote", "add", "origin", "https://github.com/srv/aprond")
+	pubGit(t, srv, "update-ref", "refs/remotes/origin/main", "HEAD")
+	srvCommit := pubGit(t, srv, "rev-parse", "HEAD")
+
+	origInfo, origGo, origUser, origName, origHosts := repoInfo, goPaths, userName, runnerName, privateHostsFile
+	t.Cleanup(func() {
+		repoInfo, goPaths, userName, runnerName, privateHostsFile = origInfo, origGo, origUser, origName, origHosts
+	})
+	hosts := filepath.Join(t.TempDir(), "private-hosts")
+	if err := os.WriteFile(hosts, []byte("# mine\nchat.secret-host.example.net\n10.1.2.3\nwss://Chat2.Secret.example.org./ws # as servers.toml has it\n[10.0.0.5]:443\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	privateHostsFile = func() string { return hosts }
+	runnerName = func() string { return "mac" } // on any system the tests run on
+	repoInfo = func(string) (bool, bool, error) { return false, true, nil }
+	goPaths = func() (string, string) { return "/gomod/cache", "/goroot" }
+	userName = func() string { return "someuser" }
+
+	home, _ := os.UserHomeDir()
+	prDir := filepath.Join(t.TempDir(), "pr", "7")
+	script := filepath.Join(prDir, "handcheck", "x.hc")
+	write(t, prDir, "handcheck/x.hc", "check \"a\"\n  see \"hi\" # bob@corp.dev.test\n")
+	reportDir := t.TempDir()
+	rec := newRecorder()
+	rec.frames = []frame{{ID: 1, Check: 1, Seq: 1, Pos: "x.hc:2", Step: "start", Pane: "1",
+		raw: map[string]string{"1": "token tok-SECRET-1234 at " + home + "/apron"}}}
+	rep := &report{
+		Scenario: script, Commit: "36a11a11b205677b4922403e3914253b41a15721", Path: filepath.Join(reportDir, "index.html"),
+		Started: "2026-12-05 11:31:12 PST", Passed: 1,
+		Checks: []checkReport{{Label: "setup", Status: "pass"}, {Label: "a", Status: "pass", Steps: []shot{
+			{Pos: script + ":2", Step: `see "hi"`, Pane: "1", FrameID: 1, raw: "code 880393 in " + home + "/x"},
+		}}},
+		Log:        "INFO email sign-in code to=me@hc.test code=880393 link=\"https://x/?t=tok-SECRET-1234\"\nupload_dir=" + home + "/up\nsome code=12345 not a sign-in\n",
+		start:      time.Date(2026, 12, 5, 11, 31, 12, 0, time.UTC),
+		serverRepo: srv, serverCommit: srvCommit,
+		codeMatch:    [2]string{"email sign-in code", "code="},
+		scenarioText: "check \"a\"\n  see \"hi\" # bob@corp.dev.test\n",
+		secrets:      []string{"880393", "tok-SECRET-1234"},
+		rec:          rec,
+	}
+	rep.relPath = "handcheck/x.hc"
+	return &pubFixture{
+		o:    pubOptions{pr: "7", remote: "origin", base: "main", runner: checkout, checkout: checkout, baseRef: "refs/handcheck/base", prDir: prDir},
+		rep:  rep,
+		home: home,
+	}
+}
+
+func TestPublishCopyIsRedactedAndPublishable(t *testing.T) {
+	f := newPubFixture(t)
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.reasons) > 0 {
+		t.Fatalf("reasons: %q", p.reasons)
+	}
+	if got := sortedKeys(p.files); strings.Join(got, " ") != "index.html log.txt run.json" {
+		t.Fatalf("files %v", got)
+	}
+	for name, b := range p.files {
+		for _, bad := range []string{"880393", "tok-SECRET-1234", f.home, f.o.prDir} {
+			if strings.Contains(string(b), bad) {
+				t.Errorf("%s still holds %q", name, bad)
+			}
+		}
+	}
+	page := string(p.files["index.html"])
+	for _, want := range []string{
+		`<meta http-equiv="Content-Security-Policy"`,
+		`Published hand check of <b>pull request #7</b> at <code>36a11a11b205</code>`,
+		`, on main)`, "Redacted: 2 sign-in codes and tokens, 1 path",
+		`<a href="log.txt">`, "code … in ~/x", "token … at ~/apron", "handcheck/x.hc:2",
+		"client from pull request 7 at 36a11a11b205",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, "Server log</summary>") {
+		t.Error("the page holds the log; it is log.txt")
+	}
+	log := string(p.files["log.txt"])
+	if !strings.Contains(log, `code=… link="…"`) || !strings.Contains(log, "upload_dir=~/up") || !strings.Contains(log, "code=12345 not") {
+		t.Errorf("log.txt:\n%s", log)
+	}
+	var rec runRecord
+	if err := json.Unmarshal(p.files["run.json"], &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Repository != "https://github.com/Owner/repo" || rec.PullRequest != 7 || rec.Head != f.rep.Commit ||
+		rec.Runner.Name != "mac" || !rec.Runner.OnMain || rec.Server.Repository != "https://github.com/srv/aprond" ||
+		rec.Scenarios[0].Path != "handcheck/x.hc" || rec.Redacted.Secrets != 2 || rec.Redacted.Paths != 1 ||
+		rec.Again != "make handcheck PR=7" || rec.Started != "2026-12-05T11:31:12Z" {
+		t.Errorf("run.json: %+v", rec)
+	}
+	if p.url != "https://owner.github.io/repo/handcheck/pr-7/36a11a11b205/20261205-113112-mac/" {
+		t.Errorf("url %s", p.url)
+	}
+}
+
+func TestPublishRefusesWhatCantBeRepeated(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+		change     func(f *pubFixture)
+	}{
+		{"named scenarios", "the scenarios were named", func(f *pubFixture) { f.o.prDir = "" }},
+		{"step", "-step", func(f *pubFixture) { f.o.stepMode = true }},
+		{"pause", "has a pause step", func(f *pubFixture) { f.rep.paused = true }},
+		{"dirty runner", "the runner checkout has changes", func(f *pubFixture) {
+			write(t, f.o.checkout, "tools/handcheck/main.go", "changed\n")
+		}},
+		{"runner off main", "not on origin/main", func(f *pubFixture) {
+			write(t, f.o.checkout, "other", "x\n")
+			pubGit(t, f.o.checkout, "add", "other")
+			pubGit(t, f.o.checkout, "commit", "-q", "-m", "branch")
+		}},
+		{"fork", "is a fork", func(f *pubFixture) {
+			repoInfo = func(slug string) (bool, bool, error) { return slug == "Owner/repo", true, nil }
+		}},
+		{"private server", "is not public", func(f *pubFixture) {
+			repoInfo = func(slug string) (bool, bool, error) { return false, slug != "srv/aprond", nil }
+		}},
+		{"server commit off main", "is not on its origin/main", func(f *pubFixture) {
+			write(t, f.rep.serverRepo, "y", "y\n")
+			pubGit(t, f.rep.serverRepo, "add", "y")
+			pubGit(t, f.rep.serverRepo, "commit", "-q", "-m", "local")
+			f.rep.serverCommit = pubGit(t, f.rep.serverRepo, "rev-parse", "HEAD")
+		}},
+		{"flags", "-size, -timeout changed from the default", func(f *pubFixture) { f.o.changed = []string{"-size", "-timeout"} }},
+		{"base not main", "-base is feature, not main", func(f *pubFixture) { f.o.base = "feature" }},
+		{"runner elsewhere", "the runner checkout has changes", func(f *pubFixture) {
+			// -client names a clean clone; the runner is the dirty one.
+			dirty := t.TempDir()
+			pubGit(t, dirty, "clone", "-q", f.o.checkout, ".")
+			write(t, dirty, "tools/handcheck/main.go", "changed\n")
+			pubGit(t, dirty, "update-ref", "refs/handcheck/base", "HEAD")
+			f.o.runner = dirty
+		}},
+		{"no runner here", "only the Mac's runner publishes for now", func(f *pubFixture) {
+			runnerName = func() string { return "" }
+		}},
+		{"not github", "not a GitHub repository", func(f *pubFixture) {
+			pubGit(t, f.o.checkout, "remote", "set-url", "origin", "https://gitlab.example.com/o/r")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPubFixture(t)
+			tc.change(f)
+			p, err := buildPublish(f.o, []*report{f.rep}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.Join(p.reasons, "\n"), tc.want) {
+				t.Errorf("reasons %q lack %q", p.reasons, tc.want)
+			}
+		})
+	}
+}
+
+func TestPublishRefusesWhatTheRedactionLeft(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, want string
+	}{
+		// A code drawn in two colours is two runs: each is redacted alone.
+		{"split secret", `88<span style="color: rgb(1, 2, 3)">0393</span>`, "a sign-in code or token is still in a screen of handcheck/x.hc"},
+		{"user name", "hello SomeUser", "your user name is still in"},
+		{"private host", "chat.secret-\u200bhost.example.net", "a host from"},
+		{"private host wrapped", "chat.secret-host.exa   \nmple.net", "a host from"},
+		{"private address in hex", "at 0x0a.1.2.3", "a host from"},
+		{"private address as a number", "at 167838211", "a host from"},
+		{"private host from a URL entry", "server chat2.secret.example.org ok", "a host from"},
+		{"private host with a bidi mark", "chat2.secret\u200e.example.org", "a host from"},
+		{"private host with fullwidth dots", "chat2\uff0esecret\u3002example.org", "a host from"},
+		{"private address from a port entry", "peer 10.0.0.5 connected", "a host from"},
+		{"private address mapped in hex", "peer ::ffff:a00:5 connected", "a host from"},
+		{"private address in hex with a port", "dial 0x0a.0.0.5:8080 failed", "a host from"},
+		{"second address", "from 127.0.0.1 192.0.2.44", "names a host that is not loopback"},
+		{"address ending a sentence", "connected to 192.0.2.44.", "names a host that is not loopback"},
+		{"wrapped URL", "see wss://   \nevil.example.io/ws", "evil.example.io"},
+		{"backslash user info", `go https://evil.example.io\@good.example.com`, "evil.example.io"},
+		{"private address mapped", "at [::ffff:10.1.2.3]", "a host from"},
+		{"other host", "see https://evil.example.io/x", "names a host that is not loopback"},
+		{"other address", "from 192.0.2.44", "names a host that is not loopback"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPubFixture(t)
+			f.rep.Checks[1].Steps[0].raw = tc.raw
+			p, err := buildPublish(f.o, []*report{f.rep}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.Join(p.reasons, "\n"), tc.want) {
+				t.Errorf("reasons %q lack %q", p.reasons, tc.want)
+			}
+		})
+	}
+}
+
+func TestPublishSeveralScenarios(t *testing.T) {
+	f := newPubFixture(t)
+	two := *f.rep
+	two.relPath, two.Failed, two.Passed = "handcheck/Two Words.hc", 1, 0
+	p, err := buildPublish(f.o, []*report{f.rep, &two}, []scenarioErr{{"handcheck/broken.hc", "parse error in " + f.home}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(sortedKeys(p.files), " "); got != "1-x.html 2-two-words.html index.html log.txt run.json" {
+		t.Fatalf("files %s", got)
+	}
+	idx := string(p.files["index.html"])
+	if !strings.Contains(idx, `<a href="2-two-words.html">handcheck/Two Words.hc</a>`) || !strings.Contains(idx, "handcheck/broken.hc could not run: parse error in ~") {
+		t.Errorf("index:\n%s", idx)
+	}
+	if !strings.Contains(string(p.files["1-x.html"]), `<a href="2-two-words.html">`) {
+		t.Error("a scenario's page does not link the other")
+	}
+	if !strings.Contains(string(p.files["log.txt"]), "=== handcheck/Two Words.hc\n") {
+		t.Error("log.txt does not name each scenario's log")
+	}
+}
+
+func TestPreparePublishWritesTheCopy(t *testing.T) {
+	f := newPubFixture(t)
+	var out strings.Builder
+	preparePublish(f.o, []*report{f.rep}, nil, &out)
+	dir := filepath.Join(filepath.Dir(f.rep.Path), "publish")
+	if !strings.Contains(out.String(), "publishable: "+dir) || !strings.Contains(out.String(), "would go to https://owner.github.io/") ||
+		!strings.Contains(out.String(), "private hosts: 4 from ") {
+		t.Errorf("printed:\n%s", out.String())
+	}
+	for _, n := range []string{"index.html", "log.txt", "run.json"} {
+		fi, err := os.Stat(filepath.Join(dir, n))
+		if err != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", n, err, fi)
+		}
+	}
+	out.Reset()
+	f.o.stepMode = true
+	preparePublish(f.o, []*report{f.rep}, nil, &out)
+	if !strings.Contains(out.String(), "not publishable") || !strings.Contains(out.String(), "kept here: "+dir) {
+		t.Errorf("printed:\n%s", out.String())
+	}
+}
+
+func TestScrubberText(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	o := pubOptions{checkout: filepath.Join(home, "src", "repo"), prDir: "/cache/pr/7"}
+	origGo := goPaths
+	t.Cleanup(func() { goPaths = origGo })
+	goPaths = func() (string, string) { return filepath.Join(home, "go", "pkg", "mod"), "/usr/local/go" }
+	s := newScrubber(o, []*report{{secrets: []string{"abcd1234", "xy"}}})
+	for in, want := range map[string]string{
+		home + "/src/repo/x.go":             "$CHECKOUT/x.go",
+		home + "/go/pkg/mod/a@v1/b.go":      "$GOMODCACHE/a@v1/b.go",
+		home + "/notes":                     "~/notes",
+		"/cache/pr/7/handcheck/a.hc:3":      "handcheck/a.hc:3",
+		"/var/folders/ab/cd12/T/go-build1":  "$TMPDIR/go-build1",
+		"code abcd1234 xy":                  "code … xy",
+		"abcd/cache/pr/7/1234":              "…", // joined by a path's removal
+		"/usr/local/go/src/runtime/proc.go": "$GOROOT/src/runtime/proc.go",
+	} {
+		if got := s.text(in); got != want {
+			t.Errorf("text(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestGithubSlug(t *testing.T) {
+	for in, want := range map[string]string{
+		"git@github.com:o/r.git":         "o/r",
+		"https://github.com/o/r":         "o/r",
+		"https://tok@github.com/o/r.git": "o/r",
+		"ssh://git@github.com/o/r":       "o/r",
+		"https://gitlab.com/o/r":         "",
+		"https://github.com.evil/o/r":    "",
+	} {
+		if got := githubSlug(in); got != want {
+			t.Errorf("%s: %q", in, got)
+		}
+	}
+}
+
+func FuzzScrubberText(f *testing.F) {
+	for _, s := range []string{"code 88039312 here", "a/p/r/7/b", "88/p/r/7/039312", "/var/folders/x/y/T/z"} {
+		f.Add(s)
+	}
+	origGo := goPaths
+	defer func() { goPaths = origGo }()
+	goPaths = func() (string, string) { return "", "" }
+	s := newScrubber(pubOptions{prDir: "/p/r/7"}, []*report{{secrets: []string{"88039312"}}})
+	f.Fuzz(func(t *testing.T, in string) {
+		if out := s.text(in); strings.Contains(out, "88039312") {
+			t.Errorf("text(%q) = %q keeps the secret", in, out)
+		}
+	})
+}
+
+func FuzzLeaks(f *testing.F) {
+	for _, s := range []string{"a\nb", "Some\u200bUser", "x  \ny", "&amp;"} {
+		f.Add(s)
+	}
+	s := &scrubber{user: "someuser", hosts: []string{"a-host.local", "a-host"}, home: "/home/someuser", secrets: []string{"88039312"}}
+	f.Fuzz(func(t *testing.T, in string) {
+		s.leaks("x.html", in) // must not panic
+	})
+}
+
+func TestRunnerKeepsTheTokensItIsGiven(t *testing.T) {
+	r := &runner{}
+	a := &actor{name: "me", secret: r.addSecret}
+	if _, err := a.signedIn([]byte(`{"you":{"user_id":"u1"},"token":"tok-123456"}`)); err != nil {
+		t.Fatal(err)
+	}
+	a.signedIn([]byte(`{"you":{"user_id":"u1"},"token":"tok-123456"}`))
+	r.addSecret("")
+	if strings.Join(r.secrets, ",") != "tok-123456" {
+		t.Errorf("secrets %q", r.secrets)
+	}
+}
+
+func TestScrubberHostNameInFullAndShort(t *testing.T) {
+	s := &scrubber{hosts: []string{"build-box.local", "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	if got := s.text("me@Build-Box.local:~ % me@build-box ~ %"); got != "me@HOST:~ % me@HOST ~ %" {
+		t.Errorf("text: %q", got)
+	}
+	if l := s.leaks("log.txt", "prompt build-box\n"); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+		t.Errorf("leaks: %q", l)
+	}
+}
+
+func TestPublishUserNamedLikeTheOwner(t *testing.T) {
+	f := newPubFixture(t)
+	userName = func() string { return "owner" } // origin is github.com:Owner/repo
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.reasons) > 0 {
+		t.Fatalf("reasons: %q", p.reasons)
+	}
+	f.rep.Checks[1].Steps[0].raw = "owner@box %"
+	if p, _ = buildPublish(f.o, []*report{f.rep}, nil); !strings.Contains(strings.Join(p.reasons, "\n"), "your user name is still in") {
+		t.Errorf("reasons: %q", p.reasons)
+	}
+}
+
+func TestPublishOneScenarioRanOneBroke(t *testing.T) {
+	f := newPubFixture(t)
+	p, err := buildPublish(f.o, []*report{f.rep}, []scenarioErr{{"handcheck/b.hc", "parse error"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(sortedKeys(p.files), " "); got != "1-x.html index.html log.txt run.json" {
+		t.Fatalf("files %s", got)
+	}
+	if !strings.Contains(string(p.files["index.html"]), "handcheck/b.hc could not run") {
+		t.Error("the index does not show the scenario that could not run")
+	}
+}
+
+func TestScrubberLogReadsTheFieldAsFindCodeDoes(t *testing.T) {
+	s := &scrubber{hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	for _, field := range []string{"code=", "code"} {
+		got := s.log("INFO sign-in code to=a@b.test code=880393 next=1\nINFO sign-in code code=\"ab cd\" x\nother code=5\n", [2]string{"sign-in code", field})
+		if want := "INFO sign-in code to=a@b.test code=… next=1\nINFO sign-in code code=… x\nother code=5\n"; got != want {
+			t.Errorf("%s: %q", field, got)
+		}
+	}
+	if !s.hitSecrets["880393"] || !s.hitSecrets["ab cd"] || len(s.hitSecrets) != 2 {
+		t.Errorf("hits %v", s.hitSecrets)
+	}
+}
+
+func TestReplacePathOnlyWhereItEnds(t *testing.T) {
+	for in, want := range map[string]string{
+		"/x/repo/a /x/repo-old/b /x/repo":   "$C/a /x/repo-old/b $C",
+		"(/x/repo) /x/repo:3 /x/repository": "($C) $C:3 /x/repository",
+	} {
+		if got, _ := replacePath(in, "/x/repo", "$C"); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
+func TestLogKeepsEachScenariosShare(t *testing.T) {
+	f := newPubFixture(t)
+	two := *f.rep
+	two.relPath = "handcheck/two.hc"
+	f.rep.Log = strings.Repeat("first line\n", 100000) // ~1.1 MB
+	two.Log = strings.Repeat("second line\n", 100000)  // ~1.2 MB
+	p, err := buildPublish(f.o, []*report{f.rep, &two}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := string(p.files["log.txt"])
+	if len(log) > 1<<20+1024 || !strings.HasPrefix(log, "=== handcheck/x.hc\nfirst line\n") || !strings.Contains(log, "=== handcheck/two.hc\nsecond line\n") {
+		t.Errorf("log.txt: %d bytes, starts %q", len(log), log[:40])
+	}
+}
+
+func TestPublishAllowsLoopbackExamplesAndTheScenariosHosts(t *testing.T) {
+	f := newPubFixture(t)
+	f.rep.Checks[1].Steps[0].raw = "(https://www.example.com) panic at $GOMODCACHE/github.com/coder/websocket@v1.8.12/conn.go:12 0.0.0.0:4000 ws://127.0.0.1:4000/ws me@hc.test bob@corp.dev.test http://localhost/ https://www.example.com [::1] 127.0.0.1"
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.reasons) > 0 {
+		t.Errorf("reasons: %q", p.reasons)
+	}
+}
+
+func TestParseAnyIP(t *testing.T) {
+	want := netip.MustParseAddr("10.1.2.3")
+	for _, s := range []string{"10.1.2.3", "012.1.2.3", "0xa.1.2.3", "10.1.515", "10.66051", "167838211", "::ffff:10.1.2.3", "::ffff:a01:203"} {
+		if a, ok := parseAnyIP(s); !ok || a != want {
+			t.Errorf("%s: %v %v", s, a, ok)
+		}
+	}
+	for _, s := range []string{"10.1.2.256", "1.2.3.4.5", "dead", "", "10..2.3"} {
+		if a, ok := parseAnyIP(s); ok && a == want {
+			t.Errorf("%s parsed as %v", s, a)
+		}
+	}
+}
+
+func TestHostsIn(t *testing.T) {
+	got := strings.Join(hostsIn("ws://u:p@Chat.Example.com:443/ws mail a@b.Test 10.0.0.1:80 [::1] http://[fe80::1]/ version 1.2.3 handcheck.conf"), " ")
+	if got != "chat.example.com fe80::1 b.test 10.0.0.1" {
+		t.Errorf("hosts %q", got)
+	}
+}
+
+func FuzzHosts(f *testing.F) {
+	for _, s := range []string{"ws://127.0.0.1/", "a@b.test", "0x0a.1.2.3", "[::ffff:10.1.2.3]", "x://[", "1.2.3.4", "4294967295"} {
+		f.Add(s)
+	}
+	s := &scrubber{private: []string{"secret.host"}, privateIPs: []netip.Addr{netip.MustParseAddr("10.1.2.3")}, allowed: map[string]bool{}}
+	f.Fuzz(func(t *testing.T, in string) {
+		s.leaks("x.html", in) // must not panic
+		for _, h := range hostsIn(in) {
+			if h == "" {
+				t.Errorf("hostsIn(%q) has an empty host", in)
+			}
+		}
+		parseAnyIP(in)
+	})
+}
+
+func TestPublishRefusesAnUnreadableHostsList(t *testing.T) {
+	f := newPubFixture(t)
+	dir := t.TempDir() // a folder where the file should be
+	privateHostsFile = func() string { return dir }
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(p.reasons, "\n"), "could not be read") {
+		t.Errorf("reasons: %q", p.reasons)
+	}
+}
+
+func TestPublishRefusesAPrivateRepository(t *testing.T) {
+	f := newPubFixture(t)
+	repoInfo = func(slug string) (bool, bool, error) { return false, slug != "Owner/repo", nil }
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(p.reasons, "\n"), "Owner/repo is not public") {
+		t.Errorf("reasons: %q", p.reasons)
+	}
+}
+
+func TestBareHost(t *testing.T) {
+	for in, want := range map[string]string{
+		"wss://u@chat.x.org:443/ws?a": "chat.x.org",
+		"chat.x.org:443":              "chat.x.org",
+		"[fe80::1]:443":               "fe80::1",
+		"chat.x.org.":                 "chat.x.org",
+		"10.1.2.3":                    "10.1.2.3",
+		"::1":                         "::1",
+	} {
+		if got := bareHost(in); got != want {
+			t.Errorf("%s: %q", in, got)
+		}
+	}
+}

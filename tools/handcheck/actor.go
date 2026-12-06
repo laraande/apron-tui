@@ -14,7 +14,8 @@ type actor struct {
 	name   string
 	ws     *wsConn
 	userID string
-	prefix string // request ids: unique per run, since a server may dedupe ids per user
+	secret func(string) // told each token it is given, to keep it off published pages (nil: none)
+	prefix string       // request ids: unique per run, since a server may dedupe ids per user
 	n      int
 	msgs   chan []byte // from read, which runs all the time so pings are answered
 	err    error       // why msgs closed; read once msgs is closed
@@ -127,6 +128,9 @@ func (a *actor) signedIn(res json.RawMessage) (token string, err error) {
 		return "", fmt.Errorf("%s: auth result without you.user_id", a.name)
 	}
 	a.userID = r.You.UserID
+	if r.Token != "" && a.secret != nil {
+		a.secret(r.Token)
+	}
 	return r.Token, nil
 }
 

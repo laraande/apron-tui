@@ -21,8 +21,9 @@ type shot struct {
 	Err       string
 	Screen    template.HTML // the pane, re-drawn from rex's HTML capture
 	Pane      string
-	FrameID   int // the recording's frame of the screen it was judged or failed on
-	Frame     int // that frame's number on the page (0: none)
+	FrameID   int    // the recording's frame of the screen it was judged or failed on
+	Frame     int    // that frame's number on the page (0: none)
+	raw       string // rex's capture it was drawn from, to draw again redacted
 }
 
 type checkReport struct {
@@ -40,7 +41,20 @@ type report struct {
 	Checks                   []checkReport
 	Log                      string
 	Passed, Failed, NotRun   int
-	Rec                      *recView // the recording, if any frames
+	Rec                      *recView   // the recording, if any frames
+	Pub                      *pubHeader // a published page's header (nil: the local report)
+
+	// For the publish step, which draws the page again from these, redacted.
+	start        time.Time
+	relPath      string // the scenario's path in the repository
+	scenarioText string // its text: the hosts it names may be published
+	sha256       string
+	paused       bool // it has a pause step
+	serverRepo   string
+	serverCommit string // in full
+	codeMatch    [2]string
+	secrets      []string
+	rec          *recorder
 }
 
 // keepReports is how many reports stay in the cache.
@@ -55,6 +69,12 @@ var cssDecl = regexp.MustCompile(`^\s*(color|background-color):\s*(var\(--vt-pal
 // redraw turns rex's HTML capture into spans the page controls: the text
 // escaped, and only the styles above.
 func redraw(captured string) template.HTML {
+	return redrawWith(captured, func(t string) string { return t })
+}
+
+// redrawWith is redraw with each run's text passed through text first
+// (to redact it).
+func redrawWith(captured string, text func(string) string) template.HTML {
 	var b strings.Builder
 	for _, r := range parseRuns(captured) {
 		var keep []string
@@ -64,7 +84,7 @@ func redraw(captured string) template.HTML {
 			}
 		}
 		keep = reverse(keep)
-		text := template.HTMLEscapeString(r.text)
+		text := template.HTMLEscapeString(text(r.text))
 		if len(keep) == 0 {
 			b.WriteString(text)
 			continue
@@ -165,6 +185,7 @@ h1{font-size:20px}h2{font-size:17px;margin-top:28px}
 pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
 details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
 .meta{color:#555;font-size:13px}
+.pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
 label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
 .rec{position:relative;margin:12px 0 24px}
 .rec>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
@@ -201,7 +222,11 @@ ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
 .sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
 </style>{{with .Rec}}<style>{{.CSS}}</style>{{end}}</head><body>
 <h1>{{.Scenario}}</h1>
-<p class="meta">Started {{.Started}} · client from {{.Client}} · server {{.Server}}<br>
+{{with .Pub}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
+Redacted: {{.Redacted}}<br>
+<a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a>{{range .Others}} · <a href="{{.Href}}">{{.Name}}</a>{{end}}<br>
+Again: <code>{{.Again}}</code> <span class="meta">(it builds the pull request's head, which may have moved since {{.Head}})</span></div>
+{{end}}<p class="meta">Started {{.Started}} · client from {{.Client}} · server {{.Server}}<br>
 {{.Passed}} passed, {{.Failed}} failed, {{.NotRun}} not run. Each check shows its steps and the screen each step was judged on.</p>
 {{with .Rec}}<h2>Recording</h2>
 <p class="meta">{{len .Frames}} frames over {{.Secs}} s{{if .LeftOut}}: {{.Captured}} frames captured, {{.LeftOut}} left out (past the cap, each step keeps its last frame and the frames between are thinned){{end}}. Click a frame or a step, then ← → step through it; ▶ plays it. ◆ marks a frame a check was judged on.</p>
@@ -228,7 +253,7 @@ ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
 {{if .Err}}<div class="err">{{.Err}}</div>{{end}}
 {{if .Screen}}<pre class="screen">{{.Screen}}</pre>{{end}}
 {{end}}{{end}}
-<details><summary>Server log</summary><pre>{{.Log}}</pre></details>
+{{if not .Pub}}<details><summary>Server log</summary><pre>{{.Log}}</pre></details>{{end}}
 <script>` + playback + `</script>
 </body></html>
 `))
