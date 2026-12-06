@@ -449,6 +449,15 @@ failing `handcheck (pi)` is a reason to look, not a lock.
    mockup of the run page, the list page and the comment. Its own hand
    check can't be published (its runner isn't on `main` yet): it stops
    before pushing.
+   Split in two (agreed 2026-12-05, past the ~800-line limit):
+   - 2a, **rendering what would be published**: after a `PR=` run, the
+     publishable copy (run page, `run.json`, `log.txt`) rendered into the
+     run's folder with the redaction, the address check against
+     `~/.config/handcheck/private-hosts`, the "can it be repeated" check
+     and `-trimpath` builds; nothing leaves the Mac;
+   - 2b, **publishing it**: the prompt (`PUBLISH=`), the push to
+     `gh-pages`, the two lists, and the comment with the link.
+   The mockup: `docs/mockups/handcheck-publish.html`.
 3. **Run metadata**: the full `run.json` (versions from `go version -m`,
    terminal settings fixed in `client-env`); `AT=<sha>` and `BASE=<sha>`;
    `-report DIR` (write the report where another machine can read it);
@@ -509,4 +518,7 @@ A later step could show the latest results in the project journal
 3. **What the comment holds** besides the totals and the link to the
    report: nothing more (a summary and the link), the screens each check
    was judged on as SVG images, or the recording as an animated SVG.
-   Decided once the stepper and the published page exist.
+   Decided once the stepper and the published page exist. **Decided
+   (2026-12-05)**: the totals, each check and the link, with the screens
+   each check was judged on as text, folded, as #75's comment has them;
+   no SVGs.
