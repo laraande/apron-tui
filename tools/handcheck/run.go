@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +50,9 @@ type runner struct {
 	members map[string]map[string]bool // room id → actor names in it
 	meKind  string
 	meID    string
+
+	secrets    []string // every sign-in code and token the run handled: never published
+	serverRepo string
 }
 
 // result is one check's outcome.
@@ -116,6 +120,7 @@ func (r *runner) prepare(checkout string, steps []step) error {
 	if !filepath.IsAbs(repo) {
 		repo = filepath.Join(r.c.root, repo)
 	}
+	r.serverRepo = repo
 	fmt.Fprintln(r.out, "building the server at", r.c.vals["server-commit"][0], "from", repo)
 	srv, err := buildServer(repo, r.c.vals["server-commit"][0], r.c.vals["server-build"][0], filepath.Join(base, "server"))
 	if err != nil {
@@ -217,6 +222,7 @@ func (r *runner) play(steps []step) []result {
 func (r *runner) record(s step, err error) {
 	c := &r.checks[len(r.checks)-1]
 	sh := shot{Pos: s.pos, Step: s.String(), Pane: s.pane, FrameID: r.stepFrame}
+	defer func() { sh.Screen = redraw(sh.raw); c.Steps = append(c.Steps, sh) }()
 	if err != nil {
 		c.Status = "fail"
 		sh.Err = errText(err)
@@ -224,13 +230,12 @@ func (r *runner) record(s step, err error) {
 	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
 	switch b, ok := r.panes[s.pane]; {
 	case judged && r.judged != "":
-		sh.Screen = redraw(r.judged) // the very screen it was judged on
+		sh.raw = r.judged // the very screen it was judged on
 	case ok && clientCmds[s.cmd] && err != nil:
 		if h, cerr := r.rex.capture(b, true); cerr == nil {
-			sh.Screen = redraw(h)
+			sh.raw = h
 		}
 	}
-	c.Steps = append(c.Steps, sh)
 }
 
 // errText is a step's error without the screen it quotes (the report
@@ -309,7 +314,19 @@ func (r *runner) do(s step) error {
 
 // newActor connects for a user or the client's account.
 func (r *runner) newActor(name string) (*actor, error) {
-	return connect(name, r.address)
+	a, err := connect(name, r.address)
+	if a != nil {
+		a.secret = r.addSecret
+	}
+	return a, err
+}
+
+// addSecret notes a sign-in code or token, for the publish step to
+// replace wherever it shows.
+func (r *runner) addSecret(s string) {
+	if s != "" && !slices.Contains(r.secrets, s) {
+		r.secrets = append(r.secrets, s)
+	}
 }
 
 func (r *runner) doUser(a []string) error {
@@ -408,6 +425,7 @@ func (r *runner) codeFor() func(addr string) (string, error) {
 		end := time.Now().Add(10 * time.Second)
 		for time.Now().Before(end) {
 			if code, ok := findCode(r.logPath, off, match, field, addr); ok {
+				r.addSecret(code)
 				return code, nil
 			}
 			time.Sleep(100 * time.Millisecond)
