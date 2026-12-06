@@ -21,8 +21,9 @@ type Unread struct {
 	R store.LogID
 	// Count is the shown messages after R that are not yours and not
 	// tombstones; Mentions those among them that mention you
-	// (body.mentions).
-	Count, Mentions int
+	// (body.mentions); Replies those that reply to a message of yours and
+	// do not mention you (the record of M2.2f4 counts each message once).
+	Count, Mentions, Replies int
 	// Lower: the counts are a lower bound. The room's tip does not reach
 	// back to R, its last recovery failed, or a direct room lost messages
 	// (docs/DESIGN.md §4.5).
@@ -33,8 +34,11 @@ type Unread struct {
 	Reset bool
 	// Edited is the oldest message at or below R that a live edit made
 	// mention you (N99): it counts in Count and Mentions until the room
-	// is read, and the room opens at it. 0 for none.
-	Edited store.LogID
+	// is read, and the room opens at it. 0 for none. EditedMentions is
+	// how many such messages count: they are mentions only, never a
+	// private room's messages (found by the spec review).
+	Edited         store.LogID
+	EditedMentions int
 }
 
 func (Unread) event() {}
@@ -42,12 +46,13 @@ func (Unread) event() {}
 // readState is the session's state of one room's read cursor.
 type readState struct {
 	r store.LogID
-	// counted holds the messages counted as unread at r, each with whether
-	// it mentions you; count and mentions are its sizes. It changes one
-	// message at a time (store.TakeChanged), so a busy room is not walked
-	// again for each message (the Pi budget; found by the code review).
-	counted         map[store.LogID]bool
-	count, mentions int
+	// counted holds the messages counted as unread at r, each with what
+	// it is for you (a mention, a reply); count, mentions, and replies
+	// are its sizes. It changes one message at a time (store.TakeChanged),
+	// so a busy room is not walked again for each message (the Pi budget;
+	// found by the code review).
+	counted                  map[store.LogID]forYou
+	count, mentions, replies int
 	// direct: made while the room was not tracked. Its first recovery
 	// settles it again (N96). joined: settled as a room joined while
 	// running, at 0 (joinedRead).
@@ -55,6 +60,12 @@ type readState struct {
 	// sent is the Unread last sent; none before the first (hasSent).
 	sent    Unread
 	hasSent bool
+	// scope is the RoomScope last sent; none before the first (scoped).
+	scope  RoomScope
+	scoped bool
+	// own and parentRec are the room's record and its parent's, decoded
+	// (sendScope).
+	own, parentRec recCache
 	// edited are the messages at or below r that a live edit made
 	// mention you (N99): unread mentions until the room is read.
 	edited map[store.LogID]bool
@@ -140,25 +151,66 @@ func (st *sessionState) recount(room string, rs *readState) {
 	// Edited mentions are the previous user_id's (found by the code
 	// review).
 	clear(rs.edited)
-	rs.counted, rs.count, rs.mentions = map[store.LogID]bool{}, 0, 0
+	rs.counted, rs.count, rs.mentions, rs.replies = map[store.LogID]forYou{}, 0, 0, 0
 	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
-		rs.counted[id] = men
-		rs.count++
-		if men {
-			rs.mentions++
-		}
+		rs.add(id, st.forYou(id, men))
 	})
+}
+
+// forYou is what an unread message is for you: one of these, a mention
+// first (each message counts once in the record of M2.2f4).
+type forYou uint8
+
+const (
+	forOther forYou = iota
+	forMention
+	forReply
+)
+
+// forYou says what unread message id, mentioning you or not, is for you:
+// a reply is to a message of yours as the store holds it now, as the bell
+// decides (why).
+func (st *sessionState) forYou(id store.LogID, men bool) forYou {
+	if men {
+		return forMention
+	}
+	if m, ok := st.store.Message(id); ok && st.repliesToYou(m, st.userID) {
+		return forReply
+	}
+	return forOther
+}
+
+// add counts message id as unread.
+func (rs *readState) add(id store.LogID, f forYou) {
+	rs.counted[id] = f
+	rs.count++
+	switch f {
+	case forMention:
+		rs.mentions++
+	case forReply:
+		rs.replies++
+	}
+}
+
+// drop counts message id no longer, if it was.
+func (rs *readState) drop(id store.LogID) {
+	f, had := rs.counted[id]
+	if !had {
+		return
+	}
+	delete(rs.counted, id)
+	rs.count--
+	switch f {
+	case forMention:
+		rs.mentions--
+	case forReply:
+		rs.replies--
+	}
 }
 
 // update counts one message again.
 func (st *sessionState) update(room string, rs *readState, id store.LogID) {
-	if men, had := rs.counted[id]; had {
-		delete(rs.counted, id)
-		rs.count--
-		if men {
-			rs.mentions--
-		}
-	}
+	rs.drop(id)
 	if rs.edited[id] {
 		// Still a message of the room that mentions you (N99)?
 		if c, men := st.store.UnreadOne(room, id, 0, st.userID); !c || !men {
@@ -166,11 +218,7 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 		}
 	}
 	if c, men := st.store.UnreadOne(room, id, rs.r, st.userID); c {
-		rs.counted[id] = men
-		rs.count++
-		if men {
-			rs.mentions++
-		}
+		rs.add(id, st.forYou(id, men))
 	}
 }
 
@@ -179,13 +227,9 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 // re-check of the review fixes). Edited mentions stay until drawn (N99).
 func (rs *readState) read(id store.LogID) {
 	rs.r, rs.joined = id, false
-	for k, men := range rs.counted {
+	for k := range rs.counted {
 		if k <= id {
-			delete(rs.counted, k)
-			rs.count--
-			if men {
-				rs.mentions--
-			}
+			rs.drop(k)
 		}
 	}
 }
@@ -271,7 +315,7 @@ func (st *sessionState) resetReads() {
 	clear(st.listedRooms)
 	for room, rs := range st.reads {
 		if rs.direct {
-			st.reads[room] = &readState{direct: true, counted: map[store.LogID]bool{}}
+			st.reads[room] = &readState{direct: true, counted: map[store.LogID]forYou{}}
 			st.readsYou = "" // count again for the new user_id
 		} else {
 			delete(st.reads, room)
@@ -387,9 +431,11 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 				edited = id
 			}
 		}
+		// An edited mention below R counts as a mention; one after R is
+		// counted already, as a mention.
 		n := len(rs.edited)
 		u := Unread{RoomID: room, R: rs.r, Count: rs.count + n, Mentions: rs.mentions + n,
-			Lower: st.lower(room, rs.r), Edited: edited}
+			Replies: rs.replies, Lower: st.lower(room, rs.r), Edited: edited, EditedMentions: n}
 		sent := rs.sent
 		sent.Reset = false
 		if !rs.hasSent || u != sent {
@@ -397,6 +443,12 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			rs.sent, rs.hasSent = u, true
 			emit(u)
 		}
+		if !st.holdScope {
+			st.sendScope(room, rs, emit)
+		}
+	}
+	if !st.holdScope {
+		st.sendQuiet(emit)
 	}
 }
 

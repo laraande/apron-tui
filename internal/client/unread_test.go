@@ -216,7 +216,7 @@ func TestUnreadReset(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{}), wasLive: true}
 	s := &Session{}
 	var got []Unread
-	sync := func() { s.syncUnread(st, func(e Event) { got = append(got, e.(Unread)) }) }
+	sync := func() { s.syncUnread(st, onlyUnread(&got)) }
 	st.store.ApplyMessage([]byte(from("10", "d", "bob")))
 	sync()
 	st.store.ApplyMessage([]byte(from("11", "d", "bob")))
@@ -304,7 +304,7 @@ func TestUnreadSettlesWithoutEvent(t *testing.T) {
 	st.store.SetTracked("a", true)
 	s := &Session{}
 	var got []Unread
-	s.syncUnread(st, func(e Event) { got = append(got, e.(Unread)) })
+	s.syncUnread(st, onlyUnread(&got))
 	if len(got) != 1 || got[0].RoomID != "a" || !got[0].Lower {
 		t.Errorf("events %+v", got)
 	}
@@ -339,7 +339,7 @@ func TestN96_AppliedWithRecoveryCountsAsRead(t *testing.T) {
 	st.store.ApplyMessage([]byte(from("110", "t", "bob")))
 	st.tracks["t"].phase = PhaseLive
 	var got []Unread
-	s.syncUnread(st, func(e Event) { got = append(got, e.(Unread)) })
+	s.syncUnread(st, onlyUnread(&got))
 	if len(got) != 1 || got[0].R != 110 || got[0].Count != 0 {
 		t.Errorf("events %+v, want R 110, nothing unread", got)
 	}
@@ -554,4 +554,13 @@ func TestN96_JoinedRoomReadThenRestartedIsRead(t *testing.T) {
 			t.Errorf("a joined room read, then restarted: %+v", u)
 		}
 	})
+}
+
+// onlyUnread is an emit that keeps the Unread events in got.
+func onlyUnread(got *[]Unread) func(Event) {
+	return func(e Event) {
+		if u, ok := e.(Unread); ok {
+			*got = append(*got, u)
+		}
+	}
 }

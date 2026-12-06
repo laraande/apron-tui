@@ -1,0 +1,277 @@
+package ui
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/laraande/apron-tui/internal/client"
+)
+
+// The record in the terminal (docs/DESIGN.md §8.11 "Output"; slice M2.2f4,
+// the M2.2f4 mockup's agreed options): while something for you is unread,
+// the shell keeps one Program Status Protocol (OSC 7501) record in the
+// terminal saying how many, so a terminal such as Rex shows it on the tab
+// and in its watch panel. Bubble Tea writes the record from the view
+// (tea.View.ProgramStatus) and parses the terminal's reply to the query.
+//
+//   - Only with "status" in config.toml's notify (Options.Status), and only
+//     when the terminal answers the query at start: the query, then a
+//     primary device attributes query that every terminal answers; that
+//     answer first, or none in statusWait, means no.
+//   - What counts is what rings the bell under notify_about (in a muted
+//     room only mentions), each message once: a mention, else a reply to
+//     you, else a message of a private room, else one of a joined room.
+//     Nothing counts from a server that silences you (dnd, or a mute of
+//     everything).
+//   - The message is counts in fixed words, never server text (decision
+//     3A); state done (2A), its own id (4A), kept while you look at
+//     apron-tui (5A).
+//   - Written only when the message changes, at most once in statusEvery,
+//     the last always; fewer (a read) at once. At start, once the terminal
+//     answered, a clear for anything a killed run left; at exit RunShell
+//     writes one (ClearStatus): a done record outlives the program.
+
+// StatusID is the id of the shell's record (decision 4A): a clear of it
+// leaves other programs' records alone.
+const StatusID = "unread"
+
+// statusApp is the record's app: fixed, never server data.
+const statusApp = "apron-tui"
+
+const (
+	// statusWait is how long the terminal has to answer the query.
+	statusWait = 2 * time.Second
+	// statusEvery is the least time between two reports.
+	statusEvery = time.Second
+)
+
+// ClearStatus is the sequence that removes the shell's record.
+var ClearStatus = ansi.ClearProgramStatusID(StatusID)
+
+// statusAnswer is what the terminal said to the query.
+type statusAnswer uint8
+
+const (
+	statusNo     statusAnswer = iota // not asked, no answer, or another first
+	statusAsking                     // waiting for the answer
+	statusYes                        // it answered: records are written
+)
+
+// statusWaitMsg ends the wait for the answer.
+type statusWaitMsg struct{}
+
+// statusTick wakes the shell when a report held back is due, or a timed
+// mute ends.
+type statusTick struct{ at time.Time }
+
+// statusState is the shell's record.
+type statusState struct {
+	answer statusAnswer
+	// shown is the record the view holds; nil before the terminal
+	// answered yes. Its State is clear while nothing counts.
+	shown *tea.ProgramStatus
+	// at is when shown last changed; tickAt when a statusTick is due.
+	at, tickAt time.Time
+	// shownCounts are the counts shown.
+	shownCounts statusCounts
+}
+
+// statusCounts are what the record says.
+type statusCounts struct{ mentions, replies, private, other int }
+
+func (c statusCounts) String() string {
+	var p []string
+	add := func(n int, one, many string) {
+		switch {
+		case n == 1:
+			p = append(p, "1 "+one)
+		case n > 1:
+			p = append(p, strconv.Itoa(n)+" "+many)
+		}
+	}
+	add(c.mentions, "mention", "mentions")
+	add(c.replies, "reply", "replies")
+	add(c.private, "private message", "private messages")
+	add(c.other, "message", "messages")
+	return strings.Join(p, " · ")
+}
+
+// fewer reports whether c says no more of anything than d.
+func (c statusCounts) fewer(d statusCounts) bool {
+	return c.mentions <= d.mentions && c.replies <= d.replies && c.private <= d.private && c.other <= d.other
+}
+
+// statusQuery asks the terminal whether it keeps records; nil without
+// "status" in notify.
+func (m *Shell) statusQuery() tea.Cmd {
+	if !m.opts.Status {
+		return nil
+	}
+	m.record.answer = statusAsking
+	return tea.Batch(
+		tea.Sequence(tea.RequestProgramStatusSupport, tea.Raw(ansi.RequestPrimaryDeviceAttributes)),
+		tea.Tick(statusWait, func(time.Time) tea.Msg { return statusWaitMsg{} }))
+}
+
+// statusAnswerMsg applies the terminal's answer to the query; it reports
+// whether msg was one.
+func (m *Shell) statusAnswerMsg(msg tea.Msg) bool {
+	switch msg.(type) {
+	case tea.ProgramStatusSupportMsg:
+		if m.record.answer == statusAsking {
+			m.record.answer = statusYes
+			// Anything a killed run left goes first.
+			m.record.shown = &tea.ProgramStatus{State: tea.ProgramStateClear, ID: StatusID}
+			m.record.at = time.Time{}
+		}
+	case uv.PrimaryDeviceAttributesEvent, statusWaitMsg:
+		if m.record.answer == statusAsking {
+			m.record.answer = statusNo
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+// statusCounts counts what is for you and unread, as the bell would ring
+// for it.
+func (m *Shell) statusCounts() statusCounts {
+	about := m.opts.NotifyAbout
+	if about == 0 {
+		about = DefaultNotifyAbout
+	}
+	now := m.clock()
+	var c statusCounts
+	for i := range m.servers {
+		s := &m.servers[i]
+		if s.quiet.At(now) {
+			continue
+		}
+		for id, r := range s.rooms {
+			if !r.read.known {
+				continue
+			}
+			sc := s.scopes[id]
+			ab := about
+			if sc.MutedAt(now) {
+				ab &= client.WhyMention
+			}
+			men, rep := r.read.mentions, r.read.replies
+			rest := max(r.read.unread-men-rep, 0)
+			if ab&client.WhyMention == 0 {
+				// An edited mention (N99) rings as a mention only: it
+				// counts nowhere else (found by the spec review).
+				rest, men = rest+max(men-r.read.editedMentions, 0), 0
+			}
+			if ab&client.WhyReply == 0 {
+				rest, rep = rest+rep, 0
+			}
+			c.mentions += men
+			c.replies += rep
+			switch {
+			case sc.Private && ab&client.WhyPrivate != 0:
+				c.private += rest
+			case sc.Joined && ab&client.WhyJoined != 0:
+				c.other += rest
+			}
+		}
+	}
+	return c
+}
+
+// statusEvent notes a session event the record depends on.
+func (m *Shell) statusEvent(i int, ev client.Event) {
+	s := &m.servers[i]
+	switch ev := ev.(type) {
+	case client.RoomScope:
+		if s.scopes == nil {
+			s.scopes = map[string]client.RoomScope{}
+		}
+		s.scopes[ev.RoomID] = ev
+	case client.Quiet:
+		s.quiet = ev
+	}
+}
+
+// syncStatus runs after each update: the record changes when the counts
+// do, at most once in statusEvery unless they fell. It returns the tick
+// for a report held back, or for the next timed mute to end.
+func (m *Shell) syncStatus() tea.Cmd {
+	st := &m.record
+	for i := range m.servers {
+		// The scopes of rooms that went (left, evicted, another account):
+		// a room that comes back gets its scope again (found by the code
+		// review).
+		s := &m.servers[i]
+		for id := range s.scopes {
+			if s.rooms[id] == nil {
+				delete(s.scopes, id)
+			}
+		}
+	}
+	if st.answer != statusYes {
+		return nil
+	}
+	now := m.clock()
+	c := m.statusCounts()
+	var due time.Time
+	if c != st.shownCounts {
+		if c.fewer(st.shownCounts) || now.Sub(st.at) >= statusEvery {
+			st.shownCounts, st.at = c, now
+			if msg := c.String(); msg != "" {
+				st.shown = &tea.ProgramStatus{State: tea.ProgramStateDone, ID: StatusID, App: statusApp, Message: msg}
+			} else {
+				st.shown = &tea.ProgramStatus{State: tea.ProgramStateClear, ID: StatusID}
+			}
+		} else {
+			due = st.at.Add(statusEvery)
+		}
+	}
+	if t := m.muteEnds(now); !t.IsZero() && (due.IsZero() || t.Before(due)) {
+		due = t
+	}
+	if !m.ticking || due.IsZero() || st.tickAt.After(now) && !due.Before(st.tickAt) {
+		return nil // none due, or a tick comes by then
+	}
+	st.tickAt = due
+	return tea.Tick(due.Sub(now), func(time.Time) tea.Msg { return statusTick{at: due} })
+}
+
+// muteEnds is when the next timed mute or quiet that changes the counts
+// ends; zero for none.
+func (m *Shell) muteEnds(now time.Time) time.Time {
+	var next time.Time
+	soonest := func(t time.Time) {
+		if t.After(now) && (next.IsZero() || t.Before(next)) {
+			next = t
+		}
+	}
+	for i := range m.servers {
+		s := &m.servers[i]
+		if s.quiet.At(now) {
+			soonest(s.quiet.Until)
+			continue
+		}
+		for id, sc := range s.scopes {
+			if sc.MutedAt(now) && s.rooms[id] != nil {
+				soonest(sc.MutedUntil)
+			}
+		}
+	}
+	return next
+}
+
+// statusTickMsg handles a statusTick; it reports whether msg was one.
+func (m *Shell) statusTickMsg(msg tea.Msg) bool {
+	t, ok := msg.(statusTick)
+	if ok && t.at.Equal(m.record.tickAt) {
+		m.record.tickAt = time.Time{}
+	}
+	return ok
+}

@@ -141,13 +141,12 @@ func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
 		c.Notify("message", from("120", "a", "bob"))
 		bellEvents(h)
 		h.s.Read("a", 120)
-		bellEvents(h)
 		c.Notify("message", edit("110", "130", "a", "bob", "ada"))
 		rings, reads := bellEvents(h)
 		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Edited: 110}}) {
 			t.Errorf("rings: %+v", rings)
 		}
-		if u := reads["a"]; u != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1, Edited: 110}) {
+		if u := reads["a"]; u != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1, Edited: 110, EditedMentions: 1}) {
 			t.Errorf("after the edit: %+v", u)
 		}
 		// An edit that takes the mention away again: no longer unread.
@@ -309,17 +308,17 @@ func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
 		c.Notify("message", edit("110", "140", "a", "bob", "ada"))
 		c.Notify("message", edit("120", "150", "a", "bob", "ada"))
 		rings, reads := bellEvents(h)
-		if len(rings) != 2 || rings[1].Edited != 120 || reads["a"] != (Unread{RoomID: "a", R: 130, Count: 2, Mentions: 2, Edited: 110}) {
+		if len(rings) != 2 || rings[1].Edited != 120 || reads["a"] != (Unread{RoomID: "a", R: 130, Count: 2, Mentions: 2, Edited: 110, EditedMentions: 2}) {
 			t.Fatalf("after two edits: %+v %+v", rings, reads["a"])
 		}
 		c.Notify("message", from("160", "a", "bob"))
 		bellEvents(h)
 		h.s.Read("a", 160)
-		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 2, Mentions: 2, Edited: 110}) {
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 2, Mentions: 2, Edited: 110, EditedMentions: 2}) {
 			t.Errorf("a Read cleared edited mentions: %+v", reads["a"])
 		}
 		h.s.ReadEdited("a", 110)
-		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 1, Mentions: 1, Edited: 120}) {
+		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 1, Mentions: 1, Edited: 120, EditedMentions: 1}) {
 			t.Errorf("110 drawn: %+v", reads["a"])
 		}
 		h.s.ReadEdited("a", 120)
@@ -429,6 +428,223 @@ func TestNotifyDNDChanges(t *testing.T) {
 		c.Notify("message", from("120", "a", "bob", "ada"))
 		if got := bellEvents2(h); len(got) != 1 {
 			t.Errorf("dnd ended: %+v", got)
+		}
+	})
+}
+
+// scopeEvents collects the events so far: the latest RoomScope per room,
+// the Quiet events in order, and the latest Unread per room.
+func scopeEvents(h *harness) (map[string]RoomScope, []Quiet, map[string]Unread) {
+	scopes, reads := map[string]RoomScope{}, map[string]Unread{}
+	var quiet []Quiet
+	for {
+		synctest.Wait()
+		read := 0
+	pass:
+		for {
+			select {
+			case e := <-h.events:
+				read++
+				switch e := e.(type) {
+				case RoomScope:
+					scopes[e.RoomID] = e
+				case Quiet:
+					quiet = append(quiet, e)
+				case Unread:
+					e.Reset = false
+					reads[e.RoomID] = e
+				}
+			default:
+				break pass
+			}
+		}
+		if read == 0 {
+			return scopes, quiet, reads
+		}
+	}
+}
+
+// The record of docs/DESIGN.md §8.11 (M2.2f4) counts each unread message
+// once: a mention, else a reply to a message of yours, else the room's.
+func TestUnreadReplies(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Notify("message", from("110", "a", "ada"))
+		c.Notify("message", `{"message_id":"120","log_id":"120","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`)
+		c.Notify("message", `{"message_id":"130","log_id":"130","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"110"},"body":{"text":"x","mentions":["ada"]}}`)
+		c.Notify("message", `{"message_id":"140","log_id":"140","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"100"},"body":{"text":"x"}}`)
+		_, _, reads := scopeEvents(h)
+		if u := reads["a"]; u.Count != 3 || u.Mentions != 1 || u.Replies != 1 {
+			t.Errorf("unread: %+v, want 3 with 1 mention and 1 reply", u)
+		}
+		h.s.Read("a", 120)
+		if _, _, reads := scopeEvents(h); reads["a"].Replies != 0 || reads["a"].Count != 2 {
+			t.Errorf("read past the reply: %+v", reads["a"])
+		}
+		// Your message gone: a reply to it no longer counts as one.
+		c.Notify("message", `{"message_id":"150","log_id":"150","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`)
+		c.Notify("message", `{"message_id":"110","log_id":"160","room_id":"a","from":{"user_id":"ada"},"deleted":true}`)
+		c.Notify("message", `{"message_id":"170","log_id":"170","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`)
+		if _, _, reads := scopeEvents(h); reads["a"].Replies != 1 {
+			t.Errorf("a reply to a deleted message: %+v, want only the one before", reads["a"])
+		}
+	})
+}
+
+// RoomScope says what a room is for notify_about, and is sent again when
+// a mute changes it (§4.5.3).
+func TestRoomScope(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
+		hr := c.Take("history", `{"room_id":"p"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
+		scopes, _, _ := scopeEvents(h)
+		if got, want := scopes["p"], (RoomScope{RoomID: "p", Private: true, Joined: true}); got != want {
+			t.Errorf("scope %+v, want %+v", got, want)
+		}
+		c.Notify("status", `{"room_id":"p","mute":true}`)
+		c.Notify("message", from("110", "p", "bob"))
+		if scopes, _, _ := scopeEvents(h); !scopes["p"].Muted {
+			t.Errorf("muted: %+v", scopes["p"])
+		}
+		c.Notify("status", `{"room_id":"p","mute":false}`)
+		c.Notify("message", from("120", "p", "bob"))
+		if scopes, _, _ := scopeEvents(h); scopes["p"].Muted {
+			t.Errorf("unmuted: %+v", scopes["p"])
+		}
+		c.Notify("status", `{"room_id":"p","mute":60}`)
+		c.Notify("message", from("130", "p", "bob"))
+		if sc, _, _ := scopeEvents(h); !sc["p"].MutedAt(time.Now()) || sc["p"].MutedAt(time.Now().Add(61*time.Second)) {
+			t.Errorf("muted for a minute: %+v", sc["p"])
+		}
+	})
+}
+
+// Quiet follows dnd and a mute of everything (§4.5.1, §4.5.3), and a
+// timed mute ends on its own.
+func TestQuiet(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		if _, q, _ := scopeEvents(h); len(q) != 0 {
+			t.Errorf("quiet at start: %+v", q)
+		}
+		c.Notify("user", `{"you":{"user_id":"ada","status":"dnd"}}`)
+		c.Notify("message", from("110", "a", "bob"))
+		c.Notify("user", `{"you":{"user_id":"ada","status":"online"}}`)
+		c.Notify("message", from("120", "a", "bob"))
+		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true}, {}}) {
+			t.Errorf("dnd: %+v", q)
+		}
+		c.Notify("status", `{"mute":60}`)
+		c.Notify("message", from("130", "a", "bob"))
+		_, q, _ := scopeEvents(h)
+		if len(q) != 1 || !q[0].At(time.Now()) || q[0].At(time.Now().Add(61*time.Second)) {
+			t.Errorf("muted for a minute: %+v", q)
+		}
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("message", from("140", "a", "bob"))
+		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true}}) {
+			t.Errorf("muted: %+v", q)
+		}
+	})
+}
+
+// RoomScope follows a change of the room's record, and a turn where no
+// record changed decodes none: sendScope runs for each room after each
+// turn (the Pi budget; found by the code review).
+func TestRoomScopeDecodesOnlyChanges(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{}), wasLive: true}
+	s := &Session{}
+	var scopes []RoomScope
+	sync := func() {
+		s.syncUnread(st, func(e Event) {
+			if sc, ok := e.(RoomScope); ok {
+				scopes = append(scopes, sc)
+			}
+		})
+	}
+	st.store.ApplyRoom([]byte(`{"room_id":"d","log_id":"1","title":"","private":false}`), store.FromFrame)
+	st.store.ApplyMessage([]byte(from("10", "d", "bob")))
+	sync()
+	work := st.recordWork
+	for range 10 {
+		sync()
+	}
+	if st.recordWork != work {
+		t.Errorf("decoded %d records on turns without a change", st.recordWork-work)
+	}
+	st.store.ApplyRoom([]byte(`{"room_id":"d","log_id":"2","title":"","private":true}`), store.FromFrame)
+	sync()
+	if len(scopes) != 2 || scopes[0].Private || !scopes[1].Private {
+		t.Errorf("scopes %+v, want public then private", scopes)
+	}
+}
+
+// N102: a sign-in drops the mutes, and the server sends those in effect
+// after the auth result (§4.5.4), with no end marker. Quiet and RoomScope
+// keep their last values until the connection is Live, so a reconnect
+// while muted does not show the counts for a moment.
+func TestN102_MutesKeptOverSignIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("status", `{"mute":true}`)
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		c.Notify("message", from("110", "a", "bob"))
+		scopes, q, _ := scopeEvents(h)
+		if !slices.Equal(q, []Quiet{{On: true}}) || !scopes["a"].Muted {
+			t.Fatalf("muted: %+v %+v", q, scopes)
+		}
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1")), func() {
+			// Between the auth result and the listing: the mutes come.
+			if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
+				t.Errorf("before the mutes came: quiet %+v, scopes %+v", q, scopes)
+			}
+			c.Notify("status", `{"mute":true}`)
+			c.Notify("status", `{"room_id":"a","mute":true}`)
+		})
+		if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
+			t.Errorf("after the reconnect: quiet %+v, scopes %+v, want nothing new", q, scopes)
+		}
+		// Unmuted on the next sign-in: sent once Live.
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1")), nil)
+		if scopes, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{}}) || scopes["a"].Muted {
+			t.Errorf("unmuted: quiet %+v, scopes %+v", q, scopes)
+		}
+	})
+}
+
+// N100: a recovery rings once for mentions and new messages, not for
+// replies (their target may not be held); the record (M2.2f4) still
+// counts a recovered reply whose target is held (found by the spec
+// review).
+func TestN100_MissedReplyCounted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		c.Notify("message", from("105", "a", "ada"))
+		bellEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("110", "110", false, "110", "1",
+			`{"message_id":"110","log_id":"110","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"105"},"body":{"text":"x"}}`))
+		rings, reads := bellEvents(h)
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true}}) {
+			t.Errorf("rings: %+v, want no reply ring", rings)
+		}
+		if u := reads["a"]; u.Replies != 1 || u.Count != 1 {
+			t.Errorf("unread: %+v, want the reply counted", u)
 		}
 	})
 }

@@ -105,21 +105,23 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	}
 	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter}
-	// docs/DESIGN.md §8.11: the bell unless notify leaves it out; OSC 9
-	// and 777 come with M4, and say so once.
-	opts.Bell = cfg.Notify == nil || slices.Contains(cfg.Notify, "bell")
+	// docs/DESIGN.md §8.11: the record in the terminal unless notify
+	// leaves it out, the bell when notify names it; OSC 9 and 777 come
+	// with M4, and say so once.
+	opts.Status = cfg.Notify == nil || slices.Contains(cfg.Notify, "status")
+	opts.Bell = slices.Contains(cfg.Notify, "bell")
 	for _, s := range cfg.NotifyAbout {
 		opts.NotifyAbout |= map[string]client.NotifyWhy{"mentions": client.WhyMention,
 			"replies": client.WhyReply, "private": client.WhyPrivate, "joined": client.WhyJoined}[s]
 	}
 	var later []string
 	for _, o := range cfg.Notify {
-		if o != "bell" {
+		if o != "bell" && o != "status" {
 			later = append(later, o)
 		}
 	}
 	if len(later) > 0 {
-		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only the bell works now"
+		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
 	}
 	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))

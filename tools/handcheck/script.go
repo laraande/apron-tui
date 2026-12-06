@@ -36,7 +36,7 @@ func (s step) String() string {
 // clientCmds take `on N` and act on a client pane.
 var clientCmds = map[string]bool{
 	"start": true, "quit": true, "key": true, "type": true,
-	"see": true, "see-not": true, "row": true,
+	"see": true, "see-not": true, "row": true, "status": true,
 }
 
 // parseFile reads a scenario, with its includes, into steps.
@@ -185,8 +185,8 @@ func validate(s step) error {
 			}
 		}
 	case "post":
-		if len(a) != 3 {
-			return fmt.Errorf("post USER ROOM TEXT")
+		if len(a) != 3 && (len(a) < 5 || a[3] != "mention") {
+			return fmt.Errorf("post USER ROOM TEXT [mention NAME...]")
 		}
 	case "start", "quit", "pause":
 		if len(a) != 0 {
@@ -228,6 +228,10 @@ func validate(s step) error {
 	case "row":
 		if len(a) != 3 || (a[1] != "has" && a[1] != "lacks") {
 			return fmt.Errorf("row TEXT has|lacks MARK")
+		}
+	case "status":
+		if len(a) != 1 {
+			return fmt.Errorf("status TEXT|none")
 		}
 	default:
 		return fmt.Errorf("unknown command")

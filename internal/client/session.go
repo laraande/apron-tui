@@ -270,8 +270,16 @@ type sessionState struct {
 	joined      map[string]bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go).
-	dnd   bool
-	mutes mutes
+	dnd bool
+	// quiet is the Quiet last sent (bell.go). holdScope: signed in and not
+	// Live yet, so the mutes the server sends after sign-in may still be
+	// coming (§4.5.4): Quiet and RoomScope keep their last values (N102).
+	quiet     Quiet
+	holdScope bool
+	// recordWork is how many room records were decoded, for tests that
+	// bound the work (the Pi budget).
+	recordWork int
+	mutes      mutes
 }
 
 // loop is the state of one connection.
@@ -1184,6 +1192,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in
 	// effect. The chosen status comes only from you (§4.5.2).
 	l.st.mutes = mutes{}
+	l.st.holdScope = true // N102
 	st, _ := ar.You.Status.Get()
 	l.st.dnd = st == "dnd"
 	// N84: another account; its rows come with its listing.
@@ -1228,6 +1237,7 @@ func (l *loop) goLive() {
 			}
 		}
 		l.st.wasLive = true
+		l.st.holdScope = false // N102: the mutes of the sign-in are in
 		l.liveAt = time.Now()
 		if !l.listed {
 			// No listing on this connection (no rooms, or N62): nothing

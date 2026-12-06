@@ -137,7 +137,7 @@ scenario.
 | *(no `me`)* | first run: no servers, the welcome screen |
 | `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
-| `post USER ROOM TEXT` | USER posts in the room (joining it first if needed) |
+| `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions` |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
@@ -147,9 +147,10 @@ scenario.
 | `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |
 | `see-not TEXT` | the pane does not show TEXT, and still does not a second later |
 | `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
+| `status TEXT`, `status none` | the terminal holds apron-tui's program status record (OSC 7501, id `unread`, as `rex block call program_status` shows it): done, from apron-tui, saying TEXT; or none (waits to be sure, as `see-not`) |
 | `pause` | waits for Enter, to look at the panes |
 
-`start`, `quit`, `key`, `type`, `see`, `see-not` and `row` act on pane 1;
+`start`, `quit`, `key`, `type`, `see`, `see-not`, `row` and `status` act on pane 1;
 add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
 the one before. A check waits for the screen up to the timeout (and a
 second more), so scenarios need no sleeps.
