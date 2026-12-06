@@ -359,6 +359,48 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   frame shows, folded, the frames the client sent and received since
   the frame before.
 
+### Export a hand-check recording as asciicast
+
+- **What:** a hand check's recording plays only on its report page. To
+  replay a run in a terminal, or attach it to an issue, there is no file
+  a terminal player reads.
+- **Proposal:** write each scenario's pane as an asciicast file (asciinema's
+  format: JSON lines, a header and then timestamped output), named after
+  its page and pane (`1-<scenario>-2.cast`), beside the report and in the
+  publishable copy, so `asciinema play` replays it in a terminal:
+  - **from the frames the runner captured, after redaction**: rex captures
+    them as HTML, so the generator turns each frame's text and colors
+    back into a full-screen redraw, drops every control character in the
+    text, and writes only escape sequences it makes itself (cursor home,
+    clear, colors). `asciinema play` writes the cast to a terminal, so
+    nothing from the server reaches it as bytes;
+  - **checked like the pages**: the publish step's file names
+    (`pageNameRE`) accept `.cast` files, and the leak checks read each
+    cast's decoded event text with those escape sequences removed, as
+    they unescape HTML pages, so a secret split by a JSON escape or a
+    color change is still found.
+
+  Not:
+  - **recording the raw bytes** (`asciinema rec`): they are the
+    server-supplied output the security rules never write to a
+    terminal, and a sign-in code or a private host can be split across
+    escape sequences, cursor moves and redraws, where redaction and the
+    leak checks can't follow it;
+  - **uploading to asciinema.org**: a report would go to a third party,
+    outside the publish step's checks;
+  - **asciinema's web player on the report page**: a script and a
+    stylesheet from outside, added to the pages' content security
+    policy, vendored and pinned, to do what the report's playback
+    already does. A cast is also one terminal, where the report shows
+    the panes side by side, with the frame each check judged marked.
+- **Why later:** asked about on 2026-12-06. Nobody needs it yet: the report's
+  recording covers reading a run.
+- **Done when:** a run writes a `.cast` per scenario and pane that
+  `asciinema play` replays; the casts hold no escape sequence the
+  generator didn't make (a test feeds a frame with control characters);
+  they are in the publishable copy; and a test with a secret split by a
+  JSON escape or a color change shows the leak checks still refuse it.
+
 ### Approved screen baselines for hand checks
 
 - **What:** a hand check asserts what it names ("this text, in red, above
