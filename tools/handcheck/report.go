@@ -185,6 +185,7 @@ h1{font-size:20px}h2{font-size:17px;margin-top:28px}
 pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
 details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
 .meta{color:#555;font-size:13px}
+` + crumbsCSS + `
 .pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
 label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
 .rec{position:relative;margin:12px 0 24px}
@@ -222,7 +223,7 @@ ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
 .sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
 </style>{{with .Rec}}<style>{{.CSS}}</style>{{end}}</head><body>
 <h1>{{.Scenario}}</h1>
-{{with .Pub}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
+{{with .Pub}}{{.Crumbs}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
 <span id="handcheck-published-by"></span>Redacted: {{.Redacted}}<br>
 <a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a>{{range .Others}} · <a href="{{.Href}}">{{.Name}}</a>{{end}}<br>
 Again: <code>{{.Again}}</code> <span class="meta">(it builds the pull request's head, which may have moved since {{.Head}})</span></div>

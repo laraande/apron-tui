@@ -94,6 +94,12 @@ no terminal it publishes only with `PUBLISH=yes`; after a no,
   isn't served in time or the comment fails, the run stays published, and
   `handcheck publish <run dir>` posts the comment later.
 
+The lists are on the site at `handcheck/`
+(https://laraande.github.io/apron-tui/handcheck/), linked from the
+journal's front page (once the Pages workflow next runs), and every
+published page has a breadcrumb back: apron-tui › Hand checks › #88 ›
+run at 57fd22052cbe.
+
 `go run ./tools/handcheck publish <run dir>` publishes a copy rendered
 earlier (the run dir is the report's folder, the one holding `publish/`),
 with the same question. Only a copy that passed the checks, unchanged

@@ -348,7 +348,7 @@ var prDirRE = regexp.MustCompile(`^pr-([1-9][0-9]{0,6})$`)
 func writeLists(site string, pr int) error {
 	runs := readRuns(site, pr)
 	var b bytes.Buffer
-	if err := prListPage.Execute(&b, map[string]any{"PR": pr, "Runs": runs}); err != nil {
+	if err := prListPage.Execute(&b, map[string]any{"PR": pr, "Runs": runs, "Crumbs": crumbsHTML(prListCrumbs(strconv.Itoa(pr)))}); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(site, "handcheck", "pr-"+strconv.Itoa(pr), "index.html"), b.Bytes(), 0o644); err != nil {
@@ -380,7 +380,7 @@ func writeLists(site string, pr int) error {
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Latest.started.After(rows[j].Latest.started) })
 	b.Reset()
-	if err := allListPage.Execute(&b, map[string]any{"Rows": rows}); err != nil {
+	if err := allListPage.Execute(&b, map[string]any{"Rows": rows, "Crumbs": crumbsHTML(allListCrumbs())}); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(site, "handcheck", "index.html"), b.Bytes(), 0o644)
@@ -391,12 +391,13 @@ const listPolicy = `<meta http-equiv="Content-Security-Policy" content="default-
 
 const listStyle = `<style>body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222}
 table{border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid #ddd;padding:5px 14px 5px 0;text-align:left}
-code{font-size:13px}.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#9a6700}.meta{color:#555;font-size:13px}</style>`
+code{font-size:13px}.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#9a6700}.meta{color:#555;font-size:13px}` + crumbsCSS + `</style>`
 
 var prListPage = template.Must(template.New("prlist").Parse(`<!DOCTYPE html>
 <html lang="en"><head>` + listPolicy + `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hand checks of pull request #{{.PR}}</title>` + listStyle + `</head><body>
+{{.Crumbs}}
 <h1>Hand checks of pull request #{{.PR}}</h1>
 <p class="meta">Newest first. Each run is tied to the commit it built: a later push is not checked until someone runs it again. <a href="../">All pull requests</a></p>
 <table><tr><th>Run</th><th>Commit</th><th>Runner</th><th>Published by</th><th>Result</th><th></th></tr>
@@ -409,6 +410,7 @@ var allListPage = template.Must(template.New("alllist").Parse(`<!DOCTYPE html>
 <html lang="en"><head>` + listPolicy + `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hand checks</title>` + listStyle + `</head><body>
+{{.Crumbs}}
 <h1>Hand checks</h1>
 <p class="meta">One row per pull request, the latest published run first.</p>
 <table><tr><th>Pull request</th><th>Latest run</th><th>Commit</th><th>Result</th><th>Runs</th></tr>
