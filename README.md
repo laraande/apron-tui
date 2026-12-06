@@ -13,6 +13,7 @@ connects, but shows no rooms or messages yet. What works today:
 | `apron-tui login` | Signs in to a server with a passkey and stores the account. |
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
+| `apron-tui check` | Shows a server's protocol version and capabilities, without signing in. |
 
 Coming next: rooms, messages, and sending, in the UI.
 The plan is in [docs/PLAN.md](docs/PLAN.md); what each step means is in
@@ -41,7 +42,7 @@ means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
 machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
 included, should use `wss://`. A `ws://` address of another machine is an
 insecure connection: the token and every message cross the network in
-clear text. `login` and `tail` ask first, every time:
+clear text. `login`, `tail`, and `check` ask first, every time:
 
 ```text
 ws:// to another machine is not encrypted: your token and every message cross the network in clear text.
@@ -400,6 +401,49 @@ someone added while signed in with the old token.
 While another apron-tui process is signing in to that server, `logout` asks
 first. Without a terminal it does not ask: it exits 1 and removes nothing.
 `--yes` goes on without asking.
+
+## `apron-tui check`
+
+```text
+apron-tui check [--insecure] [<address> ...]
+```
+
+Connects to each server without signing in, prints what the server says
+about itself when you connect, and disconnects. It sends no token and
+stores nothing, so it works for a server you have no account on:
+
+```text
+$ apron-tui check chat.example/ws
+wss://chat.example/ws
+  title         Example Chat
+  protocol      Apron v11
+  software      apron-go/11
+  sign-in       webauthn, token
+  sign-up       guest
+  capabilities  edit, history, reactions, rooms
+```
+
+- `protocol` is the version of the Apron protocol that the server speaks.
+  apron-tui speaks v10 and v11; for another version the line says so, and
+  the other commands still try.
+- `software` is what the server says it runs, when it says.
+- `sign-in` and `sign-up` are the ways to sign in and to make an account,
+  in the server's order of preference.
+  `sign-up` is left out when it is the same as `sign-in`.
+- `capabilities` are the features the server offers (spec section 4), in
+  alphabetical order so that two servers are easy to compare. A
+  long list goes on over several lines. An item with a comma in it is
+  shown in quotes, so it cannot pass for two.
+
+Without an address, every server in `servers.toml` is checked, with a
+blank line between them; two spellings of one address are checked once,
+and an entry that is not a valid address is reported and skipped. An address is printed without its query
+(`?...`), which may carry a secret. A server that cannot be reached, or
+that is not an Apron server, is reported on stderr, and the next one is
+checked. The exit code is 0 when every server answered; 1 when one could
+not be reached, or you said no to an insecure address; and 2 for a usage
+error, or an insecure address with no terminal to ask on (see
+[Server addresses](#server-addresses)).
 
 ## `apron-tui keys`
 

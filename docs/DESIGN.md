@@ -72,7 +72,7 @@ fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
 Package names are unchanged from revision 1.
 
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, keys, default UI
+cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, default UI
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
@@ -2601,6 +2601,11 @@ mockup; this is what it must cover.
   UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR`, and an
   `apron-tui servers` command that prints the panel, are in
   docs/BACKLOG.md.
+- `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
+  prints what the panel's top shows of the server frame (title, protocol
+  version, `agent`, sign-in schemes, capabilities) without signing in:
+  `client.DialBare`, then close. It asks about an insecure address as
+  `tail` does (N79).
 
 ---
 
@@ -2695,7 +2700,7 @@ Where it is applied:
 | Terminal embed bytes | Only into the VT emulator (D§9.4) |
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
 | Window title | D§8.1. Never server data. |
-| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
+| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
 | Notification text (OSC 9/777) | D§8.11 |
 
 **The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea

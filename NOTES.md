@@ -51,6 +51,12 @@ added.
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
 in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
 PROTOCOL.md` shows only editorial changes elsewhere.
+Observed 2026-12-05 with `apron-tui check`: the apron-go/10 server now sends
+`apron: 11` (agent `apron-go/11`), and so does the demo
+(`apron-cloudflare-demo/11`). In `../apron-server-go`, v11 came in with
+`dfaf4c0`; the last v10 commit is `3312b89`. The aprond commit in
+`handcheck/handcheck.conf` (`3b08304`) is after it and speaks v11, so hand
+checks of v10 behavior need `3312b89`.
 
 ## Tracker
 
@@ -138,7 +144,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI in M2.3 |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
@@ -1811,6 +1817,10 @@ first stopped the whole UI for any of them.
   exits 2 (as for a refused address); a signal while asking is a cancel. One yes holds for the whole run: `tail`
   reconnects without asking again. The UI asks from M2.3 (its yes/no
   dialog), and until then lists the server as `not connected`.
+  `check` (2026-12-05) asks as `tail` does, though it sends no token:
+  what it prints could be forged on the way. With several addresses, one
+  that is refused or not asked about is skipped, and the next is checked;
+  the exit code is the worst one.
   (The web client connects any `ws://` address and leaves the blocking
   to the browser, which refuses `ws://` from an https page; a terminal
   has no such guard.)
@@ -1820,7 +1830,9 @@ first stopped the whole UI for any of them.
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
   `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` (M2.2e: the
   pane says why once, as an `apron-tui` notice in the room in view, or in
-  the middle of the pane when there is no room).
+  the middle of the pane when there is no room),
+  `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`,
+  `TestN79_CheckSkipsInsecureGoesOn`.
 
 ### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
 
