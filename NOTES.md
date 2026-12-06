@@ -186,7 +186,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
-| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn` | open, interim; clarification needed |
+| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
+| N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observe on apron-go/11 and the demo what a timed mute echoes and whether `mute: false` comes at its end |
+| N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed` | open, interim; clarification needed |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2419,9 +2421,57 @@ tell "no mutes" from "the mutes have not come yet".
   So a reconnect while everything is muted does not show the status
   record's counts for a moment, which Rex could flag on the tab (found by
   the spec review). Mutes that come later still apply when they come.
+  The Preferences overlay (M2.2h1) shows a server's dnd, pause and
+  muted rooms only once the sign-in is Live, and says "Not known until
+  the connection is live" before; while disconnected it shows the last
+  known values, marked "As of the last connection" (found by the spec
+  review).
 - Code: `internal/client/session.go` (`holdScope`),
-  `internal/client/unread.go` (`syncUnread`).
-- Tests: `TestN102_MutesKeptOverSignIn`.
+  `internal/client/unread.go` (`syncUnread`), `internal/ui/prefs.go`.
+- Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`.
+
+### N103. Whether a timed mute ends by the client's clock (§4.5.3)
+
+§4.5.3 gives `mute` as `true`, `false`, or a positive number of seconds,
+says "Servers without timed mutes treat seconds as `true`", and "When a
+mute ends or is cleared, they send `mute: false`". It does not say what
+a server without timed mutes sends back in its `status` notification
+(the seconds asked, or `true`), nor whether a client ends a timed mute by
+its own clock or waits for `mute: false`.
+
+- Question (upstream, clarification needed): if a server echoes the
+  seconds but keeps the mute, a client that counts down rings and shows
+  the room as unmuted while the server still holds its notifications
+  back. Should clients wait for `mute: false`?
+- Interim (M2.2f2, shown in M2.2h1): the client ends a timed mute by its
+  own clock, counted from when the seconds arrived (capped at 366 days,
+  shown as no end), and applies `mute: false` when it comes.
+- Observe on apron-go/11 and the demo: what a timed mute echoes, and
+  whether `mute: false` arrives at its end.
+- Code: `internal/client/bell.go` (`statusNotice`, `mutes`),
+  `internal/ui/prefs.go` (`endOf`).
+- Tests: `TestN103_TimedMuteEndsLocally`.
+
+### N104. A mute on a thread, and what a muted room's threads show (§4.5.3)
+
+§4.5.3: with `room_id`, a mute "applies only in that room and its
+threads". It does not say whether `room_id` may name a thread, nor
+whether a thread's own mute can outlast, or be cleared apart from, its
+room's.
+
+- Question (upstream, clarification needed): may a client mute a
+  thread by its own `room_id`, and how does that combine with its room's
+  mute?
+- Interim (M2.2f2, M2.2h1): a thread is muted while it or its room is
+  (the later end of the two). The Preferences list only the rooms that
+  carry a mute: a thread of a muted room is not listed, unless its own
+  mute lasts longer; a thread muted on its own is listed as
+  `#room › thread` (found by the spec review and its re-check).
+  The session's `RoomScope` cannot tell a thread's own mute from its
+  room's; slice h3 (unmuting from the terminal) will need that.
+- Code: `internal/client/bell.go` (`sendScope`), `internal/ui/prefs.go`
+  (`mutedRooms`).
+- Tests: `TestN104_ThreadsOfMutedRoomNotListed`.
 
 ## Closed
 
