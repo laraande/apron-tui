@@ -54,6 +54,19 @@ check, its steps, the screen each `see`, `see-not` and `row` was judged
 on, in its colors, the screen of any step in a pane that failed, and the
 server's log. Open the window after the run to look at the panes as they ended.
 
+At the top of the page is the run's **recording**: the client panes, side
+by side, after each step that sends input and at each change seen while a
+check waits, a frame at a time. Step through it with the buttons, the
+step list beside it, or (after a click on a frame) the arrow keys; ▶
+plays it a frame a second from the frame shown (0.5×, 1×, 2×), and pause
+leaves you there; `Home` and `End` go to the ends. ◆ marks a frame a
+check was judged on, and each check links to its frames. A run with a
+failed check opens at that check's last frame. A scenario keeps up to
+600 frames and 8 MiB of them; past that, each step keeps its last frame,
+the frames between are thinned, and the page says how many were left
+out. The page runs no script but the playback (its Content Security
+Policy allows only that one), and works without it.
+
 ## What a run starts from
 
 Every run starts from nothing: aprond with `--store memory` on a free

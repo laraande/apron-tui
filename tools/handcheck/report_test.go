@@ -98,3 +98,21 @@ func TestWriteReportTwiceInOneSecondAndLeavesOtherFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestReportDrawsReverseVideo(t *testing.T) {
+	// rex captures reverse video as filter: invert(100%), which on the dark
+	// screen turns light text dark on nothing: the page draws it as reverse.
+	for _, c := range []struct{ in, want string }{
+		{`<div style="display: inline;filter: invert(100%);">1 #design</div>`,
+			`<span style="background-color: #ddd;color: #1e1e1e">1 #design</span>`},
+		// Colored text in reverse: its color becomes the background.
+		{`<div style="display: inline;color: var(--vt-palette-1);font-weight: bold;filter: invert(100%);">● ops</div>`,
+			`<span style="font-weight: bold;background-color: var(--vt-palette-1);color: #1e1e1e">● ops</span>`},
+		{`<div style="display: inline;color: rgb(1, 2, 3);background-color: var(--vt-palette-4);filter: invert(100%);">x</div>`,
+			`<span style="background-color: rgb(1, 2, 3);color: var(--vt-palette-4)">x</span>`},
+	} {
+		if got := string(redraw(c.in)); got != c.want {
+			t.Errorf("redraw(%s):\n%s\nwant\n%s", c.in, got, c.want)
+		}
+	}
+}

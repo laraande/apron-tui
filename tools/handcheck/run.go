@@ -38,6 +38,11 @@ type runner struct {
 
 	judged string // the HTML of the screen the last check was judged on
 
+	rec       *recorder     // the run's frames
+	seq       int           // the number of the step playing
+	stepFrame int           // the frame ID of the step's judged or failed screen
+	inputWait time.Duration // how long a step that sends input waits for the screen to change
+
 	panes   map[string]string // pane → block
 	actors  map[string]*actor
 	rooms   map[string]string          // title → room id
@@ -166,6 +171,7 @@ func waitTCP(addr string, d time.Duration) error {
 func (r *runner) play(steps []step) []result {
 	results := []result{{label: "setup", ran: true}}
 	cur := &results[0]
+	r.rec = newRecorder()
 	r.checks = []checkReport{{Label: "setup", Status: "pass"}}
 	failed := false
 	for _, s := range steps {
@@ -191,7 +197,10 @@ func (r *runner) play(steps []step) []result {
 		} else {
 			fmt.Fprintf(r.out, "  %s\n", s)
 		}
+		r.seq++
+		r.stepFrame = 0
 		err := r.do(s)
+		r.snapAfter(s, err)
 		r.record(s, err)
 		r.judged = "" // a later step that fails before it looks shows no screen
 		if err != nil {
@@ -207,10 +216,10 @@ func (r *runner) play(steps []step) []result {
 // on, and the pane's screen for a client step that failed.
 func (r *runner) record(s step, err error) {
 	c := &r.checks[len(r.checks)-1]
-	sh := shot{Pos: s.pos, Step: s.String(), Pane: s.pane}
+	sh := shot{Pos: s.pos, Step: s.String(), Pane: s.pane, FrameID: r.stepFrame}
 	if err != nil {
 		c.Status = "fail"
-		sh.Err, _, _ = strings.Cut(err.Error(), "; the screen was")
+		sh.Err = errText(err)
 	}
 	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
 	switch b, ok := r.panes[s.pane]; {
@@ -222,6 +231,38 @@ func (r *runner) record(s step, err error) {
 		}
 	}
 	c.Steps = append(c.Steps, sh)
+}
+
+// errText is a step's error without the screen it quotes (the report
+// shows the screen itself).
+func errText(err error) string {
+	t, _, _ := strings.Cut(err.Error(), "; the screen was")
+	return t
+}
+
+// snapAfter adds the step's frames to the recording: after a step that
+// sends input, the panes as they are; for a failed step, the screen it
+// failed on (a check's own frames are kept while it waits, in expect).
+func (r *runner) snapAfter(s step, err error) {
+	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
+	var f *frame
+	switch {
+	case judged && err != nil && r.judged != "":
+		f = r.pin(s, r.judged)
+	case judged:
+		return
+	case clientCmds[s.cmd]:
+		// The client redraws a moment after the input: wait for the change,
+		// a short while, so the frame is this step's.
+		end := time.Now().Add(r.inputWait)
+		for f = r.snap(s, "", err != nil); f == nil && time.Now().Before(end); f = r.snap(s, "", false) {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	if f != nil && err != nil {
+		f.Failed, f.Err = true, errText(err)
+		r.stepFrame = f.ID
+	}
 }
 
 func (r *runner) report(res result) {
@@ -586,12 +627,15 @@ func (r *runner) expect(block string, s step) error {
 			return err
 		}
 		last = screen
+		r.snap(s, r.judged, false)
 		switch {
 		case ok && !negative:
+			r.judgedOn(s)
 			return nil
 		case ok && since.IsZero():
 			since = time.Now()
 		case ok && time.Since(since) >= settle:
+			r.judgedOn(s)
 			return nil
 		case !ok:
 			since = time.Time{}
@@ -655,6 +699,14 @@ func (r *runner) holds(block string, s step) (ok, negative bool, screen string, 
 		return colored, false, screen, nil
 	}
 	return true, false, screen, nil
+}
+
+// judgedOn marks the frame of the capture a check held on.
+func (r *runner) judgedOn(s step) {
+	if f := r.pin(s, r.judged); f != nil {
+		f.Judged = true
+		r.stepFrame = f.ID
+	}
 }
 
 func indent(s string) string {
