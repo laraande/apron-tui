@@ -327,21 +327,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   published run names the VM as its runner, whoever publishes it, so a
   pull request shows its result beside the Mac's.
 
-### One hand-check comment per pull request
-
-- **What:** each published hand check posts a new comment, so a pull
-  request checked after several pushes collects a comment per run.
-- **Proposal:** the runner keeps one comment per pull request and runner,
-  found by a hidden marker in its body (`<!-- handcheck:mac -->`) among
-  the comments the signed-in user wrote, and edits it on each run: the
-  latest run on top, earlier runs as one line each (commit, result, link
-  to its page). As Codecov and preview bots do.
-- **Why later:** chosen during the design of hand-check publishing
-  (2026-12-05): the recording and publishing come first.
-- **Done when:** a second run on the same pull request edits the
-  runner's comment instead of adding one, and the earlier run is still
-  listed with its link.
-
 ### Log lines beside each frame of a hand-check recording
 
 - **What:** the recording shows what the panes drew at each step, not

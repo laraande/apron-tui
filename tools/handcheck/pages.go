@@ -710,7 +710,7 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 		return notPosted(err)
 	}
 	fmt.Fprintln(out, " served")
-	url, err := postComment(strconv.Itoa(m.PR), withLink(m.Comment, m.URL, sha256Hex(files["run.json"])))
+	url, edited, err := postRun(strconv.Itoa(m.PR), withLink(m.Comment, m.URL, sha256Hex(files["run.json"])), recordEntry(rec, m.URL), prSite(rec.Repository, m.PR))
 	if err != nil {
 		return notPosted(err)
 	}
@@ -718,7 +718,7 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 	if err := saveManifest(); err != nil {
 		fmt.Fprintln(out, "handcheck: posted, but", manifestName, "was not updated:", err)
 	}
-	fmt.Fprintln(out, "posted: ", url)
+	fmt.Fprintln(out, posted(url, edited))
 	return true, nil
 }
 
