@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-i1AT7cJE9Lek1TNMsy3GS+wZp+ctdaE6KEyw0zRkv5Q='; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handcheck: handcheck/help-filter.hc</title>
+<style>
+:root{--vt-palette-0:#000;--vt-palette-1:#c91b00;--vt-palette-2:#00c200;--vt-palette-3:#c7c400;--vt-palette-4:#2a5bd7;--vt-palette-5:#c930c7;--vt-palette-6:#00c5c7;--vt-palette-7:#c7c7c7;--vt-palette-8:#686868;--vt-palette-9:#ff6e67;--vt-palette-10:#5ffa68;--vt-palette-11:#fffc67;--vt-palette-12:#6871ff;--vt-palette-13:#ff77ff;--vt-palette-14:#60fdff;--vt-palette-15:#fff}
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222;max-width:1500px}
+h1{font-size:20px}h2{font-size:17px;margin-top:28px}
+.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#777}
+.step{margin:10px 0 4px;font-family:ui-monospace,monospace;font-size:13px}
+.err{white-space:pre-wrap;color:#cf222e;font-family:ui-monospace,monospace;font-size:13px}
+pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
+details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
+.meta{color:#555;font-size:13px}
+.crumbs{font-size:14px;color:#555;margin:0 0 14px}.crumbs .sep{margin:0 8px}.crumbs [aria-current]{color:#222;font-weight:600}
+.pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
+.rec{position:relative;margin:12px 0 24px}
+.rec>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.rec .g{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:1000px){.rec .g{grid-template-columns:1fr}}
+.fr{display:none}
+.frnav,.play{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.frnav label,.frnav .off,.play button{font:13px ui-monospace,monospace;min-height:34px;min-width:44px;padding:0 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;display:inline-flex;align-items:center;cursor:pointer;user-select:none}
+.frnav .off{opacity:.4;cursor:default}
+.play .pp{min-width:104px;border-color:#ff4f00}.play .pp[aria-pressed=true]{background:#ff4f00;color:#fff}
+.play .sp{display:inline-flex}.play .sp button{border-radius:0}.play .sp button:first-child{border-radius:8px 0 0 8px}.play .sp button:last-child{border-radius:0 8px 8px 0}.play .sp button+button{border-left:0}
+.play .sp button[aria-pressed=true]{background:#222;color:#fff}
+.frhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:14px}
+.num{font:13px ui-monospace,monospace;color:#555}
+.frhead code{font-weight:bold}
+.frcheck{font-size:13px;color:#555;margin:0 0 6px}
+.jm,.fm{font-size:12px;font-weight:bold;color:#fff;background:#ff4f00;border-radius:99px;padding:1px 8px}.fm{background:#cf222e}
+.gap{font-size:13px;color:#555;border-left:3px solid #ccc;padding:2px 8px;margin:0 0 6px}
+.screens{display:flex;flex-wrap:wrap;gap:10px;cursor:pointer;border:2px solid transparent;border-radius:10px;padding:2px;overflow-x:auto}
+.fr.judged .screens{border-color:#ff4f00}.fr.failed .screens{border-color:#cf222e}
+.rec:has(>input:focus-visible) .screens{outline:2px dashed #ff4f00;outline-offset:3px}
+.scr{background:#1e1e1e;color:#ddd;border-radius:7px;padding:6px 10px 8px;border:1px solid transparent}
+.scr.act{border-color:#777}
+.scr pre{margin:0;font:12px/1.25 ui-monospace,Menlo,monospace;white-space:pre}
+.scr .pl{display:block;font:11px ui-monospace,monospace;color:#8b8f96;margin-bottom:3px}
+.side{border:1px solid #ccc;border-radius:10px;max-height:600px;overflow-y:auto}
+.side .h{font-size:14px;font-weight:500;padding:8px 12px;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff}
+ol.steps{list-style:none;margin:0;padding:4px 0}
+ol.steps li.ck{font-size:13px;font-weight:500;padding:8px 12px 2px}
+ol.steps li.cap{font-size:12px;color:#555;padding:2px 12px 2px 22px}
+ol.steps label{display:block;padding:3px 12px 3px 20px;font:12px ui-monospace,monospace;cursor:pointer}
+ol.steps label:hover{background:#f3f3f3}
+ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
+.sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
+</style><style>#f1:checked~.g .f1{display:block}#f1:checked~.g .s0{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f2:checked~.g .f2{display:block}#f2:checked~.g .s1{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f3:checked~.g .f3{display:block}#f3:checked~.g .s2{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f4:checked~.g .f4{display:block}#f4:checked~.g .s3{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f5:checked~.g .f5{display:block}#f5:checked~.g .s4{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f6:checked~.g .f6{display:block}#f6:checked~.g .s5{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f7:checked~.g .f7{display:block}#f7:checked~.g .s6{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f8:checked~.g .f8{display:block}#f8:checked~.g .s7{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f9:checked~.g .f9{display:block}#f9:checked~.g .s8{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f10:checked~.g .f10{display:block}#f10:checked~.g .s9{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}</style></head><body>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../../../">Hand checks</a><span class="sep" aria-hidden="true">›</span><a href="../../">#94</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">run at 53888aef5bf4</span></nav>
+<h1>handcheck/help-filter.hc</h1>
+<div class="pub">Published hand check of <b>pull request #94</b> at <code>53888aef5bf4</code> · runner <b>mac</b> (<code>tools/handcheck</code> at <code>c9609fb12e25</code>, on main) · aprond <code>3b08304</code><br>
+<span id="handcheck-published-by">Published by <b>@laraande</b> · </span>Redacted: 1 sign-in code or token, 1 path<br>
+<a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #94</a><br>
+Again: <code>make handcheck PR=94</code> <span class="meta">(it builds the pull request's head, which may have moved since 53888aef5bf4)</span></div>
+<p class="meta">Started 2026-12-06 13:36:30 PST · client from pull request 94 at 53888aef5bf4 · server 3b08304<br>
+2 passed, 0 failed, 0 not run. Each check shows its steps and the screen each step was judged on.</p>
+<h2>Recording</h2>
+<p class="meta">10 frames over 1.8 s. Click a frame or a step, then ← → step through it; ▶ plays it. ◆ marks a frame a check was judged on.</p>
+<section class="rec" aria-label="the run's recording">
+<input type="radio" name="frames" id="f1" checked aria-label="frame 1: start">
+<input type="radio" name="frames" id="f2" aria-label="frame 2: see &#34;#General&#34;">
+<input type="radio" name="frames" id="f3" aria-label="frame 3: key f1">
+<input type="radio" name="frames" id="f4" aria-label="frame 4: see HELP in bold">
+<input type="radio" name="frames" id="f5" aria-label="frame 5: type /config">
+<input type="radio" name="frames" id="f6" aria-label="frame 6: see &#34;filter: config&#34;">
+<input type="radio" name="frames" id="f7" aria-label="frame 7: see-not /config">
+<input type="radio" name="frames" id="f8" aria-label="frame 8: see &#34;Enter keep · Esc clear&#34;">
+<input type="radio" name="frames" id="f9" aria-label="frame 9: key enter">
+<input type="radio" name="frames" id="f10" aria-label="frame 10: see &#34;filter: config · / change · Esc clear&#34;">
+<div class="g"><div class="view">
+<div class="fr f1">
+<div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="f2">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 1 of 10</span><span class="num">&#43;0.3 s</span><span><code>start</code> <span class="num">help-filter.hc:9</span></span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f1" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f2 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f1">‹ prev</label><label for="f3">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 2 of 10</span><span class="num">&#43;0.4 s</span><span><code>see &#34;#General&#34;</code> <span class="num">help-filter.hc:10</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f2" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f3">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f2">‹ prev</label><label for="f4">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 3 of 10</span><span class="num">&#43;0.4 s</span><span><code>key f1</code> <span class="num">help-filter.hc:11</span></span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f3" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K             </span>Room switcher                       │
+                    │   <span style="font-weight: bold">Ctrl+N             </span>Next room                           │
+                    │   <span style="font-weight: bold">Ctrl+P             </span>Previous room                       │
+                    │   <span style="font-weight: bold">Ctrl+T             </span>Reconnect now                       │
+                    │   <span style="font-weight: bold">Ctrl+L             </span>Redraw the screen                   │
+                    │   <span style="font-weight: bold">Ctrl+C</span>             Quit                                │
+                    │   <span style="opacity: 0.5">Alt+1-9</span>            Room by number                      │
+                    │   <span style="opacity: 0.5">Shift+↑</span>            Older message                       │
+                    │   <span style="opacity: 0.5">Shift+↓</span>            Newer message                       │
+                    │   <span style="opacity: 0.5">PgDn               </span>Page down                           │
+                    │   <span style="opacity: 0.5">PgUp               </span>Page up                             │
+                    │   <span style="opacity: 0.5">F1                 </span>This help                           │
+                    │   <span style="opacity: 0.5">F2                 </span>Preferences                         │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Esc                </span>Selection mode                      │
+                    │   <span style="font-weight: bold">↑                  </span>Selection mode, input empty         │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>  Delete backward                     │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Selection mode (Esc)                                     </span>│
+                    │   <span style="font-weight: bold">1-9                </span>Room by number                      │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f4 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f3">‹ prev</label><label for="f5">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 4 of 10</span><span class="num">&#43;0.4 s</span><span><code>see HELP in bold</code> <span class="num">help-filter.hc:12</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f4" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K             </span>Room switcher                       │
+                    │   <span style="font-weight: bold">Ctrl+N             </span>Next room                           │
+                    │   <span style="font-weight: bold">Ctrl+P             </span>Previous room                       │
+                    │   <span style="font-weight: bold">Ctrl+T             </span>Reconnect now                       │
+                    │   <span style="font-weight: bold">Ctrl+L             </span>Redraw the screen                   │
+                    │   <span style="font-weight: bold">Ctrl+C</span>             Quit                                │
+                    │   <span style="opacity: 0.5">Alt+1-9</span>            Room by number                      │
+                    │   <span style="opacity: 0.5">Shift+↑</span>            Older message                       │
+                    │   <span style="opacity: 0.5">Shift+↓</span>            Newer message                       │
+                    │   <span style="opacity: 0.5">PgDn               </span>Page down                           │
+                    │   <span style="opacity: 0.5">PgUp               </span>Page up                             │
+                    │   <span style="opacity: 0.5">F1                 </span>This help                           │
+                    │   <span style="opacity: 0.5">F2                 </span>Preferences                         │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Esc                </span>Selection mode                      │
+                    │   <span style="font-weight: bold">↑                  </span>Selection mode, input empty         │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>  Delete backward                     │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Selection mode (Esc)                                     </span>│
+                    │   <span style="font-weight: bold">1-9                </span>Room by number                      │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f5">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f4">‹ prev</label><label for="f6">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 5 of 10</span><span class="num">&#43;0.5 s</span><span><code>type /config</code> <span class="num">help-filter.hc:13</span></span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f5" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f6 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f5">‹ prev</label><label for="f7">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 6 of 10</span><span class="num">&#43;0.5 s</span><span><code>see &#34;filter: config&#34;</code> <span class="num">help-filter.hc:14</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f6" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f7 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f6">‹ prev</label><label for="f8">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 7 of 10</span><span class="num">&#43;1.7 s</span><span><code>see-not /config</code> <span class="num">help-filter.hc:15</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f7" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f8 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f7">‹ prev</label><label for="f9">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 8 of 10</span><span class="num">&#43;1.7 s</span><span><code>see &#34;Enter keep · Esc clear&#34;</code> <span class="num">help-filter.hc:16</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">typing a help filter: the line says filter:, not a bare /config</div>
+
+
+<label for="f8" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f9">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f8">‹ prev</label><label for="f10">next ›</label><label for="f10">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 9 of 10</span><span class="num">&#43;1.8 s</span><span><code>key enter</code> <span class="num">help-filter.hc:19</span></span></div>
+<div class="frcheck">Enter keeps it: the same words, and what / and Esc do</div>
+
+
+<label for="f9" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config</span><span style="opacity: 0.5"> · / change · Esc clear                    </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                         <span style="opacity: 0.5">Esc clear · q close</span>
+</pre></div></label>
+</div>
+<div class="fr f10 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f9">‹ prev</label><span class="off">next ›</span><span class="off">last ⏭</span></div>
+<div class="frhead"><span class="num">frame 10 of 10</span><span class="num">&#43;1.8 s</span><span><code>see &#34;filter: config · / change · Esc clear&#34;</code> <span class="num">help-filter.hc:20</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Enter keeps it: the same words, and what / and Esc do</div>
+
+
+<label for="f10" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config</span><span style="opacity: 0.5"> · / change · Esc clear                    </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                         <span style="opacity: 0.5">Esc clear · q close</span>
+</pre></div></label>
+</div>
+</div>
+<div class="side"><div class="h">Steps</div><ol class="steps">
+<li class="ck"><span class="pass">✓</span> typing a help filter: the line says filter:, not a bare /config</li>
+<li><label for="f1" class="s0">start <span class="sub">:9</span></label></li>
+<li><label for="f2" class="s1">see &#34;#General&#34; <span class="m">◆</span> <span class="sub">:10</span></label></li>
+<li><label for="f3" class="s2">key f1 <span class="sub">:11</span></label></li>
+<li><label for="f4" class="s3">see HELP in bold <span class="m">◆</span> <span class="sub">:12</span></label></li>
+<li><label for="f5" class="s4">type /config <span class="sub">:13</span></label></li>
+<li><label for="f6" class="s5">see &#34;filter: config&#34; <span class="m">◆</span> <span class="sub">:14</span></label></li>
+<li><label for="f7" class="s6">see-not /config <span class="m">◆</span> <span class="sub">:15</span></label></li>
+<li><label for="f8" class="s7">see &#34;Enter keep · Esc clear&#34; <span class="m">◆</span> <span class="sub">:16</span></label></li>
+<li class="ck"><span class="pass">✓</span> Enter keeps it: the same words, and what / and Esc do</li>
+<li><label for="f9" class="s8">key enter <span class="sub">:19</span></label></li>
+<li><label for="f10" class="s9">see &#34;filter: config · / change · Esc clear&#34; <span class="m">◆</span> <span class="sub">:20</span></label></li>
+</ol></div></div>
+</section>
+<h2 class="pass">✓ setup</h2>
+<div class="step">me email me@hc.test <span class="meta">(handcheck/help-filter.hc:6)</span></div>
+
+
+<h2 class="pass">✓ typing a help filter: the line says filter:, not a bare /config <label for="f1" class="jump">in the recording</label></h2>
+<div class="step">start <span class="meta">(handcheck/help-filter.hc:9)</span></div>
+
+
+<div class="step">see &#34;#General&#34; <span class="meta">(handcheck/help-filter.hc:10)</span> <label for="f2" class="jump">frame 2</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">key f1 <span class="meta">(handcheck/help-filter.hc:11)</span></div>
+
+
+<div class="step">see HELP in bold <span class="meta">(handcheck/help-filter.hc:12)</span> <label for="f4" class="jump">frame 4</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K             </span>Room switcher                       │
+                    │   <span style="font-weight: bold">Ctrl+N             </span>Next room                           │
+                    │   <span style="font-weight: bold">Ctrl+P             </span>Previous room                       │
+                    │   <span style="font-weight: bold">Ctrl+T             </span>Reconnect now                       │
+                    │   <span style="font-weight: bold">Ctrl+L             </span>Redraw the screen                   │
+                    │   <span style="font-weight: bold">Ctrl+C</span>             Quit                                │
+                    │   <span style="opacity: 0.5">Alt+1-9</span>            Room by number                      │
+                    │   <span style="opacity: 0.5">Shift+↑</span>            Older message                       │
+                    │   <span style="opacity: 0.5">Shift+↓</span>            Newer message                       │
+                    │   <span style="opacity: 0.5">PgDn               </span>Page down                           │
+                    │   <span style="opacity: 0.5">PgUp               </span>Page up                             │
+                    │   <span style="opacity: 0.5">F1                 </span>This help                           │
+                    │   <span style="opacity: 0.5">F2                 </span>Preferences                         │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Esc                </span>Selection mode                      │
+                    │   <span style="font-weight: bold">↑                  </span>Selection mode, input empty         │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>  Delete backward                     │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Selection mode (Esc)                                     </span>│
+                    │   <span style="font-weight: bold">1-9                </span>Room by number                      │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre>
+<div class="step">type /config <span class="meta">(handcheck/help-filter.hc:13)</span></div>
+
+
+<div class="step">see &#34;filter: config&#34; <span class="meta">(handcheck/help-filter.hc:14)</span> <label for="f6" class="jump">frame 6</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre>
+<div class="step">see-not /config <span class="meta">(handcheck/help-filter.hc:15)</span> <label for="f7" class="jump">frame 7</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre>
+<div class="step">see &#34;Enter keep · Esc clear&#34; <span class="meta">(handcheck/help-filter.hc:16)</span> <label for="f8" class="jump">frame 8</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config                                           </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre>
+<h2 class="pass">✓ Enter keeps it: the same words, and what / and Esc do <label for="f9" class="jump">in the recording</label></h2>
+<div class="step">key enter <span class="meta">(handcheck/help-filter.hc:19)</span></div>
+
+
+<div class="step">see &#34;filter: config · / change · Esc clear&#34; <span class="meta">(handcheck/help-filter.hc:20)</span> <label for="f10" class="jump">frame 10</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:50714</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                                     </span>│
+                    │                                                          │
+                    │ <span style="font-weight: bold">Preferences (F2)                                         </span>│
+                    │   <span style="font-weight: bold">e</span>         Edit config.toml, then apply it              │
+                    │   <span style="font-weight: bold">r</span>         Read config.toml again, apply it             │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">config</span><span style="opacity: 0.5"> · / change · Esc clear                    </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                         <span style="opacity: 0.5">Esc clear · q close</span>
+</pre>
+
+
+<script>(()=>{for(const rec of document.querySelectorAll(".rec")){
+const rs=[...rec.querySelectorAll(":scope>input[type=radio]")];if(rs.length<2)continue;
+const bar=document.createElement("div");bar.className="play";
+const pp=document.createElement("button");pp.type="button";pp.className="pp";
+const sp=document.createElement("span");sp.className="sp";sp.setAttribute("role","group");sp.setAttribute("aria-label","speed");
+for(const[l,f]of[["0.5×",2],["1×",1],["2×",.5]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.dataset.f=f;b.setAttribute("aria-pressed",f===1);sp.append(b)}
+bar.append(pp,sp);rec.insertBefore(bar,rec.querySelector(".g"));
+let timer=null,ms=1000;
+const cur=()=>rs.findIndex(r=>r.checked);
+const go=i=>{rs[i].checked=true};
+const show=()=>{pp.textContent=timer?"⏸ pause":"▶ play";pp.setAttribute("aria-pressed",!!timer)};
+const stop=()=>{clearInterval(timer);timer=null;show()};
+const tick=()=>{const i=cur();if(i>=rs.length-1)stop();else go(i+1)};
+const start=()=>{if(cur()>=rs.length-1)go(0);timer=setInterval(tick,ms);show()};
+pp.addEventListener("click",()=>timer?stop():start());
+sp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ms=1000*b.dataset.f;for(const x of sp.children)x.setAttribute("aria-pressed",x===b);if(timer){clearInterval(timer);timer=setInterval(tick,ms)}});
+document.addEventListener("click",e=>{const l=e.target.closest("label[for]");const r=l&&document.getElementById(l.htmlFor);if(!r||!rs.includes(r))return;stop();setTimeout(()=>r.focus({preventScroll:true}))});
+rs.forEach(r=>r.addEventListener("keydown",e=>{
+if(e.key==="Home"||e.key==="End"){stop();const t=rs[e.key==="Home"?0:rs.length-1];t.checked=true;t.focus();e.preventDefault()}
+else if(e.key===" "){pp.click();e.preventDefault()}
+else if(e.key.startsWith("Arrow")&&timer)stop()}));
+show()}})();</script>
+</body></html>

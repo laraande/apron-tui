@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 94,
+  "head": "53888aef5bf4a475dab8be8c407c53f8f8f3b986",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "c9609fb12e25e18da07654cc16d83a760fa0162b",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-06T13:36:30-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/help-filter.hc",
+      "sha256": "40ff5ca81880922b4f460515750039434bf2ae4ad667612b40d1982e87bc757b",
+      "checks": [
+        {
+          "label": "typing a help filter: the line says filter:, not a bare /config",
+          "result": "pass"
+        },
+        {
+          "label": "Enter keeps it: the same words, and what / and Esc do",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=94",
+  "published_by": "laraande"
+}
