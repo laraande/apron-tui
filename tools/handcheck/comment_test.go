@@ -100,7 +100,7 @@ func TestOfferComment(t *testing.T) {
 		{"yes", "", false, true},
 	} {
 		posted, terminal = nil, c.terminal
-		if err := offerComment(c.mode, "73", testReports(), nil, strings.NewReader(c.answer), &out); err != nil {
+		if err := offerComment(c.mode, "73", "", testReports(), nil, strings.NewReader(c.answer), &out); err != nil {
 			t.Fatal(err)
 		}
 		if (len(posted) == 1) != c.post {
@@ -112,17 +112,17 @@ func TestOfferComment(t *testing.T) {
 	reps[0].Path = t.TempDir() + "/index.html"
 	terminal = false
 	out.Reset()
-	if err := offerComment("ask", "73", reps, nil, strings.NewReader(""), &out); err != nil {
+	if err := offerComment("ask", "73", "", reps, nil, strings.NewReader(""), &out); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(strings.TrimSuffix(reps[0].Path, "index.html") + "comment.md"); err != nil || !strings.Contains(string(b), "## Hand check") {
 		t.Errorf("comment.md: %v", err)
 	}
-	if err := offerComment("ask", "73", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
+	if err := offerComment("ask", "73", "", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	terminal = true
-	if err := offerComment("ask", "73", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
+	if err := offerComment("ask", "73", "", testReports(), nil, strings.NewReader("y\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Post this report as a comment on pull request 73? [y/N]") || !strings.Contains(out.String(), "posted: https://example.com/c") {
@@ -206,7 +206,7 @@ func TestCommentYesThatFailsIsAnError(t *testing.T) {
 	t.Cleanup(func() { postComment, runnerInfo = origPost, origInfo })
 	runnerInfo = func(string) string { return "r" }
 	postComment = func(n, body string) (string, error) { return "", errors.New("gh: not signed in") }
-	err := offerComment("yes", "73", testReports(), nil, strings.NewReader(""), io.Discard)
+	err := offerComment("yes", "73", "", testReports(), nil, strings.NewReader(""), io.Discard)
 	if !errors.Is(err, errNotPosted) {
 		t.Errorf("yes: %v", err)
 	}
@@ -262,7 +262,7 @@ func TestCommentUserNamedLikeAWord(t *testing.T) {
 	for _, name := range []string{"runner", "check", "passed"} {
 		userName = func() string { return name }
 		posted = false
-		if err := offerComment("yes", "73", testReports(), nil, strings.NewReader(""), io.Discard); err != nil || !posted {
+		if err := offerComment("yes", "73", "", testReports(), nil, strings.NewReader(""), io.Discard); err != nil || !posted {
 			t.Errorf("user %q: %v, posted %v", name, err, posted)
 		}
 	}
@@ -270,14 +270,14 @@ func TestCommentUserNamedLikeAWord(t *testing.T) {
 	userName = func() string { return "larsx" }
 	reps0 := testReports()
 	reps0[0].Checks[1].Label = "by lars\u200ex"
-	if err := offerComment("yes", "73", reps0, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
+	if err := offerComment("yes", "73", "", reps0, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
 		t.Errorf("a name joined by cleaning: %v", err)
 	}
 	// The user's name in what the run produced still stops it.
 	userName = func() string { return "runner" }
 	reps := testReports()
 	reps[0].Checks[1].Steps[0].Err = "in /home/Runner/x"
-	if err := offerComment("yes", "73", reps, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
+	if err := offerComment("yes", "73", "", reps, nil, strings.NewReader(""), io.Discard); !errors.Is(err, errNotPosted) {
 		t.Errorf("a screen with the user's name: %v", err)
 	}
 }
