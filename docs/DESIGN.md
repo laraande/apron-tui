@@ -2088,7 +2088,9 @@ A test walks the binding table and fails if an action has only extras.
   without `edit` (changed 2026-12-03: such a key used to be greyed, with
   the reason). The capabilities are those of the current room's server.
   Extras are listed dimmed, after the key that always works. `/` filters
-  the list. Esc clears a filter first, then closes the help (§8.2, rule 1).
+  the list; while it is typed, the help's last line reads `filter: <text>`,
+  as when it is kept, so it is not taken for a slash command. Esc clears a
+  filter first, then closes the help (§8.2, rule 1).
   The welcome screen has no help: its few keys are on the screen.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.

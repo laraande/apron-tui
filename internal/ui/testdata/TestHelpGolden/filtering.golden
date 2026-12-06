@@ -10,7 +10,7 @@
       │ [1mWhile typing[m                                             │      
       │   [1mEsc[m       Selection mode                               │      
       │   [1m↑[m         Selection mode, input empty                  │      
-      │ [1m/[msel                                                     │      
+      │ [2mfilter: [m[1msel[m                                              │      
       └──────────────────────────────────────────────────────────┘      
               [2m│[m                                                         
               [2m│[m                                                         
@@ -20,4 +20,4 @@
 [2m──────────────┴─────────────────────────────────────────────────────────[m
 [2m› [m                                                                      
 [1;45;30m HELP [m live[2m · [mExample Chat                        [2mEnter keep · Esc clear[m
--- cursor 12,12
+-- cursor 19,12
