@@ -40,8 +40,8 @@ and adds something the user can run or check.
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | next |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, `(edited)`, the reply quote, and the newer row, DESIGN §8.1), authors shown from the kept user object (spec 3.3.1, NOTES N86; the room view carries no users yet), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | next |
 | **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
-| **M4.x** | One PR each: upload/append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
-| **M5** | `pipe` | Stream a command into a room | next |
+| **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
+| **M5** | `pipe`; `send` | Stream a command into a room; post a message or a file from a script | next |
 
 After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
@@ -159,8 +159,8 @@ into d (message rows) and e (state rows) on 2026-12-03. The removed-account row 
 - **M2.3** Input, send, outbox states, paste, in-UI sign-in, confirm. Sliced when M2.2 is done.
 - **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), the server panel and log (DESIGN §8.13, its own slice and mockup; agreed 2026-12-04), the view overlay, mouse (D2).
 - **M3.x** Commands and completion; mentions; replies; edit and delete; reactions; threads; read cursor sync; typing.
-- **M4.x** Upload and append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
-- **M5** `pipe`.
+- **M4.x** Upload embeds (the card and `/upload`); append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
+- **M5** `pipe` and `send`.
 
 After M5: `docs/BACKLOG.md`.
 
@@ -277,6 +277,7 @@ All open, for the M4.x PRs:
 4. OSC 0–2, 52, 10–12 change nothing [S-L11].
 5. Live terminal and `append` embeds [UX-17, S-M9].
 6. Unknown kinds show `og` or the card.
+6a. The upload card; `/upload` (D§8.7) [D3].
 7. No fetch to another origin or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `Ctrl+U` members or delete line [decision 9].
@@ -299,3 +300,4 @@ All open, for M5:
 7. `write_url` never shown [S-M7].
 8. Retry with the same `id`; delete-and-repost [P-m10, N18].
 9. Output copied locally; `Ctrl+C`; exit status [UX-26].
+10. `send` with text and files [S-M7, D3].

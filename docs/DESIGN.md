@@ -2371,7 +2371,80 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
 | `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/read [all]`, `/set return cr\|lf` | Local | - | - |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
+| `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. |
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)`. Without: the local help overlay. | - | - |
+
+**Sending a file** (`/upload`). The file must be on the machine that runs
+apron-tui: under rex the phone or the Mac is often another machine, so a
+path that a terminal pastes after a drag and drop, or a file on the phone,
+cannot be sent. A path that is not found says so, with the host name:
+`not found on pi5: /Users/ada/shot.png (the file must be on this machine)`.
+
+1. `<path>` is taken relative to the directory apron-tui started in; `~`
+   expands; quotes allow spaces. `Tab` completes it. The file is **opened
+   once**, before anything else, without blocking and without taking a
+   terminal (`O_NONBLOCK|O_NOCTTY`: a FIFO cannot hang the open, and a tty
+   path cannot become `send`'s controlling terminal). The checks that
+   decide are made on what was opened:
+   - `fstat` on the open descriptor: it must be a regular file (no
+     directory, device, or FIFO: reading `/dev/zero` never ends). The size
+     in step 2 comes from it.
+   - The file must not be one of apron-tui's own, which hold the account
+     token: the descriptor's device and inode must not be those of any
+     file under the state or config directories (D§6.2), at any depth,
+     listed when the check runs. This also covers a symlink, `..`, a
+     symlinked parent directory, and a hard link. The path's real path
+     (`filepath.EvalSymlinks`) under those directories gives an early,
+     readable refusal only; it does not decide.
+   - The name in step 2 is read from the descriptor (`/proc/self/fd/N` on
+     Linux, `F_GETPATH` on macOS), so the question names what was opened.
+   - The same descriptor is what step 5 reads, so a file swapped for
+     another after the question (in `/tmp`, say) is not what gets sent.
+2. The input asks first, every time, as the upload publishes the file to the
+   room: `send shot.png (2.1 MB) to #general? y/N`. The default is no. When
+   the file opened is not at the path typed (a symlink), the question names
+   it too:
+   `send shot.png (→ /home/ada/pics/a.png, 2.1 MB) to #general? y/N`.
+3. The request goes through the outbox (D§5.4) as one `message`: `text` is
+   the caption (may be empty), `embeds` is one `upload` with `title` the base
+   name of the file, through `sanitize.Outgoing`. The full path is never sent.
+4. The result's `embeds` gives `write_url`. Its origin is checked as `pipe`
+   checks it (D§9.7, the same `pipe_write_origins`). Refused: nothing is
+   written, what is left of the message follows N106 (a caption is kept),
+   and a local notice names the origin and how to allow it, as `pipe` does
+   (D§8.12).
+5. The file is the body of one `PUT` (D§9.5), with `Content-Length` from the
+   file's size and `Content-Type` as N105 says. A file that changes size
+   while it is read fails the write. Reading is streamed: the file is never
+   held in memory.
+6. While it runs, the message's row shows `↑ shot.png  1.2 of 2.1 MB`. It
+   runs in the background: rooms can be switched. `x` on the row cancels it
+   (after a cancel the client still waits for the snapshot, step 7: a write
+   that the server finished just before the cancel is kept, and is not
+   offered again);
+   `/quit` with an upload running asks `1 upload running; quit anyway? y/N`.
+   The connection can drop and come back meanwhile: the `PUT` is a separate
+   HTTP request and goes on.
+7. When the `PUT` answers 2xx, the row waits for the snapshot with `url`
+   (§4.8.3) and then shows the card (D§8.10). An error status, a cancel, or
+   a failed read: the outcome is the first snapshot in which this embed
+   (by its `embed_id`) has a `url` or is gone (§4.8.3: each write finishes
+   exactly once). Until then the row shows `shot.png: not sent? waiting
+   for the server…` (`… offline` while disconnected). If no byte of the
+   `PUT` reached the server (a connect error, or a cancel before the
+   first byte), no write started, so with `edit` the client removes the
+   embed at once, as for a refused origin (N106), instead of waiting for
+   `write_url` to expire. Gone: a failure row says `shot.png was not sent:
+   <reason>`, with the server's plain-text reason sanitized and never the
+   URL (D§9.6); what is left of the message follows N106; only then is `R`
+   offered, and it runs steps 1–2 again (open, checks, the question) on
+   the same path. Has a `url`: the upload worked after all, and the card
+   shows.
+8. A retry of the `message` request after a dropped connection keeps its
+   `id` (D§5.4); a result without `write_url` (N18) is handled as `pipe`
+   handles it (D§8.12).
+
+Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
 ### 8.8 Completion and mentions
 
@@ -2425,7 +2498,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | Title, size and type from `og` when present, URL. Pending (no `url`): placeholder. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card: `title`, and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file and its preview are never fetched (D§9.5): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
@@ -2453,7 +2526,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; the README names the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
 | Status bar | D§8.1 |
 
-### 8.12 `tail` and `pipe`
+### 8.12 `tail`, `pipe`, and `send`
 
 **`apron-tui tail [<addr>] ['#room']`** signs in with the stored account, lists
 rooms, and prints each applied message change as one sanitized line. For one
@@ -2576,6 +2649,31 @@ into a room as a terminal embed. Security rules are in D§9.7.
   with the same `id` (D§5.4). If the repeated result has no `write_url` (N18):
   with `edit`, delete the message and post again as a new operation; without,
   stop with an error.
+
+**`apron-tui send [<addr>] --room R [--write-origin O] [--file PATH]... [TEXT]`**
+posts one message from the command line, for scripts: `TEXT` as the text,
+each `--file` as an `upload` embed, uploaded as `/upload` does (D§8.7, steps
+1, 3–5, 7, and 8). Every `write_url` comes in the one result and expires if it
+is not used (§4.8.3), so all the `PUT`s start at once; `--file` may be given
+at most 10 times. `--write-origin` allows one more origin for this run, as
+for `pipe` (D§9.7).
+
+- `--room` is required, as for `pipe` (D§9.7). Sign-in is as for `tail`:
+  the stored account, `--token-stdin`, `--token`, or `$APRON_TOKEN`.
+  `--token` is allowed, as for `tail`: `pipe` refuses it because its child
+  could read it; `send` runs no child (the `ps` warning of D§7 applies).
+- Nothing asks: the flags say what is sent. A file that is not a regular
+  file, or that is under apron-tui's own directories, fails before anything
+  is sent.
+- `--file` needs `embed:upload`. Without it `send` sends nothing and exits 1:
+  `this server takes no attachments; nothing was sent`. `TEXT` alone works on
+  any server.
+- Progress goes to stderr on a terminal only. At the end `send` prints the
+  message's link (A.4, `https` form) and exits 0 once every `PUT` answered
+  2xx. A failed `PUT` prints the reason (never the URL), is handled as N106
+  says, and exits 1. After a failed `PUT`, `send` waits at most 30 s for the
+  snapshot of step 7, then exits 1 with `the message may still show an
+  unfinished upload`.
 
 ### 8.13 Server panel and log
 
@@ -3018,7 +3116,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 |---|---|
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
-| `PUT` `write_url` (§4.8.3, `pipe`) | The same scheme rule, **the server's origin or one listed in `pipe_write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
+| `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `pipe_write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
 | `og` media, avatars, upload contents | Never fetched (§4.8.1, §4.8.7). |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
@@ -3146,10 +3244,13 @@ are the careful ones.
   pipe_write_origins = ["https://uploads.chat.example"]
   ```
 
+  The same rule and list apply to `/upload` and `send` (D§8.7, D§8.12):
+  they publish local files.
   Entries are full `https` origins, compared exactly after normalization.
   `--write-origin <origin>` adds one for a single run. A refusal happens
   before the command starts; it names the offered origin and these lines, and
-  deletes the empty embed message (D§8.12).
+  deletes the empty embed message (D§8.12; for `/upload` and `send`, what is
+  left of the message follows N106).
 - **Standard input** of the child is `/dev/null`. With `--interactive` the
   user's terminal is attached, and the start-up line says that typed input
   that the program echoes is published too.
@@ -3641,6 +3742,26 @@ Recovery is built and proven headless first, then the shell on top.
   the body; at 256 KiB it is cut and marked, and an update re-parses only the
   tail [S-M9].
 - Unknown kinds show their `og` or the fallback card.
+- An `upload` shows its card: `uploading…` without `url`, then title and
+  the `og.video`/`og.audio` type (never `og.image`'s); no fetch of the file
+  or of `og.image`; `o` lists its `url`.
+- `/upload` (D§8.7): asks before sending, default no; sends the base name,
+  never the path; refuses a directory, a FIFO (without hanging), and
+  `/dev/zero`; refuses `account.json` reached directly, through a symlink,
+  through `..`, through a symlinked parent of the state directory, and
+  through a hard link; a file swapped after the question is not what is
+  sent; a symlink's target is named in the question; a missing file names
+  the host;
+  without `embed:upload`, nothing is sent and no `command` goes out. Against
+  the fakeserver: progress on the row; a `413` with a reason gives the
+  failure row with the sanitized reason and no URL; the N105 type and N106
+  delete are pinned by their tests; a `write_url` on another origin is
+  refused as in M5 [D3]; a dropped WebSocket during the `PUT` does not stop
+  it; a file that grows while read fails; `x` just after the last byte,
+  with the server finishing the write, keeps the card and offers no `R`.
+  Memory stays flat for a 1 GiB
+  sparse file (streamed). By hand: a screenshot sent from the Pi shows in
+  the web client.
 - No fetch goes to another origin or over `http` (test with a recording
   transport).
 - Bell and OSC 9/777 follow `dnd` and mutes. 1 000 mentions in a minute ring
@@ -3685,6 +3806,14 @@ Recovery is built and proven headless first, then the shell on top.
   result without `write_url` leads to delete-and-repost [P-m10, N18].
 - Output is copied to the local terminal; `Ctrl+C` reaches the command; the
   exit status is the command's [UX-26].
+- `apron-tui send --room R --file a.png --file b.log 'text'` posts one
+  message with two uploads that show in the web client; exit 0 and the link.
+  Without `--room` it fails before it connects; without `embed:upload` it
+  sends nothing and exits 1; a failed `PUT` exits 1 with the reason and no
+  URL [S-M7]; the `write_url` origin rule holds, and `--write-origin` allows
+  one origin [D3]; with a slow first file, the second file's `PUT` has
+  already started; the file checks of `/upload` hold; one of two files
+  failing keeps the message with the other.
 
 ---
 
@@ -3709,7 +3838,7 @@ The three questions that revision 2 raised were decided on the same day
 |---|---|---|
 | D1 | A guest without a token reconnects automatically as a new guest. The status bar shows `guest (new identity)`, and each room gets a one-line notice that earlier messages can no longer be edited. | D§5.2, D§5.7, D§7.2 |
 | D2 | Mouse capture is on by default: wheel or swipe scrolls, a tap selects a room or a message. `Ctrl+Y` (or `/mouse`) turns capture off and on, and the status-bar hint names it. `mouse` in the config sets the default. | D§8.1, D§8.3 |
-| D3 | `pipe` writes only to the server's origin, or to an origin in that server's `pipe_write_origins`. A refusal names the origin and how to allow it, and deletes the empty embed message. | D§9.7, D§8.12 |
+| D3 | `pipe` writes only to the server's origin, or to an origin in that server's `pipe_write_origins`. A refusal names the origin and how to allow it, and deletes the empty embed message (for `/upload` and `send`, added later: what is left follows N106). | D§9.7, D§8.12 |
 
 **No decision is open.** Things that a hand check may still change, each with
 its milestone: whether `--qr` is needed in M2 (M1, OSC 52 on the phone);
