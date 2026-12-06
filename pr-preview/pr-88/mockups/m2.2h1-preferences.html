@@ -54,7 +54,7 @@ h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;fo
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .b{font-weight:700}.f{opacity:.55}.bf{font-weight:700;opacity:.55}
 .dim{opacity:.32}
-.bh{background:var(--cyn);color:var(--tbg);font-weight:700}
+.bh{background:#e6e6e6;color:var(--tbg);font-weight:700}
 .bi{background:var(--blu);color:var(--tbg);font-weight:700}
 .y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}
 .a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
@@ -135,7 +135,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h2 class="sec">Smaller choices</h2>
 <p class="lede">Proposed without alternatives drawn.</p>
 <ul class="plain">
-<li><b>The status bar</b> shows <code>PREFS</code> in the badge's place (cyan, where help's <code>HELP</code> is magenta), and <code>Esc close</code> at the right; the help's box and its footer (<code>j/k scroll · Esc or q close</code>). No <code>/</code> filter: it is short.</li>
+<li><b>The status bar</b> shows <code>PREFS</code> in the badge's place (on white: help's <code>HELP</code> is magenta, and cyan is the sidebar cursor's <code>ROOMS</code>), and <code>Esc close</code> at the right; the help's box and its footer (<code>j/k scroll · Esc or q close</code>). No <code>/</code> filter: it is short.</li>
 <li><b>Help</b> lists <code>F2</code> and <code>,</code> ("Preferences") once they work (TestHelpListsWorkingBindings); <code>,</code> is not taken in selection or rooms, and while typing it is a comma.</li>
 <li><b>Sources</b>: <code>config.toml</code> (bold), <code>default</code> (dim), <code>locale</code> for <code>ascii</code> when the file does not set it, <code>NO_COLOR</code> for colour. A value set in the file to the default still says <code>config.toml</code>.</li>
 <li><b>The path</b> is shown with <code>~</code> for your home, and is the file apron-tui read (the XDG directory, so <code>XDG_CONFIG_HOME</code> changes it).</li>
