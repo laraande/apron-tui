@@ -458,8 +458,8 @@ failing `handcheck (pi)` is a reason to look, not a lock.
    - 2b, **publishing it**: the prompt (`PUBLISH=`), the push to
      `gh-pages`, the two lists, and the comment with the link.
    The mockup: `docs/mockups/handcheck-publish.html`. 2a came to over
-   800 lines, so its address check is a pull request of its own, 2a′,
-   which must land before 2b: the private-hosts list, and the hosts in
+   800 lines, so its address check is a pull request of its own, 2a′
+   (#79 was 2a), which must land before 2b: the private-hosts list, and the hosts in
    URLs, email addresses and IPv4 addresses (any other word is checked
    only against the list). In 2a, a run with several scenarios gets a
    page each (`1-<name>.html`, ...) and an `index.html` listing them, as

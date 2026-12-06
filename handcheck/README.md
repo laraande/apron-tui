@@ -51,8 +51,15 @@ says `publishable:` and where the copy would go, it:
   `$GOMODCACHE` and `$GOROOT`, in the screens, the frames, the log and
   `run.json`;
 - refuses a copy that still holds your user name, this machine's name,
-  the home directory or a secret (the check of the hosts it names comes
-  next, before anything is published);
+  the home directory or a secret; a host from
+  `~/.config/handcheck/private-hosts` (one host or address per line, `#`
+  comments; a URL or `host:port` counts as its host; you fill it in,
+  with any server address that must stay private), in any spelling (a
+  file that exists but can't be read refuses every copy; with
+  `XDG_CONFIG_HOME` set it is `$XDG_CONFIG_HOME/handcheck/private-hosts`,
+  and the `publishable:` lines say which file was read); or, in a URL, an email address or an IPv4
+  address, a host other than loopback, the example and `.test` domains,
+  GitHub and the hosts the scenario names;
 - refuses a run that can't be repeated: scenarios named with `HC=` (they
   come from this checkout, not the pull request), `-step` or a `pause`
   step, `-size`, `-timeout` or `-scenarios` changed or `-base` other than

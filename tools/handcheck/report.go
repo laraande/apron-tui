@@ -47,6 +47,7 @@ type report struct {
 	// For the publish step, which draws the page again from these, redacted.
 	start        time.Time
 	relPath      string // the scenario's path in the repository
+	scenarioText string // its text: the hosts it names may be published
 	sha256       string
 	paused       bool // it has a pause step
 	serverRepo   string

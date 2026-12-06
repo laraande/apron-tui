@@ -55,7 +55,7 @@ func (r *runner) forPublish(rep *report, o options, script string, steps []step,
 	}
 	if b, err := os.ReadFile(script); err == nil {
 		h := sha256.Sum256(b)
-		rep.sha256 = hex.EncodeToString(h[:])
+		rep.sha256, rep.scenarioText = hex.EncodeToString(h[:]), string(b)
 	}
 	for _, s := range steps {
 		rep.paused = rep.paused || s.cmd == "pause"
@@ -217,8 +217,8 @@ func preparePublish(o pubOptions, reps []*report, broken []scenarioErr, out io.W
 		fmt.Fprintf(out, "the copy it would publish, kept here: %s\n", dir)
 		return
 	}
-	fmt.Fprintf(out, "\npublishable: %s\n             %s  (redacted: %s)\n             would go to %s\n",
-		dir, strings.Join(names, ", "), p.redactedText(), p.url)
+	fmt.Fprintf(out, "\npublishable: %s\n             %s  (redacted: %s)\n             private hosts: %s\n             would go to %s\n",
+		dir, strings.Join(names, ", "), p.redactedText(), p.s.privateText(), p.url)
 }
 
 // publication is the copy a run would publish: files by name, and the
@@ -315,10 +315,12 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 		why("-remote %s is not a GitHub repository", o.remote)
 	} else {
 		repoURL = "https://github.com/" + slug
-		if fork, _, err := repoInfo(slug); err != nil {
+		if fork, public, err := repoInfo(slug); err != nil {
 			why("could not ask GitHub about %s: %v", slug, err)
 		} else if fork {
 			why("%s is a fork: its pull request %s is not this repository's", slug, o.pr)
+		} else if !public {
+			why("%s is not public: its scenarios, and the hosts they name, aren't either", slug)
 		}
 	}
 	srvURL, srvCommit := "", first.serverCommit
@@ -338,6 +340,9 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 
 	// Redact, then render.
 	s := newScrubber(o, reps)
+	if s.privateErr != nil {
+		why("%s could not be read, so the hosts in it can't be checked: %v", privateHostsFile(), s.privateErr)
+	}
 	if slug != "" {
 		s.public = append(s.public, "github.com/"+strings.ToLower(slug), strings.ToLower(strings.Replace(slug, "/", ".github.io/", 1)))
 	}
