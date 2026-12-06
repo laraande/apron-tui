@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 88,
+  "head": "57fd22052cbe7b794a682b413fdcf2dcc6e479ce",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "abc1885f7f1e72f879a99adafbf37ff541161fff",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-06T11:54:32-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h1.hc",
+      "sha256": "0b177c9fc059d771cc685cd032aee620c8fcb13a933760ae6bc0d22825c19598",
+      "checks": [
+        {
+          "label": "F2 opens Preferences: no config.toml, every setting its default",
+          "result": "pass"
+        },
+        {
+          "label": "the status record is on in Rex",
+          "result": "pass"
+        },
+        {
+          "label": "the server: nothing set in another client",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it; , in selection mode opens it, q closes it",
+          "result": "pass"
+        },
+        {
+          "label": ", while typing is a comma",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=88",
+  "published_by": "laraande"
+}

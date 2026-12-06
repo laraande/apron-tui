@@ -1,0 +1,5 @@
+time=2026-12-06T11:54:32.597-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir="~/Library/Application Support/aprond/uploads"
+time=2026-12-06T11:54:32.597-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-06T11:54:32.597-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-06T11:54:32.597-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:58889
+2026/12/06 11:54:32 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:58889/ws code=… link=""
