@@ -82,7 +82,7 @@ func TestBindingTable(t *testing.T) {
 			t.Errorf("%q is assumed, but no step of the recording script asks for it", k)
 		}
 	}
-	for a := actSend; a <= actCursorBack; a++ {
+	for a := actSend; a <= actPrefsReload; a++ {
 		if !seen[a] {
 			t.Errorf("action %d has no row", a)
 		}
@@ -181,7 +181,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Preferences", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Reconnect now", "Mouse capture on/off",
 		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

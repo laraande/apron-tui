@@ -81,7 +81,7 @@ func TestStatusRecord(t *testing.T) {
 // A terminal that answers another query first (tmux, Ghostty), or not at
 // all, gets no record in that run.
 func TestStatusNotAnswered(t *testing.T) {
-	for _, first := range []tea.Msg{uv.PrimaryDeviceAttributesEvent{62, 22}, statusWaitMsg{}} {
+	for _, first := range []tea.Msg{uv.PrimaryDeviceAttributesEvent{62, 22}, statusWaitMsg{1}} {
 		var now time.Time
 		m, _ := unreadShell(t, 100, 24, 3, 3, &now)
 		m.opts.Status = true

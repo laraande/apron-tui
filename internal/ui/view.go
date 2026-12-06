@@ -39,13 +39,15 @@ type glyphs struct {
 	left, right    string
 	// The unread mark (slice M2.2f1).
 	dot string
+	// A setting a reload changed, in the Preferences (slice M2.2h2).
+	applied string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ "}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o"}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* "}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -93,6 +95,7 @@ const (
 	// The Preferences (slice M2.2h1).
 	badgePrefs // the PREFS badge
 	stError    // a config.toml that would not load: red
+	stApplied  // a setting a reload changed, and its notice: bold, green (slice M2.2h2)
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -243,6 +246,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(ansi.Red)
+	case stApplied:
+		a = a.Bold()
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Green)
 	case badgeInput, badgeSelect, badgeHelp, badgeSwitch, badgeRooms, badgePrefs:
 		a = a.Bold()
 		if noColor {

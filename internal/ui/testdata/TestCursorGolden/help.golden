@@ -1,21 +1,20 @@
 [1mExample Chat[m            [2m│[m                                                                           
 [2mchat.example[m        ┌──────────────────────────────────────────────────────────┐                    
-[1;7m▶ [m[7m🔒 ada, bob[m[7m       [m│ [1mHelp[m                                             [2m↑ above[m │                    
+[1;7m▶ [m[7m🔒 ada, bob[m[7m       [m│ [1mHelp[m                                             [2m↑↓ more[m │                    
 [2m2 [m#design-reviews   │                                                          │                    
-[2m3 [m#general          │   [2mPgUp[m               Page up                             │                    
-[2m4 [m#ops              │   [2mF1[m                 This help                           │                    
-[2m5 [m[2m ↳ [mdeploy friday  │   [2mF2[m                 Preferences                         │                    
-[2m6 [m[2m ↳ [mpager rota     │                                                          │                    
-[2m7 [m#random           │ [1mWhile typing[m                                             │                    
-                    │   [1mEsc[m                Selection mode                      │                    
-[1mHome Lab[m            │   [1m↑[m                  Selection mode, input empty         │                    
-[2mhome.example[m        │   [1mBackspace[m[2m, [m[1mCtrl+H[m  Delete backward                     │                    
-[2m8 [m#rm-1a07d4        │                                                          │                    
-[2m9 [m#rm-4f2a91        │ [1mSelection mode (Esc)[m                                     │                    
-[2m  [m#rm-8c11e0        │   [1m1-9[m                Room by number                      │                    
-[2m  [m#rm-c07e3b        │   [1mEsc[m[2m, [m[1mi[m             Back to the input                   │                    
-[2m  [m#rm-f3d2a6        │   [1mk[m[2m, [m[1m↑[m               Older message                       │                    
-                    │   [1mj[m[2m, [m[1m↓[m               Newer message                       │                    
+[2m3 [m#general          │   [2mF1[m                 This help                           │                    
+[2m4 [m#ops              │   [2mF2[m                 Preferences                         │                    
+[2m5 [m[2m ↳ [mdeploy friday  │                                                          │                    
+[2m6 [m[2m ↳ [mpager rota     │ [1mWhile typing[m                                             │                    
+[2m7 [m#random           │   [1mEsc[m                Selection mode                      │                    
+                    │   [1m↑[m                  Selection mode, input empty         │                    
+[1mHome Lab[m            │   [1mBackspace[m[2m, [m[1mCtrl+H[m  Delete backward                     │                    
+[2mhome.example[m        │                                                          │                    
+[2m8 [m#rm-1a07d4        │ [1mSelection mode (Esc)[m                                     │                    
+[2m9 [m#rm-4f2a91        │   [1m1-9[m                Room by number                      │                    
+[2m  [m#rm-8c11e0        │   [1mEsc[m[2m, [m[1mi[m             Back to the input                   │                    
+[2m  [m#rm-c07e3b        │   [1mk[m[2m, [m[1m↑[m               Older message                       │                    
+[2m  [m#rm-f3d2a6        │   [1mj[m[2m, [m[1m↓[m               Newer message                       │                    
                     │   [1mg[m                  Oldest message                      │                    
                     │   [1mG[m                  Newest message                      │                    
                     │   [1mSpace[m              Page down                           │                    
@@ -37,7 +36,8 @@
                     │   [1m?[m                  This help                           │                    
                     │   [1m,[m                  Preferences                         │                    
                     │                                                          │                    
-                    │ [2m  dim: if your terminal sends it[m                         │                    
+                    │ [1mPreferences (F2)[m                                         │                    
+                    │   [1me[m                  Edit config.toml, then apply it     │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

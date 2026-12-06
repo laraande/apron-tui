@@ -165,10 +165,16 @@ sending come in the next versions. What it has:
   where it comes from (`config.toml`, `default`, the locale or
   `NO_COLOR`), what it does and the values it takes; whether the record
   in Rex's panels is on; and, for each server, what you set in another
-  client: `dnd`, notifications paused, muted rooms. It changes nothing:
-  edit `config.toml`, then restart apron-tui. When the file has changed
-  since apron-tui started, it says so, and says when the new file would
-  not load. `Esc` or `q` closes it.
+  client: `dnd`, notifications paused, muted rooms. In it, `e` opens
+  `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
+  applies it when the editor exits; `r` reads the file again and applies
+  it, after you edit it somewhere else. The settings that changed are
+  marked with ✓. A file that does not load changes nothing, and it says
+  why. An editor that exits with an error (`:cq` in vim) applies nothing.
+  For an editor that opens a window, use its wait flag:
+  `VISUAL="code -w"`. Keys it does not know are named, in case of a typo.
+  When the file has changed since it was read, it says so. `servers.toml`,
+  the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
   instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
   Text you type stays in the input; `Enter` does not send yet.
@@ -523,7 +529,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored. `F2` in the UI shows what is in effect. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

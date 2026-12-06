@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -102,32 +104,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 			servers = append(servers, srv)
 		}
 	}
-	// config.toml's ascii, when set, overrides the locale (docs/DESIGN.md §8.1).
-	ascii := ui.ASCIILocale(env.getenv)
-	if cfg.ASCII != nil {
-		ascii = *cfg.ASCII
-	}
-	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
-		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter}
-	// docs/DESIGN.md §8.11: the record in the terminal unless notify
-	// leaves it out, the bell when notify names it; OSC 9 and 777 come
-	// with M4, and say so once.
-	opts.Status = cfg.Notify == nil || slices.Contains(cfg.Notify, "status")
-	opts.Bell = slices.Contains(cfg.Notify, "bell")
-	for _, s := range cfg.NotifyAbout {
-		opts.NotifyAbout |= map[string]client.NotifyWhy{"mentions": client.WhyMention,
-			"replies": client.WhyReply, "private": client.WhyPrivate, "joined": client.WhyJoined}[s]
-	}
-	var later []string
-	for _, o := range cfg.Notify {
-		if o != "bell" && o != "status" {
-			later = append(later, o)
-		}
-	}
-	if len(later) > 0 {
-		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
-	}
-	opts.Prefs = uiPrefs(env, dir, cfg)
+	opts := uiOptions(env, dir, cfg)
 	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1
@@ -169,10 +146,44 @@ func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
 	return srv
 }
 
+// uiOptions are the UI's Options from config.toml's settings in cfg and
+// the environment. A reload of config.toml (the Preferences' r and e,
+// slice M2.2h2) makes them again from the file as read then.
+func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
+	// config.toml's ascii, when set, overrides the locale (docs/DESIGN.md §8.1).
+	ascii := ui.ASCIILocale(env.getenv)
+	if cfg.ASCII != nil {
+		ascii = *cfg.ASCII
+	}
+	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter}
+	// docs/DESIGN.md §8.11: the record in the terminal unless notify
+	// leaves it out, the bell when notify names it; OSC 9 and 777 come
+	// with M4, and say so once.
+	opts.Status = cfg.Notify == nil || slices.Contains(cfg.Notify, "status")
+	opts.Bell = slices.Contains(cfg.Notify, "bell")
+	for _, s := range cfg.NotifyAbout {
+		opts.NotifyAbout |= map[string]client.NotifyWhy{"mentions": client.WhyMention,
+			"replies": client.WhyReply, "private": client.WhyPrivate, "joined": client.WhyJoined}[s]
+	}
+	var later []string
+	for _, o := range cfg.Notify {
+		if o != "bell" && o != "status" {
+			later = append(later, o)
+		}
+	}
+	if len(later) > 0 {
+		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
+	}
+	opts.Prefs = uiPrefs(env, dir, cfg)
+	return opts
+}
+
 // uiPrefs is what the Preferences overlay shows of config.toml (slice
 // M2.2h1): the file as read now, with the home directory as ~, and a
 // recheck that reads it again when the overlay opens (the M2.2h1
-// mockup's decision 5A).
+// mockup's decision 5A); the reload of r and the editor of e (slice
+// M2.2h2).
 func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 	shown := dir
 	if env.home != nil {
@@ -184,17 +195,78 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		}
 	}
 	path := filepath.Join(shown, config.ConfigFile)
+	// errText is err with the paths as shown; the file's own path once,
+	// before it, goes.
+	errText := func(err error) string {
+		msg := strings.ReplaceAll(err.Error(), dir, shown)
+		return strings.TrimPrefix(msg, path+": ")
+	}
+	editor, name := editorOf(env.getenv)
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(),
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
-		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter,
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, Unknown: cfg.Unknown,
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
-			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At}
+			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At, Settings: ch.Settings}
 			if ch.Err != nil {
-				// The paths as shown; the file's own path once, before.
-				msg := strings.ReplaceAll(ch.Err.Error(), dir, shown)
-				pc.Err = strings.TrimPrefix(msg, path+": ")
+				pc.Err = errText(ch.Err)
 			}
 			return pc
-		}}
+		},
+		// config.toml alone: servers.toml is read at the start only.
+		Reload: func() ui.PrefsReload {
+			n, err := config.LoadSettings(dir)
+			if err != nil {
+				return ui.PrefsReload{Err: errText(err)}
+			}
+			return ui.PrefsReload{Opts: uiOptions(env, dir, n), Same: n.Same(cfg)}
+		},
+		Edit: func() (*exec.Cmd, error) {
+			// The editor creates the file; the program never writes it
+			// (docs/DESIGN.md §7.1), only the directory, as login does.
+			if err := config.MakeDir(dir); err != nil {
+				return nil, errors.New(errText(err))
+			}
+			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), nil
+		},
+		Editor: name}
+}
+
+// editorOf is the editor to run, as git chooses it: $VISUAL, else $EDITOR,
+// else vi; and its name, for the Preferences' footer.
+func editorOf(getenv func(string) string) (cmd, name string) {
+	cmd = "vi"
+	for _, v := range []string{"VISUAL", "EDITOR"} {
+		if e := strings.TrimSpace(getenv(v)); e != "" {
+			cmd = e
+			break
+		}
+	}
+	// The command's name, past a wrapper such as "env LANG=C nvim" (the
+	// code review).
+	// env's options are skipped too, and the argument of -u, -C and -S.
+	words := strings.Fields(cmd)
+	name = words[len(words)-1]
+	inEnv := false
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		switch {
+		case filepath.Base(w) == "env" && i < len(words)-1:
+			inEnv = true
+		case strings.Contains(w, "=") && !strings.HasPrefix(w, "-"):
+		case inEnv && (w == "-u" || w == "-C" || w == "-S"):
+			i++
+		case inEnv && strings.HasPrefix(w, "-"):
+		default:
+			return cmd, filepath.Base(w) // the UI draws it through sanitize
+		}
+	}
+	return cmd, filepath.Base(name)
+}
+
+// editorCmd runs editor on path through the shell, as git does, so that
+// EDITOR="code -w" works; the path is the shell's $1, never part of its
+// text.
+func editorCmd(editor, path string) *exec.Cmd {
+	return exec.Command("/bin/sh", "-c", editor+` "$1"`, "sh", path)
 }

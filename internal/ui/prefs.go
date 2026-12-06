@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,9 +41,32 @@ type Prefs struct {
 	Notify, NotifyAbout  []string
 	ASCII                *bool
 	AwayAfter, IdleAfter time.Duration
+	// Unknown is the keys of config.toml this build does not know
+	// (config.Config.Unknown): ignored, and named (slice M2.2h2).
+	Unknown []string
 	// Recheck reads config.toml again (config.Recheck); nil: never
 	// changed. It is called off the update loop.
 	Recheck func() PrefsChange
+	// Reload reads config.toml again for r and after the editor (slice
+	// M2.2h2); nil: a restart is the only way to apply it. It is called
+	// off the update loop.
+	Reload func() PrefsReload
+	// Edit is the command that runs the editor on config.toml, for e
+	// (slice M2.2h2); nil: no editor. Editor is its name, for the footer
+	// and the hints ("nano").
+	Edit   func() (*exec.Cmd, error)
+	Editor string
+}
+
+// PrefsReload is what a reload of config.toml found: the Options it
+// makes (Opts.Prefs the file as read now), or why it does not load.
+type PrefsReload struct {
+	Opts Options
+	// Same: the file is as it was when the settings in effect were read.
+	Same bool
+	// Err is why the file does not load; "" when it loads. The settings
+	// in effect stay as they are.
+	Err string
 }
 
 // PrefsChange is what a recheck of config.toml found.
@@ -49,6 +74,9 @@ type PrefsChange struct {
 	Changed bool
 	At      time.Time // when; zero when it is gone or not known
 	Err     string    // why a restart would fail; "" when it would not
+	// Settings: Err is config.toml's own, so r would not apply it
+	// either; false when only servers.toml would stop a restart.
+	Settings bool
 }
 
 // prefsCheckMsg is a recheck's answer, for the opening n.
@@ -64,6 +92,7 @@ func (m *Shell) openPrefs() tea.Cmd {
 	m.push(modePrefs)
 	m.prefsScroll = 0
 	m.prefsOpen++
+	m.prefsNotices, m.prefsApplied = nil, nil
 	p := m.opts.Prefs
 	if p == nil || p.Recheck == nil {
 		return nil
@@ -83,6 +112,10 @@ func (m *Shell) prefsCheck(msg prefsCheckMsg) {
 // prefsKey handles a key while the Preferences are open, as helpKey does.
 func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	body := max(m.prefsGeom(m.width, m.height).rows-3, 1)
+	if a := lookup(k, modePrefs, false); a == actPrefsEdit || a == actPrefsReload {
+		cmd, _ := m.do(a, k, msg)
+		return cmd
+	}
 	switch a := lookupAnywhere(k); a {
 	case 0, actHelp, actPrefs, actNextRoom, actPrevRoom, actRoomByNumber:
 		// Rooms do not change behind it; it does not open again.
@@ -129,14 +162,57 @@ func (m *Shell) overlayPrefs(out []line, w, h int) {
 	body := g.rows - 3
 	maxTop := max(len(rows)-body, 0)
 	blk := overlayBody("Preferences", rows, min(m.prefsScroll, maxTop), body, g.inner, m.opts.ASCII)
-	sep := glyph(m.glyphs().sep, stFaint)
-	var foot line
-	end := glyph("Esc or q close", stFaint)
-	if scroll := glyph("j/k scroll", stFaint); maxTop > 0 && scroll.text.Width()+sep.text.Width()+end.text.Width() <= g.inner {
-		foot = line{scroll, sep}
-	}
-	blk = append(blk, append(foot, end).fit(g.inner))
+	blk = append(blk, m.prefsFooter(g.inner, maxTop > 0))
 	m.drawOverlay(out, w, g, blk)
+}
+
+// prefsFooter is the overlay's last row: e and r where they work, j/k
+// when it scrolls, and how to close it; what does not fit in w goes,
+// j/k first.
+func (m *Shell) prefsFooter(w int, scrolls bool) line {
+	p := m.opts.Prefs
+	var keys []string
+	if p != nil && p.Edit != nil {
+		keys = append(keys, "e edit")
+	}
+	if p != nil && p.Reload != nil {
+		keys = append(keys, "r reload")
+	}
+	scroll := []string(nil)
+	if scrolls {
+		scroll = []string{"j/k scroll"}
+	}
+	sep := glyph(m.glyphs().sep, stFaint)
+	for _, parts := range [][]string{
+		slices.Concat(keys, scroll, []string{"Esc or q close"}),
+		slices.Concat(keys, []string{"Esc or q close"}),
+		{"Esc or q close"},
+	} {
+		var l line
+		for i, s := range parts {
+			if i > 0 {
+				l = append(l, sep)
+			}
+			l = append(l, glyph(s, stFaint))
+		}
+		if l.width() <= w || len(parts) == 1 {
+			return l.fit(w)
+		}
+	}
+	return nil
+}
+
+// unknownKeys is the notice for keys of config.toml this build does not
+// know: at most five named.
+func unknownKeys(u []string) string {
+	names := strings.Join(u, ", ")
+	if len(u) > 5 {
+		names = fmt.Sprintf("%s and %d more", strings.Join(u[:5], ", "), len(u)-5)
+	}
+	if len(u) == 1 {
+		return "Unknown key " + names + ": ignored (a typo, or a newer apron-tui's)."
+	}
+	return "Unknown keys " + names + ": ignored (typos, or a newer apron-tui's)."
 }
 
 // prefsRows are the Preferences' rows at width w: the file, the settings
@@ -153,10 +229,14 @@ func (m *Shell) prefsRows(w int) []line {
 		}
 	}
 	notice := func(s string, st style) {
+		lead0 := "! "
+		if st == stApplied {
+			lead0 = m.glyphs().applied
+		}
 		for i, l := range wrapWords(s, w-2) {
 			lead := "  "
 			if i == 0 {
-				lead = "! "
+				lead = lead0
 			}
 			out = append(out, line{glyph(lead, st), glyph(l, st)}.fit(w))
 		}
@@ -166,32 +246,66 @@ func (m *Shell) prefsRows(w int) []line {
 		path = "config.toml"
 	}
 	ch := m.prefsChange
+	reload := p.Reload != nil
+	quiet := !ch.Changed && ch.Err == "" && len(m.prefsNotices) == 0
 	switch {
-	case !p.Found && !ch.Changed && ch.Err == "":
+	case p.Found:
+		text("Read at "+m.when(p.ReadAt)+" from "+path, stFaint)
+	case quiet:
 		text("No config.toml: every setting is its default.", stPlain)
-		text("To change: create "+path+", then restart apron-tui.", stFaint)
+	case !p.ReadAt.IsZero():
+		text("No config.toml at "+m.when(p.ReadAt)+": every setting is its default.", stFaint)
 	default:
-		if p.Found {
-			text("Read at "+m.when(p.ReadAt)+" from "+path, stFaint)
-		} else {
-			text("No config.toml at the start: every setting is its default.", stFaint)
+		text("No config.toml at the start: every setting is its default.", stFaint)
+	}
+	at := "Changed since"
+	if !ch.At.IsZero() {
+		at = "Changed at " + m.when(ch.At)
+	}
+	switch {
+	case len(m.prefsNotices) > 0:
+		// What the last reload or edit said (slice M2.2h2).
+		for _, n := range m.prefsNotices {
+			notice(n.text, map[noticeKind]style{noticeErr: stError, noticeWarn: stWarn, noticeOK: stApplied}[n.kind])
 		}
-		at := "Changed since"
-		if !ch.At.IsZero() {
-			at = "Changed at " + m.when(ch.At)
-		}
-		switch {
-		case ch.Err != "" && !ch.Changed:
-			// The file is as read, but something else would stop a
-			// restart: its mode, or servers.toml (the code review).
-			notice("A restart would fail: "+ch.Err, stError)
-		case ch.Err != "":
-			notice(at+", and a restart would fail: "+ch.Err, stError)
-		case ch.Changed:
-			notice(at+". Restart apron-tui to apply it.", stWarn)
-		default:
-			text("To change: edit it, then restart apron-tui.", stFaint)
-		}
+	case ch.Err != "" && !ch.Changed:
+		// The file is as read, but something else would stop a
+		// restart: its mode, or servers.toml (the code review).
+		notice("A restart would fail: "+ch.Err, stError)
+	case ch.Err != "" && reload && ch.Settings:
+		notice(at+", and it does not load: "+ch.Err+"."+m.editAgain(), stError)
+	case ch.Err != "" && reload:
+		// servers.toml: r applies config.toml all the same.
+		notice(at+". r applies it; a restart would fail: "+ch.Err, stError)
+	case ch.Err != "":
+		notice(at+", and a restart would fail: "+ch.Err, stError)
+	case ch.Changed && reload:
+		notice(at+". r applies it.", stWarn)
+	case ch.Changed:
+		notice(at+". Restart apron-tui to apply it.", stWarn)
+	}
+	if u := p.Unknown; len(u) > 0 {
+		// A typo, or a setting of a newer build: config.toml has no
+		// version (docs/DESIGN.md §7.7), so it is ignored, and named.
+		notice(unknownKeys(u), stWarn)
+	}
+	editor := p.Editor
+	if editor == "" {
+		editor = "your editor"
+	}
+	switch {
+	case p.Edit != nil && p.Found:
+		text("To change: e edits it in "+editor+"; or edit it elsewhere, then r.", stFaint)
+	case p.Edit != nil:
+		text("To change: e creates it in "+editor+"; or create "+path+", then r.", stFaint)
+	case reload && p.Found:
+		text("To change: edit it, then r.", stFaint)
+	case reload:
+		text("To change: create "+path+", then r.", stFaint)
+	case p.Found && quiet:
+		text("To change: edit it, then restart apron-tui.", stFaint)
+	case quiet:
+		text("To change: create "+path+", then restart apron-tui.", stFaint)
 	}
 	gap := func() { out = append(out, line{}.fit(w)) }
 	head := func(s line) { gap(); out = append(out, s.fit(w)) }
@@ -199,8 +313,12 @@ func (m *Shell) prefsRows(w int) []line {
 	// row, the source at the right, or before what it does where it does
 	// not fit; what it does below, dim.
 	setting := func(name string, value line, source, does string) {
-		lead := glyph("  "+fmt.Sprintf("%-*s", prefsName, name), stPlain)
-		valW := max(w-lead.text.Width(), 1)
+		lead := line{glyph("  "+fmt.Sprintf("%-*s", prefsName, name), stPlain)}
+		if slices.Contains(m.prefsApplied, name) {
+			// Changed by the last reload (decision 3A).
+			lead = line{glyph(m.glyphs().applied, stApplied), glyph(fmt.Sprintf("%-*s", prefsName, name), stApplied)}
+		}
+		valW := max(w-lead.width(), 1)
 		// A value wider than its column wraps at its spaces, under itself.
 		// One of several parts, such as a room and when its mute ends,
 		// goes on a row of its own first.
@@ -213,7 +331,7 @@ func (m *Shell) prefsRows(w int) []line {
 				}
 			}
 		}
-		first := line{lead}.cat(vals[0])
+		first := lead.cat(vals[0])
 		srcSt := stFaint
 		if source == "config.toml" {
 			srcSt = stBold
@@ -228,7 +346,7 @@ func (m *Shell) prefsRows(w int) []line {
 		}
 		out = append(out, first.fit(w))
 		for _, v := range vals[1:] {
-			out = append(out, line{glyph(strings.Repeat(" ", lead.text.Width()), stPlain)}.cat(v).fit(w))
+			out = append(out, line{glyph(strings.Repeat(" ", lead.width()), stPlain)}.cat(v).fit(w))
 		}
 		if does == "" {
 			return

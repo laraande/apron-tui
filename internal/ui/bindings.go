@@ -48,6 +48,9 @@ const (
 	actRetry // R on a selected failure row or retry notice
 	// The Preferences overlay (slice M2.2h1).
 	actPrefs
+	// In the Preferences (slice M2.2h2).
+	actPrefsEdit   // edit config.toml in the editor, then apply it
+	actPrefsReload // read config.toml again, and apply it
 )
 
 // scope is where a key has its binding.
@@ -59,6 +62,7 @@ const (
 	emptyInput        // the input has the keys and holds no text
 	inSelection       // selection mode
 	inRooms           // the sidebar cursor (ROOMS, slice M2.2d4)
+	inPrefs           // the Preferences overlay (PREFS, slice M2.2h2)
 )
 
 // binding is one key of an action.
@@ -150,6 +154,8 @@ var bindings = []row{
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
+	{act: actPrefsEdit, name: "Edit config.toml", keys: []binding{always("e", inPrefs)}, works: true, help: "Edit config.toml, then apply it"},
+	{act: actPrefsReload, name: "Reload config.toml", keys: []binding{always("r", inPrefs)}, works: true, help: "Read config.toml again, apply it"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).
@@ -199,6 +205,10 @@ func lookup(key string, md mode, empty bool) action {
 				}
 			case inRooms:
 				if md != modeRooms {
+					continue
+				}
+			case inPrefs:
+				if md != modePrefs {
 					continue
 				}
 			case anywhere:
