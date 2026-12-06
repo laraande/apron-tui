@@ -174,6 +174,7 @@ type fakeRex struct {
 	exitCode   int
 	exitOnKeys bool // the quit keys end the program
 	newID      int
+	records    []string // program_status answers, one per call; the last repeats
 }
 
 func (f *fakeRex) run(args ...string) ([]byte, error) {
@@ -202,6 +203,15 @@ func (f *fakeRex) run(args ...string) ([]byte, error) {
 		}
 		if asHTML { // as rex draws it: newlines in a pre block
 			s = `<div style="font-family: monospace; white-space: pre;">` + html.EscapeString(s) + "</div>"
+		}
+		return []byte(s), nil
+	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "program_status":
+		s := `{"records":[]}`
+		if len(f.records) > 0 {
+			s = f.records[0]
+		}
+		if len(f.records) > 1 {
+			f.records = f.records[1:]
 		}
 		return []byte(s), nil
 	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "process":
@@ -545,6 +555,7 @@ func TestRoomsAndPostsAgainstFakeServer(t *testing.T) {
 	for _, line := range []string{
 		"user bob guest Bob", "user carol guest", `room ops by bob with carol say "hi"`,
 		`post carol ops "from carol"`, `room lounge by bob`, `post carol lounge "joins first"`,
+		`post bob ops "hey carol" mention carol`,
 	} {
 		if err := r.do(mustParse(t, line)[0]); err != nil {
 			t.Fatalf("%s: %v", line, err)
@@ -556,6 +567,7 @@ func TestRoomsAndPostsAgainstFakeServer(t *testing.T) {
 		`room_set {"title":"ops"}`, `room_join {"room_id":"r-ops","user_id":"u-carol"}`,
 		`message {"body":{"text":"hi"},"room_id":"r-ops"}`, `message {"body":{"text":"from carol"},"room_id":"r-ops"}`,
 		`room_set {"title":"lounge"}`, `room_join {"room_id":"r-lounge"}`, `message {"body":{"text":"joins first"},"room_id":"r-lounge"}`,
+		`message {"body":{"mentions":["u-carol"],"text":"hey carol"},"room_id":"r-ops"}`,
 	}
 	if strings.Join(log, "\n") != strings.Join(want, "\n") {
 		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(log, "\n"), strings.Join(want, "\n"))
@@ -564,6 +576,8 @@ func TestRoomsAndPostsAgainstFakeServer(t *testing.T) {
 		{`room ops by bob`, "already made"},
 		{`room x by bob with me`, "needs `me email"},
 		{`room y by bob with dave`, "no user dave"},
+		{`post bob ops "x" mention me`, "needs `me email"},
+		{`post bob ops "x" mention dave`, "no user dave"},
 	} {
 		if err := r.do(mustParse(t, c.line)[0]); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.line, err)
@@ -883,5 +897,42 @@ func TestDriverResolvesABlockToItsSession(t *testing.T) {
 		if strings.Contains(c, "block:01a2") {
 			t.Errorf("a later call still names the block: %s", c)
 		}
+	}
+}
+
+// status checks apron-tui's record in the terminal (OSC 7501): done, from
+// apron-tui, with the message; none waits to be sure, as see-not does;
+// another program's record does not count.
+func TestStatusChecks(t *testing.T) {
+	rec := func(id, state, app, msg string) string {
+		return `{"records":[{"id":"` + id + `","state":"` + state + `","app":"` + app + `","msg":"` + msg + `","owner":{"pid":1}}]}`
+	}
+	f := &fakeRex{screens: []string{"x"}, records: []string{
+		`{"records":[]}`,
+		rec("unread", "done", "apron-tui", "2 mentions"),
+		rec("unread", "done", "apron-tui", "2 mentions"),
+		rec("build", "done", "cargo", "built"),
+	}}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	steps := mustParse(t, `check "shown"
+  status "2 mentions"
+check "gone"
+  status none
+check "wrong"
+  status "3 mentions"
+`)
+	res := r.play(steps)
+	if len(res) != 4 || res[1].err != nil || res[2].err != nil || res[3].err == nil {
+		t.Fatalf("results: %+v", res)
+	}
+	if !strings.Contains(res[3].err.Error(), `"app":"cargo"`) {
+		t.Errorf("the failure shows the records: %v", res[3].err)
+	}
+	if got := f.saw("block call -s"); len(got) == 0 || !strings.Contains(got[0], "-b c1 program_status") {
+		t.Errorf("calls: %q", got)
+	}
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "status\n")); err == nil {
+		t.Error("status without TEXT parsed")
 	}
 }

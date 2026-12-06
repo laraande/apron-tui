@@ -187,9 +187,14 @@ func (a *actor) join(room, userID string) error {
 	return err
 }
 
-// post sends a plain-text message to a room.
-func (a *actor) post(room, text string) error {
-	_, err := a.call("message", map[string]any{"room_id": room, "body": map[string]any{"text": text}})
+// post sends a plain-text message to a room, mentioning the user ids
+// (body.mentions: a mention in the text alone is none).
+func (a *actor) post(room, text string, mentions ...string) error {
+	body := map[string]any{"text": text}
+	if len(mentions) > 0 {
+		body["mentions"] = mentions
+	}
+	_, err := a.call("message", map[string]any{"room_id": room, "body": body})
 	return err
 }
 

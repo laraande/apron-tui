@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -37,6 +38,9 @@ type runner struct {
 	checks []checkReport // what the report shows, one per check (and setup)
 
 	judged string // the HTML of the screen the last check was judged on
+	// records are the terminal's program status records the last status
+	// check saw, as rex gave them.
+	records string
 
 	rec       *recorder     // the run's frames
 	seq       int           // the number of the step playing
@@ -221,7 +225,7 @@ func (r *runner) record(s step, err error) {
 		c.Status = "fail"
 		sh.Err = errText(err)
 	}
-	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
+	judged := judgedCmds[s.cmd]
 	switch b, ok := r.panes[s.pane]; {
 	case judged && r.judged != "":
 		sh.Screen = redraw(r.judged) // the very screen it was judged on
@@ -244,7 +248,7 @@ func errText(err error) string {
 // sends input, the panes as they are; for a failed step, the screen it
 // failed on (a check's own frames are kept while it waits, in expect).
 func (r *runner) snapAfter(s step, err error) {
-	judged := s.cmd == "see" || s.cmd == "see-not" || s.cmd == "row"
+	judged := judgedCmds[s.cmd]
 	var f *frame
 	switch {
 	case judged && err != nil && r.judged != "":
@@ -301,7 +305,7 @@ func (r *runner) do(s step) error {
 		return r.rex.keys(block, s.args)
 	case "type":
 		return r.rex.send(block, s.args[0])
-	case "see", "see-not", "row":
+	case "see", "see-not", "row", "status":
 		return r.expect(block, s)
 	}
 	return fmt.Errorf("unknown command")
@@ -529,7 +533,30 @@ func (r *runner) doPost(a []string) error {
 		}
 		r.members[id][a[0]] = true
 	}
-	return act.post(id, a[2])
+	var mentions []string
+	if len(a) > 3 {
+		for _, name := range a[4:] {
+			uid, err := r.userID(name)
+			if err != nil {
+				return err
+			}
+			mentions = append(mentions, uid)
+		}
+	}
+	return act.post(id, a[2], mentions...)
+}
+
+// userID is the user id of me (an email account) or of a user.
+func (r *runner) userID(name string) (string, error) {
+	switch {
+	case name == "me" && r.meID != "":
+		return r.meID, nil
+	case name == "me":
+		return "", fmt.Errorf("me needs `me email …` before it: a guest account's user id is new on every start")
+	case r.actors[name] != nil:
+		return r.actors[name].userID, nil
+	}
+	return "", fmt.Errorf("no user %s", name)
 }
 
 func (r *runner) doStart(pane string) error {
@@ -641,10 +668,46 @@ func (r *runner) expect(block string, s step) error {
 			since = time.Time{}
 		}
 		if time.Now().After(end) {
+			if s.cmd == "status" {
+				return fmt.Errorf("not so within %s; the terminal's records were: %s", r.timeout+settle, r.records)
+			}
 			return fmt.Errorf("not so within %s; the screen was:\n%s", r.timeout+settle, indent(last))
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
+}
+
+// judgedCmds are the checks judged on the pane: its screen, or the
+// terminal's record for it (status).
+var judgedCmds = map[string]bool{"see": true, "see-not": true, "row": true, "status": true}
+
+// statusID is the id of apron-tui's record in the terminal (OSC 7501;
+// internal/ui's StatusID, not imported: tools stay apart).
+const statusID = "unread"
+
+// statusHolds checks apron-tui's program status record in the pane, as
+// rex keeps it: `status none`, that there is none; `status TEXT`, that
+// it is done, from apron-tui, and says TEXT.
+func (r *runner) statusHolds(block, want string) (ok, negative bool, err error) {
+	out, err := r.rex.r.run("block", "call", "-s", r.rex.session, "-b", block, "program_status")
+	if err != nil {
+		return false, false, err
+	}
+	var p struct {
+		Records []struct {
+			ID, State, App, Msg string
+		} `json:"records"`
+	}
+	if err := json.Unmarshal(out, &p); err != nil {
+		return false, false, fmt.Errorf("rex program_status: %w", err)
+	}
+	r.records = strings.TrimSpace(string(out))
+	for _, rec := range p.Records {
+		if rec.ID == statusID {
+			return want != "none" && rec.State == "done" && rec.App == "apron-tui" && rec.Msg == want, false, nil
+		}
+	}
+	return want == "none", want == "none", nil
 }
 
 // holds evaluates a check once. negative is true for checks that must
@@ -657,6 +720,10 @@ func (r *runner) holds(block string, s step) (ok, negative bool, screen string, 
 		return
 	}
 	r.judged = h
+	if s.cmd == "status" {
+		ok, negative, err = r.statusHolds(block, s.args[0])
+		return ok, negative, "", err
+	}
 	runs := parseRuns(h)
 	var tb strings.Builder
 	for _, run := range runs {
