@@ -55,7 +55,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	timeout := fs.Duration("timeout", 5*time.Second, "how long a check waits for the screen")
 	size := fs.String("size", "100x30", "the client panes' size, COLUMNSxROWS")
 	window := fs.String("window", "handcheck", "the label of the rex window to use")
-	session := fs.String("session", os.Getenv("REX_SESSION"), "the rex session (default $REX_SESSION)")
+	session := fs.String("session", "", "the rex session, or the full ID of a block in it, block:<uuid> (default $REX_BLOCK: this terminal's)")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: handcheck [flags] [scenario.hc...]\n\nWith no scenario: those the pull request (-pr) or this checkout adds or changes.")
 		fs.PrintDefaults()
@@ -67,8 +67,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if _, err := fmt.Sscanf(*size, "%dx%d", &cols, &rows); err != nil || cols < 20 || rows < 5 {
 		return fmt.Errorf("-size %q: want COLUMNSxROWS, such as 100x30", *size)
 	}
+	*session = sessionOr(*session)
 	if *session == "" {
-		return fmt.Errorf("no rex session: run it in rex, or pass -session")
+		return fmt.Errorf("no rex session: REX_BLOCK is not set; run it in a rex terminal, or pass -session")
 	}
 	if *pr != "" && *ref != "" {
 		return fmt.Errorf("-pr and -ref: give one")
@@ -281,3 +282,13 @@ func pageBudget(rep report) int {
 // inputWait is how long a step that sends input waits for the screen to
 // change before the recording takes its frame.
 const inputWait = 500 * time.Millisecond
+
+// sessionOr is the -session flag, or this terminal's block: Rex sets
+// REX_BLOCK in each terminal (not REX_SESSION, since its 0.1.0-preview.23),
+// and a block's full ID names the session that holds it.
+func sessionOr(flag string) string {
+	if flag != "" {
+		return flag
+	}
+	return os.Getenv("REX_BLOCK")
+}

@@ -38,7 +38,9 @@ judged on, as text: no paths and no server log (it is public). It is not
 posted if it still names your user.
 
 It needs `../apron-server-go` beside this repository with the commit named
-in `handcheck.conf`, and rex. `go run ./tools/handcheck -help` lists the
+in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex
+terminal, which sets `REX_BLOCK` (the runner uses that terminal's
+session; `-session` picks another). `go run ./tools/handcheck -help` lists the
 flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).
 
 ## Judging a run: the report, not the panes

@@ -451,6 +451,7 @@ func TestSetupErrors(t *testing.T) {
 }
 
 func TestRunFlags(t *testing.T) {
+	t.Setenv("REX_BLOCK", "") // as outside rex
 	var out strings.Builder
 	for _, c := range []struct {
 		args []string
@@ -833,5 +834,54 @@ func TestBuildCacheKeyedByPackage(t *testing.T) {
 	b, _, err := buildClientAt(repo, "HEAD", "./cmd/b", cache)
 	if err != nil || a == b {
 		t.Errorf("two packages, one binary: %s %s %v", a, b, err)
+	}
+}
+
+func TestSessionFromRexBlock(t *testing.T) {
+	// Rex sets REX_BLOCK in its terminals, not REX_SESSION (since its
+	// 0.1.0-preview.23); a block's ID names its session.
+	var out strings.Builder
+	missing := filepath.Join(t.TempDir(), "missing.hc")
+	t.Setenv("REX_SESSION", "")
+	t.Setenv("REX_BLOCK", "block:01a2")
+	if err := run([]string{missing}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Errorf("with REX_BLOCK: %v", err)
+	}
+	t.Setenv("REX_BLOCK", "")
+	if err := run([]string{missing}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no rex session") || !strings.Contains(err.Error(), "REX_BLOCK") {
+		t.Errorf("without REX_BLOCK: %v", err)
+	}
+}
+
+func TestSessionDefaultsToRexBlock(t *testing.T) {
+	t.Setenv("REX_BLOCK", "block:01a2")
+	if got := sessionOr(""); got != "block:01a2" {
+		t.Errorf("no -session: %q", got)
+	}
+	if got := sessionOr("session:9"); got != "session:9" {
+		t.Errorf("-session given: %q", got)
+	}
+}
+
+func TestDriverResolvesABlockToItsSession(t *testing.T) {
+	// A block's session is read once, so a run keeps it if the block
+	// closes or moves.
+	f := &fakeRex{
+		windows: `{"session_id":"session:9","windows":[{"window_id":"w2","label":"handcheck"}]}`,
+		blocks:  `{"blocks":[]}`,
+		html:    "x",
+	}
+	d := &rexDriver{r: f, session: "block:01a2", window: "handcheck"}
+	if err := d.clear(); err != nil {
+		t.Fatal(err)
+	}
+	d.capture("b", true)
+	if d.session != "session:9" {
+		t.Errorf("session %q", d.session)
+	}
+	for _, c := range f.calls[1:] {
+		if strings.Contains(c, "block:01a2") {
+			t.Errorf("a later call still names the block: %s", c)
+		}
 	}
 }
