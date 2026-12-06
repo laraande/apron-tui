@@ -7,7 +7,9 @@
 // when there are any, with the ones open pull requests propose; and on
 // main, health.html, the repo's health from the days' numbers the site
 // keeps in data/health and the reviews of -health (docs/health), with a
-// page per review in health/. Every page has a breadcrumb trail, and the site's copy of each mockup gets
+// page per review in health/; and on main, a link to the hand checks
+// that tools/handcheck publishes under handcheck/, when there are some.
+// Every page has a breadcrumb trail, and the site's copy of each mockup gets
 // one as a bar after <body> (the files in docs/mockups are left as they
 // are). It is repo tooling, not part of apron-tui.
 //
@@ -164,6 +166,7 @@ func run(args []string) error {
 			return err
 		}
 		pg.Health = buildHealth(days, reviews)
+		pg.HandChecks = hasHandChecks(*site)
 	}
 	type file struct {
 		page, out string

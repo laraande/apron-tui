@@ -126,7 +126,8 @@ type pubHeader struct {
 	OnMain                                 bool
 	Redacted                               string
 	Again                                  string
-	Others                                 []pubLink // the run's other scenario pages, if any
+	Others                                 []pubLink     // the run's other scenario pages, if any
+	Crumbs                                 template.HTML // the way back to the site
 }
 
 type pubLink struct{ Href, Name, Status string }
@@ -429,6 +430,11 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 	for i := range reps {
 		hdrs[i] = &pubHeader{PR: o.pr, Head: head[:12], Runner: name, RunnerCommit: runnerCommit[:12], OnMain: onMain,
 			Server: short(srvCommit), Again: rec.Again}
+		scenario := ""
+		if several {
+			scenario = reps[i].relPath
+		}
+		hdrs[i].Crumbs = crumbsHTML(runCrumbs(o.pr, head[:12], scenario))
 		if several {
 			for j, q := range reps {
 				if j != i {
@@ -490,7 +496,7 @@ func (p *publication) render() error {
 		}
 		var b strings.Builder
 		if err := runIndex.Execute(&b, map[string]any{"PR": p.hdrs[0].PR, "Head": p.hdrs[0].Head, "Links": links,
-			"Broken": rec.Scenarios[len(p.reps):]}); err != nil {
+			"Broken": rec.Scenarios[len(p.reps):], "Crumbs": crumbsHTML(runCrumbs(p.hdrs[0].PR, p.hdrs[0].Head, ""))}); err != nil {
 			return err
 		}
 		p.files["index.html"] = []byte(b.String())
@@ -549,8 +555,9 @@ var runIndex = template.Must(template.New("index").Parse(`<!DOCTYPE html>
 <html lang="en"><head>` + reportPolicy + `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hand check #{{.PR}} at {{.Head}}</title>
-<style>body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222}.pass{color:#1a7f37}.fail{color:#cf222e}</style>
+<style>body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222}.pass{color:#1a7f37}.fail{color:#cf222e}` + crumbsCSS + `</style>
 </head><body>
+{{.Crumbs}}
 <h1>Hand check of pull request #{{.PR}} at {{.Head}}</h1>
 <ul>{{range .Links}}<li class="{{.Status}}">{{if eq .Status "pass"}}✓{{else}}✗{{end}} <a href="{{.Href}}">{{.Name}}</a></li>
 {{end}}{{range .Broken}}<li class="fail">✗ {{.Path}} could not run: {{.Error}}</li>
