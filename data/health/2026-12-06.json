@@ -1,32 +1,32 @@
 {
  "date": "2026-12-06",
- "commit": "abc1885f7f1e72f879a99adafbf37ff541161fff",
+ "commit": "d7bff6f7b4a438672941b1f6283efa01f4c0556d",
  "lines": {
   "ci": 671,
-  "docs": 11773,
+  "docs": 11893,
   "integration": 187,
-  "production": 20886,
-  "testdata": 4589,
+  "production": 21341,
+  "testdata": 4973,
   "testinfra": 613,
-  "tests": 28118,
+  "tests": 28611,
   "tooling": 11988,
-  "website": 10148
+  "website": 10510
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 6109,
-   "tests": 5718
+   "code": 6500,
+   "tests": 6079
   },
   {
    "path": "internal/client",
    "code": 3871,
-   "tests": 7391
+   "tests": 7419
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3447,
-   "tests": 5376
+   "code": 3476,
+   "tests": 5421
   },
   {
    "path": "internal/store",
@@ -70,8 +70,8 @@
   },
   {
    "path": "internal/config",
-   "code": 336,
-   "tests": 439
+   "code": 371,
+   "tests": 498
   },
   {
    "path": "internal/out",
@@ -94,7 +94,7 @@
    "cmd/apron-tui/tail.go:242,253"
   ],
   [
-   "internal/ui/help.go:489,494",
+   "internal/ui/help.go:511,516",
    "internal/ui/switcher.go:180,185"
   ],
   [
@@ -102,14 +102,20 @@
    "internal/ui/view.go:47,48"
   ]
  ],
- "funcs": 1131,
- "avg_cyclo": 5.35,
+ "funcs": 1150,
+ "avg_cyclo": 5.37,
  "hot": [
   {
    "score": 70,
    "pkg": "main",
    "func": "(*pageSignIn).wait",
    "at": "cmd/apron-tui/signin.go:642"
+  },
+  {
+   "score": 69,
+   "pkg": "ui",
+   "func": "(*Shell).prefsRows",
+   "at": "internal/ui/prefs.go:144"
   },
   {
    "score": 57,
@@ -179,7 +185,7 @@
   },
   {
    "file": "internal/ui/view.go",
-   "lines": 895
+   "lines": 910
   },
   {
    "file": "cmd/apron-tui/tail.go",
