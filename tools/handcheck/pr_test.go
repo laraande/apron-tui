@@ -3,10 +3,13 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -186,7 +189,7 @@ func TestRunnerHint(t *testing.T) {
 	parse := fmt.Errorf("x.hc:17: status: %w", errUnknownCommand)
 	got := runnerHint(parse, "80", "/home/u/apron-tui", true)
 	for _, want := range []string{"x.hc:17: status: unknown command", "changes the runner",
-		"git -C /home/u/apron-tui worktree add --detach /home/u/apron-tui-pr80 refs/handcheck/pr-80", "cd /home/u/apron-tui-pr80 && make handcheck PR=80", "can't be published"} {
+		"cd /home/u/apron-tui && make handcheck PR=80 RUNNER=pr", "can't be published"} {
 		if !strings.Contains(got.Error(), want) {
 			t.Errorf("lacks %q:\n%s", want, got)
 		}
@@ -235,5 +238,95 @@ func TestUnknownCommandIsErrUnknownCommand(t *testing.T) {
 	_, err := parseFile(p)
 	if !errors.Is(err, errUnknownCommand) || !strings.Contains(err.Error(), "x.hc:3: frobnicate: unknown command") {
 		t.Errorf("err %v", err)
+	}
+}
+
+func TestWithPRRunner(t *testing.T) {
+	_, clone := prRepos(t)
+	t.Chdir(clone)
+	orig := runChild
+	t.Cleanup(func() { runChild = orig })
+	wt := prWorktree(clone, "7")
+	for _, childErr := range []error{nil, errFailed} {
+		var gotDir string
+		var gotArgs []string
+		runChild = func(dir string, args []string, _ io.Reader, _ io.Writer) error {
+			gotDir, gotArgs = dir, args
+			if _, err := os.Stat(filepath.Join(dir, "handcheck", "new.hc")); err != nil {
+				t.Errorf("the worktree is not the pull request's: %v", err)
+			}
+			return childErr
+		}
+		var out strings.Builder
+		err := run([]string{"with-pr-runner", "7", "-pr", "7", "-comment", "no"}, strings.NewReader(""), &out)
+		if err != childErr {
+			t.Errorf("err %v, want %v", err, childErr)
+		}
+		if gotDir != wt || strings.Join(gotArgs, " ") != "-pr 7 -comment no" {
+			t.Errorf("ran in %s with %q", gotDir, gotArgs)
+		}
+		if _, err := os.Stat(wt); !os.IsNotExist(err) {
+			t.Errorf("the worktree is still there: %v\n%s", err, out.String())
+		}
+		if !strings.Contains(out.String(), "removed the worktree") || !strings.Contains(out.String(), "can't be published") {
+			t.Errorf("printed:\n%s", out.String())
+		}
+	}
+	// Something in the way: refused, and left alone.
+	os.MkdirAll(wt, 0o755)
+	err := run([]string{"with-pr-runner", "7", "-pr", "7"}, strings.NewReader(""), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "in the way") {
+		t.Errorf("err %v", err)
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Error("removed a folder it didn't make")
+	}
+	// Not a pull request number.
+	if err := run([]string{"with-pr-runner", "7; rm -rf /"}, strings.NewReader(""), io.Discard); err == nil {
+		t.Error("accepted a bad number")
+	}
+}
+
+func TestFlagValue(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "origin"}, {[]string{"-remote", "up"}, "up"}, {[]string{"--remote=up"}, "up"}, {[]string{"-pr", "7", "-remote=up", "x.hc"}, "up"},
+		{[]string{"remote", "x.hc"}, "origin"}, {[]string{"-pr", "7", "remote"}, "origin"},
+	} {
+		if got := flagValue(tc.args, "remote", "origin"); got != tc.want {
+			t.Errorf("%q: %q", tc.args, got)
+		}
+	}
+}
+
+func TestWithPRRunnerSurvivesCtrlC(t *testing.T) {
+	_, clone := prRepos(t)
+	t.Chdir(clone)
+	orig := runChild
+	t.Cleanup(func() { runChild = orig })
+	runChild = func(string, []string, io.Reader, io.Writer) error {
+		// As Ctrl-C at the terminal: the runner gets it too, and stops.
+		syscall.Kill(os.Getpid(), syscall.SIGINT)
+		time.Sleep(200 * time.Millisecond)
+		return errors.New("signal: interrupt")
+	}
+	var out strings.Builder
+	run([]string{"with-pr-runner", "7", "-pr", "7"}, strings.NewReader(""), &out)
+	if _, err := os.Stat(prWorktree(clone, "7")); !os.IsNotExist(err) {
+		t.Errorf("the worktree survived Ctrl-C:\n%s", out.String())
+	}
+}
+
+func TestChildErr(t *testing.T) {
+	exit := func(code int) error {
+		return exec.Command("sh", "-c", "exit "+strconv.Itoa(code)).Run()
+	}
+	if childErr(nil) != nil || childErr(exit(1)) != errFailed {
+		t.Error("pass or a failed check mapped wrong")
+	}
+	if err := childErr(exit(2)); err == nil || errors.Is(err, errFailed) {
+		t.Errorf("a runner error became %v", err)
 	}
 }

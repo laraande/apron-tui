@@ -109,8 +109,12 @@ runner, and the permissions it needs) is planned in docs/HANDCHECK.md,
 The runner (`tools/handcheck`) is always this checkout's, never the
 pull request's: the pull request is the code under test. A pull request
 that adds a scenario command and uses it can't run with it until it
-merges; the runner says so and prints how to run it from a worktree of
-the pull request instead (a run that can't be published).
+merges; the runner says so. `make handcheck PR=<n> RUNNER=pr` runs the
+pull request's own runner instead, from a worktree of the pull request
+beside this checkout (`<checkout>-pr<n>`), which is removed when the run
+ends, Ctrl-C and a closed pane included. Such a run can't be published.
+If a run is killed outright, the next one says how to remove the
+worktree it left.
 
 It needs `../apron-server-go` beside this repository with the commit named
 in `handcheck.conf`, and rex 0.1.0-preview.23 or later: run it in a rex

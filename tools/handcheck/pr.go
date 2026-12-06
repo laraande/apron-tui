@@ -85,21 +85,16 @@ func runnerHint(err error, pr, checkout string, changesRunner bool) error {
 	if !errors.Is(err, errUnknownCommand) || !changesRunner {
 		return err
 	}
-	// The pull request's ref is in the checkout's repository: name it,
-	// whatever folder this runs in.
-	wt := filepath.Join(filepath.Dir(checkout), filepath.Base(checkout)+"-pr"+pr)
 	return fmt.Errorf(`%w
 
 Pull request %s changes the runner (tools/handcheck), and its scenario
 uses a command this checkout's runner doesn't have yet. Run it with the
-pull request's own runner, from a checkout of it:
+pull request's own runner (from a worktree of it, removed afterwards):
 
-  git -C %s worktree add --detach %s refs/handcheck/pr-%s
-  cd %s && make handcheck PR=%s
+  cd %s && make handcheck PR=%s RUNNER=pr
 
-(such a run can't be published: its runner is the code under review),
-or run it from here once the pull request is merged. When done:
-git -C %s worktree remove %s`, err, pr, checkout, wt, pr, wt, pr, checkout, wt)
+Such a run can't be published: its runner is the code under review. Or
+run it from here once the pull request is merged`, err, pr, checkout, pr)
 }
 
 // prScenarios writes the scenarios folder as pull request head has it

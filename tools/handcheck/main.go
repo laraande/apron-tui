@@ -46,6 +46,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) > 0 && args[0] == "publish" {
 		return publishLater(args[1:], stdin, stdout)
 	}
+	if len(args) > 0 && args[0] == "with-pr-runner" {
+		return withPRRunner(args[1:], stdin, stdout)
+	}
 	fs := flag.NewFlagSet("handcheck", flag.ContinueOnError)
 	client := fs.String("client", ".", "the checkout (or repository, with -ref or -pr) to build the client from")
 	ref := fs.String("ref", "", "build the client at this branch, tag or commit of -client's repository, as committed")
