@@ -123,6 +123,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="fix(client): count a room joined while running as unread (M2.2f1)"><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <span class="id">M2.2f</span> count a room joined while running as unread (M2.2f1)</li><li title="feat(ui): the bell, with notify and notify_about in config.toml (M2.2f2)"><a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <span class="id">M2.2f</span> the bell, with notify and notify_about in config.toml (M2.2f2)</li><li class="off" title="feat(ui): start in the last run&#39;s room, with the divider where you read to (M2.2f3)"><a href="https://github.com/laraande/apron-tui/pull/73">#73</a> start in the last run&#39;s room, with the divider where you read to (M2.2f3)</li><li class="off" title="build: a Makefile, and a hand-check runner played with make handcheck PR=N"><a href="https://github.com/laraande/apron-tui/pull/74">#74</a> a Makefile, and a hand-check runner played with make handcheck PR=N</li><li class="off" title="feat(handcheck): offer to post a pull request run&#39;s report as a comment"><a href="https://github.com/laraande/apron-tui/pull/75">#75</a> offer to post a pull request run&#39;s report as a comment</li><li class="off" title="docs(handcheck): recordings, publishing and independent runs for hand checks"><a href="https://github.com/laraande/apron-tui/pull/76">#76</a> recordings, publishing and independent runs for hand checks</li><li class="off" title="feat(handcheck): a recording of each run, with a frame stepper and playback"><a href="https://github.com/laraande/apron-tui/pull/77">#77</a> a recording of each run, with a frame stepper and playback</li><li class="off" title="fix(handcheck): find the rex session from REX_BLOCK"><a href="https://github.com/laraande/apron-tui/pull/78">#78</a> find the rex session from REX_BLOCK</li></ul></dd>
   <dt>To plan</dt><dd>2 of 8 in the plan</dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(handcheck): render what a run would publish, and check it (handcheck 2a)"><a href="https://github.com/laraande/apron-tui/pull/79">#79</a> render what a run would publish, and check it (handcheck 2a)</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/71">#71</a> count a room joined while running as unread (M2.2f1) · <a href="https://github.com/laraande/apron-tui/pull/78">#78</a> find the rex session from REX_BLOCK</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 8 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/71">#71</a></p><ul><li><b>Code review (high):</b> 6 findings.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (spec-architect):</b> found the same main problem as the code review, a missing track isn&#39;t a join, in three forms (history gained later, pending rooms at a disconnect, N70).</li><li><b>Re-check of the fixes:</b> found that the joined mark was never cleared, so a joined room you had read would turn all-unread again after an N3 restart.</li></ul>
@@ -134,8 +135,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/77">#77</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 2 important findings and 7 nits.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Re-check of the fixes:</b> no defects.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/78">#78</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high): 1 important finding, 4 nits.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Re-check of the fixes:</b> I re-read the fix diff myself and found nothing.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>30 runs: 27 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47561932360">tools/handcheck-comment</a>), 1 cancelled, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>29 runs: 28 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>31 runs: 28 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47561932360">tools/handcheck-comment</a>), 1 cancelled, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>30 runs: 29 passed, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 33 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
@@ -290,7 +291,8 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Open previews</h2>
- <p>No pull request has a preview now.</p>
+ <ul><li><a href="https://github.com/laraande/apron-tui/pull/79">#79</a> <span class="tag">draft</span> feat(handcheck): render what a run would publish, and check it (handcheck 2a)
+ <span class="links"><a class="mock" href="pr-preview/pr-79/mockups/handcheck-publish.html">handcheck-publish</a> · <a href="pr-preview/pr-79/">preview</a></span></li></ul>
 </section>
 <section>
  <h2>Repo health</h2>
@@ -299,7 +301,7 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Mockups</h2>
- <p><a href="mockups/">All 11 mockups →</a></p>
+ <p><a href="mockups/">All 11 mockups, 1 proposed change →</a></p>
 </section>
 </aside>
 </div>
