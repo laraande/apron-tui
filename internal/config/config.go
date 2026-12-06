@@ -95,10 +95,25 @@ type Config struct {
 	// "Notify me about", the triggers of §4.9.2); nil when the file does
 	// not set it, which is mentions, replies, and private.
 	NotifyAbout []string
+	// Unknown is the keys of config.toml this build does not know, sorted:
+	// a typo, or a newer build's setting. They are ignored, and the
+	// Preferences overlay names them (slice M2.2h2): the file has no
+	// version, so an older build must keep working with a newer file
+	// (docs/DESIGN.md §7.7).
+	Unknown []string
 	// Found reports whether config.toml was there; raw is what it held,
-	// for Recheck (the Preferences overlay, slice M2.2h1).
+	// for Recheck and Same (the Preferences overlay, slices M2.2h1–h2).
 	Found bool
 	raw   []byte
+}
+
+// settingKeys are the keys of config.toml this build knows.
+var settingKeys = []string{"ascii", "away_after", "idle_after", "notify", "notify_about"}
+
+// Same reports whether c and d were read from the same config.toml: both
+// without one, or with the same bytes.
+func (c Config) Same(d Config) bool {
+	return c.Found == d.Found && bytes.Equal(c.raw, d.raw)
 }
 
 // NotifyScopes are the values of `notify_about`.
@@ -125,8 +140,24 @@ type serversFile struct {
 //
 // config.toml is checked and parsed; its settings arrive with the code that
 // uses them. Keys this build does not know are ignored, so a newer file
-// still works.
+// still works; Unknown lists them.
 func Load(dir string) (Config, error) {
+	c, err := LoadSettings(dir)
+	if err != nil {
+		return c, err
+	}
+	var sf serversFile
+	if _, _, err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
+		return c, err
+	}
+	c.Servers = sf.Server
+	return c, nil
+}
+
+// LoadSettings reads config.toml in dir, as Load does, without
+// servers.toml: what a reload applies (slice M2.2h2). The directory is
+// checked as Load checks it.
+func LoadSettings(dir string) (Config, error) {
 	var c Config
 	if err := checkOwned(dir, true); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -178,12 +209,19 @@ func Load(dir string) (Config, error) {
 		}
 		c.NotifyAbout = n
 	}
-	var sf serversFile
-	if _, _, err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
-		return c, err
+	for k := range settings {
+		if !slices.Contains(settingKeys, k) {
+			c.Unknown = append(c.Unknown, k)
+		}
 	}
-	c.Servers = sf.Server
+	slices.Sort(c.Unknown)
 	return c, nil
+}
+
+// MakeDir creates the config directory, as login does (mode 0700), for an
+// editor to create config.toml in (slice M2.2h2). It never creates a file.
+func MakeDir(dir string) error {
+	return os.MkdirAll(dir, 0o700)
 }
 
 // fileVersion is the version key alone, read before the rest of the file:
@@ -288,6 +326,10 @@ type Change struct {
 	// Err is why a restart would fail now (Load's error), nil when it
 	// would not; also when the file is as read (its mode, servers.toml).
 	Err error
+	// Settings reports that Err is config.toml's own (LoadSettings fails
+	// too), so a reload would not apply it either; false when only
+	// servers.toml would stop a restart.
+	Settings bool
 }
 
 // Recheck reads config.toml in dir again and compares it with what Load
@@ -306,6 +348,8 @@ func Recheck(dir string, was Config) Change {
 	}
 	if _, err := Load(dir); err != nil {
 		ch.Err = err
+		_, err := LoadSettings(dir)
+		ch.Settings = err != nil
 	}
 	return ch
 }
