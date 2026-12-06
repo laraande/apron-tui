@@ -48,6 +48,7 @@ func (d *rexDriver) windowID() (string, error) {
 		return "", err
 	}
 	var l struct {
+		Session string `json:"session_id"`
 		Windows []struct {
 			ID    string `json:"window_id"`
 			Label string `json:"label"`
@@ -55,6 +56,11 @@ func (d *rexDriver) windowID() (string, error) {
 	}
 	if err := json.Unmarshal(out, &l); err != nil {
 		return "", fmt.Errorf("rex window list: %w", err)
+	}
+	// Given a block (this terminal's, by default), keep its session from
+	// here on: the run stays in it if the block closes or moves.
+	if l.Session != "" {
+		d.session = l.Session
 	}
 	for _, w := range l.Windows {
 		if w.Label == d.window {
