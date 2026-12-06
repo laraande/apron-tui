@@ -222,8 +222,9 @@ ol.steps label:hover{background:#f3f3f3}
 ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
 .sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
 </style>{{with .Rec}}<style>{{.CSS}}</style>{{end}}</head><body>
+{{with .Pub}}{{.Crumbs}}{{end}}
 <h1>{{.Scenario}}</h1>
-{{with .Pub}}{{.Crumbs}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
+{{with .Pub}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
 <span id="handcheck-published-by"></span>Redacted: {{.Redacted}}<br>
 <a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a>{{range .Others}} · <a href="{{.Href}}">{{.Name}}</a>{{end}}<br>
 Again: <code>{{.Again}}</code> <span class="meta">(it builds the pull request's head, which may have moved since {{.Head}})</span></div>

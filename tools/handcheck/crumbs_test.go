@@ -78,3 +78,14 @@ func TestPublishedPageHasCrumbs(t *testing.T) {
 		t.Errorf("the run's page lacks its breadcrumb")
 	}
 }
+
+func TestRunPageCrumbsAboveTheTitle(t *testing.T) {
+	f, _, _ := publishFixture(t)
+	var out strings.Builder
+	p := preparePublish(f.o, []*report{f.rep}, nil, &out)
+	page := string(p.files["index.html"])
+	nav, h1 := strings.Index(page, `<nav class="crumbs"`), strings.Index(page, "<h1>")
+	if nav < 0 || h1 < 0 || nav > h1 {
+		t.Errorf("the breadcrumb is not above the title (nav %d, h1 %d)", nav, h1)
+	}
+}
