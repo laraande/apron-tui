@@ -25,6 +25,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -155,11 +156,19 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		po := pubOptions{pr: *pr, remote: *remote, base: *baseBranch, runner: runnerDir, checkout: checkout,
 			baseRef: baseRef, prDir: prDir, stepMode: *stepMode, changed: changed}
 		p := preparePublish(po, reps, broken, stdout)
+		// Where this pull request's runs are published, to check the
+		// links its comment lists.
+		site := ""
+		if n, err := strconv.Atoi(*pr); err == nil {
+			if slug := githubSlug(remoteURLOf(checkout, *remote, false)); slug != "" {
+				site = prSite("https://github.com/"+slug, n)
+			}
+		}
 		handled, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
 		if perr != nil {
 			if !handled && *comment == "yes" {
 				// Not publishable, and the text-only comment asked for.
-				if cerr := offerComment(*comment, *pr, reps, broken, stdin, stdout); cerr != nil {
+				if cerr := offerComment(*comment, *pr, site, reps, broken, stdin, stdout); cerr != nil {
 					fmt.Fprintln(stdout, "handcheck:", cerr)
 				}
 			}
@@ -172,7 +181,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		if handled {
 			return err
 		}
-		return commentOutcome(err, offerComment(*comment, *pr, reps, broken, stdin, stdout), stdout)
+		return commentOutcome(err, offerComment(*comment, *pr, site, reps, broken, stdin, stdout), stdout)
 	}
 	if len(scripts) == 1 {
 		err := runnerHint(runOne(o, scripts[0], stdin, stdout), *pr, checkout, changesRunner)

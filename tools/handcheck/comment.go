@@ -94,7 +94,7 @@ func commentOutcome(runErr, commentErr error, out io.Writer) error {
 // offerComment asks (or is told) whether to post the run's report on
 // pull request n, and posts it. With mode yes, a comment that is not
 // posted is an error.
-func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io.Reader, out io.Writer) error {
+func offerComment(mode, n, site string, reps []*report, broken []scenarioErr, stdin io.Reader, out io.Writer) error {
 	if mode == "no" {
 		return nil
 	}
@@ -127,14 +127,14 @@ func offerComment(mode, n string, reps []*report, broken []scenarioErr, stdin io
 			return nil
 		}
 	}
-	url, err := postComment(n, body)
+	url, edited, err := postRun(n, body, reportEntry(reps, broken), site)
 	if err != nil {
 		if mode == "yes" {
 			return fmt.Errorf("%w: %v", errNotPosted, err)
 		}
 		return err
 	}
-	fmt.Fprintln(out, "posted:", url)
+	fmt.Fprintln(out, posted(url, edited))
 	return nil
 }
 

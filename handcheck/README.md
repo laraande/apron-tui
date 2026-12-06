@@ -37,6 +37,17 @@ commits tested, each check's result, and the screens each check was
 judged on, as text: no paths and no server log (it is public). It is not
 posted if it still names your user.
 
+Each runner keeps one comment per pull request: the first run posts it,
+and later runs (and publishing) edit it, with the latest run's report on
+top and a line for each earlier run (its commit, result and published
+page, or "not published": that report stays in the comment's edit
+history; the oldest are left out past 20, or to stay within GitHub's
+size limit). The runner finds its comment by a hidden first line naming
+it (`<!-- handcheck:mac -->` on a Mac, `handcheck:local` elsewhere) among
+the ones the signed-in `gh` user wrote; if it can't read the pull
+request's comments, it posts nothing. A run not built at a commit isn't
+listed: it posts a comment of its own, as before.
+
 After a `PR=` run the runner also renders what it would publish to this
 repository's Pages, into `publish/` beside the report: the run's page
 (the report with its recording, and a header saying what was tested, by

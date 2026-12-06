@@ -50,8 +50,9 @@ pull request shows it in up to three places:
    check was judged on as SVG images, or the recording (open question 3).
    It is posted only when the developer says yes, and only once the run's
    page is served (the runner waits for its URL to answer 200), so its
-   link (and any images) work when it appears. A new comment per run;
-   editing one comment per pull request instead is in docs/BACKLOG.md. The
+   link (and any images) work when it appears. One comment per pull
+   request and runner, edited on each run: the latest run on top, the
+   earlier ones a line each (handcheck/README.md). The
    Pi's runner posts no comment (its App can't); its check run links the
    page.
 2. **A page per run** on GitHub Pages (one page covering every scenario of
@@ -507,8 +508,7 @@ A later step could show the latest results in the project journal
 - **Flaky checks**: a failed run's failed scenarios are run again once; a
   failure is published only if the retry fails too, and a pass after a
   retry records the first run's failed checks in `run.json`.
-- **Later, in docs/BACKLOG.md**: one comment per pull request, edited on
-  each run; approved screen baselines.
+- **Later, in docs/BACKLOG.md**: approved screen baselines.
 
 ## Open questions
 
