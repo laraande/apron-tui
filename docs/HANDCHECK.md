@@ -464,7 +464,12 @@ failing `handcheck (pi)` is a reason to look, not a lock.
    only against the list). In 2a, a run with several scenarios gets a
    page each (`1-<name>.html`, ...) and an `index.html` listing them, as
    one page holds one recording of up to 16 MiB; the runner's name is
-   `mac` on macOS, and other systems don't publish yet.
+   `mac` on macOS, and other systems don't publish yet. In 2b, the copy
+   that passed the checks gets a `publish.json` beside it (each file's
+   sha256, the URL, the comment), and only a copy that still matches it
+   is published, by a run or by `handcheck publish <run dir>`; who
+   published it is stamped into `run.json` and the page after the
+   question.
 3. **Run metadata**: the full `run.json` (versions from `go version -m`,
    terminal settings fixed in `client-env`); `AT=<sha>` and `BASE=<sha>`;
    `-report DIR` (write the report where another machine can read it);
