@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 90,
+  "head": "2e37e19552918344c932e6f1309ff583cfb7dc53",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "5ea7f4def8d11eebc16fa56098becea1338c88f2",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-06T13:10:03-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h2.hc",
+      "sha256": "2d60c280099cddfc485f6089e57a025d4d460eec7a6a7b02ba7eaaea62a8ff10",
+      "checks": [
+        {
+          "label": "the footer offers e and r; the file has no config.toml yet",
+          "result": "pass"
+        },
+        {
+          "label": "r with no file: read again, nothing has changed",
+          "result": "pass"
+        },
+        {
+          "label": "r and e are keys of the Preferences only: r while typing is an r",
+          "result": "pass"
+        },
+        {
+          "label": "help lists e and r under Preferences (F2)",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=90",
+  "published_by": "laraande"
+}
