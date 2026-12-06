@@ -2446,7 +2446,7 @@ cannot be sent. A path that is not found says so, with the host name:
      `history`) also counts as sent (§4.8.3: the server answers a write
      that did not fail with 2xx): the row goes, with `shot.png sent`.
    - After an error status, a cancel, or a failed read, until the embed has
-     `url` or is gone (§4.8.3: each write finishes exactly once; N108), the
+     `url` or is gone (§4.8.3: each write finishes exactly once; N109), the
      row shows `shot.png: not sent? waiting for the server…` (`… offline`
      while disconnected). If the `PUT`'s request headers were never written
      (a connect error, or a cancel before that), no write started: with
@@ -2478,7 +2478,7 @@ cannot be sent. A path that is not found says so, with the host name:
    row adds `may have been sent`, and `R` sends it again with the same `id`,
    as D§5.4 does for a creating write. A result without `write_url` (N18):
    with `edit`, one save (step 9) leaves out the write-less `embed_id` and
-   adds a new `upload`, whose `write_url` comes in its result (N107);
+   adds a new `upload`, whose `write_url` comes in its result (N108);
    without `edit`, a failure row, the server drops the embed in time
    (§4.8.3), and `R` posts a new message. `pipe`'s delete-and-post-again
    (D§8.12) is not used: it would leave a tombstone and notify the
@@ -2508,7 +2508,7 @@ cannot be sent. A path that is not found says so, with the host name:
    `upload` fails to its row instead (it could add the file twice). A retry save
    whose result has no `write_url` first removes the embed it added (one
    more cleanup save), then falls back to a new message without the caption
-   (N107). `R` without `edit`, after the message was deleted, or after an
+   (N108). `R` without `edit`, after the message was deleted, or after an
    unknown outcome posts a new message: with the caption when the old
    message is gone, without it when the old message kept it or may have,
    so that it does not show twice.
@@ -3890,7 +3890,7 @@ Recovery is built and proven headless first, then the shell on top.
   `invalid_params` is rebuilt once; a tombstone ends the wait with nothing
   sent; after a reconnect without `history` the row says `unknown`; a
   result without `write_url` gives one save that adds a new `upload` (N18,
-  N107); the snapshot with `url` arriving before the 2xx shows the card;
+  N108); the snapshot with `url` arriving before the 2xx shows the card;
   an entry failed by an expired retry says `may have been sent` and is
   retried with the same `id`; a `PUT` still running across a reconnect
   without `history` settles from its answer, with no `R` meanwhile; a
