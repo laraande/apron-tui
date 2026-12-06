@@ -2708,9 +2708,9 @@ mockup; this is what it must cover.
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
   the sign-in (D§7.1), removing it is signing out, with a confirmation. The
-  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR`, and an
-  `apron-tui servers` command that prints the panel, are in
-  docs/BACKLOG.md.
+  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR` is
+  Preferences' `e` (slice M2.2h2, docs/PLAN.md); an `apron-tui servers`
+  command that prints the panel is in docs/BACKLOG.md.
 - `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
   prints what the panel's top shows of the server frame (title, protocol
   version, `agent`, sign-in schemes, capabilities) without signing in:
