@@ -140,7 +140,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Unread in Rex's own panels</h1>
 <p class="lede">Part <b>f4</b> of slice M2.2f, the last part of the unread work. f1–f3 put the unread marks inside apron-tui, which you only see while you look at its pane. In Rex, other programs (coding agents, builds) tell the terminal what state they are in with the <b>Program Status Protocol</b> (OSC 7501), and Rex shows it on the tab and in its watch panel, even while you are in another tab or session. This part has apron-tui do the same: while a <b>mention</b>, a <b>reply to you</b> or a <b>private message</b> is unread, it keeps one record in the terminal saying how many, and takes it away once you have read them.</p>
 <p class="lede">Fixed and not up for decision here: what counts (the same messages that ring the bell under <code>notify_about</code>, D§8.11: mentions, replies to you, private rooms; a muted room still counts its mentions, as for the bell); what "read" means (f1's read cursor, D§4.5); that nothing is sent unless the terminal answers the query. Tested in Rex 1.0.1 on 2026-12-05: it answers <code>states=idle,working,done,blocked,error</code>, keeps a <code>done</code> record with its message, and clears one record by its <code>id</code> without touching another program's.</p>
-<p class="lede">A solid orange frame marks what is <b>agreed</b>, a dashed one what is <b>proposed</b>; the others are shown with why they are passed over. Comments are welcome on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-05, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Terminal answers the query</span><div class="seg" data-k="supports"><button data-v="1">Yes (Rex)</button><button data-v="0">No (Ghostty, tmux)</button></div></div>
@@ -210,6 +210,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h2 class="sec">Agreed (2026-12-05)</h2>
 <ul class="plain">
 <li><b>Status by default, the bell opt-in</b> (1A): a bell by default annoys. <code>notify = ["status"]</code> is the default; <code>["status", "bell"]</code> gives both, <code>[]</code> neither. In a terminal that does not answer the query, the default writes nothing out of band; the marks in the sidebar and header stay.</li>
+<li><b>Decisions 2–5 and the smaller choices</b> as proposed: <code>done</code> (2A), counts only (3A), its own record <code>id=unread</code> (4A), the record kept while you look at apron-tui (5A).</li>
 <li><b>No breaking-change mark</b> on the commit for the new default: the bell default shipped the day before (#72), and its one user is the person who asked for the change.</li>
 </ul>
 
@@ -307,21 +308,21 @@ function opt(el,o){
  {title:"C · status where answered, else the bell",why:"Quiet in Rex, but the same program rings in Ghostty or Terminal.app; a default that depends on the terminal is hard to predict.",pre:'notify = "auto"'},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · done",state:"proposed",why:"\"The result is ready to look at and the user has not seen it yet\": what unread messages are. It survives the shell prompt, so it shows after apron-tui exits only if apron-tui fails to clear it.",pre:"state=done:id=unread:app=apron-tui:msg=…"},
+ {title:"A · done",state:"agreed",why:"\"The result is ready to look at and the user has not seen it yet\": what unread messages are. It survives the shell prompt, so it shows after apron-tui exits only if apron-tui fails to clear it.",pre:"state=done:id=unread:app=apron-tui:msg=…"},
  {title:"B · blocked, kind=question",why:"Seen in Rex before 1.0 as \"Waiting for an answer\" in red. Nothing is blocked: apron-tui goes on running. Rex drops a blocked record at the next shell prompt, and it would sit among agents that really wait for an answer.",pre:"state=blocked:kind=question:id=unread:app=apron-tui:msg=…"},
  {title:"C · idle with a message",why:"Idle is \"waiting for the user's next instruction\", which a chat client always is; terminals may drop it at the next prompt.",pre:"state=idle:id=unread:app=apron-tui:msg=…"},
 ].forEach(o=>opt("dec2",o));
 [
- {title:"A · counts only",state:"proposed",why:"Fixed words written by apron-tui: no text from the server reaches the terminal's chrome or, later, a push on the phone. Which room is in the sidebar, one key away.",pre:"2 mentions · 1 reply · 1 private message"},
+ {title:"A · counts only",state:"agreed",why:"Fixed words written by apron-tui: no text from the server reaches the terminal's chrome or, later, a push on the phone. Which room is in the sidebar, one key away.",pre:"2 mentions · 1 reply · 1 private message"},
  {title:"B · counts and the room",why:"More useful at a glance, but a room title is server text: it would need sanitizing for a place apron-tui does not draw, and it would show a private room's name in a panel others may see, and on the lock screen once Rex pushes it.",pre:"2 mentions in #ops · ken wrote to you"},
  {title:"C · no counts",why:"Says nothing a dot on the tab does not say already.",pre:"unread messages"},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · its own id, unread",state:"proposed",why:"Tested in Rex 1.0.1: a clear for id=unread removes only that record. A build's done record left in the pane before apron-tui started stays.",pre:"state=done:id=unread:app=apron-tui:msg=…\nstate=clear:id=unread"},
+ {title:"A · its own id, unread",state:"agreed",why:"Tested in Rex 1.0.1: a clear for id=unread removes only that record. A build's done record left in the pane before apron-tui started stays.",pre:"state=done:id=unread:app=apron-tui:msg=…\nstate=clear:id=unread"},
  {title:"B · the root record",why:"A clear with no id removes every record on the terminal, including another program's; and a shell or a wrapper that reports on the root record would overwrite apron-tui's.",pre:"state=done:app=apron-tui:msg=…\nstate=clear"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · keep the record",state:"proposed",why:"It says what is still unread, wherever you are; the terminal already hides marks for the tab you are in. It goes when the counts reach zero.",pre:"(the record stays until every counted message is read)"},
+ {title:"A · keep the record",state:"agreed",why:"It says what is still unread, wherever you are; the terminal already hides marks for the tab you are in. It goes when the counts reach zero.",pre:"(the record stays until every counted message is read)"},
  {title:"B · clear while attended",why:"Writes a clear and a new report each time focus comes and goes, and the record would be missing exactly when you switch away to check something else.",pre:"FocusIn  → state=clear:id=unread\nFocusOut → state=done:…"},
 ].forEach(o=>opt("dec5",o));
 render();
