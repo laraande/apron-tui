@@ -11,7 +11,7 @@ Design: `docs/DESIGN.md`. Plan and status: `docs/PLAN.md`. Open spec questions: 
   is **normative**. When code and spec disagree, the spec wins.
 - When the spec is ambiguous, write the question (with § refs and the interim
   choice) in `NOTES.md` instead of guessing silently.
-- Target protocol v10 (`apron-go/10`), stay compatible with v11 (public demo).
+- Target protocol v11 (`apron-go/11` and the public demo), stay compatible with v10.
   Never use a capability without checking `server.capabilities`; implement the
   section's fallback.
 - Cite § numbers in comments where code implements a spec rule.
@@ -25,7 +25,7 @@ Design: `docs/DESIGN.md`. Plan and status: `docs/PLAN.md`. Open spec questions: 
     test name in the Tracker row when it's written.
   - New ambiguity → new entry (next free number, never renumber) + Tracker row.
   - Every increment PR: update the Tracker (tests, `observed:` evidence from
-    apron-go/10 and the demo for *observe* rows, new rows) and list the changes
+    apron-go/11 and the demo for *observe* rows, new rows) and list the changes
     in the PR description.
   - Never post upstream issues to shazow/apron without the user approving the text.
 - Use the `spec-architect` subagent to review each increment PR against the spec
@@ -95,7 +95,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   - Docs-only PRs still get both reviews (they catch wrong security claims).
   - Before the reviews, for a PR that changes code: a hand check. Run the
     change against a local server (aprond from `../apron-server-go`, at its
-    last v10 commit for v10 behavior; in a rex pane if you have rex),
+    commit in handcheck/handcheck.conf (v11), or `3312b89`, its last v10 commit, for v10 behavior; in a rex pane if you have rex),
     exercise what it adds, and say in the PR whether it found anything.
     For a UI change, this is the PR's `handcheck/*.hc` scenario run with
     `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`),
