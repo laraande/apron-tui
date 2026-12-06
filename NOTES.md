@@ -48,6 +48,9 @@ evidence for N50; N58 added (the adapter's reading of the driver's contract).
 Revised on 2026-12-03 with M2.2a (`internal/render`): N75, N76, and N77
 added.
 
+Revised on 2026-12-06 with the design for sending files (`/upload`,
+`send`): N105 and N106 added; N23 now covers uploads too.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9,
 with its text in §4's method table and §5.5) and in skipping empty lines on
 byte streams (§1). `git diff protocol-v10 HEAD -- PROTOCOL.md` shows only
@@ -107,7 +110,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
-| N23 | Is `write_url` always same-origin? | observe | M4 | — | open, interim |
+| N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
@@ -189,6 +192,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observe on apron-go/11 and the demo what a timed mute echoes and whether `mute: false` comes at its end |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed` | open, interim; clarification needed |
+| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) uses the header and sniffs without it, 2026-12-06 |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) answers 413 `This upload is limited to N bytes`, 2026-12-06 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -640,7 +645,8 @@ network.
   the server's origin, and follows no redirects. The user can allow other
   origins per server (`pipe_write_origins` in the config; `--write-origin`
   for one run). A refusal names the origin and deletes the empty embed
-  message. Design §9.7, §8.12.
+  message. Design §9.7, §8.12. The same rule covers `/upload` and `send`
+  (Design §8.7, §8.12): they publish local files.
 
 ### N24. When is a backward history page invalid? (§4.3.2)
 
@@ -2472,6 +2478,59 @@ room's.
 - Code: `internal/client/bell.go` (`sendScope`), `internal/ui/prefs.go`
   (`mutedRooms`).
 - Tests: `TestN104_ThreadsOfMutedRoomNotListed`.
+
+### N105. The `Content-Type` of an upload's `PUT` (§4.8.3, §4.8.4)
+
+§4.8.3 says that the sender sends the content "as the body of an HTTP
+`PUT`", and §4.8.4 that the server SHOULD add `og` describing the file.
+Neither says whether the sender gives the file's type, or whether the
+server finds it itself. The type matters: it decides whether the server
+offers `og.image`, and how a browser treats the file when a reader opens
+`url`.
+
+- Question (upstream, clarification needed): should a client send
+  `Content-Type` with the `PUT`, and may a server trust it?
+- Interim: send `Content-Type` from the file's extension, through a small
+  table built into apron-tui (`png`, `jpg`, `gif`, `webp`, `pdf`, `txt`,
+  `log`, `md`, `json`, `csv`, `zip`, `gz`, `mp4`, `mp3`, ...), not the
+  system's MIME files, which differ between machines. An unknown extension
+  sends no `Content-Type`, so the server can sniff.
+- Observed: aprond at `3b08304` (`aprond/embeds.go`, `writeUpload`) uses
+  the header's type and sniffs the first bytes when there is none.
+- Design §8.7.
+- Tests: none yet (M4).
+
+### N106. An upload limit learned only after the message is published (§4.8.3)
+
+The server's limit on an upload is not in `server` or anywhere before the
+write: the client learns it from the error status of the `PUT` (§4.8.3: an
+error status with a plain-text reason). By then the message is published,
+and §4.8.3 says that the snapshot after a failed upload "has no embed". A
+message sent with no caption is left with no text and no embed.
+
+- Question (upstream, clarification needed): should the server advertise
+  its upload limit, or remove a message that is left empty when its only
+  upload fails?
+- Interim: the client acts on the server's snapshot after the write
+  (§4.8.3), not on the `PUT` alone. When that snapshot leaves the message
+  with no text and no embed, it is deleted (`message {message_id, room_id,
+  deleted: true}`, with `edit`); a message that still has a caption or
+  another upload (`send` with several files) is kept, and its failure row
+  says which file was not sent. A `write_url` refused by origin (N23) is
+  handled the same way, without waiting for the write to time out: with
+  `edit`, the client removes the embed at once (a save that leaves out its
+  `embed_id`, §4.8.2), or deletes the message when nothing else is left; a
+  caption is kept. Without `edit`, the server drops the embed when its
+  write does not start in time (§4.8.3), and an empty message stays; the
+  failure row says so. `R` sends the file again: as a save that
+  adds a new `upload` embed (§4.8.2: an embed without `embed_id` is new)
+  when the message was kept and the server has `edit`; as a new message
+  when it was deleted or there is no `edit`. Either way it opens and checks
+  the file again and asks again (Design §8.7, steps 1–2).
+- Observed: aprond at `3b08304` answers `413` with `This upload is limited
+  to N bytes` (20 MiB by default, and a total per message).
+- Design §8.7, §8.12.
+- Tests: none yet (M4).
 
 ## Closed
 
