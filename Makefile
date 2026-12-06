@@ -15,6 +15,7 @@ help:
 	@echo "make handcheck PR=73      the scenarios pull request 73 adds or changes, built at its head (no switch)"
 	@echo "    HC=handcheck/x.hc     one scenario of this checkout instead; HCFLAGS=-step to pause"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
+	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
 check:
@@ -35,7 +36,7 @@ conform:
 	fi
 
 handcheck:
-	go run ./tools/handcheck $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(HCFLAGS) $(HC)
+	go run ./tools/handcheck $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui

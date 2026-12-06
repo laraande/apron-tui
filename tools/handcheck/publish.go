@@ -83,6 +83,7 @@ type runRecord struct {
 	Scenarios   []scenarioRecord `json:"scenarios"`
 	Redacted    redactedRecord   `json:"redacted"`
 	Again       string           `json:"again"`
+	PublishedBy string           `json:"published_by,omitempty"` // the GitHub login, added by the publish step
 }
 
 type runnerRecord struct {
@@ -162,6 +163,17 @@ var goPaths = func() (modCache, goroot string) {
 	return strings.TrimSpace(l[0]), strings.TrimSpace(l[1])
 }
 
+// remoteURLOf is a remote's URL. Tests replace it (to push to a local
+// repository that stands for GitHub).
+var remoteURLOf = func(checkout, remote string, push bool) string {
+	args := []string{"remote", "get-url"}
+	if push {
+		args = append(args, "--push")
+	}
+	u, _ := git(checkout, append(args, "--", remote)...)
+	return u
+}
+
 // runnerName is the name of this machine's runner, from a fixed list
 // ("": none yet). Tests replace it.
 var runnerName = func() string {
@@ -190,19 +202,20 @@ func githubSlug(url string) string {
 // checks it. It prints where the copy is and either where it would go or
 // why it can't be published. The copy is written either way, for you to
 // read; it stays on this machine.
-func preparePublish(o pubOptions, reps []*report, broken []scenarioErr, out io.Writer) {
+func preparePublish(o pubOptions, reps []*report, broken []scenarioErr, out io.Writer) *publication {
 	if len(reps) == 0 || reps[0].Path == "" {
-		return
+		return nil
 	}
 	dir := filepath.Join(filepath.Dir(reps[0].Path), "publish")
 	p, err := buildPublish(o, reps, broken)
 	if err != nil {
 		fmt.Fprintln(out, "\nnot publishable:", err)
-		return
+		return nil
 	}
+	p.dir = dir
 	if err := p.write(dir); err != nil {
 		fmt.Fprintln(out, "\nhandcheck: the publishable copy:", err)
-		return
+		return nil
 	}
 	names := make([]string, 0, len(p.files))
 	for n := range p.files {
@@ -215,10 +228,15 @@ func preparePublish(o pubOptions, reps []*report, broken []scenarioErr, out io.W
 			fmt.Fprintln(out, "  -", r)
 		}
 		fmt.Fprintf(out, "the copy it would publish, kept here: %s\n", dir)
-		return
+		return p
+	}
+	if err := p.writeManifest(o); err != nil {
+		fmt.Fprintln(out, "\nhandcheck: the publishable copy:", err)
+		return nil
 	}
 	fmt.Fprintf(out, "\npublishable: %s\n             %s  (redacted: %s)\n             private hosts: %s\n             would go to %s\n",
 		dir, strings.Join(names, ", "), p.redactedText(), p.s.privateText(), p.url)
+	return p
 }
 
 // publication is the copy a run would publish: files by name, and the
@@ -227,7 +245,17 @@ type publication struct {
 	files   map[string][]byte
 	reasons []string
 	url     string
+	runDir  string // <commit>/<time>-<runner>, under handcheck/pr-<n>/
+	dir     string // where the copy is, on this machine
 	s       *scrubber
+
+	// What render draws from.
+	reps    []*report
+	broken  []scenarioErr
+	hdrs    []*pubHeader
+	pages   []string // each scenario's page name
+	several bool
+	rec     runRecord
 }
 
 func (p *publication) redactedText() string {
@@ -308,7 +336,7 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 	} else {
 		why("the runner is at a commit not on %s/main (a branch's runner can't be repeated by others)", o.remote)
 	}
-	remoteURL, _ := git(o.checkout, "remote", "get-url", "--", o.remote)
+	remoteURL := remoteURLOf(o.checkout, o.remote, false)
 	slug := githubSlug(remoteURL)
 	repoURL := ""
 	if slug == "" {
@@ -359,10 +387,7 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 	fmt.Sscanf(o.pr, "%d", &rec.PullRequest)
 	url := ""
 	if slug != "" {
-		// Where 2b will push it: handcheck/pr-<n>/<commit>/<time>-<runner>/.
-		owner, repo, _ := strings.Cut(slug, "/")
-		url = fmt.Sprintf("https://%s.github.io/%s/handcheck/pr-%d/%s/%s-%s/", strings.ToLower(owner), repo,
-			rec.PullRequest, head[:12], first.start.Format("20060102-150405"), name)
+		url = pagesURL(repoURL, rec.PullRequest, head[:12]+"/"+first.start.Format("20060102-150405")+"-"+name)
 	}
 	files := map[string][]byte{}
 	pages := make([]string, len(reps))   // each scenario's page name
@@ -412,36 +437,14 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 			}
 		}
 	}
+	p := &publication{files: files, s: s, url: url, reps: reps, broken: broken, hdrs: hdrs, pages: pages, several: several, rec: rec,
+		runDir: head[:12] + "/" + first.start.Format("20060102-150405") + "-" + name}
 	// Twice: the header says what was redacted, known once every page was.
-	pub := &publication{s: s}
 	for pass := 0; pass < 2; pass++ {
-		s.screens = nil
-		for i, r := range reps {
-			hdrs[i].Redacted = pub.redactedText()
-			page, err := s.page(r, hdrs[i])
-			if err != nil {
-				return nil, err
-			}
-			files[pages[i]] = page
-		}
-	}
-	if several {
-		var links []pubLink
-		for i, r := range reps {
-			links = append(links, pubLink{Href: pages[i], Name: r.relPath, Status: r.status()})
-		}
-		var b strings.Builder
-		if err := runIndex.Execute(&b, map[string]any{"PR": o.pr, "Head": head[:12], "Links": links, "Broken": rec.Scenarios[len(reps):]}); err != nil {
+		if err := p.render(); err != nil {
 			return nil, err
 		}
-		files["index.html"] = []byte(b.String())
 	}
-	rec.Redacted = redactedRecord{Secrets: len(s.hitSecrets), Paths: len(s.hitPaths)}
-	j, err := json.MarshalIndent(rec, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	files["run.json"] = append(j, '\n')
 
 	// What must not be in it: checked on every file, as published.
 	for _, n := range sortedKeys(files) {
@@ -450,7 +453,55 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 	for _, t := range s.screens {
 		reasons = append(reasons, s.leaks(t.where, t.text)...)
 	}
-	return &publication{files: files, reasons: dedupe(reasons), s: s, url: url}, nil
+	// What the push takes: names it accepts, and a run.json the lists read.
+	for _, n := range sortedKeys(files) {
+		if !pageNameRE.MatchString(n) {
+			why("the page name %q can't be published: name the scenario with letters, digits, '.', '_' or '-' (up to 80)", n)
+		}
+	}
+	if !runDirRE.MatchString(p.runDir) {
+		why("the run's folder %q can't be published", p.runDir)
+	}
+	if _, err := readRun(files["run.json"]); err != nil {
+		why("%v", err)
+	}
+	p.reasons = dedupe(reasons)
+	return p, nil
+}
+
+// render draws the pages, the index and run.json into p.files. Who
+// publishes it is stamped in later (stampPublisher), after the question.
+func (p *publication) render() error {
+	s := p.s
+	s.screens = nil
+	for i, r := range p.reps {
+		p.hdrs[i].Redacted = p.redactedText()
+		page, err := s.page(r, p.hdrs[i])
+		if err != nil {
+			return err
+		}
+		p.files[p.pages[i]] = page
+	}
+	rec := p.rec
+	if p.several {
+		var links []pubLink
+		for i, r := range p.reps {
+			links = append(links, pubLink{Href: p.pages[i], Name: r.relPath, Status: r.status()})
+		}
+		var b strings.Builder
+		if err := runIndex.Execute(&b, map[string]any{"PR": p.hdrs[0].PR, "Head": p.hdrs[0].Head, "Links": links,
+			"Broken": rec.Scenarios[len(p.reps):]}); err != nil {
+			return err
+		}
+		p.files["index.html"] = []byte(b.String())
+	}
+	rec.Redacted = redactedRecord{Secrets: len(s.hitSecrets), Paths: len(s.hitPaths)}
+	j, err := json.MarshalIndent(rec, "", "  ")
+	if err != nil {
+		return err
+	}
+	p.files["run.json"] = append(j, '\n')
+	return nil
 }
 
 func sortedKeys(m map[string][]byte) []string {
@@ -504,6 +555,6 @@ var runIndex = template.Must(template.New("index").Parse(`<!DOCTYPE html>
 <ul>{{range .Links}}<li class="{{.Status}}">{{if eq .Status "pass"}}✓{{else}}✗{{end}} <a href="{{.Href}}">{{.Name}}</a></li>
 {{end}}{{range .Broken}}<li class="fail">✗ {{.Path}} could not run: {{.Error}}</li>
 {{end}}</ul>
-<p><a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a></p>
+<p><span id="handcheck-published-by"></span><a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a></p>
 </body></html>
 `))

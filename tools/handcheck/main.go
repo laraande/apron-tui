@@ -43,6 +43,9 @@ func main() {
 var errFailed = errors.New("a check failed")
 
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) > 0 && args[0] == "publish" {
+		return publishLater(args[1:], stdin, stdout)
+	}
 	fs := flag.NewFlagSet("handcheck", flag.ContinueOnError)
 	client := fs.String("client", ".", "the checkout (or repository, with -ref or -pr) to build the client from")
 	ref := fs.String("ref", "", "build the client at this branch, tag or commit of -client's repository, as committed")
@@ -51,6 +54,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	baseBranch := fs.String("base", "main", "the branch that scenarios are changed against")
 	folder := fs.String("scenarios", "handcheck", "the folder of scenarios, in the repository")
 	comment := fs.String("comment", "ask", "after a -pr run, post the report as a comment on the pull request: ask (only at a terminal), yes or no")
+	publish := fs.String("publish", "ask", "after a -pr run that can be published, publish its report to Pages and post the comment with its link: ask (only at a terminal), yes or no")
 	stepMode := fs.Bool("step", false, "stop before each step until Enter is pressed")
 	timeout := fs.Duration("timeout", 5*time.Second, "how long a check waits for the screen")
 	size := fs.String("size", "100x30", "the client panes' size, COLUMNSxROWS")
@@ -76,6 +80,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if *comment != "ask" && *comment != "yes" && *comment != "no" {
 		return fmt.Errorf("-comment %q: ask, yes or no", *comment)
+	}
+	if *publish != "ask" && *publish != "yes" && *publish != "no" {
+		return fmt.Errorf("-publish %q: ask, yes or no", *publish)
 	}
 	checkout, err := filepath.Abs(*client)
 	if err != nil {
@@ -140,8 +147,26 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 				}
 			}
 		})
-		preparePublish(pubOptions{pr: *pr, remote: *remote, base: *baseBranch, runner: runnerDir, checkout: checkout,
-			baseRef: baseRef, prDir: prDir, stepMode: *stepMode, changed: changed}, reps, broken, stdout)
+		po := pubOptions{pr: *pr, remote: *remote, base: *baseBranch, runner: runnerDir, checkout: checkout,
+			baseRef: baseRef, prDir: prDir, stepMode: *stepMode, changed: changed}
+		p := preparePublish(po, reps, broken, stdout)
+		handled, perr := offerPublish(*publish, *comment, po, p, stdin, stdout)
+		if perr != nil {
+			if !handled && *comment == "yes" {
+				// Not publishable, and the text-only comment asked for.
+				if cerr := offerComment(*comment, *pr, reps, broken, stdin, stdout); cerr != nil {
+					fmt.Fprintln(stdout, "handcheck:", cerr)
+				}
+			}
+			if err != nil {
+				fmt.Fprintln(stdout, "handcheck:", perr)
+				return err // a failed check stays the exit status
+			}
+			return perr
+		}
+		if handled {
+			return err
+		}
 		return commentOutcome(err, offerComment(*comment, *pr, reps, broken, stdin, stdout), stdout)
 	}
 	if len(scripts) == 1 {
@@ -311,4 +336,44 @@ func sessionOr(flag string) string {
 		return flag
 	}
 	return os.Getenv("REX_BLOCK")
+}
+
+// publishLater is `handcheck publish <run dir>`: it publishes the copy a
+// run rendered and checked earlier (its publish/ folder), asking first
+// as a run does.
+func publishLater(args []string, stdin io.Reader, stdout io.Writer) error {
+	fs := flag.NewFlagSet("handcheck publish", flag.ContinueOnError)
+	remote := fs.String("remote", "origin", "the remote whose gh-pages to publish to")
+	comment := fs.String("comment", "ask", "post the comment with the link: ask (with the question), yes or no")
+	publish := fs.String("publish", "ask", "ask (only at a terminal) or yes")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: handcheck publish [flags] <run dir>\n\nPublishes the copy a -pr run rendered into <run dir>/publish/ (the run dir is the report's folder).")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		fs.Usage()
+		return errors.New("handcheck publish: give one run dir")
+	}
+	if *comment != "ask" && *comment != "yes" && *comment != "no" {
+		return fmt.Errorf("-comment %q: ask, yes or no", *comment)
+	}
+	if *publish != "ask" && *publish != "yes" {
+		return fmt.Errorf("-publish %q: ask or yes", *publish)
+	}
+	if *publish == "ask" && !isTerminal() {
+		return errors.New("handcheck publish: no terminal to ask at; pass -publish yes")
+	}
+	dir := fs.Arg(0)
+	if filepath.Base(filepath.Clean(dir)) != "publish" {
+		dir = filepath.Join(dir, "publish")
+	}
+	checkout, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	_, err = publishCopy(*publish, *comment, checkout, *remote, dir, stdin, stdout)
+	return err
 }

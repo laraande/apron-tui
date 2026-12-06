@@ -223,7 +223,7 @@ ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
 </style>{{with .Rec}}<style>{{.CSS}}</style>{{end}}</head><body>
 <h1>{{.Scenario}}</h1>
 {{with .Pub}}<div class="pub">Published hand check of <b>pull request #{{.PR}}</b> at <code>{{.Head}}</code> · runner <b>{{.Runner}}</b> (<code>tools/handcheck</code> at <code>{{.RunnerCommit}}</code>{{if .OnMain}}, on main{{end}}) · aprond <code>{{.Server}}</code><br>
-Redacted: {{.Redacted}}<br>
+<span id="handcheck-published-by"></span>Redacted: {{.Redacted}}<br>
 <a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #{{.PR}}</a>{{range .Others}} · <a href="{{.Href}}">{{.Name}}</a>{{end}}<br>
 Again: <code>{{.Again}}</code> <span class="meta">(it builds the pull request's head, which may have moved since {{.Head}})</span></div>
 {{end}}<p class="meta">Started {{.Started}} · client from {{.Client}} · server {{.Server}}<br>
