@@ -32,14 +32,14 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 	}
 	c, a := sanitize.Line(cmd), sanitize.Line(addr)
 	if flag {
-		e.Printf("%s: insecure connection to %s (--insecure): the token and every message cross the network unencrypted", c, a)
+		e.Printf("%s: insecure connection to %s (--insecure): %s", c, a, sanitize.Line(insecureRisk(cmd, false)))
 		return true, 0
 	}
 	if t == nil || !t.IsTerminal() || !shown {
 		e.Printf("%s: insecure connection to %s: ws:// to another machine is not encrypted. Use wss://; --insecure connects anyway, for development.", c, a)
 		return false, 2
 	}
-	e.Printf("ws:// to another machine is not encrypted: your token and every message cross the network in clear text.")
+	e.Printf("ws:// to another machine is not encrypted: %s", sanitize.Line(insecureRisk(cmd, true)))
 	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+addr+". Do you wish to continue? [y/N] "))
 	switch {
 	case err != nil:
@@ -51,6 +51,21 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 		return false, 1
 	}
 	return true, 0
+}
+
+// insecureRisk says what crosses the network unencrypted for cmd: check
+// sends no token and no message, but what it is told could be read or
+// changed on the way. long is the sentence before the question.
+func insecureRisk(cmd string, long bool) string {
+	switch {
+	case cmd == "check" && long:
+		return "what the server says could be read or changed on the way."
+	case cmd == "check":
+		return "what the server says could be read or changed on the way"
+	case long:
+		return "your token and every message cross the network in clear text."
+	}
+	return "the token and every message cross the network unencrypted"
 }
 
 // inputFlusher is a terminal that can drop input typed before a question.

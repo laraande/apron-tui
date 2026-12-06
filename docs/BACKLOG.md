@@ -490,22 +490,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** a command that prints, for each server in `servers.toml`, what
   the UI's server panel shows at its top (docs/DESIGN.md §8.13): the
   address (without its query, which may carry a secret), whether an account is stored (scheme and `user_id`, never the
-  token), the server's `title`, protocol version and capabilities when
-  `--check` connects to ask, and where its files are. Useful over SSH,
+  token), and where its files are. Useful over SSH,
   and when the UI does not start.
-- **Proposal:** offline by default (the files only); `--check` connects
-  to each server, reads its `server` frame, and closes without signing
-  in. `--check` follows the insecure-connection rule (DESIGN §5.2, N79):
-  a `ws://` address on another machine is asked about, and with no
-  terminal it is skipped as `not checked (insecure)`. Output through
+- **Proposal:** offline (the files only). What the server says about
+  itself (`title`, protocol version, capabilities) is already
+  `apron-tui check`, moved forward on its own (the user, 2026-12-05): it
+  connects without signing in, also to a server that is not listed, and
+  follows the insecure-connection rule (N79). Output through
   `internal/out` and `sanitize`, like `tail`.
 - **Why later:** the user chose it as an optional extra to the server
   panel (2026-12-04); the panel in M2.4 comes first, and this command
   reuses it.
 - **Done when:** README lists the command; golden tests for one, several,
-  and no servers, and an address with a query printed without it; a
-  hostile-data test for what `--check` prints; a test that `--check`
-  without a terminal skips an insecure address.
+  and no servers, and an address with a query printed without it.
 
 ### Edit `config.toml` from the UI, in `$EDITOR`
 
@@ -620,7 +617,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   growing append or terminal embed whose title changes still print.
   `--json` keeps printing every change.
 - **First:** capture both snapshots of an upload with `tail --debug` on
-  apron-go/10 and record what changes between them as an `observed:` note
+  apron-go/11 and record what changes between them as an `observed:` note
   on N7.
 - **Why later:** `(updated)` is correct today, just noisy; the milestones
   come first.

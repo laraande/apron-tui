@@ -43,6 +43,11 @@ func newPubFixture(t *testing.T) *pubFixture {
 	pubGit(t, checkout, "add", ".")
 	pubGit(t, checkout, "commit", "-q", "-m", "base")
 	pubGit(t, checkout, "remote", "add", "origin", "git@github.com:Owner/repo.git")
+	// The publish step commits on gh-pages as the developer: CI has no
+	// identity of its own.
+	pubGit(t, checkout, "config", "user.name", "t")
+	pubGit(t, checkout, "config", "user.email", "t@x.test")
+	pubGit(t, checkout, "config", "commit.gpgsign", "false")
 	pubGit(t, checkout, "update-ref", "refs/handcheck/base", "HEAD")
 
 	srv := t.TempDir()

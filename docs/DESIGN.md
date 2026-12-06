@@ -33,22 +33,30 @@ Contents: [1 Protocol target](#1-protocol-target) ·
 
 ## 1. Protocol target
 
-Target is protocol v10 (`apron-go/10`), compatible with v11 (the public demo).
+Target is protocol v11 (`apron-go/11` and the public demo), compatible with
+v10 (aprond up to `3312b89`, and servers not yet updated). Until 2026-12-05
+the target was v10; it moved when every server we use spoke v11 (NOTES.md).
 
 | v10 → v11 change (HISTORY.md) | Effect on apron-tui |
 |---|---|
-| Push interface restructured; `relay` and `badge` retire; webhooks (§4.9) | None. We do not use push. |
+| Push interface restructured (`badge` → trigger `unread`); `relay` retires; webhooks (§4.9) | None. We do not use push. |
 | Byte-stream transports skip empty lines (§1) | None. We use WebSocket only. |
+| Push: trigger `unread`, `read` in a payload, unregistering a whole kind (§4.9) | None. We do not use push. |
 
 `git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it: outside
-§4.9 the differences are editorial. Section numbers are the same in both
+§4.9, and the push text in §4's method table (`webhook`, which reaches an
+account only as an HTTPS POST, §4.9.4) and §5.5, the differences are
+editorial. `server.push` is kept undecoded (`TestServerFramePushShapesDecode`
+reads the spec's push fixture and the v10 shape). Section numbers are the same in both
 versions; only the titles of §4.9.2–4.9.4 changed, and we use none of them.
 
 So one code path serves both versions. Rules that follow from this:
 
 - `server.apron` outside {10, 11} shows a warning that a user can read, such as
   `server speaks Apron v12; some features may not work`, and the client
-  continues (§3.1).
+  continues (§3.1). v10 gets no warning, although §3.1 says a client SHOULD
+  warn when `apron` differs from its own: nothing that apron-tui uses
+  differs.
 - A feature is used only when its capability is in the **latest** `server`
   frame (§4). Every use has a fallback, listed in D§8. A new `server` frame
   replaces the old one, and the session acts on what changed (D§5.6). The UI
@@ -72,7 +80,7 @@ fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
 Package names are unchanged from revision 1.
 
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, keys, default UI
+cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, default UI
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
@@ -843,7 +851,7 @@ and each one fully replaces the previous one (§3.1). A sign-in's notifications
 come after the `auth` result (§3.2.2), so this frame can arrive after the
 client already chose a path. The session therefore compares the capability set
 of every `server` frame with the previous one and acts on the difference
-(P-M3; N19 asks whether apron-go/10 does this):
+(P-M3; N19 asks whether apron-go/11 does this):
 
 | Change | Action |
 |---|---|
@@ -2602,6 +2610,11 @@ mockup; this is what it must cover.
   UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR`, and an
   `apron-tui servers` command that prints the panel, are in
   docs/BACKLOG.md.
+- `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
+  prints what the panel's top shows of the server frame (title, protocol
+  version, `agent`, sign-in schemes, capabilities) without signing in:
+  `client.DialBare`, then close. It asks about an insecure address as
+  `tail` does (N79).
 
 ---
 
@@ -2696,7 +2709,7 @@ Where it is applied:
 | Terminal embed bytes | Only into the VT emulator (D§9.4) |
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
 | Window title | D§8.1. Never server data. |
-| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
+| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`) | `out`, which takes `Safe` only (D§2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
 | Notification text (OSC 9/777) | D§8.11 |
 
 **The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea

@@ -48,14 +48,39 @@ evidence for N50; N58 added (the adapter's reading of the driver's contract).
 Revised on 2026-12-03 with M2.2a (`internal/render`): N75, N76, and N77
 added.
 
-Checked, not a question: v10 and v11 differ on the wire only in push (§4.9) and
-in skipping empty lines on byte streams (§1). `git diff protocol-v10 HEAD --
-PROTOCOL.md` shows only editorial changes elsewhere.
+Checked, not a question: v10 and v11 differ on the wire only in push (§4.9,
+with its text in §4's method table and §5.5) and in skipping empty lines on
+byte streams (§1). `git diff protocol-v10 HEAD -- PROTOCOL.md` shows only
+editorial changes elsewhere.
+Observed 2026-12-05 with `apron-tui check`: the apron-go/10 server now sends
+`apron: 11` (agent `apron-go/11`), and so does the demo
+(`apron-cloudflare-demo/11`). In `../apron-server-go`, v11 came in with
+`dfaf4c0`; the last v10 commit is `3312b89`. The aprond commit in
+`handcheck/handcheck.conf` (`3b08304`) is after it and speaks v11, so hand
+checks of v10 behavior need `3312b89`.
+
+Target moved to v11 on 2026-12-05 (the user): every server we use speaks
+it, and v10 stays accepted without a warning, as one code path serves both.
+The friend's server is called apron-go/11 from then on; earlier `observed:`
+notes keep apron-go/10, its name when they were made. A check of v10
+behavior can now only be made on a local aprond at `3312b89`. v10 gets no
+warning, though §3.1 says a client SHOULD warn when `apron` differs from its
+own (DESIGN §1). The submodule moved
+from `07a5fc5` to `52d7bd6` (shazow/apron #136, #146–#148, #150). Changes to
+PROTOCOL.md, all in push (§4.9), none used here: the trigger `unread` (a
+push at each change to the unread count, carrying `read` when a read cursor
+moves, so other devices close their notifications), `message` optional in
+a payload, and `push_unregister` with `kind` and no `url` removing all of a
+user's registrations of that kind. Outside PROTOCOL.md: a new recipe
+(welcome lobby), the trusted federation and bot recipes revised, the
+reference servers' error messages, DEVELOPMENT.md, and schema, conformance
+(server driver) and `tests/fixtures/push.json` additions for push; none is
+used here. No new question.
 
 ## Tracker
 
 One row per entry. **How** says how the entry can be resolved: *observe*
-(check real behavior on apron-go/10 and the demo; records evidence but does not
+(check real behavior on apron-go/11 and the demo; records evidence but does not
 close the entry), *upstream* (needs the spec's authors), or *ours* (the spec
 leaves it to the client; our interim answer stands unless the spec changes).
 **Matters in** is the first milestone whose code depends on it. **Test** names
@@ -74,11 +99,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; apron-go/10 and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? | observe | M5 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; apron-go/10 not checked yet |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
 | N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
@@ -138,10 +163,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail` ask; the UI in M2.3 |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI in M2.3 |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
-| N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/10 and the demo |
+| N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
 | N84 | What the pane shows between a change to another account and its listing | ours | M2 | `TestN84_NoRowsUntilListed`, `TestN84_SameAccountKeepsRows`, `TestN84_UnsupportedListingShowsRows` | open, interim |
 | N85 | The name of an untitled private room: `room_id` (spec) or its people (web client) | upstream | M2 | `TestN85_PeopleOfUntitledPrivateRoom`, `TestN85_MembersFollowMemberships`, `TestN85_NamesFollowUsers`, `TestN85_KnownTruncatedCleared`, `TestN85_RejoinAndYourName`, `TestN85_UntitledPrivateRoomNamedByPeople` | open, interim; clarification needed, the user raises it |
@@ -290,13 +315,13 @@ may reply `unsupported`.
 
 - Mostly answered (protocol review): §4.3 says servers SHOULD support
   `history` without `room_id`, and §3.4 says the room is learned from
-  messages. What stays open is only whether apron-go/10 supports it.
+  messages. What stays open is only whether apron-go/11 supports it.
 - Question: is a `history` request without `room_id` the intended way to find
   the default room and its recent messages?
 - Interim: on a server with `history` and without `rooms`, send one `history
   {limit}` without `room_id` after sign-in. Use its records and `room_id`s if
   it succeeds. On `unsupported`, wait for the first live message. To be checked
-  against apron-go/10 in M2. Design §6.7.
+  against apron-go/11 in M2. Design §6.7.
 - M2.1d1 (2026-12-02): the request is sent after each sign-in, and when
   `history` appears on a server without `rooms`. Its rooms are reported as
   listed; they stay direct (nothing recovers them), and after a reconnect
@@ -341,7 +366,7 @@ streamed reply and every attachment as edited.
     in `tail`.
 
   Test: `TestN7_PaneEditedAlone`.
-- To observe on apron-go/10 and the demo: does a later edit of a moved
+- To observe on apron-go/11 and the demo: does a later edit of a moved
   message still carry `prev_room_id`? §4.3.1 reads as no (the previous
   record is then in the same room), §3.5's "only after a move" can be
   read as sticky. If it is sticky, the pane never marks an edit of a
@@ -390,7 +415,7 @@ client, without a length. `tail`, `pipe`, and the UI can sign in at the same
 time, and a long-running process may reconnect hours later.
 
 - Question: does a client that reads the newest token before each `auth` stay
-  inside what servers expect, and does apron-go/10 rotate at all?
+  inside what servers expect, and does apron-go/11 rotate at all?
 - Observed on a local apron-go/10 (aprond at its last v10 commit),
   2026-12-02: a token sign-in does not rotate; its result carries the token
   it was given, and the client no longer calls that a new token
@@ -537,7 +562,7 @@ that chose its path at the `auth` result would never list rooms. The spec
 allows this; it is a design matter, not an ambiguity. What is unknown is
 whether any server does it.
 
-- Question: does apron-go/10 (or the demo) send a `server` frame with other
+- Question: does apron-go/11 (or the demo) send a `server` frame with other
   capabilities after `auth`? To be checked in M1.
 - Interim: compare the capability set of every `server` frame with the
   previous one and act on the difference: list and recover when `rooms` or
@@ -546,7 +571,7 @@ whether any server does it.
 - Observed (M1.1b, 2026-12-01): after a guest sign-in, neither the demo
   (`apron-cloudflare-demo/11`) nor apron-go/11 (apron-server-go `3b08304`)
   sent a second `server` frame. The demo lists `guest` only in `signup`.
-  apron-go/10 is still to check.
+  The friend's server (apron-go/11) is still to check.
 - M1.1b implements the `rooms`-appears row of Design §5.6 (list once signed
   in); the `history` rows arrive with recovery in M2.1.
   Test: `TestN19_LaterServerFrameAddsRooms`.
@@ -1256,7 +1281,7 @@ signed-in connection adds the passkey to that account.
   is in either list, and shows the server's refusal as it is. Without
   `--register`, a register begins only when `webauthn` is in `server.signup`
   alone (docs/DESIGN.md §7.2 row 4; P-m6).
-- To observe on apron-go/10 and the demo: `login --register` with and without
+- To observe on apron-go/11 and the demo: `login --register` with and without
   a stored account.
 - Observed on a local apron-go/10 (aprond at its last v10 commit),
   2026-12-02: with `webauthn` in `signup`, a registration without an
@@ -1812,6 +1837,10 @@ first stopped the whole UI for any of them.
   exits 2 (as for a refused address); a signal while asking is a cancel. One yes holds for the whole run: `tail`
   reconnects without asking again. The UI asks from M2.3 (its yes/no
   dialog), and until then lists the server as `not connected`.
+  `check` (2026-12-05) asks as `tail` does, though it sends no token:
+  what it prints could be forged on the way. With several addresses, one
+  that is refused or not asked about is skipped, and the next is checked;
+  the exit code is the worst one.
   (The web client connects any `ws://` address and leaves the blocking
   to the browser, which refuses `ws://` from an https page; a terminal
   has no such guard.)
@@ -1821,7 +1850,9 @@ first stopped the whole UI for any of them.
   `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`,
   `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice` (M2.2e: the
   pane says why once, as an `apron-tui` notice in the room in view, or in
-  the middle of the pane when there is no room).
+  the middle of the pane when there is no room),
+  `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`,
+  `TestN79_CheckSkipsInsecureGoesOn`.
 
 ### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
 
@@ -1867,7 +1898,7 @@ one leading `#`.
 
 - Interim (M2.2c): a title that starts with `#` is shown as written, with
   no second `#`, and sorts without it.
-- Observe: whether apron-go/10 and the demo allow or strip a leading `#`.
+- Observe: whether apron-go/11 and the demo allow or strip a leading `#`.
 - Test: `TestN82_TitleWithHashNotDoubled`.
 
 ### N83. Your reactions and messages under an earlier `user_id` of your account (§3.3.3, §4.7; N70)
@@ -2419,7 +2450,7 @@ connections of the user after those connections list the room".
 - Outcome: take `read_message_id` from an `activity` frame whose
   `from.user_id` is the user's own; keep the greater of it and the local
   cursor. Ignore the cursors of other users (the client shows no read
-  receipts; ext_settings `read_receipts`). To be confirmed against apron-go/10
+  receipts; ext_settings `read_receipts`). To be confirmed against apron-go/11
   in M3. Design §4.5.
 
 ### N16. `iss` in the redirect (§4.12.1, §4.12.3) — closed
