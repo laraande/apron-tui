@@ -118,7 +118,7 @@ func TestStatusCounts(t *testing.T) {
 		{"replies not chosen, private", client.WhyMention | client.WhyPrivate, []tea.Msg{roomScope("o", true, true, false), unread("o", 5, 1, 1)}, "1 mention · 4 private messages"},
 		{"muted", 0, []tea.Msg{roomScope("o", true, true, true), unread("o", 5, 1, 1)}, "1 mention"},
 		{"two rooms", 0, []tea.Msg{roomScope("o", true, true, false), unread("o", 1, 0, 0), roomScope("g", false, true, false), unread("g", 2, 2, 0)}, "2 mentions · 1 private message"},
-		{"dnd", 0, []tea.Msg{roomScope("o", true, true, false), unread("o", 5, 1, 1), serverMsg{0, client.Quiet{On: true}}}, "clear"},
+		{"dnd", 0, []tea.Msg{roomScope("o", true, true, false), unread("o", 5, 1, 1), serverMsg{0, client.Quiet{On: true, DND: true}}}, "clear"},
 		{"counts unknown", 0, []tea.Msg{roomScope("d", true, true, false), unread("d", 5, 1, 1)}, "clear"},
 	} {
 		var now time.Time
@@ -151,7 +151,7 @@ func TestStatusTimedMuteEnds(t *testing.T) {
 	if got := shownRecord(t, m); got != "2 private messages" {
 		t.Errorf("mute ended: %q", got)
 	}
-	feed(m, serverMsg{0, client.Quiet{On: true, Until: now.Add(time.Hour)}})
+	feed(m, serverMsg{0, client.Quiet{On: true, Paused: true, Until: now.Add(time.Hour)}})
 	if got := shownRecord(t, m); got != "clear" {
 		t.Errorf("quiet: %q", got)
 	}

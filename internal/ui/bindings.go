@@ -46,6 +46,8 @@ const (
 	actCursorBack  // back to the messages without switching
 	// The pane's state rows (slice M2.2e).
 	actRetry // R on a selected failure row or retry notice
+	// The Preferences overlay (slice M2.2h1).
+	actPrefs
 )
 
 // scope is where a key has its binding.
@@ -145,6 +147,9 @@ var bindings = []row{
 	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).
 	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry (on a failure row)"},
 	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
+	// F2, as htop's setup next to F1's help; , where a comma is not
+	// typed, for the phone (the M2.2h1 mockup's decision 1A).
+	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).

@@ -140,13 +140,14 @@ func TestHelpFilter(t *testing.T) {
 		want   []string // the names listed
 	}{
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
-			"Older message", "Newer message", "Page down", "Page up", "This help", "Selection mode", "Selection mode, input empty",
+			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Selection mode", "Selection mode, input empty",
 			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry (on a failure row)", "This help",
-			"Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
-			"Back to the messages", "This help"}},
+			"Preferences", "Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
+			"Back to the messages", "This help", "Preferences"}},
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},
 		{"pgup", []string{"Page up"}},
+		{"f2", []string{"Preferences"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",

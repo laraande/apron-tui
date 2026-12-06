@@ -32,11 +32,12 @@ func requiredKeys() map[string]bool {
 // assumedKeys always arrive by assumption, not yet by a recording: each
 // is a step of the script that is not required yet, with why. Remove an
 // entry once the terminals are recorded again with its step required
-// (docs/BACKLOG.md "Record the terminals again for i, h and l").
+// (docs/BACKLOG.md "Record the terminals again for i, h, l and ,").
 var assumedKeys = map[string]string{
 	"i": "a plain ASCII letter, like j and k, which every recording delivers (the user's call, 2026-12-03)",
 	"h": "a plain ASCII letter, like j and k (the sidebar cursor, M2.2d4)",
 	"l": "a plain ASCII letter, like j and k (the sidebar cursor, M2.2d4)",
+	",": "plain ASCII punctuation, like ? and /, which every recording delivers (the Preferences, M2.2h1)",
 }
 
 // TestBindingTable is the test of decision 9 (UX-3, docs/DESIGN.md §8.3):
@@ -180,7 +181,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Preferences", "Reconnect now", "Mouse capture on/off",
 		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

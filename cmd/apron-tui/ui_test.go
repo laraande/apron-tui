@@ -88,7 +88,10 @@ func TestUINoServers(t *testing.T) {
 	if code, stderr := uiTest(t, env); code != 0 || !r.called || len(r.servers) != 0 {
 		t.Errorf("code %d, ran %v, servers %v, stderr %q", code, r.called, r.servers, stderr)
 	}
-	if r.opts != (ui.Options{Status: true}) {
+	if r.opts.Prefs == nil || r.opts.Prefs.Found {
+		t.Errorf("prefs %+v, want no file", r.opts.Prefs)
+	}
+	if r.opts.Prefs = nil; r.opts != (ui.Options{Status: true}) {
 		t.Errorf("opts %+v", r.opts)
 	}
 }
@@ -183,7 +186,12 @@ func TestUIOptions(t *testing.T) {
 	} {
 		var r uiRun
 		env := uiTestEnv(t, "", tc.settings, "", tc.env, &r, nil)
-		if code, stderr := uiTest(t, env); code != 0 || r.opts != tc.want {
+		code, stderr := uiTest(t, env)
+		if r.opts.Prefs == nil {
+			t.Errorf("%q: no Prefs", tc.settings)
+		}
+		r.opts.Prefs = nil // TestUIPrefs
+		if code != 0 || r.opts != tc.want {
 			t.Errorf("%q %v: code %d, opts %+v, want %+v, stderr %q", tc.settings, tc.env, code, r.opts, tc.want, stderr)
 		}
 	}
@@ -214,5 +222,47 @@ func TestRunNoCommandOpensUI(t *testing.T) {
 	var o, e bytes.Buffer
 	if code := run(t.Context(), nil, &o, &e); code != 1 || !strings.Contains(e.String(), "needs a terminal") {
 		t.Errorf("code %d, stderr %q", code, e.String())
+	}
+}
+
+// The Preferences overlay's view of config.toml (slice M2.2h1): the
+// settings as the file sets them, the path with ~, and a recheck that
+// reports a change and why a restart would fail, with the paths as shown.
+func TestUIPrefs(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "idle_after = \"15m\"\nnotify_about = [\"mentions\"]\n", "", map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	dir, _ := env.configDir()
+	env.home = func() (string, error) { return filepath.Dir(dir), nil }
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d: %s", code, stderr)
+	}
+	p := r.opts.Prefs
+	if p == nil {
+		t.Fatal("no Prefs")
+	}
+	if want := filepath.Join("~", "apron-tui", "config.toml"); p.Path != want || !p.Found || p.IdleAfter != 15*time.Minute ||
+		p.AwayAfter != 0 || p.Notify != nil || p.ASCII != nil || len(p.NotifyAbout) != 1 || p.ReadAt.IsZero() {
+		t.Errorf("prefs %+v, want path %s", *p, want)
+	}
+	if ch := p.Recheck(); ch != (ui.PrefsChange{}) {
+		t.Errorf("unchanged: %+v", ch)
+	}
+	if err := os.WriteFile(filepath.Join(dir, config.ConfigFile), []byte("idle_after = \"forever\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ch := p.Recheck()
+	if !ch.Changed || ch.At.IsZero() || !strings.HasPrefix(ch.Err, "idle_after must be") || strings.Contains(ch.Err, dir) {
+		t.Errorf("broken: %+v", ch)
+	}
+	// A home that is not above the directory: the path as it is.
+	if err := os.Remove(filepath.Join(dir, config.ConfigFile)); err != nil {
+		t.Fatal(err)
+	}
+	env.home = func() (string, error) { return "/elsewhere", nil }
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d: %s", code, stderr)
+	}
+	if want := filepath.Join(dir, "config.toml"); r.opts.Prefs.Path != want {
+		t.Errorf("path %q, want %q", r.opts.Prefs.Path, want)
 	}
 }

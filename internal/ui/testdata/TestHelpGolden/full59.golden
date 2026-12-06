@@ -13,11 +13,11 @@
    [2mPgDn[m               Page down                            
    [2mPgUp[m               Page up                              
    [2mF1[m                 This help                            
+   [2mF2[m                 Preferences                          
                                                            
  [1mWhile typing[m                                              
    [1mEsc[m                Selection mode                       
    [1m↑[m                  Selection mode, input empty          
-   [1mBackspace[m[2m, [m[1mCtrl+H[m  Delete backward                      
  [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                    
 [1;45;30m HELP [m live[2m · [mExample Chat                        [2mEsc close[m
 -- no cursor

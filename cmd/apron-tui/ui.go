@@ -4,8 +4,10 @@ import (
 	"context"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
@@ -22,6 +24,7 @@ type uiEnv struct {
 	configDir  func() (string, error)
 	stateDir   func() (string, error)
 	getenv     func(string) string
+	home       func() (string, error) // the home directory, shown as ~
 	newSession func(client.Config) (*client.Session, error)
 	run        func(ctx context.Context, in *os.File, out io.Writer, servers []ui.Server, o ui.Options) error
 }
@@ -32,6 +35,7 @@ var defaultUIEnv = uiEnv{
 	configDir:  config.Dir,
 	stateDir:   config.StateDir,
 	getenv:     os.Getenv,
+	home:       os.UserHomeDir,
 	newSession: client.New,
 	run:        ui.RunShell,
 }
@@ -123,6 +127,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	if len(later) > 0 {
 		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
 	}
+	opts.Prefs = uiPrefs(env, dir, cfg)
 	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1
@@ -162,4 +167,34 @@ func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
 		srv.Problem = err.Error()
 	}
 	return srv
+}
+
+// uiPrefs is what the Preferences overlay shows of config.toml (slice
+// M2.2h1): the file as read now, with the home directory as ~, and a
+// recheck that reads it again when the overlay opens (the M2.2h1
+// mockup's decision 5A).
+func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
+	shown := dir
+	if env.home != nil {
+		if h, err := env.home(); err == nil && filepath.Clean(h) != "/" && h != "" {
+			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
+			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
+				shown = filepath.Join("~", rest)
+			}
+		}
+	}
+	path := filepath.Join(shown, config.ConfigFile)
+	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(),
+		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter,
+		Recheck: func() ui.PrefsChange {
+			ch := config.Recheck(dir, cfg)
+			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At}
+			if ch.Err != nil {
+				// The paths as shown; the file's own path once, before.
+				msg := strings.ReplaceAll(ch.Err.Error(), dir, shown)
+				pc.Err = strings.TrimPrefix(msg, path+": ")
+			}
+			return pc
+		}}
 }

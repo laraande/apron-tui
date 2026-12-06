@@ -1,0 +1,61 @@
+ [1mPreferences[m                                
+                                            
+ [2mRead at 09:00 from[m                         
+ [2m~/.config/apron-tui/config.toml[m            
+ [2mTo change: edit it, then restart[m           
+ [2mapron-tui.[m                                 
+                                            
+ [1mNotifications[m                              
+   notify         ["status"]        [2mdefault[m 
+     [2mHow you are told: "status", a mark on[m  
+     [2mthe terminal's tab; "bell". [] for[m     
+     [2mnone.[m                                  
+   notify_about   mentions, private         
+     [2mconfig.toml · What for: "mentions",[m    
+     [2m"replies" (to you), "private" (rooms),[m 
+     [2m"joined" (every room you joined).[m      
+   status record  [33moff[m                       
+     [2mThe terminal did not answer; the[m       
+     [2msidebar still shows what is unread.[m    
+                                            
+ [1mAway and idle[m                              
+   away_after     10s               [2mdefault[m 
+     [2mAfter focus has been away this long,[m   
+     [2mthe status bar says away. A time such[m  
+     [2mas "30s", at most "24h".[m               
+   idle_after     15m           [1mconfig.toml[m 
+     [2mWithout a key for this long, the room[m  
+     [2mon screen is no longer marked read. A[m  
+     [2mtime such as "5m", at most "24h".[m      
+                                            
+ [1mDisplay[m                                    
+   ascii          false              [2mlocale[m 
+     [2mtrue: ASCII glyphs; false: line[m        
+     [2mglyphs. Unset: from the locale.[m        
+   colour         on                [2mdefault[m 
+     [2mOff when NO_COLOR is set in the[m        
+     [2menvironment.[m                           
+                                            
+ [1mExample Chat[m[2m · set in another client[m       
+   dnd            off                       
+   notifications  [33mpaused[m until 18:00        
+     [2mUntil then, nothing rings, and nothing[m 
+     [2mshows on the tab.[m                      
+   muted rooms    #ops[2m until 17:30[m          
+                  #random                   
+     [2mOnly mentions ring there.[m              
+                                            
+ [1mhome.example:8443/ws[m[2m · set in another cli…[m 
+ [2mNot known until signed in.[m                 
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+ [2mEsc or q close[m                             
+[1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
+-- no cursor

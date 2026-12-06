@@ -473,7 +473,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
-### Record the terminals again for `i`, `h` and `l`
+### Record the terminals again for `i`, `h`, `l` and `,`
 
 - **What:** `i` (back to the input from selection mode, docs/DESIGN.md
   §8.2) is in the binding table since M2.2b, but the terminals were
@@ -482,7 +482,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   table test assumes `i` arrives (`assumedKeys` in
   `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
   and `k`, which every recording delivers. `h` and `l` (the sidebar
-  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl".
+  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
+  and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
+  6,". The new extra `F2` has its step `f2` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check

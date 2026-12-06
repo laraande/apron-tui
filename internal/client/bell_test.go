@@ -536,7 +536,7 @@ func TestQuiet(t *testing.T) {
 		c.Notify("message", from("110", "a", "bob"))
 		c.Notify("user", `{"you":{"user_id":"ada","status":"online"}}`)
 		c.Notify("message", from("120", "a", "bob"))
-		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true}, {}}) {
+		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true, DND: true}, {}}) {
 			t.Errorf("dnd: %+v", q)
 		}
 		c.Notify("status", `{"mute":60}`)
@@ -547,8 +547,17 @@ func TestQuiet(t *testing.T) {
 		}
 		c.Notify("status", `{"mute":true}`)
 		c.Notify("message", from("140", "a", "bob"))
-		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true}}) {
+		if _, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{On: true, Paused: true}}) {
 			t.Errorf("muted: %+v", q)
+		}
+		// Both at once, for the Preferences overlay (slice M2.2h1): dnd
+		// outlasts a timed pause.
+		c.Notify("status", `{"mute":60}`)
+		c.Notify("user", `{"you":{"user_id":"ada","status":"dnd"}}`)
+		c.Notify("message", from("150", "a", "bob"))
+		_, q, _ = scopeEvents(h)
+		if n := len(q); n == 0 || !q[n-1].DND || !q[n-1].Paused || !q[n-1].At(time.Now().Add(time.Hour)) {
+			t.Errorf("dnd and paused: %+v", q)
 		}
 	})
 }
@@ -595,7 +604,7 @@ func TestN102_MutesKeptOverSignIn(t *testing.T) {
 		c.Notify("status", `{"room_id":"a","mute":true}`)
 		c.Notify("message", from("110", "a", "bob"))
 		scopes, q, _ := scopeEvents(h)
-		if !slices.Equal(q, []Quiet{{On: true}}) || !scopes["a"].Muted {
+		if !slices.Equal(q, []Quiet{{On: true, Paused: true}}) || !scopes["a"].Muted {
 			t.Fatalf("muted: %+v %+v", q, scopes)
 		}
 		c.Close()
@@ -645,6 +654,31 @@ func TestN100_MissedReplyCounted(t *testing.T) {
 		}
 		if u := reads["a"]; u.Replies != 1 || u.Count != 1 {
 			t.Errorf("unread: %+v, want the reply counted", u)
+		}
+	})
+}
+
+// N103: a timed room mute ends by the client's clock, counted from when
+// the seconds arrived, with no event from the server; a mute: false
+// before then ends it at once (§4.5.3).
+func TestN103_TimedMuteEndsLocally(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
+		hr := c.Take("history", `{"room_id":"p"}`)
+		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
+		c.Notify("status", `{"room_id":"p","mute":60}`)
+		c.Notify("message", from("110", "p", "bob"))
+		sc, _, _ := scopeEvents(h)
+		if end := time.Now().Add(time.Minute); !sc["p"].MutedUntil.Equal(end) || !sc["p"].MutedAt(end.Add(-time.Second)) || sc["p"].MutedAt(end) {
+			t.Errorf("a minute from now: %+v", sc["p"])
+		}
+		c.Notify("status", `{"room_id":"p","mute":false}`)
+		c.Notify("message", from("120", "p", "bob"))
+		if sc, _, _ := scopeEvents(h); sc["p"].Muted {
+			t.Errorf("mute: false: %+v", sc["p"])
 		}
 	})
 }
