@@ -457,7 +457,14 @@ failing `handcheck (pi)` is a reason to look, not a lock.
      and `-trimpath` builds; nothing leaves the Mac;
    - 2b, **publishing it**: the prompt (`PUBLISH=`), the push to
      `gh-pages`, the two lists, and the comment with the link.
-   The mockup: `docs/mockups/handcheck-publish.html`.
+   The mockup: `docs/mockups/handcheck-publish.html`. 2a came to over
+   800 lines, so its address check is a pull request of its own, 2a′,
+   which must land before 2b: the private-hosts list, and the hosts in
+   URLs, email addresses and IPv4 addresses (any other word is checked
+   only against the list). In 2a, a run with several scenarios gets a
+   page each (`1-<name>.html`, ...) and an `index.html` listing them, as
+   one page holds one recording of up to 16 MiB; the runner's name is
+   `mac` on macOS, and other systems don't publish yet.
 3. **Run metadata**: the full `run.json` (versions from `go version -m`,
    terminal settings fixed in `client-env`); `AT=<sha>` and `BASE=<sha>`;
    `-report DIR` (write the report where another machine can read it);
