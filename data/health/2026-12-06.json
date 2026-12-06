@@ -1,22 +1,22 @@
 {
  "date": "2026-12-06",
- "commit": "5ea7f4def8d11eebc16fa56098becea1338c88f2",
+ "commit": "e6b27ddc1983485c3eded3124df1b9038c70b4be",
  "lines": {
   "ci": 671,
-  "docs": 12124,
+  "docs": 12200,
   "integration": 187,
-  "production": 21341,
-  "testdata": 4973,
+  "production": 21778,
+  "testdata": 5193,
   "testinfra": 613,
-  "tests": 28611,
+  "tests": 29313,
   "tooling": 12665,
-  "website": 12440
+  "website": 12843
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 6500,
-   "tests": 6079
+   "code": 6860,
+   "tests": 6546
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3476,
-   "tests": 5421
+   "code": 3529,
+   "tests": 5565
   },
   {
    "path": "internal/store",
@@ -64,14 +64,14 @@
    "tests": 566
   },
   {
+   "path": "internal/config",
+   "code": 395,
+   "tests": 589
+  },
+  {
    "path": "internal/debuglog",
    "code": 395,
    "tests": 332
-  },
-  {
-   "path": "internal/config",
-   "code": 371,
-   "tests": 498
   },
   {
    "path": "internal/out",
@@ -86,6 +86,10 @@
  ],
  "clones": [
   [
+   "internal/ui/view.go:47,48",
+   "internal/ui/view.go:49,50"
+  ],
+  [
    "internal/persist/files.go:37,54",
    "internal/persist/private.go:259,276"
   ],
@@ -94,28 +98,24 @@
    "cmd/apron-tui/tail.go:242,253"
   ],
   [
-   "internal/ui/help.go:511,516",
+   "internal/ui/help.go:513,518",
    "internal/ui/switcher.go:180,185"
-  ],
-  [
-   "internal/ui/view.go:45,46",
-   "internal/ui/view.go:47,48"
   ]
  ],
- "funcs": 1150,
- "avg_cyclo": 5.37,
+ "funcs": 1166,
+ "avg_cyclo": 5.41,
  "hot": [
+  {
+   "score": 79,
+   "pkg": "ui",
+   "func": "(*Shell).prefsRows",
+   "at": "internal/ui/prefs.go:220"
+  },
   {
    "score": 70,
    "pkg": "main",
    "func": "(*pageSignIn).wait",
    "at": "cmd/apron-tui/signin.go:642"
-  },
-  {
-   "score": 69,
-   "pkg": "ui",
-   "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:144"
   },
   {
    "score": 57,
@@ -185,7 +185,7 @@
   },
   {
    "file": "internal/ui/view.go",
-   "lines": 910
+   "lines": 919
   },
   {
    "file": "cmd/apron-tui/tail.go",
