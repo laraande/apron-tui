@@ -72,7 +72,7 @@ func TestCheckPrintsServerFrame(t *testing.T) {
 		"  software      apron-go/11\n" +
 		"  sign-in       webauthn, token\n" +
 		"  sign-up       guest\n" +
-		"  capabilities  rooms, history\n"
+		"  capabilities  history, rooms\n"
 	if got := r.stdout.String(); got != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", got, want)
 	}
@@ -365,7 +365,7 @@ func TestCheckItemsKeepApart(t *testing.T) {
 	if !strings.Contains(got, "  sign-in       \"a,b\"\n") {
 		t.Errorf("a scheme with a comma is not quoted:\n%s", got)
 	}
-	if !strings.Contains(got, "  capabilities  \"rooms, history\", edit,") {
+	if !strings.Contains(got, "  capabilities  \"rooms, history\", edit, ext:capability-0,") {
 		t.Errorf("a capability with a comma is not quoted:\n%s", got)
 	}
 	// Every capability is shown, none cut off, over several lines.
@@ -377,6 +377,20 @@ func TestCheckItemsKeepApart(t *testing.T) {
 	for l := range strings.SplitSeq(got, "\n") {
 		if strings.Contains(l, "…") || len(l) > 2+13+1+capsWidth+1 {
 			t.Errorf("line too long or cut: %q", l)
+		}
+	}
+}
+
+// Capabilities are sorted, so that servers compare line by line; sign-in
+// schemes stay in the server's order, a preference order (§3.1).
+func TestCheckSortsCapabilitiesOnly(t *testing.T) {
+	var b bytes.Buffer
+	printServer(out.New(&b), "wss://x/", proto.Server{Apron: 11, Auth: []string{"token", "guest"},
+		Capabilities: []string{"status", "ext:emoji", "history", "edit"}})
+	got := b.String()
+	for _, want := range []string{"  sign-in       token, guest\n", "  capabilities  edit, ext:emoji, history, status\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %q:\n%s", want, got)
 		}
 	}
 }

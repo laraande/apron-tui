@@ -420,16 +420,18 @@ wss://chat.example/ws
   software      apron-go/11
   sign-in       webauthn, token
   sign-up       guest
-  capabilities  rooms, history, edit, reactions
+  capabilities  edit, history, reactions, rooms
 ```
 
 - `protocol` is the version of the Apron protocol that the server speaks.
   apron-tui speaks v10 and v11; for another version the line says so, and
   the other commands still try.
 - `software` is what the server says it runs, when it says.
-- `sign-in` and `sign-up` are the ways to sign in and to make an account.
+- `sign-in` and `sign-up` are the ways to sign in and to make an account,
+  in the server's order of preference.
   `sign-up` is left out when it is the same as `sign-in`.
-- `capabilities` are the features the server offers (spec section 4). A
+- `capabilities` are the features the server offers (spec section 4), in
+  alphabetical order so that two servers are easy to compare. A
   long list goes on over several lines. An item with a comma in it is
   shown in quotes, so it cannot pass for two.
 

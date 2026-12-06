@@ -187,7 +187,9 @@ func printServer(o *out.Printer, shown string, srv proto.Server) {
 		}
 		row("sign-up", sanitize.Line(su))
 	}
-	caps := wrapList(srv.Capabilities, capsWidth)
+	// Sorted, so two servers compare line by line: their order means
+	// nothing (§4), unlike auth's, a preference order (§3.1), kept as sent.
+	caps := wrapList(sortedItems(srv.Capabilities), capsWidth)
 	if len(caps) == 0 {
 		caps = []string{"(none)"}
 	}
@@ -212,6 +214,13 @@ func item(s string) string {
 		v = strconv.Quote(v)
 	}
 	return v
+}
+
+// sortedItems is items sorted as item shows them.
+func sortedItems(items []string) []string {
+	s := slices.Clone(items)
+	slices.SortStableFunc(s, func(a, b string) int { return strings.Compare(item(a), item(b)) })
+	return s
 }
 
 // list joins items with ", " (see item).
