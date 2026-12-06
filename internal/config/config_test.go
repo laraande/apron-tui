@@ -547,7 +547,7 @@ func TestRecheck(t *testing.T) {
 	}
 	// Changed, and a restart would fail.
 	write(t, path, "idle_after = \"forever\"\n", 0o600)
-	if ch := Recheck(dir, was); !ch.Changed || ch.Err == nil || !strings.Contains(ch.Err.Error(), "idle_after") {
+	if ch := Recheck(dir, was); !ch.Changed || ch.Err == nil || !strings.Contains(ch.Err.Error(), "idle_after") || !ch.Settings {
 		t.Errorf("broken: %+v", ch)
 	}
 	// As read, but a restart would fail all the same: the file became
@@ -569,5 +569,112 @@ func TestRecheck(t *testing.T) {
 	}
 	if ch := Recheck(dir, was); !ch.Changed || !ch.At.IsZero() || ch.Err != nil {
 		t.Errorf("removed: %+v", ch)
+	}
+}
+
+// Recheck tells config.toml's own error from servers.toml's: a reload
+// applies config.toml alone (slice M2.2h2).
+func TestRecheckSettingsErr(t *testing.T) {
+	dir := cfgDir(t)
+	write(t, filepath.Join(dir, ConfigFile), "idle_after = \"15m\"\n", 0o600)
+	was, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, ServersFile), "[[servers]]\naddress = \"wss://a/\"\n", 0o600)
+	if ch := Recheck(dir, was); ch.Changed || ch.Err == nil || ch.Settings {
+		t.Errorf("servers.toml broken: %+v", ch)
+	}
+}
+
+// LoadSettings reads config.toml alone: a servers.toml that does not load
+// does not stop a reload of the settings (slice M2.2h2), and the
+// directory is checked as Load checks it.
+func TestLoadSettings(t *testing.T) {
+	dir := cfgDir(t)
+	write(t, filepath.Join(dir, ConfigFile), "idle_after = \"15m\"\n", 0o600)
+	write(t, filepath.Join(dir, ServersFile), "not toml", 0o600)
+	if _, err := Load(dir); err == nil {
+		t.Fatal("Load read a broken servers.toml")
+	}
+	c, err := LoadSettings(dir)
+	if err != nil || c.IdleAfter != 15*time.Minute || c.Servers != nil {
+		t.Errorf("LoadSettings = %+v, %v", c, err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadSettings(dir); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("a directory others may write: %v", err)
+	}
+}
+
+// Keys this build does not know are listed, sorted, and ignored: the file
+// still loads (docs/DESIGN.md §7.7), and the Preferences overlay names
+// them (slice M2.2h2).
+func TestLoadUnknownKeys(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	for _, tc := range []struct {
+		file string
+		want []string
+	}{
+		{"", nil},
+		{"notify = []\nascii = true\naway_after = \"1m\"\nidle_after = \"2m\"\nnotify_about = [\"mentions\"]\n", nil},
+		{"notfy = []\n", []string{"notfy"}},
+		{"zeta = 1\nascii = false\nalpha = \"x\"\n[theme]\ncolour = \"red\"\n", []string{"alpha", "theme", "zeta"}},
+	} {
+		write(t, path, tc.file, 0o600)
+		c, err := Load(dir)
+		if err != nil {
+			t.Fatalf("%q: %v", tc.file, err)
+		}
+		if !slices.Equal(c.Unknown, tc.want) {
+			t.Errorf("%q: Unknown = %q, want %q", tc.file, c.Unknown, tc.want)
+		}
+	}
+}
+
+// Same compares what two loads read: the bytes, and whether there was a
+// file at all.
+func TestSame(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	load := func() Config {
+		t.Helper()
+		c, err := LoadSettings(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	none := load()
+	write(t, path, "", 0o600)
+	empty := load()
+	if none.Same(empty) {
+		t.Error("no file is the same as an empty one")
+	}
+	write(t, path, "# a comment\n", 0o600)
+	comment := load()
+	if comment.Same(empty) || !comment.Same(load()) {
+		t.Error("Same does not follow the bytes")
+	}
+}
+
+// MakeDir creates the directory with mode 0700 and no file in it.
+func TestMakeDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a", "apron-tui")
+	if err := MakeDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(dir)
+	if err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("mode %v, %v", fi.Mode(), err)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 0 {
+		t.Errorf("files made: %v", es)
+	}
+	if err := MakeDir(dir); err != nil {
+		t.Errorf("again: %v", err)
 	}
 }

@@ -1,0 +1,252 @@
+package ui
+
+import (
+	"errors"
+	"fmt"
+	"os/exec"
+	"slices"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// Reload and edit in the Preferences (docs/DESIGN.md §8.14; slice M2.2h2,
+// the M2.2h2 mockup's agreed options): r reads config.toml again and
+// applies it, and e runs the editor on it and applies it when the editor
+// exits with status 0 (decision 1A). Every setting of config.toml applies
+// at once; a file that does not load keeps every setting and says why.
+// The overlay stays open and marks the settings that changed (3A); a file
+// changed since it was read is applied only by r, never by opening the
+// overlay (4A). The program never writes config.toml (docs/DESIGN.md
+// §7.1).
+
+// quickEditor is how soon an editor that exits leaves the file unchanged
+// before the Preferences say it may not wait (EDITOR=code, without -w).
+const quickEditor = time.Second
+
+// prefsNotice is one line the last reload or edit left at the top of the
+// Preferences: an error, a hint, or what was applied (✓).
+type prefsNotice struct {
+	kind noticeKind
+	text string
+}
+
+type noticeKind uint8
+
+const (
+	noticeErr  noticeKind = iota // red, !: nothing was applied
+	noticeWarn                   // yellow, !: a hint
+	noticeOK                     // green, ✓: read, and applied
+)
+
+// prefsReloadMsg is reload n's answer; quick: it follows an editor that
+// exited within quickEditor.
+type prefsReloadMsg struct {
+	n     int
+	r     PrefsReload
+	quick bool
+}
+
+// prefsEditedMsg says the editor exited: err as tea.ExecProcess gave it,
+// after start.
+type prefsEditedMsg struct {
+	err   error
+	start time.Time
+}
+
+// reloadPrefs reads config.toml again, off the update loop.
+func (m *Shell) reloadPrefs(quick bool) tea.Cmd {
+	p := m.opts.Prefs
+	if p == nil || p.Reload == nil {
+		return nil
+	}
+	// Each reload runs on its own: only the last one asked for is applied,
+	// so an older file never lands last (found by the code review).
+	m.prefsReloads++
+	n, reload := m.prefsReloads, p.Reload
+	return func() tea.Msg { return prefsReloadMsg{n, reload(), quick} }
+}
+
+// editPrefs gives the terminal to the editor on config.toml.
+func (m *Shell) editPrefs() tea.Cmd {
+	p := m.opts.Prefs
+	if p == nil || p.Edit == nil {
+		return nil
+	}
+	c, err := p.Edit()
+	if err != nil {
+		m.prefsNotices = []prefsNotice{{text: "The editor did not run: " + err.Error()}}
+		m.prefsApplied = nil
+		return nil
+	}
+	start := m.clock()
+	run := m.exec
+	if run == nil {
+		run = tea.ExecProcess
+	}
+	return run(c, func(err error) tea.Msg { return prefsEditedMsg{err, start} })
+}
+
+// prefsEdited takes the editor's exit: status 0 reloads, any other
+// applies nothing, as git commit does.
+func (m *Shell) prefsEdited(msg prefsEditedMsg) tea.Cmd {
+	// N107: coming back from the editor is input, so the terminal is not
+	// idle on return (docs/DESIGN.md §4.5). Nothing is read by it: the
+	// Preferences still cover the pane until a key closes them. (An
+	// editor in a window of its own, code -w, may have kept the user
+	// elsewhere; Bubble Tea reports no focus while the editor runs.)
+	m.lastInput = m.clock()
+	m.prefsApplied = nil
+	if msg.err != nil {
+		name := "Your editor"
+		if p := m.opts.Prefs; p != nil && p.Editor != "" {
+			name += " (" + p.Editor + ")"
+		}
+		var exit *exec.ExitError
+		switch {
+		case errors.As(msg.err, &exit) && exit.ExitCode() == 127:
+			// sh: the command was not found.
+			m.prefsNotices = []prefsNotice{{text: name + " was not found: nothing applied. Set $VISUAL or $EDITOR."}}
+		case errors.As(msg.err, &exit) && exit.ExitCode() > 0:
+			m.prefsNotices = []prefsNotice{{text: fmt.Sprintf("%s exited with status %d: nothing applied.", name, exit.ExitCode())}}
+		case errors.As(msg.err, &exit):
+			// -1: a signal ended it (the code review).
+			m.prefsNotices = []prefsNotice{{text: name + " was stopped (" + exit.String() + "): nothing applied."}}
+		default:
+			// It did not start, or it ran and the terminal could not be
+			// taken back: what it saved, r applies (the code review).
+			m.prefsNotices = []prefsNotice{{text: name + " did not run, or the terminal could not be restored after it: " +
+				strings.TrimSuffix(msg.err.Error(), ".") + ". Nothing applied; r applies the file."}}
+		}
+		return nil
+	}
+	return m.reloadPrefs(m.clock().Sub(msg.start) < quickEditor)
+}
+
+// prefsReloaded applies a reload's answer: the new settings, or why not.
+func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
+	if msg.n != m.prefsReloads {
+		return nil // a later reload was asked for
+	}
+	r := msg.r
+	m.prefsApplied = nil
+	m.prefsChange = PrefsChange{}
+	// A recheck still in flight compares with the file as it was: its
+	// answer is not taken (found by the code review).
+	m.prefsOpen++
+	if r.Err != "" {
+		at := ""
+		if p := m.opts.Prefs; p != nil && p.Found {
+			at = " In effect: as read at " + m.when(p.ReadAt) + "."
+		} else {
+			at = " In effect: the defaults."
+		}
+		m.prefsNotices = []prefsNotice{{text: "Not applied: " + r.Err + "." + at + m.editAgain()}}
+		return nil
+	}
+	was := m.opts.Prefs
+	cmd := m.applyOptions(r.Opts)
+	now := m.when(m.clock())
+	if p := m.opts.Prefs; p != nil && !p.ReadAt.IsZero() {
+		now = m.when(p.ReadAt)
+	}
+	changed := prefsDiff(was, m.opts.Prefs)
+	switch {
+	case r.Same && msg.quick:
+		editor := "Your editor"
+		if p := m.opts.Prefs; p != nil && p.Editor != "" {
+			editor += " (" + p.Editor + ")"
+		}
+		m.prefsNotices = []prefsNotice{
+			{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."},
+			{kind: noticeWarn, text: editor + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`},
+		}
+	case r.Same:
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."}}
+	case len(changed) == 0:
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": no setting changed."}}
+	default:
+		m.prefsApplied = changed
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Applied at " + now + ": " + strings.Join(changed, ", ") + "."}}
+	}
+	if n := m.opts.Note; n != "" && m.opts.Prefs != nil && (was == nil || !slices.Equal(was.Notify, m.opts.Prefs.Notify)) {
+		// What notify asks for that this build cannot do yet (osc9, osc777).
+		m.prefsNotices = append(m.prefsNotices, prefsNotice{kind: noticeWarn, text: n})
+	}
+	return cmd
+}
+
+// editAgain is the hint after a file that does not load: " e edits it
+// again.", when there is an editor.
+func (m *Shell) editAgain() string {
+	if p := m.opts.Prefs; p != nil && p.Edit != nil {
+		return " e edits it again."
+	}
+	return ""
+}
+
+// applyOptions puts in effect what config.toml sets in n: the glyphs, the
+// attended times, the outputs and what rings; the environment's
+// (NO_COLOR) stays. The status record goes when notify leaves "status"
+// out, and the terminal is asked again when it is put back. The timers
+// and the counts follow on their own: the update that ends here sets the
+// attended tick from the new times, and the record counts again under the
+// new notify_about.
+func (m *Shell) applyOptions(n Options) tea.Cmd {
+	was := m.opts
+	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
+	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
+	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	switch {
+	case was.Status && !n.Status:
+		st := &m.record
+		if st.answer == statusYes {
+			st.shown = &tea.ProgramStatus{State: tea.ProgramStateClear, ID: StatusID}
+			st.at = time.Time{}
+		}
+		st.answer, st.shownCounts = statusNo, statusCounts{}
+	case !was.Status && n.Status:
+		return m.statusQuery()
+	}
+	return nil
+}
+
+// prefsDiff names the settings of config.toml that differ between a and
+// b, in the overlay's order.
+func prefsDiff(a, b *Prefs) []string {
+	if a == nil {
+		a = &Prefs{}
+	}
+	if b == nil {
+		b = &Prefs{}
+	}
+	list := func(v []string) string {
+		if v == nil {
+			return "unset"
+		}
+		return tomlList(v)
+	}
+	ascii := func(v *bool) string {
+		if v == nil {
+			return "unset"
+		}
+		return fmt.Sprint(*v)
+	}
+	var out []string
+	for _, d := range []struct {
+		name string
+		x, y string
+	}{
+		{"notify", list(a.Notify), list(b.Notify)},
+		{"notify_about", list(a.NotifyAbout), list(b.NotifyAbout)},
+		{"away_after", a.AwayAfter.String(), b.AwayAfter.String()},
+		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
+		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
+	} {
+		if d.x != d.y {
+			out = append(out, d.name)
+		}
+	}
+	return out
+}

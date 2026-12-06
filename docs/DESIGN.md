@@ -2003,7 +2003,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
-| Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | Read only (D§8.14) |
+| Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | View | `VIEW` | `v`, `o` | `Esc`, `q` | Plain text, no mouse capture (D§8.6) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -2057,6 +2057,8 @@ A test walks the binding table and fails if an action has only extras.
 | Retry | `R` in selection mode, on a selected failure row or retry notice (D§8.6) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
 | Preferences | `,` in selection mode and in the sidebar cursor | `F2` |
+| Edit config.toml | `e` in the Preferences (D§8.14) | - |
+| Reload config.toml | `r` in the Preferences (D§8.14) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
@@ -2708,9 +2710,9 @@ mockup; this is what it must cover.
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
   the sign-in (D§7.1), removing it is signing out, with a confirmation. The
-  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR`, and an
-  `apron-tui servers` command that prints the panel, are in
-  docs/BACKLOG.md.
+  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR` is
+  Preferences' `e` (slice M2.2h2, docs/PLAN.md); an `apron-tui servers`
+  command that prints the panel is in docs/BACKLOG.md.
 - `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
   prints what the panel's top shows of the server frame (title, protocol
   version, `agent`, sign-in schemes, capabilities) without signing in:
@@ -2721,8 +2723,9 @@ mockup; this is what it must cover.
 
 Added 2026-12-05 at the user's request, after the web client's
 Preferences dialog; split into slices h1–h4 (docs/PLAN.md row h). Slice
-h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings and changes
-nothing.
+h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings; slice h2
+(the M2.2h2 mockup, agreed 2026-12-06) applies `config.toml` without a
+restart. The program never writes it (D§7.1).
 
 - **An overlay, as help** (decision 2A): `F2` anywhere, as htop's setup
   next to `F1`'s help, and `,` in selection mode and the sidebar cursor,
@@ -2733,9 +2736,12 @@ nothing.
   in the help. The badge is `PREFS`, on white (cyan is the sidebar
   cursor's). Like the help, it covers the pane: nothing is read under it.
 - **The file:** `Read at 09:02 from ~/.config/apron-tui/config.toml` and
-  `To change: edit it, then restart apron-tui`; without a file, `No
-  config.toml: every setting is its default` and `To change: create`
-  the file. The path is the one read, with `~` for the home directory.
+  `To change: e edits it in nano; or edit it elsewhere, then r`; without
+  a file, `No config.toml: every setting is its default` and `e creates
+  it`. The path is the one read, with `~` for the home directory. Keys
+  the build does not know are named, in the warning color: `! Unknown
+  key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
+  the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
   record, `away_after`, `idle_after`, `ascii`, and colour, in sections.
   Name, value and source on one row, the source at the right
@@ -2746,14 +2752,57 @@ nothing.
   or `off` and why (the terminal did not answer, or `notify` leaves it
   out).
 - **When config.toml has changed** (decision 5A): each opening reads the
-  file again, off the update loop, and compares it with what was read at
-  the start. Changed: `! Changed at 14:31. Restart apron-tui to apply
-  it.`, in the warning color; a file that a restart could not load (the
-  config's own error, with the paths as shown): `! Changed at 14:31, and
-  a restart would fail: ...`, in red; a file as read that a restart
-  would still not load (its mode, a broken `servers.toml`): `! A restart
-  would fail: ...`. The last recheck's notice stays until the new one
-  answers, so the rows do not jump. Nothing watches the file.
+  file again, off the update loop, and compares it with what was read
+  last. Changed: `! Changed at 14:31. r applies it.`, in the warning
+  color; a file that does not load (the config's own error, with the
+  paths as shown): `! Changed at 14:31, and it does not load: ... e
+  edits it again.`, in red; changed with a `servers.toml` that a
+  restart would not load: `! Changed at 14:31. r applies it; a restart
+  would fail: ...`; a file as read that a restart would still not load
+  (its mode, a broken `servers.toml`): `! A restart would fail: ...`.
+  The last recheck's notice stays until the new one answers, so the
+  rows do not jump. Nothing watches the file, and opening never applies
+  it (h2's decision 4A).
+- **Reload, `r`** (slice h2, decision 1A): reads `config.toml` again,
+  off the update loop, with the checks of a start (the parse, the
+  values, the ownership of V-S-7; not `servers.toml`, read at the start
+  only), and applies all of it or nothing. All five settings apply at
+  once: `notify` (the bell from the next message; `status` taken out
+  clears the record, as on exit, and put back asks the terminal again),
+  `notify_about` (the record counts again), `away_after` and
+  `idle_after` (measured again from the last input or focus change; as
+  `r` and the editor's return are input, a new time starts from them), and `ascii`
+  (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
+  need a restart; the overlay says so. The overlay stays open and marks
+  each setting that changed with a green `✓` (`*` in ASCII), with `✓
+  Applied at 14:32: notify, ascii.` at the top, until it opens again
+  (decision 3A). The file as before: `Read again at 14:32: nothing has
+  changed.`; only comments changed: `no setting changed`. A file that
+  does not load: `! Not applied: ... In effect: as read at 14:02. e
+  edits it again.`, in red, and every setting stays.
+- **Edit, `e`** (slice h2): runs `$VISUAL`, else `$EDITOR`, else `vi`
+  (decision 2A; as git), through `/bin/sh -c '<editor> "$1"' sh <path>`,
+  so `EDITOR="code -w"` works and the path is never part of the shell's
+  text, on the file itself (a symlink into a dotfiles checkout stays
+  one). It creates the config directory (0700) when it is missing,
+  never the file. The terminal goes to the editor (Bubble Tea's
+  `tea.ExecProcess`); status 0 reloads as `r` does, any other applies
+  nothing, as `git commit` aborts: `! Your editor (nano) exited with
+  status 1: nothing applied.`; 127 (not found) says to set `$VISUAL` or
+  `$EDITOR`. An editor back within a second with the file as it was
+  (one that opens a window and does not wait): `! Your editor (code)
+  returned at once. If it opens a window, set $VISUAL to a command that
+  waits for it, such as "code -w".` Coming back counts as input, but
+  reads nothing: the overlay still covers the pane (N107). While the
+  editor has the terminal, Bubble Tea's loop waits for it, so each
+  session's events are held in a queue of up to 4 096 events, a room's
+  views coalesced to its latest (`relay` in `run.go`): the sessions keep
+  reading their connections and answering pings, and the screen, the
+  bell and the status record catch up on return. The events held are
+  judged by the settings in effect when they are taken, which on return
+  may be before the edit's reload: at most one bell (the rate rule) for
+  a `bell` just taken out. A transient notice held is placed when it is
+  taken (N17).
 - **Each server, read only** (decision 3A): a section per server of
   `servers.toml`, its name drawn as in the sidebar, marked `set in
   another client`: `dnd` (your status, §4.5.1), notifications paused and

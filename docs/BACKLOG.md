@@ -628,22 +628,18 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** README lists the command; golden tests for one, several,
   and no servers, and an address with a query printed without it.
 
-### Edit `config.toml` from the UI, in `$EDITOR`
+### Start on the defaults when `config.toml` does not load
 
-- **What:** a key or command (`/config` once commands exist) that opens
-  `config.toml` in `$VISUAL` or `$EDITOR`, then reloads it when the editor
-  exits, as `git commit` does.
-- **Proposal:** the UI gives the terminal to the editor (`tea.Exec`), runs it on
-  the file itself (it may be a symlink into a dotfiles
-  checkout), and reloads; a file that does not parse, or fails the
-  ownership checks (docs/DESIGN.md §9.6, V-S-7), keeps the old settings
-  and says why. The program still never writes `config.toml` (DESIGN
-  §7.1), so comments are kept.
-- **Why later:** the user chose it as an optional extra to the server
-  panel (2026-12-04); until then the file is edited by hand and read at
-  start. Which settings can change without a restart is decided with it.
-- **Done when:** README describes it; a test with a fake editor checks the
-  reload, the parse error, and the ownership refusal.
+- **What:** today a `config.toml` that does not load stops the UI at
+  start, with the error. With the Preferences' `e` and `r` (M2.2h2), the
+  UI could start on the defaults and open the Preferences on the error,
+  so it is fixed in place.
+- **Why later:** the user's call (2026-12-06, the M2.2h2 review): a
+  typo should not put you on the defaults without your noticing, and
+  the error at start is clear. Decide with a mockup of how the start
+  says it.
+- **Done when:** a test starts on a broken file and checks the defaults,
+  the overlay and its error; README says what happens.
 
 ### Memory limits: settings, and seeing them work
 

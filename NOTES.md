@@ -194,6 +194,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) uses the header and sniffs without it, 2026-12-06 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`) answers 413 `This upload is limited to N bytes`, 2026-12-06 |
+| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -541,6 +542,11 @@ A notice without `message_id` has no `log_id` and no time.
   view that have not been in view, where "been in view" is by message_id
   for messages and by arrival for notices, not by sort position, so such a
   message still counts.
+- M2.2h2: while an editor has the terminal, a session's events wait in
+  the relay (`internal/ui/run.go`), and a notice is placed when the UI
+  takes it on return, after the messages that came meanwhile, not at
+  the time it came (the spec review). Kept: an edit is short, and
+  stamping each event's arrival is left for when it matters.
 - Tests: `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`.
 
 ### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
@@ -2531,6 +2537,25 @@ message sent with no caption is left with no text and no embed.
   to N bytes` (20 MiB by default, and a total per message).
 - Design §8.7, §8.12.
 - Tests: none yet (M4).
+### N107. Whether coming back from the editor counts as attention (§4.5.3, §4.6)
+
+The Preferences' `e` (M2.2h2) gives the terminal to an editor. Bubble
+Tea's loop waits while it runs: no key, no focus report and no timer
+reaches the UI, so the attended rule (DESIGN §4.5) cannot follow the
+user meanwhile. An editor in a window of its own (`code -w`) may keep
+the user away the whole time.
+
+- Question (ours): does the editor's return count as input, and what
+  does the client report to the server while the terminal is handed
+  over, once M3 sends `status {idle}` (§4.5.3) and `activity`
+  `read_message_id` (§4.6)?
+- Interim (M2.2h2): the return is input (the terminal is not idle on
+  return), but nothing is read by it: the Preferences still cover the
+  pane, so a room is read only after the key that closes them (N97).
+  Nothing is sent to the server today. M3 decides whether `idle` is sent
+  before handing the terminal over.
+- Code: `internal/ui/reload.go` (`prefsEdited`).
+- Tests: `TestN107_EditorReturnIsInputButReadsNothing`.
 
 ## Closed
 

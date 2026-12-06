@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -208,10 +209,17 @@ type Shell struct {
 	helpScroll int
 
 	// The Preferences (prefs.go): their scroll, how often they were
-	// opened, and what the recheck of config.toml found.
-	prefsScroll int
-	prefsOpen   int
-	prefsChange PrefsChange
+	// opened, and what the recheck of config.toml found; what the last
+	// reload or edit said, and the settings it changed (reload.go).
+	prefsScroll  int
+	prefsOpen    int
+	prefsChange  PrefsChange
+	prefsNotices []prefsNotice
+	prefsApplied []string
+	prefsReloads int // counts the reloads asked for (reload.go)
+	// exec gives the terminal to a command (tea.ExecProcess when nil; the
+	// tests run it on their own).
+	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
 
 	// The message pane (pane.go, select.go): each room's data, the
 	// current room's layout, where it is scrolled and what is selected,
@@ -368,6 +376,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.event(msg)
 	case prefsCheckMsg:
 		m.prefsCheck(msg)
+	case prefsReloadMsg:
+		return m.prefsReloaded(msg)
+	case prefsEditedMsg:
+		return m.prefsEdited(msg)
 	}
 	return nil
 }
@@ -502,6 +514,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.openHelp()
 	case actPrefs:
 		return m.openPrefs(), true
+	case actPrefsEdit:
+		return m.editPrefs(), true
+	case actPrefsReload:
+		return m.reloadPrefs(false), true
 	case actSwitcher:
 		m.openSwitcher()
 	case actNextRoom:

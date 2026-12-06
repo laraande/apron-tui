@@ -1,0 +1,27 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m#general[m[7m  [m│ [1mPreferences[m                                                       [2m↓ more[m │            
+[2m2 [m#ops      │                                                                          │            
+[2m3 [m#random   │ [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m                       │            
+            │ [31m! [m[31mNot applied: idle_after must be a time such as "10s" or "5m", above 0[m  │            
+[1mhome.example[m│ [31m  [m[31mand at most 24h. In effect: as read at 09:00. e edits it again.[m        │            
+[2msigned out[m  │ [2mTo change: e edits it in nano; or edit it elsewhere, then r.[m             │            
+            │                                                                          │            
+            │ [1mNotifications[m                                                            │            
+            │   notify         ["status"]                                      [2mdefault[m │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab; "bell". [][m │            
+            │     [2mfor none.[m                                                            │            
+            │   notify_about   mentions, private                           [1mconfig.toml[m │            
+            │     [2mWhat for: "mentions", "replies" (to you), "private" (rooms),[m         │            
+            │     [2m"joined" (every room you joined).[m                                    │            
+            │   status record  [33moff[m                                                     │            
+            │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
+            │                                                                          │            
+            │ [1mAway and idle[m                                                            │            
+            │   away_after     10s                                             [2mdefault[m │            
+            │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
+            │ [2me edit[m[2m · [m[2mr reload[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                          │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m PREFS [m live[2m · [mExample Chat                                                                [2mEsc close[m
+-- no cursor

@@ -62,8 +62,10 @@ const (
 	statusYes                        // it answered: records are written
 )
 
-// statusWaitMsg ends the wait for the answer.
-type statusWaitMsg struct{}
+// statusWaitMsg ends the wait for the answer to query n: a reload of
+// config.toml can ask again before an earlier wait ends (slice M2.2h2;
+// found by the code review).
+type statusWaitMsg struct{ n int }
 
 // statusTick wakes the shell when a report held back is due, or a timed
 // mute ends.
@@ -79,6 +81,8 @@ type statusState struct {
 	at, tickAt time.Time
 	// shownCounts are the counts shown.
 	shownCounts statusCounts
+	// query counts the queries: a wait ends only the one it was for.
+	query int
 }
 
 // statusCounts are what the record says.
@@ -113,15 +117,17 @@ func (m *Shell) statusQuery() tea.Cmd {
 		return nil
 	}
 	m.record.answer = statusAsking
+	m.record.query++
+	n := m.record.query
 	return tea.Batch(
 		tea.Sequence(tea.RequestProgramStatusSupport, tea.Raw(ansi.RequestPrimaryDeviceAttributes)),
-		tea.Tick(statusWait, func(time.Time) tea.Msg { return statusWaitMsg{} }))
+		tea.Tick(statusWait, func(time.Time) tea.Msg { return statusWaitMsg{n} }))
 }
 
 // statusAnswerMsg applies the terminal's answer to the query; it reports
 // whether msg was one.
 func (m *Shell) statusAnswerMsg(msg tea.Msg) bool {
-	switch msg.(type) {
+	switch msg := msg.(type) {
 	case tea.ProgramStatusSupportMsg:
 		if m.record.answer == statusAsking {
 			m.record.answer = statusYes
@@ -129,8 +135,15 @@ func (m *Shell) statusAnswerMsg(msg tea.Msg) bool {
 			m.record.shown = &tea.ProgramStatus{State: tea.ProgramStateClear, ID: StatusID}
 			m.record.at = time.Time{}
 		}
-	case uv.PrimaryDeviceAttributesEvent, statusWaitMsg:
+	case uv.PrimaryDeviceAttributesEvent:
+		// The reply carries no query number: one late from an earlier
+		// query could end a later one, if status is taken out and put back
+		// within the terminal's reply time (the spec review: theoretical).
 		if m.record.answer == statusAsking {
+			m.record.answer = statusNo
+		}
+	case statusWaitMsg:
+		if m.record.answer == statusAsking && msg.n == m.record.query {
 			m.record.answer = statusNo
 		}
 	default:

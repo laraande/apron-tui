@@ -5,10 +5,13 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
 )
 
 // RunShell runs the UI on the terminal in and out until the user quits or
@@ -27,9 +30,7 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 		}
 		wg.Go(func() { s.Session.Run(ctx) })
 		wg.Go(func() {
-			for ev := range s.Session.Events() {
-				p.Send(serverMsg{i, ev})
-			}
+			relay(ctx, s.Session.Events(), func(ev client.Event) { p.Send(serverMsg{i, ev}) })
 		})
 	}
 	_, err := p.Run()
@@ -53,6 +54,63 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 		return err
 	}
 	return nil
+}
+
+// relayCap is how many of a session's events wait while the shell does
+// not take them. An editor run from the Preferences (tea.ExecProcess,
+// slice M2.2h2) holds the program's loop until it exits, and p.Send with
+// it; with the events held here, the session goes on reading its
+// connection and answering pings meanwhile. Past relayCap the session
+// waits, as it did before: memory stays bounded.
+var relayCap = 4096
+
+// relay passes in's events to send, in order, holding up to relayCap of
+// them while send blocks. A RoomView is a whole room, and the shell uses
+// only the latest of a room: a new one replaces the one held for its room
+// and goes last, so at most one view per room is held, and a busy room
+// fills neither the queue nor memory (found by the spec review). It
+// returns once in is closed and every event is sent, or when ctx ends.
+func relay(ctx context.Context, in <-chan client.Event, send func(client.Event)) {
+	out := make(chan client.Event)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ev := range out {
+			send(ev)
+		}
+	}()
+	defer func() { close(out); <-done }()
+	var q []client.Event
+	for in != nil || len(q) > 0 {
+		var recv <-chan client.Event
+		if len(q) < relayCap {
+			recv = in
+		}
+		var next chan client.Event
+		var head client.Event
+		if len(q) > 0 {
+			next, head = out, q[0]
+		}
+		select {
+		case ev, ok := <-recv:
+			if !ok {
+				in = nil
+				continue
+			}
+			if v, isView := ev.(client.RoomView); isView {
+				q = slices.DeleteFunc(q, func(e client.Event) bool {
+					held, ok := e.(client.RoomView)
+					return ok && held.RoomID == v.RoomID
+				})
+			}
+			q = append(q, ev)
+		case next <- head:
+			q[0] = nil
+			q = q[1:]
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // ASCIILocale reports whether the locale is not UTF-8, so the UI draws
