@@ -1,0 +1,208 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"io/fs"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// The address check of the copy a run would publish (docs/HANDCHECK.md,
+// "Publishing safely"): a copy may name loopback, the example and test
+// domains, GitHub and the hosts its scenarios name; any other host in a
+// URL, an email address or an IPv4 address refuses it, and so does a
+// host from the private-hosts list, however it is spelled.
+
+// privateHostsFile is where the hosts that must never be published are
+// listed, one per line (# starts a comment). Tests replace it.
+var privateHostsFile = func() string {
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, ".config")
+	}
+	return filepath.Join(dir, "handcheck", "private-hosts")
+}
+
+var (
+	// The host after scheme:// and any user info; punctuation and \
+	// end it (a \ before @ is not user info, as a browser reads it).
+	urlHostRE = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@"'<>\\()\[\],;!]*@)?(\[[0-9a-f:.]+\]|[^\s/:"'<>?#\[\]\\(),;!]+)`)
+	// An address's domain ends in letters: a module version
+	// (websocket@v1.8.12) is not one.
+	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b`)
+	ipv4RE  = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+)
+
+// hostsIn are the hosts a text names: in URLs, email addresses and IPv4
+// addresses; lower case.
+func hostsIn(t string) []string {
+	var out []string
+	for _, m := range urlHostRE.FindAllStringSubmatch(t, -1) {
+		out = append(out, strings.Trim(strings.ToLower(m[1]), "[]."))
+	}
+	for _, m := range emailRE.FindAllStringSubmatch(t, -1) {
+		out = append(out, strings.Trim(strings.ToLower(m[1]), "."))
+	}
+	out = append(out, ipv4RE.FindAllString(t, -1)...)
+	kept := out[:0]
+	for _, h := range out {
+		if h != "" {
+			kept = append(kept, h)
+		}
+	}
+	return dedupe(kept)
+}
+
+// allowedHost: loopback, the example and test domains of RFC 2606 and
+// RFC 6761, and GitHub (run.json names the repositories there).
+func allowedHost(h string) bool {
+	if a, err := netip.ParseAddr(h); err == nil {
+		a = a.Unmap()
+		return a.IsLoopback() || a.IsUnspecified() // 0.0.0.0 names no machine
+	}
+	if h == "localhost" || h == "github.com" {
+		return true
+	}
+	for _, d := range []string{"example.com", "example.net", "example.org"} {
+		if h == d || strings.HasSuffix(h, "."+d) {
+			return true
+		}
+	}
+	for _, tld := range []string{".localhost", ".example", ".test", ".invalid"} {
+		if strings.HasSuffix(h, tld) {
+			return true
+		}
+	}
+	return false
+}
+
+// readPrivateHosts reads the private-hosts file: hosts (searched as text)
+// and addresses (searched in every spelling). A missing file lists none.
+func readPrivateHosts(path string) ([]string, []netip.Addr, error) {
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	var hosts []string
+	var ips []netip.Addr
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		l, _, _ := strings.Cut(sc.Text(), "#")
+		l = bareHost(normText(strings.TrimSpace(l)))
+		if l == "" {
+			continue
+		}
+		if a, ok := parseAnyIP(l); ok {
+			ips = append(ips, a)
+		}
+		hosts = append(hosts, l)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, nil, err
+	}
+	return hosts, ips, nil
+}
+
+// bareHost is the host of a private-hosts entry written as a URL
+// (wss://host/ws) or with a port (host:443, [::1]:443), without a
+// trailing dot.
+func bareHost(l string) string {
+	if _, rest, ok := strings.Cut(l, "://"); ok {
+		l = rest
+		if i := strings.IndexAny(l, "/?#"); i >= 0 {
+			l = l[:i]
+		}
+		if i := strings.LastIndexByte(l, '@'); i >= 0 {
+			l = l[i+1:]
+		}
+	}
+	if h, _, err := net.SplitHostPort(l); err == nil {
+		l = h
+	}
+	return strings.TrimSuffix(strings.Trim(l, "[]"), ".")
+}
+
+// portSuffix is a port after an address.
+var portSuffix = regexp.MustCompile(`:[0-9]{1,5}$`)
+
+// ipToken is a run of characters an address can be spelled with.
+var ipToken = regexp.MustCompile(`[0-9a-fx.:]+`)
+
+// hasIP reports whether t (lower case) spells one of ips in any way: IPv4
+// in decimal, octal or hex parts or as one number, IPv6 compressed or
+// not, or IPv4 mapped into IPv6.
+func hasIP(t string, ips []netip.Addr) bool {
+	for _, tok := range ipToken.FindAllString(t, -1) {
+		tok = strings.Trim(tok, ".") // not ':': ::ffff:a00:5 starts with it
+		cands := []string{tok}
+		if m := portSuffix.FindStringIndex(tok); m != nil {
+			cands = append(cands, tok[:m[0]]) // 0x0a.0.0.5:8080
+		}
+		for _, c := range cands {
+			a, ok := parseAnyIP(c)
+			if !ok {
+				continue
+			}
+			for _, ip := range ips {
+				if a == ip {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// parseAnyIP parses an address the way inet_aton and IPv6 do, unmapped.
+func parseAnyIP(s string) (netip.Addr, bool) {
+	if a, err := netip.ParseAddr(s); err == nil {
+		return a.Unmap(), true
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) > 4 {
+		return netip.Addr{}, false
+	}
+	var nums []uint64
+	for _, p := range parts {
+		base := 10
+		switch {
+		case strings.HasPrefix(p, "0x"):
+			p, base = p[2:], 16
+		case len(p) > 1 && p[0] == '0':
+			p, base = p[1:], 8
+		}
+		n, err := strconv.ParseUint(p, base, 32)
+		if err != nil {
+			return netip.Addr{}, false
+		}
+		nums = append(nums, n)
+	}
+	// The last part fills the bytes the others leave.
+	var v uint64
+	for i, n := range nums[:len(nums)-1] {
+		if n > 255 {
+			return netip.Addr{}, false
+		}
+		v |= n << (8 * (3 - i))
+	}
+	last := nums[len(nums)-1]
+	if last >= 1<<(8*(5-len(nums))) {
+		return netip.Addr{}, false
+	}
+	v |= last
+	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), true
+}

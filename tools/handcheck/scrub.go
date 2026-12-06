@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"html"
 	"html/template"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,7 +25,11 @@ type scrubber struct {
 	user    string      // the local user's name, lower case
 	home    string
 
-	public []string // URLs that may name the user (a repository's owner), left out of leaks
+	public     []string        // URLs that may name the user (a repository's owner), left out of leaks
+	private    []string        // ~/.config/handcheck/private-hosts, normalized
+	privateIPs []netip.Addr    // its entries that are addresses
+	allowed    map[string]bool // hosts the scenarios name
+	privateErr error           // the private-hosts file exists but could not be read
 
 	hitSecrets map[string]bool
 	hitPaths   map[string]bool
@@ -33,8 +39,11 @@ type scrubber struct {
 type shownText struct{ where, text string }
 
 func newScrubber(o pubOptions, reps []*report) *scrubber {
-	s := &scrubber{hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	s := &scrubber{hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}, allowed: map[string]bool{}}
 	for _, r := range reps {
+		for _, h := range hostsIn(r.scenarioText) {
+			s.allowed[h] = true
+		}
 		for _, v := range r.secrets {
 			if len(v) >= 4 {
 				s.secrets = append(s.secrets, v)
@@ -77,6 +86,7 @@ func newScrubber(o pubOptions, reps []*report) *scrubber {
 	if u := userName(); len(u) >= 3 {
 		s.user = strings.ToLower(u)
 	}
+	s.private, s.privateIPs, s.privateErr = readPrivateHosts(privateHostsFile())
 	return s
 }
 
@@ -302,7 +312,26 @@ func (s *scrubber) recording(rec *recorder, where string) *recorder {
 }
 
 // zeroWidth are characters that could hide a name from a plain search.
-var zeroWidth = strings.NewReplacer("\u200b", "", "\u200c", "", "\u200d", "", "\u2060", "", "\ufeff", "", "\u00ad", "")
+// So are the marks and bidi controls (U+200E, U+200F, U+202A–U+202E,
+// U+2066–U+2069) and the other invisible ones; dots of other widths
+// read as dots.
+var zeroWidth = strings.NewReplacer("\u200b", "", "\u200c", "", "\u200d", "", "\u2060", "", "\ufeff", "", "\u00ad", "",
+	"\u200e", "", "\u200f", "", "\u202a", "", "\u202b", "", "\u202c", "", "\u202d", "", "\u202e", "",
+	"\u2066", "", "\u2067", "", "\u2068", "", "\u2069", "", "\u034f", "", "\u180e", "", "\u061c", "",
+	"\uff0e", ".", "\u3002", ".", "\uff61", ".")
+
+// privateText says which private-hosts file the check read, for the
+// terminal: $XDG_CONFIG_HOME moves it.
+func (s *scrubber) privateText() string {
+	if len(s.private) == 0 {
+		return "none listed (" + privateHostsFile() + ")"
+	}
+	return fmt.Sprintf("%d from %s", len(s.private), privateHostsFile())
+}
+
+// normText is text as the private-hosts search reads it: lower case,
+// without invisible characters.
+func normText(t string) string { return zeroWidth.Replace(strings.ToLower(t)) }
 
 // rowBreak is a row's end in a screen's text, with the padding before it.
 var rowBreak = regexp.MustCompile(` *\n`)
@@ -310,7 +339,7 @@ var rowBreak = regexp.MustCompile(` *\n`)
 // forms are the ways a text is searched: as it is, and with wrapped rows
 // joined; lower case, without zero-width characters.
 func forms(t string) []string {
-	t = zeroWidth.Replace(strings.ToLower(t))
+	t = normText(t)
 	return []string{t, rowBreak.ReplaceAllString(t, "")}
 }
 
@@ -342,6 +371,22 @@ func (s *scrubber) leaks(where, t string) []string {
 				out = append(out, "a sign-in code or token is still in "+where)
 				break
 			}
+		}
+		for _, h := range s.private {
+			if strings.Contains(f, h) {
+				out = append(out, "a host from "+privateHostsFile()+" is in "+where)
+				break
+			}
+		}
+		if len(s.privateIPs) > 0 && hasIP(f, s.privateIPs) {
+			out = append(out, "a host from "+privateHostsFile()+" is in "+where)
+		}
+	}
+	// In the text as it is, and with wrapped rows joined (a URL cut at
+	// a row's end).
+	for _, h := range dedupe(append(hostsIn(t), hostsIn(rowBreak.ReplaceAllString(t, ""))...)) {
+		if !s.allowed[h] && !allowedHost(h) {
+			out = append(out, fmt.Sprintf("%s names a host that is not loopback, an example domain or in the scenario: %s", where, h))
 		}
 	}
 	return dedupe(out)
