@@ -78,6 +78,9 @@ type Options struct {
 	// Note is a notice about the configuration, shown once in the first
 	// room; "" for none. (A string keeps Options comparable: pane.go.)
 	Note string
+	// Prefs is what the Preferences overlay shows of config.toml
+	// (prefs.go); nil: no file. (A pointer keeps Options comparable.)
+	Prefs *Prefs
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -89,9 +92,12 @@ const (
 	modeHelp                  // HELP: the help overlay (help.go)
 	modeSwitch                // SWITCH: the room switcher (switcher.go)
 	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
+	modePrefs                 // PREFS: the Preferences overlay (prefs.go)
 )
 
-func (m mode) badge() string { return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS"}[m] }
+func (m mode) badge() string {
+	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS"}[m]
+}
 
 // serverMsg is an event of server i's session.
 type serverMsg struct {
@@ -147,6 +153,10 @@ type server struct {
 	// the record in the terminal counts (status.go).
 	scopes map[string]client.RoomScope
 	quiet  client.Quiet
+	// scopesKnown: scopes and quiet are the server's since the latest
+	// sign-in; the session sends them once Live (N102), so not between
+	// a sign-in and Live (the Preferences, prefs.go).
+	scopesKnown bool
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -196,6 +206,12 @@ type Shell struct {
 	filter     []rune
 	filtering  bool
 	helpScroll int
+
+	// The Preferences (prefs.go): their scroll, how often they were
+	// opened, and what the recheck of config.toml found.
+	prefsScroll int
+	prefsOpen   int
+	prefsChange PrefsChange
 
 	// The message pane (pane.go, select.go): each room's data, the
 	// current room's layout, where it is scrolled and what is selected,
@@ -350,6 +366,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case serverMsg:
 		m.event(msg)
+	case prefsCheckMsg:
+		m.prefsCheck(msg)
 	}
 	return nil
 }
@@ -421,9 +439,14 @@ func (m *Shell) event(msg serverMsg) {
 	m.stateEvent(msg.i, msg.ev)
 	s := &m.servers[msg.i]
 	switch ev := msg.ev.(type) {
+	case client.SignedIn:
+		s.scopesKnown = false
 	case client.StateChanged:
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
+		if ev.State == client.Live {
+			s.scopesKnown = true
+		}
 	case client.ServerChanged:
 		s.title = ev.Server.Title
 	case client.Notify:
@@ -446,6 +469,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.helpKey(msg, k)
 	case modeSwitch:
 		return m.switchKey(msg, k)
+	case modePrefs:
+		return m.prefsKey(msg, k)
 	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 {
@@ -475,6 +500,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return tea.ClearScreen, true
 	case actHelp:
 		m.openHelp()
+	case actPrefs:
+		return m.openPrefs(), true
 	case actSwitcher:
 		m.openSwitcher()
 	case actNextRoom:
@@ -550,7 +577,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
 //  1. close the topmost overlay, popup, or confirm: the help, whose
-//     filter is cleared first; the switcher, at once, also with text typed
+//     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
 //     (agreed on the M2.2c mockup); confirm comes in M2.3, the view in
 //     M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
@@ -567,7 +594,7 @@ func (m *Shell) escape() {
 		} else {
 			m.pop()
 		}
-	case modeSwitch:
+	case modeSwitch, modePrefs:
 		m.pop()
 	case modeInput:
 		m.enterSelect()

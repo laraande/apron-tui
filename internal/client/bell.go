@@ -137,19 +137,24 @@ func (r RoomScope) MutedAt(now time.Time) bool {
 
 func (RoomScope) event() {}
 
-// Quiet says whether the server silences you: your status is dnd, or you
-// muted everything (§4.5.1, §4.5.3), until Until when that is not zero.
-// Nothing rings, and the UI shows no record in the terminal. It is sent
-// when it changes; off before the first. No event comes when Until
-// passes.
+// Quiet says whether the server silences you: your status is dnd
+// (§4.5.1), or you muted everything (§4.5.3), the mute until Until when
+// that is not zero. Nothing rings, and the UI shows no record in the
+// terminal. It is sent when it changes; off before the first. The session
+// sends no event of its own when Until passes.
 type Quiet struct {
 	On    bool
 	Until time.Time
+	// DND and Paused say which silences you, for the Preferences overlay
+	// (slice M2.2h1): your status is dnd, and you muted everything (until
+	// Until). On is either.
+	DND, Paused bool
 }
 
-// At reports whether you are silenced at now.
+// At reports whether you are silenced at now: dnd holds until your
+// status changes, a pause until Until.
 func (q Quiet) At(now time.Time) bool {
-	return q.On && (q.Until.IsZero() || now.Before(q.Until))
+	return q.On && (q.DND || q.Until.IsZero() || now.Before(q.Until))
 }
 
 func (Quiet) event() {}
@@ -187,12 +192,11 @@ func (st *sessionState) sendScope(room string, rs *readState, emit func(Event)) 
 // sendQuiet sends Quiet when it changed.
 func (st *sessionState) sendQuiet(emit func(Event)) {
 	var q Quiet
-	switch {
-	case st.dnd:
-		q.On = true
-	case st.mutes.all(time.Now()):
-		q.On, q.Until = true, *st.mutes.everything
+	if st.mutes.all(time.Now()) {
+		q.Paused, q.Until = true, *st.mutes.everything
 	}
+	q.DND = st.dnd
+	q.On = q.DND || q.Paused
 	if q != st.quiet {
 		st.quiet = q
 		emit(q)

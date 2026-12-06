@@ -81,6 +81,8 @@ var keySteps = []keyStep{
 	// h and l (the sidebar cursor, M2.2d4), assumed like i until the
 	// terminals are recorded again.
 	{"text4", "Type these 3 keys: 5hl", stepText, []string{"5hl"}, false},
+	// , (the Preferences, M2.2h1), assumed like i.
+	{"text5", "Type these 2 keys: 6,", stepText, []string{"6,"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},
@@ -96,6 +98,7 @@ var keySteps = []keyStep{
 	{"pgdown", "Press Page Down (fn+Down on a Mac laptop)", stepKey, []string{"pgdown"}, false},
 	{"home", "Press Home (fn+Left on a Mac laptop)", stepKey, []string{"home"}, false},
 	{"end", "Press End (fn+Right on a Mac laptop)", stepKey, []string{"end"}, false},
+	{"f2", "Press F2 (fn+F2 on a Mac laptop)", stepKey, []string{"f2"}, false},
 	{"paste", "Paste two lines of any text (saved as x's, never the text). Clipboard empty? Copy two lines from any window, then paste here", stepPaste, nil, false},
 	{"focus", "Switch to another window or app, then back", stepFocus, nil, false},
 	{"wheel", "Scroll with the mouse wheel or trackpad (or swipe)", stepWheel, nil, false},

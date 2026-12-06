@@ -150,7 +150,8 @@ sending come in the next versions. What it has:
   right.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
-  cursor), and `SWITCH` (the room switcher). `Esc` switches between
+  cursor), `SWITCH` (the room switcher), and the overlays `HELP` and
+  `PREFS`. `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
@@ -159,6 +160,15 @@ sending come in the next versions. What it has:
   help. Keys that some terminals do not send are dimmed. The list grows as
   apron-tui does: a key shows in it once it works. In selection mode the
   status bar says `? help`.
+- **Preferences:** `F2` (or `,` in selection mode and the sidebar
+  cursor) shows every setting of `config.toml` with the value in effect,
+  where it comes from (`config.toml`, `default`, the locale or
+  `NO_COLOR`), what it does and the values it takes; whether the record
+  in Rex's panels is on; and, for each server, what you set in another
+  client: `dnd`, notifications paused, muted rooms. It changes nothing:
+  edit `config.toml`, then restart apron-tui. When the file has changed
+  since apron-tui started, it says so, and says when the new file would
+  not load. `Esc` or `q` closes it.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
   instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
   Text you type stays in the input; `Enter` does not send yet.
@@ -513,7 +523,7 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored. |
+| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored. `F2` in the UI shows what is in effect. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

@@ -5,6 +5,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -94,6 +95,10 @@ type Config struct {
 	// "Notify me about", the triggers of §4.9.2); nil when the file does
 	// not set it, which is mentions, replies, and private.
 	NotifyAbout []string
+	// Found reports whether config.toml was there; raw is what it held,
+	// for Recheck (the Preferences overlay, slice M2.2h1).
+	Found bool
+	raw   []byte
 }
 
 // NotifyScopes are the values of `notify_about`.
@@ -130,9 +135,11 @@ func Load(dir string) (Config, error) {
 		return c, err
 	}
 	var settings map[string]any
-	if err := decode(filepath.Join(dir, ConfigFile), &settings, false); err != nil {
+	raw, found, err := decode(filepath.Join(dir, ConfigFile), &settings, false)
+	if err != nil {
 		return c, err
 	}
+	c.Found, c.raw = found, raw
 	if v, ok := settings["ascii"]; ok {
 		b, isBool := v.(bool)
 		if !isBool {
@@ -172,7 +179,7 @@ func Load(dir string) (Config, error) {
 		c.NotifyAbout = n
 	}
 	var sf serversFile
-	if err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
+	if _, _, err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
 		return c, err
 	}
 	c.Servers = sf.Server
@@ -228,44 +235,89 @@ func checkVersion(path string, b []byte) error {
 	return nil
 }
 
-// decode checks and parses one TOML file; a missing file leaves v as it is.
+// decode checks and parses one TOML file, and returns what it held and
+// whether it was there; a missing file leaves v as it is.
 // The file is checked through the descriptor it is read from, so it cannot
 // be swapped between the check and the read. With strict, the file is
 // versioned (ServersVersion) and a key that v does not know is an error,
 // so a typo such as [[servers]] is not read as an empty list.
-func decode(path string, v any, strict bool) error {
+func decode(path string, v any, strict bool) ([]byte, bool, error) {
 	f, err := os.Open(path) // follows a symlink: the rule is for the target
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil
+			return nil, false, nil
 		}
-		return err
+		return nil, false, err
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
-		return err
+		return nil, false, err
 	}
 	if err := checkInfo(path, fi, false); err != nil {
-		return err
+		return nil, false, err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	b, err := io.ReadAll(io.LimitReader(f, maxFile))
 	if err != nil {
-		return err
+		return nil, false, err
 	}
 	if strict {
 		if err := checkVersion(path, b); err != nil {
-			return err
+			return nil, false, err
 		}
 	}
 	md, err := toml.Decode(string(b), v)
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return nil, false, fmt.Errorf("%s: %w", path, err)
 	}
 	if u := md.Undecoded(); strict && len(u) > 0 {
-		return fmt.Errorf("%s: unknown key %s", path, u[0].String())
+		return nil, false, fmt.Errorf("%s: unknown key %s", path, u[0].String())
 	}
-	return nil
+	return b, true, nil
+}
+
+// maxFile is the most of a config file that is read.
+const maxFile = 1 << 20
+
+// Change is what Recheck found of config.toml.
+type Change struct {
+	// Changed: the file is not what Load read, or it came or went.
+	Changed bool
+	// At is when it was last changed; zero when it is gone or unknown.
+	At time.Time
+	// Err is why a restart would fail now (Load's error), nil when it
+	// would not; also when the file is as read (its mode, servers.toml).
+	Err error
+}
+
+// Recheck reads config.toml in dir again and compares it with what Load
+// read into was (the Preferences overlay's notice, slice M2.2h1, its
+// mockup's decision 5A). It only reads: nothing watches the file.
+func Recheck(dir string, was Config) Change {
+	path := filepath.Join(dir, ConfigFile)
+	var ch Change
+	b, err := readLimited(path)
+	found := err == nil
+	if found != was.Found || !bytes.Equal(b, was.raw) {
+		ch.Changed = true
+		if fi, err := os.Stat(path); err == nil {
+			ch.At = fi.ModTime()
+		}
+	}
+	if _, err := Load(dir); err != nil {
+		ch.Err = err
+	}
+	return ch
+}
+
+// readLimited reads at most maxFile bytes of path, as decode does.
+func readLimited(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, maxFile))
 }
 
 // checkOwned applies the rule of docs/DESIGN.md §9.6 "The config directory".

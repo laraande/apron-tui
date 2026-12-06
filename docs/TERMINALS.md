@@ -187,6 +187,7 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `ctrl+c` | yes | ✓ | ✓ | ✓ |
 | `text3` |  | not recorded | not recorded | not recorded |
 | `text4` |  | not recorded | not recorded | not recorded |
+| `text5` |  | not recorded | not recorded | not recorded |
 | `shift+enter` |  | ✓ | ✓ | → alt+enter |
 | `alt+enter` |  | ✓ | ✓ | ✓ |
 | `alt+x` |  | ✓ | ✓ | ✓ |
@@ -201,6 +202,7 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `pgdown` |  | ✓ | ✓ | ✓ |
 | `home` |  | ✓ | ✓ | ✓ |
 | `end` |  | ✓ | ✓ | ✓ |
+| `f2` |  | not recorded | not recorded | not recorded |
 | `paste` |  | ✓ | ✓ | ✓ |
 | `focus` |  | ✓ | ✓ | ✓ |
 | `wheel` |  | ✓ | ✓ | ✓ |

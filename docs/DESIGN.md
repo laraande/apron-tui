@@ -2003,6 +2003,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
+| Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | Read only (D§8.14) |
 | View | `VIEW` | `v`, `o` | `Esc`, `q` | Plain text, no mouse capture (D§8.6) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -2055,6 +2056,7 @@ A test walks the binding table and fails if an action has only extras.
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
 | Retry | `R` in selection mode, on a selected failure row or retry notice (D§8.6) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
+| Preferences | `,` in selection mode and in the sidebar cursor | `F2` |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
@@ -2318,6 +2320,7 @@ message that the view and a page above it need, which eviction then keeps
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
 | `?` | Help | Local | - | - |
+| `,` | Preferences (D§8.14) | Local | - | - |
 
 - Editing is refused while the message has a live `append` or `terminal`
   embed, with the reason: `still streaming; edit when it ends` (a save that
@@ -2615,6 +2618,59 @@ mockup; this is what it must cover.
   version, `agent`, sign-in schemes, capabilities) without signing in:
   `client.DialBare`, then close. It asks about an insecure address as
   `tail` does (N79).
+
+### 8.14 Preferences
+
+Added 2026-12-05 at the user's request, after the web client's
+Preferences dialog; split into slices h1–h4 (docs/PLAN.md row h). Slice
+h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings and changes
+nothing.
+
+- **An overlay, as help** (decision 2A): `F2` anywhere, as htop's setup
+  next to `F1`'s help, and `,` in selection mode and the sidebar cursor,
+  where a comma is not typed, so the phone keyboard reaches it (decision
+  1A). `Esc` or `q` closes it; `j`/`k`, the arrows, `Shift+↑`/`↓` and
+  `PgUp`/`PgDn` scroll it, never the pane under it; `F1`,
+  `F2` and `,` in it do nothing; `Ctrl+K` swaps it for the switcher, as
+  in the help. The badge is `PREFS`, on white (cyan is the sidebar
+  cursor's). Like the help, it covers the pane: nothing is read under it.
+- **The file:** `Read at 09:02 from ~/.config/apron-tui/config.toml` and
+  `To change: edit it, then restart apron-tui`; without a file, `No
+  config.toml: every setting is its default` and `To change: create`
+  the file. The path is the one read, with `~` for the home directory.
+- **Each setting** (decision 4A): `notify`, `notify_about`, the status
+  record, `away_after`, `idle_after`, `ascii`, and colour, in sections.
+  Name, value and source on one row, the source at the right
+  (`config.toml` in bold, `default`, `locale`, `NO_COLOR`), or before what
+  it does where it does not fit; what it does and the values it takes
+  below, dim. A value set to its default in the file still says
+  `config.toml`. The status record row says `on`, `asking the terminal`,
+  or `off` and why (the terminal did not answer, or `notify` leaves it
+  out).
+- **When config.toml has changed** (decision 5A): each opening reads the
+  file again, off the update loop, and compares it with what was read at
+  the start. Changed: `! Changed at 14:31. Restart apron-tui to apply
+  it.`, in the warning color; a file that a restart could not load (the
+  config's own error, with the paths as shown): `! Changed at 14:31, and
+  a restart would fail: ...`, in red; a file as read that a restart
+  would still not load (its mode, a broken `servers.toml`): `! A restart
+  would fail: ...`. The last recheck's notice stays until the new one
+  answers, so the rows do not jump. Nothing watches the file.
+- **Each server, read only** (decision 3A): a section per server of
+  `servers.toml`, its name drawn as in the sidebar, marked `set in
+  another client`: `dnd` (your status, §4.5.1), notifications paused and
+  until when (a mute of everything, §4.5.3), and the muted rooms by
+  sidebar label, each with its end, in sidebar order; a thread of a
+  muted room is not listed, and a thread muted on its own shows as
+  `#room › thread` (N104). An end shows its day when not today and its
+  year when not this year; a mute past the client's cap of a year shows
+  none. They follow the events live, and a timed pause or mute drops out
+  by the local clock at its end, without waiting for the server's `mute:
+  false` (§4.5.3, N103; the session sends no event of its own then). A
+  server not signed in, or signed out, says `Not known until signed in`;
+  between a sign-in and Live, `Not known until the connection is live`
+  (N102); while disconnected, the last values, `As of the last
+  connection`. Setting them from the terminal is slice h3.
 
 ---
 

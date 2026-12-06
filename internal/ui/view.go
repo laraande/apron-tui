@@ -90,6 +90,9 @@ const (
 	stCurBold     // a mark or name on the current room's row: bold, reverse video
 	stDivider     // the divider's rule: red
 	stDividerText // the divider's words: bold, red
+	// The Preferences (slice M2.2h1).
+	badgePrefs // the PREFS badge
+	stError    // a config.toml that would not load: red
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -235,7 +238,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(ansi.Yellow)
-	case badgeInput, badgeSelect, badgeHelp, badgeSwitch, badgeRooms:
+	case stError:
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Red)
+	case badgeInput, badgeSelect, badgeHelp, badgeSwitch, badgeRooms, badgePrefs:
 		a = a.Bold()
 		if noColor {
 			return a.Reverse(true)
@@ -250,6 +258,8 @@ func styleOf(st style, noColor bool) ansi.Style {
 			bg = ansi.Green
 		case badgeRooms:
 			bg = ansi.Cyan
+		case badgePrefs:
+			bg = ansi.White
 		}
 		return a.BackgroundColor(bg).ForegroundColor(ansi.Black)
 	}
@@ -302,6 +312,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		cur = m.overlayHelp(out, w, h)
 	case modeSwitch:
 		cur = m.overlaySwitch(out, w, h)
+	case modePrefs:
+		m.overlayPrefs(out, w, h)
+		cur = nil
 	}
 	return out, cur
 }
@@ -683,6 +696,8 @@ func (m *Shell) status(w int) line {
 		st = badgeSwitch
 	case modeRooms:
 		st = badgeRooms
+	case modePrefs:
+		st = badgePrefs
 	}
 	badge := glyph(" "+top.badge()+" ", st)
 	var items []sanitize.Safe
@@ -747,7 +762,7 @@ func (m *Shell) status(w int) line {
 			hint = "Enter keep" + g.sep + "Esc clear"
 		case top == modeHelp && len(m.filter) > 0:
 			hint = "Esc clear" + g.sep + "q close"
-		case top == modeHelp:
+		case top == modeHelp, top == modePrefs:
 			hint = "Esc close"
 		}
 	}

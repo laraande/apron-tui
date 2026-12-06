@@ -500,3 +500,74 @@ func TestUpdateServersRefusesUnsafe(t *testing.T) {
 		t.Errorf("open file: %v", err)
 	}
 }
+
+// Recheck compares config.toml with what Load read (the Preferences
+// overlay's notice, slice M2.2h1): a change, when it was made, and the
+// error a restart would meet.
+func TestRecheck(t *testing.T) {
+	dir := cfgDir(t)
+	path := filepath.Join(dir, ConfigFile)
+	load := func() Config {
+		t.Helper()
+		c, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	// No file, then still none.
+	was := load()
+	if was.Found {
+		t.Error("Found without a file")
+	}
+	if ch := Recheck(dir, was); ch != (Change{}) {
+		t.Errorf("no file, unchanged: %+v", ch)
+	}
+	// Created since.
+	write(t, path, "idle_after = \"15m\"\n", 0o600)
+	if ch := Recheck(dir, was); !ch.Changed || ch.At.IsZero() || ch.Err != nil {
+		t.Errorf("created: %+v", ch)
+	}
+	// Read, then unchanged: the same bytes, even with a newer time.
+	was = load()
+	if !was.Found {
+		t.Error("not Found")
+	}
+	future := time.Now().Add(time.Hour)
+	if err := os.Chtimes(path, future, future); err != nil {
+		t.Fatal(err)
+	}
+	if ch := Recheck(dir, was); ch != (Change{}) {
+		t.Errorf("touched only: %+v", ch)
+	}
+	// Changed, and loads.
+	write(t, path, "idle_after = \"20m\"\n", 0o600)
+	if ch := Recheck(dir, was); !ch.Changed || ch.Err != nil {
+		t.Errorf("changed: %+v", ch)
+	}
+	// Changed, and a restart would fail.
+	write(t, path, "idle_after = \"forever\"\n", 0o600)
+	if ch := Recheck(dir, was); !ch.Changed || ch.Err == nil || !strings.Contains(ch.Err.Error(), "idle_after") {
+		t.Errorf("broken: %+v", ch)
+	}
+	// As read, but a restart would fail all the same: the file became
+	// writable by others (V-S-7; the code review).
+	write(t, path, "idle_after = \"20m\"\n", 0o600)
+	was = load()
+	if err := os.Chmod(path, 0o620); err != nil {
+		t.Fatal(err)
+	}
+	if ch := Recheck(dir, was); ch.Changed || !errors.Is(ch.Err, ErrUnsafe) {
+		t.Errorf("unsafe, unchanged: %+v", ch)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Removed.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if ch := Recheck(dir, was); !ch.Changed || !ch.At.IsZero() || ch.Err != nil {
+		t.Errorf("removed: %+v", ch)
+	}
+}

@@ -258,16 +258,25 @@ type helpGeom struct {
 }
 
 func (m *Shell) helpGeom(w, h int) helpGeom {
+	return overlayGeom(w, h, helpBoxMax, func(inner int) int {
+		return len(m.helpRows(inner)) + 3 // title, a blank row, the list, the footer
+	})
+}
+
+// overlayGeom is where an overlay goes on a w × h screen: a box at most
+// boxMax wide, as tall as want(inner) rows of content need, or, under 60
+// columns or with too few rows, the whole screen above the status bar.
+// The help and the Preferences (prefs.go) share it.
+func overlayGeom(w, h, boxMax int, want func(inner int) int) helpGeom {
 	avail := h - 1 // above the status bar
 	// The box takes two rows of margin and two of border; with fewer than
-	// helpMinRows keys left in it, the whole screen shows more.
+	// helpMinRows rows of the list left in it, the whole screen shows more.
 	if w < narrowWidth || avail-4-3 < helpMinRows {
 		return helpGeom{inner: w - 2, rows: avail, col: 1, row0: 0}
 	}
-	bw := min(w-6, helpBoxMax)
+	bw := min(w-6, boxMax)
 	inner := bw - 4
-	want := len(m.helpRows(inner)) + 3 // title, a blank row, the list, the footer
-	bh := min(avail-2, want+2)
+	bh := min(avail-2, want(inner)+2)
 	g := helpGeom{box: true, bw: bw, bh: bh, inner: inner, rows: bh - 2}
 	g.left = (w - bw) / 2
 	g.top = (avail - bh) / 2
@@ -288,37 +297,44 @@ func (m *Shell) helpBlock(g helpGeom) []line {
 	body := g.rows - 3
 	maxTop := max(len(rows)-body, 0)
 	top := min(m.helpScroll, maxTop)
+	return append(overlayBody("Help", rows, top, body, g.inner, m.opts.ASCII), m.helpFooter(g.inner, maxTop > 0))
+}
+
+// overlayBody is an overlay's title, with a mark when its list scrolls, a
+// blank row, and body rows of the list from top, at width w.
+func overlayBody(name string, rows []line, top, body, w int, ascii bool) []line {
+	maxTop := max(len(rows)-body, 0)
 	var more string
 	switch {
 	case top > 0 && top < maxTop:
 		more = "↑↓ more"
-		if m.opts.ASCII {
+		if ascii {
 			more = "^v more"
 		}
 	case top < maxTop:
 		more = "↓ more"
-		if m.opts.ASCII {
+		if ascii {
 			more = "v more"
 		}
 	case top > 0:
 		more = "↑ above"
-		if m.opts.ASCII {
+		if ascii {
 			more = "^ above"
 		}
 	}
-	title := line{glyph("Help", stBold)}
+	title := line{glyph(name, stBold)}
 	if more != "" {
-		title = append(title, glyph(strings.Repeat(" ", max(g.inner-4-len([]rune(more)), 1)), stPlain), glyph(more, stFaint))
+		title = append(title, glyph(strings.Repeat(" ", max(w-len([]rune(name))-len([]rune(more)), 1)), stPlain), glyph(more, stFaint))
 	}
-	out := []line{title.fit(g.inner), line{}.fit(g.inner)}
+	out := []line{title.fit(w), line{}.fit(w)}
 	for i := range body {
 		var l line
 		if top+i < len(rows) {
 			l = rows[top+i]
 		}
-		out = append(out, l.fit(g.inner))
+		out = append(out, l.fit(w))
 	}
-	return append(out, m.helpFooter(g.inner, maxTop > 0))
+	return out
 }
 
 // helpFooter is the help's last row: the filter being typed, the filter in
@@ -345,7 +361,17 @@ func (m *Shell) helpFooter(w int, scrolls bool) line {
 // is typed, else hidden.
 func (m *Shell) overlayHelp(out []line, w, h int) *tea.Cursor {
 	g := m.helpGeom(w, h)
-	blk := m.helpBlock(g)
+	m.drawOverlay(out, w, g, m.helpBlock(g))
+	if !m.filtering {
+		return nil
+	}
+	f := sanitize.Tail(string(m.filter), g.inner-2)
+	return tea.NewCursor(g.col+1+f.Width(), g.row0+g.rows-1)
+}
+
+// drawOverlay draws an overlay's content blk over the shell's lines, in a
+// box or across the screen, as g says.
+func (m *Shell) drawOverlay(out []line, w int, g helpGeom, blk []line) {
 	if !g.box {
 		for i := range g.rows {
 			out[i] = append(line{glyph(" ", stPlain)}, blk[i]...).fit(w)
@@ -361,11 +387,6 @@ func (m *Shell) overlayHelp(out []line, w, h int) *tea.Cursor {
 		}
 		over(g.top+g.bh-1, line{glyph(gl.bl+strings.Repeat(gl.hrule, g.bw-2)+gl.br, stPlain)})
 	}
-	if !m.filtering {
-		return nil
-	}
-	f := sanitize.Tail(string(m.filter), g.inner-2)
-	return tea.NewCursor(g.col+1+f.Width(), g.row0+g.rows-1)
 }
 
 func (l line) cat(o line) line { return append(append(line{}, l...), o...) }
@@ -430,8 +451,9 @@ func (m *Shell) openHelp() {
 // Ctrl+T work as anywhere; ? and F1 do nothing (agreed on the mockup).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actNextRoom, actPrevRoom, actRoomByNumber:
-		// Rooms do not change behind the help.
+	case 0, actHelp, actPrefs, actNextRoom, actPrevRoom, actRoomByNumber:
+		// Rooms do not change behind the help, and no overlay opens over
+		// it.
 	case actSwitcher:
 		// The switcher takes the help's place: after Enter the room is
 		// in view (the M2.2c code review).

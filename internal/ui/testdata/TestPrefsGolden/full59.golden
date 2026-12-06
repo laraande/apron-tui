@@ -1,0 +1,25 @@
+ [1mPreferences[m                                        [2m↓ more[m 
+                                                           
+ [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m        
+ [2mTo change: edit it, then restart apron-tui.[m               
+                                                           
+ [1mNotifications[m                                             
+   notify         ["status"]                       [2mdefault[m 
+     [2mHow you are told: "status", a mark on the terminal's[m  
+     [2mtab; "bell". [] for none.[m                             
+   notify_about   mentions, private            [1mconfig.toml[m 
+     [2mWhat for: "mentions", "replies" (to you), "private"[m   
+     [2m(rooms), "joined" (every room you joined).[m            
+   status record  [33moff[m                                      
+     [2mThe terminal did not answer; the sidebar still shows[m  
+     [2mwhat is unread.[m                                       
+                                                           
+ [1mAway and idle[m                                             
+   away_after     10s                              [2mdefault[m 
+     [2mAfter focus has been away this long, the status bar[m   
+     [2msays away. A time such as "30s", at most "24h".[m       
+   idle_after     15m                          [1mconfig.toml[m 
+     [2mWithout a key for this long, the room on screen is no[m 
+ [2mj/k scroll[m[2m · [m[2mEsc or q close[m                               
+[1;47;30m PREFS [m live[2m · [mExample Chat                       [2mEsc close[m
+-- no cursor

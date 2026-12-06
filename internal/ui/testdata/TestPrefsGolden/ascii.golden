@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m|[m                                                         
+[2mcha[m+----------------------------------------------------------------+   
+[7m1 [m[7m#[m| [1mPreferences[m                                             [2mv more[m |   
+[2m2 [m#|                                                                |   
+[2m3 [m#| [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m             |   
+   | [2mTo change: edit it, then restart apron-tui.[m                    |   
+[1m…ex[m|                                                                |   
+[2msig[m| [1mNotifications[m                                                  |   
+   |   notify         ["status"]                            [2mdefault[m |   
+   |     [2mHow you are told: "status", a mark on the terminal's tab;[m  |   
+   |     [2m"bell". [] for none.[m                                       |   
+   |   notify_about   mentions, private                 [1mconfig.toml[m |   
+   |     [2mWhat for: "mentions", "replies" (to you), "private"[m        |   
+   |     [2m(rooms), "joined" (every room you joined).[m                 |   
+   |   status record  [33moff[m                                           |   
+   |     [2mThe terminal did not answer; the sidebar still shows what[m  |   
+   |     [2mis unread.[m                                                 |   
+   |                                                                |   
+   | [1mAway and idle[m                                                  |   
+   |   away_after     10s                                   [2mdefault[m |   
+   | [2mj/k scroll[m[2m - [m[2mEsc or q close[m                                    |   
+[2m---[m+----------------------------------------------------------------+[2m---[m
+[2m> [m                                                                      
+[1;47;30m PREFS [m live[2m - [mExample Chat                                    [2mEsc close[m
+-- no cursor
