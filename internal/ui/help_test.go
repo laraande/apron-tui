@@ -202,7 +202,8 @@ func TestHelpKeyName(t *testing.T) {
 
 // TestHelpGolden pins the help (UX-4, the M2.2g mockup's options): a box
 // over the screen, the whole screen under 60 columns, the filter typed and
-// kept, no match, a list that scrolls, NO_COLOR and ASCII.
+// kept (longer than the line: its end shows), no match, a list that
+// scrolls, NO_COLOR and ASCII.
 func TestHelpGolden(t *testing.T) {
 	servers, ev := twoServers()
 	for _, tc := range []struct {
@@ -220,6 +221,8 @@ func TestHelpGolden(t *testing.T) {
 		{"filtering", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l"}},
 		{"filtered", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l", "enter"}},
 		{"nomatch", Options{}, 72, 22, []string{"f1", "/", "z", "z"}},
+		{"filteringlong", Options{}, 30, 8, []string{"f1", "/", "s", "e", "l", "e", "c", "t", "i", "o", "n", " ", "m", "o", "d", "e", " ", "i", "n", "p", "u", "t"}},
+		{"filteredlong", Options{}, 30, 8, []string{"f1", "/", "s", "e", "l", "e", "c", "t", "i", "o", "n", " ", "m", "o", "d", "e", " ", "i", "n", "p", "u", "t", "enter"}},
 		{"scroll", Options{}, 72, 14, []string{"f1"}},
 		{"scrolled", Options{}, 72, 14, []string{"f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j"}},
 		{"min30x8", Options{}, 30, 8, []string{"f1"}},

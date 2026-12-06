@@ -345,9 +345,19 @@ func (m *Shell) helpFooter(w int, scrolls bool) line {
 	sep := glyph(m.glyphs().sep, stFaint)
 	switch {
 	case m.filtering:
-		return line{glyph("/", stBold), sp(sanitize.Tail(string(m.filter), w-2), stPlain)}.fit(w)
+		l, _ := m.filterTyped(w)
+		return l
 	case len(m.filter) > 0:
-		return line{glyph("filter: ", stFaint), sp(sanitize.Line(string(m.filter)), stBold), sep, glyph("/ change", stFaint), sep, glyph("Esc clear", stFaint)}.fit(w)
+		// As when it is typed: the end of a long filter shows, and the
+		// keys only when the whole filter fits before them.
+		label := glyph("filter: ", stFaint)
+		keys := line{sep, glyph("/ change", stFaint), sep, glyph("Esc clear", stFaint)}
+		f := sanitize.Tail(string(m.filter), max(w-label.text.Width(), 0))
+		l := line{label, sp(f, stBold)}
+		if l.width()+keys.width() <= w {
+			l = append(l, keys...)
+		}
+		return l.fit(w)
 	}
 	l := line{glyph("/ filter", stFaint), sep}
 	end := glyph("Esc or q close", stFaint)
@@ -367,8 +377,19 @@ func (m *Shell) overlayHelp(out []line, w, h int) *tea.Cursor {
 	if !m.filtering {
 		return nil
 	}
-	f := sanitize.Tail(string(m.filter), g.inner-2)
-	return tea.NewCursor(g.col+1+f.Width(), g.row0+g.rows-1)
+	_, x := m.filterTyped(g.inner)
+	return tea.NewCursor(g.col+x, g.row0+g.rows-1)
+}
+
+// filterTyped is the footer while a filter is typed, w wide, and the
+// column of the cursor in it: "filter: " and the text, as when the filter
+// is kept, so it never reads as a slash command. What Enter and Esc do is
+// in the status bar below. The text keeps a cell for the cursor.
+func (m *Shell) filterTyped(w int) (line, int) {
+	label := glyph("filter: ", stFaint)
+	f := sanitize.Tail(string(m.filter), max(w-label.text.Width()-1, 0))
+	l := line{label, sp(f, stBold)}
+	return l.fit(w), l.width()
 }
 
 // drawOverlay draws an overlay's content blk over the shell's lines, in a
