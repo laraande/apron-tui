@@ -232,6 +232,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   Pi's App, linking to a published report that `run.json`'s command
   repeats.
 
+### Run a pull request's own runner when it changes the runner
+
+- **What:** the runner always comes from the checkout `make handcheck`
+  runs in, never from the pull request, so a reader can trust it and a
+  run can be published. A pull request that adds a scenario command
+  (such as `status` in #80) uses it in its own scenario, which that
+  runner doesn't know until the pull request merges. Today the runner
+  says so and prints the commands to run it from a worktree of the pull
+  request.
+- **Proposal:** when the pull request changes `tools/handcheck`, build
+  the runner from the pull request's head in a folder of its own and run
+  with it, saying "runner from the pull request, at <commit>" in the
+  report and `run.json`; such a run is never publishable (its runner is
+  not on `main`), as now.
+- **Why later:** chosen 2026-12-06 after #80, the first pull request to
+  hit it: one case so far, and this is the code that decides what is
+  trustworthy. Build it if new commands turn out to be common.
+- **Done when:** `make handcheck PR=<n>` for a pull request that adds a
+  command and uses it passes without a worktree, and the report says
+  whose runner ran it.
+
 ### One hand-check comment per pull request
 
 - **What:** each published hand check posts a new comment, so a pull
