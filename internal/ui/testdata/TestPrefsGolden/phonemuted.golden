@@ -31,7 +31,8 @@
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
-     [2mglyphs. Unset: from the locale.[m        
+     [2mglyphs. Unset: from the locale (ASCII[m  
+     [2mwhen it is not UTF-8).[m                 
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           
@@ -50,7 +51,6 @@
                                             
  [2mp pauses every server; m in the sidebar[m    
  [2m(60 columns or wider) mutes a room.[m        
-                                            
                                             
                                             
                                             

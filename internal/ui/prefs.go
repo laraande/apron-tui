@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -52,9 +53,10 @@ type Prefs struct {
 	// off the update loop.
 	Reload func() PrefsReload
 	// Edit is the command that runs the editor on config.toml, for e
-	// (slice M2.2h2); nil: no editor. Editor is its name, for the footer
-	// and the hints ("nano").
-	Edit   func() (*exec.Cmd, error)
+	// (slice M2.2h2); nil: no editor. created: it made the starter file
+	// first, there being none (slice M2.2h6). Editor is its name, for the
+	// footer and the hints ("nano").
+	Edit   func() (cmd *exec.Cmd, created bool, err error)
 	Editor string
 }
 
@@ -297,10 +299,11 @@ func (m *Shell) prefsRows(w int) []line {
 		editor = "your editor"
 	}
 	switch {
-	case p.Edit != nil && p.Found:
+	case p.Edit != nil && (p.Found || m.prefsMade):
 		text("To change: e edits it in "+editor+"; or edit it elsewhere, then r.", stFaint)
 	case p.Edit != nil:
-		text("To change: e creates it in "+editor+"; or create "+path+", then r.", stFaint)
+		// What e will do (slice M2.2h6).
+		text("To change: e creates it, every setting commented out, and opens it in "+editor+".", stFaint)
 	case reload && p.Found:
 		text("To change: edit it, then r.", stFaint)
 	case reload:
@@ -366,31 +369,42 @@ func (m *Shell) prefsRows(w int) []line {
 		return def
 	}
 
-	head(line{glyph("Notifications", stBold)})
+	// The settings of config.toml, from the table the starter file is
+	// built from (slice M2.2h6), with the rows that are not keys after the
+	// key they go with.
 	notifyVal := `["status"]`
 	if p.Notify != nil {
 		notifyVal = tomlList(p.Notify)
 	}
-	setting("notify", plain(notifyVal), src(p.Notify != nil, "default"),
-		`How you are told: "status", a mark on the terminal's tab; "bell". [] for none.`)
 	about := "mentions, replies, private"
 	if p.NotifyAbout != nil {
 		about = strings.Join(p.NotifyAbout, ", ")
 	}
-	setting("notify_about", plain(about), src(p.NotifyAbout != nil, "default"),
-		`What for: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).`)
-	record, does := m.recordState()
-	setting("status record", record, "", does)
-
-	head(line{glyph("Away and idle", stBold)})
-	setting("away_after", plain(duration(m.awayAfter())), src(p.AwayAfter > 0, "default"),
-		`After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".`)
-	setting("idle_after", plain(duration(m.idleAfter())), src(p.IdleAfter > 0, "default"),
-		`Without a key for this long, the room on screen is no longer marked read. A time such as "5m", at most "24h".`)
-
-	head(line{glyph("Display", stBold)})
-	setting("ascii", plain(fmt.Sprint(m.opts.ASCII)), src(p.ASCII != nil, "locale"),
-		"true: ASCII glyphs; false: line glyphs. Unset: from the locale.")
+	section := ""
+	for _, s := range config.Settings {
+		if s.Section != section {
+			section = s.Section
+			head(line{glyph(section, stBold)})
+		}
+		switch s.Key {
+		case "notify":
+			setting(s.Key, plain(notifyVal), src(p.Notify != nil, "default"), s.Does)
+		case "notify_about":
+			setting(s.Key, plain(about), src(p.NotifyAbout != nil, "default"), s.Does)
+			record, does := m.recordState()
+			setting("status record", record, "", does)
+		case "away_after":
+			setting(s.Key, plain(duration(m.awayAfter())), src(p.AwayAfter > 0, "default"), s.Does)
+		case "idle_after":
+			setting(s.Key, plain(duration(m.idleAfter())), src(p.IdleAfter > 0, "default"), s.Does)
+		case "ascii":
+			setting(s.Key, plain(fmt.Sprint(m.opts.ASCII)), src(p.ASCII != nil, "locale"), s.Does)
+		default:
+			// A key added to the table and not drawn here: shown, so the
+			// overlay never leaves one out (TestPrefsListsEverySetting).
+			setting(s.Key, plain("?"), "", s.Does)
+		}
+	}
 	colour, colourSrc := "on", "default"
 	if m.opts.NoColor {
 		colour, colourSrc = "off", "NO_COLOR"

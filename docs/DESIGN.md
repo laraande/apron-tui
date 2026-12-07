@@ -110,7 +110,8 @@ cmd ──> ui ──> client ──> proto
  │       │       └──> livetext
  │       ├──> render ──> sanitize
  │       ├──> vtembed ──> sanitize
- │       └──> notify ──> sanitize
+ │       ├──> notify ──> sanitize
+ │       └──> config   (the settings table of the Preferences, M2.2h6)
  ├──> out ──> sanitize
  └──> config
 ```
@@ -1462,7 +1463,8 @@ address = "wss://chat.example/ws"
   made under a lock file (`.servers.lock`) and rewrites the file whole:
   comments in it are lost. `config.toml` is for the user's
   settings: the program may create it, and never rewrites it. `apron-tui
-  config init` writes the starter file (slice M2.2h6): every setting commented out,
+  config init`, and `e` in the Preferences when there is none (D§8.14),
+  write the starter file (slice M2.2h6): every setting commented out,
   with its default and what it does, built from the table the
   Preferences show, so it sets nothing; `O_EXCL`, mode 0600, so anything
   at the path, a symlink included, is left alone. `config init` says
@@ -2825,7 +2827,9 @@ Preferences dialog; split into slices h1–h4 (docs/PLAN.md row h). Slice
 h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings; slice h2
 (the M2.2h2 mockup, agreed 2026-12-06) applies `config.toml` without a
 restart; slice h3 (the M2.2h3 mockup, agreed 2026-12-06) sets the
-server's pause and mutes. The program never writes it (D§7.1).
+server's pause and mutes; slice h6 (the M2.2h6 mockup, agreed
+2026-12-06) creates a starter `config.toml`. The program never rewrites
+it (D§7.1).
 
 - **An overlay, as help** (decision 2A): `F2` anywhere, as htop's setup
   next to `F1`'s help, and `,` in selection mode and the sidebar cursor,
@@ -2837,8 +2841,9 @@ server's pause and mutes. The program never writes it (D§7.1).
   cursor's). Like the help, it covers the pane: nothing is read under it.
 - **The file:** `Read at 09:02 from ~/.config/apron-tui/config.toml` and
   `To change: e edits it in nano; or edit it elsewhere, then r`; without
-  a file, `No config.toml: every setting is its default` and `e creates
-  it`. The path is the one read, with `~` for the home directory. Keys
+  a file, `No config.toml: every setting is its default` and `To change:
+  e creates it, every setting commented out, and opens it in nano.`
+  (slice h6). The path is the one read, with `~` for the home directory. Keys
   the build does not know are named, in the warning color: `! Unknown
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
@@ -2885,7 +2890,14 @@ server's pause and mutes. The program never writes it (D§7.1).
   so `EDITOR="code -w"` works and the path is never part of the shell's
   text, on the file itself (a symlink into a dotfiles checkout stays
   one). It creates the config directory (0700) when it is missing,
-  never the file. The terminal goes to the editor (Bubble Tea's
+  and, when there is no `config.toml`, the starter file (slice h6,
+  D§7.1) before the editor opens: decision 4A, so the editor opens the
+  real path. Anything at the path, a symlink to a missing file
+  included, is opened as it is. On return, status 0 says `✓ Created at
+  14:32: no setting changed.` or `✓ Created at 14:32 and applied:
+  notify.`; any other status adds `config.toml was created, every
+  setting commented out.`, and the file stays (it sets nothing): `e`
+  then edits it. The terminal goes to the editor (Bubble Tea's
   `tea.ExecProcess`); status 0 reloads as `r` does, any other applies
   nothing, as `git commit` aborts: `! Your editor (nano) exited with
   status 1: nothing applied.`; 127 (not found) says to set `$VISUAL` or

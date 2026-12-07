@@ -1,0 +1,27 @@
+ [1mPreferences[m                         [2m↓ more[m 
+                                            
+ [2mRead at 09:55 from[m                         
+ [2m~/.config/apron-tui/config.toml[m            
+ [1;32m✓ [m[1;32mCreated at 09:55: no setting changed.[m    
+ [2mTo change: e edits it in nano; or edit it[m  
+ [2melsewhere, then r.[m                         
+                                            
+ [1mNotifications[m                              
+   notify         ["status"]        [2mdefault[m 
+     [2mHow you are told: "status", a mark on[m  
+     [2mthe terminal's tab; "bell". [] for[m     
+     [2mnone.[m                                  
+   notify_about   mentions, replies,        
+                  private                   
+     [2mdefault · What for: "mentions",[m        
+     [2m"replies" (to you), "private" (rooms),[m 
+     [2m"joined" (every room you joined).[m      
+   status record  [33moff[m                       
+     [2mThe terminal did not answer; the[m       
+     [2msidebar still shows what is unread.[m    
+                                            
+ [1mAway and idle[m                              
+   away_after     10s               [2mdefault[m 
+ [2mEsc or q close[m                             
+[1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
+-- no cursor

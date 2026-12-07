@@ -100,8 +100,9 @@ func TestUIPrefsReload(t *testing.T) {
 // e in the Preferences (slice M2.2h2), with a script as the editor: it
 // runs on config.toml itself and the reload applies what it wrote; a path
 // is the shell's $1, never its text; the directory is made (0700) when it
-// is missing, never the file; and an editor's status other than 0 comes
-// back as an exit error.
+// is missing, and the starter file (0600) when config.toml is (slice
+// M2.2h6), but only then; and an editor's status other than 0 comes back
+// as an exit error.
 func TestUIPrefsEdit(t *testing.T) {
 	var r uiRun
 	ed := editorScript(t, `printf 'notify = ["bell"]\n' >> "$1"`)
@@ -114,15 +115,19 @@ func TestUIPrefsEdit(t *testing.T) {
 	if p.Editor != "editor" {
 		t.Errorf("Editor %q", p.Editor)
 	}
-	c, err := p.Edit()
-	if err != nil {
-		t.Fatal(err)
+	c, created, err := p.Edit()
+	if err != nil || !created {
+		t.Fatalf("created %v, err %v", created, err)
 	}
 	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
 		t.Fatalf("directory: %v, %v", fi, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, config.ConfigFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("config.toml made before the editor: %v", err)
+	path := filepath.Join(dir, config.ConfigFile)
+	if b, err := os.ReadFile(path); err != nil || string(b) != string(config.Template(version)) {
+		t.Errorf("config.toml before the editor: %v\n%s", err, b)
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("config.toml: %v, %v", fi, err)
 	}
 	if err := c.Run(); err != nil {
 		t.Fatal(err)
@@ -134,11 +139,19 @@ func TestUIPrefsEdit(t *testing.T) {
 	if got.Err != "" || got.Same || !got.Opts.Bell || got.Opts.Status {
 		t.Errorf("after the editor: %+v", got)
 	}
+	// Now that it is there, e opens it as it is.
+	before, _ := os.ReadFile(path)
+	if _, created, err := p.Edit(); err != nil || created {
+		t.Errorf("e again: created %v, err %v", created, err)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Error("e again changed the file")
+	}
 
 	// An editor that exits with an error.
 	r = uiRun{}
 	env.getenv = func(k string) string { return map[string]string{"EDITOR": editorScript(t, "exit 3")}[k] }
-	c, err = prefsOf(t, env, &r).Edit()
+	c, _, err = prefsOf(t, env, &r).Edit()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,5 +182,45 @@ func TestEditorOf(t *testing.T) {
 		if cmd != tc.cmd || name != tc.name {
 			t.Errorf("%v: %q, %q; want %q, %q", tc.env, cmd, name, tc.cmd, tc.name)
 		}
+	}
+}
+
+// e with a config.toml that is a symlink to a missing file (a dotfiles
+// checkout): nothing is created, and the editor opens the link (slice
+// M2.2h6). With a directory that cannot be written, e says why and runs
+// nothing.
+func TestUIPrefsEditCreate(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"EDITOR": "true"}, &r, nil)
+	dir := filepath.Join(t.TempDir(), "apron-tui")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env.configDir = func() (string, error) { return dir, nil }
+	target := filepath.Join(t.TempDir(), "dotfiles", "config.toml")
+	if err := os.Symlink(target, filepath.Join(dir, config.ConfigFile)); err != nil {
+		t.Fatal(err)
+	}
+	c, created, err := prefsOf(t, env, &r).Edit()
+	if err != nil || created || c == nil {
+		t.Fatalf("over a dangling link: %v, created %v, err %v", c, created, err)
+	}
+	if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the link's target was made: %v", err)
+	}
+
+	if os.Geteuid() == 0 {
+		return // root writes anywhere
+	}
+	r = uiRun{}
+	ro := filepath.Join(t.TempDir(), "apron-tui")
+	if err := os.Mkdir(ro, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(ro, 0o700) })
+	env.configDir = func() (string, error) { return ro, nil }
+	c, created, err = prefsOf(t, env, &r).Edit()
+	if err == nil || created || c != nil {
+		t.Errorf("unwritable: %v, created %v, err %v", c, created, err)
 	}
 }

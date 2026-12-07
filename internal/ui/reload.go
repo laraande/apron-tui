@@ -18,8 +18,9 @@ import (
 // at once; a file that does not load keeps every setting and says why.
 // The overlay stays open and marks the settings that changed (3A); a file
 // changed since it was read is applied only by r, never by opening the
-// overlay (4A). The program never writes config.toml (docs/DESIGN.md
-// §7.1).
+// overlay (4A). Without a config.toml, e first creates the starter file,
+// every setting commented out (slice M2.2h6); the program never rewrites
+// it (docs/DESIGN.md §7.1).
 
 // quickEditor is how soon an editor that exits leaves the file unchanged
 // before the Preferences say it may not wait (EDITOR=code, without -w).
@@ -74,7 +75,9 @@ func (m *Shell) editPrefs() tea.Cmd {
 	if p == nil || p.Edit == nil {
 		return nil
 	}
-	c, err := p.Edit()
+	c, created, err := p.Edit()
+	m.prefsCreated = created
+	m.prefsMade = m.prefsMade || created
 	if err != nil {
 		m.prefsNotices = []prefsNotice{{text: "The editor did not run: " + err.Error()}}
 		m.prefsApplied = nil
@@ -119,6 +122,12 @@ func (m *Shell) prefsEdited(msg prefsEditedMsg) tea.Cmd {
 			m.prefsNotices = []prefsNotice{{text: name + " did not run, or the terminal could not be restored after it: " +
 				strings.TrimSuffix(msg.err.Error(), ".") + ". Nothing applied; r applies the file."}}
 		}
+		if m.prefsCreated {
+			// The starter file stays, and sets nothing (the M2.2h6
+			// mockup's decision 4A).
+			m.prefsCreated = false
+			m.prefsNotices[0].text += " config.toml was created, every setting commented out."
+		}
 		return nil
 	}
 	return m.reloadPrefs(m.clock().Sub(msg.start) < quickEditor)
@@ -130,6 +139,8 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		return nil // a later reload was asked for
 	}
 	r := msg.r
+	created := m.prefsCreated
+	m.prefsCreated, m.prefsMade = false, false
 	m.prefsApplied = nil
 	m.prefsChange = PrefsChange{}
 	// A recheck still in flight compares with the file as it was: its
@@ -152,15 +163,27 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		now = m.when(p.ReadAt)
 	}
 	changed := prefsDiff(was, m.opts.Prefs)
-	switch {
-	case r.Same && msg.quick:
+	quick := func() prefsNotice {
 		editor := "Your editor"
 		if p := m.opts.Prefs; p != nil && p.Editor != "" {
 			editor += " (" + p.Editor + ")"
 		}
+		return prefsNotice{kind: noticeWarn, text: editor + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`}
+	}
+	switch {
+	case created && len(changed) == 0:
+		// The starter file, as made (slice M2.2h6).
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Created at " + now + ": no setting changed."}}
+		if msg.quick {
+			m.prefsNotices = append(m.prefsNotices, quick())
+		}
+	case created:
+		m.prefsApplied = changed
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Created at " + now + " and applied: " + strings.Join(changed, ", ") + "."}}
+	case r.Same && msg.quick:
 		m.prefsNotices = []prefsNotice{
 			{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."},
-			{kind: noticeWarn, text: editor + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`},
+			quick(),
 		}
 	case r.Same:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."}}

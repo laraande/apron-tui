@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -213,13 +214,17 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 			}
 			return ui.PrefsReload{Opts: uiOptions(env, dir, n), Same: n.Same(cfg)}
 		},
-		Edit: func() (*exec.Cmd, error) {
-			// The editor creates the file; the program never writes it
-			// (docs/DESIGN.md §7.1), only the directory, as login does.
-			if err := config.MakeDir(dir); err != nil {
-				return nil, errors.New(errText(err))
+		Edit: func() (*exec.Cmd, bool, error) {
+			// Without a config.toml, the starter file first, every
+			// setting commented out (slice M2.2h6); one that is there,
+			// or a symlink to a missing one, is the editor's to open
+			// as it is. The program never rewrites it (docs/DESIGN.md
+			// §7.1).
+			err := config.Create(dir, version)
+			if err != nil && !errors.Is(err, fs.ErrExist) {
+				return nil, false, errors.New(errText(err))
 			}
-			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), nil
+			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), err == nil, nil
 		},
 		Editor: name}
 }

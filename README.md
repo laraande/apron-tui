@@ -167,7 +167,9 @@ sending come in the next versions. What it has:
   in Rex's panels is on; and, for each server, what you set in another
   client: `dnd`, notifications paused, muted rooms. In it, `e` opens
   `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
-  applies it when the editor exits; `r` reads the file again and applies
+  applies it when the editor exits; when there is no `config.toml`, it
+  first creates one with every setting commented out (as
+  [`apron-tui config init`](#apron-tui-config) does); `r` reads the file again and applies
   it, after you edit it somewhere else. The settings that changed are
   marked with ✓. A file that does not load changes nothing, and it says
   why. An editor that exits with an error (`:cq` in vim) applies nothing.
@@ -543,7 +545,8 @@ settings, and `F2` in it lists them all. The file is created with mode
 
 A `config.toml` that is there is never changed: `config init` says so and
 exits with status 1. It exits with 0 when it created the file, and 2 for a
-usage error.
+usage error. In the UI, `e` in the Preferences creates the same file when
+there is none.
 
 ## Settings
 
@@ -585,7 +588,7 @@ a typo. `NO_COLOR` in the environment, not a setting, turns colour off.
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init` creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
+| `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init`, or `e` in the Preferences when there is none, creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

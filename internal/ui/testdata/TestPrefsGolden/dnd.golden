@@ -25,7 +25,8 @@
             │                                                                          │            
             │ [1mDisplay[m                                                                  │            
             │   ascii          false                                            [2mlocale[m │            
-            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale.[m      │            
+            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale[m       │            
+            │     [2m(ASCII when it is not UTF-8).[m                                        │            
             │   colour         on                                              [2mdefault[m │            
             │     [2mOff when NO_COLOR is set in the environment.[m                         │            
             │                                                                          │            
@@ -33,7 +34,6 @@
             │   dnd            [33mon[m                                                      │            
             │     [2mNothing rings, and nothing shows on the tab.[m                         │            
             │   notifications  on                                                      │            
-            │   muted rooms    none                                                    │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

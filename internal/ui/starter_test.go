@@ -1,0 +1,150 @@
+package ui
+
+import (
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/config"
+)
+
+// noFile is Preferences without a config.toml whose e makes the starter
+// file (created: true) and runs "true", and whose reloads answer next().
+func noFile(created bool, next func() PrefsReload) Options {
+	o := reloadable(next)
+	o.Prefs.Found, o.Prefs.NotifyAbout, o.Prefs.IdleAfter = false, nil, 0
+	o.IdleAfter = 0
+	o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("true"), created, nil }
+	return o
+}
+
+// starter is what a reload of the starter file gives: a file, nothing
+// set, read at 09:55.
+func starter() PrefsReload {
+	p := &Prefs{Path: "~/.config/apron-tui/config.toml", Found: true, ReadAt: paneNow.Add(5 * time.Minute)}
+	return PrefsReload{Opts: Options{Prefs: p, Status: true}}
+}
+
+// The overlay lists every key of the table the starter file is built
+// from, with what it does (slice M2.2h6: the two say the same thing).
+func TestPrefsListsEverySetting(t *testing.T) {
+	m := prefsShell(noFile(true, starter), 100, 30)
+	keys(m, "f2")
+	s := prose(m)
+	for _, st := range config.Settings {
+		if !strings.Contains(s, " "+st.Key+" ") || !strings.Contains(s, strings.Join(strings.Fields(st.Does), " ")) {
+			t.Errorf("%s, or what it does, is not in the overlay:\n%s", st.Key, s)
+		}
+		if !strings.Contains(s, "\n"+st.Section) && !strings.Contains(s, " "+st.Section+" ") {
+			t.Errorf("no section %q", st.Section)
+		}
+	}
+	if strings.Contains(s, " ? ") {
+		t.Errorf("a key the overlay does not draw:\n%s", s)
+	}
+}
+
+// e without a config.toml (slice M2.2h6): the hint says what it does; on
+// the editor's return, the notice says the file was created, and what it
+// applied; a status other than 0 says that the file stays, and e then
+// edits it; a file that e did not create (a symlink to a missing one)
+// reads as before.
+func TestPrefsEditCreates(t *testing.T) {
+	m := prefsShell(noFile(true, starter), 100, 30)
+	keys(m, "f2")
+	if s := prose(m); !strings.Contains(s, "To change: e creates it, every setting commented out, and opens it in nano.") {
+		t.Errorf("no hint:\n%s", s)
+	}
+	applied := func() PrefsReload { r := starter(); r.Opts = edited(); return r }
+	for _, tc := range []struct {
+		name    string
+		created bool
+		next    func() PrefsReload
+		err     error
+		d       time.Duration
+		want    []string
+		not     []string
+	}{
+		{"untouched", true, starter, nil, time.Minute,
+			[]string{"Created at 09:55: no setting changed.", "To change: e edits it in nano;"}, []string{"returned at once"}},
+		{"quick", true, starter, nil, 200 * time.Millisecond,
+			[]string{"Created at 09:55: no setting changed.", "Your editor (nano) returned at once."}, nil},
+		{"applied", true, applied, nil, time.Minute,
+			[]string{"Created at 09:55 and applied: notify, notify_about, idle_after, ascii."}, nil},
+		{"cq", true, starter, exec.Command("/bin/sh", "-c", "exit 1").Run(), time.Minute,
+			[]string{"! Your editor (nano) exited with status 1: nothing applied. config.toml was created, every setting commented out.",
+				"To change: e edits it in nano;"}, []string{"e creates it"}},
+		{"link", false, starter, nil, time.Minute,
+			[]string{"Read again at 09:55: no setting changed."}, []string{"Created"}},
+		{"linkcq", false, starter, exec.Command("/bin/sh", "-c", "exit 1").Run(), time.Minute,
+			[]string{"exited with status 1: nothing applied.", "e creates it"}, []string{"was created"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := prefsShell(noFile(tc.created, tc.next), 100, 30)
+			fakeExec(m, tc.err, tc.d)
+			run(m, keys(m, "f2", "e"))
+			s := prose(m)
+			for _, w := range tc.want {
+				if !strings.Contains(s, w) {
+					t.Errorf("no %q:\n%s", w, s)
+				}
+			}
+			for _, w := range tc.not {
+				if strings.Contains(s, w) {
+					t.Errorf("%q:\n%s", w, s)
+				}
+			}
+			if m.prefsCreated {
+				t.Error("created stays for the next editor")
+			}
+		})
+	}
+	// After the reload, a later e that finds the file says nothing of
+	// creating it.
+	m = prefsShell(noFile(true, starter), 100, 30)
+	fakeExec(m, nil, time.Minute)
+	run(m, keys(m, "f2", "e"))
+	m.opts.Prefs.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("true"), false, nil }
+	fakeExec(m, nil, time.Minute)
+	run(m, keys(m, "e"))
+	if s := prose(m); strings.Contains(s, "Created") || !strings.Contains(s, "Read again") {
+		t.Errorf("the second e:\n%s", s)
+	}
+}
+
+// TestPrefsCreateGolden pins the overlay without a config.toml before e,
+// after the starter file came back untouched, and after an editor that
+// failed, on the phone too.
+func TestPrefsCreateGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		w, h int
+		keys []string
+		err  error
+	}{
+		{"before", 100, 30, []string{"f2"}, nil},
+		{"created", 100, 30, []string{"f2", "e"}, nil},
+		{"failed", 100, 30, []string{"f2", "e"}, exec.Command("/bin/sh", "-c", "exit 1").Run()},
+		{"phone", 44, 26, []string{"f2", "e"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := prefsShell(noFile(true, starter), tc.w, tc.h)
+			fakeExec(m, tc.err, time.Minute)
+			var cmd tea.Cmd
+			for _, k := range tc.keys {
+				cmd = keys(m, k)
+				if k == "f2" {
+					rechecked(m)
+					cmd = nil
+				}
+			}
+			run(m, cmd)
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
