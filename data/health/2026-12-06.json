@@ -1,27 +1,27 @@
 {
  "date": "2026-12-06",
- "commit": "e6b27ddc1983485c3eded3124df1b9038c70b4be",
+ "commit": "cc6603c8d2c8f606f5ca80d2203f544cd457050c",
  "lines": {
   "ci": 671,
-  "docs": 12200,
+  "docs": 12539,
   "integration": 187,
-  "production": 21778,
-  "testdata": 5193,
+  "production": 22606,
+  "testdata": 5619,
   "testinfra": 613,
-  "tests": 29313,
+  "tests": 30077,
   "tooling": 12665,
-  "website": 12843
+  "website": 13362
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 6860,
-   "tests": 6546
+   "code": 7484,
+   "tests": 6963
   },
   {
    "path": "internal/client",
-   "code": 3871,
-   "tests": 7419
+   "code": 4075,
+   "tests": 7766
   },
   {
    "path": "cmd/apron-tui",
@@ -86,30 +86,30 @@
  ],
  "clones": [
   [
-   "internal/ui/view.go:47,48",
-   "internal/ui/view.go:49,50"
-  ],
-  [
    "internal/persist/files.go:37,54",
    "internal/persist/private.go:259,276"
+  ],
+  [
+   "internal/ui/view.go:49,50",
+   "internal/ui/view.go:51,52"
   ],
   [
    "cmd/apron-tui/login.go:234,245",
    "cmd/apron-tui/tail.go:242,253"
   ],
   [
-   "internal/ui/help.go:513,518",
+   "internal/ui/help.go:534,539",
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 1166,
- "avg_cyclo": 5.41,
+ "funcs": 1203,
+ "avg_cyclo": 5.45,
  "hot": [
   {
-   "score": 79,
+   "score": 84,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:220"
+   "at": "internal/ui/prefs.go:223"
   },
   {
    "score": 70,
@@ -124,6 +124,12 @@
    "at": "internal/render/markdown.go:214"
   },
   {
+   "score": 57,
+   "pkg": "ui",
+   "func": "(*Shell).status",
+   "at": "internal/ui/view.go:719"
+  },
+  {
    "score": 56,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
@@ -133,7 +139,7 @@
    "score": 56,
    "pkg": "ui",
    "func": "(*Shell).roomEvent",
-   "at": "internal/ui/rooms.go:221"
+   "at": "internal/ui/rooms.go:255"
   },
   {
    "score": 54,
@@ -145,7 +151,7 @@
    "score": 46,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:369"
+   "at": "internal/client/unread.go:374"
   },
   {
    "score": 44,
@@ -169,11 +175,15 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1654
+   "lines": 1679
   },
   {
    "file": "internal/client/recover.go",
    "lines": 1398
+  },
+  {
+   "file": "internal/ui/view.go",
+   "lines": 986
   },
   {
    "file": "internal/ui/pane.go",
@@ -182,10 +192,6 @@
   {
    "file": "cmd/apron-tui/signin.go",
    "lines": 934
-  },
-  {
-   "file": "internal/ui/view.go",
-   "lines": 919
   },
   {
    "file": "cmd/apron-tui/tail.go",
