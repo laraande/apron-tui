@@ -204,6 +204,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
+| N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | — | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`; benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2641,6 +2642,41 @@ effect) is sent back too.
 - Code: `internal/client/mute.go` (`muteReply`), `internal/ui/mute.go`
   (`muteResult`).
 - Tests: `TestN110_ResultWithoutStatusChangesNothing` (client and UI).
+
+### N111. Values in `server.status` beyond `dnd` and `invisible` (§4.5.1, §4.5.2, §3)
+
+§3.1: `status?: string[]; // optional chosen status values accepted`.
+§4.5.1's table has four chosen statuses, `online`, `dnd` (optional),
+`invisible` (optional) and `""`, each with the shown status for each
+presence. "`server.status` lists the optional values that the server
+accepts as a chosen status. [...] Servers always accept `online` and
+`""`, and do not list them." "Clients offer only the listed optional
+values." §4.5.2: "Clients show an unknown `status` value as unknown,
+with the value." §3: "Display values, such as a status or a role, are
+free text. The prefix does not apply to them."
+
+It does not say whether a server may list a value other than `dnd` and
+`invisible`, such as `away`, and if it does, what others see for it when
+the user is idle or offline (the table has no row for it).
+
+- Question (upstream, clarification needed): are the optional values
+  only `dnd` and `invisible`? If others are allowed, what is their shown
+  status for each presence, and should a client offer one it does not
+  know?
+- Interim (M2.2h5, the user's choice on its mockup, 2026-12-06): the
+  status menu offers `online`, `""`, and `dnd` and `invisible` when
+  listed; any other listed value is not offered (nor `online` or `""`
+  listed again). A value received in `you` that this build does not know
+  is shown as `unknown: <value>`, through `sanitize`, and the menu marks
+  none.
+- Observed (2026-12-06): aprond at `3b08304` lists `dnd` and `invisible`
+  and stores `""` for any other chosen value (its `status.go`).
+  benchchat, a benchmark server in the same repository
+  (`apron/internal/benchchat`), lists `online` and `away`: an
+  implementation that reads the list as open, and that also lists
+  `online`. Observe the demo.
+- Code: none yet (M2.2h5).
+- Tests: none yet; `TestN111_OnlyKnownOptionalValuesOffered` with the code.
 
 ## Closed
 
