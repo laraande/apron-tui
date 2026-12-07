@@ -1,5 +1,5 @@
 // Package config reads the user's configuration: config.toml (settings,
-// never written by the program) and servers.toml (the server list,
+// which the program may create but never rewrites) and servers.toml (the server list,
 // docs/DESIGN.md §7.1), and knows where the config and state directories
 // are.
 package config
@@ -107,9 +107,6 @@ type Config struct {
 	raw   []byte
 }
 
-// settingKeys are the keys of config.toml this build knows.
-var settingKeys = []string{"ascii", "away_after", "idle_after", "notify", "notify_about"}
-
 // Same reports whether c and d were read from the same config.toml: both
 // without one, or with the same bytes.
 func (c Config) Same(d Config) bool {
@@ -210,7 +207,7 @@ func LoadSettings(dir string) (Config, error) {
 		c.NotifyAbout = n
 	}
 	for k := range settings {
-		if !slices.Contains(settingKeys, k) {
+		if !slices.ContainsFunc(Settings, func(s Setting) bool { return s.Key == k }) {
 			c.Unknown = append(c.Unknown, k)
 		}
 	}
@@ -219,7 +216,8 @@ func LoadSettings(dir string) (Config, error) {
 }
 
 // MakeDir creates the config directory, as login does (mode 0700), for an
-// editor to create config.toml in (slice M2.2h2). It never creates a file.
+// editor to create config.toml in (slice M2.2h2), or Create (h6). It
+// never creates a file.
 func MakeDir(dir string) error {
 	return os.MkdirAll(dir, 0o700)
 }

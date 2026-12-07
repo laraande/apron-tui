@@ -185,15 +185,7 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 // mockup's decision 5A); the reload of r and the editor of e (slice
 // M2.2h2).
 func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
-	shown := dir
-	if env.home != nil {
-		if h, err := env.home(); err == nil && filepath.Clean(h) != "/" && h != "" {
-			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
-			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
-				shown = filepath.Join("~", rest)
-			}
-		}
-	}
+	shown := tilde(env.home, dir)
 	path := filepath.Join(shown, config.ConfigFile)
 	// errText is err with the paths as shown; the file's own path once,
 	// before it, goes.
@@ -269,4 +261,18 @@ func editorOf(getenv func(string) string) (cmd, name string) {
 // text.
 func editorCmd(editor, path string) *exec.Cmd {
 	return exec.Command("/bin/sh", "-c", editor+` "$1"`, "sh", path)
+}
+
+// tilde is dir with the home directory as ~, as the Preferences and
+// config init show it.
+func tilde(home func() (string, error), dir string) string {
+	if home != nil {
+		if h, err := home(); err == nil && filepath.Clean(h) != "/" && h != "" {
+			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
+			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
+				return filepath.Join("~", rest)
+			}
+		}
+	}
+	return dir
 }

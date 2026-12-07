@@ -197,21 +197,8 @@ sending come in the next versions. What it has:
 
 `NO_COLOR` (any value) draws without color: the mode badge is in reverse
 video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
-instead of line and other symbols; `ascii = true` or `ascii = false` in
-`config.toml` overrides the locale. `idle_after = "5m"` in `config.toml`
-sets how long without a key the terminal stays in use, and
-`away_after = "10s"` how long after losing focus the status bar says
-`away`; each is a time such as `"30s"` or `"10m"`, at most `"24h"`.
-`notify` chooses how you are told: `"status"`, the record in a terminal
-that keeps them (Rex), and `"bell"`, the terminal's bell. The default is
-`notify = ["status"]`; `notify = ["status", "bell"]` gives both, and
-`notify = []` neither.
-`notify_about` chooses what counts and rings, as the web client's "Notify me about":
-one or more of `"mentions"`, `"replies"`, `"private"` (every message in
-private rooms), and `"joined"` (every message in rooms you joined); the
-default is `["mentions", "replies", "private"]`.
-`"osc9"` and `"osc777"` (desktop notifications) are accepted but do not
-work yet: the UI says so once.
+instead of line and other symbols. `config.toml` changes this and more:
+see [Settings](#settings).
 
 In tmux, a lone `Esc` arrives only after tmux's `escape-time`
 (`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
@@ -540,12 +527,65 @@ in `internal/ui/testdata/terminals/` are tested in CI and listed in
   expected: Enter records the marked ones again, `s` saves as it is.
 - A paste is saved as x's, never its text.
 
+## `apron-tui config`
+
+```text
+apron-tui config init
+```
+
+Creates `config.toml` in the config directory (`~/.config/apron-tui`, or
+`$XDG_CONFIG_HOME/apron-tui`) with every setting commented out, each with
+its default and what it does, so that it sets nothing until you change one:
+remove the `# ` before it and edit the value. The file starts with a
+comment naming the apron-tui that wrote it; a later version may know more
+settings, and `F2` in it lists them all. The file is created with mode
+0600, the directory with 0700 when it is missing.
+
+A `config.toml` that is there is never changed: `config init` says so and
+exits with status 1. It exits with 0 when it created the file, and 2 for a
+usage error.
+
+## Settings
+
+`config.toml` holds these settings. Each is optional: one that is not set
+has its default. `F2` in the UI shows each with the value in effect and
+where it comes from, `e` there edits the file and `r` applies it without a
+restart. [`apron-tui config init`](#apron-tui-config) writes a file that
+lists them all, commented out.
+
+```toml
+notify = ["status", "bell"]
+idle_after = "15m"
+```
+
+- `notify`: how you are told about what is for you. `"status"` is the
+  record in a terminal that keeps them (Rex), `"bell"` the
+  terminal's bell. The default is `["status"]`; `["status", "bell"]` gives
+  both, and `[]` neither. `"osc9"` and `"osc777"` (desktop notifications)
+  are accepted but do not work yet: the UI says so once.
+- `notify_about`: what counts and rings, as the web client's "Notify me
+  about": one or more of `"mentions"`, `"replies"` (to you), `"private"`
+  (every message in private rooms), and `"joined"` (every message in rooms
+  you joined). The default is `["mentions", "replies", "private"]`.
+- `away_after`: how long after the terminal loses focus the status bar
+  says `away`. The default is `"10s"`.
+- `idle_after`: how long without a key the terminal stays in use; after
+  that, the room on screen is no longer marked read. The default is
+  `"5m"`.
+- `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
+  whatever the locale. Unset, the locale decides: ASCII when it is not
+  UTF-8.
+
+The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
+version does not know is ignored, and named in the Preferences, in case of
+a typo. `NO_COLOR` in the environment, not a setting, turns colour off.
+
 ## Files
 
 | Path | What |
 |---|---|
 | `~/.config/apron-tui/servers.toml` | The server list. `login` and `tail --save` add to it and `logout` removes from it; you may edit it (comments are not kept when the program rewrites it). |
-| `~/.config/apron-tui/config.toml` | Settings: `ascii = true` draws ASCII glyphs in the UI, `ascii = false` line glyphs, whatever the locale; `idle_after` and `away_after` (times such as `"5m"`), when rooms stop being marked read and when the status bar says `away`; `notify` (`["status"]`, the default, `"bell"`, or `[]`), whether a record in the terminal and the bell tell you, and `notify_about`, what for. The program never writes it; settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
+| `~/.config/apron-tui/config.toml` | The [settings](#settings). The program never rewrites it: `apron-tui config init` creates it with every setting commented out (mode 0600). Settings it does not know are ignored (and named in the Preferences). `F2` in the UI shows what is in effect; `e` there edits it and `r` applies it without a restart. |
 | `~/.local/state/apron-tui/servers/<key>/account.json` | The stored account and token, mode 0600. |
 | `~/.local/state/apron-tui/servers/<key>/state.json` | The room you were in and where you read to in each room, mode 0600, no token. One apron-tui per server writes it (`state.lock`). `logout` removes it with the rest of the server's state. |
 | `~/.local/state/apron-tui/servers/<key>/tail-<name>.json` | Only with `tail --resume[=name]`: where each room stopped, mode 0600, no token. `logout` removes it with the rest of the server's state. |

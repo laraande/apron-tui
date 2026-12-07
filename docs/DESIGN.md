@@ -975,7 +975,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 
 ```text
 ~/.config/apron-tui/
-  config.toml                         user-edited; the program never writes it. Settings, and per-server
+  config.toml                  0600   user-edited; the program may create it (D§7.1), never rewrites it. Settings, and per-server
                                       sections such as [server."wss://…"] write_origins (D§9.7)
   servers.toml                        the server list; written by login, logout, tail --save, and the welcome screen (D§7.1)
 ~/.local/state/apron-tui/             0700
@@ -1461,7 +1461,17 @@ address = "wss://chat.example/ws"
   successful sign-in. `apron-tui logout <addr>` removes it. Each change is
   made under a lock file (`.servers.lock`) and rewrites the file whole:
   comments in it are lost. `config.toml` is for the user's
-  settings, and the program never rewrites it.
+  settings: the program may create it, and never rewrites it. `apron-tui
+  config init` writes the starter file (slice M2.2h6): every setting commented out,
+  with its default and what it does, built from the table the
+  Preferences show, so it sets nothing; `O_EXCL`, mode 0600, so anything
+  at the path, a symlink included, is left alone. `config init` says
+  where, with `~`, and exits 0; a file that is there gets status 1 and
+  a pointer to `F2`, never `--force` (`--print` is in docs/BACKLOG.md).
+  The M2.2h6 mockup's decisions: 2A a comment block per setting, in the
+  Preferences' sections; 3A `# ascii = true` with the locale's rule; 6A
+  comments wrapped at 64 columns; 7A a header with a link to README.md's
+  Settings; 8A the build named in a comment.
 - **No servers:** the UI opens a welcome screen. It explains what an address
   looks like (`wss://chat.example/ws`, or a host name, which becomes
   `wss://host/`), accepts one typed in, and runs the sign-in flow. The text
@@ -1902,8 +1912,10 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   the version that has it. A newer file in TOML syntax that this build
   cannot parse is still recognized by a `version = N` line before the
   first table.
-- **`config.toml`**: no version. The program never writes it, and an unknown
-  setting is ignored, so a setting added later never stops an older build.
+- **`config.toml`**: no version. The program never rewrites it, and an
+  unknown setting is ignored, so a setting added later never stops an
+  older build. The starter file (D§7.1) names the build that wrote it in
+  a comment only, which nothing reads (the M2.2h6 mockup's decision 8A).
 - **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
   and losing them costs a fetch, never a message. An invalid file is
   discarded and written again. A newer file is never guessed at: the older
@@ -2797,7 +2809,7 @@ mockup; this is what it must cover.
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
   the sign-in (D§7.1), removing it is signing out, with a confirmation. The
-  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR` is
+  UI never rewrites `config.toml` (D§7.1). Opening it in `$EDITOR` is
   Preferences' `e` (slice M2.2h2, docs/PLAN.md); an `apron-tui servers`
   command that prints the panel is in docs/BACKLOG.md.
 - `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
