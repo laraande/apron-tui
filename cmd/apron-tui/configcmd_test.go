@@ -145,3 +145,60 @@ func TestConfigInitDanglingLink(t *testing.T) {
 		t.Errorf("Link %q", p.Link)
 	}
 }
+
+// A relative link is named as it resolves, from the config directory
+// (the re-check); a directory other users may write is refused, with how
+// to fix it, and nothing is written (V-S-7).
+func TestConfigInitRelativeLinkAndUnsafe(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "apron-tui")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../dotfiles/apron.toml", filepath.Join(dir, config.ConfigFile)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, stderr := configRun(t, home, "init"); !strings.Contains(stderr, "is a link to ~/dotfiles/apron.toml, which is missing") {
+		t.Errorf("relative link: %q", stderr)
+	}
+	if err := os.Remove(filepath.Join(dir, config.ConfigFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := configRun(t, home, "init")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "~/.config/apron-tui can be written by other users") {
+		t.Errorf("unsafe: code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, config.ConfigFile)); err == nil {
+		t.Error("written in an unsafe directory")
+	}
+}
+
+// The starter file's notify line is the default in effect: uncommented, it
+// gives the Options of no notify at all (the re-check).
+func TestSettingsNotifyDefault(t *testing.T) {
+	var value string
+	for _, s := range config.Settings {
+		if s.Key == "notify" {
+			value = s.Value
+		}
+	}
+	dir := filepath.Join(t.TempDir(), "apron-tui")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, config.ConfigFile), []byte("notify = "+value+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set, err := config.LoadSettings(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := uiEnv{getenv: func(string) string { return "" }}
+	a, b := uiOptions(env, dir, config.Config{}), uiOptions(env, dir, set)
+	if a.Status != b.Status || a.Bell != b.Bell || a.Note != b.Note {
+		t.Errorf("unset: %+v\nnotify = %s: %+v", a, value, b)
+	}
+}

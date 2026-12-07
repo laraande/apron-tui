@@ -303,7 +303,7 @@ func (m *Shell) prefsRows(w int) []line {
 		editor = "your editor"
 	}
 	switch {
-	case p.Edit != nil && p.Link != "" && !p.Found && !m.prefsMade:
+	case p.Edit != nil && p.Link != "" && !p.Found && !m.prefsMade && !ch.Changed:
 		text("To change: e opens it in "+editor+". config.toml is a link to "+p.Link+", which is missing.", stFaint)
 	case p.Edit != nil && (p.Found || m.prefsMade):
 		text("To change: e edits it in "+editor+"; or edit it elsewhere, then r.", stFaint)

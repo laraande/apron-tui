@@ -181,7 +181,7 @@ func TestSettingsTableDefaults(t *testing.T) {
 		var want string
 		switch s.Key {
 		case "notify":
-			want = `["status"]` // Status alone: cmd's uiOptions, with notify unset
+			continue // cmd/apron-tui's TestSettingsNotifyDefault: the default is cmd's
 		case "notify_about":
 			var names []string
 			for _, w := range []struct {
@@ -205,5 +205,28 @@ func TestSettingsTableDefaults(t *testing.T) {
 		if s.Value != want {
 			t.Errorf("%s = %s in the starter file; the default is %s", s.Key, s.Value, want)
 		}
+	}
+}
+
+// After e on a link to a missing file, or once a recheck finds the file
+// changed, the hint no longer says the link's target is missing (the
+// re-check).
+func TestPrefsDanglingLinkStale(t *testing.T) {
+	o := noFile(false, func() PrefsReload { return PrefsReload{Err: "line 1: expected a value"} })
+	o.Prefs.Link = "~/dotfiles/apron.toml"
+	m := prefsShell(o, 100, 30)
+	fakeExec(m, nil, time.Minute)
+	run(m, keys(m, "f2", "e"))
+	if s := prose(m); strings.Contains(s, "which is missing") || !strings.Contains(s, "e edits it") {
+		t.Errorf("after e:\n%s", s)
+	}
+	o = noFile(false, starter)
+	o.Prefs.Link = "~/dotfiles/apron.toml"
+	o.Prefs.Recheck = func() PrefsChange { return PrefsChange{Changed: true, At: paneNow} }
+	m = prefsShell(o, 100, 30)
+	keys(m, "f2")
+	rechecked(m)
+	if s := prose(m); strings.Contains(s, "which is missing") {
+		t.Errorf("after a recheck:\n%s", s)
 	}
 }

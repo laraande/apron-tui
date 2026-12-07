@@ -77,7 +77,9 @@ func (m *Shell) editPrefs() tea.Cmd {
 	}
 	c, created, err := p.Edit()
 	m.prefsCreated = created
-	m.prefsMade = m.prefsMade || created
+	// A link to a missing file: the editor may create its target, so
+	// from now on e edits it (the re-check).
+	m.prefsMade = m.prefsMade || created || p.Link != ""
 	if err != nil {
 		m.prefsNotices = []prefsNotice{{text: "The editor did not run: " + err.Error()}}
 		m.prefsApplied = nil

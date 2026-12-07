@@ -101,5 +101,13 @@ func danglingLink(path string) (string, bool) {
 		return "", false
 	}
 	target, err := os.Readlink(path)
-	return target, err == nil
+	if err != nil {
+		return "", false
+	}
+	if !filepath.IsAbs(target) {
+		// As the link resolves it, not from the working directory (the
+		// re-check).
+		target = filepath.Join(filepath.Dir(path), target)
+	}
+	return target, true
 }
