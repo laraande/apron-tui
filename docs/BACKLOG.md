@@ -610,6 +610,82 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and README and the help list its key.
 
+### Open a link in the browser of the device you are looking from
+
+- **What:** in the `o` view (M3), `Enter` copies the URL through OSC 52,
+  and starts a browser only when one is local (docs/DESIGN.md §9.3,
+  §8.6). The view draws each URL from column 0 with mouse capture off, so
+  ⌘-click in rex on the Mac may already open it (the M3 hand check
+  tries it); a tap on the phone and a key that opens it are what is
+  missing. rex 1.0.0 (Server & CLI) installs a `rex-open` command, and on
+  a Linux server sets `BROWSER=rex-open` in new terminals unless
+  `BROWSER` is already set (not on macOS servers; `REX_BROWSER=off` turns
+  it off), so a program on the Pi opens a page in the browser of the Mac
+  viewing it. Asked 2026-12-06, after a URL in the pane could not be
+  clicked, and a double-click selected only part of it.
+- **Proposal:** in the `o` view, `Enter` on a link with `CanOpen()` runs
+  `$BROWSER` when it is set, in place of the local browser start (never
+  both), with `Text()` as its one argument and no shell, as the local
+  browser is started (S-L4); the OSC 52 copy stays. `Text()` of such a
+  link starts with `http://` or `https://`, so it is never read as an
+  option. A link without `CanOpen()` (another scheme, no host,
+  `[suspicious link]`) is only copied, never opened. An Apron link (A.4)
+  keeps its §9.3 rule: `Enter` offers to switch room, and it is not
+  passed to `$BROWSER` (a `token` from message content never reaches a
+  sign-in). The process gets no tty and does not block the UI; it is
+  waited on in the background, and the status says it was started, then
+  an error if it exits non-zero, without the URL. A terminal browser
+  (`w3m`, `lynx`) in `BROWSER` would draw over the UI: whether it is
+  refused or run with the UI suspended is decided then, as is which forms
+  of `BROWSER` are read (one command; the colon-separated list; a `%s`,
+  replaced inside one argument after splitting, never in a string a
+  shell reads).
+- **Why later:** it builds on `o` (M3); the user chose to wait for M3
+  (2026-12-06).
+- **Done when:** a test with a fake `BROWSER` gets exactly the URL as one
+  argument, also a URL with `;`, `$(…)` or `'` in it; with `BROWSER` set,
+  a `javascript:` or `file:` link, a `[suspicious link]`, a destination
+  such as `--flag`, and an Apron link start nothing; with `BROWSER` unset,
+  §9.3 is unchanged (the copy, and a local browser when there is one);
+  with both, only `BROWSER` runs; README, DESIGN §9.3 (Opening) and the
+  §8.6 `o` row say so; by hand in rex on the Pi, `o` and `Enter` open the
+  page on the Mac, also one with `$(…)` in its query (`rex-open` is not
+  ours).
+
+### Clickable URLs in the pane (the user decides)
+
+- **What:** in the message pane a long URL wraps behind the gutter
+  (docs/DESIGN.md §8.5), so a terminal's link detection, such as
+  ⌘-click in rex on the Mac or a tap in rex on iOS, gets a piece of it.
+  A double-click selects one word, which ends at `/` and `:`. The
+  client writes no OSC 8 hyperlinks (§9.1), because an OSC 8 link can
+  show one text and go somewhere else.
+- **Proposal:** write OSC 8 around the drawn URL of a link with
+  `CanOpen()` only, where the visible text is exactly its `Text()`, so
+  that what you see is where the link goes. In `text <url>`, only
+  `<url>` is the link, never the text. A link without `CanOpen()`
+  (another scheme, no host, `[suspicious link]`) gets none. Each wrapped
+  piece carries the same link and an `id` from a counter of our own
+  (never a message, room, or other server ID), closed before the gutter
+  and opened again after it, so that a terminal treats the pieces as one
+  link. The width code counts the sequences as zero cells. Terminal
+  embeds are not touched: OSC 8 in embed output stays text and is never
+  linked (§9.4).
+- **Why later, and a decision:** it changes a security rule (§9.1, §9.3
+  step 4, the §8.5 links row, and the UX-N-b and V-UX-9 rows), so the
+  user decides, after using `o` (M3), which opens and copies links
+  already. Each terminal of docs/TERMINALS.md is checked for how it
+  handles OSC 8; one that does not handle it well is a reason for a
+  setting, or for not doing this.
+- **Done when:** goldens show a URL wrapped over three rows with one link
+  `id`, a markdown link whose text differs from its URL linked only on
+  `<url>`, and a `file:` link and a `[suspicious link]` with no link; a
+  fuzz test shows that every OSC 8 target is the `Text()` of a link with
+  `CanOpen()`, starts with `http://` or `https://`, holds only bytes
+  0x21–0x7E, and equals its visible text; DESIGN §8.5, §9.1, §9.3 and the
+  UX-N-b and V-UX-9 rows say the new rule; by hand in rex, ⌘-click and a
+  phone tap on a wrapped URL open all of it.
+
 ### `apron-tui servers`: the server list on the command line
 
 - **What:** a command that prints, for each server in `servers.toml`, what

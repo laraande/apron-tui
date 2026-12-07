@@ -289,6 +289,14 @@ func TestGolden(t *testing.T) {
 	if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A month that has left the data: its page goes.
+	staleMonth := filepath.Join(site, "journal", "2026-01.html")
+	if err := os.MkdirAll(filepath.Dir(staleMonth), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(staleMonth, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	// Main twice: the second run sees the list the first wrote.
 	for range 2 {
 		if err := run(base); err != nil {
@@ -298,13 +306,17 @@ func TestGolden(t *testing.T) {
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Errorf("a removed review's page is still on the site (%v)", err)
 	}
+	if _, err := os.Stat(staleMonth); !os.IsNotExist(err) {
+		t.Errorf("a month without days still has its page (%v)", err)
+	}
 	if err := run(append(base, "-preview", "44")); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"index.html", "plan.html", "mockups/index.html",
 		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html",
 		"mockups/m2.2a-render.html", "pr-preview/pr-44/mockups/m2.2b-shell.html",
-		"health.html", "health/2026-12-04-m2.2.html"} {
+		"health.html", "health/2026-12-04-m2.2.html",
+		"journal/2026-12.html", "pr-preview/pr-44/journal/2026-11.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
 			t.Fatal(err)

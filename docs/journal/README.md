@@ -8,7 +8,9 @@ GitHub does not record: decisions made in conversation, hand checks, what
 comes next.
 
 Anyone on the project can add a note, through a pull request like any
-other change. Its day's entry on the site shows it.
+other change. Its day's entry on the site shows it, and the day's
+month page (`journal/2026-12.html`) keeps it once the day leaves the
+front page.
 
 ## A note
 

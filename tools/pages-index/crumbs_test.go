@@ -25,6 +25,8 @@ func TestTrail(t *testing.T) {
 		{57, "mockups", "", "apron-tui(../../../) › PR #57 preview(../) › Mockups"},
 		{57, "mockup", "journal", "apron-tui(../../../) › PR #57 preview(../) › Mockups(./) › journal"},
 		{0, "health", "", "apron-tui(./) › Health"},
+		{0, "month", "December 2026", "apron-tui(../) › December 2026"},
+		{57, "month", "December 2026", "apron-tui(../../../) › PR #57 preview(../) › December 2026"},
 		{0, "review", "2026-12-04, during M2.2", "apron-tui(../) › Health(../health.html) › 2026-12-04, during M2.2"},
 	} {
 		var parts []string
