@@ -1,22 +1,22 @@
 {
  "date": "2026-12-06",
- "commit": "b87f20b04fe3c8e1133b72a96962bab1322de6b8",
+ "commit": "fe570bd332cbc07a7bc7ab1e9faf507c9e964956",
  "lines": {
   "ci": 674,
-  "docs": 12543,
+  "docs": 12727,
   "integration": 187,
-  "production": 22606,
-  "testdata": 6023,
+  "production": 22846,
+  "testdata": 6174,
   "testinfra": 613,
-  "tests": 30077,
+  "tests": 30674,
   "tooling": 12784,
-  "website": 13413
+  "website": 13878
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 7484,
-   "tests": 6963
+   "code": 7520,
+   "tests": 7157
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3529,
-   "tests": 5565
+   "code": 3636,
+   "tests": 5787
   },
   {
    "path": "internal/store",
@@ -59,14 +59,14 @@
    "tests": 497
   },
   {
+   "path": "internal/config",
+   "code": 492,
+   "tests": 770
+  },
+  {
    "path": "internal/persist",
    "code": 441,
    "tests": 566
-  },
-  {
-   "path": "internal/config",
-   "code": 395,
-   "tests": 589
   },
   {
    "path": "internal/debuglog",
@@ -102,14 +102,14 @@
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 1203,
- "avg_cyclo": 5.45,
+ "funcs": 1210,
+ "avg_cyclo": 5.47,
  "hot": [
   {
-   "score": 84,
+   "score": 91,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:223"
+   "at": "internal/ui/prefs.go:229"
   },
   {
    "score": 70,
