@@ -20,7 +20,7 @@
 {{- with .Journal}}
 {{- with .Today}}
 <article class="day today">
- <h2><span class="tag">Today</span> {{.Date.Format "Monday 2 January 2006"}}</h2>
+ <h2><span class="tag">Today</span> {{if .Quiet}}{{.Date.Format "Monday 2 January 2006"}}{{else}}<a class="self" href="{{.Href}}">{{.Date.Format "Monday 2 January 2006"}}</a>{{end}}</h2>
  {{- with $.Journal.Now}}
  <p class="now">Now: {{.ID}}{{range .Slices}} · {{.Letter}} {{.Status}}{{end}}</p>
  {{- end}}
@@ -32,7 +32,7 @@
 {{- end}}
 {{- range .Recent}}
 <article class="day">
- <h2>{{.Date.Format "Monday 2 January"}}</h2>{{template "day" .}}
+ <h2><a class="self" href="{{.Href}}">{{.Date.Format "Monday 2 January"}}</a></h2>{{template "day" .}}
  {{- if .Notes}}
  <details><summary>{{len .Notes}} note{{if gt (len .Notes) 1}}s{{end}}: {{range $i, $n := .Notes}}{{if $i}}, {{end}}{{$n.Title}}{{end}}</summary>
  {{- range .Notes}}{{template "note" .}}{{end}}
@@ -42,7 +42,7 @@
 {{- end}}
 {{- range .Months}}
 <section class="month">
- <h2>{{.Name}}</h2>
+ <h2><a href="journal/{{.File}}.html">{{.Name}}</a></h2>
  <ul>{{range .Days}}<li>{{template "line" .}}</li>{{end}}</ul>
 </section>
 {{- end}}
@@ -58,6 +58,13 @@
  <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
 </section>
 {{- end}}
+{{- with .Journal}}{{with .Archive}}
+<section>
+ <h2>By month</h2>
+ <p>Every day in full, a page a month:</p>
+ <ul class="archive">{{range .}}<li><a href="journal/{{.File}}.html">{{.Name}}</a> · {{len .Days}} day{{if ne (len .Days) 1}}s{{end}}</li>{{end}}</ul>
+</section>
+{{- end}}{{end}}
 {{- if not .Preview}}
 <section>
  <h2>Open previews</h2>
@@ -132,7 +139,7 @@
  {{- if .Going}}, {{.Going}} running{{end}}
  {{- if .Median}} · median {{dur .Median}}{{end}}{{end}}
 {{- define "groups"}}{{range $i, $g := .}}{{if $i}}; {{end}}{{$g.Jobs}} on {{range $j, $r := $g.Runs}}{{if $j}}, {{end}}<a href="{{runurl $r.ID}}">{{$r.Where}}</a>{{end}}{{end}}{{end}}
-{{- define "line"}}{{.Date.Format "Mon 2 Jan"}}
+{{- define "line"}}<a href="{{.Href}}">{{.Date.Format "Mon 2 Jan"}}</a>
  {{- if .Merged}} · merged {{range $i, $p := .Merged}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
  {{- if .Opened}} · opened {{range $i, $p := .Opened}}{{if $i}}, {{end}}<a href="{{prurl $p.Num}}">#{{$p.Num}}</a>{{end}}{{end}}
  {{- with .MainCI}} · CI {{.Runs}} run{{if ne .Runs 1}}s{{end}}{{with .Failed}}, <span class="bad">{{len .}} failed</span>{{end}}{{end}}

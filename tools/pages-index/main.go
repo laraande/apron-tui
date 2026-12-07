@@ -1,7 +1,8 @@
 // Command pages-index writes the front pages of the GitHub Pages site
 // (published by .github/workflows/pages.yml): index.html, the project
 // journal, today first and then the days before it, built from GitHub's
-// pull requests and workflow runs and the notes in docs/journal; and
+// pull requests and workflow runs and the notes in docs/journal, with a
+// page per month in journal/ that has each of its days in full; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
 // requests and mockups; and mockups/index.html, the list of every mockup,
 // when there are any, with the ones open pull requests propose; and on
@@ -171,10 +172,19 @@ func run(args []string) error {
 	type file struct {
 		page, out string
 		review    *Review
+		month     *Month
 	}
-	files := []file{{"journal", "index.html", nil}, {"plan", "plan.html", nil}}
+	files := []file{{page: "journal", out: "index.html"}, {page: "plan", out: "plan.html"}}
 	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
-		files = append(files, file{"mockups", filepath.Join("mockups", mockupsIndex), nil})
+		files = append(files, file{page: "mockups", out: filepath.Join("mockups", mockupsIndex)})
+	}
+	// The month pages are written whole each time, so a day that leaves
+	// the data (a pull request deleted, a note removed) leaves its page.
+	if err := os.RemoveAll(filepath.Join(dir, "journal")); err != nil {
+		return err
+	}
+	for _, mo := range pg.Journal.Archive {
+		files = append(files, file{page: "month", out: filepath.Join("journal", mo.File+".html"), month: mo})
 	}
 	if *preview == 0 {
 		// The health pages are main's docs/health and the site's numbers
@@ -187,13 +197,13 @@ func run(args []string) error {
 		}
 	}
 	if pg.Health != nil {
-		files = append(files, file{"health", "health.html", nil})
+		files = append(files, file{page: "health", out: "health.html"})
 		for _, r := range pg.Health.Reviews {
-			files = append(files, file{"review", filepath.Join("health", r.Name+".html"), r})
+			files = append(files, file{page: "review", out: filepath.Join("health", r.Name+".html"), review: r})
 		}
 	}
 	for _, f := range files {
-		pg.Review = f.review
+		pg.Review, pg.Month = f.review, f.month
 		out, err := render(f.page, pg)
 		if err != nil {
 			return err

@@ -72,6 +72,64 @@ func TestJournalTiers(t *testing.T) {
 	}
 }
 
+// Every day with something in it has a month page, today too once it is
+// not quiet, newest first, each linked to the months around it; the days
+// on the front page link to their place on it.
+func TestJournalArchive(t *testing.T) {
+	loc := pacific(t)
+	var d Data
+	for i, day := range []string{"2026-10-30T20:00:00Z", "2026-11-02T20:00:00Z", "2026-11-20T20:00:00Z", "2026-12-25T20:00:00Z"} {
+		d.Runs = append(d.Runs, ghRun{ID: int64(i), Name: "CI", Event: "push", Status: "completed", Conclusion: "success", CreatedAt: at(day)})
+	}
+	months := func(j *Journal) string {
+		var out []string
+		for _, m := range j.Archive {
+			s := m.File + ":" + m.Name + ":"
+			for _, dd := range m.Days {
+				s += dd.Anchor()[8:] + ","
+			}
+			if m.Newer != nil {
+				s += "<" + m.Newer.File
+			}
+			if m.Older != nil {
+				s += ">" + m.Older.File
+			}
+			out = append(out, s)
+		}
+		return strings.Join(out, " ")
+	}
+	j := buildJournal(at("2026-12-25T21:00:00Z"), loc, nil, d)
+	if got, want := months(j), "2026-12:December 2026:25,>2026-11 2026-11:November 2026:20,02,<2026-12>2026-10 2026-10:October 2026:30,<2026-11"; got != want {
+		t.Errorf("archive with today:\n got %s\nwant %s", got, want)
+	}
+	// A quiet today has no page of its own.
+	j = buildJournal(at("2026-12-26T21:00:00Z"), loc, nil, d)
+	if got := j.Archive[0].Days[0].Anchor(); got != "2026-12-25" {
+		t.Errorf("first archived day %s, want 2026-12-25", got)
+	}
+	if got, want := j.Recent[0].Href(), "journal/2026-12.html#2026-12-25"; got != want {
+		t.Errorf("Href %s, want %s", got, want)
+	}
+	// A note dated after today, in the next month, does not split
+	// today's month in two.
+	ahead := d
+	ahead.Notes = []*Note{{Date: time.Date(2027, 1, 1, 0, 0, 0, 0, loc), File: "2027-01-01-plan.md", Title: "Plan"}}
+	j = buildJournal(at("2026-12-25T21:00:00Z"), loc, nil, ahead)
+	if got, want := months(j), "2027-01:January 2027:01,>2026-12 2026-12:December 2026:25,<2027-01>2026-11 2026-11:November 2026:20,02,<2026-12>2026-10 2026-10:October 2026:30,<2026-11"; got != want {
+		t.Errorf("archive with a day after today:\n got %s\nwant %s", got, want)
+	}
+	// The review's case: today is the 20th, a note on the 1st of the next
+	// month; November must stay one page with today on it.
+	j = buildJournal(at("2026-11-21T07:00:00Z"), loc, nil, Data{Runs: d.Runs[:3], Notes: []*Note{{Date: time.Date(2026, 12, 1, 0, 0, 0, 0, loc), File: "2026-12-01-plan.md", Title: "Plan"}}})
+	if got, want := months(j), "2026-12:December 2026:01,>2026-11 2026-11:November 2026:20,02,<2026-12>2026-10 2026-10:October 2026:30,<2026-11"; got != want {
+		t.Errorf("archive split by a day after today:\n got %s\nwant %s", got, want)
+	}
+	// Nothing at all: no month pages.
+	if j := buildJournal(at("2026-12-26T21:00:00Z"), loc, nil, Data{}); len(j.Archive) != 0 {
+		t.Errorf("archive of nothing: %d months", len(j.Archive))
+	}
+}
+
 // Failed runs are split by cause: a failed job, a job cancelled (GitHub
 // gave up waiting for a runner), or no jobs on record.
 func TestRunCauses(t *testing.T) {
@@ -281,4 +339,27 @@ func FuzzReviewLines(f *testing.F) {
 			}
 		}
 	})
+}
+
+// A quiet today has no month page to link to; a day with something in it
+// links to its place there.
+func TestTodayLink(t *testing.T) {
+	loc := pacific(t)
+	run := ghRun{ID: 1, Name: "CI", Event: "push", Status: "completed", Conclusion: "success", CreatedAt: at("2026-12-25T20:00:00Z")}
+	for _, c := range []struct {
+		now  string
+		link bool
+	}{{"2026-12-25T21:00:00Z", true}, {"2026-12-26T21:00:00Z", false}} {
+		j := buildJournal(at(c.now), loc, nil, Data{Runs: []ghRun{run}})
+		out, err := render("journal", Page{Repo: "a/b", Journal: j})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := string(out)
+		h = h[strings.Index(h, `<span class="tag">Today</span>`):]
+		h = h[:strings.Index(h, "</h2>")]
+		if got := strings.Contains(h, `href="journal/`+j.Today.Date.Format("2006-01")+`.html#`); got != c.link {
+			t.Errorf("%s: today's heading %q, link %v want %v", c.now, h, got, c.link)
+		}
+	}
 }

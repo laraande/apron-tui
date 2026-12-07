@@ -77,14 +77,44 @@ type Journal struct {
 	Recent []*Day   // the last days with activity before today, newest first
 	Months []*Month // older days, one line each
 	Now    *Increment
+	// Archive is every month with a day to show, newest first: each has
+	// its own page (journal/2026-12.html) with all its days in full.
+	Archive []*Month
 }
 
 // RecentDays is how many days before today are shown as summaries.
 const RecentDays = 7
 
+// Month is a month's days, newest first. Its page is journal/<File>.html;
+// Newer and Older are the months with pages around it, if any.
 type Month struct {
-	Name string
-	Days []*Day
+	Name         string // "December 2026"
+	File         string // "2026-12"
+	Days         []*Day
+	Newer, Older *Month
+}
+
+// monthFile names the page of the month of t: "2026-12".
+func monthFile(t time.Time) string { return t.Format("2006-01") }
+
+// Anchor is the day's id on its month's page: "2026-12-03".
+func (d *Day) Anchor() string { return d.Date.Format(time.DateOnly) }
+
+// Href is the day on its month's page, from the journal's front page.
+func (d *Day) Href() string { return "journal/" + monthFile(d.Date) + ".html#" + d.Anchor() }
+
+// byMonth groups days, newest first, into months, newest first.
+func byMonth(days []*Day) []*Month {
+	var out []*Month
+	for _, d := range days {
+		f := monthFile(d.Date)
+		if n := len(out); n == 0 || out[n-1].File != f {
+			out = append(out, &Month{Name: d.Date.Format("January 2006"), File: f})
+		}
+		mo := out[len(out)-1]
+		mo.Days = append(mo.Days, d)
+	}
+	return out
 }
 
 // Day is one Pacific day of the project.
@@ -229,16 +259,25 @@ func buildJournal(now time.Time, loc *time.Location, plan *Plan, d Data) *Journa
 	slices.SortFunc(before, func(a, b *Day) int { return b.Date.Compare(a.Date) })
 	if len(before) > RecentDays {
 		j.Recent = before[:RecentDays]
-		for _, dd := range before[RecentDays:] {
-			name := dd.Date.Format("January 2006")
-			if n := len(j.Months); n == 0 || j.Months[n-1].Name != name {
-				j.Months = append(j.Months, &Month{Name: name})
-			}
-			mo := j.Months[len(j.Months)-1]
-			mo.Days = append(mo.Days, dd)
-		}
+		j.Months = byMonth(before[RecentDays:])
 	} else {
 		j.Recent = before
+	}
+	all := before
+	if !j.Today.Quiet() {
+		// A note may be dated after today: sort, so that byMonth sees
+		// each month's days together.
+		all = append([]*Day{j.Today}, before...)
+		slices.SortFunc(all, func(a, b *Day) int { return b.Date.Compare(a.Date) })
+	}
+	j.Archive = byMonth(all)
+	for i, mo := range j.Archive {
+		if i > 0 {
+			mo.Newer = j.Archive[i-1]
+		}
+		if i+1 < len(j.Archive) {
+			mo.Older = j.Archive[i+1]
+		}
 	}
 	return j
 }
