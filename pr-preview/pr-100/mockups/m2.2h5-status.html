@@ -81,21 +81,26 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 @media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
 .act{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
 .act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cy{background:color-mix(in srgb,var(--cyn) 28%,transparent)}
+.bc{background:var(--cyn);color:var(--tbg);font-weight:700}
+.nocolor .cy{background:none}.nocolor .bc{background:var(--tfg);color:var(--tbg)}
 </style>
 </head>
 <body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #100 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2h preferences</span></nav><!--/pages-index:crumbs-->
 <div class="band"><div class="wrap">
 <h1>Your status</h1>
-<p class="lede">Slice <b>h5</b> of M2.2h. Since h1, Preferences has shown, read-only, whether a server has you on <code>dnd</code>. Here you choose your status from the terminal, as with the web client's status picker: <b><code>s</code></b> in Preferences offers <b>Online</b>, <b>Do not disturb</b>, <b>Invisible</b> and <b>None</b>, and sends the choice to every connected server that takes it (spec 4.5.1, <code>me</code> with <code>status</code>). It is the server's setting, kept with your account, so it follows you to every client.</p>
+<p class="lede">Slice <b>h5</b> of M2.2h. Your status (Online, Do not disturb, Invisible, None) is set with <code>me</code> (spec 4.5.1). It is kept with your account on each server, others see it, and it can differ from one server to the next. So it is set where the server is: on its <b>heading in the sidebar</b>. With the sidebar cursor on a server's heading, <b><code>s</code></b> chooses your status there. Preferences stays about this client.</p>
 <p class="lede">Unlike a pause (h3), your status <b>shows to others</b>: <code>dnd</code> as <code>dnd</code>, Invisible as <code>offline</code>, None as nothing. Do not disturb also silences your notifications, as a pause does. The panel beside the terminal shows each request and what came back.</p>
-<p class="lede">An orange frame marks an <b>agreed</b> option (decided when h5 was planned); a dashed one, an option this mockup <b>proposes</b>. The rest were passed over.</p>
+<p class="lede">An orange frame marks an <b>agreed</b> option; a dashed one, an option this mockup <b>proposes</b>. The rest were passed over. This is the mockup's second version: the first put the status in Preferences, for every server at once (decision 1).</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
+  <div class="ctl"><span>Reaching it (decision 2)</span><div class="seg" data-k="reach"><button data-v="stop">A the heading is a stop</button><button data-v="any">C s on any room</button></div></div>
+  <div class="ctl"><span>On the heading (decision 3)</span><div class="seg" data-k="where"><button data-v="host">A after the host</button><button data-v="name">B after the name</button><button data-v="row">C a row of its own</button></div></div>
+  <div class="ctl"><span>The menu (decision 4)</span><div class="seg" data-k="menu"><button data-v="others">A what others see</button><button data-v="bare">B names only</button></div></div>
+  <div class="ctl"><span>Outside the sidebar (decision 6)</span><div class="seg" data-k="out"><button data-v="both">A Preferences and dnd in the bar</button><button data-v="prefs">B Preferences only</button><button data-v="none">C nowhere</button></div></div>
   <div class="ctl"><span>Example Chat answers</span><div class="seg" data-k="answer"><button data-v="echo">your status</button><button data-v="other">None instead</button><button data-v="retry">retry_after</button><button data-v="silent">no answer</button><button data-v="offline">not connected</button></div></div>
   <div class="ctl"><span>Home Lab</span><div class="seg" data-k="lab"><button data-v="both">takes dnd and invisible</button><button data-v="basic">takes neither</button><button data-v="away">is on "away"</button><button data-v="none">no status</button></div></div>
-  <div class="ctl"><span>The menu (decision 3)</span><div class="seg" data-k="menu"><button data-v="others">A what others see</button><button data-v="bare">B names only</button></div></div>
-  <div class="ctl"><span>Status bar (decision 5)</span><div class="seg" data-k="bar"><button data-v="both">A dnd and invisible</button><button data-v="dnd">B dnd only</button><button data-v="off">C nothing</button></div></div>
   <div class="ctl"><span>Glyphs</span><div class="seg" data-k="glyphs"><button data-v="utf">UTF-8</button><button data-v="ascii">ASCII</button></div></div>
   <div class="ctl"><span>Colour</span><div class="seg" data-k="color"><button data-v="on">On</button><button data-v="off">NO_COLOR</button></div></div>
   <div class="ctl"><button class="act" id="another" type="button">Another client sets Invisible on Example Chat</button></div>
@@ -103,7 +108,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 
 <div class="livegrid">
   <div>
-    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui with Preferences open; press s to choose your status"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui with the sidebar cursor; move to a server's heading and press s to choose your status there"><span class="size" id="sz"></span><pre id="scr"></pre></div>
     <p class="hint" id="hint"></p>
     <div class="keys" id="keys"></div>
   </div>
@@ -116,65 +121,69 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 
 <h2 class="sec">Decisions</h2>
 
-<section class="dec"><h3>1. Which servers a choice goes to</h3>
-<p>Your status belongs to one server's account, and apron-tui can be signed in to several. The web client talks to one server at a time. h3's pause goes to every server; your status is planned the same way.</p>
+<section class="dec"><h3>1. Where you set it</h3>
+<p>Your status is server state, and public; Preferences' other settings are this client's. The web client keeps its status picker with your profile, not in its Preferences.</p>
 <div class="opts" id="dec1"></div></section>
 
-<section class="dec"><h3>2. What the menu offers when the servers differ</h3>
-<p>Every server with <code>status</code> takes Online and None. Do not disturb and Invisible are optional: a server takes them only if its <code>server.status</code> lists them, and clients offer only those (spec 4.5.1). Try it with "Home Lab: takes neither".</p>
+<section class="dec"><h3>2. How the cursor reaches a heading</h3>
+<p>Since M2.2d4 the sidebar cursor stops only on rooms and threads. Switch with "Reaching it" above, then press <kbd>k</kbd> on a server's first room.</p>
 <div class="opts" id="dec2"></div></section>
 
-<section class="dec"><h3>3. What the menu says about each choice</h3>
-<p>The web client shows the four names. Here they decide what others see, which the names alone do not say: None is not Offline, and Invisible still rings. Switch with "The menu" above.</p>
+<section class="dec"><h3>3. Where the heading shows your status</h3>
+<p>A heading is two rows: the server's name, then its host (or "not connected"). The sidebar is 24 columns wide at 100 columns, and 16 at 72. Switch with "On the heading" above, and try the 72-column size.</p>
 <div class="opts" id="dec3"></div></section>
 
-<section class="dec"><h3>4. When the screen changes</h3>
-<p><code>me</code>'s result carries <code>you</code>, your profile as the server now holds it, and clients take your chosen status only from <code>you</code> (spec 4.5.2). aprond stores None for a value it does not take. Try it with "Example Chat answers: None instead", or "Another client sets Invisible".</p>
+<section class="dec"><h3>4. What the menu says about each choice</h3>
+<p>The web client shows the four names. Here they decide what others see, which the names alone do not say: None is not Offline, and Invisible still rings. Switch with "The menu" above.</p>
 <div class="opts" id="dec4"></div></section>
 
-<section class="dec"><h3>5. Your status outside Preferences</h3>
-<p>h3 put <code>paused</code> in the status bar, so that a forgotten pause does not look like a quiet afternoon. A forgotten Do not disturb is the same, and a forgotten Invisible makes others think you are away. Switch with "Status bar" above, then close Preferences with <kbd>Esc</kbd>.</p>
+<section class="dec"><h3>5. When the screen changes</h3>
+<p><code>me</code>'s result carries <code>you</code>, your profile as the server now holds it, and clients take your chosen status only from <code>you</code> (spec 4.5.2). aprond stores None for a value it does not take. Try "Example Chat answers: None instead", or "Another client sets Invisible".</p>
 <div class="opts" id="dec5"></div></section>
+
+<section class="dec"><h3>6. Your status outside the sidebar</h3>
+<p>Under 60 columns there is no sidebar, and a heading scrolls out of view in a long list. h3 put <code>paused</code> in the status bar so that a forgotten pause does not look like a quiet afternoon; a forgotten Do not disturb is the same. Switch with "Outside the sidebar" above, and try the phone size, or <kbd>F2</kbd>.</p>
+<div class="opts" id="dec6"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
 <p class="lede">Proposed without alternatives drawn.</p>
 <ul class="plain">
-<li><b>The key.</b> <code>s</code> in Preferences, next to h3's <code>p</code>; the footer reads "s status · p pause · e edit · r reload". The menu is h3's: a digit, or <code>j</code>/<code>k</code> and <code>Enter</code>; <code>Esc</code> or <code>q</code> sends nothing. The cursor starts on the status in effect. <code>/status</code> stays with M3's commands.</li>
-<li><b>The status in effect</b> is marked with <code>●</code> (<code>*</code> in ASCII) when every server the menu covers has it; when they differ, the menu's second line names each server's ("Example Chat: Do not disturb; Home Lab: Online") and nothing is marked. Choosing the status a server already has sends nothing to it.</li>
-<li><b>Only to servers that can take it.</b> As h3: a server that is not live, or lists no <code>status</code>, is named and sent nothing ("Example Chat is not connected: nothing sent"). No queue (the outbox is M2.3), and a server that connects later keeps the status it had.</li>
-<li><b>One request at a time</b> per server. While one is out, its row says "asking…", and <code>s</code> says so again instead of opening the menu. No answer in 30 s: "! Example Chat: no answer in 30 s.", and a <code>you</code> that comes later still changes the screen (h3's timer). A connection that ends before the answer says so; the status comes with the next sign-in (spec 4.5.4).</li>
+<li><b>The key.</b> <code>s</code> on a server's heading. The menu is h3's: a digit, or <code>j</code>/<code>k</code> and <code>Enter</code>; <code>Esc</code> or <code>q</code> sends nothing. It opens beside the heading, its cursor on the status in effect, marked <code>●</code> (<code>*</code> in ASCII). It offers only what that server takes: Online and None always, Do not disturb and Invisible when its <code>server.status</code> lists them (spec 4.5.1). Choosing the status in effect sends nothing.</li>
+<li><b>Other keys on a heading.</b> <code>Enter</code> and the digits do nothing there (a heading is not a room) and the status bar says "s sets your status here". <code>m</code> says "m mutes a room; p in Preferences pauses". <code>s</code> on a room says "s: on the server's heading".</li>
+<li><b>A server without <code>status</code></b>, or not signed in: <code>s</code> says so ("Home Lab has no status") and sends nothing. Not live: "Example Chat is not connected: nothing sent", and the heading keeps the last status known, dim. No queue (the outbox is M2.3).</li>
+<li><b>Under 60 columns</b> there is no sidebar, so no <code>s</code>; <code>/status</code> comes with M3's commands, as h3's <code>/mute</code>.</li>
+<li><b>One request at a time</b> per server. While one is out, the heading says "asking…", and <code>s</code> says so again instead of opening the menu. No answer in 30 s: "! Example Chat: no answer in 30 s.", and a <code>you</code> that comes later still changes the screen (h3's timer). A connection that ends before the answer says so; the status comes with the next sign-in (spec 4.5.4).</li>
 <li><b>Errors say that nothing changed</b>, in the server's words through sanitize, with the wait of a <code>retry_after</code>. Nothing is retried on its own.</li>
-<li><b>Preferences' rows.</b> Each server's <code>dnd on/off</code> row becomes <code>status</code>, with what others see below it: "Others see dnd. Nothing rings, and nothing shows on the tab." An unknown value is shown as it is, "unknown: away" (spec 4.5.2), and the menu marks nothing for it. A server whose <code>you</code> has no <code>status</code> says "not known". The overlay ends: "s sets your status; p pauses every server; m in the sidebar mutes a room."</li>
-<li><b>Idle reports do not change.</b> <code>away_after</code> and <code>idle_after</code> report the presence (h3's <code>status</code> with <code>idle</code>), which is separate from the chosen status: Invisible still reports idle, as the spec's table expects, and Online shows others <code>idle</code> while you are away.</li>
-<li><b>Do not disturb and the bell.</b> f2 already silences the bell and the tab's record while <code>dnd</code> is your status (DESIGN §8.11); this slice only sets it. A pause and Do not disturb can both be on; Preferences shows both.</li>
-<li><b>Help</b> lists <code>s</code> under Preferences (TestHelpListsWorkingBindings).</li>
+<li><b>An unknown value</b> is shown as it is, through sanitize, "unknown: away" (spec 4.5.2), and the menu marks nothing for it.</li>
+<li><b>Idle reports do not change.</b> <code>away_after</code> and <code>idle_after</code> report the presence, which is separate from the chosen status: Invisible still reports idle, and Online shows others <code>idle</code> while you are away.</li>
+<li><b>Help</b> lists <code>s</code> under the sidebar cursor (TestHelpListsWorkingBindings).</li>
 </ul>
 
 <h2 class="sec">What this slice changes in the plan and the design</h2>
 <ul class="plain">
-<li><b>Keys that start working:</b> <code>s</code> in Preferences.</li>
-<li><b>§12 criteria closed:</b> none; this is a new feature (the Preferences row of docs/PLAN.md). M3's <code>/status</code> will use the same request.</li>
-<li><b>docs/DESIGN.md:</b> the Preferences section (§8.14) gains the status menu and the <code>status</code> row in place of <code>dnd</code>; the status bar (§8.1) gains the agreed segment; the binding table gains <code>s</code>.</li>
+<li><b>Keys that start working:</b> <code>s</code> on a server's heading in the sidebar cursor; with decision 2A, the headings become cursor stops.</li>
+<li><b>§12 criteria closed:</b> none; this is a new feature (the Preferences row of docs/PLAN.md, though it lands in the sidebar). M3's <code>/status</code> will use the same request.</li>
+<li><b>docs/DESIGN.md:</b> §8.4's server heading row and sidebar cursor gain the status and <code>s</code>; §8.14's read-only <code>dnd</code> row changes as decision 6 says; the status bar (§8.1) as decision 6 says; the binding table gains <code>s</code>.</li>
 <li><b>README.md:</b> choosing your status, and that it is the server's and shows to others.</li>
 <li><b>NOTES.md:</b> a row if the hand check finds a server's <code>me</code> result without <code>you.status</code>, or a <code>user</code> notification with <code>you</code> not sent to your other connections (spec 3.3.3 says MAY); <code>observed:</code> lines from aprond for the value it stores.</li>
-<li><b>Code:</b> <code>internal/client</code> (a <code>me</code> request with <code>status</code>, an event with its result or error, and the chosen status kept whole, not only whether it is <code>dnd</code>), <code>internal/ui</code> (the menu, the Preferences row, the status-bar segment), and a hand-check scenario <code>handcheck/m2.2h5.hc</code> against aprond.</li>
+<li><b>Code:</b> <code>internal/client</code> (a <code>me</code> request with <code>status</code>, an event with its result or error, and the chosen status kept whole, not only whether it is <code>dnd</code>), <code>internal/ui</code> (the heading stop and its status, the menu, Preferences and the status bar), and a hand-check scenario <code>handcheck/m2.2h5.hc</code> against aprond.</li>
 </ul>
 
-<p class="foot">A hand-written mockup for the pull request of slice M2.2h5, <code>docs/mockups/m2.2h5-status.html</code>. h3's is <code>docs/mockups/m2.2h3-mute.html</code>, and h1's <code>docs/mockups/m2.2h1-preferences.html</code>. The screens are drawn by a script in this page. Names, rooms and times are made up, and the clock stands at 14:30 on Dec 6.</p>
+<p class="foot">A hand-written mockup for the pull request of slice M2.2h5, <code>docs/mockups/m2.2h5-status.html</code>. h3's is <code>docs/mockups/m2.2h3-mute.html</code>, and the sidebar cursor's <code>docs/mockups/m2.2d4-sidebar-cursor.html</code>. The screens are drawn by a script in this page. Names, rooms and times are made up, and the clock stands at 14:30 on Dec 6.</p>
 </div></div>
 
 <script>
 "use strict";
 (()=>{
-const S={size:"100",answer:"echo",lab:"both",menu:"others",bar:"both",glyphs:"utf",color:"on",mode:"prefs",scroll:0,box:null,notice:null};
+const S={size:"100",reach:"stop",where:"host",menu:"others",out:"both",answer:"echo",lab:"both",glyphs:"utf",color:"on",mode:"rooms",cur:2,scroll:0,box:null,notice:null};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const WIDE=new Set(["🔒","🔕"]);
 const cw=ch=>WIDE.has(ch)?2:1;
 const wid=s=>[...s].reduce((a,c)=>a+cw(c),0);
 const ascii=()=>S.glyphs==="ascii";
-const G=k=>(ascii()?{lock:"[p]",bell:"[m]",th:" -> ",cur:"*",dot:"*",sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",tl:"+",tr:"+",bl:"+",br:"+",prompt:">",up:"^",down:"v",gut:" : ",mark:"*"}
-  :{lock:"🔒",bell:"🔕",th:" ↳ ",cur:"▶",dot:"●",sep:" · ",ell:"…",vbar:"│",hbar:"─",cross:"┴",tl:"┌",tr:"┐",bl:"└",br:"┘",prompt:"›",up:"↑",down:"↓",gut:" ▏ ",mark:"●"})[k];
+const G=k=>(ascii()?{lock:"[p]",bell:"[m]",cur:"*",dot:"*",sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",tl:"+",tr:"+",bl:"+",br:"+",prompt:">",up:"^",down:"v",gut:" : ",mark:"*",dash:"-"}
+  :{lock:"🔒",bell:"🔕",cur:"▶",dot:"●",sep:" · ",ell:"…",vbar:"│",hbar:"─",cross:"┴",tl:"┌",tr:"┐",bl:"└",br:"┘",prompt:"›",up:"↑",down:"↓",gut:" ▏ ",mark:"●",dash:"–"})[k];
 function cut(s,w){let o="",x=0;for(const c of s){if(x+cw(c)>w)break;o+=c;x+=cw(c)}return o}
 function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room){const e=G("ell");p=cut(t,room-wid(e))+e}o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
 const sp=n=>[" ".repeat(Math.max(0,n)),""];
@@ -194,91 +203,98 @@ function servers(){return[
   {id:"ops",label:"#ops",unread:"(2)"},{id:"random",label:"#random",unread:"dot",muted:true}]},
  {key:"lab",name:"Home Lab",host:"home.example",has:S.lab!=="none",takes:S.lab==="basic"?[]:["dnd","invisible"],live:true,rooms:[{id:"lab",label:"#lab"},{id:"printers",label:"#printers",unread:"dot"}]}
 ]}
-const ST={ex:"online",lab:"online"}; // the chosen status each server last sent in you
+const ST={ex:"online",lab:"online"};
+let labTouched=false;
 const pending={};
 let seq=40;
 const takes=(s,v)=>v==="online"||v===""||s.takes.includes(v);
-const targets=()=>servers().filter(s=>s.has&&s.live);
-const stOf=s=>(s.key==="lab"&&S.lab==="away"&&ST.lab==="online"&&!labTouched)?"away":ST[s.key];
-let labTouched=false;
+const stOf=s=>(s.key==="lab"&&S.lab==="away"&&!labTouched)?"away":ST[s.key];
+const srv=k=>servers().find(s=>s.key===k);
+// The cursor's stops: headings (decision 2A) and rooms.
+function stops(){const o=[];servers().forEach(s=>{if(S.reach==="stop")o.push({s,head:true});s.rooms.forEach(r=>o.push({s,r}))});return o}
+const at=()=>stops()[Math.min(S.cur,stops().length-1)];
+
+// What a heading says: the empty string for Online, the default.
+function label(s){
+  if(!s.has)return null;
+  if(pending[s.key])return["asking"+G("ell"),"f"];
+  const v=stOf(s);
+  if(v==="away")return["unknown: away","y"];
+  if(v==="online")return null;
+  if(v==="")return["no status","f"];
+  return[v,s.live?"y":"f"];
+}
 
 // ---- the sidebar ----------------------------------------------------------------
 function sidebar(SW){
-  const out=[];let n=0;
+  const out=[];let n=0;const st=stops();const c=S.mode==="rooms"?at():null;
   servers().forEach((s,si)=>{
     if(si>0)out.push(fit([],SW));
-    out.push(fit([[s.name,"b"]],SW));
-    out.push(fit([[s.live?s.host:"not connected",s.live?"f":"y"]],SW));
+    const on=c&&c.head&&c.s.key===s.key;const lb=label(s);
+    const pre=on?[[G("cur")+" ","b"]]:[];
+    const nameW=SW-segw(pre);
+    let nameL=[...pre,[s.name,"b"]],hostL=[[s.live?s.host:"not connected",s.live?"f":"y"]];
+    if(lb&&S.where==="name"){const need=wid(G("sep"))+wid(lb[0]);nameL=[...pre,...fit([[s.name,"b"]],Math.max(1,nameW-need)).filter(([t])=>t.trim()),[G("sep"),"f"],lb]}
+    if(lb&&S.where==="host"){const need=wid(G("sep"))+wid(lb[0]);hostL=[...fit(hostL,Math.max(1,SW-need)).filter(([t])=>t.trim()),[G("sep"),"f"],lb]}
+    let a=fit(nameL,SW);if(on)a=a.map(([t,k])=>[t,"cy"+(k.includes("b")?" b":"")]);
+    out.push(a);out.push(fit(hostL,SW));
+    if(lb&&S.where==="row")out.push(fit([["you: ","f"],lb],SW));
     s.rooms.forEach(r=>{
-      n++;const num=[n<=9?n+" ":"  ","f"];const cls=r.muted?"f":r.unread?"b":"";
+      n++;const idx=st.findIndex(x=>!x.head&&x.s.key===s.key&&x.r.id===r.id);
+      const onr=S.mode==="rooms"&&idx===S.cur;
+      const num=onr?[G("cur")+" ","b"]:[n<=9?n+" ":"  ","f"];const cls=r.muted?"f":r.unread?"b":"";
       const name=[];if(r.lock)name.push([G("lock")+" ",cls]);if(r.muted)name.push([G("bell")+" ",cls]);name.push([r.label,cls]);
       const end=r.unread?[[r.unread==="dot"?G("dot"):r.unread,"b"]]:[];
       const room=SW-2-1-segw(end)-1;
-      out.push(fit([num,...fit(name,room),sp(1),...end,sp(1)],SW));
+      let l=fit([num,...fit(name,room),sp(1),...end,sp(1)],SW);
+      if(onr)l=l.map(([t,k])=>[t,"cy"+(k.includes("b")?" b":"")]);
+      out.push(l);
     });
   });
   return out;
 }
+function headY(key){let y=0;for(const[si,s]of servers().entries()){if(si>0)y++;if(s.key===key)return y;y+=2+(label(s)&&S.where==="row"?1:0)+s.rooms.length}return 0}
 const MSGS=()=>[[["ada","a1"],["  14:12","f"]],[[G("gut"),"f"],["lunch at the usual place?",""]],[["bob","a2"],["  14:21","f"]],[[G("gut"),"f"],["yes, 12:30",""]],[["cy","a3"],["  14:26","f"]],[[G("gut"),"f"],["I'll book",""]]];
 
-// ---- Preferences ----------------------------------------------------------------
+// ---- Preferences (decision 6) ------------------------------------------------------
 function prefLines(w){
   const out=[];const nw=w>=60?15:14;
   const txt=(s,c)=>wrap(s,w).forEach(l=>out.push(fit([[l,c]],w)));
   const row=(n,vs,m)=>{out.push(fit([["  "+n.padEnd(nw),""],...vs],w));if(m)wrap(m,w-4).forEach(l=>out.push(fit([sp(4),[l,"f"]],w)))};
   txt("Read at 09:02 from ~/.config/apron-tui/config.toml","f");
-  txt("To change: e edits it in nano; or edit it elsewhere, then r.","f");
   out.push(fit([],w));
-  out.push(fit([["Notifications","b"]],w));
-  row("notify",[['["status"]',""]],"");
-  txt("  (the other settings, as in h1 to h6)","f");
+  txt("  (the settings, as in h1 to h6)","f");
   servers().forEach(s=>{
     out.push(fit([],w));
     out.push(fit([[s.name,"b"],[G("sep")+"on the server","f"]],w));
     if(!s.has){txt("No status or mutes on this server (no status capability).","f");return}
-    if(!s.live)txt("As of the last connection. Not connected: s, p and m send nothing.","y");
-    const v=stOf(s);
-    if(pending[s.key])row("status",[["asking"+G("ell"),"f"]],"");
-    else if(v==="away")row("status",[["unknown: away","y"]],"This build does not know it. s sets a known one.");
-    else row("status",[[NAMES[v],v==="dnd"||v==="invisible"?"y":""]],DOES[v]);
+    if(S.out!=="none"){const v=stOf(s);
+      if(v==="away")row("status",[["unknown: away","y"]],"");
+      else row("status",[[NAMES[v],v==="dnd"||v==="invisible"?"y":""]],DOES[v]);}
     row("notifications",[["on",""]],"");
-    if(s.key==="ex")row("muted rooms",[["#random",""]],"Only mentions ring there.");
-    else row("muted rooms",[["none",""]],"");
+    row("muted rooms",[[s.key==="ex"?"#random":"none",""]],"");
   });
   out.push(fit([],w));
-  txt("s sets your status; p pauses every server; m in the sidebar mutes a room.","f");
+  txt((S.out!=="none"?"s on a server's heading in the sidebar sets your status; ":"")+"p pauses every server; m in the sidebar mutes a room.","f");
   return out;
 }
 
 // ---- the menu ---------------------------------------------------------------------
-function statusMenu(){
-  const t=targets();if(!t.length)return null;
-  const skip=servers().filter(s=>!t.some(x=>x.key===s.key));
-  const items=ORDER.filter(v=>t.some(s=>takes(s,v))).map(v=>{
-    const not=t.filter(s=>!takes(s,v));
-    return{v,label:NAMES[v],hint:S.menu==="others"?OTHERS[v]:"",note:not.length?"not on "+not.map(s=>s.name).join(", "):""}});
-  const cur=t.map(stOf);const same=cur.every(c=>c===cur[0]);
-  const sub=[];
-  if(same)sub.push("on "+t.map(s=>s.name).join(" and "));
-  else sub.push(t.map(s=>s.name+": "+(stOf(s)==="away"?"unknown (away)":NAMES[stOf(s)])).join("; "));
-  if(skip.length)sub.push(skip.map(s=>s.name+(s.has?" is not connected":" has no status")).join("; "));
-  const sel=same?Math.max(0,items.findIndex(it=>it.v===cur[0])):0;
-  return{title:"Your status",sub,items,sel,mark:same?cur[0]:null};
+function statusMenu(s){
+  const items=ORDER.filter(v=>takes(s,v)).map(v=>({v,label:NAMES[v],hint:S.menu==="others"?OTHERS[v]:""}));
+  const cur=stOf(s);const sel=Math.max(0,items.findIndex(it=>it.v===cur));
+  const sub=[s.name+(s.takes.length?"":": Online and None only")];
+  return{s,title:"Your status",sub,items,sel,mark:cur};
 }
 function menuBox(mn,maxw){
   const lines=[[[mn.title,"b"]]];
-  mn.sub.forEach(s=>wrap(s,Math.min(maxw-4,48)).forEach(l=>lines.push([[l,"f"]])));
+  mn.sub.forEach(t=>wrap(t,Math.min(maxw-4,48)).forEach(l=>lines.push([[l,"f"]])));
   lines.push([]);
-  const lw=Math.max(...mn.items.map(it=>wid(it.label)))+2;
-  const first=lines.length;
-  mn.items.forEach((it,i)=>{
-    const m=it.v===mn.mark?G("mark"):" ";
-    const l=[[`${i+1} `,"f"],[m+" ",""],[it.label,""]];
-    const h=[it.hint,it.note].filter(Boolean).join("; ");
-    if(h)l.push(sp(lw-wid(it.label)),[h,it.note&&!it.hint?"y":"f"]);
-    lines.push(l)});
+  const lw=Math.max(...mn.items.map(it=>wid(it.label)))+2;const first=lines.length;
+  mn.items.forEach((it,i)=>{const m=it.v===mn.mark?G("mark"):" ";const l=[[`${i+1} `,"f"],[m+" ",""],[it.label,""]];
+    if(it.hint)l.push(sp(lw-wid(it.label)),[it.hint,"f"]);lines.push(l)});
   lines.push([]);
-  lines.push([[`1${ascii()?"-":"–"}${mn.items.length} or j/k Enter${G("sep")}Esc`,"f"]]);
+  lines.push([[`1${G("dash")}${mn.items.length} or j/k Enter${G("sep")}Esc`,"f"]]);
   const iw=Math.min(maxw-4,Math.max(...lines.map(segw)));
   const box=[[[G("tl")+G("hbar").repeat(iw+2)+G("tr"),""]]];
   lines.forEach((l,i)=>{const sel=i-first===mn.sel;const f=fit(l,iw,sel?"rv":"");box.push([[G("vbar")+" ",""],...(sel?f.map(([t])=>[t,"rv"]):f),[" "+G("vbar"),""]])});
@@ -299,12 +315,10 @@ function paint(grid,box,x,y,dimRest){
 function cellsHTML(grid){return grid.map(r=>{let o="",cls=null,buf="";const flush=()=>{if(buf)o+=cls?`<span class="${cls}">${esc(buf)}</span>`:esc(buf);buf=""};
   for(const[ch,c]of r){if(c!==cls){flush();cls=c}buf+=ch}flush();return o}).join("\n")}
 
-// The status bar's status: dnd (and invisible, by decision 5) on every server with status, or how many.
 function statusSeg(){
-  if(S.bar==="off")return"";
-  const t=servers().filter(s=>s.has);const kinds=S.bar==="both"?["dnd","invisible"]:["dnd"];
-  for(const k of kinds){const n=t.filter(s=>stOf(s)===k).length;if(n)return n===t.length?k:`${k} (${n} of ${t.length})`}
-  return"";
+  if(S.out!=="both")return"";
+  const t=servers().filter(s=>s.has),n=t.filter(s=>stOf(s)==="dnd").length;
+  return!n?"":n===t.length?"dnd":`dnd (${n} of ${t.length})`;
 }
 const dims=()=>{const W=+S.size;return{W,H:W===100?30:W===72?24:26,phone:W<60}};
 function screen(){
@@ -318,8 +332,9 @@ function screen(){
   }
   lines.push(phone?fit([[G("hbar").repeat(W),"f"]],W):fit([[G("hbar").repeat(SW),"f"],[G("cross"),"f"],[G("hbar").repeat(W-SW-1),"f"]],W));
   lines.push(fit([[G("prompt")+" ",""]],W));
-  const badge=S.mode==="prefs"?[" PREFS ","bh"]:[" INPUT ","bi"];
-  const hint=S.box?"Esc back":S.mode==="prefs"?"s status"+G("sep")+"Esc close":"F2 prefs";
+  const badge=S.mode==="prefs"?[" PREFS ","bh"]:phone||S.mode==="input"?[" INPUT ","bi"]:[" ROOMS ","bc"];
+  const c=S.mode==="rooms"&&!phone?at():null;
+  const hint=S.box?"Esc back":S.mode==="prefs"?"Esc close":phone||S.mode==="input"?"F2 prefs":c&&c.head?"s status"+G("sep")+"i back":(S.reach==="any"?"s status"+G("sep"):"")+"m mute"+G("sep")+"i back";
   const n=S.notice;
   const mid=n?[[" "+n.t,n.k==="err"?"y":n.k==="ok"?"":"f"]]:[[" live"+G("sep")+"Example Chat",""]];
   const ss=statusSeg(),sw=ss?wid(G("sep")+ss):0;
@@ -332,9 +347,9 @@ function screen(){
     const all=prefLines(iw),vis=bh-(phone?2:4);
     const max=Math.max(0,all.length-vis);S.scroll=Math.min(S.scroll,max);S.maxScroll=max;
     const view=all.slice(S.scroll,S.scroll+vis);while(view.length<vis)view.push(fit([],iw));
-    const more=S.scroll>0&&S.scroll<max?G("up")+G("down")+" more":S.scroll<max?G("down")+" more":S.scroll>0?G("up")+" more":"";
+    const more=S.scroll<max?G("down")+" more":S.scroll>0?G("up")+" more":"";
     const title=fit([["Preferences","b"],sp(iw-11-wid(more)),[more,"f"]],iw);
-    const foot=fit([["s status"+G("sep")+"p pause"+G("sep")+"e edit"+G("sep")+"r reload"+G("sep")+"j/k"+G("sep")+"Esc","f"]],iw);
+    const foot=fit([["p pause"+G("sep")+"e edit"+G("sep")+"r reload"+G("sep")+"j/k"+G("sep")+"Esc","f"]],iw);
     const box=[];
     if(phone){box.push([sp(1),...title,sp(1)]);view.forEach(l=>box.push([sp(1),...l,sp(1)]));box.push([sp(1),...foot,sp(1)])}
     else{box.push([[G("tl")+G("hbar").repeat(bw-2)+G("tr"),""]]);box.push([[G("vbar")+" ",""],...title,[" "+G("vbar"),""]]);view.forEach(l=>box.push([[G("vbar")+" ",""],...l,[" "+G("vbar"),""]]));box.push([[G("vbar")+" ",""],...foot,[" "+G("vbar"),""]]);box.push([[G("bl")+G("hbar").repeat(bw-2)+G("br"),""]])}
@@ -342,11 +357,9 @@ function screen(){
     paint(grid,box,bx,by,true);grid[grid.length-1]=status;
   }
   if(S.box){
-    const box=menuBox(S.box,phone?W:Math.min(W-4,64));
-    const bwid=toCells(box[0]).length;
-    const x=Math.max(0,Math.floor((W-bwid)/2));
-    const y=phone?Math.max(0,bodyH+1-box.length):Math.max(0,Math.floor((bodyH-box.length)/2));
-    paint(grid,box,x,y,false);
+    const box=menuBox(S.box,Math.min(W-SW-2,60));
+    const y=Math.min(Math.max(0,headY(S.box.s.key)),bodyH-box.length);
+    paint(grid,box,SW+2,y,false);
   }
   return grid;
 }
@@ -359,55 +372,60 @@ const you=v=>JSON.stringify({you:{user_id:"lars",name:"Lars",status:v}});
 function got(s,v,asked){
   if(s.key==="lab")labTouched=true;
   ST[s.key]=v;
-  if(asked!==undefined&&v!==asked)S.notice={k:"err",t:`! ${s.name}: your status is ${NAMES[v]}; it did not keep ${NAMES[asked]}.`};
-  else S.notice={k:"ok",t:`${s.name}: your status is ${NAMES[v]}.`};
+  S.notice=v!==asked?{k:"err",t:`! ${s.name}: your status is ${NAMES[v]}; it did not keep ${NAMES[asked]}.`}:{k:"ok",t:`${s.name}: your status is ${NAMES[v]}.`};
 }
 function send(s,v){
-  if(pending[s.key]){S.notice={k:"info",t:s.name+": asking"+G("ell")};return}
-  if(stOf(s)===v){wire(`(nothing sent to ${s.name}: already ${NAMES[v]})`);return}
+  if(stOf(s)===v){S.notice={k:"info",t:`${s.name}: already ${NAMES[v]}; nothing sent.`};return}
   const id="c"+(++seq);pending[s.key]=true;
   wire(`${s.name} → me ${JSON.stringify({status:v})} (${id})`);
   S.notice={k:"info",t:"setting your status on "+s.name+G("ell")};
   const answer=s.key==="ex"?S.answer:"echo";
-  const late=answer==="silent";
   setTimeout(()=>{
-    if(answer==="echo"){delete pending[s.key];wire(`${s.name} ← ${you(v)} (${id})`);got(s,v,v);log("← you comes back: "+NAMES[v])}
-    else if(answer==="other"){delete pending[s.key];wire(`${s.name} ← ${you("")} (${id})`);got(s,"",v);log("← you comes back with None: shown as it is")}
-    else if(answer==="retry"){delete pending[s.key];wire(`${s.name} ← error -32002 Too Many Requests, retry_after 5 (${id})`);S.notice={k:"err",t:"! "+s.name+": Too Many Requests; try again in 5 s. Nothing changed."};log("← retry_after: nothing changed")}
-    else{delete pending[s.key];wire(`(no answer from ${s.name} in 30 s)`);S.notice={k:"err",t:"! "+s.name+": no answer in 30 s."};log("30 s pass (shortened here): s can ask again")}
+    delete pending[s.key];
+    if(answer==="echo"){wire(`${s.name} ← ${you(v)} (${id})`);got(s,v,v);log("← you comes back: "+NAMES[v])}
+    else if(answer==="other"){wire(`${s.name} ← ${you("")} (${id})`);got(s,"",v);log("← you comes back with None: shown as it is")}
+    else if(answer==="retry"){wire(`${s.name} ← error -32002 Too Many Requests, retry_after 5 (${id})`);S.notice={k:"err",t:"! "+s.name+": Too Many Requests; try again in 5 s. Nothing changed."};log("← retry_after: nothing changed")}
+    else{wire(`(no answer from ${s.name} in 30 s)`);S.notice={k:"err",t:"! "+s.name+": no answer in 30 s."};log("30 s pass (shortened here): s can ask again")}
     render();
-  },late?1800:700);
-}
-function choose(i){
-  const mn=S.box;if(!mn||!mn.items[i])return null;const it=mn.items[i];S.box=null;
-  const t=targets().filter(s=>takes(s,it.v));const not=targets().filter(s=>!takes(s,it.v));
-  t.forEach(s=>send(s,it.v));
-  if(not.length)wire(`(nothing sent to ${not.map(s=>s.name).join(", ")}: it does not take ${NAMES[it.v]})`);
-  return"chooses "+it.label+" for "+t.map(s=>s.name).join(" and ");
+  },answer==="silent"?1800:700);
 }
 
 // ---- keys -----------------------------------------------------------------------
+function openMenu(s){
+  if(!s.has){S.notice={k:"err",t:"! "+s.name+" has no status."};return"the server has no status"}
+  if(!s.live){S.notice={k:"err",t:"! "+s.name+" is not connected: nothing sent."};return"not connected"}
+  if(pending[s.key]){S.notice={k:"info",t:s.name+": asking"+G("ell")};return"still asking"}
+  S.box=statusMenu(s);return"opens the status menu for "+s.name;
+}
 function key(k){
-  let what;
+  let what;const{phone}=dims();
   if(S.box){
-    if(/^[1-9]$/.test(k)){what=choose(+k-1);if(what===null)return false}
+    if(/^[1-9]$/.test(k)){const it=S.box.items[+k-1];if(!it)return false;const s=S.box.s;S.box=null;send(s,it.v);what="chooses "+it.label}
     else if(k==="j"||k==="ArrowDown"){S.box.sel=Math.min(S.box.items.length-1,S.box.sel+1);what="moves down the menu"}
     else if(k==="k"||k==="ArrowUp"){S.box.sel=Math.max(0,S.box.sel-1);what="moves up the menu"}
-    else if(k==="Enter")what=choose(S.box.sel);
+    else if(k==="Enter"){const it=S.box.items[S.box.sel],s=S.box.s;S.box=null;send(s,it.v);what="chooses "+it.label}
     else if(k==="Escape"||k==="q"){S.box=null;what="closes the menu; nothing sent"}
     else return false;
   }else if(S.mode==="prefs"){
     if(k==="j"||k==="ArrowDown"){S.scroll=Math.min(S.maxScroll||0,S.scroll+1);what="scrolls down"}
     else if(k==="k"||k==="ArrowUp"){S.scroll=Math.max(0,S.scroll-1);what="scrolls up"}
-    else if(k==="s"){
-      const busy=targets().find(s=>pending[s.key]);
-      if(busy){S.notice={k:"info",t:busy.name+": asking"+G("ell")};what="still asking"}
-      else{const mn=statusMenu();if(mn){S.box=mn;what="opens the status menu"}else{S.notice={k:"err",t:"! No connected server has a status."};what="no server to set"}}}
-    else if(k==="Escape"||k==="q"){S.mode="input";what="closes Preferences"}
-    else if(k==="p"||k==="e"||k==="r")what="(h2's and h3's keys: not drawn here)";
+    else if(k==="Escape"||k==="q"){S.mode="rooms";what="closes Preferences"}
+    else return false;
+  }else if(phone||S.mode==="input"){
+    if(k==="F2"){S.mode="prefs";S.scroll=0;what="opens Preferences"}
+    else if(k==="h"||k==="ArrowLeft"){if(phone){S.notice={k:"info",t:"no sidebar under 60 columns; /status comes with M3"};what="(the switcher, not drawn)"}else{S.mode="rooms";what="opens the sidebar cursor"}}
     else return false;
   }else{
-    if(k==="F2"||k===","){S.mode="prefs";S.scroll=0;what="opens Preferences"}
+    const n=stops().length,c=at();
+    if(k==="j"||k==="ArrowDown"){S.cur=Math.min(n-1,S.cur+1);what="moves the cursor down"}
+    else if(k==="k"||k==="ArrowUp"){S.cur=Math.max(0,S.cur-1);what="moves the cursor up"}
+    else if(k==="s"){
+      if(c.head||S.reach==="any")what=openMenu(c.s);
+      else{S.notice={k:"info",t:"s: on the server's heading"};what="on a room: points at the heading"}}
+    else if(k==="m"){if(c.head){S.notice={k:"info",t:"m mutes a room; p in Preferences pauses"};what="on a heading: nothing"}else what="(h3's mute menu: not drawn here)"}
+    else if(k==="Enter"){if(c.head){S.notice={k:"info",t:"s sets your status here"};what="on a heading: nothing"}else what="(switches to the room: not drawn here)"}
+    else if(k==="F2"||k===","){S.mode="prefs";S.scroll=0;what="opens Preferences"}
+    else if(k==="i"||k==="Escape"){S.mode="input";what="goes to the input"}
     else return false;
   }
   log(`${k==="Escape"?"Esc":k} ${what}`);render();return true;
@@ -415,27 +433,32 @@ function key(k){
 function render(){
   const{W,H,phone}=dims();
   $("scr").innerHTML=cellsHTML(screen());
-  $("sz").textContent=`${W}×${H}`+(S.box?" · the status menu is open":S.mode==="prefs"?" · Preferences":" · the main screen");
+  $("sz").textContent=`${W}×${H}`+(S.box?" · the status menu is open":S.mode==="prefs"?" · Preferences":phone?" · no sidebar under 60 columns":S.mode==="input"?" · the input":" · the sidebar cursor");
   $("term").classList.toggle("phone",phone);
   $("term").classList.toggle("nocolor",S.color==="off");
   $("hint").innerHTML=S.box?"Choose with a digit, or <kbd>j</kbd>/<kbd>k</kbd> and <kbd>Enter</kbd>; <kbd>Esc</kbd> sends nothing. Or use the keys:"
-    :S.mode==="prefs"?"Click the terminal and type: <kbd>s</kbd> chooses your status, <kbd>j</kbd>/<kbd>k</kbd> scroll, <kbd>Esc</kbd> closes. Or use the keys:"
-    :"Preferences is closed: look at the status bar. <kbd>F2</kbd> opens Preferences again. Or use the keys:";
+    :S.mode==="prefs"?"<kbd>j</kbd>/<kbd>k</kbd> scroll, <kbd>Esc</kbd> closes. Or use the keys:"
+    :phone?"No sidebar under 60 columns, so no <kbd>s</kbd>: <code>/status</code> comes with M3. <kbd>F2</kbd> opens Preferences. Or use the keys:"
+    :S.mode==="input"?"<kbd>h</kbd> opens the sidebar cursor again; <kbd>F2</kbd> opens Preferences. Or use the keys:"
+    :"Click the terminal and type: <kbd>k</kbd> moves up to Example Chat's heading, <kbd>s</kbd> there chooses your status; <kbd>F2</kbd> opens Preferences. Or use the keys:";
   const ks=S.box?[...S.box.items.map((_,i)=>[String(i+1),String(i+1)]),["k","k ↑"],["j","j ↓"],["Enter","Enter"],["Escape","Esc"]]
-    :S.mode==="prefs"?[["s","s"],["k","k ↑"],["j","j ↓"],["Escape","Esc"]]
-    :[["F2","F2"]];
+    :S.mode==="prefs"?[["k","k ↑"],["j","j ↓"],["Escape","Esc"]]
+    :phone||S.mode==="input"?[["h","h"],["F2","F2"]]
+    :[["k","k ↑"],["j","j ↓"],["s","s"],["m","m"],["Enter","Enter"],["F2","F2"],["i","i"]];
   $("keys").innerHTML=ks.map(([k,l])=>`<button data-key="${esc(k)}">${esc(l)}</button>`).join("");
   document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
 }
 $("term").addEventListener("keydown",e=>{if(key(e.key))e.preventDefault()});
 $("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){key(b.dataset.key);$("term").focus()}});
 document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  S[g.dataset.k]=b.dataset.v;if(g.dataset.k==="lab"){labTouched=false;ST.lab="online"}
-  if(g.dataset.k==="lab"||g.dataset.k==="answer"||g.dataset.k==="menu")S.box=S.box&&statusMenu();render()}));
-$("another").addEventListener("click",()=>{const s=servers()[0];
+  const was=at();S[g.dataset.k]=b.dataset.v;
+  if(g.dataset.k==="lab"){labTouched=false;ST.lab="online"}
+  if(g.dataset.k==="reach"){const st=stops();let i=st.findIndex(x=>x.s.key===was.s.key&&(was.head?x.head:x.r&&was.r&&x.r.id===was.r.id));if(i<0)i=st.findIndex(x=>x.s.key===was.s.key);S.cur=Math.max(0,i)}
+  if(S.box)S.box=statusMenu(srv(S.box.s.key));render()}));
+$("another").addEventListener("click",()=>{const s=srv("ex");
   if(!s.live){log("(Example Chat is not connected: nothing arrives)");return}
   wire(`Example Chat ← user ${you("invisible")}`);ST.ex="invisible";S.notice={k:"ok",t:"Example Chat: your status is Invisible (set in another client)."};
-  log("← user with you: another client chose Invisible");if(S.box)S.box=statusMenu();render()});
+  log("← user with you: another client chose Invisible");if(S.box&&S.box.s.key==="ex")S.box=statusMenu(s);render()});
 
 // ---- the decisions ---------------------------------------------------------------
 function opt(el,o){
@@ -444,29 +467,35 @@ function opt(el,o){
   $(el).appendChild(d);
 }
 [
- {title:"A · every connected server that takes the choice",state:"agreed",why:"As h3's pause: one key, one choice, everywhere you are signed in. Each server's row shows its own result. A server that connects later keeps the status it had (it is stored with your account there).",pre:"Your status\non Example Chat and Home Lab\n\n1 ● Online           others see online, or idle\n2   Do not disturb   others see dnd; nothing rings\n3   Invisible        others see offline\n4   None             others see no status"},
- {title:"B · the server whose section you are in",why:"You might be Online at work and Invisible on a hobby server, but Preferences would need a cursor between sections, and the common case (dnd everywhere) takes a key per server. M3's /status can set one server, from its room.",pre:"Example Chat · on the server     ◀\n  status         Online\nHome Lab · on the server\n  status         Invisible"},
+ {title:"C · on the server's heading in the sidebar",state:"agreed",why:"Where the server is: one server at a time, as the status is kept, and shown there. Preferences stays this client's. Chosen on this PR (2026-12-06). Under 60 columns, M3's /status.",pre:"▶ Example Chat\nchat.example · dnd\n1 🔒 ada, bob"},
+ {title:"A · in Preferences, every server at once",why:"The mockup's first version: one place and one key, but it mixes this client's settings with your public, per-server account.",pre:"Your status\non Example Chat and Home Lab\n1 ● Online   others see online, or idle"},
+ {title:"B · a \"You\" menu, from anywhere",why:"As the web client's profile button; works on the phone, but needs a new key, and still sets every server at once.",pre:"You · Example Chat, Home Lab\n  status   Online      s\n  paused   no          p"},
+ {title:"D · no screen; M3's /status only",why:"Nothing to build now, but nothing to set it with until M3, and no sign of it on the screen.",pre:"/status dnd"},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · every choice some server takes; the others are named",state:"proposed",why:"Do not disturb still works where it can. The menu says where it does not, and the wire skips that server, which keeps the status it had.",pre:"1 ● Online           others see online, or idle\n2   Do not disturb   others see dnd; nothing rings;\n                     not on Home Lab\n\n(nothing sent to Home Lab: it does not take\n Do not disturb)"},
- {title:"B · only the choices every server takes",why:"Never a partial result, but one plain server hides Do not disturb everywhere, and the user cannot tell why it is missing.",pre:"1 ● Online\n2   None"},
- {title:"C · every choice, and None where it is not taken",why:"aprond's own rule for a value it does not take, applied by us: but the spec says to offer only what is listed, and None opts you out, which you did not ask for.",pre:"→ Home Lab  me {\"status\":\"\"}"},
+ {title:"A · the heading is a cursor stop",state:"proposed",why:"k from a server's first room goes onto its heading, j from it to the first room; g goes to the first heading. Enter and the digits do nothing there. One more row to pass on the way between servers.",pre:"▶ Example Chat           (s status · i back)\n  chat.example\n1 🔒 ada, bob"},
+ {title:"B · J/K jump between headings; j/k stay on rooms",why:"Moving between rooms stays as it is, but two more keys to learn, and the heading is still a stop for them.",pre:"J   next server's heading\nK   previous server's heading"},
+ {title:"C · s on any room sets its server's status",why:"No new stop: s works anywhere in the server's rooms. But it reads as the room's setting, which it is not; the heading would only show it.",pre:"▶ #general               (s status · m mute)\n  → Your status on Example Chat"},
 ].forEach(o=>opt("dec2",o));
 [
- {title:"A · each name with what others see",state:"proposed",why:"The four differ by what they show and whether they ring. One short phrase each; on the phone it is cut with … before the name is.",pre:"1 ● Online           others see online, or idle\n2   Do not disturb   others see dnd; nothing rings\n3   Invisible        others see offline\n4   None             others see no status"},
- {title:"B · the names only, as the web client",why:"Shortest, and Preferences' row says what the status in effect does; but you learn what None or Invisible does only after choosing it.",pre:"1 ● Online\n2   Do not disturb\n3   Invisible\n4   None"},
- {title:"C · letters instead of digits (o, d, i, n)",why:"Easier to remember, but h3's menus use digits; one menu style keeps the keys the same on the phone, and a digit never depends on the build's language.",pre:"o Online · d Do not disturb · i Invisible · n None"},
+ {title:"A · after the host, the host cut first",state:"proposed",why:"The name row stays as it is, and the status sits with the line that already says how the server is (its host, or not connected). Online shows nothing, as most of the time; None shows \"no status\", dim. At 16 columns the host gives way.",pre:"Example Chat\nchat.example · dnd\n\nExample Chat     (16 columns)\nchat.e… · dnd"},
+ {title:"B · after the name",why:"Reads as \"you on this server\", but the name is what you scan for, and it is cut at 16 columns.",pre:"Example Chat · dnd\nchat.example\n\nExample … · dnd   (16 columns)"},
+ {title:"C · a row of its own, when not Online",why:"Never cut, and says whose status it is, but the sidebar grows a row, and the rooms move down when you change it.",pre:"Example Chat\nchat.example\nyou: dnd"},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · only the you that comes back",state:"proposed",why:"As h3's decision 3B, and here the spec requires it: your chosen status comes only from you (4.5.2). The result's you carries it, so no second wait. If the server keeps another value, the screen shows that, and says what it did not keep. A you from another client changes the screen too.",pre:"→ me {\"status\":\"dnd\"}\n← {\"you\":{\"user_id\":\"lars\",\"status\":\"\"}}\n! Example Chat: your status is None; it did not keep Do not disturb."},
- {title:"B · at once, undone on an error",why:"Feels faster, but shows a status the server may not hold, and a lost answer leaves it wrong until the next sign-in.",pre:"status   Do not disturb   (not yet confirmed)"},
- {title:"A with a notice for a you without status",why:"A result whose you has no status changes nothing. Worth a notice only if a server does it; the hand check will tell (NOTES row then).",pre:"(debug log: me result without you.status for c41)"},
+ {title:"A · each name with what others see",state:"proposed",why:"The four differ by what they show and whether they ring. One short phrase each.",pre:"Your status\nExample Chat\n\n1 ● Online           others see online, or idle\n2   Do not disturb   others see dnd; nothing rings\n3   Invisible        others see offline\n4   None             others see no status"},
+ {title:"B · the names only, as the web client",why:"Shortest, but you learn what None or Invisible does only after choosing it.",pre:"1 ● Online\n2   Do not disturb\n3   Invisible\n4   None"},
+ {title:"C · letters instead of digits (o, d, i, n)",why:"Easier to remember, but h3's menus use digits; one menu style keeps the keys the same.",pre:"o Online · d Do not disturb · i Invisible · n None"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · dnd and invisible in the status bar",state:"proposed",why:"Both change what others see or what rings; Online and None do not need a reminder. As h3's paused: on every server that has a status, the word alone; on some, how many. With dnd on one server and invisible on another, dnd is shown; paused follows it.",pre:" INPUT  live · Example Chat · dnd                        F2 prefs\n INPUT  live · Example Chat · invisible (1 of 2)         F2 prefs\n INPUT  live · Example Chat · dnd · paused until 22:30   F2 prefs"},
- {title:"B · dnd only",why:"Only the one that silences you, like paused. Invisible is the user's choice to look away, and they may not want a reminder of it.",pre:" INPUT  live · Example Chat · dnd                        F2 prefs"},
- {title:"C · nothing outside Preferences",why:"Quietest, but a forgotten Do not disturb is h3's forgotten pause, which decision 7 fixed.",pre:" INPUT  live · Example Chat                              F2 prefs"},
+ {title:"A · only the you that comes back",state:"proposed",why:"As h3's decision 3B, and here the spec requires it: your chosen status comes only from you (4.5.2). If the server keeps another value, the heading shows that, and the status bar says what it did not keep. A you from another client changes the heading too.",pre:"→ me {\"status\":\"dnd\"}\n← {\"you\":{\"user_id\":\"lars\",\"status\":\"\"}}\n! Example Chat: your status is None; it did not keep Do not disturb."},
+ {title:"B · at once, undone on an error",why:"Feels faster, but shows a status the server may not hold, and a lost answer leaves it wrong until the next sign-in.",pre:"chat.example · dnd?"},
 ].forEach(o=>opt("dec5",o));
+[
+ {title:"A · a read-only row in Preferences, and dnd in the status bar",state:"proposed",why:"Preferences already lists each server's pause and mutes, read-only for what it does not set; your status joins them, with \"s on a server's heading sets it\". dnd silences you, so it joins h3's paused in the status bar, also under 60 columns; Invisible does not, as it rings as usual.",pre:" ROOMS  live · Example Chat · dnd            m mute · i back\n ROOMS  live · Example Chat · dnd (1 of 2)   m mute · i back"},
+ {title:"B · the Preferences row only",why:"The heading and Preferences say it; but on the phone, with no sidebar, a forgotten dnd shows only in Preferences.",pre:"Example Chat · on the server\n  status         Do not disturb"},
+ {title:"C · nowhere but the heading",why:"Preferences becomes this client's settings and the server's mutes only, but on the phone nothing shows your status.",pre:"(the heading only)"},
+].forEach(o=>opt("dec6",o));
 render();
 })();
 </script>
