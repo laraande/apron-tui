@@ -54,6 +54,9 @@ review of that design: N108 and N109 added; N18 covers uploads; N106
 shortened (the save rules moved to Design §8.7); `pipe_write_origins`
 renamed `write_origins`.
 
+Revised on 2026-12-06 with M2.2h3 (pause and mute): N110 added; N104
+updated (the session tells a thread's own mute from its room's).
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9,
 with its text in §4's method table and §5.5) and in skipping empty lines on
 byte streams (§1). `git diff protocol-v10 HEAD -- PROTOCOL.md` shows only
@@ -193,13 +196,14 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
-| N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observe on apron-go/11 and the demo what a timed mute echoes and whether `mute: false` comes at its end |
-| N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed` | open, interim; clarification needed |
+| N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo |
+| N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing` | open, interim; decide with M3's `status {idle}` and `read_message_id` |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
+| N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2469,6 +2473,10 @@ its own clock or waits for `mute: false`.
   shown as no end), and applies `mute: false` when it comes.
 - Observe on apron-go/11 and the demo: what a timed mute echoes, and
   whether `mute: false` arrives at its end.
+- Observed (M2.2h3, 2026-12-06): aprond at `3b08304` (`agent`
+  apron-go/11) echoes `{"mute":2}` for a 2-second pause, before the
+  `{}`, and sends `{"mute":false}` when it ends, 2 s later (its source:
+  `muteEnded`). Not yet seen on the demo.
 - Code: `internal/client/bell.go` (`statusNotice`, `mutes`),
   `internal/ui/prefs.go` (`endOf`).
 - Tests: `TestN103_TimedMuteEndsLocally`.
@@ -2488,11 +2496,14 @@ room's.
   carry a mute: a thread of a muted room is not listed, unless its own
   mute lasts longer; a thread muted on its own is listed as
   `#room › thread` (found by the spec review and its re-check).
-  The session's `RoomScope` cannot tell a thread's own mute from its
-  room's; slice h3 (unmuting from the terminal) will need that.
+  The session's `RoomScope` tells a thread's own mute (`Own`) from its
+  room's since slice h3: the sidebar marks a thread with its own mute,
+  dims one muted with its room, and `m` on the latter offers only to
+  unmute the room, which unmutes its threads, as the web client does.
 - Code: `internal/client/bell.go` (`sendScope`), `internal/ui/prefs.go`
   (`mutedRooms`).
-- Tests: `TestN104_ThreadsOfMutedRoomNotListed`.
+- Tests: `TestN104_ThreadsOfMutedRoomNotListed`,
+  `TestN104_ThreadOwnMuteApartFromRoom`.
 
 ### N105. The `Content-Type` of an upload's `PUT` (§4.8.3, §4.8.4)
 
@@ -2601,6 +2612,35 @@ exactly one time. It then publishes a snapshot". It does not say whether a
   the client removes the embed itself with `edit`. `send` waits 30 s.
   aprond's source has a 5-minute start limit.
 - Tests: none yet (M4).
+
+### N110. A `status` request's `{}` without the `status` notification (§4.5.3)
+
+§4.5.3: "The server replies `{}` when it applies the change", "Servers
+send each change to the mutes of the user to all connections of the
+user, as `status`", and "Clients apply a `status` that they receive as
+their own setting". Its example sends the `status` notification before
+the `{}`. It does not say whether the notification must come before the
+reply, nor whether a request that changes nothing (a mute already in
+effect) is sent back too.
+
+- Question (upstream, clarification needed): must the server send the
+  `status` before the `{}`? Is a request that changes nothing echoed?
+- Interim (M2.2h3, the mockup's decision 3B): only the `status` that
+  comes back changes the screen. A `{}` without it changes nothing on
+  screen; the debug log notes it, and the status bar's `asking…` goes.
+  Taking `{}` as applied would guess, and guess wrong for a timed mute on
+  a server that keeps it as `true`.
+  "Came back" is any `status` for the same room (or for everything)
+  before the `{}`, this request's or another client's: the screen shows
+  what the session holds either way. A `status` that comes after the
+  `{}` still changes the screen, with no notice.
+- Observed (2026-12-06): aprond at `3b08304` (`agent` apron-go/11) sends
+  the `status` before the `{}`, also for a second request with the same
+  mute (its source: `applyStatusLocked` always sends it); observe the
+  demo.
+- Code: `internal/client/mute.go` (`muteReply`), `internal/ui/mute.go`
+  (`muteResult`).
+- Tests: `TestN110_ResultWithoutStatusChangesNothing` (client and UI).
 
 ## Closed
 
