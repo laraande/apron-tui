@@ -88,7 +88,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>A starter config.toml</h1>
 <p class="lede">Slice <b>h6</b> of M2.2h. Today, <code>e</code> in Preferences with no <code>config.toml</code> opens your editor on an empty new file, and you have to know the setting names. Here, <code>e</code> first <b>creates the file with every setting commented out</b>, each with its default and a line on what it does, then opens it. <b><code>apron-tui config init</code></b> writes the same file from a shell, and never touches one that is there.</p>
 <p class="lede">The file is built from the same table as the Preferences overlay, so the two say the same thing. Every line is a comment, so every setting still says <code>default</code> in Preferences, and the locale still chooses <code>ascii</code>. DESIGN §7.1 changes from "the program never writes config.toml" to "may create it, and never rewrites it".</p>
-<p class="lede">An orange frame marks the option <b>agreed</b> in the plan (2026-12-06); a dashed one, the option this mockup <b>proposes</b>.</p>
+<p class="lede">An orange frame marks the option <b>agreed</b> in the plan (2026-12-06); a dashed one, the option this mockup <b>proposes</b>. Decisions 7 and 8 gained a link to the documentation and the build that wrote the file, after the first review (2026-12-06).</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Where</span><div class="seg" data-k="where"><button data-v="app">apron-tui (F2, e)</button><button data-v="shell">a shell (config init)</button></div></div>
@@ -142,9 +142,13 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <p>The overlay wraps to the screen; a file has one width for every screen it is read on. Switch "Comments wrapped at" above, and look at the editor on the phone size.</p>
 <div class="opts" id="dec6"></div></section>
 
-<section class="dec"><h3>7. The file's header</h3>
-<p>The first lines anyone sees when they open the file, perhaps months later.</p>
+<section class="dec"><h3>7. The file's header, and a link to the documentation</h3>
+<p>The first lines anyone sees when they open the file, perhaps months later, maybe on a machine without apron-tui. Added on the mockup's review: a link to the settings on GitHub. The link goes to a new README.md section, <code>## Settings</code>, with one entry per setting; a test checks that it names every key of the table.</p>
 <div class="opts" id="dec7"></div></section>
+
+<section class="dec"><h3>8. Which build wrote the file</h3>
+<p>Added on the mockup's review: a version tag. The file's format has no version (DESIGN §7.7): unknown keys are ignored, so an older build reads a newer file. What can help is knowing which build wrote the template, and so which settings it lists. Builds report <code>dev</code> until releases begin (distribution, after M5); a release build reports its version, such as 0.9.0.</p>
+<div class="opts" id="dec8"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
 <p class="lede">Proposed without alternatives drawn.</p>
@@ -154,7 +158,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>Coming back from the editor</b> works as in h2: status 0 reads the file and applies it, and the notice says it was created: "✓ Created at 14:32: no setting changed." when you saved nothing, "✓ Created at 14:32 and applied: notify." when you did. Any other status applies nothing and says the file stays: "! Your editor (nano) exited with status 1: nothing applied. config.toml was created, every setting commented out."</li>
 <li><b>Preferences without a file</b> says what <code>e</code> will do: "To change: e creates it, every setting commented out, and opens it in nano." (today: "e creates it in nano").</li>
 <li><b><code>apron-tui config</code></b> is a new command with one subcommand, <code>init</code>. Alone, or with <code>--help</code>, it prints its usage. It honors <code>$XDG_CONFIG_HOME</code>, as every command does. It prints the path it wrote, with <code>~</code> for the home directory, and exits 0; a refusal exits 1.</li>
-<li><b>No new key</b> in the UI, so help and its test do not change. README.md gets a section on <code>config init</code>, and its <code>config.toml</code> row mentions it.</li>
+<li><b>No new key</b> in the UI, so help and its test do not change. README.md gets a section on <code>config init</code> and a <code>## Settings</code> section, and its <code>config.toml</code> row points to both.</li>
 <li><b>No spec question.</b> The file is local; NOTES.md gets no new row.</li>
 </ul>
 
@@ -162,7 +166,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <ul class="plain">
 <li><b>§12 criteria closed:</b> none; h is a feature added at the user's request (PLAN row h).</li>
 <li><b>docs/DESIGN.md:</b> §7.1, "the program may create config.toml, and never rewrites it"; §8.14's file and edit paragraphs say what <code>e</code> creates; the commands list gains <code>config init</code>.</li>
-<li><b>README.md:</b> a section for <code>apron-tui config init</code>, and the usage text.</li>
+<li><b>README.md:</b> a section for <code>apron-tui config init</code>, and a <code>## Settings</code> section, one entry per setting, which the file links to; a test checks that it names every key.</li>
 <li><b>Code:</b> <code>internal/config</code> gets the settings table (key, section, default, what it does) and the template built from it; <code>internal/ui</code>'s Preferences rows read the same table; <code>cmd/apron-tui</code> gets <code>config init</code> and creates the file before <code>e</code>'s editor. Tests: the template parses with nothing set, every key in it, each line uncommented alone loads; the overlay's text and the file's agree; O_EXCL refuses an existing file and a dangling symlink; mode 0600.</li>
 <li><b>Hand check:</b> <code>handcheck/m2.2h6.hc</code>: <code>F2</code>, <code>e</code> with no file, quit the editor, check the file and the notice; then <code>config init</code> twice.</li>
 </ul>
@@ -201,7 +205,8 @@ const TABLE=[
   {k:"ascii",def:"true",does:"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."}]}];
 const HEADER=["apron-tui settings.",
  'Every setting below is commented out, so it has its default. To change one, remove the "# " before it and edit the value. In apron-tui, F2 shows each setting in effect; e there edits this file, and r applies it.',
- "apron-tui created this file and never changes it."];
+ "Each setting, explained: https://github.com/laraande/apron-tui#settings",
+ "apron-tui 0.9.0 created this file and never changes it. A later build may know more settings; F2 in it lists them all."];
 function template(w,edited){
   const W=+w-2,o=[];
   HEADER.forEach((p,i)=>{if(i)o.push("#");wrap(p,W).forEach(l=>o.push("# "+l))});
@@ -444,10 +449,15 @@ const asc=T.findIndex(l=>l.startsWith("# --- Display"));
  {title:"B · 40 columns",why:"Fits a phone in rex, but twice the lines, and choppy at every other width.",pre:template("40",false).slice(template("40",false).findIndex(l=>l.startsWith("# --- Notif"))+2).slice(0,4).join("\n")},
 ].forEach(o=>opt("dec6",o));
 [
- {title:"A · what the file is and how to use it",state:"proposed",why:"Says why everything is a comment, how to change a setting, where to see it in effect, and that the program will not overwrite it.",pre:T.slice(0,T.indexOf("")).join("\n")},
- {title:"B · also the build and the date",why:"Looks like a version, which config.toml has none of (DESIGN §7.7), and goes stale after the next upgrade.",pre:"# Created by apron-tui 0.9.0 on 2026-12-06."},
- {title:"C · no header",why:"The file starts at the first section; a reader may not know that the # lines are meant to be removed.",pre:"# --- Notifications ---"},
+ {title:"A · what the file is, how to use it, and a link to main's README",state:"proposed",why:"Says why everything is a comment, how to change a setting, where to see it in effect, and where each setting is explained. The link goes to main, since there are no release tags yet.",pre:T.slice(0,T.indexOf("")).join("\n")},
+ {title:"A+ · later: the link pinned to the build's release",why:"Once releases are tagged, the build writes the link to its own tag (…/blob/v0.9.0/README.md#settings), so the text matches the settings that build knows. Not possible yet: there are no tags. A dev build would still link to main.",pre:"# Each setting, explained:\n# https://github.com/laraande/apron-tui/blob/v0.9.0/README.md#settings"},
+ {title:"C · no link, no header",why:"The file starts at the first section; a reader may not know that the # lines are meant to be removed, or where to read more.",pre:"# --- Notifications ---"},
 ].forEach(o=>opt("dec7",o));
+[
+ {title:"A · a comment naming the build",state:"proposed",why:"The idiom of generated config files (Doxygen's Doxyfile starts \"# Doxyfile 1.9.1\"): it tells a reader which build's settings the template lists, and nothing reads it, so editing or deleting it changes nothing. With the A+ of decision 5 (--print), a newer template can be compared with it.",pre:"# apron-tui 0.9.0 created this file and never changes it. A later\n# build may know more settings; F2 in it lists them all."},
+ {title:"B · a version key, as servers.toml can have",why:"servers.toml gets one only when a build adds a key an older build would refuse (DESIGN §7.7). config.toml ignores unknown keys, so it never needs one, and every build since h2 would warn about it: \"Unknown key version: ignored (a typo, or a newer apron-tui's)\".",pre:"version = 1\n\n# --- Notifications ---"},
+ {title:"C · a schema line for editors",why:"Taplo (the TOML language server in VS Code, Helix and Zed) reads a #:schema line and then completes and checks each key. It needs a JSON Schema built from the same table and published on Pages: useful, but its own piece of work, so for docs/BACKLOG.md if wanted.",pre:"#:schema https://laraande.github.io/apron-tui/config.schema.json"},
+].forEach(o=>opt("dec8",o));
 reset();render();
 })();
 </script>
