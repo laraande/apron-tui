@@ -76,6 +76,12 @@ summary{cursor:pointer;color:var(--mut)}
 .month h2{font-size:17px;margin:18px 0 6px}
 .month ul{list-style:none;margin:0;padding:0;font-size:14px}
 .month li{padding:3px 0;border-bottom:1px solid var(--line)}
+.months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
+.months a[rel=prev]{margin-left:auto}
+.day h2 a.self{color:inherit;text-decoration:none}
+.day h2 a.self:hover{text-decoration:underline}
+.day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
+.archive li{padding:2px 0}
 .plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
 .tag.off{border-style:dashed}
 main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
@@ -175,7 +181,7 @@ table+.key,.quiet+.key{margin-top:8px}
   <li><span class="id">d</span><span class="name">message pane</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <a href="https://github.com/laraande/apron-tui/pull/60">#60</a> <a href="https://github.com/laraande/apron-tui/pull/66">#66</a> <a class="mock" href="mockups/m2.2d-pane.html">mockup</a> <a class="mock" href="mockups/m2.2d4-sidebar-cursor.html">mockup</a></li>
   <li><span class="id">e</span><span class="name">pane state rows</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/68">#68</a> <a class="mock" href="mockups/m2.2e-pane-states.html">mockup</a></li>
   <li><span class="id">f</span><span class="name">unread</span><span class="tag later">f1 done (#70, #71); f2 done (#72); f3 done (#73); f4 done (#80)</span> <a href="https://github.com/laraande/apron-tui/pull/70">#70</a> <a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <a href="https://github.com/laraande/apron-tui/pull/73">#73</a> <a href="https://github.com/laraande/apron-tui/pull/80">#80</a> <a class="mock" href="mockups/m2.2f-unread.html">mockup</a> <a class="mock" href="mockups/m2.2f4-program-status.html">mockup</a></li>
-  <li><span class="id">h</span><span class="name">preferences</span><span class="tag later">h1 done (#88); h2 done (#90); h3 done (#96); h6 next (mockup)</span> <a href="https://github.com/laraande/apron-tui/pull/88">#88</a> <a href="https://github.com/laraande/apron-tui/pull/90">#90</a> <a href="https://github.com/laraande/apron-tui/pull/96">#96</a> <a class="mock" href="mockups/m2.2h1-preferences.html">mockup</a> <a class="mock" href="mockups/m2.2h2-reload.html">mockup</a> <a class="mock" href="mockups/m2.2h3-mute.html">mockup</a> <a class="mock" href="mockups/m2.2h6-config.html">mockup</a></li>
+  <li><span class="id">h</span><span class="name">preferences</span><span class="tag later">h1 done (#88); h2 done (#90); h3 done (#96); h6 in review (#97)</span> <a href="https://github.com/laraande/apron-tui/pull/88">#88</a> <a href="https://github.com/laraande/apron-tui/pull/90">#90</a> <a href="https://github.com/laraande/apron-tui/pull/96">#96</a> <a href="https://github.com/laraande/apron-tui/pull/97">#97</a> <a class="mock" href="mockups/m2.2h1-preferences.html">mockup</a> <a class="mock" href="mockups/m2.2h2-reload.html">mockup</a> <a class="mock" href="mockups/m2.2h3-mute.html">mockup</a> <a class="mock" href="mockups/m2.2h6-config.html">mockup</a></li>
  </ul>
 </section>
 <section class="inc">

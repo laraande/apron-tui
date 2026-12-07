@@ -10,7 +10,7 @@
 /* VOICE work: a design review of one UI slice (a starter config.toml; same system as the M2.2h1 to h3 pages), for colleagues to give feedback on
    IDEA a terminal you can type into (Preferences, an editor, a shell), with the file beside it, then each decision with its options side by side
    PICTURE terminal screens drawn by one small renderer; option samples and the file as plain text
-   COLOUR aluminium ground, black ink, orange frame for the agreed option, dashed orange for a proposed one, dashed grey for one left to the user
+   COLOUR aluminium ground, black ink, orange frame for the agreed option, dashed orange for a proposed one, dashed grey for one kept for later
    TYPE Geist for the page, JetBrains Mono inside the terminals
    LAYOUT controls across the top; the live terminal with the file log and key panel; decisions; smaller choices; one column on a phone */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
@@ -73,8 +73,8 @@ h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;fo
 .agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
 .pane.proposed{border:2px dashed var(--acc)}
 .proposed .tag{border-color:var(--acc);color:var(--ink)}
-.pane.open{border:2px dashed var(--mut)}
-.open .tag{border-color:var(--ink);color:var(--ink);font-weight:500}
+.pane.open,.pane.later{border:2px dashed var(--mut)}
+.open .tag,.later .tag{border-color:var(--ink);color:var(--ink);font-weight:500}
 .opt pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
 ul.plain{padding-left:20px;max-width:85ch}
 ul.plain li{margin:4px 0}
@@ -88,7 +88,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>A starter config.toml</h1>
 <p class="lede">Slice <b>h6</b> of M2.2h. Today, <code>e</code> in Preferences with no <code>config.toml</code> opens your editor on an empty new file, and you have to know the setting names. Here, <code>e</code> first <b>creates the file with every setting commented out</b>, each with its default and a line on what it does, then opens it. <b><code>apron-tui config init</code></b> writes the same file from a shell, and never touches one that is there.</p>
 <p class="lede">The file is built from the same table as the Preferences overlay, so the two say the same thing. Every line is a comment, so every setting still says <code>default</code> in Preferences, and the locale still chooses <code>ascii</code>. DESIGN §7.1 changes from "the program never writes config.toml" to "may create it, and never rewrites it".</p>
-<p class="lede">An orange frame marks the option <b>agreed</b> in the plan (2026-12-06); a dashed one, the option this mockup <b>proposes</b>. Decisions 7 and 8 gained a link to the documentation and the build that wrote the file, after the first review (2026-12-06).</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option: decisions 1 and 4 in the plan, the others on this mockup (2026-12-06), where the review added the link to the documentation (7) and the build that wrote the file (8). A dashed grey frame marks one kept for <b>later</b>, in docs/BACKLOG.md.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Where</span><div class="seg" data-k="where"><button data-v="app">apron-tui (F2, e)</button><button data-v="shell">a shell (config init)</button></div></div>
@@ -135,7 +135,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec4"></div></section>
 
 <section class="dec"><h3>5. <code>config init</code> when the file is there</h3>
-<p>The plan says it refuses. What else it offers is open: after an upgrade adds a setting, someone may want the new template to compare with. Try it: "Where: a shell", "config.toml at the start: your own", then <kbd>i</kbd>.</p>
+<p>The plan says it refuses. What else it offers was open: after an upgrade adds a setting, someone may want the new template to compare with. Try it: "Where: a shell", "config.toml at the start: your own", then <kbd>i</kbd>.</p>
 <div class="opts" id="dec5"></div></section>
 
 <section class="dec"><h3>6. How wide the comments are</h3>
@@ -412,7 +412,7 @@ document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{cons
 // ---- the decisions --------------------------------------------------------
 function opt(el,o){
   const d=document.createElement("div");d.className="pane opt "+(o.state||"");
-  d.innerHTML=`<header><h4>${o.title}</h4><span class="tag">${{agreed:"agreed",proposed:"proposed",open:"your call"}[o.state]||"passed over"}</span></header><p>${o.why}</p>${o.pre?`<pre>${esc(o.pre)}</pre>`:""}`;
+  d.innerHTML=`<header><h4>${o.title}</h4><span class="tag">${{agreed:"agreed",proposed:"proposed",open:"your call",later:"later"}[o.state]||"passed over"}</span></header><p>${o.why}</p>${o.pre?`<pre>${esc(o.pre)}</pre>`:""}`;
   $(el).appendChild(d);
 }
 const T=template("64",false);
@@ -424,13 +424,13 @@ const notifyAt=T.findIndex(l=>l.startsWith("# --- Notifications"));
  {title:"C · an empty file, as today",why:"What e does now: the editor opens on nothing, and you need README.md or F2 to know a name.",pre:"(empty)"},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · a comment block per setting, in the overlay's sections",state:"proposed",why:"What it does, then the line to uncomment; the same sections and words as Preferences. Long, but read once, and every line fits the width chosen in decision 6.",pre:snip(notifyAt,notifyAt+5)},
+ {title:"A · a comment block per setting, in the overlay's sections",state:"agreed",why:"What it does, then the line to uncomment; the same sections and words as Preferences. Long, but read once, and every line fits the width chosen in decision 6.",pre:snip(notifyAt,notifyAt+5)},
  {title:"B · one line per setting, its meaning after it",why:"Short, but each line runs past 100 columns, and TOML puts the comment on the value's line, which uncommenting keeps.",pre:'# notify = ["status"]   # How you are told: "status", a mark on the terminal\'s tab; "bell". [] for none.'},
  {title:"C · names only; F2 explains them",why:"Shortest, and nothing to keep in step, but an editor on another machine (a dotfiles repository) has no F2.",pre:'# See F2 in apron-tui for what each does.\n# notify = ["status"]\n# notify_about = ["mentions", "replies", "private"]\n# away_after = "10s"'},
 ].forEach(o=>opt("dec2",o));
 const asc=T.findIndex(l=>l.startsWith("# --- Display"));
 [
- {title:"A · # ascii = true, and the locale named",state:"proposed",why:"The value someone on a UTF-8 locale uncomments when the line glyphs come out wrong (a Pi console font, a phone); the comment says what happens unset.",pre:snip(asc,asc+5)},
+ {title:"A · # ascii = true, and the locale named",state:"agreed",why:"The value someone on a UTF-8 locale uncomments when the line glyphs come out wrong (a Pi console font, a phone); the comment says what happens unset.",pre:snip(asc,asc+5)},
  {title:"B · # ascii = false",why:"Reads like a default, but there is none: uncommenting it pins the line glyphs, even on a terminal that cannot draw them.",pre:"# ascii = false"},
  {title:"C · the locale's choice of today, as a comment",why:"Accurate on the day it is written, wrong on the next machine the file is copied to: the pinning the commented-out file avoids, in another form.",pre:"# Here: false (from en_US.UTF-8).\n# ascii = false"},
 ].forEach(o=>opt("dec3",o));
@@ -440,23 +440,23 @@ const asc=T.findIndex(l=>l.startsWith("# --- Display"));
  {title:"C · ask first",why:"e already says \"creates it\" on the line above it; a question adds a key for nothing.",pre:"Create config.toml with every setting commented out? [Y/n]"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · refuse, and point at F2",state:"proposed",why:"Exit status 1 and one line on where to look. F2 lists every setting this build knows, with its default, including one that a newer build added since the file was made.",pre:"$ apron-tui config init\napron-tui config init: ~/.config/apron-tui/config.toml is already there; nothing written.\nF2 in apron-tui shows each setting, its default and the value in effect."},
- {title:"A+ · also --print, the template on standard output",state:"open",why:"For comparing after an upgrade (apron-tui config init --print | diff - ~/.config/apron-tui/config.toml), or for a dotfiles repository. A few lines more; it can also come later. Not in the plan: your call.",pre:"$ apron-tui config init --print > config.toml.new"},
+ {title:"A · refuse, and point at F2",state:"agreed",why:"Exit status 1 and one line on where to look. F2 lists every setting this build knows, with its default, including one that a newer build added since the file was made.",pre:"$ apron-tui config init\napron-tui config init: ~/.config/apron-tui/config.toml is already there; nothing written.\nF2 in apron-tui shows each setting, its default and the value in effect."},
+ {title:"A+ · also --print, the template on standard output",state:"later",why:"For comparing after an upgrade (apron-tui config init --print | diff - ~/.config/apron-tui/config.toml), or for a dotfiles repository. Later, the user's call on review: in docs/BACKLOG.md.",pre:"$ apron-tui config init --print > config.toml.new"},
  {title:"B · --force to replace it",why:"Throws away hand edits; the program never rewrites config.toml (DESIGN §7.1).",pre:"$ apron-tui config init --force"},
 ].forEach(o=>opt("dec5",o));
 [
- {title:"A · 64 columns",state:"proposed",why:"The width of the welcome screen's text: whole lines at 72 and 100 columns. On the phone, nano cuts them with >; its soft wrap (Alt+$) or another editor shows them whole.",pre:template("64",false).slice(notifyAt+2,notifyAt+5).join("\n")},
+ {title:"A · 64 columns",state:"agreed",why:"The width of the welcome screen's text: whole lines at 72 and 100 columns. On the phone, nano cuts them with >; its soft wrap (Alt+$) or another editor shows them whole.",pre:template("64",false).slice(notifyAt+2,notifyAt+5).join("\n")},
  {title:"B · 40 columns",why:"Fits a phone in rex, but twice the lines, and choppy at every other width.",pre:template("40",false).slice(template("40",false).findIndex(l=>l.startsWith("# --- Notif"))+2).slice(0,4).join("\n")},
 ].forEach(o=>opt("dec6",o));
 [
- {title:"A · what the file is, how to use it, and a link to main's README",state:"proposed",why:"Says why everything is a comment, how to change a setting, where to see it in effect, and where each setting is explained. The link goes to main, since there are no release tags yet.",pre:T.slice(0,T.indexOf("")).join("\n")},
+ {title:"A · what the file is, how to use it, and a link to main's README",state:"agreed",why:"Says why everything is a comment, how to change a setting, where to see it in effect, and where each setting is explained. The link goes to main, since there are no release tags yet.",pre:T.slice(0,T.indexOf("")).join("\n")},
  {title:"A+ · later: the link pinned to the build's release",why:"Once releases are tagged, the build writes the link to its own tag (…/blob/v0.9.0/README.md#settings), so the text matches the settings that build knows. Not possible yet: there are no tags. A dev build would still link to main.",pre:"# Each setting, explained:\n# https://github.com/laraande/apron-tui/blob/v0.9.0/README.md#settings"},
  {title:"C · no link, no header",why:"The file starts at the first section; a reader may not know that the # lines are meant to be removed, or where to read more.",pre:"# --- Notifications ---"},
 ].forEach(o=>opt("dec7",o));
 [
- {title:"A · a comment naming the build",state:"proposed",why:"The idiom of generated config files (Doxygen's Doxyfile starts \"# Doxyfile 1.9.1\"): it tells a reader which build's settings the template lists, and nothing reads it, so editing or deleting it changes nothing. With the A+ of decision 5 (--print), a newer template can be compared with it.",pre:"# apron-tui 0.9.0 created this file and never changes it. A later\n# build may know more settings; F2 in it lists them all."},
+ {title:"A · a comment naming the build",state:"agreed",why:"The idiom of generated config files (Doxygen's Doxyfile starts \"# Doxyfile 1.9.1\"): it tells a reader which build's settings the template lists, and nothing reads it, so editing or deleting it changes nothing. With the A+ of decision 5 (--print), a newer template can be compared with it.",pre:"# apron-tui 0.9.0 created this file and never changes it. A later\n# build may know more settings; F2 in it lists them all."},
  {title:"B · a version key, as servers.toml can have",why:"servers.toml gets one only when a build adds a key an older build would refuse (DESIGN §7.7). config.toml ignores unknown keys, so it never needs one, and every build since h2 would warn about it: \"Unknown key version: ignored (a typo, or a newer apron-tui's)\".",pre:"version = 1\n\n# --- Notifications ---"},
- {title:"C · a schema line for editors",why:"Taplo (the TOML language server in VS Code, Helix and Zed) reads a #:schema line and then completes and checks each key. It needs a JSON Schema built from the same table and published on Pages: useful, but its own piece of work, so for docs/BACKLOG.md if wanted.",pre:"#:schema https://laraande.github.io/apron-tui/config.schema.json"},
+ {title:"C · a schema line for editors",state:"later",why:"Taplo (the TOML language server in VS Code, Helix and Zed) reads a #:schema line and then completes and checks each key. It needs a JSON Schema built from the same table and published on Pages. Wanted, as its own piece of work: in docs/BACKLOG.md.",pre:"#:schema https://laraande.github.io/apron-tui/config.schema.json"},
 ].forEach(o=>opt("dec8",o));
 reset();render();
 })();
