@@ -74,6 +74,7 @@ const (
 	NotLive            // the connection is not live
 	NoMutes            // the server has no status capability
 	SendFailed         // the request could not be written
+	NotTaken           // the server does not take the status (§4.5.1)
 )
 
 func (MuteResult) event() {}

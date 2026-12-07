@@ -99,7 +99,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// §4.5.2: your chosen status, from you only; a change is a user
 		// notification (found by the re-check of the review fixes).
 		if st, ok := u.You.Status.Get(); ok || u.You.Status.Null {
-			l.st.dnd = st == "dnd"
+			l.st.setStatus(st, true, l.emit)
 		}
 	}
 	var you proto.User
@@ -138,6 +138,12 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.newIdentity = true
 	if !same {
 		l.st.mutes = mutes{} // the previous account's
+		if !you.Status.Set {
+			// §3.3.3, §4.5.2: the previous account's status, and no
+			// status known for this one (found by the M2.2h5 spec
+			// review); one it carries was set by the caller.
+			l.st.setStatus("", false, l.emit)
+		}
 	}
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || !same && l.server.HasCapability("rooms")
