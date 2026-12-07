@@ -86,7 +86,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Pause notifications and mute rooms</h1>
 <p class="lede">Slice <b>h3</b> of M2.2h. Until now, apron-tui has followed the pauses and room mutes you set in another client (f2, shown in h1's Preferences). Here you set them from the terminal: <b><code>p</code></b> in Preferences pauses notifications on every server, and <b><code>m</code></b> in the sidebar mutes the room under the cursor, or unmutes it. Both are the server's setting (spec 4.5.3, <code>status</code> with <code>mute</code>), so they follow you to every client. The program still never writes <code>config.toml</code>.</p>
 <p class="lede">Nothing changes on the screen until the server sends the mute back. The panel beside the terminal shows each request and what came back. Choosing your own status (Do not disturb, Invisible) is a separate slice, <b>h5</b>, after this one.</p>
-<p class="lede">An orange frame marks an <b>agreed</b> option (the plan, 2026-12-06), and a dashed one a <b>proposed</b> option, open for feedback on the pull request.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option: decisions 1 to 3 in the plan, 4 to 7 on this mockup (2026-12-06).</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
@@ -135,6 +135,10 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <section class="dec"><h3>6. Where you unmute</h3>
 <p>Preferences lists what is muted on each server. Today it only scrolls.</p>
 <div class="opts" id="dec6"></div></section>
+
+<section class="dec"><h3>7. A pause outside Preferences</h3>
+<p>Once paused, the main screen looked as before, and the tab's record goes quiet, so a forgotten pause looks like a quiet afternoon. The web client puts "Notifications paused until 15:30" on its profile button. Added after the mockup's first review. Try it: <kbd>F2</kbd>, <kbd>p</kbd>, <kbd>1</kbd>, then <kbd>Esc</kbd>.</p>
+<div class="opts" id="dec7"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
 <p class="lede">Proposed without alternatives drawn.</p>
@@ -340,7 +344,10 @@ function screen(){
   const hint=S.menu?"Esc back":S.mode==="prefs"?"p pause"+G("sep")+"Esc close":"m mute"+G("sep")+"i back";
   const n=S.notice;
   const mid=n?[[" "+n.t,n.k==="err"?"y":n.k==="ok"?"":"f"]]:[[" live"+G("sep")+"Example Chat",""]];
-  lines.push(fit([badge,...fit(mid,W-wid(badge[0])-wid(hint)-1),sp(1),[hint,"f"]],W));
+  const ps=pausedSeg(),pw=ps?wid(G("sep")+ps):0;
+  const left=W-wid(badge[0])-wid(hint)-1;
+  const mf=fit(mid,left-pw);if(mf.length&&/^ +$/.test(mf[mf.length-1][0]))mf.pop();
+  lines.push(fit([badge,...fit([...mf,...(ps?[[G("sep"),"f"],[ps,"y"]]:[])],left),sp(1),[hint,"f"]],W));
   const grid=lines.map(toCells);
   if(S.mode==="prefs"){
     const bw=phone?W:Math.min(W-6,76),bx=Math.floor((W-bw)/2),by=phone?0:1,bh=phone?bodyH+2:bodyH-1,iw=phone?W-2:bw-4;
@@ -367,6 +374,14 @@ function screen(){
     paint(grid,box,x,y,false);
   }
   return grid;
+}
+// The status bar's pause: every server with mutes paused, the earliest end; some, how many.
+function pausedSeg(){
+  const t=servers().filter(s=>s.mutes),p=t.filter(s=>M[s.key].pause);
+  if(!p.length)return"";
+  if(p.length<t.length)return`paused (${p.length} of ${t.length})`;
+  const end=Math.min(...p.map(s=>M[s.key].pause));
+  return end===Infinity?"paused":"paused until "+when(end);
 }
 function sideRowY(){ // the screen row of the cursor in the sidebar
   let y=0,i=0;for(const[si,s]of servers().entries()){if(si>0)y++;y+=2;for(const _ of s.rooms){if(i===S.cur)return y;y++;i++}}return 0;
@@ -480,19 +495,23 @@ function opt(el,o){
  {title:"C · wait 2 s for a late mute, then A",why:"A timer for a case that should not happen, ending in A's guess.",pre:""},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · 🔕 before the name, as 🔒; dim",state:"proposed",why:"The same place and style as the private mark, so the two read alike; ASCII [m], as DESIGN's [m] next to [p]. Costs three columns of a narrow sidebar, like 🔒.",pre:"3 #general\n4 #ops              (2)\n7 🔕 #random          ●\n\n7 [m] #random         *   (ASCII)"},
+ {title:"A · 🔕 before the name, as 🔒; dim",state:"agreed",why:"The same place and style as the private mark, so the two read alike; ASCII [m], as DESIGN's [m] next to [p]. Costs three columns of a narrow sidebar, like 🔒.",pre:"3 #general\n4 #ops              (2)\n7 🔕 #random          ●\n\n7 [m] #random         *   (ASCII)"},
  {title:"B · 🔕 at the row's end, before the unread mark; dim",why:"The name keeps its column, but the end holds the unread marks, and the two crowd each other at 72 columns.",pre:"7 #random          🔕 ●\n7 #random        [m] *   (ASCII)"},
  {title:"C · dim only",why:"Quietest, but faint is the only sign, and some terminals and themes barely show it; NO_COLOR keeps faint, so it is not lost there.",pre:"7 #random             ●   (faint)"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · a numbered menu: a digit, or j/k and Enter",state:"proposed",why:"The web client's choices, one key each on the phone; Esc sends nothing. The same menu for the pause and for a room.",pre:"Mute #random\nExample Chat\n\n1  For 1 hour    until 15:30\n2  For 2 hours   until 16:30\n3  For 8 hours   until 22:30\n4  Until I unmute\n\n1–4 or j/k Enter · Esc"},
+ {title:"A · a numbered menu: a digit, or j/k and Enter",state:"agreed",why:"The web client's choices, one key each on the phone; Esc sends nothing. The same menu for the pause and for a room.",pre:"Mute #random\nExample Chat\n\n1  For 1 hour    until 15:30\n2  For 2 hours   until 16:30\n3  For 8 hours   until 22:30\n4  Until I unmute\n\n1–4 or j/k Enter · Esc"},
  {title:"B · no times: p and m toggle, until you resume",why:"One key and no menu, but a pause you forget lasts forever; the times are what keep it safe.",pre:"m   #random muted until you unmute\nm   #random unmuted"},
  {title:"C · type a time, as away_after (\"90m\", \"2h\")",why:"Any length, but more typing on the phone, and what /mute [secs] in M3 will offer anyway.",pre:"Mute #random for: 2h_"},
 ].forEach(o=>opt("dec5",o));
 [
- {title:"A · m in the sidebar; Preferences lists them and says so",state:"proposed",why:"One way to mute and unmute, on the room itself; Preferences stays a page you read and scroll.",pre:"muted rooms    #random\n  Only mentions ring there.\n\np pauses every server; m in the sidebar mutes a room."},
+ {title:"A · m in the sidebar; Preferences lists them and says so",state:"agreed",why:"One way to mute and unmute, on the room itself; Preferences stays a page you read and scroll.",pre:"muted rooms    #random\n  Only mentions ring there.\n\np pauses every server; m in the sidebar mutes a room."},
  {title:"B · also a cursor on Preferences' muted rooms",why:"Unmute a room you cannot see in the sidebar (a long list, the phone), but the overlay would need a cursor, which only this list uses.",pre:"muted rooms  ▶ #random\n               #printers  until 16:30\nm unmute · j/k move"},
 ].forEach(o=>opt("dec6",o));
+[
+ {title:"A · paused in the status bar",state:"agreed",why:"One short segment while a pause is on: with every server that has mutes paused, the earliest end; with some, how many. It goes when the pause ends or is resumed, here or in another client. A notice in the status bar shortens the room name first, never this.",pre:" ROOMS  live · Example Chat · paused until 22:30    m mute · i back\n ROOMS  live · Example Chat · paused (1 of 2)       m mute · i back"},
+ {title:"B · nothing outside Preferences",why:"The mockup's first version: quieter, but a pause you forgot stays out of sight until you open Preferences.",pre:" ROOMS  live · Example Chat                         m mute · i back"},
+].forEach(o=>opt("dec7",o));
 render();
 })();
 </script>
