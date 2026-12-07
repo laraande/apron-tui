@@ -2,12 +2,12 @@
 [2mcha[m┌────────────────────────────────────────────────────────────────┐   
 [7m1 [m[7m#[m│ [1mPreferences[m                                            [2m↑↓ more[m │   
 [2m2 [m#│                                                                │   
-[2m3 [m#│     [2mWhat for: "mentions", "replies" (to you), "private"[m        │   
-   │     [2m(rooms), "joined" (every room you joined).[m                 │   
-[1m…ex[m│   status record  [33moff[m                                           │   
-[2msig[m│     [2mThe terminal did not answer; the sidebar still shows what[m  │   
+[2m3 [m#│   notify_about   mentions, private                 [1mconfig.toml[m │   
+   │     [2mWhat for, one or more of: "mentions", "replies" (to you),[m  │   
+[1m…ex[m│     [2m"private" (rooms), "joined" (every room you joined).[m       │   
+[2msig[m│   status record  [33moff[m                                           │   
+   │     [2mThe terminal did not answer; the sidebar still shows what[m  │   
    │     [2mis unread.[m                                                 │   
-   │                                                                │   
    │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                          │   
 [2m───[m└────────────────────────────────────────────────────────────────┘[2m───[m
 [2m› [m                                                                      

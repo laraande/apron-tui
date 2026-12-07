@@ -80,14 +80,14 @@ fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
 Package names are unchanged from revision 1.
 
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, default UI
+cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, config, default UI
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
 internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox
 internal/auth/       account store (token, scheme), address normalization, loopback test, OAuth/PKCE sign-in flow
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
-internal/config/     config file, server list, flags (XDG config dir)
+internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe
 internal/render/     markdown and message rendering to styled lines
@@ -110,7 +110,8 @@ cmd ──> ui ──> client ──> proto
  │       │       └──> livetext
  │       ├──> render ──> sanitize
  │       ├──> vtembed ──> sanitize
- │       └──> notify ──> sanitize
+ │       ├──> notify ──> sanitize
+ │       └──> config   (the settings table of the Preferences, M2.2h6)
  ├──> out ──> sanitize
  └──> config
 ```
@@ -975,7 +976,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
 
 ```text
 ~/.config/apron-tui/
-  config.toml                         user-edited; the program never writes it. Settings, and per-server
+  config.toml                         user-edited; the program may create it (0600, D§7.1), never rewrites it. Settings, and per-server
                                       sections such as [server."wss://…"] write_origins (D§9.7)
   servers.toml                        the server list; written by login, logout, tail --save, and the welcome screen (D§7.1)
 ~/.local/state/apron-tui/             0700
@@ -1461,7 +1462,26 @@ address = "wss://chat.example/ws"
   successful sign-in. `apron-tui logout <addr>` removes it. Each change is
   made under a lock file (`.servers.lock`) and rewrites the file whole:
   comments in it are lost. `config.toml` is for the user's
-  settings, and the program never rewrites it.
+  settings: the program may create it, and never rewrites it. `apron-tui
+  config init`, and `e` in the Preferences when there is none (D§8.14),
+  write the starter file (slice M2.2h6): every setting commented out,
+  with its default and what it does, built from the table the
+  Preferences show, so it sets nothing; `O_EXCL`, mode 0600, so anything
+  at the path, a symlink included, is left alone; a config directory
+  that another user may write is refused first, as every command refuses
+  it (V-S-7, D§9.6). `config init` says
+  where, with `~`, and exits 0; a file that is there gets status 1 and
+  a pointer to `F2`, never `--force` (`--print` is in docs/BACKLOG.md).
+  The M2.2h6 mockup's decisions: 2A a comment block per setting, in the
+  Preferences' sections; 3A `# ascii = true` with the locale's rule; 6A
+  comments wrapped at 64 columns; 7A a header with a link to README.md's
+  Settings; 8A the build named in a comment. A `config.toml` that is a
+  symlink to a missing file: `config init: ~/.config/apron-tui/config.toml
+  is a link to ~/dotfiles/apron.toml, which is missing; nothing written.
+  Create the file there, or remove the link.` The template's keys are all
+  top-level; when the first table setting comes (`[server."…"]
+  write_origins`, D§9.7), its commented example goes after every key, or
+  a key uncommented below a table the user added would move into it.
 - **No servers:** the UI opens a welcome screen. It explains what an address
   looks like (`wss://chat.example/ws`, or a host name, which becomes
   `wss://host/`), accepts one typed in, and runs the sign-in flow. The text
@@ -1902,8 +1922,10 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   the version that has it. A newer file in TOML syntax that this build
   cannot parse is still recognized by a `version = N` line before the
   first table.
-- **`config.toml`**: no version. The program never writes it, and an unknown
-  setting is ignored, so a setting added later never stops an older build.
+- **`config.toml`**: no version. The program never rewrites it, and an
+  unknown setting is ignored, so a setting added later never stops an
+  older build. The starter file (D§7.1) names the build that wrote it in
+  a comment only, which nothing reads (the M2.2h6 mockup's decision 8A).
 - **`state.json` and `tail-<name>.json`** (D§6.2): they hold positions only,
   and losing them costs a fetch, never a message. An invalid file is
   discarded and written again. A newer file is never guessed at: the older
@@ -2797,7 +2819,7 @@ mockup; this is what it must cover.
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
   the sign-in (D§7.1), removing it is signing out, with a confirmation. The
-  UI never writes `config.toml` (D§7.1). Opening it in `$EDITOR` is
+  UI never rewrites `config.toml` (D§7.1). Opening it in `$EDITOR` is
   Preferences' `e` (slice M2.2h2, docs/PLAN.md); an `apron-tui servers`
   command that prints the panel is in docs/BACKLOG.md.
 - `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
@@ -2809,11 +2831,13 @@ mockup; this is what it must cover.
 ### 8.14 Preferences
 
 Added 2026-12-05 at the user's request, after the web client's
-Preferences dialog; split into slices h1–h4 (docs/PLAN.md row h). Slice
+Preferences dialog; split into slices h1–h6 (docs/PLAN.md row h). Slice
 h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings; slice h2
 (the M2.2h2 mockup, agreed 2026-12-06) applies `config.toml` without a
 restart; slice h3 (the M2.2h3 mockup, agreed 2026-12-06) sets the
-server's pause and mutes. The program never writes it (D§7.1).
+server's pause and mutes; slice h6 (the M2.2h6 mockup, agreed
+2026-12-06) creates a starter `config.toml`. The program never rewrites
+it (D§7.1).
 
 - **An overlay, as help** (decision 2A): `F2` anywhere, as htop's setup
   next to `F1`'s help, and `,` in selection mode and the sidebar cursor,
@@ -2825,8 +2849,11 @@ server's pause and mutes. The program never writes it (D§7.1).
   cursor's). Like the help, it covers the pane: nothing is read under it.
 - **The file:** `Read at 09:02 from ~/.config/apron-tui/config.toml` and
   `To change: e edits it in nano; or edit it elsewhere, then r`; without
-  a file, `No config.toml: every setting is its default` and `e creates
-  it`. The path is the one read, with `~` for the home directory. Keys
+  a file, `No config.toml: every setting is its default` and `To change:
+  e creates it, every setting commented out, and opens it in nano.`
+  (slice h6); `config.toml` a symlink to a missing file: `To change: e
+  opens it in nano. config.toml is a link to ~/dotfiles/apron.toml,
+  which is missing.` The path is the one read, with `~` for the home directory. Keys
   the build does not know are named, in the warning color: `! Unknown
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
@@ -2873,7 +2900,14 @@ server's pause and mutes. The program never writes it (D§7.1).
   so `EDITOR="code -w"` works and the path is never part of the shell's
   text, on the file itself (a symlink into a dotfiles checkout stays
   one). It creates the config directory (0700) when it is missing,
-  never the file. The terminal goes to the editor (Bubble Tea's
+  and, when there is no `config.toml`, the starter file (slice h6,
+  D§7.1) before the editor opens: decision 4A, so the editor opens the
+  real path. Anything at the path, a symlink to a missing file
+  included, is opened as it is. On return, status 0 says `✓ Created at
+  14:32: no setting changed.` or `✓ Created at 14:32 and applied:
+  notify.`; any other status adds `config.toml was created, every
+  setting commented out.`, and the file stays (it sets nothing): `e`
+  then edits it. The terminal goes to the editor (Bubble Tea's
   `tea.ExecProcess`); status 0 reloads as `r` does, any other applies
   nothing, as `git commit` aborts: `! Your editor (nano) exited with
   status 1: nothing applied.`; 127 (not found) says to set `$VISUAL` or
@@ -3309,7 +3343,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   owned by the current user (or root) and not be writable by group or others;
   otherwise the client refuses and names the path. A symlink is followed
   here, and the rule applies to its target: keeping `config.toml` in a
-  dotfiles checkout is common, and the file holds no secret.
+  dotfiles checkout is common, and the file holds no secret. Creating the
+  starter `config.toml` (D§7.1) applies the directory's rule first.
 - **Process memory** (S-L5). On Linux every command calls
   `prctl(PR_SET_DUMPABLE, 0)` at start. That stops core dumps, and stops
   another process of the same user from attaching with `ptrace` or reading

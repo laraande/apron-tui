@@ -7,11 +7,11 @@
 [1mhome.example[m│                                                                          │            
 [2msigned out[m  │ [1mNotifications[m                                                            │            
             │   notify         ["status"]                                      [2mdefault[m │            
-            │     [2mHow you are told: "status", a mark on the terminal's tab; "bell". [][m │            
-            │     [2mfor none.[m                                                            │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
+            │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
             │   notify_about   mentions, private                           [1mconfig.toml[m │            
-            │     [2mWhat for: "mentions", "replies" (to you), "private" (rooms),[m         │            
-            │     [2m"joined" (every room you joined).[m                                    │            
+            │     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
+            │     [2m(rooms), "joined" (every room you joined).[m                           │            
             │   status record  [33moff[m                                                     │            
             │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
             │                                                                          │            
@@ -25,7 +25,8 @@
             │                                                                          │            
             │ [1mDisplay[m                                                                  │            
             │   ascii          false                                            [2mlocale[m │            
-            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale.[m      │            
+            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale[m       │            
+            │     [2m(ASCII when it is not UTF-8).[m                                        │            
             │   colour         on                                              [2mdefault[m │            
             │     [2mOff when NO_COLOR is set in the environment.[m                         │            
             │                                                                          │            
@@ -33,7 +34,6 @@
             │   dnd            off                                                     │            
             │   notifications  [33mpaused[m until 18:00                                      │            
             │     [2mUntil then, nothing rings, and nothing shows on the tab.[m             │            
-            │   muted rooms    #ops[2m until 17:30[m                                        │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

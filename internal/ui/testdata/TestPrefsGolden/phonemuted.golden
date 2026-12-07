@@ -8,12 +8,14 @@
  [1mNotifications[m                              
    notify         ["status"]        [2mdefault[m 
      [2mHow you are told: "status", a mark on[m  
-     [2mthe terminal's tab; "bell". [] for[m     
-     [2mnone.[m                                  
+     [2mthe terminal's tab (where the terminal[m 
+     [2mkeeps one, such as Rex); "bell". [][m    
+     [2mfor none.[m                              
    notify_about   mentions, private         
-     [2mconfig.toml · What for: "mentions",[m    
-     [2m"replies" (to you), "private" (rooms),[m 
-     [2m"joined" (every room you joined).[m      
+     [2mconfig.toml · What for, one or more[m    
+     [2mof: "mentions", "replies" (to you),[m    
+     [2m"private" (rooms), "joined" (every[m     
+     [2mroom you joined).[m                      
    status record  [33moff[m                       
      [2mThe terminal did not answer; the[m       
      [2msidebar still shows what is unread.[m    
@@ -31,7 +33,8 @@
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
-     [2mglyphs. Unset: from the locale.[m        
+     [2mglyphs. Unset: from the locale (ASCII[m  
+     [2mwhen it is not UTF-8).[m                 
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           
@@ -50,9 +53,6 @@
                                             
  [2mp pauses every server; m in the sidebar[m    
  [2m(60 columns or wider) mutes a room.[m        
-                                            
-                                            
-                                            
                                             
                                             
                                             

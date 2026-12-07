@@ -718,6 +718,34 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a test starts on a broken file and checks the defaults,
   the overlay and its error; README says what happens.
 
+### A schema for `config.toml`, for editors
+
+- **What:** a `#:schema <url>` line at the top of the starter
+  `config.toml` (M2.2h6), and a JSON Schema at that URL on Pages, built
+  from the same settings table as the file and the Preferences. Editors
+  with the Taplo TOML language server (VS Code's Even Better TOML,
+  Helix, Zed) then complete the keys, show what each does, and flag a
+  wrong value or a typo as you type.
+- **Why later:** the user wants it (2026-12-06, the M2.2h6 review), but
+  it is its own piece: generating the schema, publishing it per version,
+  and a test that the schema and the table agree. The URL should name
+  the build's version once releases are tagged, so an older build's
+  file is checked against the settings it knows.
+- **Done when:** the starter file has the line, the schema is on Pages,
+  a test checks it against the table, and an editor with Taplo
+  completes and checks `config.toml` (checked by hand, in the PR).
+
+### `apron-tui config init --print`
+
+- **What:** write the starter `config.toml` to standard output, so it
+  can be compared with your file after an upgrade (`apron-tui config
+  init --print | diff - ~/.config/apron-tui/config.toml`) or put in a
+  dotfiles repository.
+- **Why later:** the user's call (2026-12-06, the M2.2h6 review): F2
+  already lists every setting the running build knows.
+- **Done when:** `--print` writes the template and touches no file, with
+  a test; README's `apron-tui config` section has it.
+
 ### Memory limits: settings, and seeing them work
 
 - **What:** docs/DESIGN.md §4.6 says all memory limits are configurable,

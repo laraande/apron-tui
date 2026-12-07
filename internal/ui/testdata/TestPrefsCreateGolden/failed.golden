@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m#general[m[7m  [m│ [1mPreferences[m                                                       [2m↓ more[m │            
+[2m2 [m#ops      │                                                                          │            
+[2m3 [m#random   │ [2mNo config.toml at 09:00: every setting is its default.[m                   │            
+            │ [31m! [m[31mYour editor (nano) exited with status 1: nothing applied. config.toml[m  │            
+[1mhome.example[m│ [31m  [m[31mwas created, every setting commented out.[m                              │            
+[2msigned out[m  │ [2mTo change: e edits it in nano; or edit it elsewhere, then r.[m             │            
+            │                                                                          │            
+            │ [1mNotifications[m                                                            │            
+            │   notify         ["status"]                                      [2mdefault[m │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
+            │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
+            │   notify_about   mentions, replies, private                      [2mdefault[m │            
+            │     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
+            │     [2m(rooms), "joined" (every room you joined).[m                           │            
+            │   status record  [33moff[m                                                     │            
+            │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
+            │                                                                          │            
+            │ [1mAway and idle[m                                                            │            
+            │   away_after     10s                                             [2mdefault[m │            
+            │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
+            │     [2mtime such as "30s", at most "24h".[m                                   │            
+            │   idle_after     5m                                              [2mdefault[m │            
+            │     [2mWithout a key for this long, the room on screen is no longer marked[m  │            
+            │     [2mread. A time such as "5m", at most "24h".[m                            │            
+            │ [2mp pause[m[2m · [m[2me edit[m[2m · [m[2mr reload[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m PREFS [m live[2m · [mExample Chat                                                      [2mp pause · Esc close[m
+-- no cursor

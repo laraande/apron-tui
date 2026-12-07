@@ -29,7 +29,7 @@ func edited() Options {
 // and e runs "true" (fakeExec stands in for the terminal's handover).
 func reloadable(next func() PrefsReload) Options {
 	p, o := samplePrefs()
-	p.Edit = func() (*exec.Cmd, error) { return exec.Command("true"), nil }
+	p.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("true"), false, nil }
 	p.Editor = "nano"
 	// The Preferences a reload makes reload and edit as these do.
 	var reload func() PrefsReload
@@ -294,7 +294,7 @@ func TestPrefsEdit(t *testing.T) {
 	}
 	// An Edit that fails before the editor runs (the directory).
 	o = reloadable(nil)
-	o.Prefs.Edit = func() (*exec.Cmd, error) { return nil, errors.New("mkdir: permission denied") }
+	o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return nil, false, errors.New("mkdir: permission denied") }
 	m := prefsShell(o, 100, 26)
 	if cmd := keys(m, "f2", "e"); cmd != nil {
 		t.Error("ran without a command")

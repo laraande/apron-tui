@@ -47,6 +47,7 @@ commands:
   logout  remove the stored account and state of a server (apron-tui logout --help)
   check   show a server's protocol version and capabilities, without signing in (apron-tui check --help)
   keys    show what this terminal sends for keys, pastes, mouse, and focus (apron-tui keys --help)
+  config  create a config.toml with every setting commented out (apron-tui config --help)
 `
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -80,6 +81,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runCheck(ctx, rest[1:], o, e, stderr)
 	case "keys":
 		return runKeys(ctx, rest[1:], o, e, stdout)
+	case "config":
+		return runConfig(rest[1:], o, e)
 	}
 	e.Printf("apron-tui: unknown command %s", sanitize.Line(rest[0]))
 	fs.Usage()

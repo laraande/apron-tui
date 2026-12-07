@@ -8,10 +8,10 @@
  [1mNotifications[m                              
    notify         ["status"]        [2mdefault[m 
      [2mHow you are told: "status", a mark on[m  
-     [2mthe terminal's tab; "bell". [] for[m     
-     [2mnone.[m                                  
+     [2mthe terminal's tab (where the terminal[m 
+     [2mkeeps one, such as Rex); "bell". [][m    
+     [2mfor none.[m                              
    notify_about   mentions, replies,        
-                  private                   
 ┌─────────────────────────────────────────┐ 
 │ [1mPause notifications[m                     │ 
 │ [2mon Example Chat (Home Lab has no mutes)[m │ 

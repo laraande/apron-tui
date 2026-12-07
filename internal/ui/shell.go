@@ -223,6 +223,10 @@ type Shell struct {
 	prefsNotices []prefsNotice
 	prefsApplied []string
 	prefsReloads int // counts the reloads asked for (reload.go)
+	// prefsCreated: e made the starter config.toml for the editor that
+	// runs now, for the notice on its return; prefsMade: one was made
+	// since the last reload, so e edits it (slice M2.2h6).
+	prefsCreated, prefsMade bool
 	// exec gives the terminal to a command (tea.ExecProcess when nil; the
 	// tests run it on their own).
 	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd

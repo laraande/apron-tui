@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -185,15 +186,7 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 // mockup's decision 5A); the reload of r and the editor of e (slice
 // M2.2h2).
 func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
-	shown := dir
-	if env.home != nil {
-		if h, err := env.home(); err == nil && filepath.Clean(h) != "/" && h != "" {
-			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
-			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
-				shown = filepath.Join("~", rest)
-			}
-		}
-	}
+	shown := tilde(env.home, dir)
 	path := filepath.Join(shown, config.ConfigFile)
 	// errText is err with the paths as shown; the file's own path once,
 	// before it, goes.
@@ -202,7 +195,14 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		return strings.TrimPrefix(msg, path+": ")
 	}
 	editor, name := editorOf(env.getenv)
-	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(),
+	link := ""
+	if !cfg.Found {
+		if t, ok := danglingLink(filepath.Join(dir, config.ConfigFile)); ok {
+			// A local name, but drawn: through sanitize all the same.
+			link = sanitize.Line(tilde(env.home, t)).String()
+		}
+	}
+	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, Unknown: cfg.Unknown,
 		Recheck: func() ui.PrefsChange {
@@ -221,13 +221,17 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 			}
 			return ui.PrefsReload{Opts: uiOptions(env, dir, n), Same: n.Same(cfg)}
 		},
-		Edit: func() (*exec.Cmd, error) {
-			// The editor creates the file; the program never writes it
-			// (docs/DESIGN.md §7.1), only the directory, as login does.
-			if err := config.MakeDir(dir); err != nil {
-				return nil, errors.New(errText(err))
+		Edit: func() (*exec.Cmd, bool, error) {
+			// Without a config.toml, the starter file first, every
+			// setting commented out (slice M2.2h6); one that is there,
+			// or a symlink to a missing one, is the editor's to open
+			// as it is. The program never rewrites it (docs/DESIGN.md
+			// §7.1).
+			err := config.Create(dir, version)
+			if err != nil && !errors.Is(err, fs.ErrExist) {
+				return nil, false, errors.New(errText(err))
 			}
-			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), nil
+			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), err == nil, nil
 		},
 		Editor: name}
 }
@@ -269,4 +273,18 @@ func editorOf(getenv func(string) string) (cmd, name string) {
 // text.
 func editorCmd(editor, path string) *exec.Cmd {
 	return exec.Command("/bin/sh", "-c", editor+` "$1"`, "sh", path)
+}
+
+// tilde is dir with the home directory as ~, as the Preferences and
+// config init show it.
+func tilde(home func() (string, error), dir string) string {
+	if home != nil {
+		if h, err := home(); err == nil && filepath.Clean(h) != "/" && h != "" {
+			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
+			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
+				return filepath.Join("~", rest)
+			}
+		}
+	}
+	return dir
 }
