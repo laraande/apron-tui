@@ -26,6 +26,8 @@ check "the settings and what they do come from the file's table"
   see   "(ASCII when it is not UTF-8)."
 
 check "r with no file still reads nothing, and creates nothing"
+  key   esc f2
+  see   "No config.toml: every setting is its default."
   key   r
   see   "Read again at"
   see   "nothing has changed."
