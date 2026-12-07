@@ -158,6 +158,12 @@ type server struct {
 	// sign-in; the session sends them once Live (N102), so not between
 	// a sign-in and Live (the Preferences, prefs.go).
 	scopesKnown bool
+	// hasStatus: the latest server frame lists status, so its mutes can
+	// be set from here (mute.go, slice M2.2h3); hasStatusKnown: a server
+	// frame came. askingFor are the rooms ("" for the pause) whose
+	// request waits for its result.
+	hasStatus, hasStatusKnown bool
+	askingFor                 map[string]bool
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -265,6 +271,14 @@ type Shell struct {
 	// The record in the terminal (status.go).
 	record statusState
 
+	// Pausing and muting (mute.go, slice M2.2h3): the open menu, the
+	// status bar's notice, when the next timed mute ends (its tick), and
+	// in tests, what sends a request in place of the sessions.
+	menu    *muteMenu
+	notice  *barNotice
+	muteAt  time.Time
+	setMute func(i int, room string, mu client.Mute) bool
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -335,6 +349,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if t := m.syncStatus(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
+	if t := m.muteTimer(); t != nil {
+		cmd = tea.Batch(cmd, t)
+	}
 	return m, cmd
 }
 
@@ -373,7 +390,15 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.grapheme = true
 		}
 	case serverMsg:
-		m.event(msg)
+		return m.event(msg)
+	case noticeTick:
+		if m.notice != nil && m.notice.at.Equal(msg.at) {
+			m.notice = nil
+		}
+	case muteTick:
+		if msg.at.Equal(m.muteAt) {
+			m.muteAt = time.Time{}
+		}
 	case prefsCheckMsg:
 		m.prefsCheck(msg)
 	case prefsReloadMsg:
@@ -434,9 +459,9 @@ func (m *Shell) scrolled() {
 }
 
 // event applies what the shell shows of a session event.
-func (m *Shell) event(msg serverMsg) {
+func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if msg.i < 0 || msg.i >= len(m.servers) {
-		return
+		return nil
 	}
 	changed := m.roomEvent(msg.i, msg.ev)
 	switch msg.ev.(type) {
@@ -461,11 +486,15 @@ func (m *Shell) event(msg serverMsg) {
 		}
 	case client.ServerChanged:
 		s.title = ev.Server.Title
+		s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
 	case client.Notify:
 		m.bellEvent(msg.i, ev)
 	case client.RoomScope, client.Quiet:
 		m.statusEvent(msg.i, ev)
+	case client.MuteResult:
+		return m.muteResult(msg.i, ev)
 	}
+	return nil
 }
 
 // key handles a key press through the binding table.
@@ -475,6 +504,13 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		// No help here: the welcome screen's few keys are on it
 		// (docs/DESIGN.md §8.3).
 		return m.welcomeKey(msg, k)
+	}
+	// A notice goes at the next key (slice M2.2h3).
+	m.notice = nil
+	if m.menu != nil {
+		// The menu is the topmost popup: it has the keys, and Esc closes
+		// it (docs/DESIGN.md §8.2).
+		return m.menuKey(k)
 	}
 	switch m.top() {
 	case modeHelp:
@@ -518,6 +554,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.editPrefs(), true
 	case actPrefsReload:
 		return m.reloadPrefs(false), true
+	case actPause:
+		return m.openPause(), true
+	case actMute:
+		return m.openMute(), true
 	case actSwitcher:
 		m.openSwitcher()
 	case actNextRoom:

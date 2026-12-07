@@ -1940,7 +1940,11 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 - **Status bar**, by priority; what does not fit is dropped from the right:
   mode badge, connection state, server title, outbox count, typing line, key
   hint. Only the badge has a background, in the mode's color (`INSERT` blue,
-  `SELECT` yellow); without color it is reverse video. The key hint is dim,
+  `SELECT` yellow); without color it is reverse video. While notifications
+  are paused (D§8.14), `paused until 15:30`, in the warning color, after
+  the server's name, and never dropped before it. A pause's or a mute's
+  result shows in place of the state and the name for 10 s, or until the
+  next key (M2.2h3). The key hint is dim,
   on the right (M2.2b mockup). While the terminal is not attended (D§4.5)
   the hint is `away · not marking read · any key` (or `idle`), in the
   warning color, shorter where it does not fit (M2.2f mockup).
@@ -2064,6 +2068,8 @@ A test walks the binding table and fails if an action has only extras.
 | Preferences | `,` in selection mode and in the sidebar cursor | `F2` |
 | Edit config.toml | `e` in the Preferences (D§8.14) | - |
 | Reload config.toml | `r` in the Preferences (D§8.14) | - |
+| Pause notifications | `p` in the Preferences (D§8.14) | - |
+| Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
@@ -2171,7 +2177,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Private marker `🔒` (ASCII `[p]`) | `private: true` (§4.2.4) | `rooms` | None |
 | Unread `●` and bold; mentions `(3)`; lower bound `(3+)`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
 | Thread "changed" `◦` | D§6.4 | `rooms` | - |
-| Muted `[m]` and dim | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
+| Muted `🔕` (ASCII `[m]`) before the name, after a lock, and the row dim; a thread muted with its room dim only (M2.2h3) | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
 | Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |
 | `Ctrl+K` fuzzy switcher | Joined rooms and known unjoined threads from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room that is not joined sends `room_join` (§4.2.2). | `rooms` | Joined or known rooms only |
@@ -2226,7 +2232,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   was; `Esc` or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
-  opens the switcher over it, whose `Enter` also goes to the input. Under
+  opens the switcher over it, whose `Enter` also goes to the input. `m`
+  mutes or unmutes the cursor's room (M2.2h3, D§8.14). Under
   60 columns there is no sidebar: `Left` opens the switcher in its place,
   whose `Enter` also goes to the input, and a
   terminal narrowed under 60 columns while the cursor is out goes back to
@@ -2590,7 +2597,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Feature | Rule |
 |---|---|
 | Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined. `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
-| Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends (set in another client); setting them from the terminal comes with the preferences screen (docs/PLAN.md). |
+| Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends; M2.2h3 sets them from the terminal: `p` in the Preferences, `m` in the sidebar cursor (D§8.14). |
 | Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
 | Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
 | Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: passthrough waits for `notify_passthrough`, M4). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102). It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
@@ -2805,7 +2812,8 @@ Added 2026-12-05 at the user's request, after the web client's
 Preferences dialog; split into slices h1–h4 (docs/PLAN.md row h). Slice
 h1 (the M2.2h1 mockup, agreed 2026-12-06) shows the settings; slice h2
 (the M2.2h2 mockup, agreed 2026-12-06) applies `config.toml` without a
-restart. The program never writes it (D§7.1).
+restart; slice h3 (the M2.2h3 mockup, agreed 2026-12-06) sets the
+server's pause and mutes. The program never writes it (D§7.1).
 
 - **An overlay, as help** (decision 2A): `F2` anywhere, as htop's setup
   next to `F1`'s help, and `,` in selection mode and the sidebar cursor,
@@ -2883,9 +2891,9 @@ restart. The program never writes it (D§7.1).
   may be before the edit's reload: at most one bell (the rate rule) for
   a `bell` just taken out. A transient notice held is placed when it is
   taken (N17).
-- **Each server, read only** (decision 3A): a section per server of
-  `servers.toml`, its name drawn as in the sidebar, marked `set in
-  another client`: `dnd` (your status, §4.5.1), notifications paused and
+- **Each server** (decision 3A): a section per server of
+  `servers.toml`, its name drawn as in the sidebar, marked `on the
+  server` (`set in another client` before slice h3): `dnd` (your status, §4.5.1), notifications paused and
   until when (a mute of everything, §4.5.3), and the muted rooms by
   sidebar label, each with its end, in sidebar order; a thread of a
   muted room is not listed, and a thread muted on its own shows as
@@ -2897,7 +2905,41 @@ restart. The program never writes it (D§7.1).
   server not signed in, or signed out, says `Not known until signed in`;
   between a sign-in and Live, `Not known until the connection is live`
   (N102); while disconnected, the last values, `As of the last
-  connection`. Setting them from the terminal is slice h3.
+  connection`, in the warning color: `Not connected: p and m send
+  nothing.` A server whose frame lists no `status` says `No mutes on
+  this server (no status capability).` The overlay ends with `p pauses
+  every server; m in the sidebar mutes a room.`
+- **Pause and mute** (slice h3, the M2.2h3 mockup, agreed 2026-12-06).
+  Both are the server's setting, a `status` request with `mute`
+  (§4.5.3), never `config.toml`'s. `p` in the Preferences opens the pause
+  menu, for every server that is live and lists `status` (decision 1A),
+  naming the others (`Home Lab has no mutes`, `is not connected`); a
+  server that connects later is sent nothing. `m` on the sidebar cursor
+  (D§8.4) opens the room's menu; under 60 columns there is no sidebar,
+  and `/mute` comes with the commands (M3; the user's choice). A menu is
+  a numbered box (decision 5A): a digit, or `j`/`k` and `Enter`, chooses;
+  `Esc` or `q` sends nothing. The pause menu: `Resume all` first while a
+  server is paused (also by another client), then `For 1 hour`, `For 8
+  hours`, `Until tomorrow` (9:00 by the local clock, `Until this morning`
+  before 9:00, sent as the seconds until then, as the web client) and
+  `Until I resume`. A room's: `Unmute` first while it is muted, then for
+  1, 2 or 8 hours and `Until I unmute`; a thread muted with its room
+  offers only `Unmute #room`, which unmutes the room and its threads
+  (N104). Only the `status` that comes back changes the screen (decision
+  3B): `Example Chat: #random muted until 15:30.` in the status bar; a
+  `{}` without it changes nothing on screen and goes to the debug log
+  (N110). An error says nothing changed, in the server's words through
+  `sanitize`, with the wait of a `retry_after`: `! Example Chat: Too
+  Many Requests; try again in 5 s. Nothing changed.`; nothing is retried
+  on its own. A server that is not live, or lists no `status`, is sent
+  nothing (no queue: the outbox is M2.3), and a connection that ends
+  before the answer says `the connection ended before it answered. Its
+  mutes come back when it reconnects.` (§4.5.4; no timer of its own: the
+  ping timeout ends a dead connection). One request at a time per room
+  and per server's pause: while one waits, the Preferences row says
+  `asking…`, and the key says so again instead of sending. The sidebar's
+  muted mark is D§8.4's; `paused` in the status bar is D§8.1's (decision
+  7A).
 
 ---
 

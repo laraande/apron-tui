@@ -20,6 +20,6 @@
      [2msays away. A time such as "30s", at most "24h".[m       
    idle_after     15m                          [1mconfig.toml[m 
      [2mWithout a key for this long, the room on screen is no[m 
- [2mj/k scroll[m[2m · [m[2mEsc or q close[m                               
-[1;47;30m PREFS [m live[2m · [mExample Chat                       [2mEsc close[m
+ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                     
+[1;47;30m PREFS [m live[2m · [mExample Chat             [2mp pause · Esc close[m
 -- no cursor

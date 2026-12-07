@@ -22,14 +22,15 @@ func samplePrefs() (*Prefs, Options) {
 	return p, Options{Prefs: p, IdleAfter: 15 * time.Minute, Status: true}
 }
 
-// prefsShell is two servers, the first signed in as ada with three rooms,
-// at paneNow in UTC.
+// prefsShell is two servers, the first signed in as ada with three rooms
+// and the status capability (its mutes, slice M2.2h3), at paneNow in UTC.
 func prefsShell(o Options, w, h int, ev ...tea.Msg) *Shell {
 	servers, start := twoServers()
 	m := NewShell(servers, o)
 	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
 	feed(m, tea.WindowSizeMsg{Width: w, Height: h})
 	feed(m, start...)
+	feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Capabilities: []string{"rooms", "status"}}}})
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada", Name: proto.Some("Ada")}}},
 		serverMsg{0, client.StateChanged{State: client.Live}},
 		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}, {ID: "o", Title: "ops"}, {ID: "r", Title: "random"}}}})
@@ -235,7 +236,7 @@ func TestPrefsRows(t *testing.T) {
 	now = paneNow
 	m.now = func() time.Time { return now }
 	m.Init()
-	has(t, text(m), "status record  asking the terminal", "home.example:8443/ws · set in another client\nNot known until signed in.")
+	has(t, text(m), "status record  asking the terminal", "home.example:8443/ws · on the server\nNot known until signed in.")
 	feed(m, tea.ProgramStatusSupportMsg{})
 	has(t, text(m), "status record  on", "notifications  paused until 18:00", "muted rooms    #ops until 17:30\n                 #random\n")
 	// Past the end of the timed mute and the pause: no event comes.

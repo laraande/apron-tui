@@ -8,8 +8,8 @@
 [2msig[m│     [2mThe terminal did not answer; the sidebar still shows what[m  │   
    │     [2mis unread.[m                                                 │   
    │                                                                │   
-   │ [2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │   
+   │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                          │   
 [2m───[m└────────────────────────────────────────────────────────────────┘[2m───[m
 [2m› [m                                                                      
-[1;47;30m PREFS [m live[2m · [mExample Chat                                    [2mEsc close[m
+[1;47;30m PREFS [m live[2m · [mExample Chat                          [2mp pause · Esc close[m
 -- no cursor

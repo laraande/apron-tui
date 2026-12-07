@@ -36,7 +36,7 @@
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           
                                             
- [1mExample Chat[m[2m · set in another client[m       
+ [1mExample Chat[m[2m · on the server[m               
    dnd            off                       
    notifications  [33mpaused[m until 18:00        
      [2mUntil then, nothing rings, and nothing[m 
@@ -45,17 +45,17 @@
                   #random                   
      [2mOnly mentions ring there.[m              
                                             
- [1mhome.example:8443/ws[m[2m · set in another cli…[m 
+ [1mhome.example:8443/ws[m[2m · on the server[m       
  [2mNot known until signed in.[m                 
                                             
+ [2mp pauses every server; m in the sidebar[m    
+ [2m(60 columns or wider) mutes a room.[m        
                                             
                                             
                                             
                                             
                                             
                                             
-                                            
-                                            
- [2mEsc or q close[m                             
-[1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
+ [2mp pause[m[2m · [m[2mEsc or q close[m                   
+[1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor

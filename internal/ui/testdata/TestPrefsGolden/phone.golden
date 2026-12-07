@@ -22,6 +22,6 @@
    away_after     10s               [2mdefault[m 
      [2mAfter focus has been away this long,[m   
      [2mthe status bar says away. A time such[m  
- [2mj/k scroll[m[2m · [m[2mEsc or q close[m                
+ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

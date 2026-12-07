@@ -116,9 +116,9 @@ sending come in the next versions. What it has:
   saying how many, such as `2 mentions · 1 reply`, so Rex shows it on the
   tab and in its watch panel while you are in another tab. It holds only
   counts, never a room name or message text, and goes once you have read
-  them, and when apron-tui exits. Pausing notifications, or `dnd`, in
-  another client (such as the web client) takes it away, and a room muted
-  there counts only mentions. Terminals that do not answer apron-tui's
+  them, and when apron-tui exits. Pausing notifications, or `dnd`, here
+  or in another client (such as the web client) takes it away, and a
+  muted room counts only mentions. Terminals that do not answer apron-tui's
   question at start (tmux, and so far every terminal but Rex) get nothing; the marks
   in the sidebar stay. This is on by default.
 - **The bell**, if you turn it on (`notify = ["status", "bell"]` in
@@ -173,6 +173,22 @@ sending come in the next versions. What it has:
   why. An editor that exits with an error (`:cq` in vim) applies nothing.
   For an editor that opens a window, use its wait flag:
   `VISUAL="code -w"`. Keys it does not know are named, in case of a typo.
+- **Pausing notifications and muting rooms:** these are the server's
+  settings, not `config.toml`'s, so they follow you to the web client and
+  your other devices. `p` in the Preferences pauses notifications on every
+  connected server that supports it, for 1 hour, 8 hours, until 9:00, or
+  until you resume (`Resume all` while one is paused); a server that
+  connects later is not paused. While a pause is on, the status bar says
+  `paused until 15:30` (or `paused (1 of 2)` when only some servers are).
+  In the sidebar cursor (`Left` in selection mode, 60 columns or wider),
+  `m` mutes the room under the cursor for 1, 2 or 8 hours or until you
+  unmute it, or unmutes it; a muted room shows `🔕` (ASCII `[m]`) and is
+  dim, and only mentions ring there. Muting a room mutes its threads;
+  `m` on such a thread offers to unmute the room. Nothing changes on the
+  screen until the server confirms it, and if it refuses (too many
+  requests, too many muted rooms) the status bar says so and that nothing
+  changed. Under 60 columns there is no sidebar: `/mute` comes with the
+  commands.
   When the file has changed since it was read, it says so. `servers.toml`,
   the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
