@@ -14,8 +14,9 @@
 # The front pages (tools/pages-index: the journal, the plan and the list
 # of mockups), each optional:
 #   PAGES_INDEX          main's build of the tool: rewrite the site's
-#                        index.html, plan.html and mockups/index.html
-#                        from main's docs/PLAN.md
+#                        index.html, plan.html and mockups/index.html,
+#                        and journal/ (a page a month, deleted and
+#                        written whole each run), from main's docs/PLAN.md
 #                        and docs/journal, fetched from branch PAGES_MAIN
 #                        (default main) in every attempt, so a retry never
 #                        pushes an older plan

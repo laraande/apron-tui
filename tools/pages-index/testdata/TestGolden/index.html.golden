@@ -76,6 +76,12 @@ summary{cursor:pointer;color:var(--mut)}
 .month h2{font-size:17px;margin:18px 0 6px}
 .month ul{list-style:none;margin:0;padding:0;font-size:14px}
 .month li{padding:3px 0;border-bottom:1px solid var(--line)}
+.months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
+.months a[rel=prev]{margin-left:auto}
+.day h2 a.self{color:inherit;text-decoration:none}
+.day h2 a.self:hover{text-decoration:underline}
+.day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
+.archive li{padding:2px 0}
 .plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
 .tag.off{border-style:dashed}
 main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
@@ -118,7 +124,7 @@ table+.key,.quiet+.key{margin-top:8px}
 <div class="cols">
 <main>
 <article class="day today">
- <h2><span class="tag">Today</span> Thursday 3 December 2026</h2>
+ <h2><span class="tag">Today</span> <a class="self" href="journal/2026-12.html#2026-12-03">Thursday 3 December 2026</a></h2>
  <p class="now">Now: M2.2 · a done · b in review · c planned</p>
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li class="off" title="docs(plan): the plan"><a href="https://github.com/laraande/apron-tui/pull/37">#37</a> the plan</li><li title="feat(render): markdown (M2.2a)"><a href="https://github.com/laraande/apron-tui/pull/40">#40</a> <span class="id">M2.2a</span> markdown</li></ul></dd>
@@ -138,7 +144,7 @@ table+.key,.quiet+.key{margin-top:8px}
 </div>
 </article>
 <article class="day">
- <h2>Wednesday 2 December</h2>
+ <h2><a class="self" href="journal/2026-12.html#2026-12-02">Wednesday 2 December</a></h2>
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="feat(client): backoff (M2.1a)"><a href="https://github.com/laraande/apron-tui/pull/31">#31</a> <span class="id">M2.1a</span> backoff</li><li class="off" title="fix(tail): close code"><a href="https://github.com/laraande/apron-tui/pull/35">#35</a> close code</li></ul></dd>
   <dt>To plan</dt><dd>1 of 2 in the plan</dd>
@@ -154,52 +160,52 @@ table+.key,.quiet+.key{margin-top:8px}
  </details>
 </article>
 <article class="day">
- <h2>Tuesday 1 December</h2>
+ <h2><a class="self" href="journal/2026-12.html#2026-12-01">Tuesday 1 December</a></h2>
  <dl>
   <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
  </dl>
 </article>
 <article class="day">
- <h2>Monday 30 November</h2>
+ <h2><a class="self" href="journal/2026-11.html#2026-11-30">Monday 30 November</a></h2>
  <dl>
   <dt>CI</dt><dd>2 runs: 1 passed, <span class="bad">1 failed</span> (failure on <a href="https://github.com/laraande/apron-tui/actions/runs/103">#33</a>) · median 4 min</dd>
  </dl>
 </article>
 <article class="day">
- <h2>Friday 27 November</h2>
+ <h2><a class="self" href="journal/2026-11.html#2026-11-27">Friday 27 November</a></h2>
  <dl>
   <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
  </dl>
 </article>
 <article class="day">
- <h2>Thursday 26 November</h2>
+ <h2><a class="self" href="journal/2026-11.html#2026-11-26">Thursday 26 November</a></h2>
  <dl>
   <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
  </dl>
 </article>
 <article class="day">
- <h2>Wednesday 25 November</h2>
+ <h2><a class="self" href="journal/2026-11.html#2026-11-25">Wednesday 25 November</a></h2>
  <dl>
   <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
  </dl>
 </article>
 <article class="day">
- <h2>Tuesday 24 November</h2>
+ <h2><a class="self" href="journal/2026-11.html#2026-11-24">Tuesday 24 November</a></h2>
  <dl>
   <dt>CI</dt><dd>1 run: 1 passed · median 4 min</dd>
  </dl>
 </article>
 <section class="month">
- <h2>November 2026</h2>
- <ul><li>Fri 20 Nov · opened <a href="https://github.com/laraande/apron-tui/pull/50">#50</a></li></ul>
+ <h2><a href="journal/2026-11.html">November 2026</a></h2>
+ <ul><li><a href="journal/2026-11.html#2026-11-20">Fri 20 Nov</a> · opened <a href="https://github.com/laraande/apron-tui/pull/50">#50</a></li></ul>
 </section>
 <section class="month">
- <h2>October 2026</h2>
- <ul><li>Thu 1 Oct · merged <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
+ <h2><a href="journal/2026-10.html">October 2026</a></h2>
+ <ul><li><a href="journal/2026-10.html#2026-10-01">Thu 1 Oct</a> · merged <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
 </section>
 <section class="month">
- <h2>September 2026</h2>
- <ul><li>Wed 30 Sep · opened <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
+ <h2><a href="journal/2026-09.html">September 2026</a></h2>
+ <ul><li><a href="journal/2026-09.html#2026-09-30">Wed 30 Sep</a> · opened <a href="https://github.com/laraande/apron-tui/pull/1">#1</a></li></ul>
 </section>
 </main>
 <aside>
@@ -210,6 +216,11 @@ table+.key,.quiet+.key{margin-top:8px}
  <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b in review</span> <span>c planned</span></div>
  <div class="plan-row"><span class="id">M3.x</span><span class="tag later">next</span></div>
  <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
+</section>
+<section>
+ <h2>By month</h2>
+ <p>Every day in full, a page a month:</p>
+ <ul class="archive"><li><a href="journal/2026-12.html">December 2026</a> · 3 days</li><li><a href="journal/2026-11.html">November 2026</a> · 6 days</li><li><a href="journal/2026-10.html">October 2026</a> · 1 day</li><li><a href="journal/2026-09.html">September 2026</a> · 1 day</li></ul>
 </section>
 <section>
  <h2>Open previews</h2>

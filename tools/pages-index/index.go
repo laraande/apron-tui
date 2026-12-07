@@ -453,6 +453,7 @@ type Page struct {
 	Crumbs   []Crumb    // the trail of the page being drawn
 	Health   *Health    // main's pages only, when there are numbers or reviews
 	Review   *Review    // the review page being drawn
+	Month    *Month     // the journal's month page being drawn
 	// HandChecks: the site has the hand checks that tools/handcheck
 	// publishes under handcheck/; main's pages only.
 	HandChecks bool
@@ -469,12 +470,15 @@ func reviewLabel(r *Review) string {
 	return strings.TrimPrefix(r.Title, "Repo health review: ")
 }
 
-// render draws page name ("journal", "plan", "mockups", "health" or
-// "review") of p.
+// render draws page name ("journal", "plan", "mockups", "health",
+// "review" or "month") of p.
 func render(name string, p Page) ([]byte, error) {
 	p.Crumbs = trail(p.Preview, name, "")
-	if name == "review" {
+	switch name {
+	case "review":
 		p.Crumbs = trail(p.Preview, name, reviewLabel(p.Review))
+	case "month":
+		p.Crumbs = trail(p.Preview, name, p.Month.Name)
 	}
 	t, err := pages.Clone()
 	if err != nil {
