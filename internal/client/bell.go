@@ -128,6 +128,16 @@ type RoomScope struct {
 	// MutedUntil when that is not zero. No event comes when it ends.
 	Muted      bool
 	MutedUntil time.Time
+	// Own: the room carries a mute of its own room_id, until OwnUntil
+	// when that is not zero; for a thread, apart from its room's (N104):
+	// what m unmutes (slice M2.2h3).
+	Own      bool
+	OwnUntil time.Time
+}
+
+// OwnAt reports whether the room's own mute holds at now.
+func (r RoomScope) OwnAt(now time.Time) bool {
+	return r.Own && (r.OwnUntil.IsZero() || now.Before(r.OwnUntil))
 }
 
 // MutedAt reports whether the room is muted at now.
@@ -160,7 +170,7 @@ func (q Quiet) At(now time.Time) bool {
 func (Quiet) event() {}
 
 // sendScope sends the room's RoomScope when it changed.
-func (st *sessionState) sendScope(room string, rs *readState, emit func(Event)) {
+func (st *sessionState) sendScope(room string, rs *scopeState, emit func(Event)) {
 	now := time.Now()
 	// The records are decoded only when they change: this runs for each
 	// room after each turn (the Pi budget; found by the code review).
@@ -175,6 +185,9 @@ func (st *sessionState) sendScope(room string, rs *readState, emit func(Event)) 
 			continue
 		}
 		until := st.mutes.rooms[r]
+		if r == room {
+			sc.Own, sc.OwnUntil = true, until
+		}
 		switch {
 		case !sc.Muted || until.IsZero():
 			sc.MutedUntil = until
@@ -237,6 +250,54 @@ func (st *sessionState) record(room string) (private bool, parent string) {
 		return false, ""
 	}
 	return rec.Private, rec.Parent
+}
+
+// scopeState is a room's RoomScope last sent, none before the first
+// (scoped), and the room's record and its parent's, decoded (sendScope).
+type scopeState struct {
+	scope          RoomScope
+	scoped         bool
+	own, parentRec recCache
+}
+
+// sendBare sends the RoomScope of the listed rooms without a read state
+// that a mute reached, or reaches: muted, or a thread of a muted room
+// (§4.5.3 "it applies only in that room and its threads"). They are looked
+// for only after a status came or a room was listed (the Pi budget: one
+// record decoded per room without a read state, on those turns only);
+// once a room has a read state, its own takes over.
+func (st *sessionState) sendBare(emit func(Event)) {
+	for room, ss := range st.bare {
+		if _, ok := st.store.Room(room); !ok || st.reads[room] != nil {
+			delete(st.bare, room)
+			continue
+		}
+		st.sendScope(room, ss, emit)
+	}
+	if !st.mutesChanged {
+		return
+	}
+	st.mutesChanged = false
+	if len(st.mutes.rooms) == 0 {
+		return
+	}
+	now := time.Now()
+	for _, room := range st.store.RoomIDs(false) {
+		if st.reads[room] != nil || st.bare[room] != nil {
+			continue
+		}
+		if !st.mutes.room(room, now) {
+			if p := st.parent(room); p == "" || !st.mutes.room(p, now) {
+				continue
+			}
+		}
+		if st.bare == nil {
+			st.bare = map[string]*scopeState{}
+		}
+		ss := &scopeState{}
+		st.bare[room] = ss
+		st.sendScope(room, ss, emit)
+	}
 }
 
 // recCache is what a room's record says (record), kept until the store
@@ -321,6 +382,8 @@ func (l *loop) statusNotice(params jsontext.Value) {
 	default:
 		return
 	}
+	l.muteEchoed(p.RoomID)
+	l.st.mutesChanged = true
 	ms := &l.st.mutes
 	if p.RoomID == "" {
 		ms.everything = nil

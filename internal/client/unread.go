@@ -60,12 +60,8 @@ type readState struct {
 	// sent is the Unread last sent; none before the first (hasSent).
 	sent    Unread
 	hasSent bool
-	// scope is the RoomScope last sent; none before the first (scoped).
-	scope  RoomScope
-	scoped bool
-	// own and parentRec are the room's record and its parent's, decoded
-	// (sendScope).
-	own, parentRec recCache
+	// The RoomScope last sent, and the records it was made from.
+	scopeState
 	// edited are the messages at or below r that a live edit made
 	// mention you (N99): unread mentions until the room is read.
 	edited map[store.LogID]bool
@@ -273,12 +269,21 @@ func (st *sessionState) leftRead(room string) {
 	st.forgetRead(room)
 	delete(st.joined, room)
 	delete(st.listedRooms, room)
+	// Its scope is dropped too, as the UI drops it: a later join sends it
+	// again (found by the re-check of the M2.2h3 fixes). Its threads'
+	// stay, as they stay in the UI.
+	delete(st.bare, room)
 }
 
 // listed notes a room a listing or a join named for this account.
 func (st *sessionState) listed(room string) {
 	if st.listedRooms == nil {
 		st.listedRooms = map[string]bool{}
+	}
+	if !st.listedRooms[room] {
+		// A mute may reach it (sendBare; found by the re-check of the
+		// M2.2h3 fixes: a thread joined after its room was muted).
+		st.mutesChanged = true
 	}
 	st.listedRooms[room] = true
 }
@@ -444,10 +449,11 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			emit(u)
 		}
 		if !st.holdScope {
-			st.sendScope(room, rs, emit)
+			st.sendScope(room, &rs.scopeState, emit)
 		}
 	}
 	if !st.holdScope {
+		st.sendBare(emit)
 		st.sendQuiet(emit)
 	}
 }
