@@ -6,11 +6,13 @@ name: Pages
 # pull requests and workflow runs and the notes in docs/journal; the
 # plan, from docs/PLAN.md; and the list of every mockup:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
+#                 https://<owner>.github.io/<repo>/journal/<yyyy-mm>.html  (a month's days in full;
+#                                     the tool rebuilds journal/ each run)
 #                 https://<owner>.github.io/<repo>/plan.html
 #                 https://<owner>.github.io/<repo>/mockups/  (the list, with
 #                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
-#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal, plan and mockups)
+#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan and mockups)
 # A pull request gets a comment with its links, updated on each push; its
 # preview is deleted when it closes. Pages copies of mockups are public,
 # like the repository.

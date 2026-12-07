@@ -16,13 +16,13 @@ import (
 type Crumb struct{ Name, Href string }
 
 // trail is the breadcrumb trail of a page: page is "journal", "plan",
-// "mockups" (the list), "health", or "mockup" or "review", whose name is
-// name. In the preview
+// "mockups" (the list), "health", or "mockup", "review" or "month" (a
+// month of the journal, journal/2026-12.html), whose name is name. In the preview
 // of pull request n (preview > 0) the trail goes through that preview's
 // pages: apron-tui › PR #n preview › Mockups › M2.2c sidebar.
 func trail(preview int, page, name string) []Crumb {
 	up := "./" // from the page to its journal: the site's root, or the preview's
-	if page == "mockups" || page == "mockup" || page == "review" {
+	if page == "mockups" || page == "mockup" || page == "review" || page == "month" {
 		up = "../"
 	}
 	root := up
@@ -44,6 +44,8 @@ func trail(preview int, page, name string) []Crumb {
 		c = append(c, Crumb{Name: "Health"})
 	case "review":
 		c = append(c, Crumb{"Health", "../health.html"}, Crumb{Name: name})
+	case "month":
+		c = append(c, Crumb{Name: name})
 	}
 	c[len(c)-1].Href = ""
 	return c
