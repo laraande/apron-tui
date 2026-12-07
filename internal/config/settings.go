@@ -68,6 +68,15 @@ func Template(version string) []byte {
 	b.WriteString("#\n")
 	comment("Each setting, explained: " + SettingsURL)
 	b.WriteString("#\n")
+	// The version comes from the build (-ldflags): one line of it, no
+	// controls, so it cannot end the comment (the code review).
+	version, _, _ = strings.Cut(version, "\n")
+	version = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, version)
 	comment("apron-tui " + version + " created this file and never changes it. A later build may know more settings; F2 in it lists them all.")
 	section := ""
 	for _, s := range Settings {

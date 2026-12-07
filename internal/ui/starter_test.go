@@ -82,6 +82,11 @@ func TestPrefsEditCreates(t *testing.T) {
 			[]string{"Read again at 09:55: no setting changed."}, []string{"Created"}},
 		{"linkcq", false, starter, exec.Command("/bin/sh", "-c", "exit 1").Run(), time.Minute,
 			[]string{"exited with status 1: nothing applied.", "e creates it"}, []string{"was created"}},
+		// Saved, but it does not load: the file stays, and e edits it
+		// (the code review).
+		{"broken", true, func() PrefsReload { return PrefsReload{Err: "line 1: expected a value"} }, nil, time.Minute,
+			[]string{"! Not applied: line 1: expected a value. In effect: the defaults. config.toml was created. e edits it again.",
+				"To change: e edits it in nano;"}, []string{"e creates it"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := prefsShell(noFile(tc.created, tc.next), 100, 30)
@@ -146,5 +151,17 @@ func TestPrefsCreateGolden(t *testing.T) {
 			checkGrid(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))
 		})
+	}
+}
+
+// config.toml a symlink to a missing file: the hint says e opens it, and
+// names the link's target, until a file is read (the code review).
+func TestPrefsDanglingLink(t *testing.T) {
+	o := noFile(false, starter)
+	o.Prefs.Link = "~/dotfiles/apron.toml"
+	m := prefsShell(o, 100, 30)
+	keys(m, "f2")
+	if s := prose(m); !strings.Contains(s, "To change: e opens it in nano. config.toml is a link to ~/dotfiles/apron.toml, which is missing.") {
+		t.Errorf("no hint:\n%s", s)
 	}
 }

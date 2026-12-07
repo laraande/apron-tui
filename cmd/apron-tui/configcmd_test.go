@@ -75,6 +75,8 @@ func TestConfigArgs(t *testing.T) {
 	}{
 		{nil, 2, "usage: apron-tui config init"},
 		{[]string{"--help"}, 0, "usage: apron-tui config init"},
+		{[]string{"init", "--help"}, 0, "usage: apron-tui config init"},
+		{[]string{"init", "-h"}, 0, "usage: apron-tui config init"},
 		{[]string{"show"}, 2, "config: unknown subcommand show"},
 		{[]string{"init", "x"}, 2, "config init: unexpected argument x"},
 		{[]string{"--force", "init"}, 2, "flag provided but not defined: -force"},
@@ -111,5 +113,35 @@ func TestConfigInMain(t *testing.T) {
 	e.Reset()
 	if code := run(t.Context(), []string{"config", "init"}, &o, &e); code != 0 || !strings.Contains(o.String(), "Created ") {
 		t.Errorf("config init from main: %d %q %q", code, o.String(), e.String())
+	}
+}
+
+// A config.toml that is a symlink to a missing file is named as such, with
+// its target, and nothing is written behind it (the code review).
+func TestConfigInitDanglingLink(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "apron-tui")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(home, "dotfiles", "apron.toml")
+	if err := os.Symlink(target, filepath.Join(dir, config.ConfigFile)); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := configRun(t, home, "init")
+	want := "config init: ~/.config/apron-tui/config.toml is a link to ~/dotfiles/apron.toml, which is missing; nothing written."
+	if code != 1 || stdout != "" || !strings.Contains(stderr, want) {
+		t.Errorf("code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if _, err := os.Lstat(target); err == nil {
+		t.Error("the target was written")
+	}
+	// The UI's Preferences name it too.
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"EDITOR": "true"}, &r, nil)
+	env.configDir = func() (string, error) { return dir, nil }
+	env.home = func() (string, error) { return home, nil }
+	if p := prefsOf(t, env, &r); p.Link != "~/dotfiles/apron.toml" {
+		t.Errorf("Link %q", p.Link)
 	}
 }

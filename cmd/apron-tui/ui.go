@@ -195,7 +195,14 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 		return strings.TrimPrefix(msg, path+": ")
 	}
 	editor, name := editorOf(env.getenv)
-	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(),
+	link := ""
+	if !cfg.Found {
+		if t, ok := danglingLink(filepath.Join(dir, config.ConfigFile)); ok {
+			// A local name, but drawn: through sanitize all the same.
+			link = sanitize.Line(tilde(env.home, t)).String()
+		}
+	}
+	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, Unknown: cfg.Unknown,
 		Recheck: func() ui.PrefsChange {

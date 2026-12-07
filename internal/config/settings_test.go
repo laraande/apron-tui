@@ -180,3 +180,17 @@ func TestReadmeSettings(t *testing.T) {
 		}
 	}
 }
+
+// A version with a line break or controls (it comes from -ldflags) stays
+// in its comment (the code review).
+func TestTemplateVersionOneLine(t *testing.T) {
+	dir := cfgDir(t)
+	write(t, filepath.Join(dir, ConfigFile), string(Template("1.0\nascii = false\x1b[2J")), 0o600)
+	c, err := LoadSettings(dir)
+	if err != nil || c.ASCII != nil {
+		t.Errorf("the version set something: %+v, %v", c, err)
+	}
+	if !strings.Contains(string(Template("1.0\x1b[2J")), "# apron-tui 1.0[2J created") {
+		t.Errorf("controls kept:\n%s", Template("1.0\x1b[2J"))
+	}
+}

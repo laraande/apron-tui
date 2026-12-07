@@ -140,7 +140,7 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	}
 	r := msg.r
 	created := m.prefsCreated
-	m.prefsCreated, m.prefsMade = false, false
+	m.prefsCreated = false
 	m.prefsApplied = nil
 	m.prefsChange = PrefsChange{}
 	// A recheck still in flight compares with the file as it was: its
@@ -153,9 +153,15 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		} else {
 			at = " In effect: the defaults."
 		}
+		if created {
+			// The file stays, as the editor left it: e edits it, and
+			// the hint says so (prefsMade stays; the code review).
+			at += " config.toml was created."
+		}
 		m.prefsNotices = []prefsNotice{{text: "Not applied: " + r.Err + "." + at + m.editAgain()}}
 		return nil
 	}
+	m.prefsMade = false
 	was := m.opts.Prefs
 	cmd := m.applyOptions(r.Opts)
 	now := m.when(m.clock())

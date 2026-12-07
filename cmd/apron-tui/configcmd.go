@@ -42,13 +42,15 @@ func configWith(env configEnv, args []string, o, e *out.Printer) int {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
 	fs.Usage = func() { io.WriteString(fs.Output(), configUsage) }
-	if err := fs.Parse(args); err != nil {
+	// Flags may follow the subcommand: config init --help (the code
+	// review).
+	pos, err := parseInterleaved(fs, args)
+	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
 	}
-	pos := fs.Args()
 	switch {
 	case len(pos) == 0:
 		fs.Usage()
@@ -70,6 +72,12 @@ func configWith(env configEnv, args []string, o, e *out.Printer) int {
 	path := filepath.Join(shown, config.ConfigFile)
 	if err := config.Create(dir, version); err != nil {
 		if errors.Is(err, iofs.ErrExist) {
+			if target, ok := danglingLink(filepath.Join(dir, config.ConfigFile)); ok {
+				// A dotfiles checkout without the file (the code review).
+				e.Printf("config init: %s is a link to %s, which is missing; nothing written. Create the file there, or remove the link.",
+					sanitize.Line(path), sanitize.Line(tilde(env.home, target)))
+				return 1
+			}
 			e.Printf("config init: %s is already there; nothing written.", sanitize.Line(path))
 			e.Printf("F2 in apron-tui shows each setting, its default and the value in effect.")
 			return 1
@@ -80,4 +88,18 @@ func configWith(env configEnv, args []string, o, e *out.Printer) int {
 	o.Printf("Created %s, every setting commented out.", sanitize.Line(path))
 	o.Printf(`Remove the "# " before a setting to change it. F2 in apron-tui shows what is in effect.`)
 	return 0
+}
+
+// danglingLink reports a path that is a symlink whose target is missing,
+// and the target as the link names it.
+func danglingLink(path string) (string, bool) {
+	fi, err := os.Lstat(path)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return "", false
+	}
+	if _, err := os.Stat(path); !errors.Is(err, iofs.ErrNotExist) {
+		return "", false
+	}
+	target, err := os.Readlink(path)
+	return target, err == nil
 }

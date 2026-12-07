@@ -58,6 +58,10 @@ type Prefs struct {
 	// footer and the hints ("nano").
 	Edit   func() (cmd *exec.Cmd, created bool, err error)
 	Editor string
+	// Link is the target, as shown, of a config.toml that is a symlink to
+	// a missing file (a dotfiles checkout): e then creates nothing, and
+	// opens the link (slice M2.2h6, the code review).
+	Link string
 }
 
 // PrefsReload is what a reload of config.toml found: the Options it
@@ -299,6 +303,8 @@ func (m *Shell) prefsRows(w int) []line {
 		editor = "your editor"
 	}
 	switch {
+	case p.Edit != nil && p.Link != "" && !p.Found && !m.prefsMade:
+		text("To change: e opens it in "+editor+". config.toml is a link to "+p.Link+", which is missing.", stFaint)
 	case p.Edit != nil && (p.Found || m.prefsMade):
 		text("To change: e edits it in "+editor+"; or edit it elsewhere, then r.", stFaint)
 	case p.Edit != nil:
