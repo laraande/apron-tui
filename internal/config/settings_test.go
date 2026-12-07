@@ -45,6 +45,9 @@ func TestTemplateEachLineLoads(t *testing.T) {
 			}
 			set := map[string]bool{"notify": c.Notify != nil, "notify_about": c.NotifyAbout != nil,
 				"away_after": c.AwayAfter != 0, "idle_after": c.IdleAfter != 0, "ascii": c.ASCII != nil}
+			if _, ok := set[s.Key]; !ok {
+				t.Fatalf("%s is not checked here: add it to set", s.Key)
+			}
 			for k, v := range set {
 				if v != (k == s.Key) {
 					t.Errorf("%s set: %v", k, v)
@@ -192,5 +195,20 @@ func TestTemplateVersionOneLine(t *testing.T) {
 	}
 	if !strings.Contains(string(Template("1.0\x1b[2J")), "# apron-tui 1.0[2J created") {
 		t.Errorf("controls kept:\n%s", Template("1.0\x1b[2J"))
+	}
+}
+
+// Create refuses a directory other users may write, as every command does
+// (V-S-7), and writes nothing (the spec review).
+func TestCreateUnsafeDir(t *testing.T) {
+	dir := cfgDir(t)
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := Create(dir, "dev"); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("err = %v, want ErrUnsafe", err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, ConfigFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("written: %v", err)
 	}
 }

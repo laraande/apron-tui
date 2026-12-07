@@ -14,6 +14,7 @@ connects, but shows no rooms or messages yet. What works today:
 | `apron-tui tail` | Signs in and prints the live messages of a server, one line each. |
 | `apron-tui logout` | Removes the stored account and local state of a server. |
 | `apron-tui check` | Shows a server's protocol version and capabilities, without signing in. |
+| `apron-tui config init` | Creates a `config.toml` that lists every setting, commented out. |
 
 Coming next: rooms, messages, and sending, in the UI.
 The plan is in [docs/PLAN.md](docs/PLAN.md); what each step means is in
@@ -538,14 +539,15 @@ apron-tui config init
 Creates `config.toml` in the config directory (`~/.config/apron-tui`, or
 `$XDG_CONFIG_HOME/apron-tui`) with every setting commented out, each with
 its default and what it does, so that it sets nothing until you change one:
-remove the `# ` before it and edit the value. The file starts with a
-comment naming the apron-tui that wrote it; a later version may know more
+remove the `# ` before it and edit the value. Its header names the
+apron-tui that wrote it; a later version may know more
 settings, and `F2` in it lists them all. The file is created with mode
 0600, the directory with 0700 when it is missing.
 
-A `config.toml` that is there is never changed: `config init` says so and
-exits with status 1. It exits with 0 when it created the file, and 2 for a
-usage error. In the UI, `e` in the Preferences creates the same file when
+A `config.toml` that is there is never changed. `config init` exits with
+status 0 when it created the file, 1 when it wrote nothing (it says why: a
+file is there, a link to a missing file, or a directory other users can
+write), and 2 for a usage error. In the UI, `e` in the Preferences creates the same file when
 there is none.
 
 ## Settings

@@ -9,11 +9,11 @@
             │                                                                          │            
             │ [1mNotifications[m                                                            │            
             │   notify         ["status"]                                      [2mdefault[m │            
-            │     [2mHow you are told: "status", a mark on the terminal's tab; "bell". [][m │            
-            │     [2mfor none.[m                                                            │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
+            │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
             │   notify_about   mentions, replies, private                      [2mdefault[m │            
-            │     [2mWhat for: "mentions", "replies" (to you), "private" (rooms),[m         │            
-            │     [2m"joined" (every room you joined).[m                                    │            
+            │     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
+            │     [2m(rooms), "joined" (every room you joined).[m                           │            
             │   status record  [33moff[m                                                     │            
             │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
             │                                                                          │            

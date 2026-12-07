@@ -7,17 +7,17 @@
 [1m…ex[m|                                                                |   
 [2msig[m| [1mNotifications[m                                                  |   
    |   notify         ["status"]                            [2mdefault[m |   
-   |     [2mHow you are told: "status", a mark on the terminal's tab;[m  |   
-   |     [2m"bell". [] for none.[m                                       |   
+   |     [2mHow you are told: "status", a mark on the terminal's tab[m   |   
+   |     [2m(where the terminal keeps one, such as Rex); "bell". [][m    |   
+   |     [2mfor none.[m                                                  |   
    |   notify_about   mentions, private                 [1mconfig.toml[m |   
-   |     [2mWhat for: "mentions", "replies" (to you), "private"[m        |   
-   |     [2m(rooms), "joined" (every room you joined).[m                 |   
+   |     [2mWhat for, one or more of: "mentions", "replies" (to you),[m  |   
+   |     [2m"private" (rooms), "joined" (every room you joined).[m       |   
    |   status record  [33moff[m                                           |   
    |     [2mThe terminal did not answer; the sidebar still shows what[m  |   
    |     [2mis unread.[m                                                 |   
    |                                                                |   
    | [1mAway and idle[m                                                  |   
-   |   away_after     10s                                   [2mdefault[m |   
    | [2mp pause[m[2m - [m[2mj/k scroll[m[2m - [m[2mEsc or q close[m                          |   
 [2m---[m+----------------------------------------------------------------+[2m---[m
 [2m> [m                                                                      

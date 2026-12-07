@@ -7,11 +7,11 @@
 [2m5 [m[2m ↳ [m[2mdeploy [m│                                                                          │            
 [2m6 [m[2m ↳ [mpager r│ [1mNotifications[m                                                            │            
 [2m7 [m[2m🔕 #random[m│   notify         ["status"]                                      [2mdefault[m │            
-            │     [2mHow you are told: "status", a mark on the terminal's tab; "bell". [][m │            
-[1mHome Lab[m    │     [2mfor none.[m                                                            │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
+[1mHome Lab[m    │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
 [2mhome.example[m│   notify_about   mentions, replies, private                      [2mdefault[m │            
-[2m8 [m#rm-1a07d4│     [2mWhat for: "mentions", "replies" (to you), "private" (rooms),[m         │            
-[2m9 [m#rm-4f2a91│     [2m"joined" (every room you joined).[m                                    │            
+[2m8 [m#rm-1a07d4│     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
+[2m9 [m#rm-4f2a91│     [2m(rooms), "joined" (every room you joined).[m                           │            
 [2m  [m#rm-8c11e0│   status record  [33moff[m                                                     │            
 [2m  [m#rm-c07e3b│     [2mnotify leaves out "status".[m                                          │            
 [2m  [m#rm-f3d2a6│                                                                          │            

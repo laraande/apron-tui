@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 )
 
@@ -123,7 +124,8 @@ func TestPrefsEditCreates(t *testing.T) {
 
 // TestPrefsCreateGolden pins the overlay without a config.toml before e,
 // after the starter file came back untouched, and after an editor that
-// failed, on the phone too.
+// failed, on the phone too; and a config.toml that is a link to a missing
+// file.
 func TestPrefsCreateGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -135,9 +137,14 @@ func TestPrefsCreateGolden(t *testing.T) {
 		{"created", 100, 30, []string{"f2", "e"}, nil},
 		{"failed", 100, 30, []string{"f2", "e"}, exec.Command("/bin/sh", "-c", "exit 1").Run()},
 		{"phone", 44, 26, []string{"f2", "e"}, nil},
+		{"link", 100, 30, []string{"f2"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := prefsShell(noFile(true, starter), tc.w, tc.h)
+			o := noFile(true, starter)
+			if tc.name == "link" {
+				o.Prefs.Link = "~/dotfiles/apron.toml"
+			}
+			m := prefsShell(o, tc.w, tc.h)
 			fakeExec(m, tc.err, time.Minute)
 			var cmd tea.Cmd
 			for _, k := range tc.keys {
@@ -163,5 +170,40 @@ func TestPrefsDanglingLink(t *testing.T) {
 	keys(m, "f2")
 	if s := prose(m); !strings.Contains(s, "To change: e opens it in nano. config.toml is a link to ~/dotfiles/apron.toml, which is missing.") {
 		t.Errorf("no hint:\n%s", s)
+	}
+}
+
+// The values of the starter file's commented-out lines are the defaults in
+// effect, so uncommenting one changes nothing (the spec review); ascii has
+// none (the locale's).
+func TestSettingsTableDefaults(t *testing.T) {
+	for _, s := range config.Settings {
+		var want string
+		switch s.Key {
+		case "notify":
+			want = `["status"]` // Status alone: cmd's uiOptions, with notify unset
+		case "notify_about":
+			var names []string
+			for _, w := range []struct {
+				name string
+				why  client.NotifyWhy
+			}{{"mentions", client.WhyMention}, {"replies", client.WhyReply}, {"private", client.WhyPrivate}, {"joined", client.WhyJoined}} {
+				if DefaultNotifyAbout&w.why != 0 {
+					names = append(names, `"`+w.name+`"`)
+				}
+			}
+			want = "[" + strings.Join(names, ", ") + "]"
+		case "away_after":
+			want = `"` + duration(defaultAwayAfter) + `"`
+		case "idle_after":
+			want = `"` + duration(defaultIdleAfter) + `"`
+		case "ascii":
+			continue
+		default:
+			t.Fatalf("%s: no default checked here", s.Key)
+		}
+		if s.Value != want {
+			t.Errorf("%s = %s in the starter file; the default is %s", s.Key, s.Value, want)
+		}
 	}
 }

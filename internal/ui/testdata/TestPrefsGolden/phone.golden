@@ -8,20 +8,20 @@
  [1mNotifications[m                              
    notify         ["status"]        [2mdefault[m 
      [2mHow you are told: "status", a mark on[m  
-     [2mthe terminal's tab; "bell". [] for[m     
-     [2mnone.[m                                  
+     [2mthe terminal's tab (where the terminal[m 
+     [2mkeeps one, such as Rex); "bell". [][m    
+     [2mfor none.[m                              
    notify_about   mentions, private         
-     [2mconfig.toml · What for: "mentions",[m    
-     [2m"replies" (to you), "private" (rooms),[m 
-     [2m"joined" (every room you joined).[m      
+     [2mconfig.toml · What for, one or more[m    
+     [2mof: "mentions", "replies" (to you),[m    
+     [2m"private" (rooms), "joined" (every[m     
+     [2mroom you joined).[m                      
    status record  [33moff[m                       
      [2mThe terminal did not answer; the[m       
      [2msidebar still shows what is unread.[m    
                                             
  [1mAway and idle[m                              
    away_after     10s               [2mdefault[m 
-     [2mAfter focus has been away this long,[m   
-     [2mthe status bar says away. A time such[m  
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

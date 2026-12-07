@@ -29,9 +29,9 @@ type Setting struct {
 // starter file show them.
 var Settings = []Setting{
 	{"notify", "Notifications", `["status"]`,
-		`How you are told: "status", a mark on the terminal's tab; "bell". [] for none.`},
+		`How you are told: "status", a mark on the terminal's tab (where the terminal keeps one, such as Rex); "bell". [] for none.`},
 	{"notify_about", "Notifications", `["mentions", "replies", "private"]`,
-		`What for: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).`},
+		`What for, one or more of: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).`},
 	{"away_after", "Away and idle", `"10s"`,
 		`After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".`},
 	{"idle_after", "Away and idle", `"5m"`,
@@ -46,7 +46,8 @@ var Settings = []Setting{
 const SettingsURL = "https://github.com/laraande/apron-tui#settings"
 
 // templateWidth is the width the starter file's comments are wrapped at
-// (the M2.2h6 mockup's decision 6A): whole lines at 72 columns.
+// (the M2.2h6 mockup's decision 6A), so that lines stay whole in a
+// 72-column terminal.
 const templateWidth = 64
 
 // Template is the starter config.toml (slice M2.2h6): a header, then every
@@ -115,8 +116,14 @@ func wrapWords(s string, w int) []string {
 // 0600: anything at the path, a file or a symlink (even one whose target
 // is missing), is left alone, and the error wraps fs.ErrExist. The program
 // may create config.toml, and never rewrites it (docs/DESIGN.md §7.1).
+// A directory that another user owns or may write is refused, as every
+// command refuses it (V-S-7, docs/DESIGN.md §9.6; the spec review), with
+// ErrUnsafe.
 func Create(dir, version string) error {
 	if err := MakeDir(dir); err != nil {
+		return err
+	}
+	if err := checkOwned(dir, true); err != nil {
 		return err
 	}
 	path := filepath.Join(dir, ConfigFile)
