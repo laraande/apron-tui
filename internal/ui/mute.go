@@ -358,6 +358,9 @@ func (m *Shell) muteResult(i int, ev client.MuteResult) tea.Cmd {
 		return m.sayErr(name + ": the request could not be sent. Nothing changed.")
 	case ev.Lost:
 		return m.sayErr(name + ": the connection ended before it answered. Its mutes come back when it reconnects.")
+	case ev.NoAnswer:
+		// What comes later still changes the screen.
+		return m.sayErr(name + ": no answer in 30 s.")
 	case ev.Err != nil:
 		msg := strings.TrimRight(sanitize.Line(ev.Err.Message).String(), ".")
 		if msg == "" {

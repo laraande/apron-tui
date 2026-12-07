@@ -313,6 +313,8 @@ func TestMuteResults(t *testing.T) {
 			"! Example Chat: no. Nothing changed."},
 		{"lost", []tea.Msg{serverMsg{0, client.MuteResult{RoomID: "general", Lost: true}}},
 			"! Example Chat: the connection ended before it answered. Its mutes come back when it reconnects."},
+		{"noanswer", []tea.Msg{serverMsg{0, client.MuteResult{RoomID: "general", NoAnswer: true}}},
+			"! Example Chat: no answer in 30 s."},
 		{"notlive", []tea.Msg{serverMsg{0, client.MuteResult{NotSent: client.NotLive}}}, "! Example Chat is not connected: nothing sent."},
 		{"nomutes", []tea.Msg{serverMsg{0, client.MuteResult{NotSent: client.NoMutes}}}, "! Example Chat has no mutes."},
 	} {

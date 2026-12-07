@@ -2934,9 +2934,10 @@ server's pause and mutes. The program never writes it (D§7.1).
   on its own. A server that is not live, or lists no `status`, is sent
   nothing (no queue: the outbox is M2.3), and a connection that ends
   before the answer says `the connection ended before it answered. Its
-  mutes come back when it reconnects.` (§4.5.4; no timer of its own: the
-  ping timeout ends a dead connection). One request at a time per room
-  and per server's pause: while one waits, the Preferences row says
+  mutes come back when it reconnects.` (§4.5.4). A request with no answer
+  in 30 s ends with `! Example Chat: no answer in 30 s.`, so the key can
+  ask again; a `status` that comes later still changes the screen. One
+  request at a time per room and per server's pause: while one waits, the Preferences row says
   `asking…`, and the key says so again instead of sending. The sidebar's
   muted mark is D§8.4's; `paused` in the status bar is D§8.1's (decision
   7A).

@@ -1077,6 +1077,9 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
+	if l.muteTimeout(id) {
+		return nil
+	}
 	switch id {
 	case l.probeID:
 		// N6: as unsupported: the rooms come with their messages.

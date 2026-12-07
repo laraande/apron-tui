@@ -37,8 +37,8 @@ func (m Mute) value() any {
 	return int64((m.For + time.Second - 1) / time.Second)
 }
 
-// MuteResult is how a SetMute ended. Exactly one of NotSent, Lost, Err,
-// or neither (the server applied it) holds.
+// MuteResult is how a SetMute ended. Exactly one of NotSent, Lost,
+// NoAnswer, Err, or none (the server applied it) holds.
 type MuteResult struct {
 	// RoomID is the room asked about; "" for everything (a pause).
 	RoomID string
@@ -49,6 +49,9 @@ type MuteResult struct {
 	// Lost: the connection ended before the server answered. The mutes
 	// in effect come with the next sign-in (§4.5.4).
 	Lost bool
+	// NoAnswer: no reply within MuteTimeout; the reply is no longer
+	// waited for. A status that comes later still changes the screen.
+	NoAnswer bool
 	// Err is the server's error (§1.1): nothing changed (§4.5.3). Its
 	// Message is server text: sanitize it.
 	Err *proto.Error
@@ -125,9 +128,26 @@ func (s *Session) muteCmd(l *loop, room string, m Mute) {
 	if l.muteReqs == nil {
 		l.muteReqs = map[string]*muteReq{}
 	}
-	// No timer of its own (the user's choice in the M2.2h3 review): the
-	// ping timeout ends a dead connection, and the request is lost.
 	l.muteReqs[call.ID] = &muteReq{room: room, mute: m}
+	// A server that never answers does not leave the room asking until
+	// the connection ends (the user's choice on PR #96).
+	l.after(MuteTimeout, call.ID)
+}
+
+// MuteTimeout is how long a status request with mute waits for its reply.
+const MuteTimeout = 30 * time.Second
+
+// muteTimeout ends the wait for the reply to a status request with mute;
+// false when id is not one, or it was answered.
+func (l *loop) muteTimeout(id string) bool {
+	r, ok := l.muteReqs[id]
+	if !ok {
+		return false
+	}
+	delete(l.muteReqs, id)
+	l.conn.Forget(id)
+	l.emit(MuteResult{RoomID: r.room, Mute: r.mute, NoAnswer: true})
+	return true
 }
 
 // emitFrom emits e from the loop when there is one, else between

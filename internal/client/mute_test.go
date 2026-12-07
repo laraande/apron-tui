@@ -357,3 +357,44 @@ func TestMuteScopeOfRoomJoinedLater(t *testing.T) {
 		}
 	})
 }
+
+// A request without a reply ends after MuteTimeout with NoAnswer, so the
+// UI can ask again (the user's choice on PR #96); a late reply is ignored.
+func TestSetMuteNoAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveWithStatus(t, statusServer, false)
+		muteEvents(h)
+		h.s.SetMute("a", Mute{On: true})
+		f := c.Take("status", `{"room_id":"a","mute":true}`)
+		time.Sleep(MuteTimeout - time.Second)
+		if res, _, _ := muteEvents(h); len(res) != 0 {
+			t.Fatalf("before the timeout: %+v", res)
+		}
+		time.Sleep(time.Second)
+		res, _, _ := muteEvents(h)
+		if len(res) != 1 || !res[0].NoAnswer || res[0].Lost || res[0].Err != nil || res[0].RoomID != "a" {
+			t.Fatalf("results %+v, want no answer", res)
+		}
+		c.Notify("status", `{"room_id":"a","mute":true}`)
+		c.Reply(f.ID, `{}`) // late: the status applies; no second result
+		res, scopes, _ := muteEvents(h)
+		if len(res) != 0 {
+			t.Errorf("after a late reply: %+v", res)
+		}
+		if !scopes["a"].Muted {
+			t.Errorf("a late status does not apply: %+v", scopes["a"])
+		}
+		// Answered in time: the timer does nothing later.
+		h.s.SetMute("a", Mute{})
+		f = c.Take("status", `{"room_id":"a","mute":false}`)
+		c.Notify("status", `{"room_id":"a","mute":false}`)
+		c.Reply(f.ID, `{}`)
+		if res, _, _ := muteEvents(h); len(res) != 1 || !res[0].Echoed {
+			t.Fatalf("results %+v", res)
+		}
+		time.Sleep(MuteTimeout)
+		if res, _, _ := muteEvents(h); len(res) != 0 {
+			t.Errorf("after the timeout of an answered request: %+v", res)
+		}
+	})
+}
