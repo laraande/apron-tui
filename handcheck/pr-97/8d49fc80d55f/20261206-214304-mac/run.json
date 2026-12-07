@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 97,
+  "head": "8d49fc80d55fd43d5af72211094719d6c055fb21",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "1a3baf93508c7a302933983149ff8b730ad478e6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-06T21:43:04-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h6.hc",
+      "sha256": "3fc2e1ec5f3b17f2be052003da4f3379f0390966b459e73ef1819685c076158c",
+      "checks": [
+        {
+          "label": "with no config.toml, the Preferences say what e does",
+          "result": "pass"
+        },
+        {
+          "label": "the settings and what they do come from the file's table",
+          "result": "pass"
+        },
+        {
+          "label": "r with no file still reads nothing, and creates nothing",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=97",
+  "published_by": "laraande"
+}
