@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -164,6 +165,15 @@ type server struct {
 	// request waits for its result.
 	hasStatus, hasStatusKnown bool
 	askingFor                 map[string]bool
+
+	// Your chosen status (yourstatus.go, slice M2.2h5): as the session
+	// holds it, from the you that came back; statusKnown: the server sent
+	// one. statusList is the latest server frame's status, the optional
+	// values it takes; askingStatus: a request waits for its result.
+	status       string
+	statusKnown  bool
+	statusList   []string
+	askingStatus bool
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -201,7 +211,10 @@ type Shell struct {
 	// current room needs; sideBuf is sideShape's buffer.
 	cursor  roomRef
 	sideTop int
-	sideBuf []bool
+	// cursorHead: the cursor is on the heading of server cursor.srv, a
+	// stop of its own (slice M2.2h5, decision 2A); cursor.id is then "".
+	cursorHead bool
+	sideBuf    []bool
 
 	// The switcher (switcher.go): its query and the row with the ▶;
 	// switchToInput when Left opened it in the sidebar's place.
@@ -282,6 +295,9 @@ type Shell struct {
 	notice  *barNotice
 	muteAt  time.Time
 	setMute func(i int, room string, mu client.Mute) bool
+	// setStatus sends a status request in place of the sessions, in
+	// tests (yourstatus.go, slice M2.2h5).
+	setStatus func(i int, v string) bool
 
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
@@ -491,6 +507,11 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.ServerChanged:
 		s.title = ev.Server.Title
 		s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
+		s.statusList = slices.Clone(ev.Server.Status)
+	case client.YourStatus:
+		s.status, s.statusKnown = ev.Value, ev.Known
+	case client.StatusResult:
+		return m.statusResult(msg.i, ev)
 	case client.Notify:
 		m.bellEvent(msg.i, ev)
 	case client.RoomScope, client.Quiet:
@@ -562,6 +583,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.openPause(), true
 	case actMute:
 		return m.openMute(), true
+	case actStatus:
+		return m.openStatus(), true
 	case actSwitcher:
 		m.openSwitcher()
 	case actNextRoom:
@@ -575,6 +598,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		// nine rows.
 		if k == "" {
 			break
+		}
+		if m.top() == modeRooms && m.cursorHead {
+			// A heading is not a room (the M2.2h5 mockup).
+			return m.say("s sets your status here", stFaint), true
 		}
 		for i := range min(9, len(m.order)) {
 			if n := int(k[len(k)-1]) - '0'; numberAt(i) == n {
@@ -615,7 +642,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.toInput()
 		}
 	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
-		m.cursorKey(a)
+		return m.cursorKey(a), true
 	case actRetry:
 		m.retry()
 	case actReconnect:

@@ -36,8 +36,11 @@ type barNotice struct {
 	st   style
 	at   time.Time
 	// asks are the requests an "asking…" notice is for (room "" for a
-	// pause): a result without the status clears it, and only it.
-	asks []roomRef
+	// pause): a result without the status clears it, and only it;
+	// asksStatus the servers whose status request it is for (slice
+	// M2.2h5).
+	asks       []roomRef
+	asksStatus []int
 }
 
 // noticeTick ends the notice shown at at.
@@ -47,21 +50,29 @@ type noticeTick struct{ at time.Time }
 // status bar are drawn again (no event comes then, N103).
 type muteTick struct{ at time.Time }
 
-// menuItem is one choice of a mute menu.
+// menuItem is one choice of a menu.
 type menuItem struct {
 	label, hint string
 	room        string // the room it is sent for; "" for a pause
 	mute        client.Mute
+	// status is the chosen status it sends, in the status menu (slice
+	// M2.2h5); on: it is the one in effect, marked ●.
+	status string
+	on     bool
 }
 
-// muteMenu is the open menu: the pause's (every server), or a room's.
+// muteMenu is the open menu: the pause's (every server), a room's, or a
+// server's status menu (status, slice M2.2h5).
 type muteMenu struct {
-	pause bool
-	ref   roomRef // the room's, and its server
-	title line
-	sub   []line
-	items []menuItem
-	sel   int
+	pause  bool
+	status bool
+	ref    roomRef // the room's, and its server; a status menu's server
+	title  line
+	sub    []line
+	items  []menuItem
+	sel    int
+	// marks: each choice has a column for ● (the status in effect).
+	marks bool
 }
 
 // asking reports whether server s waits for the answer about room ("" for
@@ -191,6 +202,10 @@ func forHours(h int) string {
 
 // openMute opens the menu of the room under the sidebar cursor (m).
 func (m *Shell) openMute() tea.Cmd {
+	if m.cursorHead {
+		// A heading is not a room (the M2.2h5 mockup).
+		return m.say("m mutes a room; p in Preferences pauses", stFaint)
+	}
 	ref := m.cursor
 	r := m.roomOf(ref)
 	if r == nil {
@@ -285,6 +300,9 @@ func (m *Shell) choose(n int) tea.Cmd {
 	mn := m.menu
 	m.menu = nil
 	it := mn.items[n]
+	if mn.status {
+		return m.chooseStatus(mn.ref.srv, it)
+	}
 	if !mn.pause {
 		s := &m.servers[mn.ref.srv]
 		if !m.sendMute(mn.ref.srv, it.room, it.mute) {
@@ -362,17 +380,7 @@ func (m *Shell) muteResult(i int, ev client.MuteResult) tea.Cmd {
 		// What comes later still changes the screen.
 		return m.sayErr(name + ": no answer in 30 s.")
 	case ev.Err != nil:
-		msg := strings.TrimRight(sanitize.Line(ev.Err.Message).String(), ".")
-		if msg == "" {
-			msg = ev.Err.Name()
-		}
-		if msg == "" {
-			msg = "error " + strconv.FormatInt(ev.Err.Code, 10)
-		}
-		if ev.RetryAfter > 0 {
-			msg += "; try again in " + waitText(ev.RetryAfter)
-		}
-		return m.sayErr(name + ": " + msg + ". Nothing changed.")
+		return m.sayErr(name + ": " + errText(ev.Err, ev.RetryAfter) + ". Nothing changed.")
 	case !ev.Echoed:
 		// Decision 3B (N110): nothing changes on screen; its asking
 		// notice goes, and only it (found by the code review).
@@ -508,6 +516,14 @@ func (m *Shell) overlayMenu(out []line, w, h int) {
 	first := len(rows)
 	for i, it := range mn.items {
 		l := line{glyph(strconv.Itoa(i+1)+"  ", stFaint), glyph(it.label, stPlain)}
+		if mn.marks {
+			// The status in effect (the M2.2h5 mockup): ● (ASCII *).
+			mk := " "
+			if it.on {
+				mk = g.chosen
+			}
+			l = line{glyph(strconv.Itoa(i+1)+" ", stFaint), glyph(mk+" ", stPlain), glyph(it.label, stPlain)}
+		}
 		if it.hint != "" {
 			l = append(l, glyph(strings.Repeat(" ", lw-sanitize.Line(it.label).Width()+2), stPlain), glyph(it.hint, stFaint))
 		}
@@ -525,7 +541,11 @@ func (m *Shell) overlayMenu(out []line, w, h int) {
 	side := sidebarWidth(w)
 	maxW := w
 	if w >= narrowWidth {
+		// The status menu's hints are longer (the M2.2h5 mockup: 60).
 		maxW = min(w-side-3, 52)
+		if mn.marks {
+			maxW = min(w-side-3, 60)
+		}
 	}
 	iw := 0
 	for _, r := range rows {

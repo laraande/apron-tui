@@ -1964,9 +1964,11 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   hint. Only the badge has a background, in the mode's color (`INSERT` blue,
   `SELECT` yellow); without color it is reverse video. While notifications
   are paused (D§8.14), `paused until 15:30`, in the warning color, after
-  the server's name, and never dropped before it. A pause's or a mute's
-  result shows in place of the state and the name for 10 s, or until the
-  next key (M2.2h3). The key hint is dim,
+  the server's name, and never dropped before it; before it, `dnd` while
+  your status is Do not disturb (`dnd (1 of 2)` with some of the servers
+  that have `status`; M2.2h5, decision 6A). A pause's, a mute's or a
+  status's result shows in place of the state and the name for 10 s, or
+  until the next key (M2.2h3). The key hint is dim,
   on the right (M2.2b mockup). While the terminal is not attended (D§4.5)
   the hint is `away · not marking read · any key` (or `idle`), in the
   warning color, shorter where it does not fit (M2.2f mockup).
@@ -2092,6 +2094,7 @@ A test walks the binding table and fails if an action has only extras.
 | Reload config.toml | `r` in the Preferences (D§8.14) | - |
 | Pause notifications | `p` in the Preferences (D§8.14) | - |
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
+| Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
@@ -2195,6 +2198,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 |---|---|---|---|
 | Joined rooms, grouped by server | `room_list {filter:"joined", members:true}`, then `room_update` `joined`/`left`/`updated` (§4.2.1, §4.2.3) | `rooms` | Rooms learned from messages; titled by `room_id` (§3.4) |
 | Server heading | `server.title`, with the address host next to it (§3.1) | - | Address only |
+| Your status after the host (or after an untitled server's name), the host cut first: nothing for Online, `no status` (dim) for None, `dnd` or `invisible` in the warning color (dim while not connected), an unknown value as `unknown: <value>`; `asking…` while a request waits (M2.2h5) | `you.status`, your chosen status (§4.5.1, §4.5.2); set with `me {status}` | `status` | None |
 | Joined threads nested under their room | `parent_room_id` (§4.2) | `rooms` | Not shown |
 | Private marker `🔒` (ASCII `[p]`) | `private: true` (§4.2.4) | `rooms` | None |
 | Unread `●` and bold; mentions `(3)`; lower bound `(3+)`; not yet known `…` | D§4.5; `body.mentions` (§3.5.5) | cursor sync needs `activity` | Cursor kept locally only |
@@ -2246,7 +2250,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   room: `▶` (ASCII `*`) in place of its row's number, the row tinted where
   there is color (on the current room the `▶` sits in its reverse-video
   bar). `Up`/`Down` or `k`/`j` move it, stopping at the ends; `g`/`G` go to
-  the first and last room. Moving switches nothing: a room passed is not
+  the first server's heading and the last room. Each server's heading is
+  a stop too (M2.2h5, decision 2A): `k` from its first room goes onto it,
+  with the `▶` before the name. Moving switches nothing: a room passed is not
   watched, so it is not loaded, opened (a joined thread, N91), or marked
   read (D§4.5), and the pane stays on the current room. `Enter` and
   `1`–`9` (and `Alt+1`–`9`) switch and go to the input, as chat clients do; `Right` or `l`
@@ -2255,7 +2261,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
   opens the switcher over it, whose `Enter` also goes to the input. `m`
-  mutes or unmutes the cursor's room (M2.2h3, D§8.14). Under
+  mutes or unmutes the cursor's room (M2.2h3, D§8.14). On a heading, `s`
+  chooses your status on that server (M2.2h5, D§8.14), and `Enter`, the
+  digits and `m` do nothing but say so in the status bar (`s sets your
+  status here`); `s` on a room says `s: on the server's heading`. Under
   60 columns there is no sidebar: `Left` opens the switcher in its place,
   whose `Enter` also goes to the input, and a
   terminal narrowed under 60 columns while the cursor is out goes back to
@@ -2927,7 +2936,9 @@ it (D§7.1).
   taken (N17).
 - **Each server** (decision 3A): a section per server of
   `servers.toml`, its name drawn as in the sidebar, marked `on the
-  server` (`set in another client` before slice h3): `dnd` (your status, §4.5.1), notifications paused and
+  server` (`set in another client` before slice h3): `status`, your
+  chosen status (§4.5.1), read-only, with what others see (`dnd` before
+  slice h5), notifications paused and
   until when (a mute of everything, §4.5.3), and the muted rooms by
   sidebar label, each with its end, in sidebar order; a thread of a
   muted room is not listed, and a thread muted on its own shows as
@@ -2940,9 +2951,10 @@ it (D§7.1).
   between a sign-in and Live, `Not known until the connection is live`
   (N102); while disconnected, the last values, `As of the last
   connection`, in the warning color: `Not connected: p and m send
-  nothing.` A server whose frame lists no `status` says `No mutes on
-  this server (no status capability).` The overlay ends with `p pauses
-  every server; m in the sidebar mutes a room.`
+  nothing.` A server whose frame lists no `status` says `No status or
+  mutes on this server (no status capability).` The overlay ends with `s
+  on a server's heading in the sidebar sets your status; p pauses every
+  server; m in the sidebar mutes a room.`
 - **Pause and mute** (slice h3, the M2.2h3 mockup, agreed 2026-12-06).
   Both are the server's setting, a `status` request with `mute`
   (§4.5.3), never `config.toml`'s. `p` in the Preferences opens the pause
@@ -2975,6 +2987,29 @@ it (D§7.1).
   `asking…`, and the key says so again instead of sending. The sidebar's
   muted mark is D§8.4's; `paused` in the status bar is D§8.1's (decision
   7A).
+- **Your status** (slice h5, the M2.2h5 mockup, agreed 2026-12-06). Your
+  chosen status is the server's, kept with your account and shown to
+  others, and can differ by server (§4.5.1), so it is set on the server's
+  heading in the sidebar (D§8.4), not here: `s` there opens a numbered
+  menu as h3's, for that server only, its cursor on the status in effect,
+  marked `●` (ASCII `*`). It offers what the server takes, each with what
+  others see: `Online` (others see online, or idle), `Do not disturb`
+  (dnd; nothing rings) and `Invisible` (offline) when `server.status`
+  lists them, and `None` (no status); a server that takes neither says
+  `Online and None only`. Other values of `server.status` are not offered
+  (N111). Choosing the status in effect sends nothing. It is sent as `me
+  {status}`; only the `you` that comes back, in the result or a `user`
+  notification, changes the screen (decision 5A, §4.5.2): a server that
+  keeps another value is shown as it is, `! Example Chat: your status is
+  None; it did not keep Invisible.` Errors, a server that is not live or
+  lists no `status`, and a connection that ends before the answer say
+  that nothing changed, as h3's; no answer in 30 s says so, and an answer
+  that comes later still changes the screen unless a newer one came
+  first. A `you` without `status` keeps the status shown (N112). Another
+  account (§3.3.3), or a server frame without `status`, drops it. One request at a time
+  per server, `asking…` on the heading meanwhile. Under 60 columns there
+  is no sidebar: `/status` comes with M3's commands. Idle reports do not
+  change: they report the presence, which is apart from the chosen status.
 
 ---
 

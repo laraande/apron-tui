@@ -43,13 +43,15 @@ type glyphs struct {
 	applied string
 	// A muted room's mark in the sidebar (slice M2.2h3).
 	muted string
+	// The status in effect in the status menu (slice M2.2h5).
+	chosen string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 "}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] "}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] ", chosen: "*"}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -465,6 +467,7 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 	if m.inRooms() {
 		want = m.cursor
 	}
+	head := m.inRooms() && m.cursorHead // the focus is a heading (M2.2h5)
 	add := func(l line, isRoom bool) {
 		rows = append(rows, l)
 		room = append(room, isRoom)
@@ -474,10 +477,15 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 		if i > 0 {
 			add(line{}, false)
 		}
-		add(line{sp(s.nameIn(w-1), stBold)}, false)
+		if head && want.srv == i {
+			focus = len(rows)
+		}
+		// Your status after the host, or after an untitled server's name
+		// (slice M2.2h5, decision 3A).
+		add(m.headRow(i, w-1), false)
 		if s.titled() {
 			// N78: always, as the web client does; cut from the left.
-			add(line{sp(cutLeft(s.host(), w-1), stFaint)}, false)
+			add(m.hostRow(&m.servers[i], w-1), false)
 		}
 		switch {
 		case s.problem != "":
@@ -493,7 +501,7 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			add(line{glyph("signed out", stFaint)}, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
-			if m.order[k].ref == want {
+			if !head && m.order[k].ref == want {
 				focus = len(rows)
 			}
 			add(m.roomRow(k, w-1), true)
@@ -513,10 +521,14 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 	if m.inRooms() {
 		want = m.cursor
 	}
+	head := m.inRooms() && m.cursorHead
 	k := 0
 	for i, s := range m.servers {
 		if i > 0 {
 			room = append(room, false)
+		}
+		if head && want.srv == i {
+			focus = len(room)
 		}
 		room = append(room, false)
 		if s.titled() {
@@ -526,7 +538,7 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 			room = append(room, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
-			if m.order[k].ref == want {
+			if !head && m.order[k].ref == want {
 				focus = len(room)
 			}
 			room = append(room, true)
@@ -548,7 +560,7 @@ func (m *Shell) roomRow(k, w int) line {
 	if n := numberAt(k); n > 0 {
 		num = string(rune('0'+n)) + " "
 	}
-	isCursor := m.inRooms() && row.ref == m.cursor
+	isCursor := m.cursorOn(row.ref)
 	head := line{glyph(num, stFaint)}
 	if isCursor {
 		head = line{glyph(g.mark, stMark)}
@@ -790,10 +802,18 @@ func (m *Shell) status(w int) line {
 			mute := ""
 			if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() {
 				mute = "m mute" + g.sep
+				if m.cursorHead {
+					// On a heading (slice M2.2h5).
+					mute = "s status" + g.sep
+				}
+			}
+			goHint := "Enter go" + g.sep
+			if m.cursorHead {
+				goHint = ""
 			}
 			hints = []string{
-				"j/k move" + g.sep + "Enter go" + g.sep + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
-				"j/k move" + g.sep + "Enter go" + g.sep + mute + "i back",
+				"j/k move" + g.sep + goHint + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + goHint + mute + "i back",
 				mute + "i back",
 				"i back",
 			}
@@ -819,7 +839,8 @@ func (m *Shell) status(w int) line {
 	// name, never dropped before them; a notice is cut first.
 	paused := ""
 	if !m.welcome {
-		paused = m.pausedText()
+		// With dnd before it (slice M2.2h5, decision 6A).
+		paused = m.quietText()
 	}
 	sepW0 := sanitize.Line(g.sep).Width()
 	pausedW := 0

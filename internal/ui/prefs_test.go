@@ -324,11 +324,11 @@ func TestPrefsServerKnown(t *testing.T) {
 		t.Errorf("before Live:\n%s", s)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Live}}, serverMsg{0, client.Quiet{On: true, DND: true}})
-	if s := section(); !strings.Contains(s, "dnd            on") || strings.Contains(s, "As of") {
+	if s := section(); !strings.Contains(s, "status         Do not disturb") || strings.Contains(s, "As of") {
 		t.Errorf("live:\n%s", s)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
-	if s := section(); !strings.Contains(s, "As of the last connection.") || !strings.Contains(s, "dnd            on") {
+	if s := section(); !strings.Contains(s, "As of the last connection.") || !strings.Contains(s, "status         Do not disturb") {
 		t.Errorf("disconnected:\n%s", s)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})

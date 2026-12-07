@@ -75,6 +75,11 @@ func FuzzShellView(f *testing.F) {
 					// server without one.
 					serverMsg{0, client.Notice{Text: paste}},
 					serverMsg{1, client.Notice{Text: title}},
+					// Your status (M2.2h5): the server's values, on the
+					// heading, in a notice, and in the menu.
+					serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title, Capabilities: []string{"status"}, Status: []string{draft, "dnd"}}}},
+					serverMsg{0, client.YourStatus{Value: title, Known: true}},
+					serverMsg{0, client.StatusResult{Asked: "dnd", Got: paste, Echoed: true}},
 					tea.BackgroundColorMsg{Color: color.White})
 				check(t, m, width, height)
 				for _, k := range []string{"esc", "k", "g", "space", "b", "G"} {
@@ -90,7 +95,10 @@ func FuzzShellView(f *testing.F) {
 					keys(m, k)
 					check(t, m, width, height)
 				}
-				keys(m, "i")
+				// The status menu on the first heading (M2.2h5).
+				keys(m, "s")
+				check(t, m, width, height)
+				keys(m, "esc", "i")
 			}
 			// The thread is current, and the switcher is over it, with the
 			// draft as its query (the user's text).

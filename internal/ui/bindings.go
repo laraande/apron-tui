@@ -54,6 +54,8 @@ const (
 	// Pausing and muting (slice M2.2h3).
 	actPause // pause notifications on every server, in the Preferences
 	actMute  // mute or unmute the sidebar cursor's room
+	// Your status (slice M2.2h5).
+	actStatus // choose your status on the sidebar cursor's server heading
 )
 
 // scope is where a key has its binding.
@@ -144,9 +146,9 @@ var bindings = []row{
 	{act: actPageUp, name: "Scroll the pane", keys: []binding{always("b", inSelection), extra("pgup", anywhere)}, works: true, help: "Page up"},
 	// The sidebar cursor (slice M2.2d4, the mockup's agreed options).
 	{act: actRooms, name: "Sidebar cursor", keys: []binding{always("left", inSelection), always("h", inSelection)}, works: true, help: "Rooms in the sidebar"},
-	{act: actCursorUp, name: "Sidebar cursor", keys: []binding{always("k", inRooms), always("up", inRooms)}, works: true, help: "Room above"},
-	{act: actCursorDown, name: "Sidebar cursor", keys: []binding{always("j", inRooms), always("down", inRooms)}, works: true, help: "Room below"},
-	{act: actCursorFirst, name: "Sidebar cursor", keys: []binding{always("g", inRooms)}, works: true, help: "First room"},
+	{act: actCursorUp, name: "Sidebar cursor", keys: []binding{always("k", inRooms), always("up", inRooms)}, works: true, help: "Row above"},
+	{act: actCursorDown, name: "Sidebar cursor", keys: []binding{always("j", inRooms), always("down", inRooms)}, works: true, help: "Row below"},
+	{act: actCursorFirst, name: "Sidebar cursor", keys: []binding{always("g", inRooms)}, works: true, help: "First server's heading"},
 	{act: actCursorLast, name: "Sidebar cursor", keys: []binding{always("G", inRooms)}, works: true, help: "Last room"},
 	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, then type"},
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
@@ -163,6 +165,9 @@ var bindings = []row{
 	// and 6A). /mute and /unmute come with the commands (M3).
 	{act: actPause, name: "Pause notifications", keys: []binding{always("p", inPrefs)}, works: true, help: "Pause notifications, or resume"},
 	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room"},
+	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
+	// mockup's decision 2A). /status comes with the commands (M3).
+	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).

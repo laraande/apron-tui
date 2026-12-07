@@ -189,6 +189,7 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `text4` |  | not recorded | not recorded | not recorded |
 | `text5` |  | not recorded | not recorded | not recorded |
 | `text6` |  | not recorded | not recorded | not recorded |
+| `text7` |  | not recorded | not recorded | not recorded |
 | `shift+enter` |  | ✓ | ✓ | → alt+enter |
 | `alt+enter` |  | ✓ | ✓ | ✓ |
 | `alt+x` |  | ✓ | ✓ | ✓ |

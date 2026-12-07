@@ -31,9 +31,9 @@
             │     [2mOff when NO_COLOR is set in the environment.[m                         │            
             │                                                                          │            
             │ [1mExample Chat[m[2m · on the server[m                                             │            
-            │   dnd            off                                                     │            
+            │   status         [2mnot known[m                                               │            
+            │     [2mThe server did not say.[m                                              │            
             │   notifications  [33mpaused[m until 18:00                                      │            
-            │     [2mUntil then, nothing rings, and nothing shows on the tab.[m             │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

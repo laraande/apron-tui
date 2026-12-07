@@ -1,0 +1,41 @@
+ [1mPreferences[m                        [2m↑ above[m 
+                                            
+ [1mAway and idle[m                              
+   away_after     10s               [2mdefault[m 
+     [2mAfter focus has been away this long,[m   
+     [2mthe status bar says away. A time such[m  
+     [2mas "30s", at most "24h".[m               
+   idle_after     5m                [2mdefault[m 
+     [2mWithout a key for this long, the room[m  
+     [2mon screen is no longer marked read. A[m  
+     [2mtime such as "5m", at most "24h".[m      
+                                            
+ [1mDisplay[m                                    
+   ascii          false              [2mlocale[m 
+     [2mtrue: ASCII glyphs; false: line[m        
+     [2mglyphs. Unset: from the locale (ASCII[m  
+     [2mwhen it is not UTF-8).[m                 
+   colour         on                [2mdefault[m 
+     [2mOff when NO_COLOR is set in the[m        
+     [2menvironment.[m                           
+                                            
+ [1mExample Chat[m[2m · on the server[m               
+   status         [33mInvisible[m                 
+     [2mOthers see you as offline.[m             
+     [2mNotifications ring as usual.[m           
+   notifications  on                        
+   muted rooms    none                      
+                                            
+ [1mHome Lab[m[2m · on the server[m                   
+   status         Online                    
+     [2mOthers see online, or idle while you[m   
+     [2mare away.[m                              
+   notifications  on                        
+   muted rooms    none                      
+                                            
+ [2mp pauses every server; in the sidebar (60[m  
+ [2mcolumns or wider), s on a server's heading[m 
+ [2msets your status and m mutes a room.[m       
+ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
+[1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
+-- no cursor
