@@ -83,6 +83,8 @@ var keySteps = []keyStep{
 	{"text4", "Type these 3 keys: 5hl", stepText, []string{"5hl"}, false},
 	// , (the Preferences, M2.2h1), assumed like i.
 	{"text5", "Type these 2 keys: 6,", stepText, []string{"6,"}, false},
+	// p (the pause in the Preferences, M2.2h3), assumed like i.
+	{"text6", "Type these 2 keys: 7p", stepText, []string{"7p"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},

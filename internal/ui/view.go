@@ -41,13 +41,15 @@ type glyphs struct {
 	dot string
 	// A setting a reload changed, in the Preferences (slice M2.2h2).
 	applied string
+	// A muted room's mark in the sidebar (slice M2.2h3).
+	muted string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ "}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 "}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* "}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] "}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -325,6 +327,10 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		m.overlayPrefs(out, w, h)
 		cur = nil
 	}
+	if m.menu != nil {
+		m.overlayMenu(out, w, h)
+		cur = nil
+	}
 	return out, cur
 }
 
@@ -561,8 +567,26 @@ func (m *Shell) roomRow(k, w int) line {
 	if r.unreadName() {
 		name = stBold
 	}
+	// Muted (the M2.2h3 mockup's decision 4A): 🔕 before the name, after
+	// a lock, as 🔒 (ASCII [m]), and the row dim; a thread muted with its
+	// room is dim without a mark of its own (N104). Unread marks stay at
+	// the end: mentions still ring there.
+	label := r.label(g, row.thread)
+	now := m.clock()
+	sc := m.servers[row.ref.srv].scopes[row.ref.id]
+	if sc.MutedAt(now) {
+		name = stFaint
+		if ownMute(r, sc, now) {
+			label = sanitize.Ident(g.muted + label.String())
+			if r.private {
+				// After the lock; the name as label has it, its marks
+				// stripped or its room_id (found by the code review).
+				label = sanitize.Ident(g.lock + g.muted + strings.TrimPrefix(r.label(g, row.thread).String(), g.lock))
+			}
+		}
+	}
 	room := max(w-head.width()-tail.width(), 0)
-	l := head.cat(line{sp(r.label(g, row.thread), name)}.fit(room)).cat(tail).fit(w)
+	l := head.cat(line{sp(label, name)}.fit(room)).cat(tail).fit(w)
 	switch {
 	case cur:
 		// Reverse video; what is bold stays bold in it, so the mark does
@@ -761,18 +785,50 @@ func (m *Shell) status(w int) line {
 				hints = []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
 			}
 		case top == modeRooms:
-			// The M2.2d4 mockup's hints, longest first.
+			// The M2.2d4 mockup's hints, longest first; m where the
+			// cursor's server takes mutes (slice M2.2h3).
+			mute := ""
+			if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() {
+				mute = "m mute" + g.sep
+			}
 			hints = []string{
-				"j/k move" + g.sep + "Enter go" + g.sep + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
-				"j/k move" + g.sep + "Enter go" + g.sep + "i back",
-				"Enter go" + g.sep + "i back",
+				"j/k move" + g.sep + "Enter go" + g.sep + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
+				"j/k move" + g.sep + "Enter go" + g.sep + mute + "i back",
+				mute + "i back",
+				"i back",
 			}
 		case top == modeHelp && m.filtering:
 			hint = "Enter keep" + g.sep + "Esc clear"
 		case top == modeHelp && len(m.filter) > 0:
 			hint = "Esc clear" + g.sep + "q close"
-		case top == modeHelp, top == modePrefs:
+		case top == modePrefs:
+			hints = []string{"p pause" + g.sep + "Esc close", "Esc close"}
+		case top == modeHelp:
 			hint = "Esc close"
+		}
+		if m.menu != nil {
+			hints = []string{"Esc back"}
+		}
+		if n := m.notice; n != nil {
+			// In place of the state and the server's name (the M2.2h3
+			// mockup); the reason waits.
+			items, reason = []sanitize.Safe{n.text}, sanitize.Safe{}
+		}
+	}
+	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
+	// name, never dropped before them; a notice is cut first.
+	paused := ""
+	if !m.welcome {
+		paused = m.pausedText()
+	}
+	sepW0 := sanitize.Line(g.sep).Width()
+	pausedW := 0
+	if paused != "" {
+		pausedW = sepW0 + sanitize.Line(paused).Width()
+	}
+	if n := m.notice; n != nil && !m.welcome {
+		if room := w - badge.text.Width() - 1 - pausedW; items[0].Width() > room {
+			items[0] = sanitize.Fit(items[0], max(room, 0))
 		}
 	}
 	hintSt := stFaint
@@ -782,7 +838,7 @@ func (m *Shell) status(w int) line {
 	}
 	sepW := sanitize.Line(g.sep).Width()
 	need := func(n int, withHint bool) int {
-		t := badge.text.Width()
+		t := badge.text.Width() + pausedW
 		for i, it := range items[:n] {
 			t += it.Width()
 			if i == 0 {
@@ -817,7 +873,18 @@ func (m *Shell) status(w int) line {
 		} else {
 			l = append(l, glyph(g.sep, stFaint))
 		}
-		l = append(l, sp(it, stPlain))
+		st := stPlain
+		if m.notice != nil && !m.welcome {
+			st = m.notice.st
+		}
+		l = append(l, sp(it, st))
+	}
+	if paused != "" && l.width()+pausedW <= w {
+		sep := glyph(g.sep, stFaint)
+		if len(l) == 1 {
+			sep = glyph(" ", stPlain)
+		}
+		l = append(l, sep, glyph(paused, stWarn))
 	}
 	// The reason comes last, cut to the room left: it can be long (a path),
 	// and must not push the state and the name out.

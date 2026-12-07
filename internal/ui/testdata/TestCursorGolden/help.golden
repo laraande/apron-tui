@@ -35,9 +35,9 @@
                     │   [1m→[m[2m, [m[1ml[m               Back to the messages                │                    
                     │   [1m?[m                  This help                           │                    
                     │   [1m,[m                  Preferences                         │                    
+                    │   [1mm[m                  Mute or unmute this room            │                    
                     │                                                          │                    
                     │ [1mPreferences (F2)[m                                         │                    
-                    │   [1me[m                  Edit config.toml, then apply it     │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

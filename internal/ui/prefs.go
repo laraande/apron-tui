@@ -112,7 +112,7 @@ func (m *Shell) prefsCheck(msg prefsCheckMsg) {
 // prefsKey handles a key while the Preferences are open, as helpKey does.
 func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	body := max(m.prefsGeom(m.width, m.height).rows-3, 1)
-	if a := lookup(k, modePrefs, false); a == actPrefsEdit || a == actPrefsReload {
+	if a := lookup(k, modePrefs, false); a == actPrefsEdit || a == actPrefsReload || a == actPause {
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}
@@ -177,6 +177,9 @@ func (m *Shell) prefsFooter(w int, scrolls bool) line {
 	}
 	if p != nil && p.Reload != nil {
 		keys = append(keys, "r reload")
+	}
+	if m.anyMutes() {
+		keys = append([]string{"p pause"}, keys...)
 	}
 	scroll := []string(nil)
 	if scrolls {
@@ -397,7 +400,8 @@ func (m *Shell) prefsRows(w int) []line {
 	for i := range m.servers {
 		s := &m.servers[i]
 		// The server's name is drawn through sanitize, as in the sidebar.
-		head(line{sp(s.nameIn(max(w/2, 1)), stBold), glyph(m.glyphs().sep+"set in another client", stFaint)})
+		// "on the server": set here or in another client (slice M2.2h3).
+		head(line{sp(s.nameIn(max(w/2, 1)), stBold), glyph(m.glyphs().sep+"on the server", stFaint)})
 		switch {
 		case s.youID == "" || s.signedOut:
 			text("Not known until signed in.", stFaint)
@@ -407,8 +411,11 @@ func (m *Shell) prefsRows(w int) []line {
 			// marker; the session sends it once Live (the spec review).
 			text("Not known until the connection is live.", stFaint)
 			continue
+		case s.hasStatusKnown && !s.mutes() && !s.quiet.DND:
+			text("No mutes on this server (no status capability).", stFaint)
+			continue
 		case !s.live:
-			text("As of the last connection.", stFaint)
+			text("As of the last connection. Not connected: p and m send nothing.", stWarn)
 		}
 		now := m.clock()
 		dnd, dndDoes := plain("off"), ""
@@ -416,7 +423,9 @@ func (m *Shell) prefsRows(w int) []line {
 			dnd, dndDoes = line{glyph("on", stWarn)}, "Nothing rings, and nothing shows on the tab."
 		}
 		setting("dnd", dnd, "", dndDoes)
-		if s.quiet.Paused && (s.quiet.Until.IsZero() || now.Before(s.quiet.Until)) {
+		if s.asking("") {
+			setting("notifications", line{glyph("asking"+m.glyphs().ell, stFaint)}, "", "")
+		} else if s.quiet.Paused && (s.quiet.Until.IsZero() || now.Before(s.quiet.Until)) {
 			v, does := line{glyph("paused", stWarn)}, "Nothing rings, and nothing shows on the tab."
 			if until, ok := m.endOf(s.quiet.Until, now); ok {
 				v = append(v, glyph(" until "+until, stPlain))
@@ -443,7 +452,27 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(name, r, "", does)
 		}
 	}
+	if m.anyMutes() {
+		gap()
+		how := "p pauses every server; m in the sidebar mutes a room."
+		if m.width < narrowWidth {
+			// No sidebar: /mute comes with the commands (M3).
+			how = "p pauses every server; m in the sidebar (60 columns or wider) mutes a room."
+		}
+		text(how, stFaint)
+	}
 	return out
+}
+
+// anyMutes reports whether a server takes mutes (its server frame lists
+// status): p and m can do something.
+func (m *Shell) anyMutes() bool {
+	for i := range m.servers {
+		if m.servers[i].mutes() {
+			return true
+		}
+	}
+	return false
 }
 
 // recordState is the status record's row: on, asking, or off and why.

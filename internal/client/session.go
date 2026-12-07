@@ -129,6 +129,9 @@ type Session struct {
 	// cmds runs a function on the session loop (Retry); with nil between
 	// connections.
 	cmds chan func(*loop)
+	// runCtx is Run's context, for the events of a command run between
+	// connections (SetMute).
+	runCtx context.Context
 	// rand returns a number in [0, 1) for the jitter; tests replace it.
 	rand func() float64
 	// st is the state kept across connections, for tests: read it only
@@ -276,6 +279,13 @@ type sessionState struct {
 	// coming (§4.5.4): Quiet and RoomScope keep their last values (N102).
 	quiet     Quiet
 	holdScope bool
+	// bare are the scopes of listed rooms without a read state (a thread
+	// not opened, a room of a server without history) that a mute
+	// reached: their RoomScope is sent too (§4.5.3; found by the M2.2h3
+	// reviews). mutesChanged: a status came since they were last
+	// looked for.
+	bare         map[string]*scopeState
+	mutesChanged bool
 	// recordWork is how many room records were decoded, for tests that
 	// bound the work (the Pi budget).
 	recordWork int
@@ -322,6 +332,10 @@ type loop struct {
 	// none runs (view.go).
 	viewDue *time.Timer
 
+	// muteReqs are the status requests with mute that wait for their
+	// reply, by id (mute.go).
+	muteReqs map[string]*muteReq
+
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
 	queue   []string             // rooms waiting for a slot, in order
@@ -354,6 +368,7 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}}
 	s.st = st
+	s.runCtx = ctx
 	var bo backoff
 	for {
 		cctx, cancel := context.WithCancel(ctx)
@@ -362,6 +377,10 @@ func (s *Session) Run(ctx context.Context) error {
 		l.stopTimers()
 		l.endConnection()
 		l.releaseAll(cancel)
+		// The mutes asked for and not answered (slice M2.2h3).
+		for _, r := range l.lostMutes() {
+			s.emit(ctx, r)
+		}
 		// A change that waited for its RoomView is sent now, and the
 		// counts the last turn changed.
 		s.sendView(st, func(e Event) { s.emit(ctx, e) }, false)
@@ -1058,6 +1077,9 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
+	if l.muteTimeout(id) {
+		return nil
+	}
 	switch id {
 	case l.probeID:
 		// N6: as unsupported: the rooms come with their messages.
@@ -1079,6 +1101,9 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
+	if l.muteReply(call.ID, err) {
+		return nil
+	}
 	if r, ok := l.byReq[call.ID]; ok {
 		l.historyReply(r, res, err)
 		return nil

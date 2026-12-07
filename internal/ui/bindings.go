@@ -51,6 +51,9 @@ const (
 	// In the Preferences (slice M2.2h2).
 	actPrefsEdit   // edit config.toml in the editor, then apply it
 	actPrefsReload // read config.toml again, and apply it
+	// Pausing and muting (slice M2.2h3).
+	actPause // pause notifications on every server, in the Preferences
+	actMute  // mute or unmute the sidebar cursor's room
 )
 
 // scope is where a key has its binding.
@@ -156,6 +159,10 @@ var bindings = []row{
 	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
 	{act: actPrefsEdit, name: "Edit config.toml", keys: []binding{always("e", inPrefs)}, works: true, help: "Edit config.toml, then apply it"},
 	{act: actPrefsReload, name: "Reload config.toml", keys: []binding{always("r", inPrefs)}, works: true, help: "Read config.toml again, apply it"},
+	// The server's mutes (§4.5.3; slice M2.2h3, the mockup's decisions 1A
+	// and 6A). /mute and /unmute come with the commands (M3).
+	{act: actPause, name: "Pause notifications", keys: []binding{always("p", inPrefs)}, works: true, help: "Pause notifications, or resume"},
+	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).

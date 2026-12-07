@@ -142,12 +142,21 @@ func (s *server) namePeople() {
 func (r *room) label(g glyphs, thread bool) sanitize.Safe {
 	switch {
 	case r.private:
-		return sanitize.Ident(g.lock + r.name().String())
+		// A title that starts with the muted mark would pass for a muted
+		// room: the mark goes (slice M2.2h3), and a lock with it, in any
+		// order (found by the re-check of the M2.2h3 fixes).
+		n := unprefixed(r.name().String())
+		if n == "" {
+			n = r.id
+		}
+		return sanitize.Ident(g.lock + n)
 	case thread:
 		// A public thread has no # in front, so a title that starts with
 		// a lock would pass for a private thread: the lock goes (found by
-		// the M2.2c security review).
-		if n := unlocked(r.name().String()); n != "" {
+		// the M2.2c security review); and the muted mark, both together
+		// (found by the M2.2h3 security review: "🔕🔒 x" lost only its
+		// 🔕).
+		if n := unprefixed(r.name().String()); n != "" {
 			return sanitize.Ident(n)
 		}
 		return sanitize.Ident(r.id)
@@ -172,6 +181,31 @@ func unlocked(name string) string {
 	}
 }
 
+// unmarked is name without the muted marks of both modes and spaces at
+// its start (slice M2.2h3), as unlocked.
+func unmarked(name string) string {
+	for {
+		n := strings.TrimLeft(name, " \U0001F515\uFE0F\uFE0E")
+		n = strings.TrimPrefix(n, strings.TrimSpace(asciiShell.muted))
+		if n == name {
+			return n
+		}
+		name = n
+	}
+}
+
+// unprefixed is name without the locks and the muted marks at its start,
+// in any order (a public thread's title: neither may be forged).
+func unprefixed(name string) string {
+	for {
+		n := unmarked(unlocked(name))
+		if n == name {
+			return n
+		}
+		name = n
+	}
+}
+
 // sortKey orders rooms by the name shown, case and a leading # ignored,
 // then by room_id (docs/DESIGN.md §8.4). A leading lock is ignored for
 // every room: a public thread is shown without it, and one whose title is
@@ -179,7 +213,7 @@ func unlocked(name string) string {
 func sortKey(r *room) string {
 	n := strings.TrimPrefix(r.name().String(), "#")
 	if !r.private {
-		n = unlocked(n)
+		n = unprefixed(n)
 		if n == "" {
 			n = r.id
 		}

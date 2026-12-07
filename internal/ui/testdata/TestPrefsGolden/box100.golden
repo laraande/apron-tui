@@ -1,8 +1,8 @@
 [1mExample Chat[m            [2m│[m                                                                           
 [2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
 [7m1 [m[7m#general[m[7m  [m│ [1mPreferences[m                                                       [2m↓ more[m │            
-[2m2 [m#ops      │                                                                          │            
-[2m3 [m#random   │ [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m                       │            
+[2m2 [m[2m🔕 #ops[m   │                                                                          │            
+[2m3 [m[2m🔕 #random[m│ [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m                       │            
             │ [2mTo change: edit it, then restart apron-tui.[m                              │            
 [1mhome.example[m│                                                                          │            
 [2msigned out[m  │ [1mNotifications[m                                                            │            
@@ -29,13 +29,13 @@
             │   colour         on                                              [2mdefault[m │            
             │     [2mOff when NO_COLOR is set in the environment.[m                         │            
             │                                                                          │            
-            │ [1mExample Chat[m[2m · set in another client[m                                     │            
+            │ [1mExample Chat[m[2m · on the server[m                                             │            
             │   dnd            off                                                     │            
             │   notifications  [33mpaused[m until 18:00                                      │            
             │     [2mUntil then, nothing rings, and nothing shows on the tab.[m             │            
             │   muted rooms    #ops[2m until 17:30[m                                        │            
-            │ [2mj/k scroll[m[2m · [m[2mEsc or q close[m                                              │            
+            │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  
-[1;47;30m PREFS [m live[2m · [mExample Chat                                                                [2mEsc close[m
+[1;47;30m PREFS [m live[2m · [mExample Chat[2m · [m[33mpaused until 18:00[m                                 [2mp pause · Esc close[m
 -- no cursor

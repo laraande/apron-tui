@@ -144,7 +144,8 @@ func TestHelpFilter(t *testing.T) {
 			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry (on a failure row)", "This help",
 			"Preferences", "Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
-			"Back to the messages", "This help", "Preferences", "Edit config.toml, then apply it", "Read config.toml again, apply it"}},
+			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Edit config.toml, then apply it",
+			"Read config.toml again, apply it", "Pause notifications, or resume"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},
 		{"pgup", []string{"Page up"}},
@@ -152,7 +153,7 @@ func TestHelpFilter(t *testing.T) {
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
-			"Room by number", "Room above", "Room below", "First room", "Last room"}},
+			"Room by number", "Room above", "Room below", "First room", "Last room", "Mute or unmute this room"}},
 		{"?", []string{"This help", "This help"}},
 		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
 		{"left", []string{"Rooms in the sidebar"}},                              // ← by its name (M2.2d4)
@@ -297,7 +298,7 @@ func TestHelpScrollAfterResize(t *testing.T) {
 	m := shellWith(Options{}, 72, 14, nil)
 	m.welcome = false
 	keys(m, "f1")
-	keys(m, slices.Repeat([]string{"j"}, 40)...) // to the end
+	keys(m, slices.Repeat([]string{"j"}, 60)...) // to the end
 	feed(m, tea.WindowSizeMsg{Width: 72, Height: 20})
 	mx := m.helpMaxScroll()
 	keys(m, "k")

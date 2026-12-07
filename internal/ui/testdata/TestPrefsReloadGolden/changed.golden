@@ -20,8 +20,8 @@
             │   away_after     10s                                             [2mdefault[m │            
             │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
             │     [2mtime such as "30s", at most "24h".[m                                   │            
-            │ [2me edit[m[2m · [m[2mr reload[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                          │            
+            │ [2mp pause[m[2m · [m[2me edit[m[2m · [m[2mr reload[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  
-[1;47;30m PREFS [m live[2m · [mExample Chat                                                                [2mEsc close[m
+[1;47;30m PREFS [m live[2m · [mExample Chat                                                      [2mp pause · Esc close[m
 -- no cursor

@@ -1,0 +1,27 @@
+ [1mPreferences[m                         [2m↓ more[m 
+                                            
+ No config.toml: every setting is its       
+ default.                                   
+ [2mTo change: create config.toml, then[m        
+ [2mrestart apron-tui.[m                         
+                                            
+ [1mNotifications[m                              
+   notify         ["status"]        [2mdefault[m 
+     [2mHow you are told: "status", a mark on[m  
+     [2mthe terminal's tab; "bell". [] for[m     
+     [2mnone.[m                                  
+   notify_about   mentions, replies,        
+                  private                   
+┌─────────────────────────────────────────┐ 
+│ [1mPause notifications[m                     │ 
+│ [2mon Example Chat (Home Lab has no mutes)[m │ 
+│                                         │ 
+│ [7m1  [m[7mFor 1 hour[m[7m      [m[7muntil 10:50[m[7m         [m │ 
+│ [2m2  [mFor 8 hours     [2muntil 17:50[m          │ 
+│ [2m3  [mUntil tomorrow  [2mDec 5 09:00[m          │ 
+│ [2m4  [mUntil I resume                       │ 
+│                                         │ 
+│ [2m1–4 or j/k Enter · Esc[m                  │ 
+└─────────────────────────────────────────┘ 
+[1;47;30m PREFS [m live[2m · [mExample Chat         [2mEsc back[m
+-- no cursor

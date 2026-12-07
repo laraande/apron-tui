@@ -1,0 +1,23 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m🔒 ada, bo[m│ [1mPreferences[m                                                       [2m↓ more[m │            
+[2m2 [m#design-re│                                                                          │            
+[2m3 [m#general  │ No config.toml: eve┌────────────────────────────────┐                    │            
+[2m4 [m#ops      │ [2mTo change: create c[m│ [1mPause notifications[m            │[2m.[m                   │            
+[2m5 [m[2m ↳ [mdeploy │                    │ [2mon Example Chat and Home Lab[m   │                    │            
+[2m6 [m[2m ↳ [mpager r│ [1mNotifications[m      │                                │                    │            
+[2m7 [m#random   │   notify         ["│ [7m1  [m[7mResume all[m[7m                 [m │            [2mdefault[m │            
+            │     [2mHow you are tol[m│ [2m2  [mFor 1 hour      [2muntil 10:50[m │[2ml's tab; "bell". [][m │            
+[1mHome Lab[m    │     [2mfor none.[m      │ [2m3  [mFor 8 hours     [2muntil 17:50[m │                    │            
+[2mhome.example[m│   notify_about   me│ [2m4  [mUntil tomorrow  [2mDec 5 09:00[m │            [2mdefault[m │            
+[2m8 [m#rm-1a07d4│     [2mWhat for: "ment[m│ [2m5  [mUntil I resume              │[2me" (rooms),[m         │            
+[2m9 [m#rm-4f2a91│     [2m"joined" (every[m│                                │                    │            
+[2m  [m#rm-8c11e0│   status record  [33mof[m│ [2m1–5 or j/k Enter · Esc[m         │                    │            
+[2m  [m#rm-c07e3b│     [2mnotify leaves o[m└────────────────────────────────┘                    │            
+[2m  [m#rm-f3d2a6│                                                                          │            
+            │ [1mAway and idle[m                                                            │            
+            │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m PREFS [m live[2m · [mExample Chat[2m · [m[33mpaused (1 of 2)[m                                               [2mEsc back[m
+-- no cursor

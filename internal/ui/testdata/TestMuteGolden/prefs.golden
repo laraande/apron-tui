@@ -1,0 +1,41 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m🔒 🔕 ada,[m│ [1mPreferences[m                                                       [2m↓ more[m │            
+[2m2 [m#design-re│                                                                          │            
+[2m3 [m#general  │ No config.toml: every setting is its default.                            │            
+[2m4 [m[2m🔕 #ops[m   │ [2mTo change: create config.toml, then restart apron-tui.[m                   │            
+[2m5 [m[2m ↳ [m[2mdeploy [m│                                                                          │            
+[2m6 [m[2m ↳ [mpager r│ [1mNotifications[m                                                            │            
+[2m7 [m[2m🔕 #random[m│   notify         ["status"]                                      [2mdefault[m │            
+            │     [2mHow you are told: "status", a mark on the terminal's tab; "bell". [][m │            
+[1mHome Lab[m    │     [2mfor none.[m                                                            │            
+[2mhome.example[m│   notify_about   mentions, replies, private                      [2mdefault[m │            
+[2m8 [m#rm-1a07d4│     [2mWhat for: "mentions", "replies" (to you), "private" (rooms),[m         │            
+[2m9 [m#rm-4f2a91│     [2m"joined" (every room you joined).[m                                    │            
+[2m  [m#rm-8c11e0│   status record  [33moff[m                                                     │            
+[2m  [m#rm-c07e3b│     [2mnotify leaves out "status".[m                                          │            
+[2m  [m#rm-f3d2a6│                                                                          │            
+            │ [1mAway and idle[m                                                            │            
+            │   away_after     10s                                             [2mdefault[m │            
+            │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
+            │     [2mtime such as "30s", at most "24h".[m                                   │            
+            │   idle_after     5m                                              [2mdefault[m │            
+            │     [2mWithout a key for this long, the room on screen is no longer marked[m  │            
+            │     [2mread. A time such as "5m", at most "24h".[m                            │            
+            │                                                                          │            
+            │ [1mDisplay[m                                                                  │            
+            │   ascii          false                                            [2mlocale[m │            
+            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale.[m      │            
+            │   colour         on                                              [2mdefault[m │            
+            │     [2mOff when NO_COLOR is set in the environment.[m                         │            
+            │                                                                          │            
+            │ [1mExample Chat[m[2m · on the server[m                                             │            
+            │ [2mNot known until signed in.[m                                               │            
+            │                                                                          │            
+            │ [1mHome Lab[m[2m · on the server[m                                                 │            
+            │ [2mNot known until signed in.[m                                               │            
+            │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m PREFS [m live[2m · [mExample Chat[2m · [m[33mpaused (1 of 2)[m                                    [2mp pause · Esc close[m
+-- no cursor
