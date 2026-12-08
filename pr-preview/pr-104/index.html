@@ -127,17 +127,18 @@ table+.key,.quiet+.key{margin-top:8px}
 <article class="day today">
  <h2><span class="tag">Today</span> <a class="self" href="journal/2026-12.html#2026-12-08">Tuesday 8 December 2026</a></h2>
  <dl>
-  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): your status (M2.2h5)"><a href="https://github.com/laraande/apron-tui/pull/100">#100</a> <span class="id">M2.2h5</span> your status</li><li class="off" title="chore(claude): pr-ready and handoff skills, and a gate on opening PRs"><a href="https://github.com/laraande/apron-tui/pull/101">#101</a> pr-ready and handoff skills, and a gate on opening PRs</li><li class="off" title="docs(plan): a review of the whole codebase after M2.4"><a href="https://github.com/laraande/apron-tui/pull/102">#102</a> a review of the whole codebase after M2.4</li></ul></dd>
-  <dt>To plan</dt><dd>1 of 3 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="ci(pages): list only the mockups a pull request changes in its preview comment"><a href="https://github.com/laraande/apron-tui/pull/103">#103</a> list only the mockups a pull request changes in its preview comment</li><li class="off" title="docs(plan): M2.2 done"><a href="https://github.com/laraande/apron-tui/pull/104">#104</a> M2.2 done</li></ul></dd>
-  <dt>Reviews</dt><dd><details><summary>what the reviews of 3 merged PRs found</summary>
+  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): your status (M2.2h5)"><a href="https://github.com/laraande/apron-tui/pull/100">#100</a> <span class="id">M2.2h5</span> your status</li><li class="off" title="chore(claude): pr-ready and handoff skills, and a gate on opening PRs"><a href="https://github.com/laraande/apron-tui/pull/101">#101</a> pr-ready and handoff skills, and a gate on opening PRs</li><li class="off" title="docs(plan): a review of the whole codebase after M2.4"><a href="https://github.com/laraande/apron-tui/pull/102">#102</a> a review of the whole codebase after M2.4</li><li class="off" title="ci(pages): list only the mockups a pull request changes in its preview comment"><a href="https://github.com/laraande/apron-tui/pull/103">#103</a> list only the mockups a pull request changes in its preview comment</li></ul></dd>
+  <dt>To plan</dt><dd>1 of 4 in the plan</dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="docs(plan): M2.2 done"><a href="https://github.com/laraande/apron-tui/pull/104">#104</a> M2.2 done</li></ul></dd>
+  <dt>Reviews</dt><dd><details><summary>what the reviews of 4 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/100">#100</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 5 findings, 4 fixed.</li><li><b>Re-check of the fixes:</b> found that a late answer could undo a newer one&#39;s.</li><li><b>Security review:</b> no findings; every new path of server text to the screen goes through <code>sanitize</code>.</li><li><b>Spec-architect review:</b> no must-fix; v10 and v11 agree on everything this slice uses.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/101">#101</a></p><ul><li><b>Code review (high):</b> 9 findings, all fixed:</li><li><b>Security review:</b> 1 finding, fixed.</li><li><b>Re-check of the fixes:</b> 10 findings, against the rewritten gate.</li><li><b>Short review of the two later commits</b> (CI and merge watching, usage tracking, the BACKLOG items): 2 findings, both fixed.</li><li><b>Spec review:</b> not needed (no protocol code).</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/102">#102</a></p><ul><li><b>Code review (high):</b> 10 findings, 9 fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Re-check of the fixes:</b> no findings.</li><li><b>Spec review:</b> not needed (docs only, no protocol content).</li></ul>
+   <p><a href="https://github.com/laraande/apron-tui/pull/103">#103</a></p><ul><li><b>Code review</b> (high): one bug and five nits, all fixed:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>: no issues.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>9 runs: 7 passed, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>9 runs: 8 passed, 1 running · median 1 min</dd>
-  <dt>PRs</dt><dd>open to merge: median 14 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
+  <dt>CI</dt><dd>11 runs: 9 passed, 2 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>11 runs: 9 passed, 2 running · median 1 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 13 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
  </dl>
 </article>
 <article class="day">
@@ -222,7 +223,7 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/69">#69</a></p><ul><li><b>Security review:</b> one finding, fixed.</li><li><b>Code review:</b> six findings, all fixed:</li><li><b>Re-check of the fixes:</b> five findings, fixed by hand:</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/70">#70</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), all fixed with a test that failed first:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): no spec MUST broken.</li><li><b>Re-check of the fixes</b> (spec-architect): no blocking bug.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>66 runs: 60 passed, 6 cancelled · median 2 min</dd>
+  <dt>CI</dt><dd>67 runs: 61 passed, 6 cancelled · median 2 min</dd>
   <dt>CodeQL</dt><dd>65 runs: 65 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 29 min, longest 7 h 27 min (<a href="https://github.com/laraande/apron-tui/pull/55">#55</a>)</dd>
  </dl>
@@ -292,7 +293,7 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/33">#33</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>):</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec-architect review</b>:</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/34">#34</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 9 findings, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect), 3 findings beyond the code review:</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>45 runs: 33 passed, <span class="bad">1 failed</span> (test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46916121809">main</a>), 3 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46956158745">m1/keys-record</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46951751051">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46939772116">main</a>), 8 cancelled · median 1 min</dd>
+  <dt>CI</dt><dd>46 runs: 34 passed, <span class="bad">1 failed</span> (test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46916121809">main</a>), 3 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46956158745">m1/keys-record</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46951751051">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46939772116">main</a>), 8 cancelled · median 1 min</dd>
   <dt>CodeQL</dt><dd>45 runs: 45 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 12 min, longest 1 h 41 min (<a href="https://github.com/laraande/apron-tui/pull/24">#24</a>)</dd>
  </dl>
