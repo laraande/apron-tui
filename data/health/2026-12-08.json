@@ -1,14 +1,14 @@
 {
  "date": "2026-12-08",
- "commit": "e82ddf94f8616be4b3ad0bb3d304ebbf6ecd9064",
+ "commit": "10751dc9329c27af2e6f4d857260bbcbc9165f52",
  "lines": {
   "ci": 843,
-  "docs": 13146,
+  "docs": 13105,
   "integration": 187,
-  "production": 23351,
+  "production": 23368,
   "testdata": 6550,
   "testinfra": 794,
-  "tests": 31406,
+  "tests": 31571,
   "tooling": 12784,
   "website": 14381
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 4247,
-   "tests": 8135
+   "code": 4264,
+   "tests": 8300
   },
   {
    "path": "cmd/apron-tui",
@@ -102,8 +102,8 @@
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 1237,
- "avg_cyclo": 5.48,
+ "funcs": 1250,
+ "avg_cyclo": 5.43,
  "hot": [
   {
    "score": 95,
@@ -175,11 +175,11 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1700
+   "lines": 1531
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1398
+   "lines": 1396
   },
   {
    "file": "internal/ui/view.go",
