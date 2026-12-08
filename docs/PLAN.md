@@ -207,9 +207,10 @@ into d (message rows) and e (state rows) on 2026-12-03. The removed-account row 
 
 ## Now
 
-Between increments. Next comes the client refactor, docs/BACKLOG.md "One
-wire layer for `Session` and `Bare`", as its own PR. Then M2.3 is sliced:
-its slice list is proposed, not yet agreed, and goes here once it is.
+Between increments. The client refactor (one wire layer for `Session`
+and `Bare`, `internal/client/wire.go`) is in review as its own PR. Then
+M2.3 is sliced: its slice list is proposed, not yet agreed, and goes here
+once it is.
 
 ## Next
 

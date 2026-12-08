@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -26,17 +24,14 @@ var ErrLost = errors.New("connection lost")
 // itself, so a finish is never sent on a connection that is signed in to an
 // account, which would add the identity to that account (§4.12.4; S-L3).
 type Bare struct {
-	conn   *proto.Conn
-	ctx    context.Context // the connection's life: writes are bounded by it
-	cancel context.CancelFunc
-	done   chan struct{} // closed when the connection is lost or closed
-	runErr error         // why it was lost; read after done is closed
+	wire                      // the connection: writes, pings, silence (wire.go)
+	cancel context.CancelFunc // ends the connection's life
+	done   chan struct{}      // closed when the connection is lost or closed
+	runErr error              // why it was lost; read after done is closed
 	agent  string
 	closed sync.Once
 
-	last   atomic.Int64 // when a frame or pong last arrived, Unix ns
-	silent atomic.Int64 // the silence that counts as dead, ns
-	pings  chan float64 // the ping of a later server frame (§3.1)
+	pings chan float64 // the ping of a later server frame (§3.1)
 
 	mu     sync.Mutex
 	server proto.Server
@@ -118,31 +113,29 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 		return nil, err
 	}
 	b := &Bare{done: make(chan struct{}), agent: cfg.Agent, pings: make(chan float64, 1)}
-	b.alive()
-	ws, err := dial(ctx, &cfg, b.alive)
+	ws, err := dial(ctx, &cfg, b.heard)
 	if err != nil {
 		return nil, err
 	}
 	rctx, cancel := context.WithCancel(context.Background())
-	b.ctx, b.cancel = rctx, cancel
+	b.cancel = cancel
 	log := cfg.Log
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
 	first := make(chan proto.Frame, 1)
-	tr := &wsTransport{c: ws, frames: cfg.Frames, onRead: b.alive}
-	b.conn = proto.NewConn(tr, bareHandler{first: first, once: &sync.Once{}, b: b}, cfg.Log)
+	b.open(rctx, ws, cfg.Frames, bareHandler{first: first, once: &sync.Once{}, b: b}, cfg.Log)
 	go func() {
 		b.runErr = b.conn.Run(rctx)
 		if rctx.Err() == nil {
 			// docs/DESIGN.md §9.6: how the connection ended, for --debug.
-			attrs := []any{"conn_state", "disconnected", "reason", lostReason(b.runErr, nil), "err", fmt.Sprint(b.runErr)}
+			attrs := []any{"conn_state", "disconnected", "reason", b.lostReason(b.runErr), "err", fmt.Sprint(b.runErr)}
 			var ce websocket.CloseError
 			if errors.As(b.runErr, &ce) {
 				attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
 			}
-			if n := b.last.Load(); n != 0 {
-				attrs = append(attrs, "since_last_frame", time.Since(time.Unix(0, n)).Round(time.Millisecond).String())
+			if t := b.lastHeard(); !t.IsZero() {
+				attrs = append(attrs, "since_last_frame", time.Since(t).Round(time.Millisecond).String())
 			}
 			log.Info("connection ended", attrs...)
 		}
@@ -156,7 +149,7 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 	case f = <-first:
 	case <-b.done:
 		b.Close()
-		return nil, b.ended(lostReason(b.runErr, nil))
+		return nil, b.ended(b.lostReason(b.runErr))
 	case <-wait.C:
 		b.Close()
 		return nil, &DialError{Reason: fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second))}
@@ -169,76 +162,38 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 		b.Close()
 		return nil, &DialError{Reason: "this is not an Apron server (unexpected first frame)"}
 	}
-	b.setSilent(srv.Ping)
-	go b.pingLoop(rctx, ws, srv.Ping)
+	// Set before DialBare returns, so Silent holds from the start; the
+	// pings then belong to pingLoop.
+	b.setPing(srv.Ping)
+	go b.pingLoop(rctx)
 	return b, nil
 }
 
-// setSilent sets the silence check of a Session (docs/DESIGN.md §5.2 step
-// 3): 2 × the ping interval + 10 s.
-func (b *Bare) setSilent(sec float64) {
-	interval := WSPingInterval
-	if sec > 0 && !math.IsNaN(sec) {
-		interval = clampPing(sec)
-	}
-	b.silent.Store(int64(2*interval + 10*time.Second))
-}
-
-// pingLoop pings with the interval of the latest server frame: a later
-// frame restarts the pings, as a Session's applyServer does.
-func (b *Bare) pingLoop(ctx context.Context, ws *websocket.Conn, sec float64) {
+// pingLoop pings while the connection lives (docs/DESIGN.md §7.3 step 7):
+// the server's ping (§1), or WebSocket pings when it advertises none (N41).
+// A later server frame restarts the pings with its interval, as a
+// Session's applyServer does.
+func (b *Bare) pingLoop(ctx context.Context) {
+	defer b.stopPing()
 	for {
-		pctx, stop := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func(sec float64) {
-			defer close(done)
-			b.ping(pctx, ws, sec)
-		}(sec)
 		select {
 		case <-ctx.Done():
-			stop()
-			<-done
 			return
-		case next := <-b.pings:
-			stop()
-			<-done
-			sec = next
-			b.setSilent(sec)
+		case <-b.pingTick():
+			b.sendPing() // a failed write shows up as a lost connection
+		case sec := <-b.pings:
+			b.setPing(sec)
 		}
 	}
 }
-
-func (b *Bare) alive() { b.last.Store(time.Now().UnixNano()) }
 
 // Silent reports a connection that has not heard from the server for
-// longer than a Session allows: it may be dead without having been closed
-// (a NAT or Wi-Fi drop while the user was in the browser), so a finish is
-// better sent on a new connection (docs/DESIGN.md §7.3 step 9).
-func (b *Bare) Silent() bool {
-	return time.Since(time.Unix(0, b.last.Load())) > time.Duration(b.silent.Load())
-}
-
-// ping keeps the connection alive while the user is in the browser
-// (docs/DESIGN.md §7.3 step 7): the server's ping (§1), or WebSocket pings
-// when it advertises none (N41).
-func (b *Bare) ping(ctx context.Context, ws *websocket.Conn, sec float64) {
-	if sec <= 0 || math.IsNaN(sec) {
-		wsPing(ctx, ws)
-		return
-	}
-	t := time.NewTicker(clampPing(sec))
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			wctx, cancel := context.WithTimeout(ctx, ReadTimeout)
-			b.conn.Notify(wctx, proto.MethodPing, nil)
-			cancel()
-		}
-	}
-}
+// longer than a Session allows (docs/DESIGN.md §5.2 step 3): it may be
+// dead without having been closed (a NAT or Wi-Fi drop while the user was
+// in the browser), so a finish is better sent on a new connection
+// (docs/DESIGN.md §7.3 step 9). A Bare never ends a silent connection
+// itself; login decides.
+func (b *Bare) Silent() bool { return b.silent() }
 
 // Server is the latest server frame.
 func (b *Bare) Server() proto.Server {
@@ -283,16 +238,13 @@ func (b *Bare) Auth(ctx context.Context, req proto.Auth) (proto.AuthResult, erro
 	// runs apart, so ctx still ends the wait at once, also for a write
 	// that is stuck.
 	type started struct {
-		call     *proto.Call
-		err      error
-		timedOut bool
+		call *proto.Call
+		err  error
 	}
 	sc := make(chan started, 1)
 	go func() {
-		wctx, wcancel := context.WithTimeout(b.ctx, ReadTimeout)
-		defer wcancel()
-		call, err := b.conn.Start(wctx, "", proto.MethodAuth, req)
-		sc <- started{call, err, err != nil && errors.Is(wctx.Err(), context.DeadlineExceeded)}
+		call, err := b.request("", proto.MethodAuth, req)
+		sc <- started{call, err}
 	}()
 	var st started
 	select {
@@ -306,7 +258,7 @@ func (b *Bare) Auth(ctx context.Context, req proto.Auth) (proto.AuthResult, erro
 		return proto.AuthResult{}, ctx.Err()
 	}
 	switch {
-	case st.timedOut:
+	case writeTimedOut(st.err):
 		return proto.AuthResult{}, ErrNoReply
 	case st.err != nil:
 		// The write failed: the connection is gone (Close, a reset); the

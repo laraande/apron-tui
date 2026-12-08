@@ -14,16 +14,12 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"math"
 	"math/rand/v2"
 	"net"
 	"slices"
-	"strconv"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
@@ -298,13 +294,11 @@ type sessionState struct {
 
 // loop is the state of one connection.
 type loop struct {
-	s     *Session
-	st    *sessionState
-	ctx   context.Context
-	conn  *proto.Conn
-	ws    *websocket.Conn
-	msgs  chan any
-	alive chan struct{} // a frame or pong arrived
+	s    *Session
+	st   *sessionState
+	ctx  context.Context
+	wire // the connection: writes, pings, silence (wire.go)
+	msgs chan any
 
 	state   State
 	server  *proto.Server
@@ -321,17 +315,14 @@ type loop struct {
 	// last one (a guest, D1).
 	newIdentity bool
 	timers      []*time.Timer
-	ping        *time.Ticker
-	pingDur     time.Duration
-	dead        *time.Timer
+	dead        *time.Timer   // fires when the connection may be dead (wire.deadCheck)
+	deadArmed   time.Time     // when dead was last set
 	retry       time.Duration // latest retry_after of an id-less error
 	retryAt     time.Time     // when it came
 	// retryNow: an id-less error asked to retry at once (retry_after 0,
 	// §1.1), as before a planned restart (N60).
 	retryNow bool
 	liveAt   time.Time // when the connection reached Live; zero before
-	// stopWSPing ends the WebSocket pinger; nil when none runs.
-	stopWSPing context.CancelFunc
 	// viewDue is the coalescing wait before the next RoomView; nil when
 	// none runs (view.go).
 	viewDue *time.Timer
@@ -359,12 +350,10 @@ type loop struct {
 	heads map[string]store.LogID
 
 	// For the log of how a connection ended (--debug).
-	connAt   time.Time    // when the WebSocket opened; zero before
-	lastRead atomic.Int64 // UnixNano of the latest frame or pong
-	cause    error        // the error that ended the connection, if any
-	endAt    time.Time    // when the read failed; zero: when logEnd runs
-	pingErr  error        // a ping write that failed since the last good one
-	logged   bool         // logEnd ran
+	connAt time.Time // when the WebSocket opened; zero before
+	cause  error     // the error that ended the connection, if any
+	endAt  time.Time // when the read failed; zero: when logEnd runs
+	logged bool      // logEnd ran
 }
 
 // Run connects, signs in, and delivers events until ctx ends or the
@@ -383,7 +372,7 @@ func (s *Session) Run(ctx context.Context) error {
 	var bo backoff
 	for {
 		cctx, cancel := context.WithCancel(ctx)
-		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), alive: make(chan struct{}, 1), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
+		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
 		l.endConnection()
@@ -601,8 +590,8 @@ func (l *loop) logEnd(st, reason string) {
 	if !l.connAt.IsZero() {
 		attrs = append(attrs, "connected_for", at.Sub(l.connAt).Round(time.Second).String())
 	}
-	if n := l.lastRead.Load(); n != 0 {
-		attrs = append(attrs, "since_last_frame", at.Sub(time.Unix(0, n)).Round(time.Millisecond).String())
+	if t := l.lastHeard(); !t.IsZero() {
+		attrs = append(attrs, "since_last_frame", at.Sub(t).Round(time.Millisecond).String())
 	}
 	if l.cause != nil {
 		attrs = append(attrs, "err", l.cause.Error())
@@ -611,23 +600,15 @@ func (l *loop) logEnd(st, reason string) {
 			attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
 		}
 	}
-	if l.pingErr != nil {
-		attrs = append(attrs, "ping_err", l.pingErr.Error())
+	if err := l.lastPingErr(); err != nil {
+		attrs = append(attrs, "ping_err", err.Error())
 	}
 	l.s.log.Info("connection ended", attrs...)
 }
 
-func (l *loop) markAlive() {
-	l.lastRead.Store(time.Now().UnixNano())
-	select {
-	case l.alive <- struct{}{}:
-	default:
-	}
-}
-
 func (l *loop) run() error {
 	l.setState(Connecting, "")
-	ws, err := dial(l.ctx, &l.s.cfg, l.markAlive)
+	ws, err := dial(l.ctx, &l.s.cfg, l.heard)
 	if err != nil {
 		if l.ctx.Err() != nil {
 			return l.ctx.Err()
@@ -639,10 +620,8 @@ func (l *loop) run() error {
 		}
 		return l.end(Closed, "connection failed", 0)
 	}
-	l.ws = ws
 	l.connAt = time.Now()
-	tr := &wsTransport{c: ws, frames: l.s.cfg.Frames, onRead: l.markAlive}
-	l.conn = proto.NewConn(tr, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
+	l.open(l.ctx, ws, l.s.cfg.Frames, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
 	defer l.conn.Close()
 	go func() {
 		err := l.conn.Run(l.ctx)
@@ -652,14 +631,11 @@ func (l *loop) run() error {
 	l.setState(AwaitServer, "")
 	serverWait := time.NewTimer(ServerTimeout)
 	defer serverWait.Stop()
-	var deadC, pingC <-chan time.Time
+	var deadC <-chan time.Time
 	for {
-		deadC, pingC = nil, nil
+		deadC = nil
 		if l.dead != nil {
 			deadC = l.dead.C
-		}
-		if l.ping != nil {
-			pingC = l.ping.C
 		}
 		select {
 		case <-l.ctx.Done():
@@ -668,32 +644,19 @@ func (l *loop) run() error {
 			if l.server == nil {
 				return l.end(Closed, fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second)), 0)
 			}
-		case <-l.alive:
-			if l.dead != nil {
-				l.dead.Reset(l.deadAfter())
-			}
 		case <-deadC:
-			// A frame may have arrived while the loop was busy (a slow
-			// consumer of Events): select picks at random among ready
-			// cases, so look at alive before calling the connection dead.
-			select {
-			case <-l.alive:
-				l.dead.Reset(l.deadAfter())
-				continue
-			default:
+			wait, dead := l.deadCheck(l.deadArmed, time.Now())
+			if !dead {
+				l.dead.Reset(wait)
+				l.deadArmed = time.Now()
+				break
 			}
 			return l.end(Closed, "the server stopped answering", l.retryLeft())
-		case <-pingC:
+		case <-l.pingTick():
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
-			wctx, cancel := l.writeCtx()
-			err := l.conn.Notify(wctx, proto.MethodPing, nil)
-			cancel()
-			if err != nil {
-				l.pingErr = err
+			if err := l.sendPing(); err != nil {
 				l.s.log.Debug("ping write failed", "err", err.Error())
-			} else {
-				l.pingErr = nil
 			}
 		case m := <-l.msgs:
 			err := l.handle(m)
@@ -745,7 +708,7 @@ func (l *loop) handle(m any) error {
 		// §1.1: an id-less retry_after followed by a close ("Server at
 		// capacity") tells the caller how long to wait.
 		l.cause, l.endAt = m.err, m.at
-		return l.end(Closed, lostReason(m.err, l.pingErr), l.retryLeft())
+		return l.end(Closed, l.lostReason(m.err), l.retryLeft())
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
@@ -773,74 +736,6 @@ func (l *loop) handle(m any) error {
 		return l.notification(m.f)
 	}
 	return nil
-}
-
-// lostReason says why a connection ended: with the close code, so that a
-// planned restart (1001, 1012) can be told from a drop, or with what
-// happened to the socket. pingErr is a ping write that failed since the
-// last good one: when a write times out, the WebSocket library closes the
-// socket itself, and the read then fails with net.ErrClosed, which says
-// nothing. A close reason is server text: sanitize it before display, as
-// every Reason.
-func lostReason(err, pingErr error) string {
-	var ce websocket.CloseError
-	switch {
-	case errors.Is(err, websocket.ErrMessageTooBig):
-		// Our read limit. A 1009 close from the server is about a frame of
-		// ours, and is reported as a close below.
-		return "a frame from the server was too large"
-	case errors.As(err, &ce):
-		s := "the server closed the connection (" + closeName(ce.Code)
-		if ce.Reason != "" {
-			s += ": " + strconv.Quote(ce.Reason)
-		}
-		return s + ")"
-	}
-	if s := socketReason(err); s != "" {
-		return "connection lost (" + s + ")"
-	}
-	if pingErr != nil {
-		if s := socketReason(pingErr); s != "" {
-			return "connection lost (a ping could not be sent: " + s + ")"
-		}
-		return "connection lost (a ping could not be sent)"
-	}
-	return "connection lost"
-}
-
-// socketReason names what happened to the socket, or "".
-func socketReason(err error) string {
-	switch {
-	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
-		return "closed without a close frame"
-	case errors.Is(err, syscall.ECONNRESET):
-		return "reset"
-	case errors.Is(err, syscall.EPIPE):
-		return "broken pipe"
-	case errors.Is(err, syscall.ETIMEDOUT):
-		return "timed out"
-	case errors.Is(err, context.DeadlineExceeded):
-		return "write timed out"
-	}
-	return ""
-}
-
-// closeNames are the WebSocket close codes with a name (RFC 6455 §7.4.1,
-// and the IANA registry for 1012–1014).
-var closeNames = map[websocket.StatusCode]string{
-	1000: "normal closure", 1001: "going away", 1002: "protocol error",
-	1003: "unsupported data", 1005: "no status", 1006: "abnormal closure",
-	1007: "invalid data", 1008: "policy violation", 1009: "message too big",
-	1010: "mandatory extension", 1011: "internal error", 1012: "service restart",
-	1013: "try again later", 1014: "bad gateway", 1015: "TLS handshake",
-}
-
-// closeName is a close code with its name, when it has one.
-func closeName(c websocket.StatusCode) string {
-	if n, ok := closeNames[c]; ok {
-		return strconv.Itoa(int(c)) + " " + n
-	}
-	return strconv.Itoa(int(c))
 }
 
 func (l *loop) notification(f proto.Frame) error {
@@ -933,70 +828,15 @@ func (l *loop) applyServer(srv proto.Server) error {
 	return l.serverChanged(prev, &srv)
 }
 
-// startPing (re)starts the liveness check of docs/DESIGN.md §5.2 step 3.
+// startPing (re)starts the pings and the liveness check of docs/DESIGN.md
+// §5.2 step 3 (wire.setPing).
 func (l *loop) startPing(sec float64) {
-	if l.ping != nil {
-		l.ping.Stop()
-		l.ping = nil
-	}
+	l.setPing(sec)
 	if l.dead != nil {
 		l.dead.Stop()
-		l.dead = nil
 	}
-	if l.stopWSPing != nil {
-		l.stopWSPing()
-		l.stopWSPing = nil
-	}
-	// N41: ping 0 (or less) reads as no ping; the WebSocket-level check
-	// below takes over.
-	if sec > 0 && !math.IsNaN(sec) {
-		l.pingDur = clampPing(sec)
-		l.ping = time.NewTicker(l.pingDur)
-		l.dead = time.NewTimer(l.deadAfter())
-		return
-	}
-	// docs/DESIGN.md §5.2 step 3, "the same check": the WebSocket pings
-	// only provoke traffic; any frame or pong keeps the connection alive,
-	// and silence for 2 × 30 s + 10 s ends it.
-	l.pingDur = WSPingInterval
-	l.dead = time.NewTimer(l.deadAfter())
-	ctx, cancel := context.WithCancel(l.ctx)
-	l.stopWSPing = cancel
-	go wsPing(ctx, l.ws)
-}
-
-// writeCtx bounds one write, so a server that stops reading cannot block
-// the loop (and with it the dead timer) forever.
-func (l *loop) writeCtx() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(l.ctx, ReadTimeout)
-}
-
-// deadAfter is how long the connection may stay silent: 2 × interval + 10 s.
-func (l *loop) deadAfter() time.Duration { return 2*l.pingDur + 10*time.Second }
-
-// wsPing sends WebSocket pings while the server advertises no ping. The
-// pong is seen by the read loop (OnPongReceived); a ping that gets none is
-// left to the dead timer.
-func wsPing(ctx context.Context, ws *websocket.Conn) {
-	t := time.NewTicker(WSPingInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		pctx, cancel := context.WithTimeout(ctx, WSPingInterval)
-		ws.Ping(pctx)
-		cancel()
-	}
-}
-
-func clampPing(sec float64) time.Duration {
-	if sec >= MaxPing.Seconds() {
-		return MaxPing
-	}
-	return max(time.Duration(sec*float64(time.Second)), MinPing)
+	l.dead = time.NewTimer(max(l.deadIn(), 0))
+	l.deadArmed = time.Now()
 }
 
 // ClampRetryAfter clamps a server's retry_after (§1.1) to 1 s – 1 h
@@ -1054,9 +894,7 @@ func (l *loop) granted(g *auth.Grant, err error) error {
 	if a.Scheme == "token" {
 		req.Token = a.Token
 	}
-	wctx, cancel := l.writeCtx()
-	defer cancel()
-	call, err := l.conn.Start(wctx, "", proto.MethodAuth, req)
+	call, err := l.request("", proto.MethodAuth, req)
 	if err != nil {
 		l.releaseGrant()
 		return l.end(Closed, "connection lost", 0)
@@ -1083,17 +921,12 @@ func (l *loop) stopTimers() {
 	for _, t := range l.timers {
 		t.Stop()
 	}
-	if l.ping != nil {
-		l.ping.Stop()
-	}
+	l.stopPing()
 	if l.dead != nil {
 		l.dead.Stop()
 	}
 	if l.viewDue != nil {
 		l.viewDue.Stop()
-	}
-	if l.stopWSPing != nil {
-		l.stopWSPing()
 	}
 }
 
@@ -1297,9 +1130,7 @@ func (l *loop) goLive() {
 // list sends room_list after sign-in (docs/DESIGN.md §5.2 step 6).
 func (l *loop) list() error {
 	l.setState(Listing, "")
-	wctx, cancel := l.writeCtx()
-	defer cancel()
-	call, err := l.conn.Start(wctx, "", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
+	call, err := l.request("", proto.MethodRoomList, map[string]any{"filter": "joined", "members": true})
 	if err != nil {
 		return l.end(Closed, "connection lost", 0)
 	}

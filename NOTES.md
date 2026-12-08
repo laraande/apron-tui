@@ -1004,8 +1004,8 @@ or a fraction too small to honor means. Design §9.8 clamps the interval to
   (Design §5.2 step 3). A positive value is clamped to 5 s – 10 min, so
   `0.01` pings every 5 s. A `ping` that is not a number (`"30"`) makes the
   first `server` frame invalid, like any other mistyped field.
-- Code: `internal/client/session.go` (`startPing`). Test:
-  `TestN41_PingZeroIsNoPing`; the clamp: `TestPingClamped`.
+- Code: `internal/client/wire.go` (`setPing`), for `Session` and `Bare`.
+  Test: `TestN41_PingZeroIsNoPing`; the clamp: `TestPingClamped`.
 
 ### N42. `auth` result without `you` and without an error (§3.2, §3.2.2)
 
