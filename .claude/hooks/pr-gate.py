@@ -1,0 +1,244 @@
+"""PreToolUse hook (Bash): the gate on opening a PR or marking it ready.
+
+Refuses, with exit 2, these gh commands unless .claude/hooks/mark-ready.sh
+has recorded the commit they act on, with no uncommitted changes to
+tracked files:
+  - gh pr create / gh pr new, unless -d or --draft (a mockup draft);
+  - gh pr ready, unless --undo; with a PR number, URL or branch, the
+    PR's head commit is the one checked;
+  - gh api calls that mark a PR ready (ready_for_review,
+    markPullRequestReadyForReview).
+The command is split into its simple commands, and `cd <dir>` before a
+gh command moves the checkout the gate looks at. Only gh as a command
+word counts, so text that mentions gh (echo, grep, a commit message,
+a heredoc body) passes. A command it cannot parse that mentions those gh
+commands is refused. gh pr create also needs the commit pushed, since
+the PR is made from the pushed branch.
+
+It guards against skipped steps, not an attacker: gh inside `bash -c`,
+`$(...)` or a subshell's own `cd`, and a flag value that looks like a
+flag (`--body --draft`), are not seen.
+
+Run with python3 -I (see pr-gate.sh), so nothing in the working
+directory can shadow the standard library.
+"""
+
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+SEPARATORS = {"&&", "||", ";", "|", "&", "\n", "(", ")"}
+MENTION = re.compile(
+    r"\bgh\b[^\n]*\b(pr\s+(create|new|ready)|api)\b|markpullrequestreadyforreview|ready_for_review",
+    re.IGNORECASE,
+)
+
+
+def block(msg):
+    print("pr-gate: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def git(d, *args):
+    r = subprocess.run(
+        ["git", "-C", d, *args], capture_output=True, text=True, timeout=20
+    )
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "git %s failed" % args[0])
+    return r.stdout.strip()
+
+
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.DOTALL)
+
+
+def normalize(cmd):
+    """Joins backslash line breaks and drops heredoc bodies."""
+    cmd = cmd.replace("\\\n", " ")
+    return HEREDOC.sub(lambda m: "<< " + m.group(2), cmd)
+
+
+def commands(cmd):
+    """Splits cmd into simple commands (lists of words). A word starting
+    with # starts a comment, to the end of its line, as in sh."""
+    out = []
+    for line in cmd.split("\n"):
+        lex = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
+        lex.whitespace_split = True
+        lex.commenters = ""
+        cur = []
+        for tok in lex:
+            if tok.startswith("#"):
+                break
+            if tok in SEPARATORS or set(tok) <= set(";&|()"):
+                if cur:
+                    out.append(cur)
+                cur = []
+            else:
+                cur.append(tok)
+        if cur:
+            out.append(cur)
+    return out
+
+
+def strip_env(words):
+    """Drops variable assignments and wrappers (env, time, timeout, ...)."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w) or w in ("!", "command", "exec", "nohup", "time"):
+            i += 1
+        elif w in ("env", "nice", "timeout"):
+            i += 1
+            while i < len(words) and words[i].startswith("-"):
+                i += 2 if words[i] in ("-u", "-n", "-s", "-k") else 1
+            if w == "timeout" and i < len(words):
+                i += 1  # the duration
+        else:
+            break
+    return words[i:]
+
+
+def check(d, sha=None, what="HEAD", pushed=False):
+    """Blocks unless the marker in checkout d names sha (default: HEAD)."""
+    try:
+        top = git(d, "rev-parse", "--show-toplevel")
+        head = git(top, "rev-parse", "HEAD")
+        marker = git(top, "rev-parse", "--git-path", "claude-pr-ready")
+        if not os.path.isabs(marker):
+            marker = os.path.join(top, marker)
+        dirty = git(top, "status", "--porcelain", "--untracked-files=no")
+    except Exception as e:  # not a checkout, or git failed
+        block("cannot check %s: %s" % (d, e))
+    sha = sha or head
+    try:
+        with open(marker) as f:
+            marked = f.read().strip()
+    except OSError:
+        marked = ""
+    if marked != sha or sha != head:
+        block(
+            "%s %s has not passed .claude/hooks/mark-ready.sh in %s (marked: %s, HEAD: %s). "
+            "Finish the pr-ready skill (hand check, make check, conformance, reviews, "
+            "fixups folded in), then run the mark script in that worktree."
+            % (what, sha[:12], top, marked[:12] or "none", head[:12])
+        )
+    if dirty:
+        block("%s has uncommitted changes; commit them and run .claude/hooks/mark-ready.sh again." % top)
+    if pushed:
+        try:
+            up = git(top, "rev-parse", "@{upstream}")
+        except Exception:
+            up = ""
+        if up != head:
+            block("push %s first (git push -u origin <branch>): the PR is made from the pushed branch." % head[:12])
+
+
+def has_flag(args, *names):
+    for a in args:
+        if a in names:
+            return True
+        for n in names:
+            if n.startswith("--") and a.startswith(n + "="):
+                return a.split("=", 1)[1].lower() in ("true", "t", "1")
+    return False
+
+
+def positional(args):
+    """Arguments that are not flags or the value of -R/--repo."""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in ("-R", "--repo"):
+            skip = True
+        elif not a.startswith("-"):
+            out.append(a)
+    return out
+
+
+def flag_value(args, *names):
+    for i, a in enumerate(args):
+        if a in names and i + 1 < len(args):
+            return args[i + 1]
+        for n in names:
+            if n.startswith("--") and a.startswith(n + "="):
+                return a.split("=", 1)[1]
+    return None
+
+
+def gate_gh(d, args):
+    if not args:
+        return
+    if args[0] == "pr" and len(args) > 1 and args[1] in ("create", "new"):
+        rest = args[2:]
+        if has_flag(rest, "-d", "--draft"):
+            return
+        head = flag_value(rest, "-H", "--head")
+        if head is not None:
+            try:
+                branch = git(d, "branch", "--show-current")
+            except Exception as e:
+                block("cannot check %s: %s" % (d, e))
+            if head.split(":")[-1] != branch:
+                block("gh pr create --head %s is not this checkout's branch (%s); run it from that branch's worktree." % (head, branch))
+        check(d, pushed=True)
+    elif args[0] == "pr" and len(args) > 1 and args[1] == "ready":
+        rest = args[2:]
+        if has_flag(rest, "--undo"):
+            return
+        target = positional(rest)[:1]
+        repo = flag_value(rest, "-R", "--repo")
+        view = ["gh", "pr", "view", *target, "--json", "headRefOid", "-q", ".headRefOid"]
+        if repo:
+            view += ["-R", repo]
+        try:
+            r = subprocess.run(view, cwd=d, capture_output=True, text=True, timeout=30)
+        except Exception as e:
+            block("cannot find the PR's head commit: %s" % e)
+        if r.returncode != 0 or not r.stdout.strip():
+            block("cannot find the head commit of PR %s: %s" % (target[0] if target else "for this branch", r.stderr.strip()))
+        check(d, r.stdout.strip(), "PR %s's head" % (target[0] if target else "for this branch"))
+    elif args[0] == "api":
+        joined = " ".join(args).lower()
+        if "ready_for_review" in joined or "markpullrequestreadyforreview" in joined:
+            block("marking a PR ready through gh api is not allowed; use gh pr ready from the branch's worktree.")
+
+
+def main():
+    raw = sys.stdin.read()
+    try:
+        data = json.loads(raw)
+        cmd = data.get("tool_input", {}).get("command", "") or ""
+        d = data.get("cwd") or os.getcwd()
+    except Exception:
+        if MENTION.search(raw):
+            block("could not read the hook input; refusing a command that may open or ready a PR.")
+        return
+    cmd = normalize(cmd)
+    if not MENTION.search(cmd):
+        return
+    try:
+        cmds = commands(cmd)
+    except ValueError:
+        block("could not parse the command; refusing a command that may open or ready a PR.")
+    for words in cmds:
+        words = strip_env(words)
+        if not words:
+            continue
+        if words[0] == "cd":
+            target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
+            d = os.path.normpath(os.path.join(d, target))
+        elif os.path.basename(words[0]) == "gh":
+            gate_gh(d, words[1:])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        block("internal error (%s); refusing a command that may open or ready a PR." % e)

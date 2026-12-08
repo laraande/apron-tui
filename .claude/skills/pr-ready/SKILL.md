@@ -1,0 +1,99 @@
+---
+name: pr-ready
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews, or when the user types /pr-ready. Not for a mockup-only draft PR.
+---
+
+# pr-ready: checks, reviews, and the PR
+
+The rules behind each step are in CLAUDE.md ("Git workflow", "Testing
+standard"). This skill is the order to run them in. Keep the main thread
+for decisions and fixes; send long output to agents and take back only
+result lines and findings.
+
+## 0. Before anything
+
+- You are in the branch's own worktree, never the main checkout. Each
+  shell command may start back in the session's first directory, so begin
+  every command with `cd <worktree> &&` (or use `git -C <worktree>`), and
+  name the worktree path in every agent's brief. Print the `cd` line the
+  user needs for anything they run by hand.
+- `git fetch origin`. Local `main` must equal `origin/main`, since
+  `make conform` and the rebase below use it. If it is behind, update it
+  only if the main checkout is on `main`, has a clean tree, and no other
+  session is working there (`git -C <main checkout> pull --ff-only`);
+  otherwise ask the user.
+- Commit layout: one commit per feature or fix, each with its code, tests
+  and docs, each passing `go test ./...` on its own. The NOTES.md Tracker
+  may be one `docs(notes)` commit at the end. Fix the layout now if needed.
+- Note which kind of PR this is: an increment or slice (needs the
+  spec-architect review), code (needs a hand check), or docs only.
+
+## 1. Hand check (code PRs)
+
+- UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
+  `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).
+  Run it in an agent (model `sonnet`) that returns the pass count and
+  any failing check with its screen, not the whole log.
+- Other code: run the change against a local aprond as CLAUDE.md says, and
+  note what was exercised and what was found.
+
+## 2. Checks and reviews, in parallel
+
+Launch these in one message, in the background. Brief each agent with the
+review target (`main...HEAD` in this worktree, with its path), what the
+change is for, and how the code is used (who calls it, what it prints or
+draws), not only what is out of scope.
+
+1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
+   a Mac `GOOS=linux go vet ./...`, `make conform`, and
+   `go test -cover ./...`. Return: pass/fail per step, the first failure's
+   output trimmed to what matters, each conform mode's result line
+   (`13 pass, 0 fail, …`), and the coverage of each package.
+2. **Code review** (general-purpose agent): invoke the `code-review` skill
+   at level `high` on the branch diff. Return its findings verbatim.
+3. **Security review** (general-purpose agent): invoke the
+   `security-review` skill on the branch, against the Security rules in
+   CLAUDE.md. Return its report.
+4. **Spec review** (`spec-architect` agent), for increments and slices:
+   review the branch against `protocol/PROTOCOL.md` and the NOTES.md
+   Tracker. Return must-fix and should-fix findings with § refs.
+
+While they run, draft the PR description (step 5) and update the NOTES.md
+Tracker and the docs/PLAN.md row.
+
+## 3. Fixes
+
+- Fix each real finding as a fixup commit (`git commit --fixup=<sha>`),
+  each bug fix starting with a failing test.
+- For a finding not fixed, write down why: it goes in the Reviews section.
+
+## 4. Re-check and fold
+
+- A short review of the fixup commits only (general-purpose agent), since
+  fixes can add bugs. Fix what it finds, as more fixups.
+- `git rebase --autosquash main`, then rerun the checks agent from
+  step 2.1 on the result.
+- When everything is green and the tree is clean, run
+  `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` once
+  more and records the commit. The hook refuses `gh pr create` and
+  `gh pr ready` for a commit without that record; run them as
+  `cd <worktree> && gh pr ...` so it checks the right worktree.
+
+## 5. The PR
+
+- Description, in order: a plain-English summary (one short paragraph per
+  feature or fix: what, why, whether you'll notice it today); what changed;
+  how it was tested (conform result lines, coverage per package, the
+  hand check); what to try by hand (`make handcheck PR=<n>` and what to
+  look at; `- [ ]` boxes for what a scenario can't drive); NOTES.md
+  changes; §12 criteria and finding IDs closed; **Reviews** (each finding
+  and what was done).
+- No session URLs, no claude.ai artifact links, no § in prose.
+- Write the description to a file in the scratchpad, never in the
+  worktree.
+- Push with `git push -u origin <branch>`, then `gh pr create` (or
+  `gh pr ready` for a PR opened earlier as a draft mockup). For a mockup
+  or Pages PR, add the direct preview links with `gh pr edit`.
+- Watch CI in the background and fix failures without being asked. When the
+  PR is ready, tell the user, and check whether it has merged at the start
+  of your next turn.
