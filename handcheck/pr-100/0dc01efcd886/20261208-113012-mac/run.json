@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 100,
+  "head": "0dc01efcd8864997ebf4098f0925975f183939a5",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "fe570bd332cbc07a7bc7ab1e9faf507c9e964956",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-08T11:30:12-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h5.hc",
+      "sha256": "35b2dbc1dd64e5d2b34f77f7f530c1952a8069dae822ce7bfc5dd9f1b1d93c8f",
+      "checks": [
+        {
+          "label": "k from the first room goes onto the server's heading",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on the heading switches nothing and points at s",
+          "result": "pass"
+        },
+        {
+          "label": "s opens the status menu: what aprond takes, with what others see",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the menu and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "2 sets Do not disturb once aprond sends it back; dnd on the heading",
+          "result": "pass"
+        },
+        {
+          "label": "dnd in the status bar once the notice goes",
+          "result": "pass"
+        },
+        {
+          "label": "Preferences lists your status read-only",
+          "result": "pass"
+        },
+        {
+          "label": "None: the heading says no status, and dnd leaves the status bar",
+          "result": "pass"
+        },
+        {
+          "label": "Invisible, then Online: the heading shows nothing for Online",
+          "result": "pass"
+        },
+        {
+          "label": "s on a room points at the heading",
+          "result": "pass"
+        },
+        {
+          "label": "help lists s under the sidebar",
+          "result": "pass"
+        }
+      ],
+      "passed": 11,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=100",
+  "published_by": "laraande"
+}
