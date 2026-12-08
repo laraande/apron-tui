@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui sidebar cursor (M2.2d4 mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (the sidebar and switcher; same system as the M2.2b and M2.2g pages), for colleagues to give feedback on
+   IDEA a terminal you can type into, then each decision with its options pinned side by side
+   PICTURE terminal windows drawn by one small renderer, for chosen and rejected options alike
+   COLOUR aluminium ground, black ink, orange pointer for the chosen option (same as the M2.2a page)
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its key panel; decisions; sizes; bindings; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+input[type=range]{accent-color:var(--acc);width:120px}
+.num{font:14px "JetBrains Mono",ui-monospace,monospace;min-width:3ch;display:inline-block}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1000px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.stack{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:13px "JetBrains Mono",ui-monospace,monospace}
+.stack span{border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.stack span.top{border-color:var(--acc);background:var(--acc);color:#fff}
+ol.esc{margin:0;padding-left:20px;font-size:14px}
+ol.esc li{padding:2px 4px;border-radius:4px}
+ol.esc li.hit{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+ol.esc .later{color:var(--mut)}
+.log{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:9em}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li:first-child{color:var(--ink)}
+.log li+li{color:var(--mut)}
+.log kbd{font:inherit;font-weight:700}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.termwrap{position:relative}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.light{--tbg:#fbfbfa;--tfg:#1d1f22;--red:#c4271b;--yel:#8a6100;--blu:#1c5fc4;--mag:#8f2fb3;--grn:#2d7a2d}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm.focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.small pre{font-size:12.5px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#ta{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;resize:none}
+.w2{display:inline-block;width:2ch;text-align:center;line-height:inherit;vertical-align:top}
+.b{font-weight:700}.f{opacity:.55}
+.rv,.cu{background:var(--tfg);color:var(--tbg)}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.bh{background:var(--mag);color:var(--tbg);font-weight:700}
+.bw{background:var(--grn);color:var(--tbg);font-weight:700}
+.u{text-decoration:underline}
+.sl{background:color-mix(in srgb,var(--tfg) 13%,transparent)}
+.tint{background:color-mix(in srgb,var(--tfg) 9%,transparent)}
+.cur{background:color-mix(in srgb,var(--tfg) 18%,transparent);font-weight:700}
+.err{color:var(--red)}.ok{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
+.nocolor .bi,.nocolor .bs,.nocolor .bh,.nocolor .bw{background:var(--tfg);color:var(--tbg)}
+.nocolor .err,.nocolor .ok,.nocolor .a1,.nocolor .a2,.nocolor .a3{color:inherit}
+.nocolor .tint,.nocolor .sl,.nocolor .cur{background:none}
+.nocolor .sl{text-decoration:underline}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane.chosen{border:2px solid var(--acc)}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.chosen .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane .term{border-radius:0;border:0}
+.pane .term pre{font-size:12px}
+.opts .wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;margin-top:6px;min-width:640px}
+th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500}
+td.now{box-shadow:inset 3px 0 0 var(--acc);padding-left:10px;font-weight:500}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}table{font-size:13px}}
+</style>
+
+<style>
+/* VOICE work: a design review of one UI slice (the sidebar cursor; same system as the M2.2b, M2.2c, M2.2g and M2.2d pages)
+   additions for this page: the ROOMS badge, the reverse-video current room */
+.term{--cyn:#56b6c2}
+.term.light{--cyn:#0f7480}
+.i{font-style:italic}
+.cd{color:var(--grn)}
+.nt{color:var(--cyn);font-style:italic}
+.a4{color:var(--grn);font-weight:700}.a5{color:var(--red);font-weight:700}
+.bc{background:var(--cyn);color:var(--tbg);font-weight:700}
+.nocolor .cd,.nocolor .nt,.nocolor .a4,.nocolor .a5{color:inherit}
+.nocolor .bc{background:var(--tfg);color:var(--tbg)}
+.nocolor .sl{background:none;text-decoration:none}
+.nocolor .selm{background:var(--tfg);color:var(--tbg)}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #107 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>The sidebar cursor</h1>
+<p class="lede">Slice <b>M2.2d4</b> of apron-tui. In the hand check of the message pane, the current room's bar in the sidebar looked like a cursor, so the arrow keys seemed to move it. This slice gives the sidebar a cursor of its own. From selection mode, <kbd>←</kbd> or <kbd>h</kbd> moves a <b>▶</b> into the sidebar, on the current room, in a <code>ROOMS</code> mode. <kbd>↑</kbd>/<kbd>↓</kbd> (or <kbd>k</kbd>/<kbd>j</kbd>) move it <b>without switching</b>: passing a room must not mark it read (D§4.5) or open a thread (N91). <kbd>Enter</kbd> switches and puts you in the input of the new room, as chat clients do; <kbd>1</kbd>–<kbd>9</kbd> still jump; <kbd>→</kbd> goes back to the messages without switching; <kbd>Esc</kbd> goes back to typing. The reverse-video bar stays on the current room. Under 60 columns there is no sidebar, and <kbd>←</kbd> opens the switcher.</p>
+<p class="lede">Fixed when the slice was planned, and not up for decision here: the keys above, the bar staying on the current room, and the switcher under 60 columns (docs/PLAN.md, row d4).</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
+
+<div class="bar" role="group" aria-label="Terminal settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
+  <div class="ctl"><span>Columns</span><input type="range" id="cols" min="30" max="130"><span class="num" id="colsN"></span><span>Rows</span><input type="range" id="rows" min="8" max="44"><span class="num" id="rowsN"></span></div>
+  <div class="ctl"><span>Glyphs</span><div class="seg" data-k="ascii"><button data-v="0">Unicode</button><button data-v="1">ASCII</button></div></div>
+  <div class="ctl"><span>Color</span><div class="seg" data-k="nocolor"><button data-v="0">Color</button><button data-v="1">NO_COLOR</button></div></div>
+  <div class="ctl"><span>Terminal</span><div class="seg" data-k="light"><button data-v="0">Dark</button><button data-v="1">Light</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="termwrap">
+      <div class="term liveterm" id="live" tabindex="0" aria-label="apron-tui mockup terminal; click or tap, then type"><span class="size" id="liveSize"></span><pre id="livePre"></pre></div>
+      <textarea id="ta" aria-hidden="true" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    </div>
+    <p class="hint">Click or tap the terminal, then type. Try <kbd>Esc</kbd> (selection mode), then <kbd>←</kbd> (the sidebar); <kbd>j</kbd> a few times, then <kbd>Enter</kbd>: you are typing in the new room. Or <kbd>Esc</kbd> <kbd>←</kbd> <kbd>j</kbd> <kbd>→</kbd>: back to the messages, nothing switched. At 100×16 the list does not fit: <kbd>G</kbd> in the sidebar scrolls it. At 44 columns, <kbd>Esc</kbd> <kbd>←</kbd> opens the switcher. Browsers keep some keys (<kbd>Ctrl+N</kbd>); use the buttons for those.</p>
+    <div class="keys" id="keys" aria-label="Keys">
+      <button data-key="Esc">Esc</button><button data-key="i">i</button><button data-key="Left">←</button><button data-key="Right">→</button><button data-key="Up">↑</button><button data-key="Down">↓</button><button data-key="h">h</button><button data-key="j">j</button><button data-key="k">k</button><button data-key="l">l</button><button data-key="Enter">Enter</button><button data-key="g">g</button><button data-key="G">G</button><button data-key="3">3</button><button data-key="Ctrl+N">Ctrl+N</button><button data-key="Ctrl+P">Ctrl+P</button><button data-key="Ctrl+K">Ctrl+K</button>
+    </div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Mode stack</h3><div class="stack" id="stack"></div><p style="margin-top:8px"><code>ROOMS</code> sits on selection mode: <kbd>→</kbd> pops it, back to the messages; <kbd>Enter</kbd> switches and goes on to the input, and so do <kbd>Esc</kbd> and <kbd>i</kbd>, without switching.</p></div>
+    <div class="box"><h3>Keys received</h3><ul class="log" id="log" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">What the hand check found</h2>
+<p class="lede">Selection mode today: <kbd>j</kbd>/<kbd>k</kbd> move through the messages, and the bar in the sidebar marks the room they are in. The bar is drawn like a cursor, but no key moves it.</p>
+<div class="opts" id="before"></div>
+
+<h2 class="sec">Decisions</h2>
+
+<section class="dec"><h3>1. The cursor's mark</h3>
+<p>Two highlights in one column: the current room's bar, which means "current" in every mode, and the cursor. They must be told apart without color too, and also when they are on the same row.</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. The selected message while the cursor is in the sidebar</h3>
+<p>The message pane keeps its selection: <kbd>→</kbd> goes back to it. With two <b>▶</b> on the screen, which one do the keys move?</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. The pane while the cursor moves</h3>
+<p>The cursor passes rooms without switching. The pane can stay on the current room, or show the room under the cursor.</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. Rooms above and below the sidebar's view</h3>
+<p>With more rooms than rows, the sidebar scrolls to keep the cursor (or the current room) in view. Today nothing says that rooms are cut off. Added 2026-12-04 from the review of this mockup. Only rows 1–9 are numbered; the rest are reached with the cursor, <kbd>Ctrl+K</kbd>, or <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd>.</p>
+<div class="opts" id="dec4"></div></section>
+
+<section class="dec"><h3>5. Where <kbd>Enter</kbd> leaves you</h3>
+<p>After switching from the sidebar. Chat clients (irssi, weechat, Slack) leave you typing; list-and-pane programs (mutt, lazygit, file managers) move to the pane that shows what you opened. A was chosen first, on 2026-12-04, during the review of this mockup. <kbd>1</kbd>–<kbd>9</kbd> in <code>ROOMS</code> do the same. Each frame below is #ops right after <kbd>Enter</kbd> on it.</p>
+<div class="opts" id="dec5"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
+<ul class="plain">
+<li><b>The badge</b> is <code>ROOMS</code>, in cyan (reverse video without color). The hint: <code>j/k move · Enter go · → messages · ? help · i back</code>, shorter on a narrow terminal.</li>
+<li><b>Moving:</b> <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>k</kbd>/<kbd>j</kbd> stop at the first and last room (<kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> wrap, as they switch); <kbd>g</kbd>/<kbd>G</kbd> go to the first and last room. The sidebar scrolls to keep the cursor in view.</li>
+<li><b><kbd>→</kbd> and <kbd>l</kbd> go back to the messages</b> without switching, with the selection where it was: the mirror of <kbd>←</kbd>. (The plan had <kbd>→</kbd> switch like <kbd>Enter</kbd>; with <kbd>Enter</kbd> now ending in the input, <kbd>→</kbd> is the only way back to the messages.)</li>
+<li><b>Other keys in <code>ROOMS</code>:</b> <kbd>←</kbd> and <kbd>h</kbd> do nothing; <kbd>?</kbd> opens the help; <kbd>Ctrl+N</kbd>/<kbd>Ctrl+P</kbd> switch as anywhere and the cursor goes with them; <kbd>Ctrl+K</kbd> opens the switcher, and closing it comes back to <code>ROOMS</code>.</li>
+<li><b>Selection mode's hint</b> gains <code>← rooms</code> (ASCII <code>&lt;- rooms</code>), also under 60 columns, where <kbd>←</kbd> opens the switcher. The help lists <kbd>←</kbd>/<kbd>h</kbd> under selection mode and the <code>ROOMS</code> keys in a group of their own.</li>
+<li><b>A terminal narrowed under 60 columns</b> while in <code>ROOMS</code> loses the sidebar: back to selection mode, with a log line. Try it with the Columns slider.</li>
+<li><b>Not in this slice:</b> tapping a sidebar row (the mouse, M2.4) and the unread marks the cursor passes (slice f; the <code>↓ 4 more</code> row may then say how many of them are unread).</li>
+<li><b>Rooms you have not joined</b> are not in the sidebar. From M3.x, <kbd>Ctrl+K</kbd> lists them and <kbd>Enter</kbd> joins; an "Other rooms" heading in the sidebar, as the web client has, is in docs/BACKLOG.md ("Rooms you have not joined, in the sidebar").</li>
+</ul>
+
+<h2 class="sec">Sizes</h2>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
+<div class="opts" id="sizes"></div>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>Keys that start working</b>, and so join the help: <kbd>←</kbd>/<kbd>h</kbd> in selection mode; in <code>ROOMS</code>, <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>k</kbd>/<kbd>j</kbd>, <kbd>g</kbd>/<kbd>G</kbd>, <kbd>Enter</kbd>, <kbd>→</kbd>/<kbd>l</kbd> (back to the messages), <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Esc</kbd>/<kbd>i</kbd>, <kbd>?</kbd>.</li>
+<li><b>§12 criteria closed:</b> none; the cursor is new, from the hand check, not a §12 criterion.</li>
+<li><b>docs/DESIGN.md:</b> §8.2 gains the <code>ROOMS</code> mode row; §8.3 a "Sidebar cursor" row in the binding table; §8.4 the cursor and the rows that say how many rooms are cut off; §8.6 <kbd>←</kbd>/<kbd>h</kbd> in the key table. All as agreed here.</li>
+<li><b>NOTES.md:</b> no new question expected; a test pins that moving the cursor over a joined thread does not open it (N91) and over a room does not mark it read.</li>
+<li><b>Code:</b> the mode in <code>internal/ui</code>, the cursor in the sidebar's drawing and scrolling, the switcher on <kbd>←</kbd> under 60 columns, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR.</li>
+</ul>
+
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>The cursor's mark:</b> <code>▶</code> (ASCII <code>*</code>) in place of the row's number, the row tinted where there is color; the reverse-video bar stays on the current room (1A).</li>
+<li><b>The selected message</b> keeps a dim <code>▶</code> and loses its tint while the cursor is in the sidebar (2A).</li>
+<li><b>The pane</b> stays on the current room while the cursor moves; nothing is loaded for the rooms it passes (3A).</li>
+<li><b>Rooms cut off:</b> a dim <code>↑ 3 more</code> / <code>↓ 5 more</code> row at each edge where rooms are cut off, counting rooms and threads (4A).</li>
+<li><b><kbd>Enter</kbd></b> (and <kbd>1</kbd>–<kbd>9</kbd>) switch and leave you typing in the new room (5A); <kbd>→</kbd>/<kbd>l</kbd> go back to the messages without switching.</li>
+<li><b>The smaller choices</b> above stand as proposed.</li>
+<li><b>Rooms you have not joined:</b> docs/BACKLOG.md, "Rooms you have not joined, in the sidebar" (after M3.x).</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.2d4, <code>docs/mockups/m2.2d4-sidebar-cursor.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b, the sidebar and switcher of M2.2c, the pane of M2.2d. Names, rooms and messages are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+// ---- glyphs and widths -------------------------------------------------
+const GU={v:"│",h:"─",tee:"┴",gut:"▏ ",psel:"▶ ",rep:"↪ ",quo:"│ ",sel:"▶",ell:"…",lock:"🔒 ",sep:" · ",pr:"› ",thr:"↳",sep2:" › ",down:"↓ ",left:"←",right:"→",up:"↑ "};
+const GA={v:"|",h:"-",tee:"+",gut:": ",psel:"* ",rep:"> ",quo:"> ",sel:">",ell:"...",lock:"[p] ",sep:" - ",pr:"> ",thr:"->",sep2:" > ",down:"v ",left:"<-",right:"->",up:"^ "};
+const cw=ch=>{const c=ch.codePointAt(0);return c>=0x1F300?2:1};
+const wid=s=>{let n=0;for(const ch of s)n+=cw(ch);return n};
+const segw=segs=>segs.reduce((a,[t])=>a+wid(t),0);
+function cut(s,w){let o="",n=0;for(const ch of s){const k=cw(ch);if(n+k>w)break;o+=ch;n+=k}return o}
+// fit cuts a line (a list of [text, class]) to w cells, marking a cut with the ellipsis, and pads it.
+function fit(segs,w,G,padCls=""){
+  segs=segs.filter(s=>s[0]!=="");
+  const total=segw(segs);
+  if(total<=w){const o=segs.slice();if(total<w)o.push([" ".repeat(w-total),padCls]);return o}
+  const ew=wid(G.ell);
+  if(w<=ew){const o=[];let room=w;for(const[t,c]of segs){const p=cut(t,room);if(p)o.push([p,c]);room-=wid(p);if(room<=0)break}if(room>0)o.push([" ".repeat(room),padCls]);return o}
+  let room=w-ew;const o=[];let lastC="";
+  for(const[t,c]of segs){const p=cut(t,room);if(p){o.push([p,c]);lastC=c}room-=wid(p);if(p.length<t.length||room<=0)break}
+  if(room>0)o.push([" ".repeat(room),lastC]);
+  o.push([G.ell,/rv|tint|cur|sl/.test(lastC)?lastC:"f"]);
+  return o;
+}
+// wrapSegs wraps a styled line to w cells, at spaces where it can, else anywhere.
+function wrapSegs(segs,w){
+  w=Math.max(1,w);
+  const chars=[];for(const[t,c]of segs)for(const ch of t)chars.push([ch,c]);
+  const out=[];let i=0;
+  while(i<chars.length){
+    let n=0,j=i,lastSp=-1;
+    while(j<chars.length&&n+cw(chars[j][0])<=w){if(chars[j][0]===" "&&j>i)lastSp=j;n+=cw(chars[j][0]);j++}
+    let end=j;
+    if(j<chars.length&&chars[j][0]!==" "&&lastSp>i)end=lastSp;
+    out.push(group(chars.slice(i,end)));
+    i=end;while(i<chars.length&&chars[i][0]===" "&&i>0&&out.length)i++;
+  }
+  if(!out.length)out.push([]);
+  return out;
+}
+function group(chars){const o=[];for(const[ch,c]of chars){if(o.length&&o[o.length-1][1]===c)o[o.length-1][0]+=ch;else o.push([ch,c])}return o}
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+// A wide character (an emoji) gets a box of exactly two cells: the browser's emoji font is
+// not as wide as two cells of the terminal font, and the rest of the row would shift.
+const cells=s=>[...esc(s)].map(ch=>cw(ch)===2?`<span class="w2">${ch}</span>`:ch).join("");
+const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${cells(t)}</span>`:cells(t)).join("")).join("\n");
+
+// ---- sample data (made up) ----------------------------------------------
+const SERVERS=[{title:"Example Chat",host:"chat.example"}];
+const ROOMS=[
+  {id:"d",name:"#design"},
+  {id:"f",name:"#infra"},
+  {id:"g",name:"#general"},
+  {id:"g1",parent:"g",name:"launch notes"},
+  {id:"o",name:"#ops"},
+  {id:"o1",parent:"o",name:"deploy friday"},
+  {id:"r",name:"#random"},
+  {id:"rl",name:"#releases"},
+  {id:"p",name:"ada, bob",lock:true},
+  {id:"st",name:"#status"},
+  {id:"su",name:"#support"},
+  {id:"w",name:"#web"},
+];
+const ME="sam";
+const L=(...segs)=>segs.map(s=>typeof s==="string"?[s,""]:s);
+const MSGS={
+g:[
+ {id:"m4",day:0,t:"09:12",u:"carol",body:[L("morning! did the deploy go out?")]},
+ {id:"m5",day:0,t:"09:15",u:"bob",reply:{u:"carol",text:"morning! did the deploy go out?"},body:[L("Yes, ",["`v0.4.0`","cd"]," is live.")],react:[["🎉",2,true],["👀",1,false]]},
+ {id:"m6",day:0,t:"09:16",u:"bob",body:[L(["```","f"]),L(["$ apron-tui --version","cd"]),L(["apron-tui v0.4.0","cd"]),L(["```","f"])]},
+ {id:"m7",day:0,t:"09:31",u:"alice",edited:true,body:[L("Two things in the release notes:"),L("- the sidebar lists threads"),L("- ",["`Ctrl+K`","cd"]," opens the switcher")]},
+ {id:"m10",day:0,t:"09:41",u:ME,body:[L("No rollback needed, it's fine.")]},
+ {id:"m12",day:0,t:"09:44",u:"carol",body:[L("thanks all, the ",["runbook","u"]," ",["<https://wiki.example/runbook>","f"]," has the rest")]},
+],
+o:[
+ {id:"o1",day:-1,t:"16:02",u:"dave",body:[L("pager rota for next week is up")]},
+ {id:"o2",day:0,t:"08:55",u:"ada",body:[L(["# ","b"],["Incident 412","b"]),L("disk alert on db-2, cleared at 08:50")],react:[["🚀",3,true]]},
+],
+o1:[{id:"t1",day:0,t:"09:02",u:"bob",body:[L("freeze starts at noon")]}],
+r:[{id:"r1",day:-2,t:"12:00",u:"carol",body:[L("lunch?")]}],
+rl:[{id:"l1",day:-1,t:"18:20",u:"alice",body:[L("v0.4.0 tagged; notes to follow")]}],
+d:[{id:"d1",day:0,t:"08:10",u:"ada",body:[L("new icons are in the drive")]}],
+f:[{id:"f1",day:-1,t:"20:00",u:"dave",body:[L("db-2 disk at 80%")]}],
+g1:[{id:"gl1",day:0,t:"09:20",u:"alice",body:[L("draft is up")]}],
+st:[{id:"s1",day:0,t:"07:00",u:"~room",body:[L("All systems normal.")]}],
+su:[{id:"u1",day:0,t:"09:05",u:"carol",body:[L("two tickets about the switcher")]}],
+w:[{id:"w1",day:-2,t:"15:30",u:"bob",body:[L("the site build is green")]}],
+p:[{id:"p1",day:0,t:"08:30",u:"ada",body:[L("can you look at #412 after standup?")]}],
+};
+const DAYS={"0":"Today","-1":"Yesterday","-2":"Wednesday 2 December"};
+const COLORS=["a1","a2","a3","a4","a5"];
+function colorOf(u){if(u[0]==="~")return"nt b";let h=0;for(const ch of u)h=(h*31+ch.codePointAt(0))>>>0;return COLORS[h%COLORS.length]}
+const isNotice=m=>m.u[0]==="~";
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const topOf=o=>o.stack[o.stack.length-1];
+const inRooms=o=>topOf(o)==="ROOMS"||(topOf(o)==="SWITCH"&&o.stack[o.stack.length-2]==="ROOMS");
+const byId=id=>ROOMS.find(r=>r.id===id);
+const fullName=(r,G)=>r.parent?byId(r.parent).name+G.sep2+r.name:(r.lock?G.lock:"")+r.name;
+function ordered(){const out=[];for(const r of ROOMS.filter(r=>!r.parent).sort((a,b)=>a.name.replace(/^#/,"")<b.name.replace(/^#/,"")?-1:1)){out.push(r);out.push(...ROOMS.filter(t=>t.parent===r.id))}return out}
+
+// ---- the pane (M2.2d, agreed options) -----------------------------------
+// paneRows draws room's messages at width w: a list of {segs, msg}.
+// In ROOMS the selected message is drawn as o.msel says: A dim, B hidden, C as in selection mode.
+function paneRows(o,G,w,room){
+  const ms=MSGS[room]||[];const rows=[];
+  const push=(segs,msg)=>rows.push({segs,msg});
+  const how=inRooms(o)?o.msel:"C";
+  let prev=null,gstart=null;
+  ms.forEach((m,k)=>{
+    if(!prev||prev.day!==m.day){if(rows.length)push([],-1);push(daySep(G,w,DAYS[String(m.day)]),-1);prev=null}
+    const sel=room===o.cur&&o.selOn&&o.sel===k&&how!=="B";
+    const bright=sel&&how==="C";
+    const head=!prev||prev.u!==m.u||isNotice(m)||mins(m.t)-mins(gstart)>5;
+    if(head&&prev)push([],-1);
+    if(head)gstart=m.t;
+    const tint=c=>bright?((c||"")+" sl").trim():c;
+    const mark=sel?(bright?"b selm":"f"):"f";
+    const line=segs=>fit([sel?[G.psel,mark]:[G.gut,"f"],...segs].map(([t,c])=>[t,tint(c)]),w,G,tint(""));
+    if(head)push(fit(header(m).map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    if(m.reply)push(fit([[G.rep,sel?mark:"f"],[m.reply.u+": ","f b"],[m.reply.text,"f"]].map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    let body=m.deleted?[[["message deleted","f i"]]]:m.body.map(l=>l.slice());
+    if(m.edited)body[body.length-1]=[...body[body.length-1],[" (edited)","f"]];
+    for(const l of body)for(const wl of wrapSegs(l,w-2))push(line(wl),k);
+    if(m.react&&!m.deleted){
+      const segs=[];m.react.forEach(([e,n,mine],i)=>{if(i)segs.push(["  ",""]);segs.push([mine?"["+e+" "+n+"]":e+" "+n,mine?"b":""])});
+      for(const wl of wrapSegs(segs,w-2))push(line(wl),k);
+    }
+    prev=m;
+  });
+  return rows;
+}
+function header(m){return[[m.u,colorOf(m.u)],sp(2),[m.t,"f"]]}
+function daySep(G,w,label){
+  const t=" "+label+" ";
+  const l=Math.max(0,Math.floor((w-wid(t))/2));
+  return fit([[G.h.repeat(l),"f"],[t,"b"],[G.h.repeat(Math.max(0,w-l-wid(t))),"f"]],w,G);
+}
+// view picks the pane's n visible rows of room, keeping the selection in view.
+function view(o,G,w,n,room){
+  const rows=paneRows(o,G,w,room);
+  const maxTop=Math.max(0,rows.length-n);
+  let topRow=o.follow?maxTop:Math.min(o.topRow,maxTop);
+  if(o.selOn&&room===o.cur){
+    let a=rows.findIndex(r=>r.msg===o.sel),b=a;
+    while(b+1<rows.length&&rows[b+1].msg===o.sel)b++;
+    if(a>=0){if(o.sel===0)a=0;if(b>=topRow+n)topRow=b-n+1;if(a<topRow)topRow=a}
+  }
+  topRow=Math.max(0,Math.min(topRow,maxTop));
+  o.topRow=topRow;
+  const vis=rows.slice(topRow,topRow+n);
+  while(vis.length<n)vis.unshift({segs:[],msg:-1});
+  return vis.map(r=>fit(r.segs,w,G));
+}
+
+// ---- the shell (M2.2b, M2.2c) with the cursor ----------------------------
+function draw(o){
+  const G=o.ascii?GA:GU,W=o.cols,H=o.rows;
+  if(W<30||H<8){const l=[fit([[W>=29?"apron-tui: terminal too small":"terminal too small",""]],W,G)];while(l.length<H)l.push([sp(W)]);return l}
+  const L=drawShell(o,G);
+  if(topOf(o)==="SWITCH")switcher(o,G,L);
+  return L;
+}
+const BADGE={INSERT:"bi",SELECT:"bs",ROOMS:"bc",SWITCH:"bw"};
+function statusLine(o,G,W){
+  const t=topOf(o),s=G.sep;
+  const items=["live",SERVERS[0].title];
+  const hints={
+    SELECT:["j/k move"+s+"g/G ends"+s+"Space/b page"+s+G.left+" rooms"+s+"? help"+s+"i back","j/k move"+s+G.left+" rooms"+s+"? help"+s+"i back","? help"+s+"i back"],
+    ROOMS:["j/k move"+s+"Enter go"+s+G.right+" messages"+s+"? help"+s+"i back","j/k move"+s+"Enter go"+s+"i back","Enter go"+s+"i back"],
+    SWITCH:["Enter go"+s+"Esc close"],
+    INSERT:["Esc select"+s+"Ctrl+K rooms","Esc select"]}[t];
+  const badge=" "+t+" ";
+  let its=items.slice(),hi=0;
+  const need=()=>wid(badge)+(its.length?1+its.reduce((a,x,i)=>a+wid(x)+(i?wid(s):0),0):0)+(hi<hints.length?2+wid(hints[hi]):0);
+  while(hi<hints.length&&need()>W)hi++;
+  while(its.length&&need()>W)its.pop();
+  const segs=[[badge,BADGE[t]]];
+  if(its.length){segs.push([" ",""]);its.forEach((x,i)=>{if(i)segs.push([s,"f"]);segs.push([x,""])})}
+  if(hi<hints.length){const h=hints[hi];segs.push([" ".repeat(Math.max(1,W-segw(segs)-wid(h))),""]);segs.push([h,"f"])}
+  return fit(segs,W,G);
+}
+// sidebarLines draws the sidebar, with the cursor as o.cmark says:
+// A ▶ in place of the number, the row tinted; B ▶ in a column of its own;
+// C the bar moves to the cursor, the current room's name underlined.
+function sidebarLines(o,G,w,n){
+  const out=[];let num=0,focus=-1;
+  const on=inRooms(o),cm=o.cmark;
+  out.push([[SERVERS[0].title,"b"]]);if(w>=20)out.push([[SERVERS[0].host,"f"]]);
+  for(const r of ordered()){
+    num++;
+    const isCur=r.id===o.cur,isC=on&&r.id===o.cursor;
+    if(isC||(!on&&isCur))focus=out.length;
+    const bar=cm==="C"&&on?isC:isCur;
+    const tint=isC&&!bar?"sl":"";
+    const c=x=>[bar?"rv":"",tint,x].filter(Boolean).join(" ");
+    let head;
+    if(cm==="A"&&isC)head=[[G.psel,c("b")]];
+    else head=[[num<=9?num+" ":"  ",c(bar?"":"f")]];
+    if(cm==="B"&&on)head.unshift([isC?G.psel:"  ",c(isC?"b":"")]);
+    if(r.parent)head.push([" "+G.thr+" ",c(bar?"":"f")]);
+    const nameCls=c(cm==="C"&&on&&isCur&&!isC?"b u":"");
+    out.push([...head,...fit([[(r.lock?G.lock:"")+r.name,nameCls]],Math.max(1,w-segw(head)),G,c(""))]);
+  }
+  // The window: the focus row (cursor, else current room) in view. With
+  // o.more "A", a row at the top and bottom says how many rooms are cut off;
+  // "B" marks the rule instead (drawShell); "C" says nothing.
+  const total=out.length,rows=out.map((_,i)=>i>=(w>=20?2:1));
+  const res=Array.from({length:n},()=>[sp(w)]);
+  let first=0,up=false,dn=false;
+  if(total<=n){out.forEach((l,i)=>res[i]=fit(l,w,G));return Object.assign(res,{up,dn})}
+  const count=(a,b)=>rows.slice(a,b).filter(Boolean).length;
+  // an edge row only when a room (not just the server's heading) is cut off there
+  const lohi=f=>{const u=o.more==="A"&&f>0&&count(0,f+1)>0,d=o.more==="A"&&f+n<total&&count(f+n-1,total)>0;return[f+(u?1:0),f+n-(d?1:0)]};
+  // scroll only as far as the focus row needs, from where the sidebar was
+  first=Math.max(0,Math.min(o.sideTop||0,total-n));
+  while(first>0&&focus<lohi(first)[0])first--;
+  while(first<total-n&&focus>=lohi(first)[1])first++;
+  o.sideTop=first;
+  const[lo,hi]=lohi(first);
+  for(let i=lo;i<hi;i++)res[i-first]=fit(out[i],w,G);
+  if(o.more==="A"){
+    if(lo>first)res[0]=fit([[G.up+count(0,lo)+" more","f"]],w,G);
+    if(hi<first+n)res[n-1]=fit([[G.down+count(hi,total)+" more","f"]],w,G);
+  }
+  up=first>0;dn=first+n<total;
+  return Object.assign(res,{up,dn});
+}
+function inputLine(o,G,w){
+  const t=topOf(o);
+  const segs=[[G.pr,t==="INSERT"?"b":"f"],[o.draft,""]];
+  if(t==="INSERT")segs.push([" ","cu"]);
+  return fit(segs,w,G);
+}
+function roomHeader(o,G,w){
+  const cur=byId(o.cur);
+  const segs=[[fullName(cur,G),"b"],[G.sep+SERVERS[0].title,"f"]];
+  const hint=G.sep+"Ctrl+K rooms";
+  if(segw(segs)+wid(hint)<=w)segs.push([hint,"f"]);
+  return fit(segs,w,G);
+}
+function drawShell(o,G){
+  const W=o.cols,H=o.rows,out=[];
+  const sideW=W>=90?24:W>=60?14:0;
+  const bodyH=H-3;
+  if(sideW){
+    const pw=W-sideW-2;
+    let v;
+    if(inRooms(o)&&o.pane==="B"&&o.cursor!==o.cur){
+      // the room under the cursor, dimmed
+      v=view({...o,selOn:false,follow:true},G,pw,bodyH,o.cursor).map(l=>l.map(([t,c])=>[t,c==="rv"?c:((c||"")+" f").trim()]));
+    }else v=view(o,G,pw,bodyH,o.cur);
+    const sl=sidebarLines(o,G,sideW,bodyH);
+    const rule=i=>o.more==="B"&&i===0&&sl.up?[G.up.trim(),"b"]:o.more==="B"&&i===bodyH-1&&sl.dn?[G.down.trim(),"b"]:[G.v,"f"];
+    for(let i=0;i<bodyH;i++)out.push([...sl[i],rule(i),sp(1),...v[i]]);
+  }else{
+    const v=view(o,G,W,bodyH-1,o.cur);
+    out.push(roomHeader(o,G,W),...v);
+  }
+  out.push([[sideW?G.h.repeat(sideW)+G.tee+G.h.repeat(W-sideW-1):G.h.repeat(W),"f"]]);
+  out.push(inputLine(o,G,W));
+  out.push(statusLine(o,G,W));
+  return out;
+}
+
+// ---- the switcher (M2.2c, agreed options) --------------------------------
+function matches(o,G){
+  const q=o.query.toLowerCase(),all=ordered();
+  if(!q){
+    const rec=(o.recent||[]).filter(id=>id!==o.cur).map(byId).filter(Boolean);
+    const rest=all.filter(r=>r.id!==o.cur&&!rec.includes(r));
+    return rec.concat(rest,all.filter(r=>r.id===o.cur)).map(r=>({r,hit:[]}));
+  }
+  const res=[];
+  all.forEach((r,ord)=>{
+    const s=fullName(r,G),low=s.toLowerCase();let j=0;const hit=[];
+    for(let i=0;i<low.length&&j<q.length;i++)if(low[i]===q[j]){hit.push(i);j++}
+    if(j===q.length)res.push({r,hit,score:(hit[hit.length-1]-hit[0])*10+hit[0]+ord/100});
+  });
+  return res.sort((a,b)=>a.score-b.score);
+}
+function switchRow(o,G,m,w,on){
+  const s=fullName(m.r,G);
+  const segs=[[on?G.sel+" ":"  ",on?"b":""]];
+  let run="",hl=false;
+  [...s].forEach((ch,i)=>{const h=m.hit.includes(i);if(h!==hl&&run){segs.push([run,hl?"b u":""]);run=""}hl=h;run+=ch});
+  if(run)segs.push([run,hl?"b u":""]);
+  const row=fit(segs,w,G,on?"sl":"");
+  return on?row.map(([t,c])=>[t,(c+" sl").trim()]):row;
+}
+function switcher(o,G,L){
+  const W=o.cols,H=o.rows,bodyH=H-1,ms=matches(o,G),listH=bodyH-2;
+  o.ssel=Math.max(0,Math.min(o.ssel,ms.length-1));
+  const first=Math.max(0,Math.min(o.ssel-listH+1,ms.length-listH));
+  const rows=ms.slice(first,first+listH).map((m,i)=>fit(switchRow(o,G,m,W-2,first+i===o.ssel),W-2,G));
+  if(!ms.length)rows.push(fit([sp(2),["no room matches "+JSON.stringify(o.query),"f"]],W-2,G));
+  while(rows.length<listH)rows.push(fit([],W-2,G));
+  if(W<60){
+    L[0]=fit([sp(1),["Go to ","b"],[o.query,""],[" ","cu"]],W,G);L[1]=fit([sp(1),[G.h.repeat(W-2),"f"]],W,G);
+    for(let i=0;i<listH;i++)L[2+i]=fit([sp(1),...rows[i]],W,G);
+  }else{
+    const bw=Math.min(W-6,60),inner=bw-4,n=Math.min(10,bodyH-6,ordered().length);
+    const b=rows.slice(0,n).map(r=>fit(r,inner,G));
+    const topR=Math.max(0,Math.floor((bodyH-(n+4))/3)),left=Math.floor((W-bw)/2);
+    const over=(i,segs)=>{L[i]=fit([...cutSegs(L[i],left),...segs,...dropSegs(L[i],left+bw)],W,G)};
+    over(topR,[[G.tl||"┌",""],[G.h.repeat(bw-2),""],[G.tr||"┐",""]]);
+    over(topR+1,[[G.v,""],sp(1),...fit([["Go to ","b"],[o.query,""],[" ","cu"]],inner,G),sp(1),[G.v,""]]);
+    over(topR+2,[[G.v,""],sp(1),[G.h.repeat(inner),"f"],sp(1),[G.v,""]]);
+    for(let i=0;i<n;i++)over(topR+3+i,[[G.v,""],sp(1),...b[i],sp(1),[G.v,""]]);
+    over(topR+3+n,[[G.bl||"└",""],[G.h.repeat(bw-2),""],[G.br||"┘",""]]);
+  }
+  L[H-1]=statusLine(o,G,W);
+}
+GA.tl=GA.tr=GA.bl=GA.br="+";
+function cutSegs(line,n){const o=[];let room=n;for(const[t,c]of line){if(room<=0)break;const p=cut(t,room);o.push([p,c]);room-=wid(p)}if(room>0)o.push(sp(room));return o}
+function dropSegs(line,n){const o=[];let skip=n;for(const[t,c]of line){if(skip<=0){o.push([t,c]);continue}const w=wid(t);if(w<=skip){skip-=w;continue}let s="",k=0;for(const ch of t){if(k>=skip)s+=ch;k+=cw(ch)}o.push([s,c]);skip=0}return o}
+
+// ---- live state ---------------------------------------------------------
+const PROPOSED={cmark:"A",msel:"A",pane:"A",more:"A",land:"A"};
+const S={cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"g",cursor:"g",selOn:false,sel:0,follow:true,topRow:0,recent:["r","o"],query:"",ssel:0,...PROPOSED};
+const logs=[];
+function log(key,what){logs.unshift(`<kbd>${esc(key===" "?"Space":key)}</kbd> ${esc(what)}`);logs.length=Math.min(logs.length,7)}
+const msgs=()=>MSGS[S.cur]||[];
+const nm=r=>fullName(r,GU);
+function go(r,key,how){
+  if(r.id!==S.cur)S.recent=[S.cur,...S.recent.filter(id=>id!==S.cur&&id!==r.id)];
+  S.cur=r.id;S.follow=true;S.topRow=0;
+  if(S.selOn)S.sel=msgs().length-1;
+  if(inRooms(S))S.cursor=r.id;
+  log(key,how+": "+nm(r));
+}
+function step(d,key){const all=ordered();const i=all.findIndex(r=>r.id===S.cur);go(all[(i+d+all.length)%all.length],key,d>0?"next room":"previous room")}
+function press(key){
+  const t=topOf(S);
+  if(t==="SWITCH")switchKey(key);
+  else if(key==="Ctrl+K"){S.stack.push("SWITCH");S.query="";S.ssel=0;log(key,"open the switcher")}
+  else if(key==="Ctrl+N")step(1,key);
+  else if(key==="Ctrl+P")step(-1,key);
+  else if(t==="ROOMS")roomsKey(key);
+  else if(t==="SELECT")selectKey(key);
+  else insertKey(key);
+  render();
+}
+function toInput(key,why){S.stack=["INSERT"];S.selOn=false;S.follow=true;log(key,why)}
+function roomsKey(key){
+  const all=ordered(),i=all.findIndex(r=>r.id===S.cursor);
+  const to=(j,what)=>{if(j===i){log(key,"already on the "+what+" room");return}S.cursor=all[j].id;log(key,"cursor on "+nm(all[j])+": not opened, not marked read")};
+  switch(key){
+  case"k":case"Up":to(Math.max(0,i-1),"first");return;
+  case"j":case"Down":to(Math.min(all.length-1,i+1),"last");return;
+  case"g":to(0,"first");return;
+  case"G":to(all.length-1,"last");return;
+  case"Right":case"l":S.stack.pop();log(key,"back to the messages, nothing switched, the selection where it was");return;
+  case"Enter":land(all[i],key);return;
+  case"Esc":case"i":toInput(key,"back to typing, in "+nm(byId(S.cur)));return;
+  case"Left":case"h":log(key,"already in the sidebar");return;
+  case"?":log(key,"the help (M2.2g), with the ROOMS keys in a group");return;
+  }
+  if(/^[1-9]$/.test(key)){const r=all[+key-1];if(!r){log(key,"no room "+key);return}land(r,key);return}
+  log(key,"no binding in ROOMS");
+}
+// land switches to r from ROOMS and leaves you where o.land says: A the
+// input (chosen), B selection mode on the newest message, C still in ROOMS.
+function landIn(o,r){
+  o.cur=r.id;o.follow=true;o.topRow=0;
+  if(o.land==="A"){o.stack=["INSERT"];o.selOn=false}
+  else{o.sel=(MSGS[r.id]||[]).length-1;if(o.land==="B")o.stack=["INSERT","SELECT"];else o.cursor=r.id}
+}
+function land(r,key){
+  if(r.id!==S.cur)S.recent=[S.cur,...S.recent.filter(id=>id!==S.cur&&id!==r.id)];
+  landIn(S,r);log(key,"switch to "+nm(r)+", typing in it");
+}
+function selectKey(key){
+  const n=msgs().length;
+  switch(key){
+  case"Esc":case"i":toInput(key,"back to the input, at the newest message");return;
+  case"k":case"Up":S.sel=Math.max(0,S.sel-1);log(key,"older message");return;
+  case"j":case"Down":S.sel=Math.min(n-1,S.sel+1);log(key,"newer message");return;
+  case"g":S.sel=0;log(key,"the oldest message loaded");return;
+  case"G":S.sel=n-1;log(key,"the newest message");return;
+  case"Left":case"h":
+    if(S.cols>=60){S.stack.push("ROOMS");S.cursor=S.cur;log(key,"ROOMS: the cursor starts on the current room")}
+    else{S.stack.push("SWITCH");S.query="";S.ssel=0;log(key,"no sidebar under 60 columns: the switcher")}
+    return;
+  case"?":log(key,"the help (M2.2g)");return;
+  }
+  if(/^[1-9]$/.test(key)){const r=ordered()[+key-1];if(r)go(r,key,"room "+key);else log(key,"no room "+key);return}
+  log(key,"no binding in this mockup");
+}
+function insertKey(key){
+  if(key==="Esc"||(key==="Up"&&S.draft==="")){S.stack.push("SELECT");S.selOn=true;S.sel=msgs().length-1;log(key,"selection mode, on the newest message");return}
+  if(key==="Backspace"){S.draft=[...S.draft].slice(0,-1).join("");return}
+  if(key==="Enter"){log(key,"send: M2.3");return}
+  if([...key].length===1){S.draft+=key;return}
+  log(key,"no binding in the input");
+}
+function switchKey(key){
+  const ms=matches(S,GU);
+  switch(key){
+  case"Esc":case"Ctrl+K":S.stack.pop();log(key,"close the switcher");return;
+  case"Up":case"Ctrl+P":S.ssel=Math.max(0,S.ssel-1);log(key,"up the list");return;
+  case"Down":case"Ctrl+N":S.ssel=Math.min(ms.length-1,S.ssel+1);log(key,"down the list");return;
+  case"Enter":if(ms.length){S.stack.pop();if(topOf(S)==="ROOMS")land(ms[S.ssel].r,key);else go(ms[S.ssel].r,key,"go to")}return;
+  case"Backspace":S.query=[...S.query].slice(0,-1).join("");S.ssel=0;return;
+  }
+  if([...key].length===1){S.query+=key;S.ssel=0;return}
+  log(key,"no binding in the switcher");
+}
+function narrowed(){if(S.cols<60&&S.stack.includes("ROOMS")){S.stack=S.stack.filter(m=>m!=="ROOMS");log("·","narrower than 60 columns: no sidebar, back to selection mode")}}
+
+// ---- keyboard capture ---------------------------------------------------
+const ta=document.getElementById("ta"),live=document.getElementById("live");
+function keyName(e){
+  if(e.isComposing||e.metaKey)return null;
+  const named={Escape:"Esc",ArrowUp:"Up",ArrowDown:"Down",ArrowLeft:"Left",ArrowRight:"Right",Enter:"Enter",Backspace:"Backspace"};
+  if(e.ctrlKey&&!e.altKey&&/^Key[A-Z]$/.test(e.code))return"Ctrl+"+e.code.slice(3);
+  if(named[e.key])return named[e.key];
+  return null;
+}
+ta.addEventListener("keydown",e=>{const k=keyName(e);if(k){e.preventDefault();press(k)}});
+ta.addEventListener("input",()=>{const v=ta.value;ta.value="";for(const ch of v)press(ch==="\n"?"Enter":ch)});
+ta.addEventListener("focus",()=>live.classList.add("focus"));
+ta.addEventListener("blur",()=>live.classList.remove("focus"));
+live.addEventListener("click",()=>ta.focus());
+live.addEventListener("focus",()=>ta.focus());
+document.getElementById("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){press(b.dataset.key);ta.focus({preventScroll:true})}});
+
+// ---- controls -----------------------------------------------------------
+const colsEl=document.getElementById("cols"),rowsEl=document.getElementById("rows");
+function setSeg(){
+  document.querySelectorAll(".bar .seg").forEach(seg=>{const k=seg.dataset.k;
+    const cur=k==="preset"?S.cols+"x"+S.rows:(S[k]?"1":"0");
+    seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===cur)))});
+  colsEl.value=S.cols;rowsEl.value=S.rows;
+  document.getElementById("colsN").textContent=S.cols;document.getElementById("rowsN").textContent=S.rows;
+}
+document.querySelectorAll(".bar .seg").forEach(seg=>seg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=seg.dataset.k,v=b.dataset.v;
+  if(k==="preset"){const[c,r]=v.split("x").map(Number);S.cols=c;S.rows=r;narrowed()}else S[k]=v==="1";
+  render();renderStatic()}));
+colsEl.addEventListener("input",()=>{S.cols=+colsEl.value;narrowed();render()});
+rowsEl.addEventListener("input",()=>{S.rows=+rowsEl.value;render()});
+
+function termClass(el,extra){el.classList.toggle("light",S.light);el.classList.toggle("nocolor",S.nocolor||!!(extra&&extra.nocolor))}
+function render(){
+  setSeg();termClass(live);
+  document.getElementById("livePre").innerHTML=toHTML(draw(S));
+  document.getElementById("liveSize").textContent=S.cols+" × "+S.rows;
+  document.getElementById("stack").innerHTML=S.stack.map((m,i)=>`<span class="${i===S.stack.length-1?"top":""}">${m}</span>`).join("▸");
+  document.getElementById("log").innerHTML=logs.map(l=>`<li>${l}</li>`).join("")||"<li>(nothing yet)</li>";
+}
+
+// ---- static panes -------------------------------------------------------
+function pane(host,{title,chosen,why,o,plain,tag}){
+  const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
+  const t=document.createElement("div");t.className="term";termClass(t,o);
+  t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.appendChild(t);host.appendChild(d);
+}
+// base: a fixed state for a static pane: selection mode in #general on
+// "No rollback needed"; cursor: a room id puts the cursor there in ROOMS.
+function base(over){
+  const o=Object.assign({cols:100,rows:20,ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT","SELECT"],draft:"",cur:"g",selOn:true,sel:MSGS.g.findIndex(m=>m.id==="m10"),follow:false,topRow:0,recent:["r","o"],query:"",ssel:0},PROPOSED,over);
+  if(over.cursor)o.stack.push("ROOMS");
+  if(over.switcher)o.stack.push("SWITCH");
+  return o;
+}
+function renderStatic(){
+  const bf=document.getElementById("before");bf.innerHTML="";
+  pane(bf,{title:"Selection mode before this slice",plain:true,why:"The message with ▶ is selected; the reverse-video bar on #general says which room the pane shows, but looks like something the arrows would move.",o:base({})});
+
+  const d1=document.getElementById("dec1");d1.innerHTML="";
+  pane(d1,{title:"A. ▶ in place of the number, the row tinted",chosen:true,why:"The cursor's row shows ▶ where its number was (the number comes back as the cursor leaves), and a light tint where there is color. The bar stays on #general. On the current room the ▶ sits inside the bar.",o:base({cursor:"o"})});
+  pane(d1,{title:"A without color, on a thread",chosen:true,why:"NO_COLOR: no tint, the ▶ alone says where the cursor is, and the bar where the current room is. The thread keeps its ↳.",o:base({cursor:"o1",nocolor:true})});
+  pane(d1,{title:"B. ▶ in a column of its own",why:"Every row keeps its number, but every name moves two cells right on entering ROOMS, and the 14-column sidebar loses two of them to a column that is empty on all rows but one.",o:base({cursor:"o",cmark:"B"})});
+  pane(d1,{title:"C. The bar moves with the cursor",why:"The bar becomes the cursor and the current room is underlined. The bar would mean one thing in ROOMS and another everywhere else, and the pane would show a room the bar no longer marks: the confusion the hand check found.",o:base({cursor:"o",cmark:"C"})});
+
+  const d2=document.getElementById("dec2");d2.innerHTML="";
+  pane(d2,{title:"A. Dimmed",chosen:true,why:"The message keeps a faint ▶ and loses its tint: you see where you will come back to, and only one ▶ is bright, the one the keys move.",o:base({cursor:"o"})});
+  pane(d2,{title:"B. Hidden",why:"One ▶ on the screen, but the selection seems lost, and comes back from nowhere on Enter.",o:base({cursor:"o",msel:"B"})});
+  pane(d2,{title:"C. Unchanged",why:"Two bright ▶, one in each column; nothing says which one j and k move except the badge.",o:base({cursor:"o",msel:"C"})});
+
+  const d3=document.getElementById("dec3");d3.innerHTML="";
+  pane(d3,{title:"A. The current room stays",chosen:true,why:"The pane shows what the bar marks; moving the cursor changes nothing but the sidebar. Nothing is loaded for a room the cursor passes.",o:base({cursor:"o"})});
+  pane(d3,{title:"B. A dimmed preview of the room under the cursor",why:"Shows what is there before switching, but it has to load rooms you pass (a joined thread is opened when watched, N91), and a preview you can read is hard to keep from counting as read. It can come back as its own feature.",o:base({cursor:"o",pane:"B"})});
+
+  const d4=document.getElementById("dec4");d4.innerHTML="";
+  pane(d4,{title:"A. A row at each cut edge",chosen:true,why:"A dim ↑ 3 more at the top and ↓ 5 more at the bottom of the sidebar, counting rooms and threads. It costs a row only when rooms are cut off, and reads without color.",o:base({rows:14,cursor:"st"})});
+  pane(d4,{title:"B. An arrow on the rule",why:"Takes no row: ↑ or ↓ in place of the rule at the cut edge. Easy to miss, and it says nothing about how many.",o:base({rows:14,cursor:"st",more:"B"})});
+  pane(d4,{title:"C. Nothing (today)",why:"The list simply ends at the edge; a cut-off room looks like the last one.",o:base({rows:14,cursor:"st",more:"C"})});
+
+  const d5=document.getElementById("dec5");d5.innerHTML="";
+  const after=l=>{const o=base({cursor:"o",land:l});landIn(o,byId("o"));return o};
+  pane(d5,{title:"A. In the input",chosen:true,why:"As in chat clients, and as Ctrl+N and Ctrl+P already do: you switch to say something. Reading back is Esc or ↑ away, as anywhere.",o:after("A")});
+  pane(d5,{title:"B. In selection mode, on the newest message",why:"As mutt or lazygit move to the pane they opened. In a chat client it means an extra key before typing, every time.",o:after("B")});
+  pane(d5,{title:"C. Still in the sidebar",why:"The pane switches and the cursor stays, so you can open the next room. Then Enter is the only key that reads rooms, which marks each one read on the way.",o:after("C")});
+
+  const z=document.getElementById("sizes");z.innerHTML="";
+  pane(z,{title:"100 × 30, ROOMS",plain:true,why:"The full sidebar; the cursor on the private room.",o:base({cols:100,rows:30,cursor:"p"})});
+  pane(z,{title:"72 × 24, ROOMS",plain:true,why:"The 14-column sidebar; the cursor on the thread, its name cut.",o:base({cols:72,rows:24,cursor:"o1"})});
+  pane(z,{title:"44 × 24 phone, after ←",plain:true,why:"No sidebar: ← opens the switcher, the room you were in before first, as Ctrl+K does.",o:base({cols:44,rows:24,switcher:true})});
+  pane(z,{title:"ASCII, NO_COLOR, ROOMS",plain:true,why:"The cursor is *, the selected message's * is dim; the bar is reverse video.",o:base({cols:72,rows:24,ascii:true,nocolor:true,cursor:"r"})});
+}
+render();renderStatic();
+</script>
+</body>
+</html>

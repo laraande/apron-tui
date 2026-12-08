@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui Preferences: reload and edit (M2.2h2 mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (reload and edit config.toml from the Preferences overlay; same system as the M2.2b–M2.2f pages), for colleagues to give feedback on
+   IDEA a terminal you can type into, then each decision with its options side by side
+   PICTURE terminal screens drawn by one small renderer; option samples as plain text
+   COLOUR aluminium ground, black ink, orange frame for the agreed option, dashed orange for a proposed one
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its key panel; decisions; smaller choices; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.file{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.log{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:6em}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li+li{color:var(--mut)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.phone pre{font-size:13px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.b{font-weight:700}.f{opacity:.55}.bf{font-weight:700;opacity:.55}
+.dim{opacity:.32}
+.bh{background:#e6e6e6;color:var(--tbg);font-weight:700}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
+.nocolor .bh,.nocolor .bi{background:var(--tfg);color:var(--tbg)}
+.nocolor .y,.nocolor .r,.nocolor .g,.nocolor .a1,.nocolor .a2,.nocolor .a3{color:inherit}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane.proposed{border:2px dashed var(--acc)}
+.proposed .tag{border-color:var(--acc);color:var(--ink)}
+.opt pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #107 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Preferences: reload and edit</h1>
+<p class="lede">Slice <b>h2</b> of M2.2h. In h1, the Preferences overlay shows the settings in effect and says when <code>config.toml</code> has changed, but a change needs a restart. Here, two keys in the overlay apply it without one: <b><code>r</code></b> reads the file again (after you edit it in another pane), and <b><code>e</code></b> opens it in your editor and reloads it when the editor exits, as <code>git commit</code> does. A file that does not load keeps the settings in effect and says why. The program still never writes <code>config.toml</code>.</p>
+<p class="lede">All five settings apply at once. <code>servers.toml</code>, the locale and <code>NO_COLOR</code> still need a restart. Pausing and muting from the terminal is h3.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option (the plan, 2026-12-06). Comments are welcome on the pull request.</p>
+
+<div class="bar" role="group" aria-label="Settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
+  <div class="ctl"><span><code>config.toml</code> at start</span><div class="seg" data-k="start"><button data-v="none">None</button><button data-v="two">Two settings</button></div></div>
+  <div class="ctl"><span>Editor</span><div class="seg" data-k="editor"><button data-v="nano">$EDITOR=nano</button><button data-v="vim">$VISUAL=vim</button><button data-v="vi">neither (vi)</button></div></div>
+  <div class="ctl"><span>Your edit</span><div class="seg" data-k="edit"><button data-v="add">add bell, ascii</button><button data-v="bad">a mistake</button></div></div>
+  <div class="ctl"><span>Colour</span><div class="seg" data-k="color"><button data-v="on">On</button><button data-v="off">NO_COLOR</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui; press F2 or comma to open Preferences"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <p class="hint" id="hint"></p>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>~/.config/apron-tui/config.toml, on disk</h3><pre class="file" id="file"></pre>
+      <div class="keys" id="elsewhere"><button data-x="edit">Edit it in another pane</button><button data-x="undo">Put it back</button></div>
+      <p class="hint">"Your edit" above says what the edit does, here or in the editor.</p></div>
+    <div class="box"><h3>Keys</h3><ul class="log" id="log" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">Decisions</h2>
+
+<section class="dec"><h3>1. The keys</h3>
+<p>Changing a setting starts where you see them. Commands (<code>/config</code>) come with M3.</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. When neither <code>$VISUAL</code> nor <code>$EDITOR</code> is set</h3>
+<p>git, crontab and less run <code>vi</code>; Debian's <code>sensible-editor</code> picks <code>nano</code>. On the Pi, both are there.</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. After a reload</h3>
+<p>What you see once <code>r</code>, or saving in the editor, has applied the file.</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. When the file has changed since it was read</h3>
+<p>h1 checks the file each time the overlay opens and says when it changed (h1's decision 5A).</p>
+<div class="opts" id="dec4"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Proposed without alternatives drawn.</p>
+<ul class="plain">
+<li><b>What a reload changes, setting by setting.</b> <code>notify</code>: the bell from the next message; <code>status</code> taken out clears the record (as on exit), put back asks the terminal again (the row says "asking" for up to 2 s). <code>notify_about</code>: the counts on the terminal's tab are counted again. <code>away_after</code>, <code>idle_after</code>: measured again from your last key or focus change, which is kept, so a shorter time can make you away at once. <code>ascii</code>: everything is drawn again.</li>
+<li><b>Not reloaded:</b> <code>servers.toml</code> (adding or dropping a connection is the server panel's, M2.4), the locale and <code>NO_COLOR</code> (the environment). The overlay says so in its last line.</li>
+<li><b>The editor</b> is <code>$VISUAL</code>, then <code>$EDITOR</code>, then <code>vi</code>. It runs as <code>sh -c '&lt;editor&gt; "$1"' sh &lt;path&gt;</code>: <code>EDITOR="code -w"</code> works, and the path is never part of the shell's text. It gets the file itself, also when that is a symlink into a dotfiles checkout.</li>
+<li><b>An editor that exits with an error</b> (<code>:cq</code> in vim) reloads nothing, as <code>git commit</code> aborts: "Your editor exited with status 1: nothing applied."</li>
+<li><b>No config.toml:</b> <code>e</code> opens the editor on the path, and the editor creates the file. apron-tui creates <code>~/.config/apron-tui/</code> if it is missing (mode 0700, as <code>login</code> does), never the file.</li>
+<li><b>A file that does not load</b> (a mistake, or a mode that group or others may write, V-S-7) keeps every setting as it was: "Not applied: …". Nothing is applied in part.</li>
+<li><b>While the editor has the terminal</b> the connections stay up and messages arrive: Bubble Tea waits for the editor, so each session's events are held in a queue (up to 4 096) instead of stopping the session. Nothing is written to the terminal; the bell and the status record catch up when you come back, and coming back counts as input.</li>
+<li><b>Agreed after the mockup</b> (2026-12-06): keys of <code>config.toml</code> that apron-tui does not know are named, as a typo would be ("! Unknown key <code>notfy</code>: ignored (a typo, or a newer apron-tui's)."), and still not an error, since the file has no version; a file that does not load ends "e edits it again."; an editor that returns within a second with the file unchanged gets a hint to use its wait flag (<code>VISUAL="code -w"</code>). Starting on the defaults when the file does not load at the start goes to docs/BACKLOG.md.</li>
+<li><b>The ✓ marks</b> (<code>*</code> in ASCII) stay until the overlay closes or the next reload. The read time becomes the reload's.</li>
+<li><b>Help</b> lists <code>e</code> and <code>r</code> under Preferences (TestHelpListsWorkingBindings); the footer names the editor that <code>e</code> runs.</li>
+</ul>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>Keys that start working:</b> <code>e</code> and <code>r</code> in Preferences.</li>
+<li><b>§12 criteria closed:</b> none; a new feature (row h of docs/PLAN.md).</li>
+<li><b>docs/BACKLOG.md:</b> "Edit <code>config.toml</code> from the UI, in <code>$EDITOR</code>" moves into row h2; its "done when" becomes h2's tests.</li>
+<li><b>docs/DESIGN.md:</b> the Preferences section gains reload and edit, which settings apply live, and the binding-table rows; §7.1's "the program never rewrites it" stays.</li>
+<li><b>README.md:</b> <code>e</code> and <code>r</code>, the editor variables, and that <code>config.toml</code> no longer needs a restart (<code>servers.toml</code> does).</li>
+<li><b>NOTES.md:</b> no spec question expected; all of it is local.</li>
+<li><b>Code:</b> <code>internal/config</code> (a reload that returns the new settings or the error), <code>internal/ui</code> (the keys, applying new Options in place, the marks, the editor through Bubble Tea's <code>tea.ExecProcess</code>), <code>cmd/apron-tui</code> (passing the reload and the editor in); a hand-check scenario <code>handcheck/m2.2h2.hc</code> with a script as <code>$EDITOR</code>.</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.2h2, <code>docs/mockups/m2.2h2-reload.html</code>; h1's is <code>docs/mockups/m2.2h1-preferences.html</code>. The screens are drawn by a script in this page; names, rooms and times are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+const PATH="~/.config/apron-tui/config.toml";
+const START={none:{},two:{idle_after:'"15m"',notify_about:'["mentions", "private"]'}};
+const ORDER=["idle_after","notify_about","notify","ascii"];
+const BAD='idle_after must be a time such as "10s" or "5m", above 0 and at most 24h';
+const S={size:"100",start:"two",editor:"nano",edit:"add",color:"on",open:true,top:0,editing:false};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+const segw=l=>l.reduce((a,[t])=>a+wid(t),0);
+const cut=(s,w)=>[...s].slice(0,w).join("");
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;const p=wid(t)>room?cut(t,room-1)+"…":t;o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+function wrap(s,w){const out=[];let line="";for(const word of s.split(" ")){if(!line)line=word;else if(wid(line)+1+wid(word)<=w)line+=" "+word;else{out.push(line);line=word}}out.push(line);return out}
+const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${esc(t)}</span>`:esc(t)).join("")).join("\n");
+const clone=o=>JSON.parse(JSON.stringify(o));
+const same=(a,b)=>JSON.stringify(sorted(a))===JSON.stringify(sorted(b));
+const sorted=o=>Object.fromEntries(Object.entries(o).sort());
+
+// ---- the state of the file and of what is in effect ------------------------
+// eff: what is in effect (last read that loaded); disk: the file now (bad: won't load).
+// seen: the file as the overlay last checked it (on opening, and on r).
+function reset(){S.eff=clone(START[S.start]);S.disk=clone(S.eff);S.seen=clone(S.disk);S.readAt="09:02";S.changedAt="09:02";S.clock=14*60+30;S.applied=null;S.msg=null;S.top=0}
+// A clock that moves a minute per event, so the times read in order.
+function tick(){S.clock++;return String(Math.floor(S.clock/60)).padStart(2,"0")+":"+String(S.clock%60).padStart(2,"0")}
+const editorName=()=>({nano:"nano",vim:"vim",vi:"vi"})[S.editor];
+function apply(file){ // the result of your edit on a file
+  const f=clone(file);
+  if(S.edit==="add"){f.notify='["status", "bell"]';f.ascii="true";delete f.bad}
+  else{f.idle_after='"forever"';f.bad=true}
+  return f;
+}
+function reload(){
+  S.seen=clone(S.disk);const at=tick();
+  if(S.disk.bad){S.applied=null;S.msg={k:"err",t:"Not applied: "+BAD+". In effect: as read at "+S.readAt+"."};return "keeps the settings: the file does not load"}
+  if(same(S.disk,S.eff)){S.applied=null;S.msg={k:"ok",t:"Read again at "+at+": nothing has changed."};S.readAt=at;return "nothing changed"}
+  const names=[...new Set([...Object.keys(S.disk),...Object.keys(S.eff)])].filter(k=>S.disk[k]!==S.eff[k]);
+  S.eff=clone(S.disk);S.readAt=at;S.applied=names;S.msg={k:"ok",t:"Applied at "+at+": "+names.join(", ")+"."};
+  return "applies "+names.join(", ");
+}
+
+// ---- what the overlay holds --------------------------------------------
+function model(){
+  const e=S.eff;
+  const rows=[];
+  const exists=!(same(S.disk,{})&&S.start==="none"&&same(e,{}));
+  if(!exists){
+    rows.push({t:[["No config.toml: every setting is its default.",""]],wrap:true});
+  }else rows.push({t:[["Read at "+S.readAt+" from "+PATH,"f"]],wrap:true});
+  if(S.msg){
+    const m=S.msg;rows.push({t:[[m.k==="err"?"! ":"✓ ",(m.k==="err"?"r":"g")+" b"],[m.t,m.k==="err"?"r":""]],wrap:true});
+  }else if(!same(S.seen,S.eff)){
+    if(S.seen.bad)rows.push({t:[["! ","r b"],["Changed at "+S.changedAt+", and it does not load: "+BAD+".","r"]],wrap:true});
+    else rows.push({t:[["! ","y b"],["Changed at "+S.changedAt+". r applies it.","y"]],wrap:true});
+  }
+  rows.push({t:[["To change: e edits it in "+editorName()+"; or edit it elsewhere, then r.","f"]],wrap:true});
+  rows.push({});
+  const val=(k,def,show)=>e[k]!==undefined?[show?show(e[k]):e[k],"config.toml"]:[def,k==="ascii"?"locale":"default"];
+  const list=v=>v.replace(/[\[\]"]/g,"");
+  const notify=val("notify",'["status"]'),about=val("notify_about","mentions, replies, private",list);
+  rows.push({h:"Notifications"});
+  rows.push({n:"notify",v:notify[0],s:notify[1],m:'How you are told: "status", a mark on the terminal\'s tab; "bell". [] for none.'});
+  rows.push({n:"notify_about",v:about[0],s:about[1],m:'What for: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).'});
+  rows.push({n:"status record",vs:[["on","g"],[": the terminal answered",""]],m:"The tab shows what is unread.",derived:true});
+  rows.push({});
+  rows.push({h:"Away and idle"});
+  const idle=val("idle_after","5m",list);
+  rows.push({n:"away_after",v:"10s",s:"default",m:'After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".'});
+  rows.push({n:"idle_after",v:idle[0],s:idle[1],m:'Without a key for this long, the room on screen is no longer marked read. A time such as "5m", at most "24h".'});
+  rows.push({});
+  rows.push({h:"Display"});
+  const ascii=val("ascii","false");
+  rows.push({n:"ascii",v:ascii[0],s:ascii[1],m:"true: ASCII glyphs; false: line glyphs. Unset: from the locale (UTF-8 here)."});
+  rows.push({n:"colour",v:S.color==="on"?"on":"off",s:S.color==="on"?"default":"NO_COLOR",m:"Off when NO_COLOR is set in the environment.",derived:true});
+  rows.push({});
+  rows.push({t:[["servers.toml, the locale and NO_COLOR apply at the next start.","f"]],wrap:true});
+  rows.push({});
+  rows.push({h:"Example Chat",sub:"set in another client"});
+  rows.push({n:"status",v:"online",m:""});
+  rows.push({n:"notifications",v:"on",m:""});
+  rows.push({n:"muted rooms",v:"#random",m:"Only mentions ring there."});
+  return rows;
+}
+
+function lines(w){
+  const out=[];const nw=w>=60?15:14;
+  for(const r of model()){
+    if(r.h){out.push(fit([[r.h,"b"],...(r.sub?[[" · "+r.sub,"f"]]:[])],w));continue}
+    if(r.t){if(r.wrap){const txt=r.t.map(x=>x[0]).join("");const cls=r.t[r.t.length-1][1];const first=r.t.length>1?r.t[0]:null;
+        wrap(txt,w).forEach((l,i)=>{if(i===0&&first&&l.startsWith(first[0]))out.push(fit([first,[l.slice(first[0].length),cls]],w));else out.push(fit([[(first&&i>0?"  ":"")+l,cls]],w))});}
+      else out.push(fit(r.t,w));continue}
+    if(r.n){
+      const mark=S.applied&&S.applied.includes(r.n);
+      const name=mark?[["✓ ","g b"],[r.n.padEnd(nw),"b"]]:[["  "+r.n.padEnd(nw),""]];
+      const vs=r.vs||[[r.v,mark?"g b":r.s==="config.toml"?"b":""]];
+      const src=r.s?[[r.s,r.s==="config.toml"?"b":"f"]]:[];
+      const room=w-2-nw-segw(vs)-segw(src);
+      if(src.length&&room>=2)out.push(fit([...name,...vs,sp(room),...src],w));
+      else out.push(fit([...name,...vs],w));
+      let m=r.m;
+      if(src.length&&room<2)m=r.s+(m?" · "+m:"");
+      if(m)for(const l of wrap(m,w-4))out.push(fit([sp(4),[l,"f"]],w));
+      continue}
+    out.push(fit([],w));
+  }
+  return out;
+}
+
+// ---- the screen ---------------------------------------------------------
+const SIDE=[[["Example Chat","b"]],[["chat.example","f"]],[["1 ","f"],["  #general","b"]],[["2 ","f"],["● #ops","b"],[" (2)","b"]],[["3 ","f"],["  #random",""]]];
+const MSGS=[[["bob","a2"],["  09:40","f"]],[[" ▏ ","f"],["prod rollout starts in twenty minutes",""]],[["cy","a3"],["  09:44","f"]],[[" ▏ ","f"],["staging rebooted, all checks pass",""]]];
+const ASCII={"─":"-","│":"|","┴":"+","┌":"+","┐":"+","└":"+","┘":"+","▏":"|","●":"*","✓":"*","↑":"^","↓":"v","·":"-","…":"~","›":">"};
+const dims=()=>{const W=+S.size;return{W,H:W===100?30:W===72?24:26,phone:W<60}};
+function appScreen(){
+  const{W,H,phone}=dims();
+  const bodyH=H-3,SW=phone?0:20;
+  const bg=[];
+  for(let i=0;i<bodyH;i++){
+    const pane=MSGS[i-(bodyH-MSGS.length)]||[];
+    bg.push(phone?fit(pane,W):[...fit(SIDE[i]||[],SW),["│","f"],...fit(pane,W-SW-1)]);
+  }
+  bg.push(phone?fit([["─".repeat(W),"f"]],W):[["─".repeat(SW),"f"],["┴","f"],["─".repeat(W-SW-1),"f"]]);
+  bg.push(fit([["› ",""]],W));
+  let out=bg;
+  if(S.open){
+    const bw=phone?W:Math.min(W-6,76),bx=Math.floor((W-bw)/2);
+    const by=phone?0:1,bh=phone?bodyH+2:bodyH-1,iw=phone?W-2:bw-4;
+    const all=lines(iw),vis=bh-(phone?2:4);
+    S.max=Math.max(0,all.length-vis);S.top=Math.min(S.top,S.max);
+    const view=all.slice(S.top,S.top+vis);while(view.length<vis)view.push(fit([],iw));
+    const more=S.top>0&&S.top<S.max?"↑↓ more":S.top<S.max?"↓ more":S.top>0?"↑ more":"";
+    const title=fit([["Preferences","b"],sp(iw-11-wid(more)),[more,"f"]],iw);
+    const foot=fit([["e edit · r reload · j/k scroll · Esc close","f"]],iw);
+    const box=[];
+    if(phone){box.push([sp(1),...title,sp(1)]);view.forEach(l=>box.push([sp(1),...l,sp(1)]));box.push([sp(1),...foot,sp(1)])}
+    else{box.push([["┌"+"─".repeat(bw-2)+"┐",""]]);box.push([["│ ",""],...title,[" │",""]]);view.forEach(l=>box.push([["│ ",""],...l,[" │",""]]));box.push([["│ ",""],...foot,[" │",""]]);box.push([["└"+"─".repeat(bw-2)+"┘",""]])}
+    out=bg.map((l,i)=>{
+      const k=i-by;if(k<0||k>=box.length)return l.map(([t])=>[t,"dim"]);
+      const left=[],right=[];let x=0;
+      for(const[t]of l){for(const ch of t){if(x<bx)left.push([ch,"dim"]);else if(x>=bx+bw)right.push([ch,"dim"]);x++}}
+      return[...left,...box[k],...right];
+    });
+  }
+  const badge=S.open?[" PREFS ","bh"]:[" INSERT ","bi"];
+  const mid=" live · Example Chat",hint=S.open?"Esc close":"Esc select";
+  out.push(fit([badge,[mid,""],sp(W-wid(badge[0])-wid(mid)-wid(hint)),[hint,"f"]],W));
+  if(S.eff.ascii==="true")out=out.map(l=>l.map(([t,c])=>[[...t].map(ch=>ASCII[ch]||ch).join(""),c]));
+  return out;
+}
+function fileText(f){
+  const keys=ORDER.filter(k=>f[k]!==undefined);
+  return keys.map(k=>`${k} = ${f[k]}`);
+}
+function editorScreen(){
+  const{W,H}=dims();
+  const before=fileText(S.disk),after=fileText(S.draft);
+  const body=after.map(l=>before.includes(l)?[[l,""]]:[[l,"y"]]);
+  const out=[];
+  if(S.editor==="nano"){
+    const t="  GNU nano 7.2",n=PATH+(S.draftDirty?" *":"");
+    out.push(fit([[t+" ".repeat(Math.max(1,Math.floor((W-wid(n))/2)-wid(t)))+n,"bh"]],W,"bh"));
+    out.push(fit([],W));
+    body.forEach(l=>out.push(fit(l,W)));
+    while(out.length<H-3)out.push(fit([],W));
+    out.push(fit([["^G","bh"],[" Help  ",""],["^O","bh"],[" Write Out",""]],W));
+    out.push(fit([["^X","bh"],[" Exit  ",""],["^K","bh"],[" Cut",""]],W));
+  }else{
+    body.forEach(l=>out.push(fit(l,W)));
+    while(out.length<H-1)out.push(fit([["~","a1"]],W));
+    out.push(fit([[`"${dims().phone?"config.toml":PATH}" ${after.length}L`,""]],W));
+  }
+  return out;
+}
+
+// ---- keys -----------------------------------------------------------------
+const logged=[];
+function log(s){logged.unshift(s);if(logged.length>7)logged.pop();$("log").innerHTML=logged.map(l=>`<li>${esc(l)}</li>`).join("")}
+function key(k){
+  let what;
+  if(S.editing){
+    if(k==="s"){S.editing=false;S.disk=clone(S.draft);S.changedAt=tick();what=editorName()+" exits 0; apron-tui "+reload()}
+    else if(k==="c"){S.editing=false;S.applied=null;S.msg={k:"err",t:"Your editor exited with status 1: nothing applied."};S.seen=clone(S.disk);what=editorName()+" exits 1; nothing applied"}
+    else return false;
+  }
+  else if(k==="F2"||k===","){if(S.open)what="(already open)";else{S.open=true;S.top=0;S.seen=clone(S.disk);S.msg=null;S.applied=null;what="opens Preferences, checks the file"}}
+  else if(k==="Escape"||k==="q"){if(S.open){S.open=false;what="closes"}else what="(not drawn here)"}
+  else if(k==="j"||k==="ArrowDown"){if(!S.open)return false;S.top=Math.min(S.max,S.top+1);what="scrolls down"}
+  else if(k==="k"||k==="ArrowUp"){if(!S.open)return false;S.top=Math.max(0,S.top-1);what="scrolls up"}
+  else if(k==="r"){if(!S.open)return false;S.top=0;what="reads the file again: "+reload()}
+  else if(k==="e"){if(!S.open)return false;S.editing=true;S.top=0;S.draft=apply(S.disk);S.draftDirty=true;what=`runs ${S.editor==="vi"?"vi (neither variable set)":editorName()} on ${PATH}`}
+  else return false;
+  log(`${k==="Escape"?"Esc":k} ${what}`);render();return true;
+}
+function render(){
+  const{W,H,phone}=dims();
+  $("scr").innerHTML=toHTML(S.editing?editorScreen():appScreen());
+  $("sz").textContent=`${W}×${H}`+(S.editing?" · the editor has the terminal":S.open?"":" · press F2 or ,");
+  $("term").classList.toggle("phone",phone);
+  $("term").classList.toggle("nocolor",S.color==="off");
+  $("file").textContent=(fileText(S.disk).join("\n")||"(no file)")+(S.disk.bad?"\n# does not load":"");
+  $("hint").innerHTML=S.editing?"The editor has the terminal. Type <kbd>s</kbd> to save and exit, <kbd>c</kbd> to exit with an error (vim's <code>:cq</code>):"
+    :"Click the terminal and type: <kbd>F2</kbd> or <kbd>,</kbd> opens Preferences, <kbd>e</kbd> edits, <kbd>r</kbd> reloads, <kbd>j</kbd>/<kbd>k</kbd> scroll, <kbd>Esc</kbd> closes. Or use the keys:";
+  const ks=S.editing?[["s","s save, exit 0"],["c","c exit 1"]]:[["F2","F2"],[",",","],["e","e"],["r","r"],["k","k ↑"],["j","j ↓"],["Escape","Esc"]];
+  $("keys").innerHTML=ks.map(([k,l])=>`<button data-key="${esc(k)}">${esc(l)}</button>`).join("");
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
+  document.querySelectorAll("#elsewhere button").forEach(b=>b.disabled=S.editing);
+}
+$("term").addEventListener("keydown",e=>{if(key(e.key))e.preventDefault()});
+$("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){key(b.dataset.key);$("term").focus()}});
+$("elsewhere").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.x==="edit"){S.disk=apply(S.disk);S.changedAt=tick();log(S.edit==="add"?"(another pane adds notify and ascii)":"(another pane writes idle_after = \"forever\")")}
+  else{S.disk=clone(S.eff);S.changedAt=tick();log("(another pane puts the file back)")}
+  render()});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  S[g.dataset.k]=b.dataset.v;if(g.dataset.k==="start"){reset();S.editing=false;S.open=true}render()}));
+
+// ---- the decisions --------------------------------------------------------
+function opt(el,o){
+  const d=document.createElement("div");d.className="pane opt "+(o.state||"");
+  d.innerHTML=`<header><h4>${o.title}</h4><span class="tag">${{agreed:"agreed",proposed:"proposed"}[o.state]||"passed over"}</span></header><p>${o.why}</p>${o.pre?`<pre>${esc(o.pre)}</pre>`:""}`;
+  $(el).appendChild(d);
+}
+[
+ {title:"A · e and r in Preferences only",state:"agreed",why:"Where the settings are shown; F2 or , then e is two keys from anywhere. Nothing new to learn outside the overlay, and no key taken from later features.",pre:"e   Preferences   edit config.toml, then apply it\nr   Preferences   read config.toml again, apply it"},
+ {title:"B · also keys of their own, everywhere",why:"One key less, but e and r are wanted in selection mode for edit and reply (M3), so it would be Ctrl or F keys that terminals and rex on the phone handle unevenly.",pre:"Ctrl+E   anywhere   edit config.toml"},
+ {title:"C · commands only, /config and /reload",why:"Waits for the commands of M3; a key in the overlay can come now, and the commands can be added then.",pre:"/config\n/reload"},
+].forEach(o=>opt("dec1",o));
+[
+ {title:"A · vi, as git does",state:"agreed",why:"Always there on Linux and macOS; the footer says which editor e runs, so it is no surprise.",pre:"e edit in vi · r reload · j/k scroll · Esc close"},
+ {title:"B · refuse, and say how to set one",why:"No one is dropped into vi by surprise, but e does nothing until you set a variable, and r still works.",pre:"! Set $VISUAL or $EDITOR to edit here, or edit\n  the file elsewhere and press r."},
+].forEach(o=>opt("dec2",o));
+[
+ {title:"A · stay, mark what changed",state:"agreed",why:"You see at once what took effect, and that the rest did not change. The marks go when the overlay closes.",pre:"✓ Applied at 14:32: notify, ascii.\n…\n✓ notify        [\"status\", \"bell\"]   config.toml"},
+ {title:"B · close, with a notice in the room",why:"Back to chat sooner, but you do not see which settings changed, and a mistake that applied nothing is easy to miss.",pre:"· config.toml applied at 14:32: notify, ascii"},
+].forEach(o=>opt("dec3",o));
+[
+ {title:"A · say so; r applies it",state:"agreed",why:"Nothing changes behind your back: a half-saved file from another pane is not applied while you are still editing it.",pre:"! Changed at 14:31. r applies it."},
+ {title:"B · apply it on opening",why:"One key less, but opening a screen to look would change how notifications behave, and a file still being edited could be applied half-way.",pre:"✓ Applied at 14:32 (changed at 14:31): notify."},
+].forEach(o=>opt("dec4",o));
+reset();render();
+</script>
+</body>
+</html>
