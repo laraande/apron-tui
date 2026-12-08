@@ -699,12 +699,10 @@ func (l *loop) forward(r *recovery, after store.LogID) {
 // send writes a history request; a reply or a timeout continues.
 func (l *loop) send(r *recovery, req proto.History) {
 	r.req = req
-	wctx, cancel := l.writeCtx()
-	defer cancel()
 	// A repeat after retry_after keeps the id (§1.2).
 	id := r.lastID
 	r.lastID = ""
-	call, err := l.conn.Start(wctx, id, proto.MethodHistory, req)
+	call, err := l.request(id, proto.MethodHistory, req)
 	if err != nil {
 		// The connection is going; its end returns the room to pending.
 		return

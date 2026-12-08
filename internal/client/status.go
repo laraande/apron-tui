@@ -133,9 +133,7 @@ func (s *Session) statusCmd(l *loop, v string) {
 	p := struct {
 		Status string `json:"status"`
 	}{v}
-	wctx, cancel := l.writeCtx()
-	call, err := l.conn.Start(wctx, "", proto.MethodMe, p)
-	cancel()
+	call, err := l.request("", proto.MethodMe, p)
 	if err != nil {
 		l.s.log.Debug("me request not written", "err", err.Error())
 		res.NotSent = SendFailed
