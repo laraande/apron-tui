@@ -209,6 +209,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
+| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | — (M2.3b1) | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -297,9 +298,12 @@ will post twice. (apron-server-go deduplicates, but forgets across a restart.)
   when the next sign-in, as the same `user_id`, is within 60 s of the write,
   and after the room has recovered. Later, the user decides. This includes the
   writes that the first design called idempotent (`reactions`, saves,
-  `room_set`, `me`, mutes, join, leave): a server that forgot the `id` would
+  `room_set`, `me {name}`, join, leave): a server that forgot the `id` would
   execute a stale complete state over a newer one. A write that was never
-  written is sent whenever the connection returns. Design §5.4.
+  written is sent whenever the connection returns. Design §5.4. Changed
+  2026-12-08 (the M2.3 slice review): `status` (mutes, pause, idle) and
+  `me {status}` are never in the outbox, never queued or retried (design
+  §5.4).
 - Added after the verification: before a write that sets state is sent or
   sent again, the client compares the intended state with the current record.
   If it already holds (the server ran the write and only the result was
@@ -2717,6 +2721,50 @@ type.
   the demo.
 - Code: `statusReply` (`internal/client/status.go`, which cites N112).
 - Tests: `TestN112_MeResultWithoutStatusKeeps`.
+
+### N113. `retry_after` in reply to a write (§1.1, §1.2, §4.5.3)
+
+§1.1 gives `retry_after` as "rate limited; `data.retry_after` is a delay
+in seconds", and says what a client does only after the id-less one
+(wait before it reconnects; N61). §1.2: "A retry SHOULD keep the same
+`id`, `method`, and `params`, also across reconnects", and a duplicate is
+not executed again: its result "shows the current state". Only §4.5.3
+says of its own request that after an error "nothing changes".
+
+Three things are not said for a `message` post (or any other write)
+answered with `retry_after`:
+
+1. Was the request executed? Nothing says an error reply means no
+   effect, outside §4.5.3.
+2. Does a server that deduplicates remember the `id` of a request it
+   answered with an error? If it does, the retry §1.2 asks for (same
+   `id`) gets the remembered error again and can never succeed; if the
+   client takes a new `id` instead, it goes against §1.2's SHOULD.
+3. Does the wait belong to the connection or to the user? After a
+   reconnect inside the wait, may the client send at once?
+
+- Question (upstream, clarification needed): the three above; and
+  whether `data.retry_after` may be absent, 0, or not an integer in a
+  reply.
+- Interim (M2.3b1; docs/PLAN.md, slice b): `retry_after` in reply to a
+  `message` post is taken as not executed. The entry waits the delay,
+  clamped as D§9.8, then is written again with the same `id`, method and
+  params (§1.2), and holds its room's queue meanwhile (§1: a client that
+  needs an order waits for the reply). The wait counts from when the
+  reply came and is kept over a reconnect as the same user, like N61's;
+  an identity change fails the entry (D§5.4). The 60 s rule (N4) does
+  not run during the wait, since the entry has its answer; it runs again
+  from the next write. An absent or invalid delay is taken as the least
+  wait. The third `retry_after` in a row for one entry fails it, and `R`
+  sends it again with the same `id` (the user's choice, 2026-12-08). To
+  decide in b1: what the row shows for a long wait. A `status` or `me
+  {status}` write never retries (D§5.4, D§8.14):
+  they show the wait and leave the next request to the user, with a new
+  `id` (D§8.14).
+- Observe on apron-go/11 and the demo: whether a post is ever answered
+  with `retry_after`, and what the same `id` gets when sent again after
+  the wait.
+- Code and tests: with M2.3b1 (`TestN113_...`).
 
 ## Closed
 
