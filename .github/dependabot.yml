@@ -1,0 +1,50 @@
+# Dependabot: weekly version updates, and a security update as soon as an
+# advisory is published (Settings → Code security: Dependabot alerts and
+# security updates are on). Its pull requests run CI like any other and are
+# merged by hand (README, Development).
+#
+# Version updates come grouped, one pull request per ecosystem; security
+# updates are not grouped, so a fix is never held back by its group.
+# Actions are pinned by commit SHA with a "# vX.Y.Z" comment, and Dependabot
+# rewrites the comment with the SHA. It does not bump uv's version or
+# UV_EXCLUDE_NEWER in conformance.yml: those are bumped by hand. Go gets its
+# own pull request (CLAUDE.md): a Dependabot pull request that raises the
+# go line in go.mod (a module needs a newer Go) waits until Go is bumped.
+# Modules required at a pseudo-version (v0.0.0-...) may get no updates:
+# check them by hand too.
+#
+# Commit subjects follow Conventional Commits: "build(deps): bump ..." for
+# Go modules, "ci(deps): bump ..." for Actions.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    labels: [dependencies] # only this one, not a label per language
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      go-modules:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    labels: [dependencies]
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns: ["*"]

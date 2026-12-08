@@ -142,8 +142,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   arm64 (macOS nightly and by hand; PRs and pushes rely on the local run
   on a Mac), staticcheck, govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
-  CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA;
-  bump them deliberately.
+  CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA
+  with a `# vX.Y.Z` comment; Dependabot proposes the bumps (README, Development).
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `main` (`git switch main && git pull`).
 
