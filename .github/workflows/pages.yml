@@ -13,7 +13,8 @@ name: Pages
 #                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan and mockups)
-# A pull request gets a comment with its links, updated on each push; its
+# A pull request gets a comment with its links (the journal, the plan, all
+# mockups, and the mockups it adds, changes or removes), updated on each push; its
 # preview is deleted when it closes. Pages copies of mockups are public,
 # like the repository.
 
@@ -204,6 +205,56 @@ jobs:
           base="$root/mockups"
           shopt -s nullglob
           pages=(docs/mockups/*.html)
+          # The mockups this pull request adds, changes or removes (from
+          # the touched step), not every mockup: "all mockups" links the
+          # rest. Names come from the pull request: only plain top-level
+          # pages are linked, other plain paths are shown unlinked, and a
+          # name with any other character is never echoed (it could hold a
+          # line break or markup).
+          list=""
+          if [ -n "${PAGES_CHANGES:-}" ] && [ -f "$PAGES_CHANGES" ]; then
+            # One line each: "<kind> <status> <name> <old name or ->", or
+            # "odd". A rename counts as a removal or an addition when only
+            # one side is under docs/mockups/. In a variable first, so a
+            # jq error fails the step.
+            lines=$(jq -r '
+              def inm: startswith("docs/mockups/");
+              def rel: ltrimstr("docs/mockups/");
+              def page: test("^[A-Za-z0-9._-]+\\.html$");
+              .[] | .filename as $f | (.previous_filename // "") as $p
+              | if .status == "renamed" then
+                  if ($f | inm) and ($p | inm) then {s: "renamed", n: ($f | rel), o: ($p | rel)}
+                  elif ($f | inm) then {s: "added", n: ($f | rel)}
+                  elif ($p | inm) then {s: "removed", n: ($p | rel)}
+                  else empty end
+                elif ($f | inm) then
+                  {s: (if (.status | IN("added", "copied")) then "added"
+                       elif .status == "removed" then "removed" else "modified" end), n: ($f | rel)}
+                else empty end
+              | if (.n | page) then "page \(.s) \(.n) \(if (.o // "" | page) then .o else "-" end)"
+                elif (.n | test("^[A-Za-z0-9._/-]+$"))
+                then "file \(.s) \(.n) \(if (.o // "" | test("^[A-Za-z0-9._/-]+$")) then .o else "-" end)"
+                else "odd" end' "$PAGES_CHANGES")
+            while read -r kind status name old; do
+              [ -n "$kind" ] || continue
+              if [ "$kind" = odd ]; then
+                list+=$'\n'"- a file whose name isn't plain (see the files changed)"
+                continue
+              fi
+              case $status in
+                added) what=new ;; removed) what=removed ;; *) what=changed ;;
+              esac
+              if [ "$status" = renamed ]; then
+                what=renamed
+                [ "$old" = - ] || what="renamed from \`$old\`"
+              fi
+              if [ "$kind" = page ] && [ "$status" != removed ]; then
+                list+=$'\n'"- [$name]($base/$name) ($what)"
+              else
+                list+=$'\n'"- \`$name\` ($what)"
+              fi
+            done <<<"$lines"
+          fi
           if [ "$ACTION" = closed ]; then
             body="$marker"$'\n'"Preview removed: the pull request is closed."
           elif [ "$TOUCHED" != true ]; then
@@ -211,16 +262,18 @@ jobs:
           elif [ -z "$(ls -A docs/mockups 2>/dev/null)" ]; then
             # The script removed the preview: there is no page to link.
             body="$marker"$'\n'"No preview: there are no mockups."
+            [ -z "$list" ] || body+=$'\n'"$list"
           else
             body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html)"
             if [ ${#pages[@]} -gt 0 ]; then
               body+=" · [all mockups]($base/)"
             fi
             body+=$'\n'
-            for f in "${pages[@]}"; do
-              name=$(basename "$f")
-              body+=$'\n'"- [$name]($base/$(jq -rn --arg s "$name" '$s|@uri'))"
-            done
+            if [ -z "$list" ]; then
+              body+=$'\n'"No mockup changes."
+            else
+              body+="$list"
+            fi
           fi
           # One id per page of comments at most; the first is ours.
           ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
