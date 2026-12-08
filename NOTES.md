@@ -204,6 +204,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
+| N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
+| N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2641,6 +2643,73 @@ effect) is sent back too.
 - Code: `internal/client/mute.go` (`muteReply`), `internal/ui/mute.go`
   (`muteResult`).
 - Tests: `TestN110_ResultWithoutStatusChangesNothing` (client and UI).
+
+### N111. Values in `server.status` beyond `dnd` and `invisible` (§4.5.1, §4.5.2, §3)
+
+§3.1: `status?: string[]; // optional chosen status values accepted`.
+§4.5.1's table has four chosen statuses, `online`, `dnd` (optional),
+`invisible` (optional) and `""`, each with the shown status for each
+presence. "`server.status` lists the optional values that the server
+accepts as a chosen status. [...] Servers always accept `online` and
+`""`, and do not list them." "Clients offer only the listed optional
+values." §4.5.2: "Clients show an unknown `status` value as unknown,
+with the value." §3: "Display values, such as a status or a role, are
+free text. The prefix does not apply to them."
+
+It does not say whether a server may list a value other than `dnd` and
+`invisible`, such as `away`, and if it does, what others see for it when
+the user is idle or offline (the table has no row for it).
+
+- Question (upstream, clarification needed): are the optional values
+  only `dnd` and `invisible`? If others are allowed, what is their shown
+  status for each presence, and should a client offer one it does not
+  know?
+- Interim (M2.2h5, the user's choice on its mockup, 2026-12-06): the
+  status menu offers `online`, `""`, and `dnd` and `invisible` when
+  listed; any other listed value is not offered (nor `online` or `""`
+  listed again). A value received in `you` that this build does not know
+  is shown as `unknown: <value>`, through `sanitize`, and the menu marks
+  none.
+- Observed (2026-12-06): aprond at `3b08304` lists `dnd` and `invisible`
+  and stores `""` for any other chosen value (its `status.go`).
+  benchchat, a benchmark server in the same repository
+  (`apron/internal/benchchat`), lists `online` and `away`: an
+  implementation that reads the list as open, and that also lists
+  `online`. Observe the demo.
+- Code: `client.Takes` (`internal/client/status.go`, which cites N111), used by
+  `SetStatus` and the status menu (M2.2h5).
+- Tests: `TestN111_OnlyKnownOptionalValuesOffered` in `internal/client` (not
+  taken, nothing sent) and `internal/ui` (not offered in the menu).
+
+### N112. A `you` without `status`, or with `null`, in `me`'s result (§3.3.1, §4.5.2, §1.2)
+
+§3.3.1: a `you` in a result is complete, and "Clients replace the kept
+object with a complete object"; "`null` is an ordinary value". §4.5.2:
+"Complete user objects carry `status` also when it is `offline` or
+`""`"; "A user without a `status` has no known status". `status` is a
+string.
+
+So a `me` result's `you` without `status`, on a server that lists the
+`status` capability, breaks the rule for complete objects; read strictly,
+it would leave the status not known. And `"status": null` is outside the
+type.
+
+- Question (upstream, clarification needed): may a `me` result's `you`
+  leave out `status`, and if so does it clear the chosen status or leave
+  it as it was? What does `"status": null` mean, if anything?
+- Interim (M2.2h5; the mockup's decision 5A, only the `you` that comes
+  back changes the screen): a `me` result without `status` keeps the
+  status held, and nothing changes on screen (debug log); `auth`'s `you`
+  without it at sign-in leaves the status not known (§4.5.4 drops the
+  previous). `null` is taken as `""`, shown as None, in `me`'s result,
+  `user`'s `you`, and at sign-in alike. Re-asking after no answer in 30 s
+  sends a new `id`, not §1.2's retry with the same one: `me {status}` is
+  idempotent, as h3's mutes (N110).
+- Observed (2026-12-06): aprond at `3b08304` carries `status` in each
+  `me` result (the M2.2h5 hand check: every choice came back). Observe
+  the demo.
+- Code: `statusReply` (`internal/client/status.go`, which cites N112).
+- Tests: `TestN112_MeResultWithoutStatusKeeps`.
 
 ## Closed
 

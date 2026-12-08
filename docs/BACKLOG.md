@@ -458,7 +458,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
-### Record the terminals again for `i`, `h`, `l`, `,` and `p`
+### Record the terminals again for `i`, `h`, `l`, `,`, `p` and `s`
 
 - **What:** `i` (back to the input from selection mode, docs/DESIGN.md
   §8.2) is in the binding table since M2.2b, but the terminals were
@@ -469,8 +469,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   and `k`, which every recording delivers. `h` and `l` (the sidebar
   cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
   and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
-  6,"; and `p` (the pause in the Preferences, M2.2h3): step `text6`,
-  "Type these 2 keys: 7p". The new extra `F2` has its step `f2` too.
+  6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
+  "Type these 2 keys: 7p"; and `s` (your status on a server's heading,
+  M2.2h5): step `text7`, "Type these 2 keys: 8s". The new extra `F2` has
+  its step `f2` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
@@ -913,6 +915,25 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Why later:** it needs `command` (M3.x) and `/upload` (M4.x).
 - **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
   the file checks of `/upload` hold.
+
+### A status message in your own words
+
+- **What:** a status you type, such as "In a meeting until 3", next to
+  the chosen status. Asked about on the M2.2h5 mockup (the user,
+  2026-12-06).
+- **Proposal:** the protocol has no field for it: a chosen status is
+  `online`, `""`, or a value the server lists in `server.status` (spec
+  4.5.1), and a server-defined value is a fixed word, not your text. It
+  would be an extension on the user object, `me {ext: {...}}` (spec
+  4.13), which only a server that defines it would keep and show to
+  others. So: propose it upstream first (with the user's approval of the
+  text, as every upstream question), then show it where the status is
+  shown (the server's heading, M2.2h5; the member list, M4) and set it
+  beside the status menu, through `sanitize`.
+- **Why later:** no server offers it, aprond included, and an extension
+  only this client understands is shown to nobody else.
+- **Done when:** a server keeps it; it is set here and seen in the web
+  client, and set there and seen here.
 
 ### Image previews in the terminal
 

@@ -272,8 +272,12 @@ type sessionState struct {
 	listedRooms map[string]bool
 	joined      map[string]bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
-	// sent them (§4.5): both silence the bell (bell.go).
-	dnd bool
+	// sent them (§4.5): both silence the bell (bell.go). status is your
+	// chosen status whole, statusKnown whether the server sent one
+	// (status.go).
+	dnd         bool
+	status      string
+	statusKnown bool
 	// quiet is the Quiet last sent (bell.go). holdScope: signed in and not
 	// Live yet, so the mutes the server sends after sign-in may still be
 	// coming (§4.5.4): Quiet and RoomScope keep their last values (N102).
@@ -335,6 +339,13 @@ type loop struct {
 	// muteReqs are the status requests with mute that wait for their
 	// reply, by id (mute.go).
 	muteReqs map[string]*muteReq
+	// statusReqs are the me requests with status that wait for their
+	// reply, by id (status.go).
+	statusReqs map[string]*statusReq
+	// statusSent counts the me requests with status sent, and
+	// statusApplied is the number of the latest whose result set your
+	// status (status.go).
+	statusSent, statusApplied int
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -379,6 +390,10 @@ func (s *Session) Run(ctx context.Context) error {
 		l.releaseAll(cancel)
 		// The mutes asked for and not answered (slice M2.2h3).
 		for _, r := range l.lostMutes() {
+			s.emit(ctx, r)
+		}
+		// Your status asked for and not answered (slice M2.2h5).
+		for _, r := range l.lostStatus() {
 			s.emit(ctx, r)
 		}
 		// A change that waited for its RoomView is sent now, and the
@@ -898,6 +913,12 @@ func (l *loop) applyServer(srv proto.Server) error {
 	prev := l.server
 	l.server = &srv
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
+	if !srv.HasCapability("status") && l.st.statusKnown {
+		// §3.1: the frame fully replaces the last; without status there
+		// is no chosen status, and dnd silences nothing (found by the
+		// M2.2h5 spec review).
+		l.st.setStatus("", false, l.emit)
+	}
 	l.startPing(srv.Ping)
 	if l.st.store == nil {
 		// docs/DESIGN.md §5.5: the store lives across connections.
@@ -1077,7 +1098,7 @@ func (l *loop) stopTimers() {
 }
 
 func (l *loop) timeout(id string) error {
-	if l.muteTimeout(id) {
+	if l.muteTimeout(id) || l.statusTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -1101,7 +1122,7 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) {
 		return nil
 	}
 	if r, ok := l.byReq[call.ID]; ok {
@@ -1218,8 +1239,8 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// effect. The chosen status comes only from you (§4.5.2).
 	l.st.mutes = mutes{}
 	l.st.holdScope = true // N102
-	st, _ := ar.You.Status.Get()
-	l.st.dnd = st == "dnd"
+	st, ok := ar.You.Status.Get()
+	l.st.setStatus(st, ok || ar.You.Status.Null, l.emit)
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})

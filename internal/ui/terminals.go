@@ -85,6 +85,8 @@ var keySteps = []keyStep{
 	{"text5", "Type these 2 keys: 6,", stepText, []string{"6,"}, false},
 	// p (the pause in the Preferences, M2.2h3), assumed like i.
 	{"text6", "Type these 2 keys: 7p", stepText, []string{"7p"}, false},
+	// s (your status on a server's heading, M2.2h5), assumed like i.
+	{"text7", "Type these 2 keys: 8s", stepText, []string{"8s"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},

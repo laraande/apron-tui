@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -432,17 +433,28 @@ func (m *Shell) prefsRows(w int) []line {
 			text("Not known until the connection is live.", stFaint)
 			continue
 		case s.hasStatusKnown && !s.mutes() && !s.quiet.DND:
-			text("No mutes on this server (no status capability).", stFaint)
+			text("No status or mutes on this server (no status capability).", stFaint)
 			continue
 		case !s.live:
 			text("As of the last connection. Not connected: p and m send nothing.", stWarn)
 		}
 		now := m.clock()
-		dnd, dndDoes := plain("off"), ""
-		if s.quiet.DND {
-			dnd, dndDoes = line{glyph("on", stWarn)}, "Nothing rings, and nothing shows on the tab."
+		// Your status, read-only here: s on the server's heading sets it
+		// (slice M2.2h5, decision 6A).
+		switch {
+		case s.askingStatus:
+			setting("status", line{glyph("asking"+m.glyphs().ell, stFaint)}, "", "")
+		case s.statusKnown:
+			st := stPlain
+			if s.status != client.StatusOnline && s.status != client.StatusNone {
+				st = stWarn
+			}
+			setting("status", line{sp(sanitize.Line(statusName(s.status)), st)}, "", statusDoes(s.status))
+		case s.quiet.DND:
+			setting("status", line{glyph(statusName(client.StatusDND), stWarn)}, "", statusDoes(client.StatusDND))
+		default:
+			setting("status", line{glyph("not known", stFaint)}, "", "The server did not say.")
 		}
-		setting("dnd", dnd, "", dndDoes)
 		if s.asking("") {
 			setting("notifications", line{glyph("asking"+m.glyphs().ell, stFaint)}, "", "")
 		} else if s.quiet.Paused && (s.quiet.Until.IsZero() || now.Before(s.quiet.Until)) {
@@ -474,10 +486,10 @@ func (m *Shell) prefsRows(w int) []line {
 	}
 	if m.anyMutes() {
 		gap()
-		how := "p pauses every server; m in the sidebar mutes a room."
+		how := "s on a server's heading in the sidebar sets your status; p pauses every server; m in the sidebar mutes a room."
 		if m.width < narrowWidth {
-			// No sidebar: /mute comes with the commands (M3).
-			how = "p pauses every server; m in the sidebar (60 columns or wider) mutes a room."
+			// No sidebar: /status and /mute come with the commands (M3).
+			how = "p pauses every server; in the sidebar (60 columns or wider), s on a server's heading sets your status and m mutes a room."
 		}
 		text(how, stFaint)
 	}

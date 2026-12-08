@@ -17,12 +17,19 @@ const statusServer = `{"apron":11,"auth":["guest"],"capabilities":["rooms","hist
 // (and its thread t when threads), caught up at 100.
 func liveWithStatus(t *testing.T, server string, threads bool) (*fakeserver.Server, *harness, *fakeserver.Conn) {
 	t.Helper()
+	return liveAs(t, server, threads, `{"user_id":"ada"}`)
+}
+
+// liveAs is liveWithStatus signed in as you, the auth result's user
+// object.
+func liveAs(t *testing.T, server string, threads bool, you string) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+	t.Helper()
 	srv := fakeserver.StartMem(t)
 	h := start(t, srv, nil)
 	c := srv.Accept()
 	c.SendServer(server)
 	a := c.Expect("auth")
-	c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
+	c.Reply(a.ID, `{"you":`+you+`}`)
 	rl := c.Take("room_list", "")
 	rooms := []string{roomRec("a", "100", "1")}
 	if threads {

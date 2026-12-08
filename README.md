@@ -165,8 +165,8 @@ sending come in the next versions. What it has:
   cursor) shows every setting of `config.toml` with the value in effect,
   where it comes from (`config.toml`, `default`, the locale or
   `NO_COLOR`), what it does and the values it takes; whether the record
-  in Rex's panels is on; and, for each server, what you set in another
-  client: `dnd`, notifications paused, muted rooms. In it, `e` opens
+  in Rex's panels is on; and, for each server, what it holds: your
+  status, notifications paused, muted rooms. In it, `e` opens
   `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else `vi`) and
   applies it when the editor exits; when there is no `config.toml`, it
   first creates one with every setting commented out (as
@@ -176,6 +176,8 @@ sending come in the next versions. What it has:
   why. An editor that exits with an error (`:cq` in vim) applies nothing.
   For an editor that opens a window, use its wait flag:
   `VISUAL="code -w"`. Keys it does not know are named, in case of a typo.
+  When the file has changed since it was read, it says so. `servers.toml`,
+  the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
 - **Pausing notifications and muting rooms:** these are the server's
   settings, not `config.toml`'s, so they follow you to the web client and
   your other devices. `p` in the Preferences pauses notifications on every
@@ -192,8 +194,19 @@ sending come in the next versions. What it has:
   requests, too many muted rooms) the status bar says so and that nothing
   changed. Under 60 columns there is no sidebar: `/mute` comes with the
   commands.
-  When the file has changed since it was read, it says so. `servers.toml`,
-  the locale and `NO_COLOR` still need a restart. `Esc` or `q` closes it.
+- **Your status:** Online, Do not disturb, Invisible or None. It is kept
+  by each server with your account, others see it, and it can differ
+  from one server to the next, so you set it on the server's heading in
+  the sidebar: in the sidebar cursor, `k` from a server's first room goes
+  onto its heading, and `s` there offers what that server takes, each
+  with what others see (Do not disturb: they see `dnd`, and nothing
+  rings for you; Invisible: they see you offline, and notifications ring
+  as usual; None: no status). The heading shows it after the host
+  (nothing for Online), and the status bar says `dnd` while Do not
+  disturb is on. Nothing changes on the screen until the server answers;
+  a server that keeps another value is shown as it is, and the status
+  bar says so. Under 60 columns there is no sidebar: `/status` comes
+  with the commands.
 - **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
   instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
   Text you type stays in the input; `Enter` does not send yet.

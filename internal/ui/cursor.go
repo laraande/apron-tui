@@ -1,6 +1,10 @@
 package ui
 
-import "slices"
+import (
+	"slices"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 // The sidebar cursor (docs/DESIGN.md §8.2, §8.4; slice M2.2d4, the
 // mockup's agreed options): from selection mode, Left or h pushes the
@@ -11,41 +15,76 @@ import "slices"
 // switching; Esc and i go to the input. The reverse-video bar stays on the
 // current room. Under 60 columns there is no sidebar, and Left opens the
 // switcher instead.
+//
+// Each server's heading is a stop too (slice M2.2h5, the mockup's decision
+// 2A): k from a server's first room goes onto it, and g goes to the first
+// heading. s there chooses your status (yourstatus.go); Enter and the
+// digits do nothing there, and say so.
+
+// cursorStop is a stop of the sidebar cursor: a server's heading, or a
+// room.
+type cursorStop struct {
+	ref  roomRef // a heading's has its server and id ""
+	head bool
+}
+
+// stops are the cursor's stops in sidebar order: each server's heading,
+// then its rooms.
+func (m *Shell) stops() []cursorStop {
+	out := make([]cursorStop, 0, len(m.order)+len(m.servers))
+	k := 0
+	for i := range m.servers {
+		out = append(out, cursorStop{ref: roomRef{srv: i}, head: true})
+		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
+			out = append(out, cursorStop{ref: m.order[k].ref})
+		}
+	}
+	return out
+}
+
+// setCursor puts the cursor on room ref.
+func (m *Shell) setCursor(ref roomRef) { m.cursor, m.cursorHead = ref, false }
 
 // cursorKey runs one of the cursor's actions.
-func (m *Shell) cursorKey(a action) {
+func (m *Shell) cursorKey(a action) tea.Cmd {
 	if a == actRooms {
 		switch {
 		case sidebarWidth(m.width) == 0:
 			m.openSwitcher()
 			m.switchToInput = true // its Enter goes to the input, as the cursor's
 		case m.index(m.cur) >= 0:
-			m.cursor = m.cur
+			m.setCursor(m.cur)
 			m.push(modeRooms)
 		}
-		return
+		return nil
 	}
-	i := m.index(m.cursor)
+	st := m.stops()
+	i := slices.Index(st, cursorStop{m.cursor, m.cursorHead})
 	if i < 0 {
-		return
+		return nil
 	}
 	switch a {
 	case actCursorUp:
 		i = max(i-1, 0) // the ends stop it (Ctrl+N/Ctrl+P wrap: they switch)
 	case actCursorDown:
-		i = min(i+1, len(m.order)-1)
+		i = min(i+1, len(st)-1)
 	case actCursorFirst:
 		i = 0
 	case actCursorLast:
-		i = len(m.order) - 1
+		i = len(st) - 1
 	case actCursorGo:
+		if m.cursorHead {
+			// A heading is not a room (the M2.2h5 mockup).
+			return m.say("s sets your status here", stFaint)
+		}
 		m.cursorGo(m.cursor)
-		return
+		return nil
 	case actCursorBack:
 		m.pop() // back to selection mode, the selection where it was
-		return
+		return nil
 	}
-	m.cursor = m.order[i].ref
+	m.cursor, m.cursorHead = st[i].ref, st[i].head
+	return nil
 }
 
 // cursorGo switches to ref from the sidebar and goes to the input, as
@@ -59,7 +98,7 @@ func (m *Shell) cursorGo(ref roomRef) {
 // Ctrl+P switched it from the sidebar.
 func (m *Shell) cursorFollows() {
 	if m.top() == modeRooms {
-		m.cursor = m.cur
+		m.setCursor(m.cur)
 	}
 }
 
@@ -75,8 +114,11 @@ func (m *Shell) settleRooms() {
 	if m.inRooms() && (sidebarWidth(m.width) == 0 || len(m.order) == 0) {
 		m.stack = slices.DeleteFunc(m.stack, func(md mode) bool { return md == modeRooms })
 	}
-	if m.inRooms() && m.index(m.cursor) < 0 {
-		m.cursor = m.cur
+	switch {
+	case !m.inRooms():
+	case m.cursorHead && m.cursor.srv >= 0 && m.cursor.srv < len(m.servers):
+	case m.cursorHead || m.index(m.cursor) < 0:
+		m.setCursor(m.cur)
 	}
 	w := sidebarWidth(m.width)
 	if w == 0 || m.height < minHeight || m.welcome {

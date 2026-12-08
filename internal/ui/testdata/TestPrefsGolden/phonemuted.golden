@@ -40,7 +40,8 @@
      [2menvironment.[m                           
                                             
  [1mExample Chat[m[2m · on the server[m               
-   dnd            off                       
+   status         [2mnot known[m                 
+     [2mThe server did not say.[m                
    notifications  [33mpaused[m until 18:00        
      [2mUntil then, nothing rings, and nothing[m 
      [2mshows on the tab.[m                      
@@ -51,10 +52,9 @@
  [1mhome.example:8443/ws[m[2m · on the server[m       
  [2mNot known until signed in.[m                 
                                             
- [2mp pauses every server; m in the sidebar[m    
- [2m(60 columns or wider) mutes a room.[m        
-                                            
-                                            
+ [2mp pauses every server; in the sidebar (60[m  
+ [2mcolumns or wider), s on a server's heading[m 
+ [2msets your status and m mutes a room.[m       
                                             
  [2mp pause[m[2m · [m[2mEsc or q close[m                   
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           

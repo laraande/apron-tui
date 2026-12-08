@@ -1,0 +1,41 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
+[7m1 [m[7m🔒 ada, bo[m│ [1mPreferences[m                                                      [2m↑ above[m │            
+[2m2 [m#design-re│                                                                          │            
+[2m3 [m#general  │   status record  [33moff[m                                                     │            
+[2m4 [m#ops      │     [2mnotify leaves out "status".[m                                          │            
+[2m5 [m[2m ↳ [mdeploy │                                                                          │            
+[2m6 [m[2m ↳ [mpager r│ [1mAway and idle[m                                                            │            
+[2m7 [m#random   │   away_after     10s                                             [2mdefault[m │            
+            │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
+[1mHome Lab[m    │     [2mtime such as "30s", at most "24h".[m                                   │            
+[2m…me.example[m[2m [m│   idle_after     5m                                              [2mdefault[m │            
+[2m8 [m#rm-1a07d4│     [2mWithout a key for this long, the room on screen is no longer marked[m  │            
+[2m9 [m#rm-4f2a91│     [2mread. A time such as "5m", at most "24h".[m                            │            
+[2m  [m#rm-8c11e0│                                                                          │            
+[2m  [m#rm-c07e3b│ [1mDisplay[m                                                                  │            
+[2m  [m#rm-f3d2a6│   ascii          false                                            [2mlocale[m │            
+            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale[m       │            
+            │     [2m(ASCII when it is not UTF-8).[m                                        │            
+            │   colour         on                                              [2mdefault[m │            
+            │     [2mOff when NO_COLOR is set in the environment.[m                         │            
+            │                                                                          │            
+            │ [1mExample Chat[m[2m · on the server[m                                             │            
+            │   status         [33mDo not disturb[m                                          │            
+            │     [2mOthers see dnd. Nothing rings, and nothing shows on the tab.[m         │            
+            │   notifications  on                                                      │            
+            │   muted rooms    none                                                    │            
+            │                                                                          │            
+            │ [1mHome Lab[m[2m · on the server[m                                                 │            
+            │   status         None                                                    │            
+            │     [2mOthers see no status: you opted out.[m                                 │            
+            │   notifications  on                                                      │            
+            │   muted rooms    none                                                    │            
+            │                                                                          │            
+            │ [2ms on a server's heading in the sidebar sets your status; p pauses every[m  │            
+            │ [2mserver; m in the sidebar mutes a room.[m                                   │            
+            │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
+[2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
+[2m› [m                                                                                                  
+[1;47;30m PREFS [m live[2m · [mExample Chat[2m · [m[33mdnd (1 of 2)[m                                       [2mp pause · Esc close[m
+-- no cursor

@@ -31,9 +31,15 @@ func TestCursorKeys(t *testing.T) {
 	if m.cursor.id != "general" || m.cur.id != "dm" {
 		t.Errorf("j j Down k: cursor %q, current %q; want general, dm (moving switches nothing)", m.cursor.id, m.cur.id)
 	}
-	keys(m, "k", "k", "k", "k", "up")
-	if m.cursor.id != "dm" {
-		t.Errorf("k past the first row: cursor %q; the ends stop it", m.cursor.id)
+	keys(m, "k", "k")
+	if m.cursor.id != "dm" || m.cursorHead {
+		t.Errorf("k to the first room: cursor %q", m.cursor.id)
+	}
+	// The server's heading is a stop (slice M2.2h5, decision 2A), and the
+	// ends stop the cursor.
+	keys(m, "up", "k")
+	if !m.cursorHead || m.cursor != (roomRef{srv: 0}) {
+		t.Errorf("k past the first room: cursor %+v head %v; want the heading", m.cursor, m.cursorHead)
 	}
 	keys(m, "G")
 	if m.cursor != (roomRef{1, "rm-f3d2a6"}) {
@@ -43,7 +49,7 @@ func TestCursorKeys(t *testing.T) {
 	if m.cursor != (roomRef{1, "rm-f3d2a6"}) {
 		t.Errorf("j past the last row: cursor %+v", m.cursor)
 	}
-	keys(m, "g", "j", "enter")
+	keys(m, "g", "j", "j", "enter")
 	if m.cur.id != "design" || badges(m) != "INSERT" {
 		t.Errorf("Enter: current %q, stack %s; want design, typing (5A)", m.cur.id, badges(m))
 	}
@@ -171,7 +177,7 @@ func TestN91_CursorPassingThreadDoesNotOpenIt(t *testing.T) {
 			t.Fatalf("cursor on %q: the session watches %q; want only the current room, dm", m.cursor.id, w)
 		}
 	}
-	keys(m, "g", "j", "j", "j", "j") // ↳ deploy friday
+	keys(m, "g", "j", "j", "j", "j", "j") // ↳ deploy friday, past the heading
 	if m.cursor.id != "o1" {
 		t.Fatalf("cursor %q", m.cursor.id)
 	}
@@ -336,8 +342,21 @@ func TestSideShapeMatchesRows(t *testing.T) {
 	check("input")
 	keys(m, "esc", "left", "j", "j", "j")
 	check("ROOMS")
+	// On a heading (slice M2.2h5; found by the code review), the first,
+	// and those of a server not connected and one signed out.
+	keys(m, "g")
+	check("first heading")
+	for range len(m.order) + len(m.servers) {
+		keys(m, "j")
+		if m.cursorHead {
+			check("heading of server " + string(rune('0'+m.cursor.srv)))
+		}
+	}
+	keys(m, "G")
 	feed(m, serverMsg{0, client.StateChanged{State: client.SignedOut}})
 	check("signed out")
+	keys(m, "g")
+	check("heading, signed out")
 }
 
 // settleRooms, run after every message, draws nothing: it allocates

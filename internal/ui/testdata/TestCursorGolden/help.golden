@@ -27,17 +27,17 @@
                     │ [1mSidebar (Left)[m                                           │                    
                     │   [1m1-9[m                Room by number                      │                    
                     │   [1mEsc[m[2m, [m[1mi[m             Back to the input                   │                    
-                    │   [1mk[m[2m, [m[1m↑[m               Room above                          │                    
-                    │   [1mj[m[2m, [m[1m↓[m               Room below                          │                    
-                    │   [1mg[m                  First room                          │                    
+                    │   [1mk[m[2m, [m[1m↑[m               Row above                           │                    
+                    │   [1mj[m[2m, [m[1m↓[m               Row below                           │                    
+                    │   [1mg[m                  First server's heading              │                    
                     │   [1mG[m                  Last room                           │                    
                     │   [1mEnter[m              Go there, then type                 │                    
                     │   [1m→[m[2m, [m[1ml[m               Back to the messages                │                    
                     │   [1m?[m                  This help                           │                    
                     │   [1m,[m                  Preferences                         │                    
                     │   [1mm[m                  Mute or unmute this room            │                    
+                    │   [1ms[m                  Your status, on a server's heading  │                    
                     │                                                          │                    
-                    │ [1mPreferences (F2)[m                                         │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

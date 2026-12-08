@@ -143,8 +143,8 @@ func TestHelpFilter(t *testing.T) {
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Selection mode", "Selection mode, input empty",
 			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry (on a failure row)", "This help",
-			"Preferences", "Room by number", "Back to the input", "Room above", "Room below", "First room", "Last room", "Go there, then type",
-			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Edit config.toml, then apply it",
+			"Preferences", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, then type",
+			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Edit config.toml, then apply it",
 			"Read config.toml again, apply it", "Pause notifications, or resume"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},
@@ -153,7 +153,8 @@ func TestHelpFilter(t *testing.T) {
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
 		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
-			"Room by number", "Room above", "Room below", "First room", "Last room", "Mute or unmute this room"}},
+			"Room by number", "Last room", "Mute or unmute this room"}},
+		{"status", []string{"Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},
 		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
 		{"left", []string{"Rooms in the sidebar"}},                              // ← by its name (M2.2d4)
