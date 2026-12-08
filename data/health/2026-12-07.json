@@ -1,0 +1,201 @@
+{
+ "date": "2026-12-07",
+ "commit": "fe570bd332cbc07a7bc7ab1e9faf507c9e964956",
+ "lines": {
+  "ci": 674,
+  "docs": 12727,
+  "integration": 187,
+  "production": 22846,
+  "testdata": 6174,
+  "testinfra": 613,
+  "tests": 30674,
+  "tooling": 12784,
+  "website": 13878
+ },
+ "packages": [
+  {
+   "path": "internal/ui",
+   "code": 7520,
+   "tests": 7157
+  },
+  {
+   "path": "internal/client",
+   "code": 4075,
+   "tests": 7766
+  },
+  {
+   "path": "cmd/apron-tui",
+   "code": 3636,
+   "tests": 5787
+  },
+  {
+   "path": "internal/store",
+   "code": 1769,
+   "tests": 2617
+  },
+  {
+   "path": "internal/auth",
+   "code": 1141,
+   "tests": 1668
+  },
+  {
+   "path": "internal/render",
+   "code": 1138,
+   "tests": 794
+  },
+  {
+   "path": "internal/proto",
+   "code": 805,
+   "tests": 1690
+  },
+  {
+   "path": "internal/sanitize",
+   "code": 741,
+   "tests": 869
+  },
+  {
+   "path": "cmd/apron-conform-adapter",
+   "code": 544,
+   "tests": 497
+  },
+  {
+   "path": "internal/config",
+   "code": 492,
+   "tests": 770
+  },
+  {
+   "path": "internal/persist",
+   "code": 441,
+   "tests": 566
+  },
+  {
+   "path": "internal/debuglog",
+   "code": 395,
+   "tests": 332
+  },
+  {
+   "path": "internal/out",
+   "code": 103,
+   "tests": 74
+  },
+  {
+   "path": "internal/notify",
+   "code": 46,
+   "tests": 87
+  }
+ ],
+ "clones": [
+  [
+   "internal/persist/files.go:37,54",
+   "internal/persist/private.go:259,276"
+  ],
+  [
+   "internal/ui/view.go:49,50",
+   "internal/ui/view.go:51,52"
+  ],
+  [
+   "cmd/apron-tui/login.go:234,245",
+   "cmd/apron-tui/tail.go:242,253"
+  ],
+  [
+   "internal/ui/help.go:534,539",
+   "internal/ui/switcher.go:180,185"
+  ]
+ ],
+ "funcs": 1210,
+ "avg_cyclo": 5.47,
+ "hot": [
+  {
+   "score": 91,
+   "pkg": "ui",
+   "func": "(*Shell).prefsRows",
+   "at": "internal/ui/prefs.go:229"
+  },
+  {
+   "score": 70,
+   "pkg": "main",
+   "func": "(*pageSignIn).wait",
+   "at": "cmd/apron-tui/signin.go:642"
+  },
+  {
+   "score": 57,
+   "pkg": "render",
+   "func": "(*mdRenderer).table",
+   "at": "internal/render/markdown.go:214"
+  },
+  {
+   "score": 57,
+   "pkg": "ui",
+   "func": "(*Shell).status",
+   "at": "internal/ui/view.go:719"
+  },
+  {
+   "score": 56,
+   "pkg": "store",
+   "func": "(*Store).applyDelivery",
+   "at": "internal/store/room.go:156"
+  },
+  {
+   "score": 56,
+   "pkg": "ui",
+   "func": "(*Shell).roomEvent",
+   "at": "internal/ui/rooms.go:255"
+  },
+  {
+   "score": 54,
+   "pkg": "main",
+   "func": "tailWith",
+   "at": "cmd/apron-tui/tail.go:89"
+  },
+  {
+   "score": 46,
+   "pkg": "client",
+   "func": "(*Session).syncUnread",
+   "at": "internal/client/unread.go:374"
+  },
+  {
+   "score": 44,
+   "pkg": "main",
+   "func": "loginWith",
+   "at": "cmd/apron-tui/login.go:128"
+  },
+  {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).stateEvent",
+   "at": "internal/ui/states.go:91"
+  },
+  {
+   "score": 41,
+   "pkg": "store",
+   "func": "(*Store).evictSteps",
+   "at": "internal/store/limits.go:301"
+  }
+ ],
+ "biggest": [
+  {
+   "file": "internal/client/session.go",
+   "lines": 1679
+  },
+  {
+   "file": "internal/client/recover.go",
+   "lines": 1398
+  },
+  {
+   "file": "internal/ui/view.go",
+   "lines": 986
+  },
+  {
+   "file": "internal/ui/pane.go",
+   "lines": 955
+  },
+  {
+   "file": "cmd/apron-tui/signin.go",
+   "lines": 934
+  },
+  {
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 870
+  }
+ ]
+}
