@@ -72,8 +72,10 @@ renderer: feed each case whole and one byte at a time; screens must match).
   existing use gets `!` (`feat(config)!: ...`) and a
   `BREAKING CHANGE:` line in the final trailer block, next to
   Co-Authored-By with no blank line between.
-  Exempt: the merge commits GitHub writes, and `git revert`'s
-  own subjects.
+  Exempt: the merge commits GitHub writes, `git revert`'s own
+  subjects, and Dependabot's (`build(deps): Bump …`,
+  `ci(deps): Bump …`: it capitalizes `Bump` and has no setting
+  for it).
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
   `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
 - Commit layout, checked before opening a PR: one commit per feature or

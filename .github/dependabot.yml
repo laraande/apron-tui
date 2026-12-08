@@ -13,8 +13,9 @@
 # Modules required at a pseudo-version (v0.0.0-...) may get no updates:
 # check them by hand too.
 #
-# Commit subjects follow Conventional Commits: "build(deps): bump ..." for
-# Go modules, "ci(deps): bump ..." for Actions.
+# Commit subjects follow Conventional Commits: "build(deps): Bump ..." for
+# Go modules, "ci(deps): Bump ..." for Actions. Dependabot capitalizes
+# "Bump" and has no setting for it; CLAUDE.md exempts its subjects.
 version: 2
 updates:
   - package-ecosystem: gomod
