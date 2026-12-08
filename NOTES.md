@@ -103,7 +103,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
-| N4 | How long a server remembers a request `id` | upstream | M2 | — | open, interim |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock` | open, interim; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -209,7 +209,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
-| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | — (M2.3b1) | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08 |
+| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again |
+| N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries` | open, interim; found in the M2.3b1 spec review, 2026-12-08 |
+| N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -293,6 +295,13 @@ deduplicate at all. A client cannot tell whether a retried `message` creation
 will post twice. (apron-server-go deduplicates, but forgets across a restart.)
 
 - Question: can a server advertise that it deduplicates, or for how long?
+- A second proposal (added 2026-12-08, M2.3b1): the message record could
+  carry the request `id` of the post that made it, or a nonce the client
+  chooses, visible at least to its sender. A client could then find a
+  duplicate in history or live and hide it, without depending on the
+  server's memory of the `id`: a post would be idempotent from the
+  client's side. Today nothing in the record (§3.5) ties it to a request,
+  and matching by text would hide a real repeat.
 - Interim (owner's decision 4; protocol review M2): **every** write that was
   written to a socket and got no result is retried with the same `id` only
   when the next sign-in, as the same `user_id`, is within 60 s of the write,
@@ -2756,15 +2765,71 @@ answered with `retry_after`:
   not run during the wait, since the entry has its answer; it runs again
   from the next write. An absent or invalid delay is taken as the least
   wait. The third `retry_after` in a row for one entry fails it, and `R`
-  sends it again with the same `id` (the user's choice, 2026-12-08). To
-  decide in b1: what the row shows for a long wait. A `status` or `me
+  sends it again with the same `id` (the user's choice, 2026-12-08),
+  once that third answer's delay is over (also the user's choice, in
+  the M2.3b1 spec review). The
+  row (decided in M2.3b1, design §5.4): `rate limited — sending again in
+  1m 20s · x discard`, a clock time past ten minutes, without the
+  server's message and without `R` while it waits. A `status` or `me
   {status}` write never retries (D§5.4, D§8.14):
   they show the wait and leave the next request to the user, with a new
   `id` (D§8.14).
 - Observe on apron-go/11 and the demo: whether a post is ever answered
   with `retry_after`, and what the same `id` gets when sent again after
   the wait.
-- Code and tests: with M2.3b1 (`TestN113_...`).
+- Added in the M2.3b1 spec review: item 2 also decides whether `R` with
+  the same `id` can succeed after any error (`denied`,
+  `invalid_params`). The fixtures' `request-errors.json` says rejected
+  operations leave the state unchanged and "a later operation with a new
+  request ID succeeds", which says nothing of the same `id`. Interim:
+  `R` keeps the `id`. Observe on aprond: send a rejected post's `id`
+  again.
+- Code and tests: M2.3b1, `internal/client/outbox.go`;
+  `TestN113_RetryAfterWaitsAndResendsSameID`,
+  `TestN113_RetryAfterClampedAndIdentity`, `TestN113_WaitEndReported`.
+
+### N114. Deduplication across a `user_id` change of the same account (§1.2, §3.3.3)
+
+§1.2: servers deduplicate by the authenticated `(user_id, id)`. §3.3.3
+lets one account change its `user_id` (`old` names the previous one).
+Nothing says whether an `id` written under the old `user_id` is still
+remembered under the new one, or which user a request in flight at the
+change runs as.
+
+- Question (upstream, clarification needed): the two above.
+- Interim (M2.3b1, found in its spec review): a change of `user_id` is a
+  change of identity for the outbox, also for the same account. Its
+  entries fail and are never sent on their own; `R` sends each as a new
+  operation with a new `id`; the row says it is the same account
+  (`Failure.SameAccount`), so it does not read as someone else's
+  sign-in. A post in flight waits for its answer (design §5.4).
+- Code and tests: `internal/client/outbox.go` (`outboxIdentity`);
+  `TestN114_SameAccountRenameFailsEntries`.
+
+### N115. The result of a deduplicated `message` post (§1.2, §3.5.1)
+
+§1.2: the server does not execute or broadcast a duplicate again, and
+"the result of a duplicate shows the current state". §3.5.1: the result
+of a post is `{message_id}`, "the confirmation". A client that resent a
+post because the first result was lost with the connection gets a result
+and no broadcast. The first broadcast was lost too, unless the room's
+recovery brings the record back, which it does not on a server without
+`history`, nor in a room whose recovery failed. The fixtures' README
+also says a client does not depend on the broadcast.
+
+- Question (upstream, clarification needed): is "the current state" of
+  a deduplicated post `{"message_id": <the original>}`? Without
+  `history`, how does a client get the message it posted?
+- Interim (M2.3b1, the user's choice in its spec review): the result's
+  `message_id` is reported with the post (`OutboxChanged.Confirmed`,
+  with `Resent` when it was written more than once). When the store
+  lacks that message, b2 shows a local notice, `sent; it will show when
+  the room reloads`, instead of dropping the row silently (design §5.4).
+- Observed: aprond (`3b08304`) answers the resend with the original
+  `message_id` (`TestIntegrationOutbox`), 2026-12-08. Not observed yet:
+  whether it broadcasts again. Observe both on aprond and the demo.
+- Code and tests: `internal/client/outbox.go` (`outboxReply`);
+  `TestN115_ConfirmedCarriesMessageID`.
 
 ## Closed
 
