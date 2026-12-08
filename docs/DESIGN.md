@@ -728,8 +728,21 @@ deviations from the fixtures' profile (D§6.8).
 
 Decision 4, with P-M2 and UX-5. Every write goes through the outbox: `message`
 (create and save), `command`, `reactions`, `room_set`, `room_join`,
-`room_leave`, `me`, `status`. Pressing Enter clears the input at once; the
+`room_leave`, `me {name}`. Pressing Enter clears the input at once; the
 user can keep typing.
+
+The exceptions are `status` (mute, pause, idle) and `me {status}`,
+whichever key or command sends them: the Preferences' pause, the
+sidebar's mute and status menus (D§8.14, slices M2.2h3 and h5), M3's
+`/mute` and `/status`, and the idle report (D§8.9). Agreed 2026-12-08
+when M2.3 was sliced. They go only to a server that is live and lists
+`status`, one request at a time per room, per server's pause and per
+server's status, and only the answer changes the setting shown (D§8.14
+shows `asking…` meanwhile, and says what a server that is not live is
+told). They are never queued or retried: mutes and
+statuses come back with each sign-in (§4.5.4), a timed mute sent late
+would end at another time, and idle belongs to one connection (§4.5.3).
+They do not count in `2 unsent`, and quitting does not ask about them.
 
 Each entry records the `user_id` it was made under, its request `id`, and when
 its frame was **written** to a socket, if ever.
@@ -739,7 +752,7 @@ its frame was **written** to a socket, if ever.
 | `queued` | Never written: the connection is down, or the room is not ready. | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
 | `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. |
 | `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed. Otherwise it becomes `failed`. |
-| `failed` | An error result, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
+| `failed` | An error result (other than `retry_after`), a third `retry_after`, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
 
 Rules:
 
@@ -751,7 +764,7 @@ Rules:
 - **Writes that set state are stored as intents**: a reaction is "add 👍" or
   "remove 👍" (§4.7: the request carries the complete set); an edit, delete,
   or `room_set` holds the fields it sets and the `log_id` of the snapshot it
-  was based on; `me` and `status` hold the values they set. Before such an
+  was based on; `me {name}` holds the name it sets. Before such an
   entry is written, or written again, the client looks at the current state,
   after the room's recovery, in this order:
   1. **The intended state already holds: the entry is done.** Nothing is
@@ -782,6 +795,15 @@ Rules:
   with a new `id`. `R` on any failed message row **retries the room's failed
   messages from the head of the queue, oldest first**, each waiting for the
   one before it. `x` discards one entry and lets the queue move on.
+- **`retry_after`** (§1.1; agreed in M2.1, N113). An entry answered with
+  `retry_after` is taken as not executed. It waits the delay, clamped as
+  D§9.8 (an absent or invalid delay is the least wait), counted from the
+  reply and kept over a reconnect as the same user, then is written
+  again with the same `id`, method, and params (§1.2). While it waits it
+  holds its room's queue, and the 60 s rule does not run: it has its
+  answer. The third `retry_after` in a row for one entry fails it; `R`
+  sends it again with the same `id`. An identity change fails it, as
+  below.
 - **`invalid_params` on a save** (for example an `embed_id` that the message
   no longer has, §4.8.2): the entry fails with the server's message, and the
   current snapshot is what `e` opens.
@@ -2978,10 +3000,10 @@ it (D§7.1).
   `sanitize`, with the wait of a `retry_after`: `! Example Chat: Too
   Many Requests; try again in 5 s. Nothing changed.`; nothing is retried
   on its own. A server that is not live, or lists no `status`, is sent
-  nothing (no queue: the outbox is M2.3), and a connection that ends
-  before the answer says `the connection ended before it answered. Its
-  mutes come back when it reconnects.` (§4.5.4). A request with no answer
-  in 30 s ends with `! Example Chat: no answer in 30 s.`, so the key can
+  nothing (no queue: these writes stay outside the outbox, D§5.4), and
+  a connection that ends before the answer says `the connection ended
+  before it answered. Its mutes come back when it reconnects.`
+  (§4.5.4). A request with no answer in 30 s ends with `! Example Chat: no answer in 30 s.`, so the key can
   ask again; a `status` that comes later still changes the screen. One
   request at a time per room and per server's pause: while one waits, the Preferences row says
   `asking…`, and the key says so again instead of sending. The sidebar's
