@@ -86,49 +86,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** with wifi off for two minutes and on again, `tail`
   reconnects within a few seconds on the Pi and on the Mac.
 
-### One wire layer for `Session` and `Bare`
-
-- **What:** `internal/client` has two connection types, `Session` (`tail`
-  and the UI: signs in by itself, reconnects) and `Bare` (`login` and the
-  conformance adapter: every sign-in `login` does, nothing after it).
-  They already share the dial (`ws.go`), `proto.Conn`, `wsPing`,
-  `clampPing`, and `lostReason`. Each still has its own version of:
-  - how a write is bounded: `Session` through `writeCtx`, `Bare` with
-    inline `context.WithTimeout(…, ReadTimeout)` at each call site. They
-    differed once: `Bare` wrote with the caller's context, and the
-    websocket library closes the connection when that context ends
-    during a write (fixed in #53);
-  - the ping loop and the silence timer (docs/DESIGN.md §5.2 step 3);
-  - how a failed write or a lost connection is reported: `Session`
-    through `pingErr` and `EndError`, `Bare` as `ErrLost` or `ErrNoReply`
-    with the server's notice (N43).
-- **Proposal:** one `refactor(client)` PR that moves these into the shared
-  layer:
-  - one helper gives every write its context, bounded by the connection's
-    lifetime and `ReadTimeout`, never by a request's context;
-  - one ping loop and silence tracker. Each type keeps its own reaction:
-    `Session` ends the connection, `Bare` reports `Silent()` and `login`
-    decides (docs/DESIGN.md §7.3 step 9);
-  - one classification of failures, with each type keeping its own error
-    types.
-
-  The two types stay. `Bare` never signs in by itself (`DialBare` takes
-  no credentials), and the only token `auth` sent on one is the explicit
-  `--register` (docs/DESIGN.md §7.3 step 9). That is how S-L3 holds, and
-  the shared layer must keep it so: no credentials and no automatic
-  sign-in move into it. No behavior change; the existing tests guard it.
-- **Why later:** both types work and are tested; the user chose to
-  backlog it, 2026-12-03. It touches the reconnect path, so it gets the
-  spec-architect review as well.
-- **When:** best before M2.3, which adds sign-in inside the UI.
-- **Done when:**
-  - every `conn.Start` and `conn.Notify` in `internal/client` gets its
-    context from the one helper, and no inline
-    `context.WithTimeout(…, ReadTimeout)` is left at a call site;
-  - `Bare` and `Session` use the same ping loop and silence tracker;
-  - `go test -race`, the fakeserver tests (the S-L3 frame-order tests
-    included), and the sign-in conformance run pass unchanged.
-
 ### Prune unused entries of the tail file
 
 - **What:** `tail --resume` keeps positions per `user_id` in
@@ -776,7 +733,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   finished. Move the step-by-step detail into the skill and keep the
   rules (what every PR needs) in CLAUDE.md, with a pointer.
 - **Why later:** the user's call (2026-12-08): see `pr-ready` work on a
-  real code PR or two first (the first is the client refactor, "One wire layer for `Session` and `Bare`" above).
+  real code PR or two first (the first is the client refactor that put
+  `Session` and `Bare` on one wire layer).
 - **Done when:** CLAUDE.md states each rule once, the skill holds the
   steps, nothing is lost (checked line by line against today's text),
   and the user approved each changed line.

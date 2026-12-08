@@ -117,9 +117,7 @@ func (s *Session) muteCmd(l *loop, room string, m Mute) {
 		RoomID string `json:"room_id,omitzero"`
 		Mute   any    `json:"mute"`
 	}{room, m.value()}
-	wctx, cancel := l.writeCtx()
-	call, err := l.conn.Start(wctx, "", proto.MethodStatus, p)
-	cancel()
+	call, err := l.request("", proto.MethodStatus, p)
 	if err != nil {
 		l.s.log.Debug("status request not written", "err", err.Error())
 		res.NotSent = SendFailed
