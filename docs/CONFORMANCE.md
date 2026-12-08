@@ -35,17 +35,29 @@ sign-in, but its frames, if any, still count for `core.shape.schema`.
 
 ## When to run it
 
-Before every PR, check whether the branch touches anything that sign-in
-depends on:
+CI runs both modes on every pull request that touches anything sign-in
+depends on (the `Conformance` workflow, `.github/workflows/conformance.yml`),
+and the PR shows a failing check on any unexpected result (it is not a
+required check, so it does not block the merge button). Pull requests that
+touch none of those paths start no runner for it; a change to the workflow
+itself runs it too. Run it by hand from the Actions tab (`workflow_dispatch`) for
+any branch.
+
+Run it locally too, before every PR that touches those paths (CLAUDE.md): a
+failure found here costs 75 s instead of a red PR. `make conform` checks the paths
+for you; by hand:
 
 ```sh
-git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum
+git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 ```
 
 If it lists any file, run both modes and give each mode's result line in the
-PR description. It is required, not a judgment call: CI does not run these
-tests yet (docs/BACKLOG.md, "Sign-in conformance in CI"), so this local run is
-the only check. Why each path is on the list:
+PR description. The list is written three times: `SIGNIN_PATHS` in the
+Makefile, the `paths` filter in `conformance.yml`, and here (the command above
+and the bullets below). `TestSigninPathsInSync` (`internal/archtest`) fails
+when they differ, and `TestSigninPathsCoverSignin` when sign-in imports a
+package of this module that the list leaves out. Why each path is
+on the list:
 
 - `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
   (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
@@ -53,10 +65,14 @@ the only check. Why each path is on the list:
   the paste parser, the token store.
 - `internal/client`: the connection, `auth`, tokens, `Bare`.
 - `internal/proto`: every frame the driver checks against the schema.
+- `internal/store`: the record store `internal/client` keeps for the
+  connection `tail` holds.
 - `internal/persist`: where the token store writes.
 - `internal/config`: the config and state folders the adapter points at.
 - `internal/sanitize`, `internal/out`: the sign-in link's checks, and the
   link line the adapter reads from `login`.
+- `internal/debuglog`, `internal/notify`: `login` and `tail` open the
+  `--debug` frame log, and the sign-in flow copies its link with OSC 52.
 - `protocol`: the driver itself, after `git submodule update --remote protocol`
   (it may have new tests).
 - `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.

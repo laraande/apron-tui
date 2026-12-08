@@ -3,8 +3,10 @@
 
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
-# A change to any of these needs the sign-in conformance run (CI does not run it).
-SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum
+# A change to any of these needs the sign-in conformance run. The same list is
+# the paths filter of .github/workflows/conformance.yml and in docs/CONFORMANCE.md;
+# TestSigninPathsInSync (internal/archtest) keeps the three the same.
+SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
 .PHONY: help check conform handcheck pi
 
