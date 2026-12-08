@@ -1,9 +1,9 @@
 {
  "date": "2026-12-08",
- "commit": "10751dc9329c27af2e6f4d857260bbcbc9165f52",
+ "commit": "584084129d7e7bd26721ce5431a06fc7a1c195af",
  "lines": {
-  "ci": 843,
-  "docs": 13105,
+  "ci": 851,
+  "docs": 13218,
   "integration": 187,
   "production": 23368,
   "testdata": 6550,
