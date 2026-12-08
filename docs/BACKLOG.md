@@ -768,6 +768,43 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   for each setting, a value out of bounds, and a missing table (the
   defaults); a test that an eviction reaches the UI log.
 
+### CLAUDE.md's PR steps into the `pr-ready` skill
+
+- **What:** CLAUDE.md's Git workflow section spells out each step of
+  finishing a PR, and `.claude/skills/pr-ready` repeats them in order.
+  CLAUDE.md is loaded on every call; the skill only when a PR is
+  finished. Move the step-by-step detail into the skill and keep the
+  rules (what every PR needs) in CLAUDE.md, with a pointer.
+- **Why later:** the user's call (2026-12-08): see `pr-ready` work on a
+  real code PR or two first (the first is the client refactor, "One wire layer for `Session` and `Bare`" above).
+- **Done when:** CLAUDE.md states each rule once, the skill holds the
+  steps, nothing is lost (checked line by line against today's text),
+  and the user approved each changed line.
+
+### Reviews scaled to the PR
+
+- **What:** every PR now gets a high-effort code review, a security
+  review, often the spec review, and a re-check of the fixes. That fits
+  an increment; for a docs-only or tooling PR it is a lot. A proposal to
+  decide on: docs-only PRs get a medium-effort code review and the
+  security review, with no re-check unless the fixes change code;
+  tooling PRs (`.claude/`, `tools/`, CI) keep the re-check, since the
+  re-check of the PR gate found real holes.
+- **Why later:** the user's call (2026-12-08), after the client refactor
+  shows what `pr-ready` costs on real code.
+- **Done when:** CLAUDE.md and `pr-ready` say which review each kind of
+  PR gets, approved by the user.
+
+### Fewer permission prompts
+
+- **What:** run the `fewer-permission-prompts` skill on this project's
+  transcripts and add an allowlist of the read-only commands that are
+  approved again and again to `.claude/settings.json`.
+- **Why later:** optional, the user's call (2026-12-08).
+- **Done when:** the allowlist holds only read-only commands, each
+  checked by hand; nothing that writes, pushes, or runs code from the
+  network is allowed without a prompt.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
