@@ -1,0 +1,1160 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+)
+
+// generalList lists one tracked room, general, with nothing past 100.
+const generalList = `{"joined":[{"room_id":"general","title":"General","log_id":"100","latest_log_id":"100","history_log_id":"1"},{"room_id":"other","title":"Other","log_id":"100","latest_log_id":"100","history_log_id":"1"}]}`
+
+// signInAs plays a guest sign-in as uid, and the listing when the server
+// has rooms.
+func signInUser(t *testing.T, c *fakeserver.Conn, server, uid, rooms string) {
+	t.Helper()
+	c.SendServer(server)
+	a := c.Expect("auth")
+	c.Reply(a.ID, `{"you":{"user_id":"`+uid+`"}}`)
+	if strings.Contains(server, `"rooms"`) {
+		rl := c.Expect("room_list")
+		c.Reply(rl.ID, rooms)
+	}
+}
+
+// generalNew lists general with one record past 100, and other as before:
+// on a reconnect, general resumes, and other needs nothing.
+const generalNew = `{"joined":[{"room_id":"general","title":"General","log_id":"100","latest_log_id":"101","history_log_id":"1"},{"room_id":"other","title":"Other","log_id":"100","latest_log_id":"100","history_log_id":"1"}]}`
+
+// liveRooms signs uid in on c with general and other, and completes both
+// recoveries.
+func liveRooms(h *harness, c *fakeserver.Conn, uid string) {
+	h.t.Helper()
+	signInUser(h.t, c, guestServer, uid, generalList)
+	h.waitState(Live)
+	recoverFirst(h.t, c)
+	recoverFirst(h.t, c)
+}
+
+// recoverFirst answers a first recovery with an empty last page.
+func recoverFirst(t *testing.T, c *fakeserver.Conn) {
+	t.Helper()
+	hr := c.Take("history", "")
+	var p struct {
+		Before string `json:"before"`
+	}
+	json.Unmarshal(hr.Params, &p)
+	c.Reply(hr.ID, `{"more":false,"latest_log_id":"`+p.Before+`","history_log_id":"1"}`)
+}
+
+// resumeGeneral answers general's resume after generalNew with 101.
+func resumeGeneral(t *testing.T, c *fakeserver.Conn) {
+	t.Helper()
+	hr := c.Take("history", `{"room_id":"general","after":"101"}`)
+	c.Reply(hr.ID, page("101", "101", false, "101", "1", m("101", "101", "general")))
+}
+
+// outbox returns the latest OutboxChanged, once the session is idle.
+func (h *harness) outbox() []OutboxEntry {
+	h.t.Helper()
+	synctest.Wait()
+	for {
+		select {
+		case e, ok := <-h.events:
+			if !ok {
+				return h.ob
+			}
+			h.note(e)
+		default:
+			return h.ob
+		}
+	}
+}
+
+// entryOf is the entry with key in the latest outbox.
+func (h *harness) entryOf(key uint64) OutboxEntry {
+	h.t.Helper()
+	for _, e := range h.outbox() {
+		if e.Key == key {
+			return e
+		}
+	}
+	h.t.Fatalf("no entry %d in the outbox %+v", key, h.ob)
+	return OutboxEntry{}
+}
+
+func send(t *testing.T, h *harness, room, text string) uint64 {
+	t.Helper()
+	k, err := h.s.Send(Post{RoomID: room, Text: text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+// takePost takes the post of text, and fails when there is none.
+func takePost(t *testing.T, c *fakeserver.Conn, text string) fakeserver.Frame {
+	t.Helper()
+	synctest.Wait()
+	f, ok := c.TryTake("message", `{"body":{"text":"`+text+`"}}`)
+	if !ok {
+		t.Fatalf("no post of %q", text)
+	}
+	return f
+}
+
+// noPost fails on any post written.
+func noPost(t *testing.T, c *fakeserver.Conn, where string) {
+	t.Helper()
+	synctest.Wait()
+	if f, ok := c.TryTake("message", ""); ok {
+		t.Fatalf("%s: posted %s", where, f.Raw)
+	}
+}
+
+// reconnectAs drops c, and signs uid in on the next connection with
+// generalNew; general's resume is left to the caller.
+func reconnectAs(h *harness, c *fakeserver.Conn, uid string) *fakeserver.Conn {
+	h.t.Helper()
+	c.Close()
+	h.outbox() // past the Backoff
+	n := h.srv.Accept()
+	signInUser(h.t, n, guestServer, uid, generalNew)
+	h.waitState(Live)
+	return n
+}
+
+// The pending row's states, and the entry goes when its result comes
+// (docs/DESIGN.md §12 M2 Outbox). The params are §3.5.1's, exactly.
+func TestOutboxStates(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		signInUser(t, c, guestServer, "guest_1", generalList)
+		h.waitState(Live)
+		k := send(t, h, "general", "hi")
+		// The room is still recovering: the post waits.
+		if e := h.entryOf(k); e.State != Queued {
+			t.Fatalf("while recovering: %v", e.State)
+		}
+		noPost(t, c, "while recovering")
+		recoverFirst(t, c)
+		recoverFirst(t, c)
+		f := takePost(t, c, "hi")
+		if string(f.Params) != `{"room_id":"general","body":{"text":"hi","format":"plain"}}` {
+			t.Errorf("params %s", f.Params)
+		}
+		if e := h.entryOf(k); e.State != Sending || e.Written.IsZero() || e.NoReply || e.Stalled {
+			t.Fatalf("after the write: %+v", e)
+		}
+		c.Reply(f.ID, `{"message_id":"101"}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the result: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A reply and mentions are sent as §3.5.4 and §3.5.5 have them; a post without a room
+// has no room_id.
+func TestOutboxParams(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		if _, err := h.s.Send(Post{RoomID: "general", Text: "**re**", Format: "markdown", ReplyTo: "101", Mentions: []string{"bob"}}); err != nil {
+			t.Fatal(err)
+		}
+		f := takePost(t, c, "**re**")
+		if want := `{"room_id":"general","body":{"text":"**re**","format":"markdown","mentions":["bob"]},"reply_to":{"message_id":"101"}}`; string(f.Params) != want {
+			t.Errorf("params %s\nwant %s", f.Params, want)
+		}
+		c.Reply(f.ID, `{}`)
+		send(t, h, "", "lobby")
+		if f := takePost(t, c, "lobby"); string(f.Params) != `{"body":{"text":"lobby","format":"plain"}}` {
+			t.Errorf("without a room: %s", f.Params)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A message queued offline is sent after a 10-minute outage (docs/DESIGN.md
+// §12 M2 Outbox).
+func TestOutboxQueuedSentAfterLongOutage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		c.Close()
+		h.nextBackoff()
+		k := send(t, h, "general", "later")
+		if e := h.entryOf(k); e.State != Queued || !e.Written.IsZero() {
+			t.Fatalf("offline: %+v", e)
+		}
+		start := time.Now()
+		for time.Since(start) < 10*time.Minute {
+			srv.Accept().Close() // each attempt fails
+		}
+		h.outbox() // past the Backoffs
+		c = srv.Accept()
+		signInUser(t, c, guestServer, "guest_1", generalNew)
+		h.waitState(Live)
+		resumeGeneral(t, c)
+		f := takePost(t, c, "later")
+		c.Reply(f.ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the result: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// N4: a post written and not answered is sent again with the same id when
+// the next sign-in, as the same user, is within 60 s of the write, after
+// the room's recovery; later, it fails and is not sent, and R sends it
+// with the same id (docs/DESIGN.md §12 M2 Outbox: 30 s and 90 s before the
+// reconnect).
+func TestN4_ResendOnlyWithin60s(t *testing.T) {
+	for _, tc := range []struct {
+		before time.Duration
+		resent bool
+	}{
+		{30 * time.Second, true},
+		{59 * time.Second, true}, // + the backoff's 0.5 s
+		{61 * time.Second, false},
+		{90 * time.Second, false},
+	} {
+		t.Run(tc.before.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				k := send(t, h, "general", "once")
+				id := takePost(t, c, "once").ID
+				time.Sleep(tc.before)
+				c.Close()
+				if e := h.entryOf(k); e.State != Unconfirmed {
+					t.Fatalf("after the drop: %v", e.State)
+				}
+				c = reconnectAs(h, c, "guest_1")
+				if !tc.resent {
+					if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Expired {
+						t.Fatalf("at the sign-in: %+v", e)
+					}
+					resumeGeneral(t, c)
+					noPost(t, c, "expired")
+					h.s.RetrySend(k)
+				} else {
+					noPost(t, c, "before the recovery")
+					if e := h.entryOf(k); e.State != Unconfirmed {
+						t.Fatalf("at the sign-in: %+v", e)
+					}
+					resumeGeneral(t, c)
+				}
+				if f := takePost(t, c, "once"); f.ID != id {
+					t.Fatalf("sent with id %s, want %s", f.ID, id)
+				} else {
+					c.Reply(f.ID, `{}`)
+				}
+				if ob := h.outbox(); len(ob) != 0 {
+					t.Fatalf("after the result: %+v", ob)
+				}
+				h.cancel()
+				<-h.done
+			})
+		})
+	}
+}
+
+// An identity change fails every entry, and nothing is sent (docs/DESIGN.md
+// §5.4, §5.7 step 2; §12 M2 Outbox); R sends as the new user with a new
+// id, in order.
+func TestOutboxIdentityChangeFailsAll(t *testing.T) {
+	for _, how := range []string{"reconnect", "notification"} {
+		t.Run(how, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				k1 := send(t, h, "general", "one")
+				id1 := takePost(t, c, "one").ID
+				k2 := send(t, h, "general", "two")
+				if how == "reconnect" {
+					c = reconnectAs(h, c, "guest_2")
+					resumeGeneral(t, c)
+				} else {
+					c.Notify("user", `{"you":{"user_id":"guest_2"}}`)
+					rl := c.Take("room_list", "")
+					c.Reply(rl.ID, generalNew)
+					resumeGeneral(t, c)
+					// In flight: it waits for its answer (found by the code
+					// review); an error then fails it as another user's.
+					if e := h.entryOf(k1); e.State != Sending {
+						t.Fatalf("in flight: %+v", e)
+					}
+					c.ReplyError(id1, proto.CodeDenied, "No")
+				}
+				for _, k := range []uint64{k1, k2} {
+					e := h.entryOf(k)
+					if e.State != Failed || e.Failure.Cause != OtherUser || e.Failure.MadeAs != "guest_1" || e.Failure.Now != "guest_2" {
+						t.Fatalf("entry %d: %+v", k, e)
+					}
+				}
+				noPost(t, c, "after the identity change")
+				h.s.RetrySend(k2)
+				f := takePost(t, c, "one")
+				if f.ID == id1 {
+					t.Error("sent as another user with the same id")
+				}
+				noPost(t, c, "before the first's result")
+				c.Reply(f.ID, `{}`)
+				c.Reply(takePost(t, c, "two").ID, `{}`)
+				if ob := h.outbox(); len(ob) != 0 {
+					t.Fatalf("after the results: %+v", ob)
+				}
+				h.cancel()
+				<-h.done
+			})
+		})
+	}
+}
+
+// A post made before the first sign-in takes its identity (agreed for
+// M2.3b1).
+func TestOutboxBeforeFirstSignIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		k := send(t, h, "", "early")
+		c := srv.Accept()
+		signInUser(t, c, plainServer, "guest_9", "")
+		h.waitState(Live)
+		c.Reply(takePost(t, c, "early").ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("entry %d after the result: %+v", k, ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// An error result fails the entry, and keeps its text; an unknown code
+// too (P-M2 item 30). The post behind it waits, and R on either sends
+// them in the original order (V-UX-7).
+func TestOutboxFailedHeadHolds(t *testing.T) {
+	for _, code := range []int{proto.CodeDenied, -31999} {
+		for _, retryOn := range []int{0, 1} {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				k1 := send(t, h, "general", "first")
+				k2 := send(t, h, "general", "second")
+				f := takePost(t, c, "first")
+				noPost(t, c, "before the first's result")
+				c.ReplyError(f.ID, code, "No")
+				e := h.entryOf(k1)
+				if e.State != Failed || e.Failure.Cause != Rejected || e.Failure.Err.Code != int64(code) || e.Post.Text != "first" {
+					t.Fatalf("first: %+v", e)
+				}
+				if e := h.entryOf(k2); e.State != Queued || !e.Held {
+					t.Fatalf("second: %+v", e)
+				}
+				noPost(t, c, "behind a failed head")
+				h.s.RetrySend([]uint64{k1, k2}[retryOn])
+				g := takePost(t, c, "first")
+				if g.ID != f.ID {
+					t.Errorf("R: id %s, want %s", g.ID, f.ID)
+				}
+				noPost(t, c, "before the retried first's result")
+				c.Reply(g.ID, `{}`)
+				c.Reply(takePost(t, c, "second").ID, `{}`)
+				if ob := h.outbox(); len(ob) != 0 {
+					t.Fatalf("after the results: %+v", ob)
+				}
+				h.cancel()
+				<-h.done
+			})
+		}
+	}
+}
+
+// x discards one entry, and the queue moves on.
+func TestOutboxDiscard(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k1 := send(t, h, "general", "first")
+		send(t, h, "general", "second")
+		c.ReplyError(takePost(t, c, "first").ID, proto.CodeDenied, "No")
+		h.outbox()
+		got, ok := h.s.DiscardSend(k1)
+		if !ok || got.Post.Text != "first" || got.State != Failed {
+			t.Fatalf("discarded %+v %v", got, ok)
+		}
+		if _, ok := h.s.DiscardSend(k1); ok {
+			t.Error("discarded twice")
+		}
+		c.Reply(takePost(t, c, "second").ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the result: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// Queues are per room, and a post without room_id has its own: a failed
+// head holds only its room (docs/DESIGN.md §5.4).
+func TestOutboxQueuesPerRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		send(t, h, "general", "g1")
+		send(t, h, "general", "g2")
+		send(t, h, "other", "o1")
+		send(t, h, "", "n1")
+		synctest.Wait()
+		c.ReplyError(takePost(t, c, "g1").ID, proto.CodeDenied, "No")
+		c.Reply(takePost(t, c, "o1").ID, `{}`)
+		c.Reply(takePost(t, c, "n1").ID, `{}`)
+		noPost(t, c, "behind general's failed head")
+		if ob := h.outbox(); len(ob) != 2 || ob[0].Post.Text != "g1" || !ob[1].Held {
+			t.Fatalf("outbox %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A frame over 256 KiB encoded is not sent, and the text stays with the
+// caller (P-m8); one of exactly 256 KiB is.
+func TestOutboxTooLarge(t *testing.T) {
+	s, err := New(Config{Address: "wss://chat.example/ws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := proto.EncodeRequest(proto.NewRequestID(), proto.MethodMessage, paramsOf(Post{RoomID: "general", Format: "plain"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fits := strings.Repeat("a", proto.MaxFrameSize-len(empty))
+	if _, err := s.Send(Post{RoomID: "general", Text: fits}); err != nil {
+		t.Errorf("exactly the limit: %v", err)
+	}
+	_, err = s.Send(Post{RoomID: "general", Text: fits + "a"})
+	var tl *proto.TooLargeError
+	if !errors.As(err, &tl) || tl.Size != proto.MaxFrameSize+1 {
+		t.Errorf("one byte over: %v", err)
+	}
+	if n := len(s.ob.entries); n != 1 {
+		t.Errorf("%d entries, want 1", n)
+	}
+}
+
+// A too_large result fails the entry and keeps the text (P-m8).
+func TestOutboxServerTooLarge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "big")
+		c.ReplyError(takePost(t, c, "big").ID, proto.CodeTooLarge, "Too large")
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != TooLarge || e.Post.Text != "big" {
+			t.Fatalf("entry %+v", e)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A post that waits 6 s shows no reply (V-UX-12); at 30 s it is stalled
+// and holds its queue; R writes it again with the same id, and the result
+// resolves it (docs/DESIGN.md §5.3, §5.4).
+func TestOutboxNoReplyAndStalled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "slow")
+		k2 := send(t, h, "general", "next")
+		f := takePost(t, c, "slow")
+		h.s.RetrySend(k) // not stalled yet: nothing
+		time.Sleep(NoReplyAfter - time.Millisecond)
+		if e := h.entryOf(k); e.NoReply {
+			t.Fatal("no reply before 6 s")
+		}
+		noPost(t, c, "R before 30 s")
+		time.Sleep(time.Millisecond)
+		if e := h.entryOf(k); !e.NoReply || e.Stalled {
+			t.Fatalf("at 6 s: %+v", e)
+		}
+		time.Sleep(StalledAfter - NoReplyAfter)
+		if e := h.entryOf(k); !e.Stalled || e.State != Sending {
+			t.Fatalf("at 30 s: %+v", e)
+		}
+		if e := h.entryOf(k2); !e.Held {
+			t.Fatalf("behind a stalled head: %+v", e)
+		}
+		h.s.RetrySend(k)
+		if g := takePost(t, c, "slow"); g.ID != f.ID {
+			t.Fatalf("R: id %s, want %s", g.ID, f.ID)
+		}
+		if e := h.entryOf(k); e.Stalled || e.NoReply {
+			t.Fatalf("after R: %+v", e)
+		}
+		c.Reply(f.ID, `{}`) // the first write's result
+		c.Reply(takePost(t, c, "next").ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the results: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// N113: a retry_after reply to a post is taken as not executed. The entry
+// waits the delay, clamped (an absent one is the least wait), holding its
+// queue, then is written again with the same id and params; the wait is
+// kept over a reconnect as the same user; the third in a row fails it, and
+// R sends it again with the same id once that answer's delay is over.
+func TestN113_RetryAfterWaitsAndResendsSameID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "limited")
+		k2 := send(t, h, "general", "behind")
+		f := takePost(t, c, "limited")
+		retryAfter := func(id, data string) {
+			c.Send(`{"id":"` + id + `","error":{"code":-32002,"message":"Slow down"` + data + `}}`)
+		}
+
+		// An absent delay: the least wait, 1 s.
+		retryAfter(f.ID, "")
+		at := time.Now()
+		if e := h.entryOf(k); e.State != Queued || !e.RetryAt.Equal(at.Add(MinRetryAfter)) {
+			t.Fatalf("after retry_after: %+v (now %v)", e, at)
+		}
+		if e := h.entryOf(k2); !e.Held {
+			t.Fatalf("behind a wait: %+v", e)
+		}
+		h.s.RetrySend(k) // R does nothing during the wait
+		time.Sleep(MinRetryAfter - time.Millisecond)
+		noPost(t, c, "during the wait")
+		time.Sleep(time.Millisecond)
+		g := takePost(t, c, "limited")
+		if g.ID != f.ID || string(g.Params) != string(f.Params) {
+			t.Fatalf("resent %s, want %s", g.Raw, f.Raw)
+		}
+
+		// A 30 s wait is kept over a reconnect as the same user.
+		retryAfter(g.ID, `,"data":{"retry_after":30}`)
+		h.outbox()
+		time.Sleep(10 * time.Second)
+		c = reconnectAs(h, c, "guest_1")
+		resumeGeneral(t, c)
+		noPost(t, c, "inside the wait, after the reconnect")
+		time.Sleep(time.Until(h.entryOf(k).RetryAt))
+		third := takePost(t, c, "limited")
+		if third.ID != f.ID {
+			t.Fatalf("after the reconnect: id %s, want %s", third.ID, f.ID)
+		}
+
+		// The third in a row fails it; R sends it again with the same id.
+		retryAfter(third.ID, `,"data":{"retry_after":5}`)
+		e := h.entryOf(k)
+		if e.State != Failed || e.Failure.Cause != RateLimited || e.Failure.Err.Code != proto.CodeRetryAfter {
+			t.Fatalf("third: %+v", e)
+		}
+		// R waits out the third answer's delay (agreed for M2.3b1).
+		if !e.RetryAt.Equal(time.Now().Add(5 * time.Second)) {
+			t.Fatalf("third: the delay was not kept: %+v", e)
+		}
+		h.s.RetrySend(k)
+		if e := h.entryOf(k); e.State != Queued || e.RetryAt.IsZero() {
+			t.Fatalf("R during the delay: %+v", e)
+		}
+		noPost(t, c, "R inside the third delay")
+		time.Sleep(5 * time.Second)
+		if r := takePost(t, c, "limited"); r.ID != f.ID {
+			t.Fatalf("R: id %s, want %s", r.ID, f.ID)
+		} else {
+			c.Reply(r.ID, `{}`)
+		}
+		c.Reply(takePost(t, c, "behind").ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the results: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// N113: a delay past an hour waits an hour (docs/DESIGN.md §9.8); an
+// identity change fails a waiting entry.
+func TestN113_RetryAfterClampedAndIdentity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "limited")
+		f := takePost(t, c, "limited")
+		c.Send(`{"id":"` + f.ID + `","error":{"code":-32002,"message":"Later","data":{"retry_after":99999}}}`)
+		if e := h.entryOf(k); !e.RetryAt.Equal(time.Now().Add(MaxRetryAfter)) {
+			t.Fatalf("clamp: %+v", e)
+		}
+		reconnectAs(h, c, "guest_2")
+		// The wait is kept, in case guest_1 comes back.
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser || e.RetryAt.IsZero() {
+			t.Fatalf("after the identity change: %+v", e)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A room whose recovery failed does not hold its posts (agreed for
+// M2.3b1): a queued post is written, and an unconfirmed one inside 60 s is
+// written again with its id.
+func TestOutboxFailedRecoveryDoesNotHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "sent")
+		id := takePost(t, c, "sent").ID
+		c.Close()
+		h.outbox()
+		k2 := send(t, h, "general", "queued")
+		c = h.srv.Accept()
+		signInUser(t, c, guestServer, "guest_1", generalNew)
+		h.waitState(Live)
+		noPost(t, c, "while recovering")
+		hr := c.Take("history", `{"room_id":"general"}`)
+		c.ReplyError(hr.ID, proto.CodeDenied, "No history for you")
+		g := takePost(t, c, "sent")
+		if g.ID != id {
+			t.Fatalf("id %s, want %s", g.ID, id)
+		}
+		c.Reply(g.ID, `{}`)
+		c.Reply(takePost(t, c, "queued").ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("entries %d, %d after the results: %+v", k, k2, ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// FuzzOutboxReply: whatever error a post gets, the entry is failed or
+// waits a clamped delay, and its text is kept; a result removes it.
+func FuzzOutboxReply(f *testing.F) {
+	f.Add(int64(proto.CodeRetryAfter), []byte(`{"retry_after":5}`), 0, false)
+	f.Add(int64(proto.CodeRetryAfter), []byte(`{"retry_after":-1}`), 2, false)
+	f.Add(int64(proto.CodeRetryAfter), []byte(`[]`), 0, false)
+	f.Add(int64(proto.CodeDenied), []byte(nil), 0, false)
+	f.Add(int64(0), []byte(nil), 0, true)
+	f.Fuzz(func(t *testing.T, code int64, data []byte, retries int, ok bool) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s}
+		e := &entry{key: 1, post: Post{Text: "keep"}, reqID: "r1", state: Sending, retries: retries % MaxRetryAfters}
+		s.ob.entries = []*entry{e}
+		var err error
+		if !ok {
+			err = &proto.Error{Code: code, Message: "m", Data: data}
+		}
+		now := time.Now()
+		var res jsontext.Value
+		if ok {
+			res = jsontext.Value(`{"message_id":"1"}`)
+		}
+		if !l.outboxReply("r1", res, err) {
+			t.Fatal("not taken")
+		}
+		if ok {
+			if len(s.ob.entries) != 0 || len(s.ob.confirmed) != 1 || s.ob.confirmed[0].MessageID != "1" {
+				t.Fatalf("a result: entries %v, confirmed %v", s.ob.entries, s.ob.confirmed)
+			}
+			return
+		}
+		if len(s.ob.entries) != 1 || e.post.Text != "keep" {
+			t.Fatalf("entries %v", s.ob.entries)
+		}
+		switch e.state {
+		case Failed:
+			if e.fail == nil || e.fail.Err == nil {
+				t.Fatalf("failed without a cause: %+v", e)
+			}
+		case Queued:
+			if code != proto.CodeRetryAfter {
+				t.Fatalf("queued after code %d", code)
+			}
+			if d := e.retryAt.Sub(now); d < MinRetryAfter || d > MaxRetryAfter+time.Second {
+				t.Fatalf("wait %v", d)
+			}
+		default:
+			t.Fatalf("state %v", e.state)
+		}
+	})
+}
+
+// failingTransport fails every write.
+type failingTransport struct{}
+
+func (failingTransport) ReadFrame(ctx context.Context) ([]byte, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (failingTransport) WriteFrame(context.Context, []byte) error { return io.ErrClosedPipe }
+func (failingTransport) Close() error                             { return nil }
+
+// A post whose write failed part way may have been read: it is
+// unconfirmed. One never written (the connection was closed) stays as it
+// was: queued, or unconfirmed for a post written before.
+func TestOutboxWriteFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		closed bool
+		prev   EntryState
+		want   EntryState
+		stamp  bool // Written set by this write
+	}{
+		{"failed write", false, Queued, Unconfirmed, true},
+		{"closed, queued", true, Queued, Queued, false},
+		{"closed, unconfirmed", true, Unconfirmed, Unconfirmed, false},
+		{"closed, rewrite", true, Sending, Unconfirmed, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
+			l := &loop{s: s}
+			l.life = t.Context()
+			l.conn = proto.NewConn(failingTransport{}, nil, nil)
+			if tc.closed {
+				l.conn.Close()
+			}
+			e := &entry{key: 1, post: Post{Text: "x"}, params: paramsOf(Post{Text: "x", Format: "plain"}), reqID: "r1", state: tc.prev}
+			s.ob.entries = []*entry{e}
+			l.write(e)
+			if e.state != tc.want || e.written.IsZero() == tc.stamp {
+				t.Errorf("state %v written %v, want %v (stamped %v)", e.state, e.written, tc.want, tc.stamp)
+			}
+		})
+	}
+}
+
+// Found by the code review: an invalid reply to a post (one that fits no
+// shape of §1.1) fails it, instead of leaving it sending with no call to
+// answer it, holding its room's queue.
+func TestOutboxInvalidReplyFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "odd")
+		f := takePost(t, c, "odd")
+		c.Send(`{"id":"` + f.ID + `","error":"not an object"}`)
+		e := h.entryOf(k)
+		if e.State != Failed || e.Failure.Cause != InvalidReply || e.Post.Text != "odd" {
+			t.Fatalf("after an invalid reply: %+v", e)
+		}
+		h.s.RetrySend(k)
+		if g := takePost(t, c, "odd"); g.ID != f.ID {
+			t.Errorf("R: id %s, want %s", g.ID, f.ID)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// Found by the code review: a post in flight when the identity changes
+// waits for its answer, so that R cannot post it a second time as the new
+// user. Its result removes it; an error fails it as another user's.
+func TestOutboxIdentityChangeWhileSending(t *testing.T) {
+	for _, ok := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			h := start(t, srv, nil)
+			c := srv.Accept()
+			liveRooms(h, c, "guest_1")
+			k := send(t, h, "general", "in flight")
+			f := takePost(t, c, "in flight")
+			c.Notify("user", `{"you":{"user_id":"guest_2"}}`)
+			rl := c.Take("room_list", "")
+			c.Reply(rl.ID, generalNew)
+			resumeGeneral(t, c)
+			if e := h.entryOf(k); e.State != Sending {
+				t.Fatalf("in flight after the identity change: %+v", e)
+			}
+			h.s.RetrySend(k) // not stalled: nothing
+			noPost(t, c, "R in flight")
+			if ok {
+				c.Reply(f.ID, `{}`)
+				if ob := h.outbox(); len(ob) != 0 {
+					t.Fatalf("after the result: %+v", ob)
+				}
+			} else {
+				c.ReplyError(f.ID, proto.CodeDenied, "No")
+				if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+					t.Fatalf("after an error: %+v", e)
+				}
+			}
+			h.cancel()
+			<-h.done
+		})
+	}
+}
+
+// Found by the code review: a retry_after wait that ends while the post
+// cannot be written (its room is recovering) is reported: RetryAt goes,
+// and the rows behind are no longer held.
+func TestN113_WaitEndReported(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "limited")
+		send(t, h, "general", "behind")
+		f := takePost(t, c, "limited")
+		c.Send(`{"id":"` + f.ID + `","error":{"code":-32002,"message":"Slow","data":{"retry_after":5}}}`)
+		h.outbox()
+		c = reconnectAs(h, c, "guest_1") // general's resume is not answered
+		time.Sleep(6 * time.Second)
+		ob := h.outbox()
+		if e := h.entryOf(k); !e.RetryAt.IsZero() || e.State != Queued {
+			t.Fatalf("after the wait: %+v", e)
+		}
+		if ob[1].Held {
+			t.Errorf("still held after the wait: %+v", ob[1])
+		}
+		noPost(t, c, "while recovering")
+		h.cancel()
+		<-h.done
+	})
+}
+
+// Found by the code review: R during the write of a rewrite does not
+// write it a third time.
+func TestOutboxRewriteClearedOnWrite(t *testing.T) {
+	s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
+	l := &loop{s: s}
+	l.life = t.Context()
+	e := &entry{key: 1, post: Post{Text: "x"}, params: paramsOf(Post{Text: "x", Format: "plain"}), reqID: "r1", state: Sending, stalled: true, rewrite: true}
+	s.ob.entries = []*entry{e}
+	l.conn = proto.NewConn(hookTransport{func() { s.RetrySend(1) }}, nil, nil)
+	l.write(e)
+	if e.rewrite {
+		t.Error("rewrite still set after the write")
+	}
+}
+
+// hookTransport runs a hook during each write, which succeeds.
+type hookTransport struct{ during func() }
+
+func (hookTransport) ReadFrame(ctx context.Context) ([]byte, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (h hookTransport) WriteFrame(context.Context, []byte) error { h.during(); return nil }
+func (hookTransport) Close() error                               { return nil }
+
+// Found by the code review: a stale due message does not orphan the timer
+// armed after it, and arming for the same deadline keeps the timer.
+func TestOutboxTimerGeneration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		l := &loop{s: s, ctx: t.Context(), msgs: make(chan any, 4)}
+		s.ob.entries = []*entry{{key: 1, state: Sending, written: time.Now()}}
+		l.armOutbox()
+		first := l.obDue
+		l.armOutbox()
+		if l.obDue != first {
+			t.Error("armed again for the same deadline")
+		}
+		l.handle(outboxDueMsg{gen: l.obGen - 1}) // stale
+		if l.obDue == nil {
+			t.Error("a stale due message dropped the current timer")
+		}
+		l.stopTimers()
+	})
+}
+
+// N4, found by the spec review: the 60 s rule reads the wall clock too,
+// since the monotonic clock stops while the machine sleeps; an hour asleep
+// is not 5 s.
+func TestN4_SleepCountsOnTheWallClock(t *testing.T) {
+	s := &Session{obPoke: make(chan struct{}, 1)}
+	l := &loop{s: s}
+	now := time.Now()
+	asleep := &entry{key: 1, user: "u", state: Unconfirmed, written: now.Add(-5 * time.Second), writtenWall: now.Round(0).Add(-time.Hour)}
+	awake := &entry{key: 2, user: "u", state: Unconfirmed, written: now.Add(-5 * time.Second), writtenWall: now.Round(0).Add(-5 * time.Second)}
+	s.ob.entries = []*entry{asleep, awake}
+	l.outboxSignedIn("u")
+	if asleep.state != Failed || asleep.fail.Cause != Expired {
+		t.Errorf("an hour on the wall clock: %v %+v", asleep.state, asleep.fail)
+	}
+	if awake.state != Unconfirmed {
+		t.Errorf("5 s on both clocks: %v", awake.state)
+	}
+}
+
+// A post without text is invalid_params (§3.5.1): Send refuses it, so it
+// cannot hold its room's queue as a failed head.
+func TestOutboxEmptyPost(t *testing.T) {
+	s, err := New(Config{Address: "wss://chat.example/ws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Send(Post{RoomID: "general"}); !errors.Is(err, ErrEmptyPost) {
+		t.Errorf("Send = %v", err)
+	}
+	if len(s.ob.entries) != 0 {
+		t.Error("queued")
+	}
+}
+
+// N114: the same account under a new user_id (§3.3.3 old) fails the
+// entries as another identity's, and says it is the same account.
+func TestN114_SameAccountRenameFailsEntries(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "ada")
+		c.Close()
+		h.outbox()
+		k := send(t, h, "general", "queued")
+		c = h.srv.Accept()
+		signInUser(t, c, guestServer, "ada", generalNew)
+		h.waitState(Live)
+		c.Notify("user", `{"you":{"user_id":"ada2"},"old":{"user_id":"ada"}}`)
+		synctest.Wait()
+		e := h.entryOf(k)
+		if e.State != Failed || e.Failure.Cause != OtherUser || !e.Failure.SameAccount || e.Failure.MadeAs != "ada" || e.Failure.Now != "ada2" {
+			t.Fatalf("after the rename: %+v %+v", e, e.Failure)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A late result to an id that R replaced means the post was posted: the
+// entry goes, and the new id's result is ignored (found by the code
+// review).
+func TestOutboxLateResultToReplacedID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "slow")
+		old := takePost(t, c, "slow").ID
+		c.Notify("user", `{"you":{"user_id":"guest_2"}}`)
+		c.Reply(c.Take("room_list", "").ID, generalNew)
+		resumeGeneral(t, c)
+		time.Sleep(StalledAfter)
+		h.outbox()       // the loop marked it stalled
+		h.s.RetrySend(k) // stalled as another user: it fails
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+			t.Fatalf("R on a stalled post of another user: %+v", e)
+		}
+		h.s.RetrySend(k)
+		nw := takePost(t, c, "slow")
+		if nw.ID == old {
+			t.Fatal("sent as another user with the same id")
+		}
+		c.Reply(old, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the old id's result: %+v", ob)
+		}
+		c.Reply(nw.ID, `{}`)
+		if ob := h.outbox(); len(ob) != 0 {
+			t.Fatalf("after the new id's result: %+v", ob)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// N115: a result reports the post with its message_id, and whether it was
+// written more than once: a deduplicated resend's result has no broadcast
+// of its own, so the UI can tell when the message is not in the store.
+func TestN115_ConfirmedCarriesMessageID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "once")
+		c.Reply(takePost(t, c, "once").ID, `{"message_id":"101"}`)
+		confirmed := func() []Confirmed {
+			synctest.Wait()
+			var all []Confirmed
+			for {
+				select {
+				case e := <-h.events:
+					h.note(e)
+					if oc, ok := e.(OutboxChanged); ok {
+						all = append(all, oc.Confirmed...)
+					}
+				default:
+					return all
+				}
+			}
+		}
+		if got := confirmed(); len(got) != 1 || got[0].Key != k || got[0].MessageID != "101" || got[0].Resent || got[0].Post.Text != "once" {
+			t.Fatalf("confirmed %+v", got)
+		}
+
+		k2 := send(t, h, "general", "twice")
+		takePost(t, c, "twice")
+		c = reconnectAs(h, c, "guest_1")
+		resumeGeneral(t, c)
+		c.Reply(takePost(t, c, "twice").ID, `{"message_id":"bad id"}`)
+		if got := confirmed(); len(got) != 1 || got[0].Key != k2 || got[0].MessageID != "" || !got[0].Resent {
+			t.Fatalf("after a resend: %+v", got)
+		}
+		h.cancel()
+		<-h.done
+	})
+}
+
+// A post failed as another user's goes back to where it was when its user
+// signs in again (agreed in the M2.3b1 spec review): never written, it is
+// sent; written, the 60 s rule decides.
+func TestOutboxUserComesBack(t *testing.T) {
+	for _, away := range []time.Duration{10 * time.Second, 70 * time.Second} {
+		t.Run(away.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				kw := send(t, h, "general", "written")
+				id := takePost(t, c, "written").ID
+				c.Close()
+				h.outbox()
+				kq := send(t, h, "other", "queued")
+				c = h.srv.Accept()
+				signInUser(t, c, guestServer, "guest_2", generalNew)
+				h.waitState(Live)
+				resumeGeneral(t, c)
+				for _, k := range []uint64{kw, kq} {
+					if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+						t.Fatalf("as guest_2: %+v", e)
+					}
+				}
+				time.Sleep(away)
+				c = reconnectAs(h, c, "guest_1")
+				c.Reply(takePost(t, c, "queued").ID, `{}`)
+				// general is at 101 already: no resume on this connection.
+				if away < ResendWindow {
+					if g := takePost(t, c, "written"); g.ID != id {
+						t.Errorf("resent with id %s, want %s", g.ID, id)
+					}
+				} else {
+					if e := h.entryOf(kw); e.State != Failed || e.Failure.Cause != Expired {
+						t.Fatalf("back after %v: %+v", away, e)
+					}
+					noPost(t, c, "expired")
+				}
+				h.cancel()
+				<-h.done
+			})
+		})
+	}
+}
+
+// countTransport counts the writes, which succeed.
+type countTransport struct{ n *int }
+
+func (countTransport) ReadFrame(ctx context.Context) ([]byte, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (c countTransport) WriteFrame(context.Context, []byte) error { *c.n++; return nil }
+func (countTransport) Close() error                               { return nil }
+
+// Found by the re-check: a post discarded after the loop picked it, while
+// another post was being written, is not written.
+func TestOutboxDiscardedNotWritten(t *testing.T) {
+	var n int
+	s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
+	l := &loop{s: s}
+	l.life = t.Context()
+	l.conn = proto.NewConn(countTransport{&n}, nil, nil)
+	e := &entry{key: 1, post: Post{Text: "x"}, params: paramsOf(Post{Text: "x", Format: "plain"}), reqID: "r1", state: Queued}
+	s.ob.entries = []*entry{e}
+	s.DiscardSend(1)
+	l.write(e)
+	if n != 0 {
+		t.Errorf("%d writes of a discarded post", n)
+	}
+}
+
+// Found by the re-check: an R that came just before an identity change
+// does not write the post again as the new user; it then fails as the
+// previous user's, keeping that it is the same account (N114).
+func TestOutboxRewriteAcrossIdentityChange(t *testing.T) {
+	s := &Session{obPoke: make(chan struct{}, 1)}
+	l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+	e := &entry{key: 1, user: "a", reqID: "r1", state: Sending, stalled: true, rewrite: true}
+	s.ob.entries = []*entry{e}
+	s.ob.user = "a"
+	l.outboxIdentity("a2", true)
+	s.ob.mu.Lock()
+	todo := l.writable(time.Now())
+	s.ob.mu.Unlock()
+	if len(todo) != 0 {
+		t.Fatalf("rewrites %v as the new user", todo)
+	}
+	l.outboxReply("r1", nil, &proto.Error{Code: proto.CodeDenied, Message: "No"})
+	if e.state != Failed || e.fail.Cause != OtherUser || !e.fail.SameAccount {
+		t.Errorf("after its error: %v %+v", e.state, e.fail)
+	}
+}
+
+// Found by the re-check: an entry back with its user keeps a retry_after
+// wait that has not ended.
+func TestN113_WaitKeptAcrossIdentityRoundTrip(t *testing.T) {
+	s := &Session{obPoke: make(chan struct{}, 1)}
+	l := &loop{s: s}
+	at := time.Now().Add(time.Minute)
+	e := &entry{key: 1, user: "a", reqID: "r1", state: Queued, retryAt: at}
+	s.ob.entries = []*entry{e}
+	l.outboxSignedIn("b")
+	l.outboxSignedIn("a")
+	if e.state != Queued || !e.retryAt.Equal(at) {
+		t.Errorf("back: %v, wait %v, want %v", e.state, e.retryAt, at)
+	}
+}

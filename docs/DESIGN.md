@@ -788,13 +788,27 @@ Rules:
   D§5.3, so it does not pipeline them.) A head that is `failed`, or waits past
   30 s, **holds the queue**: the rows behind it show `waiting for the message
   above`. So two messages can never be posted in the wrong order.
+- **Before the first sign-in** of the process an entry has no `user_id`
+  yet: it takes the first sign-in's (agreed for M2.3b1). It was never
+  written, so it cannot be a duplicate.
+- **A room whose recovery failed** does not hold its posts (agreed for
+  M2.3b1): queued ones are written, and an unconfirmed one that the 60 s
+  rule kept is written again with its `id`. A post waits for a recovery
+  that is pending or running; a post without `room_id` waits only for
+  `Live`.
 - **`R` on a failed entry.** A creating write (`message` without `message_id`,
   `command`, `room_set` without `room_id`) is sent again with the same `id`:
   the user has seen the recovered room and decides. A write that sets state is
   checked as above and built again from the current state, as a new operation
   with a new `id`. `R` on any failed message row **retries the room's failed
   messages from the head of the queue, oldest first**, each waiting for the
-  one before it. `x` discards one entry and lets the queue move on.
+  one before it. `R` on a row that waits behind its queue's head acts on
+  that head (V-UX-7: "R on either"). `x` discards one entry and lets the
+  queue move on. A post discarded with no reply yet may still be posted,
+  also after the one behind it: the user chose not to wait for it.
+- **An answer that fits no shape of §1.1** fails the entry with `invalid
+  reply` (found in the M2.3b1 code review): whether it was posted is
+  unknown, and `R` sends it again with the same `id`.
 - **`retry_after`** (§1.1; agreed in M2.1, N113). An entry answered with
   `retry_after` is taken as not executed. It waits the delay, clamped as
   D§9.8 (an absent or invalid delay is the least wait), counted from the
@@ -802,8 +816,13 @@ Rules:
   again with the same `id`, method, and params (§1.2). While it waits it
   holds its room's queue, and the 60 s rule does not run: it has its
   answer. The third `retry_after` in a row for one entry fails it; `R`
-  sends it again with the same `id`. An identity change fails it, as
-  below.
+  sends it again with the same `id`, once that answer's delay is over
+  (agreed in the M2.3b1 spec review: sending sooner goes against it). An identity change fails it, as
+  below. Its row (agreed for M2.3b1): `rate limited — sending again in
+  1m 20s · x discard`, in seconds under a minute and as a clock time
+  (`at 14:05`) past ten minutes; `R` is not offered while it waits, since
+  sending sooner goes against the server's delay. The server's message
+  is not shown.
 - **`invalid_params` on a save** (for example an `embed_id` that the message
   no longer has, §4.8.2): the entry fails with the server's message, and the
   current snapshot is what `e` opens.
@@ -815,11 +834,26 @@ Rules:
 - **Identity** (§1.2: deduplication is per `user_id`). When `you.user_id`
   differs from an entry's `user_id`, the entry becomes `failed: signed in as
   another user — R send as @guest-42` and is never sent on its own. `R` then
-  sends it as a new operation under the current identity.
+  sends it as a new operation under the current identity. A post in
+  flight when a `user` notification changes the identity waits for its
+  answer first (found in the M2.3b1 code review): a result removes it,
+  an error fails it as above; failed at once, `R` could post it twice.
+  The same account under a new `user_id` (§3.3.3 `old`) fails the same
+  way, and the row says it is the same account (N114). When the entry's
+  own user signs in again, it goes back to where it was (agreed in the
+  M2.3b1 spec review): queued when it was never written, else
+  unconfirmed, for the 60 s rule to decide at that sign-in.
 - **Where it shows.** A message entry is a dimmed pending row at the bottom of
-  its room's pane. It goes when the result arrives; the broadcast is already
-  shown by then (§1). Other entries have no row: they count in the status bar
-  (`2 unsent`), and a failure is a local notice in the room.
+  its room's pane. It goes when the result arrives; the broadcast is usually
+  shown by then (§1). Not always (N115; found in the M2.3b1 spec review):
+  the result of a resend the server deduplicated has no broadcast of its
+  own, and a room without history, or whose recovery failed, does not
+  bring the message back. So the result is reported with its
+  `message_id` (`OutboxChanged.Confirmed`), and when the store lacks that
+  message the room shows a local notice, `sent; it will show when the
+  room reloads` (b2; agreed in the M2.3b1 spec review). Other entries
+  have no row: they count in the status bar (`2 unsent`), and a failure
+  is a local notice in the room.
 - A command that fails puts its text back into the input when the input is
   empty (UX-10).
 - `/quit` and `Ctrl+C` with a non-empty outbox ask first.
@@ -1434,6 +1468,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
 | `retry_after`: apply the pages so far and the buffer, not failed, ask again by itself | A short wait keeps buffering; a long one is `failed` with a delay until the wait is over (D§6.5, N65) | Live records stay visible during a long wait; a short one costs no state change | `history-recovery-failure` (`rate-limited`) |
+| A rejected operation settles and the next one goes | A failed post holds its room's queue until the user acts (D§5.4, V-UX-7); the runner discards it (`x`) when the fixture expects `rejected` | Two posts are never posted in the wrong order | `request-errors` (its sends run as `TestRequestErrorsSends`) |
 | Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | `thread-recovery` runs; the reconnect variant differs |
 | A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
 
@@ -1452,7 +1487,10 @@ the sign-in event, the capabilities from the `server` event, the rooms from
 the store once the connection listed them); at a `disconnect` the runner
 empties it, as a new connection's state starts empty. Fixtures that
 need an operation or a part of the session state that arrives later are
-skipped with the increment that unskips them: `send` (M2.3); the saves,
+skipped with the increment that unskips them: `send` (M2.3b1: the runner
+drives it, with the `operations` state; `reconnect-history`'s post runs
+in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
+and the notices state); the saves,
 `react`, room operations, `command`, `loadRoom` and threads, and the
 `users` and `members` state (M3); `status`, `mute`, and `seen` (M4). A
 fixture that needs nothing missing but is skipped, or one that is skipped

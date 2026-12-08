@@ -3,12 +3,15 @@
 package client
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +22,32 @@ import (
 // returns its address. It skips when the checkout is missing
 // (docs/DESIGN.md §11 "Integration").
 func startAprond(t *testing.T) string {
+	t.Helper()
+	addr, _ := startAprondWith(t)
+	return addr
+}
+
+// aprondLog is aprond's log, written as it runs.
+type aprondLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *aprondLog) Write(b []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(b)
+}
+
+func (l *aprondLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
+// startAprondWith is startAprond with more flags; it returns aprond's log
+// too.
+func startAprondWith(t *testing.T, args ...string) (string, *aprondLog) {
 	t.Helper()
 	src, err := filepath.Abs(filepath.Join("..", "..", "..", "apron-server-go"))
 	if err != nil {
@@ -39,9 +68,11 @@ func startAprond(t *testing.T) string {
 	}
 	addr := l.Addr().String()
 	l.Close()
-	cmd := exec.Command(bin, "--addr="+addr, "--store=memory")
+	cmd := exec.Command(bin, append([]string{"--addr=" + addr, "--store=memory"}, args...)...)
+	log := &aprondLog{}
+	cmd.Stderr = log
 	if testing.Verbose() {
-		cmd.Stderr = os.Stderr
+		cmd.Stderr = io.MultiWriter(os.Stderr, log)
 	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -50,11 +81,11 @@ func startAprond(t *testing.T) string {
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		if c, err := net.Dial("tcp", addr); err == nil {
 			c.Close()
-			return "ws://" + addr + "/ws"
+			return "ws://" + addr + "/ws", log
 		}
 	}
 	t.Fatal("aprond did not start")
-	return ""
+	return "", nil
 }
 
 // A guest signs in, lists rooms, and receives a message that another
