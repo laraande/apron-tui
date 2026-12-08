@@ -402,22 +402,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   shows the difference on its report, and approving it updates the
   baseline.
 
-### Sign-in conformance in CI
-
-- **What:** `go test -tags conformance ./cmd/apron-conform-adapter` runs the
-  spec's `conform_client.py` against `apron-tui` (docs/DESIGN.md §11), but
-  only by hand: CI has no `uv`.
-- **Proposal:** a CI job on Linux that installs uv with
-  `astral-sh/setup-uv` (pinned by commit SHA, like the other Actions) and
-  runs the test on PRs that touch the paths listed in docs/CONFORMANCE.md,
-  "When to run it" (a `paths` filter with the same list), which includes
-  the `protocol` submodule.
-- **Why later:** the run takes about 75 s and needs a new Action. Until
-  then, CLAUDE.md requires the run before every PR that touches the paths
-  in docs/CONFORMANCE.md, "When to run it".
-- **Done when:** the job runs on a PR and fails when a conformance test
-  fails (checked once by breaking a check on a branch).
-
 ### tmux as a tested terminal
 
 - **What:** apron-tui is designed to work inside tmux (DESIGN §8.2 `Esc`
