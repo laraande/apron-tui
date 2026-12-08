@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui pane state rows (M2.2e mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (the pane's state rows; same system as the M2.2b, M2.2c, M2.2d and M2.2g pages), for colleagues to give feedback on
+   IDEA a terminal you can type into, then each decision with its options pinned side by side
+   PICTURE terminal windows drawn by one small renderer, for chosen and rejected options alike
+   COLOUR aluminium ground, black ink, orange pointer for the chosen option (same as the M2.2a page)
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its key panel; decisions; sizes; bindings; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+input[type=range]{accent-color:var(--acc);width:120px}
+.num{font:14px "JetBrains Mono",ui-monospace,monospace;min-width:3ch;display:inline-block}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1000px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.stack{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:13px "JetBrains Mono",ui-monospace,monospace}
+.stack span{border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.stack span.top{border-color:var(--acc);background:var(--acc);color:#fff}
+ol.esc{margin:0;padding-left:20px;font-size:14px}
+ol.esc li{padding:2px 4px;border-radius:4px}
+ol.esc li.hit{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+ol.esc .later{color:var(--mut)}
+.log{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:9em}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li:first-child{color:var(--ink)}
+.log li+li{color:var(--mut)}
+.log kbd{font:inherit;font-weight:700}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.termwrap{position:relative}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.light{--tbg:#fbfbfa;--tfg:#1d1f22;--red:#c4271b;--yel:#8a6100;--blu:#1c5fc4;--mag:#8f2fb3;--grn:#2d7a2d}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm.focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.small pre{font-size:12.5px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#ta{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;resize:none}
+.w2{display:inline-block;width:2ch;text-align:center;line-height:inherit;vertical-align:top}
+.b{font-weight:700}.f{opacity:.55}
+.rv,.cu{background:var(--tfg);color:var(--tbg)}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.bh{background:var(--mag);color:var(--tbg);font-weight:700}
+.bw{background:var(--grn);color:var(--tbg);font-weight:700}
+.u{text-decoration:underline}
+.sl{background:color-mix(in srgb,var(--tfg) 13%,transparent)}
+.tint{background:color-mix(in srgb,var(--tfg) 9%,transparent)}
+.cur{background:color-mix(in srgb,var(--tfg) 18%,transparent);font-weight:700}
+.err{color:var(--red)}.ok{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
+.nocolor .bi,.nocolor .bs,.nocolor .bh,.nocolor .bw{background:var(--tfg);color:var(--tbg)}
+.nocolor .err,.nocolor .ok,.nocolor .a1,.nocolor .a2,.nocolor .a3{color:inherit}
+.nocolor .tint,.nocolor .sl,.nocolor .cur{background:none}
+.nocolor .sl{text-decoration:underline}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane.chosen{border:2px solid var(--acc)}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.chosen .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane .term{border-radius:0;border:0}
+.pane .term pre{font-size:12px}
+.opts .wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;margin-top:6px;min-width:640px}
+th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500}
+td.now{box-shadow:inset 3px 0 0 var(--acc);padding-left:10px;font-weight:500}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}table{font-size:13px}}
+</style>
+
+<style>
+/* VOICE work: a design review of one UI slice (the pane's state rows; same system as the M2.2b, M2.2c, M2.2d and M2.2g pages)
+   additions for this page: the notice colour (cyan), the warning colour (yellow), the event buttons */
+.term{--cyn:#56b6c2}
+.term.light{--cyn:#0f7480}
+.i{font-style:italic}
+.cd{color:var(--grn)}
+.nt{color:var(--cyn);font-style:italic}
+.ntb{color:var(--cyn);font-weight:700}
+.wy{color:var(--yel)}
+.a4{color:var(--grn);font-weight:700}.a5{color:var(--red);font-weight:700}
+.nocolor .cd,.nocolor .nt,.nocolor .ntb,.nocolor .wy,.nocolor .a4,.nocolor .a5{color:inherit}
+.nocolor .sl{background:none;text-decoration:none}
+.nocolor .selm{background:var(--tfg);color:var(--tbg)}
+.keys.ev button{font-family:Geist,system-ui,sans-serif}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #103 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2e pane state rows</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>The pane's state rows</h1>
+<p class="lede">Slice <b>M2.2e</b> of apron-tui. The message pane of M2.2d draws messages, and nothing else: an empty pane may be loading, a room whose history failed looks complete, and a server without history looks as if nothing was ever said. This slice adds the rows that say what the pane is showing and what it is not: <code>loading…</code>; the <b>start</b> and <b>older</b> rows above the oldest message; the <b>failure</b> row with <kbd>R</kbd> to retry; the <b>no-history</b> row after a reconnect on a server without history; the <b>memory-limit</b> row; one row in place of the messages of a <b>removed account</b>; the guest's <b>new identity</b>; and the messages about a <b>server</b> rather than a room: one that is not connected and why, another protocol version, a token that could not be saved.</p>
+<p class="lede">Fixed by the design and not up for decision here: which rows there are and where they sit (D§4.4), their wording (D§4.4, D§5.7, D§8.5), and that <kbd>R</kbd> acts only on a selected row that offers it, because a phone keyboard may capitalize <kbd>r</kbd> (D§8.6). Decided here: how the rows look, and where the few messages without a place of their own go.</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option of each decision (agreed 2026-12-04, below); the others are shown with why they were passed over. Comments are welcome on the pull request.</p>
+
+<div class="bar" role="group" aria-label="Terminal settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="preset"><button data-v="100x30">100×30</button><button data-v="72x24">72×24</button><button data-v="100x16">100×16 short</button><button data-v="44x24">44×24 phone</button></div></div>
+  <div class="ctl"><span>Columns</span><input type="range" id="cols" min="30" max="130"><span class="num" id="colsN"></span><span>Rows</span><input type="range" id="rows" min="8" max="44"><span class="num" id="rowsN"></span></div>
+  <div class="ctl"><span>Glyphs</span><div class="seg" data-k="ascii"><button data-v="0">Unicode</button><button data-v="1">ASCII</button></div></div>
+  <div class="ctl"><span>Color</span><div class="seg" data-k="nocolor"><button data-v="0">Color</button><button data-v="1">NO_COLOR</button></div></div>
+  <div class="ctl"><span>Terminal</span><div class="seg" data-k="light"><button data-v="0">Dark</button><button data-v="1">Light</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="termwrap">
+      <div class="term liveterm" id="live" tabindex="0" aria-label="apron-tui mockup terminal; click or tap, then type"><span class="size" id="liveSize"></span><pre id="livePre"></pre></div>
+      <textarea id="ta" aria-hidden="true" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    </div>
+    <p class="hint">Each room shows one state. Click or tap the terminal, then press a number: <kbd>3</kbd> #infra is loading (it arrives after two seconds); <kbd>6</kbd> #releases failed: <kbd>Esc</kbd>, then <kbd>k</kbd> until the failure row is selected, then <kbd>R</kbd>; <kbd>5</kbd> #random failed before anything loaded; <kbd>8</kbd> #lobby is on a server without history; <kbd>9</kbd> #welcome is a guest. The buttons under the keys send events from the server.</p>
+    <div class="keys" id="keys" aria-label="Keys">
+      <button data-key="Esc">Esc</button><button data-key="i">i</button><button data-key="Up">↑</button><button data-key="Down">↓</button><button data-key="j">j</button><button data-key="k">k</button><button data-key="g">g</button><button data-key="G">G</button><button data-key="R">R</button><button data-key="Ctrl+N">Ctrl+N</button><button data-key="Ctrl+P">Ctrl+P</button><button data-key="1">1</button><button data-key="3">3</button><button data-key="5">5</button><button data-key="6">6</button><button data-key="8">8</button><button data-key="9">9</button>
+    </div>
+    <div class="keys ev" id="events" aria-label="Events">
+      <button data-ev="drop">Drop the connection</button><button data-ev="remove">Remove @erin's account</button><button data-ev="trim">Memory limit in this room</button><button data-ev="reset">Start over</button>
+    </div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Rooms in this mockup</h3><p><b>Example Chat</b> keeps history: #design (press "Remove @erin's account"), #general (the start of the history, and a server that is not connected), #infra (loading), #ops (older messages not loaded), #random and #releases (failed), #status (a token not saved). <b>Old Chat</b> keeps none, and speaks another protocol version: #lobby. <b>Demo</b> signs in as a guest: #welcome. <b>dev box</b> is not connected.</p></div>
+    <div class="box"><h3>Events and keys</h3><ul class="log" id="log" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">What the hand check found</h2>
+<p class="lede">The pane today, in a room whose history failed and a room still loading: nothing says that messages may be missing, or that more are coming.</p>
+<div class="opts" id="before"></div>
+
+<h2 class="sec">Decisions</h2>
+
+<section class="dec"><h3>1. How a row looks</h3>
+<p>The start, older, failure, no-history, memory-limit and removed-account rows mark a position among the messages. D§4.4 asks for one style, which a message cannot imitate (D§9.2). Every line a message draws starts in the gutter, so a row that starts in column 0 cannot be forged.</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. <code>loading…</code></h3>
+<p>Until the first page of a room arrives, D§4.4 puts <code>loading…</code> "in place of the pane". On a fast server it shows for a moment; on a slow one, for seconds.</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. Where a history failure shows</h3>
+<p>D§4.4 puts a failure row where the hole is (at the checkpoint <code>C</code>); D§8.5 also lists "history unavailable: &lt;message&gt; — R retry" as a local notice above the input. Live messages keep arriving below the row, so it may scroll out of view. The server's own reason has to go somewhere.</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. The messages of a removed account</h3>
+<p>A <code>user</code> frame with <code>new: {}</code> removes an account, and the spec says clients forget the user and the user's records (spec 3.3.3, N74). Their messages leave the pane; a reply to one of them quotes "message unavailable".</p>
+<div class="opts" id="dec4"></div></section>
+
+<section class="dec"><h3>5. Messages about a server, not a room</h3>
+<p>Three have no room: a server that is <b>not connected</b> and why (N79), a server that speaks <b>another protocol version</b> (spec 3.1), and a <b>token that could not be saved</b> (D§7.6). Today the sidebar says <code>not connected</code> and the status bar gives the reason only while that server is current, which a server without rooms never is. The server's log (D§8.13) keeps them all, from M2.4.</p>
+<div class="opts" id="dec5"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Agreed without alternatives drawn (2026-12-04).</p>
+<ul class="plain">
+<li><b><kbd>R</kbd></b> acts only on a selected failure row or retry notice; selection mode stops on those rows (and on notices), and skips the others. While one is selected, the hint starts with <code>R retry</code>. <kbd>R</kbd> elsewhere does nothing and says so in no way, as D§8.6 asks. A reconnect retries too (D§6.5).</li>
+<li><b>Retrying</b> turns the row into <code>··· retrying the history… ···</code>; when the recovery completes, the row goes and the messages it hid take its place.</li>
+<li><b>The older row</b> reads <code>··· earlier messages not loaded ···</code> until M2.4 loads them, and gains <code>· scroll up to load</code> then. Its text in D§4.4 promises a scroll that does nothing yet.</li>
+<li><b>A server without history</b> gets a row at the top of each room: <code>··· this server keeps no history; earlier messages are not shown ···</code> (new; D§4.4 had only the row at each reconnect). Without it, the first thing a room shows looks like its start.</li>
+<li><b>The memory-limit row</b> (D§4.6, N92): on a server without history, a room trimmed from the old end gets <code>··· memory limit reached; older messages are not kept ···</code> at the top, in place of the row above; on a server with history it gets the older row, since M2.4 can load them again. The same whether the pane was at the bottom or scrolled back.</li>
+<li><b>The guest</b>: <code>guest (new identity)</code> next to the server's title in the status bar while the account is a guest without a token, and one notice per room at each new identity, as D§5.7 words it. Try "Drop the connection" in #welcome.</li>
+<li><b>Local notices</b> look like the server's notices of M2.2d: a header of their own, <code>apron-tui</code>, in the notice color, the text italic behind the gutter. They sit at the end of the room, above the input.</li>
+<li><b>A terminal with only servers that are not connected</b> shows the reason in the middle of the pane (in Sizes, below).</li>
+<li><b>One pull request.</b> Proposed: two, as slice d was (<b>e1</b> the rows of a room's history, <b>e2</b> accounts and servers). Decided 2026-12-04: one, this one.</li>
+</ul>
+
+<h2 class="sec">Sizes</h2>
+<p class="lede">The agreed options at the three widths of D§8.1, and in ASCII without color.</p>
+<div class="opts" id="sizes"></div>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>Keys that start working</b>, and so join the help: <kbd>R</kbd> in selection mode, on a failure row or retry notice.</li>
+<li><b>§12 criteria closed:</b> [V-P-1] the pane's part and <kbd>R</kbd>; [UX-19] loading rows; [P-m3, UX-10] the retry notice and <kbd>R</kbd>; [N71, N74] another account's removal; [D1] the UI's part; works without <code>history</code> (UI); the memory-limit row; the version and token warnings in the UI.</li>
+<li><b>docs/DESIGN.md:</b> §4.4 the rows' style (as agreed in decision 1), the top row of a server without history, the older row's text until M2.4; §8.5 where a failure and a server's messages show (decisions 3 and 5).</li>
+<li><b>NOTES.md:</b> N74 gets its test (the removed-account row); N79 its row in the pane; a new entry if the removed-account row names the account (decision 4, option B).</li>
+<li><b>Code:</b> the rows in the pane's layout and row map (M2.4's taps need them), selection stopping on rows with a key, <kbd>R</kbd> calling the session's <code>Recover</code>, the warnings and identity events from the client, goldens at 100, 72 and 44 columns, ASCII and NO_COLOR.</li>
+</ul>
+
+<h2 class="sec">Agreed (2026-12-04)</h2>
+<ul class="plain">
+<li><b>Rows</b> are centered <code>··· text ···</code> (ASCII <code>... text ...</code>), dim, from column 0, outside the gutter; the failure and removed-account rows in the warning color; a long row breaks at its <code>·</code> (1A).</li>
+<li><b><code>loading…</code></b> sits in the middle of the pane (2A).</li>
+<li><b>A history failure</b> shows the row where messages may be missing and a notice with the server's reason above the input; <kbd>R</kbd> works on either (3A).</li>
+<li><b>A removed account's messages</b> become one row per run, <code>3 messages from a removed account</code>, without the name (4A).</li>
+<li><b>Messages about a server</b> (not connected, another protocol version, a token not saved) are a notice in the room in view, or the first room of that server opened; the sidebar keeps <code>not connected</code> (5A).</li>
+<li><b>The smaller choices</b> above stand as proposed, except the split: the slice is one pull request.</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.2e, <code>docs/mockups/m2.2e-pane-states.html</code>. The terminal is drawn by a small script in this page, not by apron-tui; the shell is the one of M2.2b, the sidebar of M2.2c, the pane of M2.2d. Names, rooms, servers and messages are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+// ---- glyphs and widths -------------------------------------------------
+const GU={v:"│",h:"─",tee:"┴",gut:"▏ ",psel:"▶ ",rep:"↪ ",ell:"…",sep:" · ",pr:"› ",down:"↓ ",up:"↑ ",dots:"···",rule:"┄",warn:"! ",left:"←"};
+const GA={v:"|",h:"-",tee:"+",gut:": ",psel:"* ",rep:"> ",ell:"...",sep:" - ",pr:"> ",down:"v ",up:"^ ",dots:"...",rule:".",warn:"! ",left:"<-"};
+const cw=ch=>{const c=ch.codePointAt(0);return c>=0x1F300?2:1};
+const wid=s=>{let n=0;for(const ch of s)n+=cw(ch);return n};
+const segw=segs=>segs.reduce((a,[t])=>a+wid(t),0);
+function cut(s,w){let o="",n=0;for(const ch of s){const k=cw(ch);if(n+k>w)break;o+=ch;n+=k}return o}
+// asc gives a text in the glyph set: ASCII mode has no ·, … or —.
+const asc=(s,G)=>G===GA?s.replace(/·/g,"-").replace(/…/g,"...").replace(/—/g,"-"):s;
+// fit cuts a line (a list of [text, class]) to w cells, marking a cut with the ellipsis, and pads it.
+function fit(segs,w,G,padCls=""){
+  segs=segs.filter(s=>s[0]!=="");
+  const total=segw(segs);
+  if(total<=w){const o=segs.slice();if(total<w)o.push([" ".repeat(w-total),padCls]);return o}
+  const ew=wid(G.ell);
+  if(w<=ew){const o=[];let room=w;for(const[t,c]of segs){const p=cut(t,room);if(p)o.push([p,c]);room-=wid(p);if(room<=0)break}if(room>0)o.push([" ".repeat(room),padCls]);return o}
+  let room=w-ew;const o=[];let lastC="";
+  for(const[t,c]of segs){const p=cut(t,room);if(p){o.push([p,c]);lastC=c}room-=wid(p);if(p.length<t.length||room<=0)break}
+  if(room>0)o.push([" ".repeat(room),lastC]);
+  o.push([G.ell,/rv|sl/.test(lastC)?lastC:"f"]);
+  return o;
+}
+// wrapSegs wraps a styled line to w cells, at spaces where it can, else anywhere.
+function wrapSegs(segs,w){
+  w=Math.max(1,w);
+  const chars=[];for(const[t,c]of segs)for(const ch of t)chars.push([ch,c]);
+  const out=[];let i=0;
+  while(i<chars.length){
+    let n=0,j=i,lastSp=-1;
+    while(j<chars.length&&n+cw(chars[j][0])<=w){if(chars[j][0]===" "&&j>i)lastSp=j;n+=cw(chars[j][0]);j++}
+    let end=j;
+    if(j<chars.length&&chars[j][0]!==" "&&lastSp>i)end=lastSp;
+    out.push(group(chars.slice(i,end)));
+    i=end;while(i<chars.length&&chars[i][0]===" ")i++;
+  }
+  if(!out.length)out.push([]);
+  return out;
+}
+function group(chars){const o=[];for(const[ch,c]of chars){if(o.length&&o[o.length-1][1]===c)o[o.length-1][0]+=ch;else o.push([ch,c])}return o}
+function dropSegs(line,n){const o=[];let skip=n;for(const[t,c]of line){if(skip<=0){o.push([t,c]);continue}const w=wid(t);if(w<=skip){skip-=w;continue}let s="",k=0;for(const ch of t){if(k>=skip)s+=ch;k+=cw(ch)}o.push([s,c]);skip=0}return o}
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const cells=s=>[...esc(s)].map(ch=>cw(ch)===2?`<span class="w2">${ch}</span>`:ch).join("");
+const toHTML=lines=>lines.map(l=>l.map(([t,c])=>c?`<span class="${c}">${cells(t)}</span>`:cells(t)).join("")).join("\n");
+
+// ---- sample data (made up) ----------------------------------------------
+const SERVERS=[
+  {id:"ex",title:"Example Chat",host:"chat.example",warn:"the new token could not be saved (no space left on device); it is kept for this run only",short:"token not saved"},
+  {id:"old",title:"Old Chat",host:"old.example",nohist:true,warn:"Old Chat speaks Apron v12; some features may not work",short:"Apron v12"},
+  {id:"demo",title:"Demo",host:"demo.example",guest:true},
+  {id:"dev",title:"dev box",host:"ws://10.0.0.5:8080",problem:"ws:// to another machine is not encrypted; --insecure=yes allows it"},
+];
+const DEVNOTE="dev box is not connected: "+SERVERS[3].problem;
+const L=(...segs)=>segs.map(s=>typeof s==="string"?[s,""]:s);
+const M=(u,t,text,x={})=>({m:Object.assign({u,t,day:0,body:typeof text==="string"?[L(text)]:text},x)});
+const R=(row,x={})=>Object.assign({row},x);
+const N=(note,x={})=>Object.assign({note},x);
+const F=(t,why)=>({row:"fail",t,why});
+function initRooms(){return{
+ d:{srv:"ex",name:"#design",items:[R("start"),M("ada","09:00","new icons are in the drive"),M("erin","09:02","the dark ones look off"),M("erin","09:03","too much contrast on the badges"),M("carol","09:10","agreed on the badges"),M("erin","09:12","I'll make a lighter set"),M("ada","09:15","thanks, ping me when it's up",{reply:{u:"erin",text:"I'll make a lighter set"}})]},
+ g:{srv:"ex",name:"#general",items:[R("start"),M("carol","09:12","morning! did the deploy go out?"),M("bob","09:15",[L("Yes, ",["`v0.4.0`","cd"]," is live.")]),M("alice","09:31","Two things in the release notes are still missing."),M("sam","09:41","I'll add them after lunch."),M("carol","09:44","thanks all"),N(DEVNOTE,{warn:"dev"})]},
+ f:{srv:"ex",name:"#infra",loading:true,items:[R("start"),M("dave","08:30","db-2 disk at 85%, moving the logs"),M("ada","08:41","thanks, I'll watch it")]},
+ o:{srv:"ex",name:"#ops",items:[R("older"),M("dave","08:40","pager rota for next week is up"),M("ada","08:55","disk alert on db-2, cleared at 08:50"),M("ada","08:56","I'll write it up.")]},
+ r:{srv:"ex",name:"#random",items:[F(null,"internal error"),M("carol","12:00","lunch?"),M("dave","12:01","5 min")],missing:[R("start"),M("bob","11:20","anyone seen my charger?"),M("ada","11:31","on the shelf by the door")]},
+ rl:{srv:"ex",name:"#releases",items:[R("older"),M("alice","13:40","v0.4.0 tagged"),M("bob","14:00","building the packages"),F("14:02","the history request timed out"),M("bob","14:30","packages are up"),M("alice","14:41","notes are out too")],missing:[M("carol","14:05","the arm64 build failed, retrying"),M("carol","14:12","arm64 is green now")]},
+ st:{srv:"ex",name:"#status",items:[R("start"),M("~room","07:00","All systems normal."),N(SERVERS[0].warn,{warn:"ex"})]},
+ lb:{srv:"old",name:"#lobby",items:[R("nohisttop"),M("kim","10:01","anyone around?"),M("lee","10:03","yes, here"),R("nohist"),M("kim","10:40","back, the wifi dropped"),N(SERVERS[1].warn,{warn:"old"})]},
+ w:{srv:"demo",name:"#welcome",items:[R("start"),M("~room","08:00","Welcome to Demo. Guests can read and post."),M("guest-17","10:10","hello!"),N("you are now @guest-42 · messages sent as @guest-17 can no longer be edited from here")],guest:42},
+}}
+const ORDER=["d","g","f","o","r","rl","st","lb","w"];
+const srvOf=id=>SERVERS.find(s=>s.id===id);
+const COLORS=["a1","a2","a3","a4","a5"];
+function colorOf(u){if(u[0]==="~")return"ntb";let h=0;for(const ch of u)h=(h*31+ch.codePointAt(0))>>>0;return COLORS[h%COLORS.length]}
+const isNotice=m=>m.u[0]==="~";
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const topOf=o=>o.stack[o.stack.length-1];
+
+// ---- what the pane shows (options in o) ----------------------------------
+const ROWTEXT={
+  start:()=>"start of the history the server keeps",
+  older:()=>"earlier messages not loaded",
+  fail:it=>"history unavailable: messages after "+it.t+" may be missing · R retry",
+  failtop:()=>"history unavailable: earlier messages are not loaded · R retry",
+  retrying:()=>"retrying the history…",
+  nohist:()=>"reconnected; messages sent meanwhile are not available",
+  nohisttop:()=>"this server keeps no history; earlier messages are not shown",
+  mem:()=>"memory limit reached; older messages are not kept",
+  removed:it=>it.n+" message"+(it.n>1?"s":"")+" from a removed account",
+  removedB:it=>it.n+" message"+(it.n>1?"s":"")+" from @"+it.user+", whose account was removed",
+};
+// derive turns a room's items into what the pane draws, by the options:
+// o.fail (decision 3), o.removed (4), o.warn (5).
+function derive(o,r){
+  const out=[];
+  for(const it of r.items){
+    if(it.m){
+      if(r.removed&&it.m.u===r.removed){
+        if(o.removed==="C")continue;
+        const last=out[out.length-1];
+        if(last&&last.what==="removed")last.n++;
+        else out.push({kind:"row",what:"removed",n:1,user:it.m.u});
+        continue;
+      }
+      out.push({kind:"m",m:it.m});continue;
+    }
+    if(it.row==="fail"){
+      if(r.retrying){out.push({kind:"row",what:"retrying"});continue}
+      if(o.fail!=="C")out.push({kind:"row",what:it.t?"fail":"failtop",t:it.t,key:"R"});
+      continue;
+    }
+    if(it.row){out.push({kind:"row",what:it.row});continue}
+    if(it.note){if(it.warn&&o.warn!=="A")continue;out.push({kind:"note",text:it.note});continue}
+  }
+  const f=r.items.find(i=>i.row==="fail");
+  if(f&&!r.retrying&&o.fail!=="B")out.push({kind:"note",text:"history unavailable: "+f.why+" — R retry",key:"R"});
+  return out;
+}
+const selectable=d=>d.map((x,i)=>x.kind==="m"||x.kind==="note"||x.key?i:-1).filter(i=>i>=0);
+
+// rowLines draws a position row at width w, in the style of o.rowst (decision 1).
+function rowLines(o,G,w,it,sel){
+  const what=it.what==="removed"&&o.removed==="B"?"removedB":it.what;
+  const t=asc(ROWTEXT[what](it),G);
+  const cls=it.key||it.what==="removed"?"wy":"f";
+  let lines;
+  if(o.rowst==="C")return noteLines(G,w,t,sel,cls==="wy"?"nt wy":"nt");
+  if(o.rowst==="B"&&wid(t)+8<=w){
+    const full=" "+t+" ",l=Math.floor((w-wid(full))/2);
+    lines=[[[G.rule.repeat(l),"f"],[full,cls],[G.rule.repeat(w-l-wid(full)),"f"]]];
+  }else{
+    // Too long for one line: break at the · between parts first, the dots
+    // before the first line and after the last.
+    const d=G.dots+" ",s=d+t+" "+G.dots;
+    let parts;
+    if(wid(s)<=w-4)parts=[s];
+    else{
+      const sepr=asc(" · ",G),bits=t.split(sepr),max=w-4-2*wid(d);parts=[];
+      for(const b of bits){const l=parts.length?parts[parts.length-1]:null;
+        if(l!==null&&wid(l+sepr.trimEnd()+" "+b)<=max)parts[parts.length-1]=l+sepr.trimEnd()+" "+b;
+        else{if(l!==null)parts[parts.length-1]=l+sepr.trimEnd();parts.push(b)}}
+      parts=parts.flatMap(p=>wrapSegs([[p,""]],max).map(l=>l.map(x=>x[0]).join("")));
+      parts[0]=d+parts[0];parts[parts.length-1]+=" "+G.dots;
+    }
+    lines=parts.map(p=>wrapSegs([[p,cls]],w-4)[0]).map(l=>{const lw=segw(l),left=Math.floor((w-lw)/2);return[sp(left),...l]});
+  }
+  if(!sel)return lines;
+  return lines.map((l,i)=>[[i===0?G.psel:"  ","b selm"],...dropSegs(fit(l,w,G),2)].map(([x,c])=>[x,((c||"")+" sl").trim()]));
+}
+// noteLines draws a local notice: its own header, the text behind the gutter.
+function noteLines(G,w,text,sel,cls="nt"){
+  const tint=c=>sel?((c||"")+" sl").trim():c;
+  const out=[[["apron-tui","ntb"]].map(([t,c])=>[t,tint(c)])];
+  for(const wl of wrapSegs([[asc(text,G),cls]],w-2))out.push([[sel?G.psel:G.gut,sel?"b selm":"f"],...wl].map(([t,c])=>[t,tint(c)]));
+  return out;
+}
+function header(m){return[[m.u,colorOf(m.u)],sp(2),[m.t,"f"]]}
+function daySep(G,w,label){
+  const t=" "+label+" ",l=Math.max(0,Math.floor((w-wid(t))/2));
+  return fit([[G.h.repeat(l),"f"],[t,"b"],[G.h.repeat(Math.max(0,w-l-wid(t))),"f"]],w,G);
+}
+// paneRows draws a room's items at width w: a list of {segs, item}.
+function paneRows(o,G,w,id){
+  const r=o.rooms[id],d=derive(o,r),rows=[];
+  const push=(segs,item)=>rows.push({segs,item});
+  let prev=null,gstart=null,day=false;
+  d.forEach((x,k)=>{
+    const sel=o.selOn&&id===o.cur&&o.sel===k;
+    if(x.kind!=="m"){
+      if(rows.length)push([],-1);
+      const ls=x.kind==="row"?rowLines(o,G,w,x,sel):noteLines(G,w,x.text,sel);
+      for(const l of ls)push(fit(l,w,G,sel?"sl":""),k);
+      prev=null;return;
+    }
+    const m=x.m;
+    if(!day){if(rows.length)push([],-1);push(daySep(G,w,"Today"),-1);day=true;prev=null}
+    const head=!prev||prev.u!==m.u||isNotice(m)||mins(m.t)-mins(gstart)>5;
+    if(head&&prev)push([],-1);
+    if(head&&!prev&&rows.length&&rows[rows.length-1].item!==-1)push([],-1);
+    if(head)gstart=m.t;
+    const tint=c=>sel?((c||"")+" sl").trim():c;
+    const mark=sel?"b selm":"f";
+    const line=segs=>fit([sel?[G.psel,mark]:[G.gut,"f"],...segs].map(([t,c])=>[t,tint(c)]),w,G,tint(""));
+    if(head)push(fit(header(m).map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    if(m.reply){
+      const gone=r.removed===m.reply.u;
+      const q=gone?[["message unavailable","f i"]]:[[m.reply.u+": ","f b"],[m.reply.text,"f"]];
+      push(fit([[G.rep,sel?mark:"f"],...q].map(([t,c])=>[t,tint(c)]),w,G,tint("")),k);
+    }
+    for(const l of m.body)for(const wl of wrapSegs(l.map(([t,c])=>[isNotice(m)?t:t,isNotice(m)?((c||"")+" nt").trim():c]),w-2))push(line(wl),k);
+    prev=m;
+  });
+  return rows;
+}
+// view picks the pane's n visible rows, at the bottom unless the selection needs otherwise.
+function view(o,G,w,n,id){
+  const r=o.rooms[id];
+  if(r.loading){
+    const t=asc("loading…",G),out=Array.from({length:n},()=>fit([],w,G));
+    const at=o.load==="A"?Math.floor((n-1)/2):n-1;
+    out[at]=fit([sp(Math.floor((w-wid(t))/2)),[t,"f"]],w,G);
+    return out;
+  }
+  const rows=paneRows(o,G,w,id),maxTop=Math.max(0,rows.length-n);
+  let topRow=maxTop;
+  if(o.selOn&&id===o.cur){
+    let a=rows.findIndex(x=>x.item===o.sel),b=a;
+    while(b+1<rows.length&&rows[b+1].item===o.sel)b++;
+    topRow=Math.min(o.topRow??maxTop,maxTop);
+    if(a>=0){if(b>=topRow+n)topRow=b-n+1;if(a<topRow)topRow=a}
+    if(o.sel===selectable(derive(o,r))[0])topRow=0;
+  }
+  topRow=Math.max(0,Math.min(topRow,maxTop));o.topRow=topRow;
+  const vis=rows.slice(topRow,topRow+n);
+  while(vis.length<n)vis.unshift({segs:[],item:-1});
+  return vis.map(x=>fit(x.segs,w,G));
+}
+
+// ---- the shell (M2.2b, M2.2c) ---------------------------------------------
+function draw(o){
+  const G=o.ascii?GA:GU,W=o.cols,H=o.rows;
+  if(W<30||H<8){const l=[fit([[W>=29?"apron-tui: terminal too small":"terminal too small",""]],W,G)];while(l.length<H)l.push([sp(W)]);return l}
+  const sideW=W>=90?24:W>=60?14:0,bodyH=H-3,out=[];
+  const pane=(w,n)=>o.onlyDev?devPane(o,G,w,n):view(o,G,w,n,o.cur);
+  if(sideW){
+    const pw=W-sideW-2,v=pane(pw,bodyH),sl=sidebarLines(o,G,sideW-1,bodyH);
+    for(let i=0;i<bodyH;i++)out.push([...fit(sl[i],sideW-1,G),sp(1),[G.v,"f"],sp(1),...v[i]]);
+  }else{
+    out.push(roomHeader(o,G,W),...pane(W,bodyH-1));
+  }
+  out.push([[sideW?G.h.repeat(sideW)+G.tee+G.h.repeat(W-sideW-1):G.h.repeat(W),"f"]]);
+  const t=topOf(o);
+  const inp=[[G.pr,t==="INSERT"?"b":"f"],[o.draft,""]];if(t==="INSERT")inp.push([" ","cu"]);
+  out.push(fit(inp,W,G));
+  out.push(statusLine(o,G,W));
+  return out;
+}
+function devPane(o,G,w,n){
+  const out=Array.from({length:n},()=>fit([],w,G));
+  const ls=[[["dev box is not connected","b"]],...wrapSegs([[asc(SERVERS[3].problem,G),"f"]],Math.min(w-4,56))];
+  const at=Math.max(0,Math.floor((n-ls.length)/2));
+  ls.forEach((l,i)=>{if(at+i<n)out[at+i]=fit([sp(Math.floor((w-segw(l))/2)),...l],w,G)});
+  return out;
+}
+function roomHeader(o,G,w){
+  if(o.onlyDev)return fit([["dev box","b"]],w,G);
+  const r=o.rooms[o.cur];
+  const segs=[[r.name,"b"],[G.sep+srvOf(r.srv).title,"f"]];
+  const hint=G.sep+"Ctrl+K rooms";
+  if(segw(segs)+wid(hint)<=w)segs.push([hint,"f"]);
+  return fit(segs,w,G);
+}
+function sidebarLines(o,G,w,n){
+  const out=[],isRoom=[];let focus=-1,num=0;
+  const add=(l,room)=>{out.push(l);isRoom.push(room)};
+  const srvs=o.onlyDev?[SERVERS[3]]:SERVERS;
+  srvs.forEach((s,i)=>{
+    if(i)add([],false);
+    add([[s.title,"b"]],false);
+    add([[s.host,"f"]],false);
+    if(s.problem)add([["not connected","f"]],false);
+    if(o.warn==="B"&&s.short&&!o.onlyDev)add([[G.warn+s.short,"wy"]],false);
+    if(o.onlyDev)return;
+    for(const id of ORDER.filter(id=>o.rooms[id].srv===s.id)){
+      num++;const cur=id===o.cur,c=cur?"rv":"";
+      if(cur)focus=out.length;
+      add(fit([[num<=9?num+" ":"  ",cur?c:"f"],[o.rooms[id].name,c]],w,G,c),true);
+    }
+  });
+  const res=Array.from({length:n},()=>[sp(w)]),total=out.length;
+  if(total<=n){out.forEach((l,i)=>res[i]=l);return res}
+  const count=(a,b)=>isRoom.slice(a,b).filter(Boolean).length;
+  const lohi=f=>{const u=f>0&&count(0,f+1)>0,d=f+n<total&&count(f+n-1,total)>0;return[f+(u?1:0),f+n-(d?1:0)]};
+  let first=Math.max(0,Math.min(o.sideTop||0,total-n));
+  while(first>0&&focus<lohi(first)[0])first--;
+  while(first<total-n&&focus>=lohi(first)[1])first++;
+  o.sideTop=first;
+  const[lo,hi]=lohi(first);
+  for(let i=lo;i<hi;i++)res[i-first]=out[i];
+  if(lo>first)res[0]=[[G.up+count(0,lo)+" more","f"]];
+  if(hi<first+n)res[n-1]=[[G.down+count(hi,total)+" more","f"]];
+  return res;
+}
+const BADGE={INSERT:"bi",SELECT:"bs"};
+function statusLine(o,G,W){
+  const t=topOf(o),s=G.sep;
+  const srv=o.onlyDev?SERVERS[3]:srvOf(o.rooms[o.cur].srv);
+  const items=[srv.problem?"not connected":"live",srv.title];
+  if(srv.guest)items.push("guest (new identity)");
+  let reason=srv.problem||((o.warn==="B"||o.warn==="C")&&srv.warn)||"";
+  let hints;
+  if(t==="SELECT"){
+    const d=derive(o,o.rooms[o.cur]),x=d[o.sel];
+    hints=x&&x.key?["R retry"+s+"j/k move"+s+"i back","R retry"+s+"i back","R retry"]:["j/k move"+s+"g/G ends"+s+G.left+" rooms"+s+"? help"+s+"i back","j/k move"+s+"? help"+s+"i back","i back"];
+  }else hints=["Esc select"+s+"Ctrl+K rooms","Esc select"];
+  const badge=" "+t+" ";
+  let its=items.slice(),hi=0,rs=asc(reason,G);
+  const need=()=>wid(badge)+1+its.reduce((a,x,i)=>a+wid(x)+(i?wid(s):0),0)+(rs?wid(s)+Math.min(wid(rs),12):0)+(hi<hints.length?2+wid(hints[hi]):0);
+  while(hi<hints.length&&need()>W)hi++;
+  while(its.length>1&&need()>W)its.pop();
+  const segs=[[badge,BADGE[t]],[" ",""]];
+  its.forEach((x,i)=>{if(i)segs.push([s,"f"]);segs.push([x,""])});
+  const h=hi<hints.length?hints[hi]:"";
+  if(rs){const room=W-segw(segs)-wid(s)-(h?2+wid(h):0);if(room>=6)segs.push([s,"f"],...fit([[rs,"wy"]],Math.min(room,wid(rs)),G))}
+  if(h){segs.push([" ".repeat(Math.max(1,W-segw(segs)-wid(h))),""]);segs.push([h,"f"])}
+  return fit(segs,W,G);
+}
+
+// ---- live state ---------------------------------------------------------
+const PROPOSED={rowst:"A",load:"A",fail:"A",removed:"A",warn:"A"};
+function fresh(){return{cols:100,rows:30,ascii:false,nocolor:false,light:false,stack:["INSERT"],draft:"",cur:"rl",selOn:false,sel:0,rooms:initRooms(),...PROPOSED}}
+let S=fresh();
+const logs=[];
+function log(key,what){logs.unshift(`${key?`<kbd>${esc(key)}</kbd> `:""}${esc(what)}`);logs.length=Math.min(logs.length,8)}
+const curD=()=>derive(S,S.rooms[S.cur]);
+let loadTimer=null;
+function go(id,key){
+  S.cur=id;S.topRow=undefined;
+  if(S.selOn){const s=selectable(curD());S.sel=s[s.length-1]??0}
+  log(key,"go to "+S.rooms[id].name);
+  if(S.rooms[id].loading&&!loadTimer)loadTimer=setTimeout(()=>{S.rooms.f.loading=false;loadTimer=null;log("","#infra: the first page arrived");render()},2000);
+}
+function step(d,key){const i=ORDER.indexOf(S.cur);go(ORDER[(i+d+ORDER.length)%ORDER.length],key)}
+function press(key){
+  const t=topOf(S);
+  if(key==="Ctrl+N")step(1,key);
+  else if(key==="Ctrl+P")step(-1,key);
+  else if(t==="SELECT")selectKey(key);
+  else insertKey(key);
+  render();
+}
+function retry(id,key){
+  const r=S.rooms[id];if(r.retrying||!r.items.some(i=>i.row==="fail"))return;
+  r.retrying=true;log(key,r.name+": Recover from the unchanged checkpoint");
+  setTimeout(()=>{
+    const i=r.items.findIndex(x=>x.row==="fail");
+    if(i>=0){r.items.splice(i,1,...(r.missing||[]));if(r.missing&&r.missing[0].row==="start")r.items=r.items.filter((x,k)=>k===0||x.row!=="start")}
+    r.retrying=false;
+    if(id===S.cur&&S.selOn){const s=selectable(curD());if(!s.includes(S.sel))S.sel=s[s.length-1]??0}
+    log("",r.name+": the history arrived; the row goes");render();
+  },1200);
+}
+function selectKey(key){
+  const s=selectable(curD()),i=Math.max(0,s.indexOf(S.sel));
+  switch(key){
+  case"Esc":case"i":S.stack=["INSERT"];S.selOn=false;S.topRow=undefined;log(key,"back to the input, at the newest message");return;
+  case"k":case"Up":S.sel=s[Math.max(0,i-1)];return;
+  case"j":case"Down":S.sel=s[Math.min(s.length-1,i+1)];return;
+  case"g":S.sel=s[0];log(key,"the oldest row");return;
+  case"G":S.sel=s[s.length-1];log(key,"the newest row");return;
+  case"R":{const x=curD()[S.sel];if(x&&x.key==="R")retry(S.cur,key);else log(key,"nothing: R acts only on a selected failure row or retry notice");return}
+  case"Left":case"h":log(key,"the sidebar cursor (M2.2d4); not in this mockup");return;
+  }
+  if(/^[1-9]$/.test(key)){go(ORDER[+key-1],key);return}
+  log(key,"no binding in this mockup");
+}
+function insertKey(key){
+  if(key==="Esc"||(key==="Up"&&S.draft==="")){if(S.rooms[S.cur].loading){log(key,"nothing to select while loading");return}S.stack.push("SELECT");S.selOn=true;const s=selectable(curD());S.sel=s[s.length-1]??0;S.topRow=undefined;log(key,"selection mode, on the newest row");return}
+  if(key==="Backspace"){S.draft=[...S.draft].slice(0,-1).join("");return}
+  if(key==="Enter"){log(key,"send: M2.3");return}
+  if(/^[1-9]$/.test(key)&&S.draft===""){go(ORDER[+key-1],key);return}
+  if([...key].length===1){S.draft+=key;return}
+  log(key,"no binding in the input");
+}
+function event(ev){
+  const R_=S.rooms;
+  if(ev==="reset"){const keep={cols:S.cols,rows:S.rows,ascii:S.ascii,nocolor:S.nocolor,light:S.light};S=Object.assign(fresh(),keep);logs.length=0;log("","started over");}
+  else if(ev==="drop"){
+    log("","connection dropped; reconnected");
+    for(const id of ORDER){const r=R_[id];
+      if(r.srv==="old"){
+        let last=-1;r.items.forEach((x,k)=>{if(x.m)last=k});
+        if(r.items[last+1]&&r.items[last+1].row==="nohist")continue;
+        r.items.splice(last+1,0,R("nohist"));log("",r.name+": the no-history row after the newest message");
+      }
+      if(r.srv==="demo"){r.guest++;r.items.push(N(`you are now @guest-${r.guest} · messages sent as @guest-${r.guest-1} can no longer be edited from here`));log("",r.name+": a new guest identity, @guest-"+r.guest)}
+      if(r.items.some(x=>x.row==="fail"))retry(id,"");
+    }
+  }else if(ev==="remove"){
+    if(R_.d.removed){log("","@erin's account is already removed")}
+    else{R_.d.removed="erin";log("","user frame: @erin's account removed; their messages are forgotten (see #design)")}
+  }else if(ev==="trim"){
+    const r=R_[S.cur],nohist=srvOf(r.srv).nohist;
+    const ms=r.items.map((x,k)=>x.m?k:-1).filter(k=>k>=0);
+    if(r.loading||ms.length<2){log("",r.name+": nothing to trim")}
+    else{
+      const drop=new Set(ms.slice(0,2));
+      r.items=r.items.filter((x,k)=>!drop.has(k)&&!(x.row==="start"||x.row==="nohisttop"||x.row==="older"||x.row==="mem"));
+      r.items.unshift(R(nohist?"mem":"older"));
+      log("",r.name+": the two oldest messages trimmed for memory; "+(nohist?"they cannot be loaded again":"M2.4 loads them again"));
+    }
+  }
+  if(S.selOn){const s=selectable(curD());if(!s.includes(S.sel))S.sel=s[s.length-1]??0}
+  render();
+}
+
+// ---- keyboard capture ---------------------------------------------------
+const ta=document.getElementById("ta"),live=document.getElementById("live");
+function keyName(e){
+  if(e.isComposing||e.metaKey)return null;
+  const named={Escape:"Esc",ArrowUp:"Up",ArrowDown:"Down",ArrowLeft:"Left",ArrowRight:"Right",Enter:"Enter",Backspace:"Backspace"};
+  if(e.ctrlKey&&!e.altKey&&/^Key[A-Z]$/.test(e.code))return"Ctrl+"+e.code.slice(3);
+  if(named[e.key])return named[e.key];
+  return null;
+}
+ta.addEventListener("keydown",e=>{const k=keyName(e);if(k){e.preventDefault();press(k)}});
+ta.addEventListener("input",()=>{const v=ta.value;ta.value="";for(const ch of v)press(ch==="\n"?"Enter":ch)});
+ta.addEventListener("focus",()=>live.classList.add("focus"));
+ta.addEventListener("blur",()=>live.classList.remove("focus"));
+live.addEventListener("click",()=>ta.focus());
+live.addEventListener("focus",()=>ta.focus());
+document.getElementById("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){press(b.dataset.key);ta.focus({preventScroll:true})}});
+document.getElementById("events").addEventListener("click",e=>{const b=e.target.closest("button");if(b)event(b.dataset.ev)});
+
+// ---- controls -----------------------------------------------------------
+const colsEl=document.getElementById("cols"),rowsEl=document.getElementById("rows");
+function setSeg(){
+  document.querySelectorAll(".bar .seg").forEach(seg=>{const k=seg.dataset.k;
+    const cur=k==="preset"?S.cols+"x"+S.rows:(S[k]?"1":"0");
+    seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===cur)))});
+  colsEl.value=S.cols;rowsEl.value=S.rows;
+  document.getElementById("colsN").textContent=S.cols;document.getElementById("rowsN").textContent=S.rows;
+}
+document.querySelectorAll(".bar .seg").forEach(seg=>seg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=seg.dataset.k,v=b.dataset.v;
+  if(k==="preset"){const[c,r]=v.split("x").map(Number);S.cols=c;S.rows=r}else S[k]=v==="1";
+  render();renderStatic()}));
+colsEl.addEventListener("input",()=>{S.cols=+colsEl.value;render()});
+rowsEl.addEventListener("input",()=>{S.rows=+rowsEl.value;render()});
+
+function termClass(el,extra){el.classList.toggle("light",S.light);el.classList.toggle("nocolor",S.nocolor||!!(extra&&extra.nocolor))}
+function render(){
+  setSeg();termClass(live);
+  document.getElementById("livePre").innerHTML=toHTML(draw(S));
+  document.getElementById("liveSize").textContent=S.cols+" × "+S.rows;
+  document.getElementById("log").innerHTML=logs.map(l=>`<li>${l}</li>`).join("")||"<li>(nothing yet)</li>";
+}
+
+// ---- static panes -------------------------------------------------------
+function pane(host,{title,chosen,why,o,plain}){
+  const d=document.createElement("div");d.className="pane"+(chosen?" chosen":"");
+  const t=document.createElement("div");t.className="term";termClass(t,o);
+  t.innerHTML=`<span class="size">${o.cols} × ${o.rows}</span><pre>${toHTML(draw(o))}</pre>`;
+  d.innerHTML=`<header><h4>${title}</h4>${plain?"":`<span class="tag">${chosen?"agreed":"passed over"}</span>`}</header><p>${why}</p>`;
+  d.appendChild(t);host.appendChild(d);
+}
+// base: a fixed state for a static pane. cur: the room; sel: "R" selects
+// the first row with R, "last" the newest row; removed: erin is removed.
+function base(over){
+  const o=Object.assign({cols:100,rows:20,ascii:S.ascii,nocolor:S.nocolor,stack:["INSERT"],draft:"",cur:"rl",selOn:false,sel:0,rooms:initRooms()},PROPOSED,over);
+  if(over.removed&&over.removed!=="none")o.rooms.d.removed="erin";
+  if(over.loaded)o.rooms.f.loading=false;
+  if(over.nofail){for(const id of["rl","r"]){const r=o.rooms[id];const i=r.items.findIndex(x=>x.row==="fail");r.items.splice(i,1,...(id==="rl"?r.missing:[]))}}
+  if(over.sel){o.stack=["INSERT","SELECT"];o.selOn=true;const d=derive(o,o.rooms[o.cur]),s=selectable(d);o.sel=over.sel==="R"?(d.findIndex(x=>x.key==="R")):s[s.length-1]}
+  return o;
+}
+function renderStatic(){
+  const bf=document.getElementById("before");bf.innerHTML="";
+  const bare=o=>Object.assign(o,{rooms:Object.fromEntries(Object.entries(o.rooms).map(([k,r])=>[k,{...r,loading:false,items:r.loading?[]:r.items.filter(x=>x.m)}]))});
+  pane(bf,{title:"#releases before this slice",plain:true,why:"The history failed at 14:02: two messages are missing between 14:00 and 14:30, and nothing says so.",o:bare(base({}))});
+  pane(bf,{title:"#infra before this slice",plain:true,why:"Loading: the pane is empty, as it would be for a room where nobody has said anything.",o:bare(base({cur:"f"}))});
+
+  const d1=document.getElementById("dec1");d1.innerHTML="";
+  pane(d1,{title:"A. Centered between dots",chosen:true,why:"··· text ···, dim, centered, from column 0: no gutter, so no message can draw one. The day separator is a rule with a day in it; these are dots with words. The failure and removed-account rows are in the warning color.",o:base({sel:"R"})});
+  pane(d1,{title:"A without color",chosen:true,why:"NO_COLOR: the dots and the centering carry it; the selected row has ▶ in reverse video at column 0, as a selected message has.",o:base({sel:"R",nocolor:true})});
+  pane(d1,{title:"B. A dotted rule",why:"┄┄┄ text ┄┄┄ across the pane, like the day separator but dotted. Stronger, but next to a day separator two rules look alike, and a long text falls back to A anyway.",o:base({rowst:"B",sel:"R"})});
+  pane(d1,{title:"C. A notice from apron-tui",why:"Each row as a notice with the apron-tui header. Clear, but it takes three lines where one does, and a row that marks a position looks like something that was said at that time.",o:base({rowst:"C",sel:"R"})});
+
+  const d2=document.getElementById("dec2");d2.innerHTML="";
+  pane(d2,{title:"A. In the middle of the pane",chosen:true,why:"\"In place of the pane\", as D§4.4 says: nothing else is there, so the word sits where the eye looks for content.",o:base({cur:"f"})});
+  pane(d2,{title:"B. At the bottom, where messages appear",why:"Next to the input, where the newest message will be. On a tall terminal it reads like a message that is still being written.",o:base({cur:"f",load:"B"})});
+
+  const d3=document.getElementById("dec3");d3.innerHTML="";
+  pane(d3,{title:"A. The row, and a notice above the input",chosen:true,why:"Both, as D§4.4 and D§8.5 have it: the row marks where messages may be missing; the notice gives the server's reason and stays near the input while live messages push the row up. R works on either.",o:base({})});
+  pane(d3,{title:"A, before anything loaded",chosen:true,why:"#random: the first recovery failed, so there is no tip; the row is at the top and says earlier messages are not loaded.",o:base({cur:"r"})});
+  pane(d3,{title:"B. The row only",why:"One place, but the reason (\"the history request timed out\") has nowhere to go until the server log of M2.4, and the row scrolls out of view in a busy room.",o:base({fail:"B"})});
+  pane(d3,{title:"C. The notice only",why:"The reason is shown, but nothing marks where in the room the hole is: the messages above and below it look continuous.",o:base({fail:"C"})});
+
+  const d4=document.getElementById("dec4");d4.innerHTML="";
+  pane(d4,{title:"A. One row per run, without the name",chosen:true,why:"\"3 messages from a removed account\" where they were, one row for each run of them. The spec says to forget the user, so the name goes too; the count says what is missing.",o:base({cur:"d",removed:true})});
+  pane(d4,{title:"B. One row per run, with the name",why:"\"… from @erin, whose account was removed\": more useful, but it keeps the user the spec says to forget. Would need an upstream question (N74).",o:base({cur:"d",removed:"B"})});
+  pane(d4,{title:"C. Nothing (the spec read literally)",why:"The messages vanish and the room closes over them: the reply to one quotes \"message unavailable\", and nothing says why.",o:base({cur:"d",removed:"C"})});
+
+  const d5=document.getElementById("dec5");d5.innerHTML="";
+  pane(d5,{title:"A. A notice in the room in view",chosen:true,why:"Once, when it happens (at start for a server that is not connected): a local notice in the room in view, or the first room of that server you open. The sidebar keeps not connected; the server log (M2.4) keeps the rest.",o:base({cur:"lb"})});
+  pane(d5,{title:"A: a server that is not connected, at start",chosen:true,why:"dev box has no rooms, so the notice goes to the room in view.",o:base({cur:"g"})});
+  pane(d5,{title:"B. A mark in the sidebar, the text in the status bar",why:"! Apron v12 under the server, for as long as it holds; the full text in the status bar while one of its rooms is current. Always visible, but a server that is not connected has no room to make current, and the status bar is short on a phone.",o:base({cur:"lb",warn:"B"})});
+  pane(d5,{title:"C. The status bar, for a minute",why:"As reconnected 14:02 is (D§5.1): seen at the time if you look, gone after.",o:base({cur:"lb",warn:"C"})});
+
+  const z=document.getElementById("sizes");z.innerHTML="";
+  pane(z,{title:"100 × 30, #releases",plain:true,why:"The older row, the failure row (selected) and the retry notice.",o:base({cols:100,rows:30,sel:"R"})});
+  pane(z,{title:"72 × 24, #lobby",plain:true,why:"A server without history: the top row, the row at the reconnect, the version notice.",o:base({cols:72,rows:24,cur:"lb"})});
+  pane(z,{title:"44 × 24 phone, #releases",plain:true,why:"The failure row wraps, centered; R retry stays whole.",o:base({cols:44,rows:24})});
+  pane(z,{title:"44 × 24 phone, #welcome",plain:true,why:"A guest: guest (new identity) in the status bar (cut first on a phone), and the notice.",o:base({cols:44,rows:24,cur:"w"})});
+  pane(z,{title:"ASCII, NO_COLOR, #design",plain:true,why:"... text ..., the removed-account row, the reply's quote unavailable.",o:base({cols:72,rows:24,ascii:true,nocolor:true,cur:"d",removed:true})});
+  pane(z,{title:"Only a server that is not connected",plain:true,why:"No room at all: the reason in the middle of the pane, as with loading.",o:base({cols:72,rows:24,onlyDev:true})});
+}
+render();renderStatic();
+</script>
+</body>
+</html>
