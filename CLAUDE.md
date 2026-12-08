@@ -114,12 +114,15 @@ renderer: feed each case whole and one byte at a time; screens must match).
   diff), `go vet`, `go test -race`, staticcheck and govulncheck, at CI's
   versions. It skips CI's cross-builds and actionlint; on a Mac, also run
   `GOOS=linux go vet ./...`.
-- Sign-in conformance, required because CI does not run it yet: before every
-  PR, run `make conform` (needs uv). It runs the tests if the branch
-  changes the sign-in paths (the list is in the Makefile and
-  docs/CONFORMANCE.md), and says so if not. Give the result line of each
-  mode (`13 pass, 0 fail, …`) in "how it was tested". What the tests check, the
-  expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
+- Sign-in conformance: before every PR, run `make conform` (needs uv); CI
+  runs it too, on PRs that touch the sign-in paths
+  (`.github/workflows/conformance.yml`), so a failure found here saves a
+  red PR. It runs the tests if the branch changes the sign-in paths (the
+  list is in the Makefile, the workflow and docs/CONFORMANCE.md, kept
+  equal by TestSigninPathsInSync), and says so if not. Give the result
+  line of each mode (`13 pass, 0 fail, …`) in "how it was tested". What
+  the tests check, the expected result, and what to do on a failure:
+  `docs/CONFORMANCE.md`.
 - Open the PR with `gh pr create`; the description opens with a
   plain-English summary, one short paragraph per feature or fix (what it
   is, why it's needed, whether you'll notice it today), then lists what

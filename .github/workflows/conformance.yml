@@ -1,0 +1,51 @@
+name: Conformance
+
+# Sign-in conformance (docs/CONFORMANCE.md): the spec's conform_client.py
+# against the real apron-tui, both modes, about 75 s. Only on pull requests
+# that change something sign-in depends on, so that other pull requests start
+# no runner at all; by hand for any branch.
+#
+# The paths below are SIGNIN_PATHS in the Makefile, as filter patterns
+# (a directory D is D/**). TestSigninPathsInSync (internal/archtest) checks
+# that the two lists, and the list in docs/CONFORMANCE.md, stay the same.
+on:
+  pull_request:
+    paths:
+      - "cmd/**"
+      - "internal/auth/**"
+      - "internal/client/**"
+      - "internal/proto/**"
+      - "internal/persist/**"
+      - "internal/config/**"
+      - "internal/sanitize/**"
+      - "internal/out/**"
+      - "protocol" # the submodule: a new driver after an update
+      - "go.mod"
+      - "go.sum"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # protocol/ holds the driver
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13" # a uv release changes runs only when bumped here
+          enable-cache: false # nothing to key a cache on (no uv.lock); the two packages install in seconds
+      - name: conformance (listener and paste)
+        run: go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter

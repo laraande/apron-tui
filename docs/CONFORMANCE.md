@@ -35,17 +35,26 @@ sign-in, but its frames, if any, still count for `core.shape.schema`.
 
 ## When to run it
 
-Before every PR, check whether the branch touches anything that sign-in
-depends on:
+CI runs both modes on every pull request that touches anything sign-in
+depends on (the `Conformance` workflow, `.github/workflows/conformance.yml`),
+and fails the PR on any unexpected result. Other pull requests start no
+runner for it. Run it by hand from the Actions tab (`workflow_dispatch`) for
+any branch.
+
+Run it locally too, before every PR that touches those paths (CLAUDE.md): a
+failure found here costs 75 s instead of a red PR. `make conform` checks the paths
+for you; by hand:
 
 ```sh
 git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/persist internal/config internal/sanitize internal/out protocol go.mod go.sum
 ```
 
 If it lists any file, run both modes and give each mode's result line in the
-PR description. It is required, not a judgment call: CI does not run these
-tests yet (docs/BACKLOG.md, "Sign-in conformance in CI"), so this local run is
-the only check. Why each path is on the list:
+PR description. The list is written three times: `SIGNIN_PATHS` in the
+Makefile, the `paths` filter in `conformance.yml`, and here (the command above
+and the bullets below). `TestSigninPathsInSync` (`internal/archtest`) fails
+when they differ, so a path added to one goes into all three. Why each path is
+on the list:
 
 - `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
   (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
