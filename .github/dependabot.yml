@@ -5,6 +5,9 @@
 #
 # Version updates come grouped, one pull request per ecosystem; security
 # updates are not grouped, so a fix is never held back by its group.
+# A version update waits 7 days after its release (cooldown; Dependabot's
+# default is 3): time for a hijacked release to be retracted or get an
+# advisory. Security updates do not wait.
 # Actions are pinned by commit SHA with a "# vX.Y.Z" comment, and Dependabot
 # rewrites the comment with the SHA. It does not bump uv's version or
 # UV_EXCLUDE_NEWER in conformance.yml: those are bumped by hand. Go gets its
@@ -25,6 +28,8 @@ updates:
       time: "06:00"
       timezone: America/Los_Angeles
     labels: [dependencies] # only this one, not a label per language
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
       include: scope
@@ -41,6 +46,8 @@ updates:
       time: "06:00"
       timezone: America/Los_Angeles
     labels: [dependencies]
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
       include: scope
