@@ -248,9 +248,7 @@ func (l *loop) probe() error {
 	if !l.server.HasCapability("history") || l.server.HasCapability("rooms") || l.probeID != "" {
 		return nil
 	}
-	wctx, cancel := l.writeCtx()
-	defer cancel()
-	call, err := l.conn.Start(wctx, "", proto.MethodHistory, proto.History{Limit: PageLimit})
+	call, err := l.request("", proto.MethodHistory, proto.History{Limit: PageLimit})
 	if err != nil {
 		return l.end(Closed, "connection lost", 0)
 	}
