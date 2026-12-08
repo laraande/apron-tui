@@ -192,23 +192,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the weekly run uploads to code scanning (seen once in the
   Security tab), and README's Development section names it.
 
-### Dependabot and vulnerability alerts
-
-- **What:** the repository has vulnerability alerts off and no
-  `.github/dependabot.yml`, so nothing reports a vulnerable module or
-  proposes its fix, and the Actions pinned by SHA are bumped by hand.
-- **Proposal:**
-  - The user turns on vulnerability alerts and Dependabot security
-    updates in the repository settings (Settings → Code security).
-  - `.github/dependabot.yml` for `gomod` and `github-actions`, weekly.
-    Dependabot does not bump the `go` line in `go.mod`; Go bumps stay
-    their own PR (`CLAUDE.md`), flagged by the scheduled govulncheck run.
-  - Dependabot PRs go through CI like any other; the user merges them.
-- **Why later:** the dependencies are few and CI's govulncheck gates every
-  PR; this saves watching for releases by hand.
-- **Done when:** alerts are on, Dependabot opens its first PR or reports
-  none due, and README's Development section says how its PRs are handled.
-
 ### Hand-check reports on Pages, and an independent runner
 
 - **What:** a hand check (`make handcheck PR=<n>`) writes its report to

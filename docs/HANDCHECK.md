@@ -372,7 +372,7 @@ reused as it is.)
   request whose required checks pass (`main`'s ruleset requires 0
   approvals). A ruleset restricting creation, update and deletion of
   every branch except `main` and `gh-pages`, and of tags, with only the
-  repository admin as bypass (Dependabot, once on, needs a bypass too),
+  repository admin as bypass (Dependabot needs a bypass too),
   keeps the pushes to `gh-pages`; merging and
   a leaked key's power over the whole site remain. Open question 1 asks
   how to narrow it further.
