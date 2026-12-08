@@ -82,6 +82,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   Fixes from the reviews before the PR is opened go in as fixup commits
   (`git commit --fixup=<sha>`); after the re-check below, fold them in with
   `git rebase --autosquash main`. Fixes after the PR is open are new commits.
+- Finish a PR with the `pr-ready` skill: it runs the steps below in order,
+  with the checks and reviews in background agents. A hook refuses
+  `gh pr create` (except `--draft`) and `gh pr ready` until
+  `.claude/hooks/mark-ready.sh` has passed on HEAD. End a work session with
+  the `handoff` skill.
 - Every PR gets a **code review** and a **security review** before it is opened,
   on the full branch diff against `main`:
   - A mockup for feedback may go up first as a draft PR, with no code yet:
