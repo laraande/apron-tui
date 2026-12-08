@@ -39,7 +39,7 @@ and adds something the user can run or check.
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | **now** |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | next |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, `(edited)`, the reply quote, and the newer row, DESIGN §8.1), authors shown from the kept user object (spec 3.3.1, NOTES N86; the room view carries no users yet), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | next |
-| **M3.x** | One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
+| **M3.x** | After the M2 review (see Next). One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send` | Stream a command into a room; post a message or a file from a script | next |
 
@@ -158,6 +158,11 @@ into d (message rows) and e (state rows) on 2026-12-03. The removed-account row 
 
 - **M2.3** Input, send, outbox states, paste, in-UI sign-in, confirm. Sliced when M2.2 is done.
 - **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), the server panel and log (DESIGN §8.13, its own slice and mockup; agreed 2026-12-04), the view overlay, mouse (D2).
+- **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
+  1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
+  2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
+  3. A code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
+  4. The fixes go in as small PRs, as any others.
 - **M3.x** Commands and completion; mentions; replies; edit and delete; reactions; threads; read cursor sync; typing.
 - **M4.x** Upload embeds (the card and `/upload`); append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
 - **M5** `pipe` and `send`.
