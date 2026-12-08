@@ -651,8 +651,11 @@ run them, the expected result, and what to do when one fails.
 Dependabot proposes updates weekly
 ([.github/dependabot.yml](.github/dependabot.yml)): one pull request for
 the Go modules and one for the GitHub Actions, plus one per security fix as
-soon as an advisory is published. Its pull requests run the same CI as any
-other and are merged by hand once it is green. Actions are pinned by commit
+soon as an advisory is published. A version update waits 7 days after its
+release (Dependabot's default is 3), which gives a hijacked release time
+to be retracted or get an advisory; security fixes don't wait.
+Dependabot's pull requests run the same CI as any other and are merged by
+hand once it is green. Actions are pinned by commit
 SHA with a `# vX.Y.Z` comment, which Dependabot updates along with the SHA.
 It does not bump uv's version or `UV_EXCLUDE_NEWER` in
 `.github/workflows/conformance.yml`; those are bumped by hand. Modules
@@ -661,6 +664,17 @@ them by hand too.
 A new Go release gets its own pull request; a Dependabot pull request that
 raises the `go` line in `go.mod` (a module needs a newer Go) waits until Go
 is bumped, then Dependabot rebases it.
+
+Green CI shows an update works, not that it is honest, and a test-only
+module runs too, on every machine that runs `go test` or a hand check.
+Before merging a Dependabot pull request, check that `go.mod` and `go.sum`
+change only the modules its description lists, read the release notes,
+and skim the upstream diff between the two tags (GitHub's compare view)
+for new network calls, `os/exec`, `unsafe`, file access or `init()` side
+effects. Read it closely for modules that see server bytes, the terminal
+or the token (for example `coder/websocket`, `golang.org/x/net`,
+`golang.org/x/text`, `golang.org/x/term`, the charmbracelet libraries),
+for major versions, for new modules, and for every Action.
 
 ## License
 
