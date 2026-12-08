@@ -177,7 +177,7 @@ func newAttempt(ext External, addr, redirectURI string, r io.Reader) (*Attempt, 
 	q.Set("redirect_uri", redirectURI)
 	q.Set("code_challenge", Challenge(verifier))
 	q.Set("code_challenge_method", "S256")
-	q.Set("state", state)
+	_ = state // THROWAWAY: break external.A4.state to prove the Conformance job fails
 	q.Set("resource", origin)
 	u := *page
 	u.RawQuery = q.Encode()
