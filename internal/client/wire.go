@@ -49,8 +49,11 @@ type wire struct {
 	// when none.
 	failedPing atomic.Pointer[pingFailure]
 
-	tick   *time.Ticker       // the server's ping; nil when none runs
-	stopWS context.CancelFunc // ends the WebSocket pinger; nil when none runs
+	tick   *time.Ticker  // the server's ping; nil when none runs
+	stopWS chan struct{} // closed to stop the WebSocket pinger; nil when none runs
+	// wsEvery is the WebSocket ping interval; 0 means WSPingInterval
+	// (tests shorten it).
+	wsEvery time.Duration
 }
 
 type pingFailure struct{ err error }
@@ -171,9 +174,12 @@ func (w *wire) setPing(sec float64) {
 		interval = clampPing(sec)
 		w.tick = time.NewTicker(interval)
 	} else {
-		ctx, cancel := context.WithCancel(w.life)
-		w.stopWS = cancel
-		go wsPing(ctx, w.ws)
+		w.stopWS = make(chan struct{})
+		every := w.wsEvery
+		if every <= 0 {
+			every = WSPingInterval
+		}
+		go wsPing(w.life, w.stopWS, w.ws.Ping, every)
 	}
 	w.limit.Store(int64(2*interval + 10*time.Second))
 }
@@ -206,7 +212,7 @@ func (w *wire) stopPing() {
 		w.tick = nil
 	}
 	if w.stopWS != nil {
-		w.stopWS()
+		close(w.stopWS)
 		w.stopWS = nil
 	}
 }
@@ -226,17 +232,34 @@ func (w *wire) lostReason(err error) string { return lostReason(err, w.lastPingE
 // wsPing sends WebSocket pings while the server advertises no ping. The
 // pong is seen by the read loop (OnPongReceived); a ping that gets none is
 // left to the dead timer.
-func wsPing(ctx context.Context, ws *websocket.Conn) {
-	t := time.NewTicker(WSPingInterval)
+//
+// stop only ends the loop between pings. A ping's context is the
+// connection's life with WSPingInterval, never stop: the websocket library
+// closes the connection when the context of a write ends before the write
+// returns (#53), so a stop that a later server frame sends (setPing) must
+// not reach a ping write in progress. The ping as a whole (write and pong
+// wait) is bounded by WSPingInterval; the library also caps the write at
+// 5 s. So a stopped pinger may live up to WSPingInterval, finishing the
+// ping it is in, and may overlap a pinger that a later setPing(0)
+// starts; it sends no more pings.
+func wsPing(life context.Context, stop <-chan struct{}, ping func(context.Context) error, every time.Duration) {
+	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
 		select {
-		case <-ctx.Done():
+		case <-stop:
+			return
+		case <-life.Done():
 			return
 		case <-t.C:
 		}
-		pctx, cancel := context.WithTimeout(ctx, WSPingInterval)
-		ws.Ping(pctx)
+		select { // a tick that came during the last ping must not win over stop
+		case <-stop:
+			return
+		default:
+		}
+		pctx, cancel := context.WithTimeout(life, WSPingInterval)
+		_ = ping(pctx) // errors are left to the read loop and the dead timer
 		cancel()
 	}
 }

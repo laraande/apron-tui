@@ -57,6 +57,9 @@ renamed `write_origins`.
 Revised on 2026-12-06 with M2.2h3 (pause and mute): N110 added; N104
 updated (the session tells a thread's own mute from its room's).
 
+Revised on 2026-12-08 with the WebSocket pinger fix: two more tests for
+N41.
+
 Checked, not a question: v10 and v11 differ on the wire only in push (§4.9,
 with its text in §4's method table and §5.5) and in skipping empty lines on
 byte streams (§1). `git diff protocol-v10 HEAD -- PROTOCOL.md` shows only
@@ -134,7 +137,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
-| N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing` | open, interim |
+| N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
 | N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle` | open, interim |
@@ -1010,6 +1013,10 @@ or a fraction too small to honor means. Design §9.8 clamps the interval to
   first `server` frame invalid, like any other mistyped field.
 - Code: `internal/client/wire.go` (`setPing`), for `Session` and `Bare`.
   Test: `TestN41_PingZeroIsNoPing`; the clamp: `TestPingClamped`.
+  A later frame that restarts the pings stops the WebSocket pinger
+  between pings only, never mid-write (the library closes the connection
+  then): `TestN41_StoppedPingerKeepsWriteInProgress`; a stopped pinger
+  sends no more pings: `TestN41_StoppedPingerSendsNoMore`.
 
 ### N42. `auth` result without `you` and without an error (§3.2, §3.2.2)
 
