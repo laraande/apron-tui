@@ -17,7 +17,13 @@ description: End an apron-tui work session cleanly and give the user the prompt 
    one if there is none) with what was decided and what is next, with
    absolute dates. Don't record what docs/PLAN.md, NOTES.md or git
    already hold. Keep its MEMORY.md line short.
-3. **Write the next prompt.** One message the user can paste after
+3. **Record the session's usage.** If the `session-usage` skill is
+   available, run it on this session and add one line to the memory file
+   `session-usage-trend.md` (create it if needed): the date, the work,
+   the main session's median and maximum context per call, total tokens,
+   and the number of subagents. Say in one line how the median compares
+   with the previous sessions (the aim is well under 200k).
+4. **Write the next prompt.** One message the user can paste after
    clearing. It names:
    - the task, with its PLAN row or BACKLOG item;
    - the branch and worktree to use (new ones start from an up-to-date
@@ -26,5 +32,5 @@ description: End an apron-tui work session cleanly and give the user the prompt 
    - decisions already made, and the ones still open;
    - the first step (for a sliced increment: propose or confirm the slice
      list before any code).
-4. **Say it.** Tell the user, in a few lines: what was finished, the
+5. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).

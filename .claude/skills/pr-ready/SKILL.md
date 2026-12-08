@@ -94,6 +94,13 @@ Tracker and the docs/PLAN.md row.
 - Push with `git push -u origin <branch>`, then `gh pr create` (or
   `gh pr ready` for a PR opened earlier as a draft mockup). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
-- Watch CI in the background and fix failures without being asked. When the
-  PR is ready, tell the user, and check whether it has merged at the start
-  of your next turn.
+- Give the user the summary at once, then watch CI in the background
+  (`gh pr checks <n> --watch`). Fix a failure (tests, lint, vulncheck,
+  CodeQL) without being asked: a new commit (a failing test first for a
+  bug), a short review of it, the Reviews section updated, push, watch
+  again; then say what failed and what was done. Never dismiss a CodeQL
+  alert without asking: dismissing is visible on GitHub.
+- When CI is green, tell the user the PR is ready and watch for the merge
+  in the background (a `gh pr view <n> --json state` poll every few
+  minutes; `gh event listen` may not be enabled). On the merge, run the
+  `handoff` skill. Never merge: the user does.

@@ -5,7 +5,7 @@
 # (shell built-ins only, so a bare PATH cannot turn the gate off).
 case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
 if command -v python3 >/dev/null 2>&1; then
-	exec python3 -I "$here/pr-gate.py"
+	exec python3 -I -B "$here/pr-gate.py"
 fi
 input=
 while IFS= read -r line || [ -n "$line" ]; do input="$input$line "; done
