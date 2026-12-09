@@ -1,0 +1,311 @@
+"""Tests for check_brief.py. Run by `make check` (make hooktest)."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check_brief  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+
+PLAN = """# plan
+
+## Done
+
+### M2.2: the read-only UI
+
+| PR | Slice | What landed | §12 criteria closed |
+|---|---|---|---|
+| #60 | M2.2d2 | The message pane | [S-M11] hostile data |
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M2.2c** sidebar | Rooms | [UX-19] counts; [UX-4] switcher golden | done | #57 |
+| **M2.2d** pane | In three PRs, d1 d2 d3 | [S-M11] hostile data (d2); [UX-4] selection golden (d3) | done | #61, #60, #66 |
+| **M2.2d4** cursor | The sidebar cursor | none (a new feature) | done | #67 |
+
+## Now: M2.9, input
+
+Agreed after the review of
+#117, which found it.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** input | Typing; the S-L3 rule (scope, not a criterion) | [UX-7] the growing input; [V-UX-8] `Alt+k`; by hand: the phone keyboard | done | #1 |
+| **d** sign-in | Sign-in \\| more | [S-M11] both parts. **d1**: [V-UX-1] half (`TestX`). **d2**: [UX-1] Enter; the rest of [V-UX-1]; N79 in the UI | done | #2 |
+| **e** history | Ctrl+R | [UX-12] the popup; decision 1 | next | |
+| **f** add a server | A command | none of its own (builds on d2's [UX-1], [V-UX-11], N79) | after e | |
+"""
+
+GOOD = """# M2.9e: input history
+
+Agreed: 2026-12-10
+Mockup: none
+
+## Scope
+
+Ctrl+R searches what was sent in this run (DESIGN §8.3).
+
+## Decisions
+
+- **B1** Ctrl+R works in input mode only (user, 2026-12-10).
+
+## Out of scope
+
+- History kept across runs (DESIGN §4.6: memory only).
+
+## Code
+
+- `internal/ui`: the history and the popup.
+
+## Checklist
+
+| # | Item | Source | Evidence |
+|---|---|---|---|
+| C1 | Ctrl+R opens the popup | UX-12; decision 1; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
+| C2 | Seen in rex, against ws://localhost:8080/ws and wss://chat.example/ws | row | hc m2.9e.hc |
+| C3 | The PLAN row is done | row | plan |
+
+## Stop and ask
+
+- Anything on screen the decisions don't settle.
+"""
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        docs = os.path.join(self.tmp.name, "docs")
+        os.makedirs(os.path.join(docs, "briefs"))
+        os.makedirs(os.path.join(docs, "mockups"))
+        with open(os.path.join(docs, "mockups", "m2.9e-history.html"), "w") as f:
+            f.write("<!DOCTYPE html>")
+        self.plan = os.path.join(docs, "PLAN.md")
+        with open(self.plan, "w") as f:
+            f.write(PLAN)
+        self.briefs = os.path.join(docs, "briefs")
+
+    def write(self, text, name="M2.9e.md"):
+        p = os.path.join(self.briefs, name)
+        with open(p, "w") as f:
+            f.write(text)
+        return p
+
+    def problems(self, text, name="M2.9e.md"):
+        problems, _ = check_brief.check(self.write(text, name), self.plan)
+        return problems
+
+    def assertProblem(self, text, fragment, name="M2.9e.md"):
+        got = self.problems(text, name)
+        self.assertTrue(any(fragment in p for p in got), "no problem with %r in %r" % (fragment, got))
+
+
+class GoodBrief(Base):
+    def test_passes(self):
+        self.assertEqual(self.problems(GOOD), [])
+
+    def test_cli_silent_and_json(self):
+        p = self.write(GOOD)
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), p], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), "--json", p], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        b = json.loads(r.stdout)
+        self.assertEqual(b["row"], "M2.9e")
+        self.assertEqual([i["id"] for i in b["items"]], ["C1", "C2", "C3"])
+        self.assertEqual(b["items"][0]["kinds"], ["test", "golden"])
+        self.assertEqual(b["decisions"], ["B1"])
+        self.assertIn("UX-12", b["plan_criteria"])
+
+    def test_cli_failure_and_usage(self):
+        p = self.write(GOOD.replace("| plan |", "| plans |"))
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), p], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("unknown evidence kind 'plans'", r.stderr)
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+    def test_mockup_that_exists(self):
+        self.assertEqual(self.problems(GOOD.replace("Mockup: none", "Mockup: docs/mockups/m2.9e-history.html")), [])
+
+
+class Refusals(Base):
+    def test_file_name(self):
+        self.assertProblem(GOOD, "the file name must be", name="history.md")
+
+    def test_title(self):
+        self.assertProblem(GOOD.replace("# M2.9e: input history", "# input history"), "the first line must be")
+
+    def test_header_fields(self):
+        self.assertProblem(GOOD.replace("Mockup: none\n", ""), "missing the header line 'Mockup")
+        self.assertProblem(GOOD.replace("Agreed: 2026-12-10", "Agreed: soon"), "Agreed: must be 'pending' or start with the date")
+        self.assertProblem(GOOD.replace("Mockup: none", "Mockup: docs/mockups/m2.9e-gone.html"), "does not exist")
+        self.assertProblem(GOOD.replace("Mockup: none", "Mockup: ../secret.html"), "must be 'none' or docs/mockups/")
+
+    def test_pending_only_as_a_draft(self):
+        text = GOOD.replace("Agreed: 2026-12-10", "Agreed: pending")
+        self.assertProblem(text, "the user has not agreed the brief yet")
+        problems, _ = check_brief.check(self.write(text), self.plan, draft=True)
+        self.assertEqual(problems, [])
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), "--draft", self.write(text)], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_sections_in_order(self):
+        text = GOOD.replace("## Out of scope", "## Later")
+        self.assertProblem(text, "the sections must be, in order")
+
+    def test_checklist_columns_and_ids(self):
+        self.assertProblem(GOOD.replace("| # | Item | Source | Evidence |", "| # | Item | Evidence |"), "the Checklist must be a table")
+        self.assertProblem(GOOD.replace("| C2 |", "| C7 |"), "the id must be C2")
+        self.assertProblem(GOOD.replace("| C3 | The PLAN row is done | row | plan |", "| C3 | The PLAN row is done | | plan |"), "the Source is empty")
+        self.assertProblem(GOOD.replace("hc m2.9e.hc", ""), "the Evidence is empty")
+        self.assertProblem(GOOD.replace("hc m2.9e.hc", "screenshot"), "unknown evidence kind 'screenshot'")
+
+    def test_decision_needs_an_item(self):
+        self.assertProblem(GOOD.replace("UX-12; decision 1; B1", "UX-12; decision 1"), "decision B1 is the Source of no checklist item")
+
+    def test_decision_written_another_way(self):
+        for bad in ("* **B1** Ctrl+R", "1. **B1** Ctrl+R", "- **B1.** Ctrl+R", "- B1 Ctrl+R"):
+            text = GOOD.replace("- **B1** Ctrl+R", bad)
+            self.assertProblem(text, "a decision must be written")
+
+    def test_header_lines_only_known_ones(self):
+        self.assertProblem(GOOD.replace("Mockup: none\n", "Mockup: none\nNote: hello\n"), "unknown header line 'Note:'")
+        self.assertProblem(GOOD.replace("Mockup: none\n", "Mockup: none\nsome prose\n"), "text before the first section")
+        self.assertProblem("Agreed: 2026-12-10\n" + GOOD.replace("Agreed: 2026-12-10\n", ""), "text before the first section")
+        self.assertProblem(GOOD.replace("Agreed: 2026-12-10", "Agreed: 2026-13-45"), "Agreed: must be")
+
+    def test_hc_needs_a_file(self):
+        self.assertProblem(GOOD.replace("hc m2.9e.hc", "hc"), "'hc' needs the scenario file")
+
+    def test_protected_paths(self):
+        for path in ("Makefile", ".claude/settings.json", "go.mod", "go.sum", ".github/workflows/ci.yml", "CLAUDE.md", "internal/ui/CLAUDE.md",
+                     "handcheck/handcheck.conf", "tools/pages-index/main.go", ".mcp.json", "protocol"):
+            text = GOOD.replace("- `internal/ui`: the history and the popup.", "- `internal/ui`: the history; and `%s`." % path)
+            self.assertProblem(text, "names a protected path")
+        text = GOOD.replace("| C3 | The PLAN row is done | row | plan |", "| C3 | The PLAN row is done, `go.mod` too | row | plan |")
+        self.assertProblem(text, "names a protected path")
+        # A mention in prose, a slice's own scenario, the spec, nested tools/ and test names are fine.
+        text = GOOD.replace("- `internal/ui`: the history and the popup.",
+                            "- `internal/ui`; `handcheck/m2.9e.hc`; `protocol/PROTOCOL.md`; `internal/x/tools/a.go`; `MakefileX`; TestGoMod.\n"
+                            "- No new module (go.mod unchanged); the hc rule (CLAUDE.md, Testing standard).")
+        self.assertEqual(self.problems(text), [])
+
+    def test_headings_in_a_code_block(self):
+        for fence in ("```", "~~~"):
+            text = GOOD.replace("Ctrl+R searches what was sent in this run (DESIGN §8.3).", "Ctrl+R searches.\n\n%smarkdown\n## Not a section\n%s" % (fence, fence))
+            self.assertEqual(self.problems(text), [], fence)
+
+    def test_duplicate_header_line(self):
+        self.assertProblem(GOOD.replace("Mockup: none\n", "Mockup: none\nAgreed: pending\n"), "'Agreed:' is there more than once")
+
+    def test_indented_bullet_in_decisions(self):
+        text = GOOD.replace("(user, 2026-12-10).\n", "(user, 2026-12-10).\n  - unlike B2, nothing waits.\n", 1)
+        self.assertEqual(self.problems(text), [])
+
+    def test_plan_criterion_needs_an_item(self):
+        self.assertProblem(GOOD.replace("UX-12; decision 1; B1", "decision 1; B1"), "the PLAN row's criterion UX-12")
+        self.assertProblem(GOOD.replace("UX-12; decision 1; B1", "UX-12; B1"), "the PLAN row's criterion decision 1")
+
+    def test_none_of_its_own_requires_no_ids(self):
+        text = GOOD.replace("M2.9e", "M2.9f").replace("UX-12; decision 1; B1", "B1")
+        self.assertEqual(self.problems(text, name="M2.9f.md"), [])
+
+    def test_plan_item_required(self):
+        self.assertProblem(GOOD.replace("| row | plan |", "| row | design |"), "no 'plan' item")
+
+    def test_ui_code_needs_hc(self):
+        self.assertProblem(GOOD.replace("hc m2.9e.hc", "test TestRex"), "no item has 'hc' evidence")
+        # Without UI code, no .hc is needed.
+        text = GOOD.replace("hc m2.9e.hc", "test TestRex").replace("`internal/ui`", "`internal/client`")
+        self.assertEqual(self.problems(text), [])
+
+    def test_no_row_in_plan(self):
+        self.assertProblem(GOOD.replace("M2.9e", "M2.9z"), "no row for M2.9z", name="M2.9z.md")
+
+    def test_private_data(self):
+        self.assertProblem(GOOD + "\nSee https://claude.ai/code/session_0123456789abc\n", "a claude.ai link")
+        self.assertProblem(GOOD + "\nsession_01ABCDEFGHJKLMNPQRSTUV\n", "a session id")
+        self.assertProblem(GOOD + "\nghp_0123456789abcdefghij\n", "a GitHub token")
+        self.assertProblem(GOOD + "\nsk-ant-api03-abcdefgh\n", "an API key")
+        self.assertProblem(GOOD + "\nAuthorization: Bearer abcdefghijklmnop0123\n", "a bearer token")
+        self.assertProblem(GOOD + "\ntoken: eyJhbGciOiJIUzI1NiJ9abcdef0123\n", "a token")
+        self.assertProblem(GOOD + "\nrun --token abcdefghijklmnopqrstuvw0123\n", "a token")
+        self.assertProblem(GOOD + "\nSESSION_01ABCDEFGHJKLMNPQRSTUV\n", "a session id")
+        self.assertProblem(GOOD + "\nwss://chat.friend.net/ws\n", "a wss:// address that is not an example")
+        self.assertProblem(GOOD + "\nWSS://CHAT.FRIEND.NET/ws\n", "a wss:// address that is not an example")
+        self.assertProblem(GOOD + "\nhttps://chat.friend.net/oauth\n", "a https:// address that is not an example")
+        self.assertProblem(GOOD + "\nhttp://github.com/x\n", "a http:// address that is not an example")
+        self.assertProblem(GOOD + "\nws://user:pw@chat.example/ws\n", "a URL with credentials")
+        for ok in ("wss://chat.example/ws", "ws://192.0.2.1/ws", "ws://localhost:8080/ws", "ws://[::1]:9/ws", "wss://a.example.org/ws", "ws://<addr>/ws",
+                   "https://github.com/shazow/apron", "https://laraande.github.io/apron-tui/", "https://pkg.go.dev/x",
+                   "token: TestN24_TokenNeverLogged", "Try it on ws://localhost:8080.", "wss://chat.example, then", "Token TestTokenStoreRefreshesOnExpiry", "the session_identifier field"):
+            self.assertEqual(self.problems(GOOD + "\n%s\n" % ok), [], ok)
+
+    def test_mockup_found_from_the_brief_not_the_plan(self):
+        text = GOOD.replace("Mockup: none", "Mockup: docs/mockups/m2.9e-history.html")
+        other = os.path.join(self.tmp.name, "elsewhere")
+        os.makedirs(other)
+        plan = os.path.join(other, "PLAN.md")
+        with open(plan, "w") as f:
+            f.write(PLAN)
+        problems, _ = check_brief.check(self.write(text), plan)
+        self.assertEqual(problems, [])
+
+    def test_by_hand_required_when_the_row_asks(self):
+        text = (GOOD.replace("M2.9e", "M2.9a")
+                .replace("UX-12; decision 1; B1", "UX-7; V-UX-8; B1"))
+        self.assertProblem(text, "no item has 'by-hand' evidence", name="M2.9a.md")
+        text = text.replace("| C3 | The PLAN row is done | row | plan |",
+                            "| C3 | The PLAN row is done | row | plan |\n| C4 | Typed on the phone | row | by-hand the phone keyboard |")
+        self.assertEqual(self.problems(text, name="M2.9a.md"), [])
+
+
+class PlanRows(unittest.TestCase):
+    def test_now_table_letter_row(self):
+        self.assertIn("UX-12", check_brief.plan_criteria(PLAN, "M2.9e"))
+
+    def test_a_prose_line_starting_with_hash_is_not_a_heading(self):
+        # "#117, which found it." sits between ## Now: M2.9 and its table.
+        self.assertIsNotNone(check_brief.plan_criteria(PLAN, "M2.9e"))
+
+    def test_sub_slice_takes_the_shared_part_and_its_own(self):
+        crit = check_brief.plan_criteria(PLAN, "M2.9d2")
+        self.assertEqual(check_brief.required_ids(crit), ["N79", "S-M11", "UX-1", "V-UX-1"])
+        self.assertNotIn("TestX", crit)
+        crit = check_brief.plan_criteria(PLAN, "M2.9d1")
+        self.assertIn("TestX", crit)
+        self.assertEqual(check_brief.required_ids(crit), ["S-M11", "V-UX-1"])
+
+    def test_exact_row_then_done_row_then_parent(self):
+        self.assertIn("UX-19", check_brief.plan_criteria(PLAN, "M2.2c"))
+        self.assertEqual(check_brief.plan_criteria(PLAN, "M2.2d4"), "none (a new feature)")
+        self.assertEqual(check_brief.plan_criteria(PLAN, "M2.2d2"), "[S-M11] hostile data")
+        # No row of its own and no Done row, no marks: the parent's whole cell.
+        self.assertIn("selection golden", check_brief.plan_criteria(PLAN, "M2.2d3"))
+        self.assertIsNone(check_brief.plan_criteria(PLAN, "M2.2z"))
+        # The parent marks its parts, but not d3: no row.
+        self.assertIsNone(check_brief.plan_criteria(PLAN, "M2.9d3"))
+
+    def test_none_of_its_own(self):
+        self.assertEqual(check_brief.required_ids(check_brief.plan_criteria(PLAN, "M2.9f")), [])
+        self.assertEqual(check_brief.required_ids("none (a new feature)"), [])
+        self.assertEqual(check_brief.required_ids("—"), [])
+
+    def test_scope_ids_are_not_criteria(self):
+        ids = check_brief.required_ids(check_brief.plan_criteria(PLAN, "M2.9a"))
+        self.assertEqual(ids, ["UX-7", "V-UX-8"])
+
+    def test_ids_do_not_match_inside_others(self):
+        ids = check_brief.CRITERION.findall("[V-UX-1] and [UX-11]; UX-N-c; P-m8, N79, D1; DESIGN §8.3; I2c page cap; decision 4; (item 13)")
+        self.assertEqual(ids, ["V-UX-1", "UX-11", "UX-N-c", "P-m8", "N79", "D1", "I2c", "decision 4", "item 13"])
+
+
+if __name__ == "__main__":
+    unittest.main()

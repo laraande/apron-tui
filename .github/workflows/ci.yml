@@ -81,7 +81,8 @@ jobs:
         # their run: blocks.
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - name: hook tests
-        # The Claude Code hooks in .claude/hooks (python3 is on the runner).
+        # The tests of the Claude Code hooks and skill scripts in .claude/
+        # (python3 is on the runner).
         run: make hooktest
 
   vulncheck:

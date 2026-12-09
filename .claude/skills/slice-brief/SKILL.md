@@ -1,0 +1,161 @@
+---
+name: slice-brief
+description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice-build workflow's builder works from and its validator checks the diff against. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling, docs or fix PRs, which have no PLAN slice row.
+---
+
+# slice-brief: the brief and its checklist
+
+The brief is everything a builder needs that is not already in the repo,
+and the checklist is what "done" means for this slice. A builder agent
+can't ask mid-build: a choice the brief leaves open is either guessed or
+returned as "needs a decision" (docs/CHAIN.md, "What gets harder"). So the
+work here is to find those choices now and put them to the user.
+
+A brief is written once per slice, kept after the merge and not edited
+then (as mockups; docs/CHAIN.md, Open points). You agree it with the user
+in the check-in, before the workflow starts (docs/CHAIN.md, "What runs
+unattended"). The workflow never changes it. If the slice changes
+mid-build, the user agrees the change and the planner edits the brief in
+a commit of its own, before the workflow runs again.
+
+## 1. Read
+
+- The slice's row in `docs/PLAN.md` (`## Now: <increment>`): its scope,
+  its §12 criteria cell, and what it says is decided at the start.
+- The `docs/DESIGN.md` sections the row and its criteria name, and the
+  §12 text of each criterion id.
+- The mockup and its agreed decisions, if the slice has one.
+- The `NOTES.md` rows the row names, and any Tracker row the slice will
+  answer or change.
+- The code the slice builds on, enough to name the files it will touch.
+
+## 2. Decide with the user
+
+List every choice the builder would otherwise make that the user would
+notice: a key, a word on screen, a layout, what happens on an error,
+what a command is called. Ask them together, with a recommendation each
+(`AskUserQuestion`, or one message with the options). Internal choices
+(names of types and functions, test layout) stay the builder's.
+
+Never invent a decision the user didn't make, and never move a criterion
+to another slice without the user (PLAN's "Keeping it current").
+
+## 3. Write `docs/briefs/<row-id>.md`
+
+The row id is the PLAN slice with its increment: `M2.3e`, `M2.3d2`. The
+format, which `check_brief.py` checks:
+
+```markdown
+# M2.3e: input history
+
+Agreed: 2026-12-10
+Mockup: none
+
+## Scope
+
+What the slice builds, in a few sentences: the PLAN row's scope with its
+DESIGN references, so the builder doesn't need to re-derive it.
+
+## Decisions
+
+- **B1** `Ctrl+R` opens the search popup in input mode only (user, 2026-12-10).
+- **B2** ...
+
+## Out of scope
+
+- What the builder must not build, and the slice or BACKLOG item it goes
+  to: things the row mentions as later, and nearby features it might
+  drift into.
+
+## Code
+
+- `internal/ui`: where the history lives and which mode the popup is.
+- Tests: which goldens are new; the `handcheck/m2.3e.hc` scenario.
+
+## Checklist
+
+| # | Item | Source | Evidence |
+|---|---|---|---|
+| C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
+| C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
+| C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
+| C4 | The PLAN row is done, with its PR and the criteria closed | row | plan |
+
+## Stop and ask
+
+- When the builder must return "needs a decision" instead of choosing:
+  anything on screen the Decisions and the mockup don't settle, a
+  criterion that can't be met as written, a spec question (a new NOTES
+  row needs the user's OK on its interim answer).
+```
+
+Rules for the parts:
+
+- **Header lines**, after the title and before the first section, and
+  only these two: `Agreed:` `pending` while
+  drafting, then the date the user agreed the brief (step 4); `Mockup:`
+  `none` or `docs/mockups/<file>.html`.
+- **Decisions** are numbered `B1`, `B2`, ... (`B` for brief, so they
+  never clash with DESIGN's `D1` or NOTES's `N79`), each with who made
+  it and when. They are the choices made for this slice that change what
+  the code does or shows: those made at its start, and those the PLAN
+  row records as decided (restated, so an item can point at one). A
+  choice about the process ("no mockup") is not a decision here: it
+  goes in Scope. The mockup's agreed decisions are not copied: name the
+  mockup, and add a decision only for what it leaves open.
+- **Checklist**: one row per thing the validator can look for in the
+  diff. `C1`, `C2`, ... in order.
+  - *Item*: one observable behavior or artifact, stated so it can be
+    found or not found. Not "works well".
+  - *Source*: why it is there: the PLAN row's criterion ids (`UX-12`,
+    `V-UX-1`, `S-M11`, `N79`), a decision `B<n>`, `row` (the row's scope
+    text), or a DESIGN section. Every criterion id in the row's §12
+    criteria cell, and every decision, is the source of at least one
+    item. A criterion the row splits ("the rest of [V-UX-1]") gets items
+    for this slice's part only. A row that closes "none of its own"
+    requires no ids, whatever it names. In a row split into parts, mark
+    each part in the criteria cell, `**d1**: ... **d2**: ...`; text
+    before the first mark belongs to every part.
+  - The Code section and the checklist never name a protected path as
+    a file, in backticks (docs/CHAIN.md, Safety: `CLAUDE.md`, `.claude/`, the `Makefile`,
+    `tools/`, `.github/`, `go.mod`, ...): a slice never changes one. If
+    the slice seems to need it, say so in Stop and ask and raise it with
+    the user.
+  - *Evidence*: the kinds of evidence the validator should find, `;`
+    between them, each optionally followed by what to look for:
+    `test <TestName>` (a Go test that pins it), `golden <Test/case>`,
+    `hc <file>` (a `check` in that `handcheck/*.hc` scenario; the file
+    is required), `notes <Nxx>`
+    (a NOTES.md entry or Tracker row), `plan` (the docs/PLAN.md row),
+    `readme` (README.md, for a command, flag or file), `design` (a
+    DESIGN.md change), `by-hand <what>` (a PR checkbox the validator
+    can only see listed, for what no test or scenario can drive, and for
+    what only the PR description can show). Name a test only when it
+    exists or the name is decided; a prefix only when no test on main
+    already matches it (`TestN79_*` would match old pins and prove
+    nothing); otherwise the kind alone.
+  - Always: a `plan` item (the slice's PLAN row); an `hc` item when the
+    slice changes what the UI shows (CLAUDE.md, Testing standard); a
+    `by-hand` item when the row asks for a check by hand; a hostile-data
+    item ([S-M11]) for every new path server bytes take to the screen;
+    the help item (`TestHelpListsWorkingBindings`) for every new key,
+    and for a key that does something new where it already worked.
+- **Nothing private**: no tokens, credentials, claude.ai links, session
+  ids or real server addresses, written with a scheme or without one.
+  Example addresses only (`chat.example`, `192.0.2.1`, `localhost`). The
+  brief is in a public repo. The checker's scan is best-effort (it misses
+  a bare host name, for one): you check, and so does the PR's security
+  review.
+
+## 4. Check, show, commit
+
+- `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/<row-id>.md`
+  until it prints nothing. It checks the format and the coverage of the
+  row's criteria and the decisions, not whether the items are right.
+- Show the user the Decisions, the Checklist and Stop and ask, and get
+  their OK. Then set `Agreed:` to that day, and run the check again
+  without `--draft`: it refuses `pending`, as the workflow does.
+- Commit it on the slice's branch as the first commit,
+  `docs: brief for M2.3e`. It goes in the slice's PR.
+- The workflow takes the brief's path; `check_brief.py --json` gives it
+  the checklist as data.
