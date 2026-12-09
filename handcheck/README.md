@@ -181,7 +181,9 @@ panes the runner made (labeled `hc …`) and leaves any others alone.
 ## The scenario language
 
 One step per line; `#` at the start of a word starts a comment; "double
-quotes" group words.
+quotes" group words, and inside them `\"` and `\\` are a quote and a
+backslash, and `\n`, `\r` and `\t` a line feed, a carriage return and a
+tab.
 Steps run in order. `check "LABEL"` starts a check: the steps after it,
 up to the next check, make it PASS or FAIL. Steps before the first check
 are setup. The first failure stops the run: later checks build on the
@@ -201,7 +203,7 @@ scenario.
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
-| `type TEXT` | types text as it is |
+| `type TEXT` | types text as it is, in one write: `type "a\nb\n"` is what a terminal without bracketed paste sends for a paste |
 | `see TEXT` | the pane shows TEXT |
 | `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
 | `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |

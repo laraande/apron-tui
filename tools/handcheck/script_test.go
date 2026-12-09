@@ -22,6 +22,7 @@ func TestTokenize(t *testing.T) {
 		{"key\tctrl+c\r", []string{"key", "ctrl+c"}},
 		{"type C# # comment", []string{"type", "C#"}},
 		{"see foo#1", []string{"see", "foo#1"}},
+		{`type "a\nb\r\n\tc\q"`, []string{"type", "a\nb\r\n\tc" + "q"}},
 	} {
 		got, err := tokenize(c.in)
 		if err != nil || !reflect.DeepEqual(got, c.want) {
@@ -30,6 +31,16 @@ func TestTokenize(t *testing.T) {
 	}
 	if _, err := tokenize(`see "open`); err == nil {
 		t.Error("an unclosed quote is accepted")
+	}
+}
+
+// A step with line breaks in its text prints as a line that tokenizes back
+// to it.
+func TestStepStringEscapes(t *testing.T) {
+	s := step{cmd: "type", args: []string{"a\nb\r\n\tc \"d\" \\"}, pane: "1"}
+	got, err := tokenize(s.String())
+	if err != nil || !reflect.DeepEqual(got, []string{"type", s.args[0]}) {
+		t.Errorf("%s tokenizes to %q, %v", s, got, err)
 	}
 }
 
