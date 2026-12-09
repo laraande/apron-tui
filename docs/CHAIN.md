@@ -196,7 +196,8 @@ Built in stages, with a decision after stage 2.
    gate, and `gh event listen` tried on throwaway PRs into a `chain-test`
    base branch (one merged by the user, one closed without a merge). Your
    way of working doesn't change, and the push gate is useful whatever
-   comes next.
+   comes next. Done: the push gate in #131, the trial on 2026-12-09
+   (#132, #133; see Open points, the merge event).
 2. **Workflow, validator and `slice-brief`, run with you there** (2–3
    sessions). You start the workflow yourself and watch it; nothing runs
    unattended. Most of the token saving is here.
@@ -293,7 +294,7 @@ review (2026-12-09).
   by you; anything outside it prompts, and a prompt nobody answers is a
   stop.
 - **Only structured GitHub reads.** The merge watch and the planner read
-  PRs only as fields (`gh pr view --json state,mergedBy,mergeCommit,labels,author`,
+  PRs only as fields (`gh pr view --json state,mergedBy,mergeCommit,labels,author,baseRefName`,
   `gh pr checks --json name,state`); never a PR body, comment, review or
   CI log, which anyone can write to.
 - **`rex capture` narrowed.** `.claude/settings.json` lets `rex capture`
@@ -387,5 +388,38 @@ From lightest to heaviest:
 - The chain's GitHub identity and the approval rule, and how your own
   PRs get through it (see Safety).
 - A cloud trial after stage 2 (see Cloud); not planned.
-- The merge event: to be tried on throwaway PRs into a `chain-test` base
-  branch (one merged, one closed) before the watch relies on it.
+- The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
+  throwaway PRs #132 and #133 into a `chain-test` base branch).
+  `gh event listen --resource <PR URL> --event
+  com.github.pull_request.state.changed.v1 --follow` works for the watch, as drawn (event, then a `gh api` read, with the
+  10-minute poll as backup):
+
+  | PR | User's action | Events | Delay after GitHub's time | PR read afterwards |
+  |---|---|---|---|---|
+  | #132 | ready for review, then merge 11 s later | 2 | ~2 s each | `MERGED`, `mergedAt` set, `mergedBy` the user |
+  | #133 | close without merge (still a draft) | 1 | ~5 s | `CLOSED`, `mergedAt` and `mergedBy` null |
+  | #128 (earlier) | merge | 1 | ~1 s | `MERGED`, `mergedBy` the user |
+
+  What the watch must do with this:
+  - The event says nothing about what changed: only the PR's API URL.
+    Ready, close and merge looked alike in the trial (draft and reopen
+    were not tried; gh's help says they send the same event), and gh
+    may deliver an event more than once, so the watch never counts
+    events. The event is
+    only a wake-up: the watch reads its own PR (the number it was
+    started with, never the event's URL) after every event, and decides
+    from that read alone (`state`, `mergedBy`, `author`, `baseRefName`;
+    see Safety).
+  - A merge sends one event, not one for the merge and one for the
+    close.
+  - `gh event listen` exits after the first event by default. A ready
+    or draft change would end the watch early, so it runs with `--follow`
+    (or listens again whenever the read shows the PR still open).
+  - Events are not replayed: not those before the stream attaches, nor
+    those while gh reconnects a broken stream by itself. gh prints its
+    "Listening for events." line on every attach, so the watch reads
+    the PR after each of those lines too, in case the merge came in
+    the gap.
+  - Not tried: listening again once the 24-hour subscription expires.
+    The watch starts a new `gh event listen` when the old one exits;
+    the 10-minute poll covers any gap.

@@ -912,9 +912,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   slice d is the first to run through it. The PR steps and the review
   table are now in the `pr-ready` skill (2026-12-09): the workflow takes
   them from there, so they live in one place. Read the Workflow authoring reference (the
-  `workflow-authoring` skill) and try the
-  merge event on a throwaway PR first: the outline was written from the
-  tools' descriptions, not from a run.
+  `workflow-authoring` skill). The merge event was tried on throwaway
+  PRs on 2026-12-09: the result is in docs/CHAIN.md, Open points.
 - **Done when:**
   - one slice goes from the planner's hand-off to a ready PR with no
     input from the user, permission prompts included (the session
