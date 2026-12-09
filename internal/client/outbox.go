@@ -285,6 +285,44 @@ func (s *Session) Send(p Post) (uint64, error) {
 	return e.key, nil
 }
 
+// Adopt takes over old's outbox, before Run: s is the session started for
+// the same server after old ended, as after a sign-in from inside the UI
+// to a server that was signed out (docs/DESIGN.md §7.1; slice M2.3d2).
+// Every post keeps its key and request id, and s treats them as a
+// reconnect would (§5.4, §5.5): at its sign-in, SignedIn.Previous is
+// old's identity, those of another user fail, the unconfirmed obey the 60 s rule, and the queued go once their
+// rooms are ready. A failed post stays failed until RetrySend. old must
+// have returned from Run, and s must not have started.
+func (s *Session) Adopt(old *Session) error {
+	switch {
+	case s.ran.Load():
+		return errors.New("client: Adopt after Run")
+	case old == s || !old.ended.Load():
+		return errors.New("client: Adopt of a session that has not ended")
+	}
+	// Both at once: a Send or R on old meanwhile is neither lost nor
+	// kept twice. s has not run, so nothing else holds its lock.
+	old.ob.mu.Lock()
+	defer old.ob.mu.Unlock()
+	ob := &s.ob
+	ob.mu.Lock()
+	defer ob.mu.Unlock()
+	if len(ob.entries) > 0 || ob.seq > 0 {
+		// Its keys would collide with old's.
+		return errors.New("client: Adopt after Send")
+	}
+	ob.entries, ob.seq, ob.user = old.ob.entries, old.ob.seq, old.ob.user
+	ob.dirty = len(ob.entries) > 0
+	old.ob.entries = nil
+	// The identity old signed in as, so that s's first sign-in reports
+	// it as Previous (docs/DESIGN.md §5.7, N84). old.st is set by Run,
+	// which has returned (ended).
+	if old.st != nil {
+		s.adopted = old.st.userID
+	}
+	return nil
+}
+
 // RetrySend is R (docs/DESIGN.md §5.4). On a failed entry it sends the
 // failed entries of its queue again, from the head, oldest first: with
 // the same id, or as a new post with a new id when it was made as another

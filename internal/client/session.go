@@ -121,7 +121,11 @@ type Session struct {
 	log    *slog.Logger
 	events chan Event
 	ran    atomic.Bool
-	now    chan struct{} // ReconnectNow
+	ended  atomic.Bool // Run returned (Adopt)
+	// adopted is the identity of the session Adopt took the outbox of:
+	// the first sign-in compares with it, as a reconnect would.
+	adopted string
+	now     chan struct{} // ReconnectNow
 	// cmds runs a function on the session loop (Retry); with nil between
 	// connections.
 	cmds chan func(*loop)
@@ -228,7 +232,8 @@ type sessionState struct {
 	store *store.Store
 	// over: the last Evict left the store past its budget (N38).
 	over bool
-	// userID is the identity of the latest sign-in; "" before the first.
+	// userID is the identity of the latest sign-in; before the first, the
+	// identity of the session Adopt took the outbox of, else "".
 	userID string
 	// signedIn: a connection signed in once. After it, every end but
 	// SignedOut reconnects (docs/DESIGN.md §5.5).
@@ -375,8 +380,9 @@ func (s *Session) Run(ctx context.Context) error {
 	if !s.ran.CompareAndSwap(false, true) {
 		return errors.New("client: Run called twice on one Session")
 	}
+	defer s.ended.Store(true)
 	defer close(s.events)
-	st := &sessionState{tracks: map[string]*track{}}
+	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted}
 	s.st = st
 	s.runCtx = ctx
 	var bo backoff
