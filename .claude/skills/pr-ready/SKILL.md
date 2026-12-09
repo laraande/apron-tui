@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews, or when the user types /pr-ready. Not for a mockup-only draft PR.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup-only draft PR.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -33,7 +33,10 @@ result lines and findings.
 - UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
   `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).
   Run it in an agent (model `sonnet`) that returns the pass count and
-  any failing check with its screen, not the whole log.
+  any failing check with its screen, not the whole log. Skip the run
+  only when the prompt names a passing report of this PR's scenario and
+  the commit it ran on, that commit is `HEAD`, and the tree is clean;
+  name the report in the PR.
 - Other code: run the change against a local aprond as CLAUDE.md says, and
   note what was exercised and what was found.
 
@@ -72,7 +75,8 @@ Tracker and the docs/PLAN.md row.
 - A short review of the fixup commits only (general-purpose agent), since
   fixes can add bugs. Fix what it finds, as more fixups.
 - `git rebase --autosquash main`, then rerun the checks agent from
-  step 2.1 on the result.
+  step 2.1 on the result. For a UI change whose fixes changed code, run
+  the hand check (step 1) again too, before the PR opens.
 - When everything is green and the tree is clean, run
   `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` once
   more and records the commit. The hook refuses `gh pr create` and
