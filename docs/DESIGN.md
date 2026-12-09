@@ -854,6 +854,28 @@ Rules:
   room reloads` (b2; agreed in the M2.3b1 spec review). Other entries
   have no row: they count in the status bar (`2 unsent`), and a failure
   is a local notice in the room.
+- **Until slice b2 draws the rows** (slice M2.3a, the M2.3a mockup's
+  decisions 4A and 5A): a message shows when its broadcast arrives, and
+  `2 unsent` in the status bar, after the server's name and before
+  `paused`, counts the posts not confirmed and not failed, on every
+  server. A post that fails leaves the outbox at once (`DiscardSend`), so
+  that it does not hold its room's queue with no `R` or `x` to act on
+  it, and a note from apron-tui in its room says why and holds the whole
+  text (`not sent: <the server's message> (<code>)`; for `Expired` and
+  `invalid reply`, and for `OtherUser` once written, `may not have been
+  sent: …`, with `check the room before sending it again`, since the
+  text sent again takes a new `id` (NOTES N4, N114)); when the room's
+  input is empty, the text is also back in it, through `sanitize.Block`
+  (S-M11, as UX-10 has it for a command). Known gaps until b2: a post
+  failed by its third `retry_after` leaves at once, so the wait is not
+  kept and the posts behind it are written (its note gives the wait,
+  NOTES N113); a resend that the server deduplicated, with no broadcast
+  and no history to recover it, shows nothing (NOTES N115). A failed
+  post with no room to show its note in yet (a server without `rooms`,
+  before its first message) says so on the status bar, and its note waits
+  for one of that server's rooms. A `//x` post comes back as `//x`. `Ctrl+C` with unsent posts says
+  `2 unsent · Ctrl+C again quits and drops them` on the status bar's
+  right, until another key; a second `Ctrl+C` quits.
 - A command that fails puts its text back into the input when the input is
   empty (UX-10).
 - `/quit` and `Ctrl+C` with a non-empty outbox ask first.
@@ -2161,9 +2183,34 @@ A test walks the binding table and fails if an action has only extras.
 | Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
 | Complete | `Tab` | - |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
+| Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
+| Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
 | Redraw | `Ctrl+L` | - |
 | Quit | `Ctrl+C` (asks when the outbox is not empty), `/quit` | - |
 
+- **The input** (agreed on the M2.3a mockup, 2026-12-08; built in slice
+  M2.3a). The draft is per room, in memory only (§4.6). Rows after the
+  first are indented under the text, a wrap and a line break alike
+  (decision 1A). The input grows to a third of the rows without the rule
+  and the status bar, then scrolls with the cursor, and the rule above
+  it says `↑ 5 more · ↓ 2 more` at its right (2A). `Left` and `Right`
+  move by grapheme cluster and over line breaks, `Up` and `Down` by the
+  draft's lines (not the rows they wrap into), `Backspace` deletes a
+  cluster, and `Ctrl+U` deletes the cursor's line with a line break next
+  to it (the whole draft when it has one line). No `Home`, `End`,
+  `Ctrl+A`, `Ctrl+E` or `Ctrl+W` (screen's prefix is `Ctrl+A`). Typed and
+  pasted text keeps `\n` and drops other control characters and the
+  bidirectional controls; a tab is a space (S-M11, §9.1). Enter sends the
+  draft through the outbox (§5.4) with `format: "markdown"` and, until
+  M3's completion, no `mentions`; line breaks at its end are dropped, and
+  a draft of spaces and line breaks sends nothing. A line that starts
+  with one `/` is a command: until M3 only `/set return cr|lf` runs, and
+  any other is not sent, the status bar saying `/topic not sent: commands
+  come with M3 (// sends it)` with the draft kept (6A); `//` sends the
+  line without its first `/`. Until slice M2.3c, a bracketed paste
+  inserts its text, as UX-9 has it; bursts without bracketed paste and
+  the 20-line question are c's. Rooms with a draft have no mark in the
+  sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
   config restores the Slack habit: `Up` opens my last message for editing.
@@ -2210,7 +2257,10 @@ A test walks the binding table and fails if an action has only extras.
 - **Settings, not rules.** `return_key` and every binding above are
   defaults that the config can change. Rebinding `Ctrl+H` in a terminal
   that sends `^H` for Backspace leaves Backspace without effect: the UI says
-  so when it sees `^H` (M2.3).
+  so when it sees `^H`. This comes with the bindings in the config
+  (BACKLOG "Key profiles"): until then `Ctrl+H` always deletes backward,
+  and there is nothing to say (found in slice M2.3a, which was to build
+  the notice).
 - All bindings can be changed in the config. The README notes that zellij's
   default mode takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P`, and `Ctrl+O`; each of these
   actions also has a slash command or the switcher.
@@ -2226,12 +2276,22 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `return_key` decides: `"cr"` (default; `\n` is the newline key) or `"lf"`
   (`\n` sends too; a newline is then only pasted or typed with an extra
   binding). `/set return lf` changes it for the session and prints the config
-  line to keep it, because a phone user cannot edit a file mid-session.
+  line to keep it, because a phone user cannot edit a file mid-session:
+  a note in the room, `Return sends now, until apron-tui quits. To keep
+  it, add to config.toml:` and the line. A `\n` on a draft of one line
+  that starts with one `/` runs it as Enter does, whatever `return_key`
+  says: a command is one line, and otherwise `/set return lf` could not
+  be run where Return sends `\n` (found in the browser check of the M2.3a
+  mockup). The Preferences show `return_key` from `/set, until quit`;
+  a reload that changes `return_key` in the file wins over `/set`.
 - **The hint.** In legacy mode, when a lone `\n` inserted a line break and no
   `\r` has arrived in this process, the status bar shows `Return made a new
-  line? /set return lf`. The client does not switch by itself: a guess in
+  line? /set return lf`, on its right in place of the key hint and in the
+  warning color, until a `\r` arrives or `/set return` runs (the M2.3a
+  mockup's decision 3A). The client does not switch by itself: a guess in
   either direction would send a half-written message or never send one.
-- A `\n` that directly follows a `\r` is the same key press.
+- A `\n` that directly follows a `\r` is the same key press: the key
+  right before it, within 30 ms (both come in one read).
 - The prompts of `login` (address, scheme choice, token, the paste) accept
   any of the three as "done".
 

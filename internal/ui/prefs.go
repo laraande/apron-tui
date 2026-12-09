@@ -43,6 +43,7 @@ type Prefs struct {
 	Notify, NotifyAbout  []string
 	ASCII                *bool
 	AwayAfter, IdleAfter time.Duration
+	ReturnKey            string // "" when not set (slice M2.3a)
 	// Unknown is the keys of config.toml this build does not know
 	// (config.Config.Unknown): ignored, and named (slice M2.2h2).
 	Unknown []string
@@ -406,6 +407,13 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(duration(m.idleAfter())), src(p.IdleAfter > 0, "default"), s.Does)
 		case "ascii":
 			setting(s.Key, plain(fmt.Sprint(m.opts.ASCII)), src(p.ASCII != nil, "locale"), s.Does)
+		case "return_key":
+			// /set return changes it until quit (slice M2.3a).
+			from := src(p.ReturnKey != "", "default")
+			if m.returnSet != returnFromConfig {
+				from = "/set, until quit"
+			}
+			setting(s.Key, plain(m.returnKeyName()), from, s.Does)
 		default:
 			// A key added to the table and not drawn here: shown, so the
 			// overlay never leaves one out (TestPrefsListsEverySetting).

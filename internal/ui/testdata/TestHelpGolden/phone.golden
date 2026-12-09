@@ -1,23 +1,23 @@
  [1mHelp[m                                [2m↓ more[m 
                                             
  [1mAnywhere[m                                   
-   [1mCtrl+K[m             Room switcher         
-   [1mCtrl+N[m             Next room             
-   [1mCtrl+P[m             Previous room         
-   [1mCtrl+T[m             Reconnect now         
-   [1mCtrl+L[m             Redraw the screen     
-   [1mCtrl+C[m             Quit                  
-   [2mAlt+1-9[m            Room by number        
-   [2mShift+↑[m            Older message         
-   [2mShift+↓[m            Newer message         
-   [2mPgDn[m               Page down             
-   [2mPgUp[m               Page up               
-   [2mF1[m                 This help             
-   [2mF2[m                 Preferences           
+   [1mCtrl+K[m                 Room switcher     
+   [1mCtrl+N[m                 Next room         
+   [1mCtrl+P[m                 Previous room     
+   [1mCtrl+T[m                 Reconnect now     
+   [1mCtrl+L[m                 Redraw the screen 
+   [1mCtrl+C[m                 Quit              
+   [2mAlt+1-9[m                Room by number    
+   [2mShift+↑[m                Older message     
+   [2mShift+↓[m                Newer message     
+   [2mPgDn[m                   Page down         
+   [2mPgUp[m                   Page up           
+   [2mF1[m                     This help         
+   [2mF2[m                     Preferences       
                                             
  [1mWhile typing[m                               
-   [1mEsc[m                Selection mode        
-   [1m↑[m                  Selection mode, inpu… 
+   [1mEnter[m                  Send              
+   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line 
  [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m     
 [1;45;30m HELP [m live[2m · [mExample Chat         [2mEsc close[m
 -- no cursor

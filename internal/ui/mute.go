@@ -271,12 +271,13 @@ func (m *Shell) openMute() tea.Cmd {
 
 // menuKey handles a key while a menu is open: a digit or Enter chooses,
 // j/k and the arrows move, Esc or q closes it and sends nothing.
-// Ctrl+C quits.
+// Ctrl+C quits, as anywhere: first warning of unsent posts.
 func (m *Shell) menuKey(k string) tea.Cmd {
 	mn := m.menu
 	switch k {
 	case "ctrl+c":
-		return tea.Quit
+		c, _ := m.do(actQuit, k, tea.KeyPressMsg{})
+		return c
 	case "esc", "q":
 		m.menu = nil
 	case "down", "j":
@@ -586,6 +587,6 @@ func (m *Shell) overlayMenu(out []line, w, h int) {
 // cursorRow is the screen row of the sidebar cursor's room.
 func (m *Shell) cursorRow() int {
 	room, focus := m.sideShape(nil)
-	first, _, _ := sideWindow(room, m.height-3, focus, m.sideTop)
+	first, _, _ := sideWindow(room, m.bodyHeight(), focus, m.sideTop)
 	return focus - first
 }

@@ -85,6 +85,11 @@ type Config struct {
 	// terminal stays attended. 0 when the file does not set them: the
 	// defaults (10 s and 5 minutes) are the UI's.
 	AwayAfter, IdleAfter time.Duration
+	// ReturnKey is config.toml's `return_key` (docs/DESIGN.md §8.3): "cr"
+	// (the default) or "lf", what a \n from the keyboard does in a
+	// terminal without keyboard enhancements; "" when the file does not
+	// set it.
+	ReturnKey string
 	// Notify is config.toml's `notify` (docs/DESIGN.md §8.11): the
 	// outputs of what is for you, of "status", "bell", "osc9", and
 	// "osc777"; nil when the file does not set it, which is ["status"].
@@ -189,6 +194,13 @@ func LoadSettings(dir string) (Config, error) {
 			return c, fmt.Errorf("%s: %s must be a time such as \"10s\" or \"5m\", above 0 and at most 24h", filepath.Join(dir, ConfigFile), d.key)
 		}
 		*d.to = n
+	}
+	if v, ok := settings["return_key"]; ok {
+		k, isString := v.(string)
+		if !isString || (k != "cr" && k != "lf") {
+			return c, fmt.Errorf(`%s: return_key must be "cr" or "lf"`, filepath.Join(dir, ConfigFile))
+		}
+		c.ReturnKey = k
 	}
 	if v, ok := settings["notify"]; ok {
 		n, err := outputs(v)

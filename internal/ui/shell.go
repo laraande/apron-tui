@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -83,6 +84,10 @@ type Options struct {
 	// Prefs is what the Preferences overlay shows of config.toml
 	// (prefs.go); nil: no file. (A pointer keeps Options comparable.)
 	Prefs *Prefs
+	// ReturnLF is config.toml's return_key = "lf" (docs/DESIGN.md §8.3):
+	// without keyboard enhancements, a \n from the keyboard sends, as
+	// Return does (input.go).
+	ReturnLF bool
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -174,6 +179,10 @@ type server struct {
 	statusKnown  bool
 	statusList   []string
 	askingStatus bool
+
+	// unsent counts its outbox's posts that are not confirmed and not
+	// failed (input.go, slice M2.3a).
+	unsent int
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -187,7 +196,33 @@ type Shell struct {
 	width   int
 	height  int
 	stack   []mode // the top receives the keys; never empty
-	draft   []rune // the input's text; one line in this slice
+
+	// The input (input.go, slice M2.3a): the current room's draft and
+	// the cursor in it, as runes after it; the other rooms' drafts, and
+	// the room the draft is of; the input's first row in view.
+	draft   []rune
+	back    int
+	drafts  map[roomRef]draftState
+	draftAt roomRef
+	inTop   int
+	inCache inputCache
+	// enhanced: the terminal granted keyboard enhancements, so Return
+	// and Ctrl+J are told apart; else Return is \r and Ctrl+J \n. sawCR:
+	// a \r came in this run; lfHint: a lone \n made a line break before
+	// any did (the status bar's hint); lastEnter: when the last \r came,
+	// for \r\n. returnSet: what /set return chose.
+	enhanced, sawCR, lfHint bool
+	lastEnter               time.Time
+	// justCR: the last key was a \r; afterCR: the one before this key.
+	justCR, afterCR bool
+	returnSet       returnSetting
+	// quitArmed: Ctrl+C with unsent posts said so; a second one quits.
+	quitArmed bool
+	// gone are the failed posts taken out of the outbox; send and
+	// discard stand in for the sessions in tests.
+	gone    map[postRef]bool
+	send    func(i int, p client.Post) (uint64, error)
+	discard func(i int, key uint64)
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -350,6 +385,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.update(msg)
 	}
 	m.settleRooms()
+	if m.swapDraft() {
+		// The sidebar's window follows the new room's input height.
+		m.settleRooms()
+	}
 	if m.cur != prev && !input {
 		// Made current on its own: not read until input (decision 4B).
 		m.chosen = false
@@ -360,6 +399,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.scrolled()
 	m.readCurrent()
 	m.saveActive()
+	m.settleInput()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -381,6 +421,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.bg = msg.Color
+	case tea.KeyboardEnhancementsMsg:
+		// Return and Ctrl+J are then different keys (docs/DESIGN.md §8.3).
+		m.enhanced = msg.SupportsKeyDisambiguation()
 	case attendTick:
 		if msg.at.Equal(m.tickAt) {
 			m.tickAt = time.Time{}
@@ -401,7 +444,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		if m.top() == modeSwitch {
 			m.addQuery(msg.Content)
 		}
-		// Pasting into the input comes with the input (M2.3, UX-9).
+		if !m.welcome && m.top() == modeInput && m.menu == nil {
+			// A bracketed paste only inserts (UX-9; the M2.3a mockup's
+			// smaller choices: here before slice c's bursts and question).
+			return m.insert(msg.Content)
+		}
 	case tea.ModeReportMsg:
 		// The values on which Bubble Tea switches its renderer to grapheme
 		// widths (and turns the mode on).
@@ -518,6 +565,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.statusEvent(msg.i, ev)
 	case client.MuteResult:
 		return m.muteResult(msg.i, ev)
+	case client.OutboxChanged:
+		return m.outboxEvent(msg.i, ev)
 	}
 	return nil
 }
@@ -530,8 +579,13 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		// (docs/DESIGN.md §8.3).
 		return m.welcomeKey(msg, k)
 	}
-	// A notice goes at the next key (slice M2.2h3).
+	m.afterCR, m.justCR = m.justCR, false
+	// A notice goes at the next key (slice M2.2h3), and so does Ctrl+C's
+	// warning (the M2.3a mockup's decision 5A).
 	m.notice = nil
+	if k != "ctrl+c" {
+		m.quitArmed = false
+	}
 	if m.menu != nil {
 		// The menu is the topmost popup: it has the keys, and Esc closes
 		// it (docs/DESIGN.md §8.2).
@@ -546,10 +600,22 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.prefsKey(msg, k)
 	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
+	if a == 0 && m.top() == modeInput && msg.Mod&tea.ModAlt != 0 {
+		// Esc then a key, typed quickly through a multiplexer, arrives as
+		// Alt+key: one without a binding is Esc, then the key
+		// (docs/DESIGN.md §8.2, V-UX-8).
+		m.escape()
+		plain := msg
+		plain.Mod &^= tea.ModAlt
+		if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
+			plain.Text = string(plain.Code)
+		}
+		return m.key(plain)
+	}
 	if a == 0 {
 		// A key without a binding types its text in the input.
 		if m.top() == modeInput && msg.Text != "" {
-			m.draft = append(m.draft, []rune(msg.Text)...)
+			return m.insert(msg.Text)
 		}
 		return nil
 	}
@@ -566,9 +632,29 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch a {
 	case actQuit:
-		// Asking first when the outbox is not empty comes with the outbox
-		// (M2.3).
+		// With unsent posts the first Ctrl+C says so, and a second quits
+		// (the M2.3a mockup's decision 5A; slice b2 makes it a question).
+		if m.unsent() > 0 && !m.quitArmed {
+			m.quitArmed = true
+			return nil, true
+		}
 		return tea.Quit, true
+	case actSend:
+		return m.keyEnter(), true
+	case actNewline:
+		return m.keyNewline(k), true
+	case actLeft:
+		m.left()
+	case actRight:
+		m.right()
+	case actLineUp:
+		m.lineUp()
+	case actLineDown:
+		m.lineDown()
+	case actDeleteLine:
+		m.deleteLine()
+	case actSetReturn:
+		// A command (/set return), run from the input (input.go).
 	case actRedraw:
 		return tea.ClearScreen, true
 	case actHelp:
@@ -652,9 +738,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			}
 		}
 	case actDeleteBack:
-		if n := len(m.draft); n > 0 {
-			m.draft = m.draft[:n-1]
-		}
+		m.deleteBack()
 	default:
 		// Every other action arrives with its slice (docs/PLAN.md).
 		return nil, false

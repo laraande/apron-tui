@@ -199,6 +199,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			want = `"` + duration(defaultIdleAfter) + `"`
 		case "ascii":
 			continue
+		case "return_key":
+			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
 		default:
 			t.Fatalf("%s: no default checked here", s.Key)
 		}

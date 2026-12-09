@@ -456,10 +456,10 @@ func (m *KeysModel) Summary() []string {
 		"keyboard enhancements: " + m.enhanceText(),
 		"Return: " + m.returnText() + fmt.Sprintf(" (enter ×%d, ctrl+j ×%d)", s.enter, s.ctrlJ),
 	}
-	// M2.3: when the UI has return_key, name /set return lf here too
-	// (docs/DESIGN.md §8.3 "The hint") and drop "coming UI".
+	// docs/DESIGN.md §8.3 "The hint": the setting, and the UI's command
+	// for it (slice M2.3a).
 	if b := m.breaks; b.LF > 0 && b.CR == 0 && b.CRLF == 0 {
-		lines = append(lines, "  if Return sent the LF, this terminal needs return_key = \"lf\" (a setting of the coming UI)")
+		lines = append(lines, "  if Return sent the LF, this terminal needs return_key = \"lf\" in config.toml (or /set return lf in the UI)")
 	}
 	lines = append(lines,
 		fmt.Sprintf("text and its Return in one write: %d", m.breaks.TextReturn),

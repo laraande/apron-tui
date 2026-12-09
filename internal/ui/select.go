@@ -83,9 +83,9 @@ func (m *Shell) paneSize() (int, int) {
 		return 0, 0
 	}
 	if side := sidebarWidth(m.width); side > 0 {
-		return m.width - side - 2, m.height - 3
+		return m.width - side - 2, m.bodyHeight()
 	}
-	return m.width, m.height - 4
+	return m.width, m.bodyHeight() - 1
 }
 
 // viewLayout is the layout the pane's view needs (layout is bounded): its

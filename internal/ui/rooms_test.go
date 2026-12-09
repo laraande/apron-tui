@@ -145,8 +145,9 @@ func TestSwitcherKeys(t *testing.T) {
 		t.Errorf("dep matches %v", ms)
 	}
 	keys(m, "enter")
-	if m.cur.id != "o1" || badges(m) != "INSERT" || string(m.draft) != "hi" {
-		t.Errorf("Enter: current %q, stack %s, draft %q", m.cur.id, badges(m), string(m.draft))
+	// The draft stays with its room (slice M2.3a; docs/DESIGN.md §8.2).
+	if m.cur.id != "o1" || badges(m) != "INSERT" || string(m.draft) != "" || string(m.drafts[roomRef{0, "dm"}].text) != "hi" {
+		t.Errorf("Enter: current %q, stack %s, draft %q, drafts %v", m.cur.id, badges(m), string(m.draft), m.drafts)
 	}
 	keys(m, "ctrl+k", "o", "p", "esc")
 	if badges(m) != "INSERT" || m.cur.id != "o1" {

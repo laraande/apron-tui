@@ -1,4 +1,4 @@
- [1mPreferences[m                                
+ [1mPreferences[m                         [2m↓ more[m 
                                             
  [2mRead at 09:00 from[m                         
  [2m~/.config/apron-tui/config.toml[m            
@@ -30,6 +30,15 @@
      [2mon screen is no longer marked read. A[m  
      [2mtime such as "5m", at most "24h".[m      
                                             
+ [1mTyping[m                                     
+   return_key     cr                [2mdefault[m 
+     [2mWhat Return does: "cr" sends, and[m      
+     [2mCtrl+J makes a new line. "lf" is for a[m 
+     [2mterminal that sends Ctrl+J's byte for[m  
+     [2mReturn (some phone keyboards): it[m      
+     [2msends too. /set return lf changes it[m   
+     [2muntil apron-tui quits.[m                 
+                                            
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
@@ -47,15 +56,6 @@
      [2mshows on the tab.[m                      
    muted rooms    #ops[2m until 17:30[m          
                   #random                   
-     [2mOnly mentions ring there.[m              
-                                            
- [1mhome.example:8443/ws[m[2m · on the server[m       
- [2mNot known until signed in.[m                 
-                                            
- [2mp pauses every server; in the sidebar (60[m  
- [2mcolumns or wider), s on a server's heading[m 
- [2msets your status and m mutes a room.[m       
-                                            
- [2mp pause[m[2m · [m[2mEsc or q close[m                   
+ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor

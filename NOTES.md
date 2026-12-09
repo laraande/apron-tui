@@ -103,7 +103,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
-| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock` | open, interim; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailureText` | open, interim; M2.3a: an `Expired` post, and one written before an `OtherUser` failure, is `may not have been sent`, and its note says to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -209,9 +209,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
-| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again |
-| N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries` | open, interim; found in the M2.3b1 spec review, 2026-12-08 |
-| N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo |
+| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3a: until b2 a post failed by its third `retry_after` leaves the outbox at once, so the posts behind it are written and the wait is not kept; its note gives the wait (`TestFailureText`) |
+| N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3a's note says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id` |
+| N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; until b2 (M2.3a) a confirmed post with no broadcast shows nothing, as DESIGN §5.4 says |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_OnlySetReturnIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2830,6 +2831,35 @@ also says a client does not depend on the broadcast.
   whether it broadcasts again. Observe both on aprond and the demo.
 - Code and tests: `internal/client/outbox.go` (`outboxReply`);
   `TestN115_ConfirmedCarriesMessageID`.
+
+### N116. Client-side commands and the server's, in one `/` namespace (§4.1)
+
+§4.1: composer text that starts with `/` is sent as a `command`, which
+the server parses; `//` sends a message that starts with `/`. Its last
+bullet: "Clients MAY handle a command themselves when it matches a
+request, such as `/nick` as `me` or `/join` as `room_join`. They send the
+other commands as `command`." A client also has settings of its own to
+change from the composer (`/set return lf`, design §8.3, for a phone
+user who cannot edit a file mid-session). `/set return` matches no
+request, so running it locally departs from that bullet, and a server's
+own `/set return cr|lf` can never be reached from this client.
+
+- Question (upstream, clarification needed): may a client keep command
+  names for its own settings, and how does a user then reach a server
+  command of the same name?
+- Interim (M2.3a): exactly `/set return cr` and `/set return lf` run
+  locally. Until M3's commands, any other line that starts with one `/`
+  is not sent (the status bar says so, and the draft stays); from M3 it
+  goes to the server as a `command` where `server.capabilities` has
+  `command`, other `/set` lines included, and is never sent as a message
+  where it does not (§4's fallback, design §8.3). A `\n` on a one-line
+  command runs it as Enter does (design §8.3).
+- Observed: aprond (`3b08304`) accepts a `message` whose text starts with
+  `/` (the client turns `//shrug` into `/shrug`) as a message, not a
+  command, and a message with a line break as one message with `\n`
+  (`handcheck/m2.3a.hc`), 2026-12-08.
+- Code and tests: `internal/ui/input.go` (`command`);
+  `TestN116_OnlySetReturnIsLocal`.
 
 ## Closed
 
