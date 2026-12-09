@@ -745,34 +745,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the plan page as they did while it was current, with a test on a
   fixture PLAN.md, and the M2.2 history table goes back to `**a**` cells.
 
-### CLAUDE.md's PR steps into the `pr-ready` skill
-
-- **What:** CLAUDE.md's Git workflow section spells out each step of
-  finishing a PR, and `.claude/skills/pr-ready` repeats them in order.
-  CLAUDE.md is loaded on every call; the skill only when a PR is
-  finished. Move the step-by-step detail into the skill and keep the
-  rules (what every PR needs) in CLAUDE.md, with a pointer.
-- **Why later:** the user's call (2026-12-08): see `pr-ready` work on a
-  real code PR or two first (the first is the client refactor that put
-  `Session` and `Bare` on one wire layer).
-- **Done when:** CLAUDE.md states each rule once, the skill holds the
-  steps, nothing is lost (checked line by line against today's text),
-  and the user approved each changed line.
-
-### Reviews scaled to the PR
-
-- **What:** every PR now gets a high-effort code review, a security
-  review, often the spec review, and a re-check of the fixes. That fits
-  an increment; for a docs-only or tooling PR it is a lot. A proposal to
-  decide on: docs-only PRs get a medium-effort code review and the
-  security review, with no re-check unless the fixes change code;
-  tooling PRs (`.claude/`, `tools/`, CI) keep the re-check, since the
-  re-check of the PR gate found real holes.
-- **Why later:** the user's call (2026-12-08), after the client refactor
-  shows what `pr-ready` costs on real code.
-- **Done when:** CLAUDE.md and `pr-ready` say which review each kind of
-  PR gets, approved by the user.
-
 ### Trim the per-call context floor
 
 - **What:** every call of every session starts with about 78k tokens of
@@ -809,8 +781,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     the choice is all projects or none.
   - Turn off the synced skills this repo doesn't use, if they can be
     turned off per project.
-  - CLAUDE.md's share: see "CLAUDE.md's PR steps into the `pr-ready`
-    skill" (above).
+  - CLAUDE.md's share: the PR steps moved into the `pr-ready` skill
+    (2026-12-09), which took CLAUDE.md from 16.7k to 14.8k characters.
 - **Why later:** the user's call (2026-12-09), after the phone check.
 - **Done when:** `/context` in a fresh session of this project shows the
   loaded tools, skills and memory under about 40k; the phone still
@@ -848,7 +820,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
      Each fix is an agent's, one per finding or small group: it writes
      the test, shows it fails without the fix (CLAUDE.md's scratch
      worktree check), makes the fix as a `--fixup` commit
-     (CLAUDE.md), and returns the commit and the test's name, not its
+     (`pr-ready`, step 3), and returns the commit and the test's name, not its
      logs. In the M2.3b2 code
      session (PR #118) the main thread spent about 90 calls at about
      150k each fixing 17 review findings this way by hand, more than a
@@ -937,10 +909,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     needs aprond and rex on the Mac), and a headless planner (it may
     stop for the user).
 - **Why later:** for the tools session, after M2.3b2 merges, so that
-  slice d is the first to run through it. With or after "CLAUDE.md's PR
-  steps into the `pr-ready` skill" and "Reviews scaled to the PR"
-  (above), so the steps and the review set are moved once, into the
-  workflow. Read the Workflow authoring reference (the
+  slice d is the first to run through it. The PR steps and the review
+  table are now in the `pr-ready` skill (2026-12-09): the workflow takes
+  them from there, so they live in one place. Read the Workflow authoring reference (the
   `workflow-authoring` skill) and try the
   merge event on a throwaway PR first: the outline was written from the
   tools' descriptions, not from a run.
