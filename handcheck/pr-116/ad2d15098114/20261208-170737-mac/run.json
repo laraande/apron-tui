@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 116,
+  "head": "ad2d15098114211cf887d8ddd3ed55526e229ab8",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "f15da12693918537c299981f3d157ae6de0e02a8",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-08T17:07:37-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3a.hc",
+      "sha256": "5957c5df7dc4e4c82ac83d05c7860ca505388b01c104c5d8439af0eb59cba9fa",
+      "checks": [
+        {
+          "label": "Enter sends, and the message shows when the server sends it back",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+J makes a new line, and the input grows a row",
+          "result": "pass"
+        },
+        {
+          "label": "a line that starts with / is not sent, and the draft stays",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+U deletes the line; // sends a line that starts with /",
+          "result": "pass"
+        },
+        {
+          "label": "the input grows to a third of the pane, then says what is out of view",
+          "result": "pass"
+        },
+        {
+          "label": "the draft stays with its room",
+          "result": "pass"
+        },
+        {
+          "label": "/set return lf says how to keep it, and Preferences show it",
+          "result": "pass"
+        },
+        {
+          "label": "Alt+k is Esc, then k: selection mode, one message up",
+          "result": "pass"
+        },
+        {
+          "label": "help lists Enter, Ctrl+J and /set return",
+          "result": "pass"
+        }
+      ],
+      "passed": 9,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=116",
+  "published_by": "laraande"
+}
