@@ -84,7 +84,7 @@ func TestBindingTable(t *testing.T) {
 			t.Errorf("%q is assumed, but no step of the recording script asks for it", k)
 		}
 	}
-	for a := actSend; a <= actMute; a++ {
+	for a := actSend; a <= actSetReturn; a++ {
 		if !seen[a] {
 			t.Errorf("action %d has no row", a)
 		}
@@ -123,13 +123,13 @@ func TestLookup(t *testing.T) {
 		{"esc", in, false, actSelect}, // the draft stays (§8.2)
 		{"esc", sel, true, actBack},
 		{"up", in, true, actSelect},
-		{"up", in, false, 0}, // input history: M2.3
+		{"up", in, false, actLineUp}, // the line above (M2.3a)
 		{"i", sel, true, actBack},
 		{"i", in, true, 0}, // types an i
 		{"j", sel, true, actScrollDown},
 		{"j", in, true, 0},
 		{"ctrl+u", in, true, actMembers},
-		{"ctrl+u", in, false, 0}, // deletes the line: M2.3
+		{"ctrl+u", in, false, actDeleteLine}, // deletes the line (M2.3a)
 		{"ctrl+c", sel, false, actQuit},
 		{"ctrl+k", in, false, actSwitcher},
 		{"1", sel, true, actRoomByNumber},
@@ -145,8 +145,8 @@ func TestLookup(t *testing.T) {
 		// mode only; in it, its own keys win.
 		{"left", sel, true, actRooms},
 		{"h", sel, true, actRooms},
-		{"left", in, true, 0}, // moves in the input: M2.3
-		{"h", in, true, 0},    // types an h
+		{"left", in, true, actLeft}, // moves in the input (M2.3a)
+		{"h", in, true, 0},          // types an h
 		{"j", rooms, true, actCursorDown},
 		{"down", rooms, true, actCursorDown},
 		{"k", rooms, true, actCursorUp},
@@ -184,7 +184,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
 		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Reconnect now", "Mouse capture on/off",
-		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Redraw", "Quit"}
+		"Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Edit the input", "Return key", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)
 	}

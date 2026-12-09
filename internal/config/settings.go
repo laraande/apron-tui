@@ -36,6 +36,8 @@ var Settings = []Setting{
 		`After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".`},
 	{"idle_after", "Away and idle", `"5m"`,
 		`Without a key for this long, the room on screen is no longer marked read. A time such as "5m", at most "24h".`},
+	{"return_key", "Typing", `"cr"`,
+		`What Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is for a terminal that sends Ctrl+J's byte for Return (some phone keyboards): it sends too. /set return lf changes it until apron-tui quits.`},
 	{"ascii", "Display", "true",
 		"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."},
 }

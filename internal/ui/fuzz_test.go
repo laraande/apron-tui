@@ -55,6 +55,7 @@ func FuzzShellView(f *testing.F) {
 					{ID: "q", Private: true, People: &client.People{Known: true, Others: []client.Person{{UserID: host, Name: title}, {UserID: draft, Name: paste}}}},
 				}}})
 			m.draft = []rune(draft)
+			m.discard = func(int, uint64) {}
 			check(t, m, width, height)
 			// Hostile records in the pane [S-M11]: names, text in both
 			// formats, a reply, reactions, an embed's label, and notices,
@@ -80,6 +81,13 @@ func FuzzShellView(f *testing.F) {
 					serverMsg{0, client.ServerChanged{Server: proto.Server{Title: title, Capabilities: []string{"status"}, Status: []string{draft, "dnd"}}}},
 					serverMsg{0, client.YourStatus{Value: title, Known: true}},
 					serverMsg{0, client.StatusResult{Asked: "dnd", Got: paste, Echoed: true}},
+					// A failed post (slice M2.3a): the server's message and the
+					// user's own text in a note, the text back in the input
+					// [S-M11]; and the count.
+					serverMsg{0, client.OutboxChanged{Entries: []client.OutboxEntry{
+						{Key: 1, Post: client.Post{RoomID: "a", Text: paste}, State: client.Failed,
+							Failure: &client.Failure{Cause: client.Rejected, Err: &proto.Error{Code: -32099, Message: title}}},
+						{Key: 2, Post: client.Post{Text: draft}, State: client.Queued}}}},
 					tea.BackgroundColorMsg{Color: color.White})
 				check(t, m, width, height)
 				for _, k := range []string{"esc", "k", "g", "space", "b", "G"} {

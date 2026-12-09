@@ -21,7 +21,7 @@ func TestTemplateSetsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Found || c.ASCII != nil || c.Notify != nil || c.NotifyAbout != nil || c.AwayAfter != 0 || c.IdleAfter != 0 || len(c.Unknown) > 0 {
+	if !c.Found || c.ASCII != nil || c.Notify != nil || c.NotifyAbout != nil || c.AwayAfter != 0 || c.IdleAfter != 0 || c.ReturnKey != "" || len(c.Unknown) > 0 {
 		t.Errorf("the template set something: %+v", c)
 	}
 }
@@ -44,7 +44,8 @@ func TestTemplateEachLineLoads(t *testing.T) {
 				t.Fatal(err)
 			}
 			set := map[string]bool{"notify": c.Notify != nil, "notify_about": c.NotifyAbout != nil,
-				"away_after": c.AwayAfter != 0, "idle_after": c.IdleAfter != 0, "ascii": c.ASCII != nil}
+				"away_after": c.AwayAfter != 0, "idle_after": c.IdleAfter != 0, "ascii": c.ASCII != nil,
+				"return_key": c.ReturnKey != ""}
 			if _, ok := set[s.Key]; !ok {
 				t.Fatalf("%s is not checked here: add it to set", s.Key)
 			}

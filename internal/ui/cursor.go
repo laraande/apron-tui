@@ -126,7 +126,7 @@ func (m *Shell) settleRooms() {
 	}
 	room, focus := m.sideShape(m.sideBuf)
 	m.sideBuf = room
-	m.sideTop, _, _ = sideWindow(room, m.height-3, focus, m.sideTop)
+	m.sideTop, _, _ = sideWindow(room, m.bodyHeight(), focus, m.sideTop)
 }
 
 // sideWindow picks the sidebar's visible rows: n rows from first, out of

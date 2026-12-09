@@ -157,7 +157,7 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		ascii = *cfg.ASCII
 	}
 	opts := ui.Options{ASCII: ascii, NoColor: env.getenv("NO_COLOR") != "",
-		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter}
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf"}
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
 	// with M4, and say so once.
@@ -204,7 +204,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 	}
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
-		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, Unknown: cfg.Unknown,
+		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
 			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At, Settings: ch.Settings}

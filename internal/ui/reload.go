@@ -229,6 +229,10 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	if n.ReturnLF != was.ReturnLF || prefReturn(n) != prefReturn(was) {
+		// The file changed return_key: it wins over /set return (input.go).
+		m.opts.ReturnLF, m.returnSet = n.ReturnLF, returnFromConfig
+	}
 	switch {
 	case was.Status && !n.Status:
 		st := &m.record
@@ -274,10 +278,20 @@ func prefsDiff(a, b *Prefs) []string {
 		{"away_after", a.AwayAfter.String(), b.AwayAfter.String()},
 		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
+		{"return_key", a.ReturnKey, b.ReturnKey},
 	} {
 		if d.x != d.y {
 			out = append(out, d.name)
 		}
 	}
 	return out
+}
+
+// prefReturn is return_key as config.toml sets it: "" when unset, so that
+// a file that comes to set "cr" wins over /set return lf too.
+func prefReturn(o Options) string {
+	if o.Prefs == nil {
+		return ""
+	}
+	return o.Prefs.ReturnKey
 }

@@ -678,3 +678,33 @@ func TestMakeDir(t *testing.T) {
 		t.Errorf("again: %v", err)
 	}
 }
+
+// config.toml's return_key (docs/DESIGN.md §8.3; slice M2.3a): "cr" or
+// "lf"; unset is ""; anything else is an error that names the file and
+// the key.
+func TestLoadReturnKey(t *testing.T) {
+	for _, tc := range []struct {
+		body, want string
+		err        bool
+	}{
+		{"", "", false},
+		{"return_key = \"cr\"\n", "cr", false},
+		{"return_key = \"lf\"\n", "lf", false},
+		{"return_key = \"LF\"\n", "", true},
+		{"return_key = \"crlf\"\n", "", true},
+		{"return_key = true\n", "", true},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err {
+			if err == nil || !strings.Contains(err.Error(), ConfigFile) || !strings.Contains(err.Error(), "return_key") {
+				t.Errorf("%q: err %v, want one naming %s and return_key", tc.body, err, ConfigFile)
+			}
+			continue
+		}
+		if err != nil || c.ReturnKey != tc.want || slices.Contains(c.Unknown, "return_key") {
+			t.Errorf("%q: ReturnKey %q, unknown %v, err %v; want %q", tc.body, c.ReturnKey, c.Unknown, err, tc.want)
+		}
+	}
+}

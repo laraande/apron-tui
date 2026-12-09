@@ -1,0 +1,21 @@
+[1mExample Chat[m  [2m│[m                                             
+[2mchat.example[m  [2m│[m                                             
+[7m1 [m[7m🔒 ada, bob[m [2m│[m                                             
+[2m2 [m#design-re… [2m│[m                                             
+[2m3 [m#general    [2m│[m                                             
+[2m4 [m#ops        [2m│[m                                             
+[2m5 [m[2m ↳ [mdeploy … [2m│[m                                             
+[2m6 [m[2m ↳ [mpager r… [2m│[m                                             
+[2m7 [m#random  [2m …[m [2m│[m                                             
+              [2m│[m                                             
+[1mHome Lab[m      [2m│[m                                             
+[2m↓ 5 more[m      [2m│[m                                             
+[2m──────────────┴─────────────────────────────────[m[33m ↑ 4 more [m[2m──[m
+  line e of the release notes                               
+  line f of the release notes                               
+  line g of the release notes                               
+  line h of the release notes                               
+  line i of the release notes                               
+  line j of the release notes                               
+[1;44;30m INSERT [m live[2m · [mExample Chat       [2mEsc select · Ctrl+K rooms[m
+-- cursor 29,18

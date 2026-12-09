@@ -40,7 +40,7 @@ func TestHelpListsWorkingBindings(t *testing.T) {
 			}
 		}
 		for _, c := range r.commands {
-			if in := len(listed[c]) > 0; in != (r.works && commandsWork) {
+			if in := len(listed[c]) > 0; in != (r.works && (commandsWork || r.cmdWorks)) {
 				t.Errorf("%s: command %s listed %v", r.name, c, in)
 			}
 		}
@@ -140,24 +140,25 @@ func TestHelpFilter(t *testing.T) {
 		want   []string // the names listed
 	}{
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
-			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Selection mode", "Selection mode, input empty",
-			"Delete backward", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
+			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Send", "New line", "Selection mode", "Selection mode, input empty",
+			"Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry (on a failure row)", "This help",
 			"Preferences", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, then type",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume"}},
+			"Read config.toml again, apply it", "Pause notifications, or resume", "What Return does: cr, or lf where it sends \\n"}},
+		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message", "Newest message", "Back to the messages"}},
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Delete backward"}},
+		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "New line", "Delete backward", "Delete the line"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
 			"Room by number", "Last room", "Mute or unmute this room"}},
 		{"status", []string{"Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},
 		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
-		{"left", []string{"Rooms in the sidebar"}},                              // ← by its name (M2.2d4)
+		{"left", []string{"Cursor left", "Rooms in the sidebar"}},               // ← by its name (M2.2d4)
 		{"alt+1-9", []string{"Room by number"}},
 		{"zzz", nil},
 	} {

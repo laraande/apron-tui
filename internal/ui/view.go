@@ -352,27 +352,37 @@ func sidebarWidth(w int) int {
 func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	g := m.glyphs()
 	side := sidebarWidth(w)
-	body := h - 3 // the rule, the input, the status bar
+	in, cx, cy := m.inputLines(w, h)
+	body := h - 2 - len(in) // the rule, the input, the status bar
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
+	// The rule; on it, at the right, the input's rows out of view
+	// (slice M2.3a, decision 2A).
+	more := m.inputMore(w, h)
+	mw := sanitize.Line(more).Width()
+	tail := line{}
+	if mw > 0 && mw+2 < w-side-1 {
+		tail = line{glyph(more, stWarn), glyph(strings.Repeat(g.hrule, 2), stFaint)}
+	}
+	rest := max(w-side-1-tail.width(), 0)
 	if side > 0 {
 		sl := m.sidebar(side, body)
 		for i := range body {
 			out = append(out, append(append(sl[i], glyph(g.vrule, stFaint), glyph(" ", stPlain)), pane[i]...).fit(w))
 		}
-		out = append(out, line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, max(w-side-1, 0)), stFaint)})
+		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
 	} else {
 		// No sidebar: a one-line header names where the pane is (§8.1).
 		out = append(out, m.header(w).fit(w))
 		out = append(out, pane...)
-		out = append(out, line{glyph(strings.Repeat(g.hrule, w), stFaint)})
+		out = append(out, append(line{glyph(strings.Repeat(g.hrule, rest+1), stFaint)}, tail...).fit(w))
 	}
-	in, cx := m.input(w)
-	out = append(out, in, m.status(w))
+	out = append(out, in...)
+	out = append(out, m.status(w))
 	var cur *tea.Cursor
 	if m.top() == modeInput {
-		cur = tea.NewCursor(cx, h-2)
+		cur = tea.NewCursor(cx, h-1-len(in)+cy)
 	}
 	return out, cur
 }
@@ -709,25 +719,11 @@ func cutLeft(raw string, cells int) sanitize.Safe {
 // 253 bytes, and a path for the label is cut long before this.
 const maxHost = 1 << 12
 
-// input draws the input line, the end of the draft in view, and returns
-// the cursor's column.
-func (m *Shell) input(w int) (line, int) {
-	g := m.glyphs()
-	pst := stFaint
-	if m.top() == modeInput {
-		pst = stBold
-	}
-	p := glyph(g.prompt, pst)
-	room := w - p.text.Width() - 1 // a cell for the cursor
-	d := sanitize.Tail(string(m.draft), room)
-	l := line{p, sp(d, stPlain)}
-	return l.fit(w), p.text.Width() + d.Width()
-}
-
 // status draws the status bar: the badge (always leftmost), then by
 // priority the connection state and the server, and the key hint on the
 // right. What does not fit is dropped from the right; the hint goes first
-// (§8.1). The outbox count and the typing line come later (M2.3, M3).
+// (§8.1). The outbox's count is with the pause (slice M2.3a); the typing
+// line comes later (M3).
 func (m *Shell) status(w int) line {
 	g := m.glyphs()
 	top := m.top()
@@ -839,8 +835,14 @@ func (m *Shell) status(w int) line {
 	// name, never dropped before them; a notice is cut first.
 	paused := ""
 	if !m.welcome {
-		// With dnd before it (slice M2.2h5, decision 6A).
+		// With dnd before it (slice M2.2h5, decision 6A), and the posts
+		// that wait before both (slice M2.3a: "2 unsent").
 		paused = m.quietText()
+		if u := m.unsentText(); u != "" && paused != "" {
+			paused = u + g.sep + paused
+		} else if u != "" {
+			paused = u
+		}
 	}
 	sepW0 := sanitize.Line(g.sep).Width()
 	pausedW := 0
@@ -856,6 +858,16 @@ func (m *Shell) status(w int) line {
 	if a := m.away(); a != "" && !m.welcome {
 		// Not attended (the M2.2f mockup's decision 3A), in every mode.
 		hints, hintSt = []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a}, stWarn
+	}
+	switch {
+	case m.welcome:
+	case m.quitArmed:
+		// Ctrl+C with unsent posts (the M2.3a mockup's decision 5A),
+		// in every mode, until another key.
+		hints, hintSt = []string{m.unsentText() + g.sep + "Ctrl+C again quits and drops them", "Ctrl+C again quits", "Ctrl+C quits"}, stWarn
+	case m.lfHint && top == modeInput && m.menu == nil:
+		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
+		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
 	}
 	sepW := sanitize.Line(g.sep).Width()
 	need := func(n int, withHint bool) int {

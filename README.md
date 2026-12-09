@@ -71,8 +71,31 @@ connecting one in a later version, as `login` and `tail` do), or an account file
 screen that explains addresses. Signing in from inside the UI comes later:
 for now, quit and run `apron-tui login <address>`.
 
-So far the UI lists your rooms and moves between them; messages and
-sending come in the next versions. What it has:
+So far the UI lists your rooms, shows their messages, and sends yours;
+replies, reactions and commands come in the next versions. What it has:
+
+- **Typing and sending:** type in the input at the bottom and `Enter`
+  sends to the room in view. `Ctrl+J` (or `Shift+Enter` and `Alt+Enter`,
+  where the terminal sends them) starts a new line; the input grows with
+  its text up to a third of the screen, and then the rule above it says
+  how many lines are out of view (`↑ 5 more`). `←`/`→` move in the text,
+  `↑`/`↓` move between its lines, `Backspace` (or `Ctrl+H`) deletes, and
+  `Ctrl+U` deletes the line the cursor is on. Each room keeps its own
+  draft while apron-tui runs. Your message shows once the server sends it
+  back; until then the status bar counts what waits (`2 unsent`), also
+  while the connection is down: it is sent when apron-tui is connected
+  again. If the server refuses a message, a note from apron-tui in the
+  room says why and holds the text, which is also put back in the input
+  when that is empty. `Ctrl+C` with unsent messages says so, and quits on
+  a second `Ctrl+C`; the unsent messages are lost.
+- **A line that starts with `/`** is a command. Commands come in a later
+  version, so for now such a line is not sent, and the status bar says
+  so; start it with `//` to send a message that starts with `/`. The one
+  command so far is `/set return lf` (and `/set return cr`), for a
+  terminal where Return makes a new line instead of sending (some phone
+  keyboards send `Ctrl+J`'s byte for Return; the status bar then says
+  `Return made a new line? /set return lf`). It lasts until apron-tui
+  quits; `return_key` in [Settings](#settings) keeps it.
 
 - **Rooms:** the sidebar lists each server's joined rooms, alphabetically,
   with threads indented under their room (`↳`) and `🔒` on private rooms.
@@ -207,9 +230,8 @@ sending come in the next versions. What it has:
   a server that keeps another value is shown as it is, and the status
   bar says so. Under 60 columns there is no sidebar: `/status` comes
   with the commands.
-- **Keys that work now:** `Ctrl+C` quits, `Ctrl+T` reconnects at once
-  instead of waiting, `Ctrl+L` redraws, `Backspace` (or `Ctrl+H`) deletes.
-  Text you type stays in the input; `Enter` does not send yet.
+- **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
+  waiting, `Ctrl+L` redraws.
 
 `NO_COLOR` (any value) draws without color: the mode badge is in reverse
 video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
@@ -218,7 +240,9 @@ see [Settings](#settings).
 
 In tmux, a lone `Esc` arrives only after tmux's `escape-time`
 (`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
-input enters selection mode without the wait.
+input enters selection mode without the wait. The other way round, `Esc`
+then a key typed quickly can arrive as `Alt` and that key: in the input,
+apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
 
 ## `apron-tui login`
 
@@ -590,6 +614,11 @@ idle_after = "15m"
 - `idle_after`: how long without a key the terminal stays in use; after
   that, the room on screen is no longer marked read. The default is
   `"5m"`.
+- `return_key`: what Return does. `"cr"`, the default: Return sends and
+  `Ctrl+J` makes a new line. `"lf"` is for a terminal that sends `Ctrl+J`'s
+  byte for Return, as some phone keyboards do: there `Ctrl+J` sends too.
+  When Return makes a new line instead of sending, the status bar says so,
+  and `/set return lf` changes it until apron-tui quits.
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.

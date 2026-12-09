@@ -56,6 +56,14 @@ const (
 	actMute  // mute or unmute the sidebar cursor's room
 	// Your status (slice M2.2h5).
 	actStatus // choose your status on the sidebar cursor's server heading
+	// The input's editing keys (slice M2.3a).
+	actLeft       // the cursor back one character
+	actRight      // the cursor on one character
+	actLineUp     // the cursor to the line above, in a draft of several lines
+	actLineDown   // the cursor to the line below
+	actDeleteLine // Ctrl+U on a draft: delete the cursor's line
+	// /set return cr|lf (slice M2.3a): the one command before M3's.
+	actSetReturn
 )
 
 // scope is where a key has its binding.
@@ -90,10 +98,13 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
+	// cmdWorks marks a row whose commands work before M3's commands
+	// (commandsWork): /set return, slice M2.3a.
+	cmdWorks bool
 }
 
 // commandsWork reports whether slash commands can be typed yet; they come
-// with the input in M2.3, and until then the help lists none.
+// with M3, and until then the help lists only the rows marked cmdWorks.
 const commandsWork = false
 
 // rowOf is the table's row of a; nil for none.
@@ -127,8 +138,11 @@ func digits() []binding {
 
 // bindings is the table. The order is the design's.
 var bindings = []row{
-	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}},
-	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}},
+	// Return and Ctrl+J (slice M2.3a): in a terminal without keyboard
+	// enhancements Return arrives as \r ("enter") and Ctrl+J as \n
+	// ("ctrl+j"); return_key decides what \n does (input.go).
+	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}, works: true},
+	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}, works: true, help: "New line"},
 	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true},
 	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}, works: true},
 	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}, works: true},
@@ -175,6 +189,15 @@ var bindings = []row{
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}},
 	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}},
 	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
+	// The input's editing keys (slice M2.3a, the mockup's smaller
+	// choices). Up in an empty input is selection mode (actSelect, the
+	// row before); Ctrl+U on an empty input is the member list (M4).
+	{act: actLeft, name: "Edit the input", keys: []binding{always("left", inInput)}, works: true, help: "Cursor left"},
+	{act: actRight, name: "Edit the input", keys: []binding{always("right", inInput)}, works: true, help: "Cursor right"},
+	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Line above, in a draft"},
+	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
+	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
+	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, cmdWorks: true, help: "What Return does: cr, or lf where it sends \\n"},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},
 	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true},
 }
