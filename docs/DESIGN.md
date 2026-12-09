@@ -2291,7 +2291,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   mockup's decision 3A). The client does not switch by itself: a guess in
   either direction would send a half-written message or never send one.
 - A `\n` that directly follows a `\r` is the same key press: the key
-  right before it, within 30 ms (both come in one read).
+  right before it, within 30 ms (both come in one read). This holds with
+  keyboard enhancements too, where `Ctrl+J` is an escape sequence and a
+  bare `\n` after a `\r` can only be a terminal's `\r\n` (found by the
+  M2.3c hand check in rex).
 - The prompts of `login` (address, scheme choice, token, the paste) accept
   any of the three as "done".
 
