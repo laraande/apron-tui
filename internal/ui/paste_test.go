@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/client"
 )
 
 // pasteOf is n lines, "line 1" to "line n", each ending in a line break.
@@ -39,7 +42,7 @@ func TestPasteAsksOver20Lines(t *testing.T) {
 	}
 	m, _ = inputShell(Options{}, 100, 30)
 	feed(m, tea.PasteMsg{Content: pasteOf(21)})
-	if m.top() != modeConfirm || len(m.draft) != 0 || m.confirm.lead != "21 lines pasted" {
+	if m.top() != modeConfirm || len(m.draft) != 0 || m.confirm.question != "paste 21 lines as a code block? y/N" {
 		t.Fatalf("21 lines: mode %v, draft %q, confirm %+v", m.top(), string(m.draft), m.confirm)
 	}
 	// Blank lines count; line breaks at the end do not.
@@ -50,7 +53,7 @@ func TestPasteAsksOver20Lines(t *testing.T) {
 	}
 	m, _ = inputShell(Options{}, 100, 30)
 	feed(m, tea.PasteMsg{Content: strings.Repeat("\n", 5) + pasteOf(16) + "\n\n\n"})
-	if m.top() != modeConfirm || m.confirm.lead != "21 lines pasted" {
+	if m.top() != modeConfirm || m.confirm.question != "paste 21 lines as a code block? y/N" {
 		t.Errorf("5 blank lines and 16 more: mode %v, confirm %+v", m.top(), m.confirm)
 	}
 }
@@ -216,10 +219,10 @@ func TestPasteHostile(t *testing.T) {
 	}
 }
 
-// TestConfirmGolden: the question's row over the input, the paste dim in
-// the input, the badge of the mode below (INSERT), and the keys in the
-// status bar (docs/DESIGN.md §8.2; [UX-4] the confirm golden; decision
-// 1A of the M2.3c mockup).
+// TestConfirmGolden: the question in the status bar after the badge of the
+// mode below (INSERT), its keys on the right, and the paste dim in the
+// input (docs/DESIGN.md §8.2; [UX-4] the confirm golden; option A, agreed
+// 2026-12-09, in place of decision 1A of the M2.3c mockup).
 func TestConfirmGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -285,5 +288,130 @@ func TestPasteBlockNoRoom(t *testing.T) {
 	}
 	if m.notice == nil || !strings.Contains(m.notice.text.String(), "left out") {
 		t.Errorf("notice %+v", m.notice)
+	}
+}
+
+// A question is in the status bar (option A, agreed 2026-12-09), not in a
+// row over the input, and what does not fit goes in order: the keys,
+// the long form of the question, then the badge. A notice takes the keys'
+// place.
+func TestAskStatus(t *testing.T) {
+	for _, c := range []struct {
+		w    int
+		want string
+	}{
+		{100, " INSERT  paste 21 lines as a code block? y/N" + strings.Repeat(" ", 44) + "y yes · n no"},
+		{58, " INSERT  paste 21 lines as a code block? y/N  y yes · n no"},
+		{57, " INSERT  paste 21 lines as a code block? y/N             "},
+		{44, " INSERT  paste 21 lines as a code block? y/N"},
+		{43, " INSERT  paste as a code block? y/N        "},
+		{34, " paste as a code block? y/N       "},
+		{30, " paste as a code block? y/N   "},
+	} {
+		m, _ := inputShell(Options{}, c.w, 26)
+		feed(m, tea.PasteMsg{Content: pasteOf(21)})
+		if got := linePlain(m.status(c.w)); got != c.want {
+			t.Errorf("%d columns:\n got %q\nwant %q", c.w, got, c.want)
+		}
+	}
+	// Ctrl+C's question moves nothing: above the input (dim while it
+	// asks), the screen is as it was.
+	m, _ := outShell(Options{}, 72, 24)
+	feed(m, outboxOf(post(1, "a", client.Queued)))
+	before := m.View().Content
+	keys(m, "ctrl+c")
+	after := m.View().Content
+	if b, a := strings.Split(before, "\n"), strings.Split(after, "\n"); len(a) != len(b) || strings.Join(a[:len(a)-2], "\n") != strings.Join(b[:len(b)-2], "\n") {
+		t.Errorf("Ctrl+C's question changed more than the input and the status bar:\n%s\n---\n%s", before, after)
+	}
+	m, _ = inputShell(Options{}, 100, 30)
+	feed(m, tea.PasteMsg{Content: pasteOf(21)}, tea.PasteMsg{Content: "x"})
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  paste 21 lines") || !strings.HasSuffix(got, "! a paste while asking was left out") {
+		t.Errorf("a notice while asking: %q", got)
+	}
+}
+
+// The quit question narrows in the same order (found in the spec review):
+// once its long part is gone, the keys do not come back.
+func TestAskStatusQuitOrder(t *testing.T) {
+	for _, c := range []struct {
+		w    int
+		want string
+	}{
+		{68, " INSERT  quit and drop 2 unsent, 1 may still post? y/N  y yes · n no"},
+		{67, " INSERT  quit and drop 2 unsent, 1 may still post? y/N"},
+		{54, " INSERT  quit and drop 2 unsent, 1 may still post? y/N"},
+		{53, " INSERT  quit and drop 2 unsent? y/N"},
+		{36, " INSERT  quit and drop 2 unsent? y/N"},
+		{35, " quit and drop 2 unsent? y/N"},
+	} {
+		m, _ := outShell(Options{}, c.w, 26)
+		feed(m, outboxOf(written(post(1, "a", client.Sending), time.Now()), post(2, "b", client.Queued)))
+		keys(m, "ctrl+c")
+		if got := strings.TrimRight(linePlain(m.status(c.w)), " "); got != c.want {
+			t.Errorf("%d columns:\n got %q\nwant %q", c.w, got, c.want)
+		}
+	}
+}
+
+// A notice while asking keeps its place where the short question leaves
+// room for it (found in the spec review): at 72 columns the second paste
+// is not left out without a word.
+func TestAskStatusNoticeShortens(t *testing.T) {
+	m, _ := inputShell(Options{}, 72, 24)
+	feed(m, tea.PasteMsg{Content: pasteOf(21)}, tea.PasteMsg{Content: "x"})
+	if got, want := linePlain(m.status(72)), " INSERT  paste as a code block? y/N  ! a paste while asking was left out"; got != want {
+		t.Errorf("72 columns:\n got %q\nwant %q", got, want)
+	}
+}
+
+// A question over an overlay keeps the overlay drawn (found in the spec
+// review): the badge names the mode below, which stays on screen.
+func TestAskOverOverlay(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	feed(m, outboxOf(post(1, "a", client.Queued)))
+	keys(m, "f1")
+	if m.top() != modeHelp {
+		t.Fatalf("F1: %s", badges(m))
+	}
+	before := m.View().Content
+	keys(m, "ctrl+c")
+	after := m.View().Content
+	b, a := strings.Split(before, "\n"), strings.Split(after, "\n")
+	if strings.Join(a[:len(a)-1], "\n") != strings.Join(b[:len(b)-1], "\n") {
+		t.Errorf("the question over help changed more than the status bar:\n%s\n---\n%s", before, after)
+	}
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " HELP  quit and drop 1 unsent? y/N") {
+		t.Errorf("status bar %q", got)
+	}
+}
+
+// The away hint shows in every mode (the M2.2f mockup's decision 3A),
+// a question's too, in the keys' place (found in the code review).
+func TestAskStatusAway(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	feed(m, outboxOf(post(1, "a", client.Queued)))
+	keys(m, "ctrl+c")
+	feed(m, tea.BlurMsg{})
+	m.focusOutAt = m.clock().Add(-time.Hour)
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  quit and drop 1 unsent? y/N") || !strings.HasSuffix(got, "away · not marking read · any key") {
+		t.Errorf("away while asking: %q", got)
+	}
+}
+
+// Ctrl+C over a paste question keeps the paste in the input, so the pane
+// does not move (found in the code review); n brings the paste question
+// back.
+func TestAskQuitOverPasteKeepsInput(t *testing.T) {
+	m, _ := outShell(Options{}, 72, 30)
+	feed(m, outboxOf(post(1, "a", client.Queued)), tea.PasteMsg{Content: pasteOf(30)})
+	h := m.bodyHeight()
+	keys(m, "ctrl+c")
+	if !m.confirm.quit || m.bodyHeight() != h {
+		t.Errorf("Ctrl+C over the paste question: quit %v, %d rows above the rule, was %d", m.confirm.quit, m.bodyHeight(), h)
+	}
+	keys(m, "n")
+	if m.confirm == nil || m.confirm.quit || m.bodyHeight() != h {
+		t.Errorf("n: confirm %+v, %d rows, was %d", m.confirm, m.bodyHeight(), h)
 	}
 }

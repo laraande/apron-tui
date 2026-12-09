@@ -602,7 +602,8 @@ Idle ─> Connecting ─> AwaitServer ─> SigningIn ─> Listing ─> Live
 SignedOut  <── auth `denied`, or an id-less `denied` error (no automatic retry, §1.1)
 ```
 
-The status bar always shows the state and, when there is one, the reason:
+The status bar always shows the state and, when there is one, the reason
+(except while a question asks, D§8.2, or a result shows for 10 s, D§8.1):
 `connecting`, `signing in`, `syncing`, `live`,
 `reconnecting in 12s (connection refused) · Ctrl+T now`, `signed out · Enter to
 sign in`, plus the server's `title`. The last error also goes to the per-server
@@ -902,9 +903,9 @@ Rules:
     such row (N117), nor does a late result for a user signed out since;
     a sign-in as another account drops the rows.
   - **Quitting** (decision 4A): `Ctrl+C` (and `/quit`, M3) with any entry
-    asks in the question row over the input: `2 unsent, 1 may still post ·
-    quit and drop them? y/N` (`may still post`: written with no answer;
-    the lead goes when the row is too narrow). The count follows the
+    asks in the status bar (D§8.2 Confirm): `quit and drop 2 unsent, 1
+    may still post? y/N` (`may still post`: written with no answer; it
+    goes when the bar is too narrow). The count follows the
     outbox while the question is open, and with nothing left the
     question closes. `n`, `Esc` and Enter keep
     them; a second `Ctrl+C` quits; a question open before it (a paste)
@@ -2088,6 +2089,11 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   on the right (M2.2b mockup). While the terminal is not attended (D§4.5)
   the hint is `away · not marking read · any key` (or `idle`), in the
   warning color, shorter where it does not fit (M2.2f mockup).
+  While a question asks (D§8.2 Confirm), it takes every item after the
+  badge, until it is answered: the state, the title, the outbox count
+  (the question says it once), the pause and `dnd`, and the reason. On
+  the right, the question's keys, or in their place a notice, or else
+  the away hint.
 - **Lines:** a `│` between the sidebar and the pane and a `─` above the
   input, joined by `┴` (ASCII `|`, `-`, `+`). They cost one column and one
   row, and work without color (M2.2b mockup).
@@ -2147,7 +2153,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then the input); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
-| Confirm | (as below it) | `d`, quit with unsent (`2 unsent · quit and drop them? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | Inline, on the row it is about: for the input, a row over the rule above it (the M2.3c mockup's decision 1A), with the status bar's hint `y yes · n no`. Other keys do nothing while it asks; `Ctrl+C` still quits |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
@@ -2166,7 +2172,8 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
    without switching (M2.2d4 mockup).
 
 `Esc` never discards typed text. Every overlay shows its exit key in its frame
-(`Esc close`). The badge is always the leftmost item of the status bar.
+(`Esc close`). The badge is always the leftmost item of the status bar;
+only a question too wide for a narrow bar drops it (Confirm, above).
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
@@ -2370,9 +2377,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
     together with its Return in one write; treating that as a paste would
     make Return never send (V-UX-3). The cost: one pasted line that ends in a
     line break is sent, as it would be in a shell.
-- A paste of more than 20 lines asks `paste as a code block? y/N` (the
-  M2.3c mockup; it read `send as a code block?`, which a paste that never
-  sends cannot be). The lines count blank ones, not line breaks at the
+- A paste of more than 20 lines asks `paste 21 lines as a code block? y/N`
+  in the status bar (D§8.2). DESIGN first read `send as a code block?`,
+  which a paste that never sends cannot be; the M2.3c mockup changed it. The lines count blank ones, not line breaks at the
   end. While it asks, the paste shows faint in the input at the cursor,
   and another paste is left out, the status bar saying so. `y` puts it in
   the input as a fenced code block (2A), on lines of its own at the

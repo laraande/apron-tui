@@ -333,7 +333,13 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		return m.welcomeLines(w, h)
 	}
 	out, cur := m.shellLines(w, h)
-	switch m.top() {
+	top := m.top()
+	if m.asking() && len(m.stack) > 1 {
+		// A question over an overlay keeps it drawn: the badge names it
+		// (found in the spec review). Its keys wait, so no cursor.
+		top = m.stack[len(m.stack)-2]
+	}
+	switch top {
 	case modeHelp:
 		cur = m.overlayHelp(out, w, h)
 	case modeSwitch:
@@ -344,6 +350,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	}
 	if m.menu != nil {
 		m.overlayMenu(out, w, h)
+		cur = nil
+	}
+	if m.asking() {
 		cur = nil
 	}
 	return out, cur
@@ -366,8 +375,7 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	g := m.glyphs()
 	side := sidebarWidth(w)
 	in, cx, cy := m.inputLines(w, h)
-	ask := m.askLines(w)
-	body := h - 2 - len(in) - len(ask) // the question, the rule, the input, the status bar
+	body := h - 2 - len(in) // the rule, the input, the status bar
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
@@ -390,7 +398,6 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		out = append(out, m.header(w).fit(w))
 		out = append(out, pane...)
 	}
-	out = append(out, ask...)
 	if side > 0 {
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
 	} else {
@@ -403,26 +410,6 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		cur = tea.NewCursor(cx, h-1-len(in)+cy)
 	}
 	return out, cur
-}
-
-// askLines is the open question's row, over the rule and the input it is
-// about (docs/DESIGN.md §8.2: inline, on the row it is about; decision 1A
-// of the M2.3c mockup): " 21 lines pasted · paste as a code block? y/N",
-// the question bold. None while no question is open. The texts are the
-// shell's own; a narrow screen cuts the lead first.
-func (m *Shell) askLines(w int) []line {
-	if m.askRows() == 0 {
-		return nil
-	}
-	c := m.confirm
-	q := glyph(c.question, stAsk)
-	l := line{glyph(" ", stPlain), q}
-	if c.lead != "" {
-		if lead := glyph(" "+c.lead+m.glyphs().sep, stWarn); lead.text.Width()+q.text.Width() <= w {
-			l = line{lead, q}
-		}
-	}
-	return []line{l.fit(w)}
 }
 
 // name is how server s is named (N78, as the web client does): its title,
@@ -783,6 +770,9 @@ func (m *Shell) status(w int) line {
 		st = badgePrefs
 	}
 	badge := glyph(" "+top.badge()+" ", st)
+	if m.asking() {
+		return m.askStatus(w, badge)
+	}
 	var items []sanitize.Safe
 	var hint string
 	var hints []string       // in place of hint: the first that fits
@@ -871,10 +861,6 @@ func (m *Shell) status(w int) line {
 		if m.menu != nil {
 			hints = []string{"Esc back"}
 		}
-		if m.askRows() > 0 {
-			// The question's keys (the M2.3c mockup).
-			hints, hint = nil, "y yes"+g.sep+"n no"
-		}
 		if n := m.notice; n != nil {
 			// In place of the state and the server's name (the M2.2h3
 			// mockup); the reason waits.
@@ -912,10 +898,10 @@ func (m *Shell) status(w int) line {
 	}
 	switch {
 	case m.welcome:
-	case m.lfHint && top == modeInput && m.menu == nil && m.askRows() == 0:
+	case m.lfHint && top == modeInput && m.menu == nil:
 		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
 		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
-	case top == modeInput && m.menu == nil && m.askRows() == 0 && m.outAttention():
+	case top == modeInput && m.menu == nil && m.outAttention():
 		// A post of this room failed or has no reply for 30 s: Up
 		// reaches it first (the M2.3b2 mockup's decision 2B).
 		hints, hintSt = []string{g.up + "retry or discard"}, stWarn
@@ -980,6 +966,63 @@ func (m *Shell) status(w int) line {
 		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
 	}
 	return l.fit(w)
+}
+
+// askStatus is the status bar while a question is open (option A, agreed
+// 2026-12-09, in place of the M2.3c mockup's row over the input): the
+// badge of the mode below, the question in place of everything else on
+// the left (the state, the name, the count, the pause), bold in the
+// warning color, and its keys on the right. What does not fit goes in
+// this order: the keys (the question ends with y/N), the question's long
+// form for its short one (`, 1 may still post`, `21 lines`), then the
+// badge. A notice meanwhile (a paste left out), or else the away hint
+// (the M2.2f mockup's decision 3A, in every mode), takes the keys' place
+// and is worth more than them: the short question is tried with it
+// before it goes.
+func (m *Shell) askStatus(w int, badge seg) line {
+	g := m.glyphs()
+	c := m.confirm
+	short := c.short
+	if short == "" {
+		short = c.question
+	}
+	var says []seg // in place of the keys: a notice, or the away hint, longest first
+	if n := m.notice; n != nil {
+		says = []seg{sp(n.text, n.st)}
+	} else if a := m.away(); a != "" {
+		for _, h := range []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a} {
+			says = append(says, glyph(h, stWarn))
+		}
+	}
+	type try struct {
+		q     string
+		right *seg
+	}
+	var tries []try
+	if len(says) == 0 {
+		keys := glyph("y yes"+g.sep+"n no", stFaint)
+		tries = []try{{c.question, &keys}, {c.question, nil}, {short, nil}}
+	} else {
+		for _, q := range []string{c.question, short} {
+			for i := range says {
+				tries = append(tries, try{q, &says[i]})
+			}
+		}
+		tries = append(tries, try{c.question, nil}, try{short, nil})
+	}
+	for _, t := range tries {
+		l := line{badge, glyph(" ", stPlain), glyph(t.q, stAsk)}
+		if t.right == nil {
+			if l.width() <= w {
+				return l.fit(w)
+			}
+			continue
+		}
+		if gap := w - l.width() - t.right.text.Width(); gap >= 2 {
+			return append(l, glyph(strings.Repeat(" ", gap), stPlain), *t.right).fit(w)
+		}
+	}
+	return line{glyph(" ", stPlain), glyph(short, stAsk)}.fit(w)
 }
 
 // minReason is the fewest cells worth showing of a reason in the status

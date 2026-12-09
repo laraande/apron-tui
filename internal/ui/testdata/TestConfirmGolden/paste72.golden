@@ -11,8 +11,8 @@
 [1mHome Lab[m      [2m│[m                                                         
 [2mhome.example[m  [2m│[m                                                         
 [2m8 [m#rm-1a07d4  [2m│[m                                                         
-[2m↓ 4 more[m      [2m│[m                                                         
-[33m 21 lines pasted · [m[1;33mpaste as a code block? y/N[m                           
+[2m9 [m#rm-4f2a91  [2m│[m                                                         
+[2m↓ 3 more[m      [2m│[m                                                         
 [2m──────────────┴────────────────────────────────────────────[m[33m ↓ 14 more [m[2m──[m
 [2m› [msee the script:[2mline 1[m                                                 
   [2mline 2[m                                                                
@@ -21,5 +21,5 @@
   [2mline 5[m                                                                
   [2mline 6[m                                                                
   [2mline 7[m                                                                
-[1;44;30m INSERT [m live[2m · [mExample Chat                                [2my yes · n no[m
+[1;44;30m INSERT [m [1;33mpaste 21 lines as a code block? y/N[m                [2my yes · n no[m
 -- no cursor
