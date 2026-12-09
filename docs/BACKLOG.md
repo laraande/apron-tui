@@ -132,23 +132,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the opt-in test covers a new account, a sign-in, and both
   N59 addition paths, and CI runs it (or the PR says why not yet).
 
-### Scheduled vulnerability checks
-
-- **What:** govulncheck's result showed only in the Actions log, so a
-  vulnerability published between runs, in a module or in the Go
-  standard library of the `go.mod` version, was noticed only when a run
-  failed and someone looked.
-- **Built** (`ci.yml`'s `vulncheck` job): the job also uploads
-  `govulncheck -format sarif` to Security → Code scanning, category
-  `govulncheck`, on every pull request, push to `main` and nightly run.
-  In CI's job rather than a weekly workflow of its own: a category on
-  `main` that a pull request lacks makes the PR's code scanning check
-  warn that it cannot tell which alerts the PR adds, and CI's job
-  already runs on every PR. A fork's PR skips the upload.
-- **Done when:** a run on `main` has uploaded to code scanning (seen once
-  in the Security tab; then remove this item), and README's Development
-  section names it.
-
 ### Hand-check reports on Pages, and an independent runner
 
 - **What:** a hand check (`make handcheck PR=<n>`) writes its report to
