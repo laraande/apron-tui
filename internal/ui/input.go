@@ -254,8 +254,9 @@ func (m *Shell) deleteLine() {
 // keyEnter is Return: \r in a terminal without keyboard enhancements, or
 // the Return key with them. It sends.
 func (m *Shell) keyEnter() tea.Cmd {
+	m.lastEnter, m.justCR = m.clock(), true
 	if !m.enhanced {
-		m.sawCR, m.lfHint, m.lastEnter, m.justCR = true, false, m.clock(), true
+		m.sawCR, m.lfHint = true, false
 	}
 	return m.sendDraft()
 }
@@ -264,11 +265,14 @@ func (m *Shell) keyEnter() tea.Cmd {
 // line endings). Ctrl+J without keyboard enhancements is a \n: right after
 // a \r it is the same key press, and with return_key = "lf" it sends.
 func (m *Shell) keyNewline(k string) tea.Cmd {
+	if k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
+		// The key right before was the \r, just now: a \r\n. Also with
+		// keyboard enhancements, where Ctrl+J is an escape sequence and a
+		// bare \n can only be a terminal's \r\n (found by the M2.3c hand
+		// check in rex).
+		return nil
+	}
 	if k == "ctrl+j" && !m.enhanced {
-		if m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
-			// The key right before was the \r, just now.
-			return nil
-		}
 		if m.returnLF() {
 			return m.sendDraft()
 		}
@@ -565,10 +569,12 @@ func (m *Shell) swapDraft() bool {
 }
 
 // inputRow is one row of the input: the text of a line of the draft, or
-// of the part of a line that wraps, and whether it starts the draft.
+// of the part of a line that wraps, whether it starts the draft, and the
+// rune of the draft it starts at.
 type inputRow struct {
 	text  string
 	first bool
+	off   int
 }
 
 // inputLayout wraps the draft into rows of at most w cells, and gives the
@@ -578,11 +584,11 @@ func inputLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc int) {
 	w = max(w, 1)
 	off := 0
 	for l := range strings.SplitSeq(string(draft), "\n") {
-		row, rw := strings.Builder{}, 0
+		row, rw, start := strings.Builder{}, 0, off
 		put := func() {
-			rows = append(rows, inputRow{text: row.String(), first: len(rows) == 0})
+			rows = append(rows, inputRow{text: row.String(), first: len(rows) == 0, off: start})
 			row.Reset()
-			rw = 0
+			rw, start = 0, off
 		}
 		sanitize.Clusters(l, func(c string, cw int) bool {
 			if rw+cw > w && rw > 0 {
@@ -618,10 +624,11 @@ func inputMax(h int) int { return max(1, (h-2)/inputShare) }
 // cursor's row and column among them, and the first row in view.
 func (m *Shell) inputShape(w, h int) (rows []inputRow, cr, cc, top int) {
 	pw := sanitize.Line(m.glyphs().prompt).Width()
-	k := inputKey{first(m.draft), len(m.draft), m.back, w - pw}
+	d, back, _, _ := m.inputText()
+	k := inputKey{first(d), len(d), back, w - pw}
 	if m.inCache.key != k {
-		rows, cr, cc := inputLayout(m.draft, m.pos(), w-pw)
-		m.inCache = inputCache{key: k, draft: m.draft, rows: rows, cr: cr, cc: cc}
+		rows, cr, cc := inputLayout(d, len(d)-min(max(back, 0), len(d)), w-pw)
+		m.inCache = inputCache{key: k, draft: d, rows: rows, cr: cr, cc: cc}
 	}
 	rows, cr, cc = m.inCache.rows, m.inCache.cr, m.inCache.cc
 	n := min(len(rows), inputMax(h))
@@ -635,11 +642,12 @@ func (m *Shell) inputShape(w, h int) (rows []inputRow, cr, cc, top int) {
 // fits on one row is not laid out, and a longer one's layout is cached
 // (inputShape; TestSettleRoomsDrawsNothing, TestInputHeightNotStale).
 func (m *Shell) inputHeight() int {
-	if m.welcome || m.width <= 0 || len(m.draft) == 0 {
+	d, _, _, _ := m.inputText()
+	if m.welcome || m.width <= 0 || len(d) == 0 {
 		return 1
 	}
 	// The prompt takes two cells, in both glyph sets; a rune at most two.
-	if 2*len(m.draft) < m.width-2 && !slices.Contains(m.draft, '\n') {
+	if 2*len(d) < m.width-2 && !slices.Contains(d, '\n') {
 		return 1
 	}
 	rows, _, _, _ := m.inputShape(m.width, m.height)
@@ -673,8 +681,17 @@ func first(d []rune) *rune {
 }
 
 // bodyHeight is the rows above the rule: the sidebar's and, with it, the
-// pane's.
-func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() }
+// pane's; less the question's row while one is open (paste.go).
+func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() - m.askRows() }
+
+// askRows is the rows the open question takes over the input: one
+// (decision 1A of the M2.3c mockup), or none.
+func (m *Shell) askRows() int {
+	if m.confirm != nil && m.top() == modeConfirm {
+		return 1
+	}
+	return 0
+}
 
 // settleInput keeps the input's first row in view where the last update
 // left the cursor.
@@ -696,6 +713,7 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 	}
 	pw := sanitize.Line(g.prompt).Width()
 	rows, cr, cc, top := m.inputShape(w, h)
+	_, _, from, to := m.inputText()
 	n := min(len(rows), inputMax(h))
 	var out []line
 	for _, r := range rows[top : top+n] {
@@ -703,9 +721,28 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 		if r.first {
 			p = glyph(g.prompt, pst)
 		}
-		out = append(out, line{p, sp(sanitize.Line(r.text), stPlain)}.fit(w))
+		out = append(out, append(line{p}, dimRange(r, from, to)...).fit(w))
 	}
 	return out, pw + cc, cr - top
+}
+
+// dimRange draws row r with the runes from..to of the input faint: a paste
+// that waits for the question's answer (paste.go). Without one, from and to
+// are 0 and the row is plain.
+func dimRange(r inputRow, from, to int) line {
+	rs := []rune(r.text)
+	a := min(max(from-r.off, 0), len(rs))
+	b := min(max(to-r.off, 0), len(rs))
+	var l line
+	for _, part := range []struct {
+		s  string
+		st style
+	}{{string(rs[:a]), stPlain}, {string(rs[a:b]), stFaint}, {string(rs[b:]), stPlain}} {
+		if part.s != "" {
+			l = append(l, sp(sanitize.Line(part.s), part.st))
+		}
+	}
+	return l
 }
 
 // inputMore is what the rule above the input says of the rows out of view

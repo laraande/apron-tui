@@ -100,10 +100,13 @@ const (
 	modeSwitch                // SWITCH: the room switcher (switcher.go)
 	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
 	modePrefs                 // PREFS: the Preferences overlay (prefs.go)
+	modeConfirm               // a question, y/N, over the mode below it (paste.go)
 )
 
 func (m mode) badge() string {
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS"}[m]
+	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
+	// view.go).
+	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", ""}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -218,6 +221,8 @@ type Shell struct {
 	returnSet       returnSetting
 	// quitArmed: Ctrl+C with unsent posts said so; a second one quits.
 	quitArmed bool
+	// confirm is the question of confirm mode, while it is open (paste.go).
+	confirm *confirmState
 	// gone are the failed posts taken out of the outbox; send and
 	// discard stand in for the sessions in tests.
 	gone    map[postRef]bool
@@ -445,9 +450,14 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.addQuery(msg.Content)
 		}
 		if !m.welcome && m.top() == modeInput && m.menu == nil {
-			// A bracketed paste only inserts (UX-9; the M2.3a mockup's
-			// smaller choices: here before slice c's bursts and question).
-			return m.insert(msg.Content)
+			// A paste only inserts, bracketed or found by the burst rule
+			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
+			return m.paste(msg.Content)
+		}
+		if m.top() == modeConfirm {
+			// The question is open: this paste is left out, and the
+			// status bar says so (the M2.3c mockup's smaller choices).
+			return m.sayErr("a paste while asking was left out")
 		}
 	case tea.ModeReportMsg:
 		// The values on which Bubble Tea switches its renderer to grapheme
@@ -592,6 +602,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.menuKey(k)
 	}
 	switch m.top() {
+	case modeConfirm:
+		return m.confirmKey(msg, k)
 	case modeHelp:
 		return m.helpKey(msg, k)
 	case modeSwitch:
@@ -749,8 +761,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
 //  1. close the topmost overlay, popup, or confirm: the help, whose
 //     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
-//     (agreed on the M2.2c mockup); confirm comes in M2.3, the view in
-//     M2.4;
+//     (agreed on the M2.2c mockup); confirm, as its no (slice M2.3c);
+//     the view in M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
 //  4. in selection mode, return to the input; in the sidebar cursor
@@ -767,6 +779,8 @@ func (m *Shell) escape() {
 		}
 	case modeSwitch, modePrefs:
 		m.pop()
+	case modeConfirm:
+		m.answer(false)
 	case modeInput:
 		m.enterSelect()
 	case modeSelection, modeRooms:

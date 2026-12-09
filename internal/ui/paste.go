@@ -1,0 +1,172 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// Slice M2.3c, paste (docs/DESIGN.md §8.2 Confirm, §8.3 "Paste"; the
+// decisions agreed on the M2.3c mockup, docs/mockups/m2.3c-paste.html): a
+// paste only inserts, and one of more than pasteAsk lines asks first
+// whether to wrap it in a code block (1A a row over the input, 2A y puts
+// it in the input, 3A a backtick fence). A paste without bracketed paste
+// reaches the shell as one through pasteTap (paste_tap.go).
+
+// pasteAsk: a paste of more lines than this asks (docs/DESIGN.md §8.3).
+const pasteAsk = 20
+
+// confirmState is the open question of confirm mode (docs/DESIGN.md §8.2):
+// inline, on the row it is about; y answers yes, n, Esc and Enter no. A
+// paste is the first to ask; slice b2's Ctrl+C with unsent posts is next.
+type confirmState struct {
+	lead     string // before the question: "21 lines pasted"
+	question string // "paste as a code block? y/N"
+	yes, no  func() tea.Cmd
+	// paste is the text that waits for the answer, shown dim in the
+	// input at the cursor meanwhile; nil for a question about something
+	// else.
+	paste []rune
+	// shown is the input as drawn while it asks: the draft with the paste
+	// in it, made once for the draft named by shownFor.
+	shown    []rune
+	shownFor inputKey
+}
+
+// paste handles a paste into the input (UX-9): it inserts the text,
+// whatever it ends with, and never sends; more than pasteAsk lines ask
+// first.
+func (m *Shell) paste(s string) tea.Cmd {
+	text := cleanTyped(s)
+	body := strings.TrimRight(text, "\n")
+	if lines := strings.Count(body, "\n") + 1; body != "" && lines > pasteAsk {
+		m.ask(&confirmState{
+			lead:     fmt.Sprintf("%d lines pasted", lines),
+			question: "paste as a code block? y/N",
+			yes:      func() tea.Cmd { return m.insertBlock(body) },
+			no:       func() tea.Cmd { return m.insert(text) },
+			paste:    []rune(body),
+		})
+		return nil
+	}
+	return m.insert(text)
+}
+
+// ask opens confirm mode with question c.
+func (m *Shell) ask(c *confirmState) {
+	m.confirm = c
+	m.push(modeConfirm)
+}
+
+// confirmKey answers the open question: y yes; n, Esc and Enter no, as
+// the capital N says (and \n where return_key = "lf" makes it Return);
+// Ctrl+C quits, as everywhere (docs/DESIGN.md §8.2).
+// Other keys do nothing, so that typing does not answer it.
+func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	switch k {
+	case "y", "Y":
+		return m.answer(true)
+	case "enter":
+		// A \n right after this \r is the same press (keyNewline), not a
+		// line break after the paste (found by the M2.3c code review).
+		m.lastEnter, m.justCR = m.clock(), true
+		return m.answer(false)
+	case "ctrl+j":
+		if !m.enhanced && m.returnLF() {
+			return m.answer(false) // Return, where it sends \n
+		}
+	case "n", "N", "esc":
+		return m.answer(false)
+	case "ctrl+c":
+		cmd, _ := m.do(actQuit, k, msg)
+		return cmd
+	}
+	return nil
+}
+
+// answer closes the question and does what the answer says.
+func (m *Shell) answer(yes bool) tea.Cmd {
+	c := m.confirm
+	m.confirm = nil
+	if m.top() == modeConfirm {
+		m.pop()
+	}
+	if c == nil {
+		return nil
+	}
+	if yes {
+		return c.yes()
+	}
+	return c.no()
+}
+
+// insertBlock puts body into the input as a fenced code block, on lines of
+// its own, with the cursor after the closing fence (decisions 2A, 3A). When
+// the draft cannot hold it all, the end of the text is left out, never the
+// closing fence.
+func (m *Shell) insertBlock(body string) tea.Cmd {
+	fence := codeFence(body)
+	p := m.pos()
+	before, after := "", ""
+	if p > 0 && m.draft[p-1] != '\n' {
+		before = "\n"
+	}
+	if p < len(m.draft) && m.draft[p] != '\n' {
+		after = "\n"
+	}
+	head, tail := before+fence+"\n", "\n"+fence+after
+	text := []rune(body)
+	room := maxDraft - len(m.draft) - len([]rune(head)) - len([]rune(tail))
+	if room < 1 {
+		// No room for the fences and any text: as much as fits, plainly,
+		// and the status bar says the rest was left out (found by the
+		// M2.3c code review).
+		return m.insert(body)
+	}
+	var cmd tea.Cmd
+	if len(text) > room {
+		text = text[:room]
+		cmd = m.sayErr(fmt.Sprintf("the input holds at most %d KiB: the rest was left out", maxDraft/1024))
+	}
+	m.insert(head + string(text) + tail)
+	if after != "" {
+		m.setPos(m.pos() - 1) // after the fence, before the line break
+	}
+	return cmd
+}
+
+// codeFence is a backtick fence for body: one longer than the longest run
+// of backticks in it, and at least three, so that no line of the paste
+// closes the block early (CommonMark, fenced code blocks).
+func codeFence(body string) string {
+	run, longest := 0, 0
+	for _, r := range body {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", max(3, longest+1))
+}
+
+// inputText is the input as drawn: the draft, and the cursor as runes
+// after it; while a paste asks, the draft with the paste in it at the
+// cursor, the cursor at the paste's start (so its first lines show), and
+// where the paste is in it, to draw it dim. Otherwise from and to are 0.
+func (m *Shell) inputText() (d []rune, back, from, to int) {
+	c := m.confirm
+	if c == nil || c.paste == nil || m.top() != modeConfirm {
+		return m.draft, m.back, 0, 0
+	}
+	p := m.pos()
+	k := inputKey{first(m.draft), len(m.draft), m.back, 0}
+	if c.shown == nil || c.shownFor != k {
+		s := make([]rune, 0, len(m.draft)+len(c.paste))
+		c.shown = append(append(append(s, m.draft[:p]...), c.paste...), m.draft[p:]...)
+		c.shownFor = k
+	}
+	return c.shown, len(c.shown) - p, p, p + len(c.paste)
+}

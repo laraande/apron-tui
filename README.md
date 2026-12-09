@@ -96,6 +96,17 @@ replies, reactions and commands come in the next versions. What it has:
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
   `Return made a new line? /set return lf`). It lasts until apron-tui
   quits; `return_key` in [Settings](#settings) keeps it.
+- **Pasting:** a paste goes into the input and is never sent by itself:
+  look it over and press `Enter`. A paste of more than 20 lines asks
+  `paste as a code block? y/N`: `y` puts it in between two ` ``` ` lines,
+  so it shows line for line, in a fixed-width font (messages are
+  Markdown, which would turn `#` into headings, `*` into emphasis and
+  drop indentation; tabs become spaces either way); `n`, `Esc` or
+  `Enter` put it in as it is. Most terminals mark a paste (bracketed paste); where one does
+  not, for example a multiplexer whose outer terminal does not,
+  apron-tui finds the paste by the line breaks that arrive together with
+  more text. One case it cannot tell from typing: there, a paste of a
+  single line that ends in a line break is sent, as in a shell.
 
 - **Rooms:** the sidebar lists each server's joined rooms, alphabetically,
   with threads indented under their room (`↳`) and `🔒` on private rooms.

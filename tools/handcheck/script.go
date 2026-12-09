@@ -22,7 +22,7 @@ func (s step) String() string {
 	b.WriteString(s.cmd)
 	for _, a := range s.args {
 		b.WriteByte(' ')
-		if a == "" || strings.ContainsAny(a, " \t\"#\\") {
+		if a == "" || strings.ContainsAny(a, " \t\r\n\"#\\") {
 			b.WriteString(strconv.Quote(a))
 		} else {
 			b.WriteString(a)
@@ -97,8 +97,9 @@ func parseFileDepth(path string, depth int) ([]step, error) {
 }
 
 // tokenize splits a line into words: whitespace separates, "double
-// quotes" group (with \" and \\ inside), and # at the start of a word
-// starts a comment (C# is a word).
+// quotes" group (with \" and \\ inside, and \n, \r, \t for a line feed,
+// a carriage return and a tab, so that `type` can send them in one write),
+// and # at the start of a word starts a comment (C# is a word).
 func tokenize(line string) ([]string, error) {
 	var words []string
 	var cur strings.Builder
@@ -108,7 +109,16 @@ func tokenize(line string) ([]string, error) {
 		switch {
 		case quoted && c == '\\' && i+1 < len(line):
 			i++
-			cur.WriteByte(line[i])
+			switch e := line[i]; e {
+			case 'n':
+				cur.WriteByte('\n')
+			case 'r':
+				cur.WriteByte('\r')
+			case 't':
+				cur.WriteByte('\t')
+			default:
+				cur.WriteByte(e)
+			}
 		case quoted && c == '"':
 			quoted = false
 		case quoted:

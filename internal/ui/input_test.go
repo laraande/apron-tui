@@ -713,3 +713,23 @@ func TestInputLayoutCached(t *testing.T) {
 		t.Errorf("%v allocations with the draft unchanged", n)
 	}
 }
+
+// The burst hello\r\n sends hello once, and leaves no line break in the
+// input, also where the terminal granted keyboard enhancements (§12 M2,
+// V-UX-3). There Ctrl+J is an escape sequence, so a bare \n right after a
+// \r is the same Return; found by the M2.3c hand check in rex, which
+// grants them.
+func TestBurstCRLFOnceEnhanced(t *testing.T) {
+	m, s := inputShell(Options{}, 100, 30)
+	feed(m, tea.KeyboardEnhancementsMsg{Flags: 1})
+	keys(m, typed("hello")...)
+	keys(m, "enter", "ctrl+j")
+	if len(s.posts) != 1 || s.posts[0].Text != "hello" || len(m.draft) != 0 {
+		t.Errorf("sent %q, draft %q", s.texts(), string(m.draft))
+	}
+	step(m, time.Second)
+	keys(m, "ctrl+j") // a real Ctrl+J, later: a new line
+	if string(m.draft) != "\n" {
+		t.Errorf("Ctrl+J later: draft %q", string(m.draft))
+	}
+}
