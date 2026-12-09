@@ -67,6 +67,7 @@ type loginRun struct {
 	stdout, stderr, tty *syncBuf
 	term                *fakeTerm
 	code                chan int
+	outcome             signInOutcome // set before code is sent
 	cancel              context.CancelFunc
 	cfgDir, stateDir    string
 	browser             *syncBuf // URLs passed to openBrowser
@@ -119,7 +120,10 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	r.cancel = cancel
-	go func() { r.code <- loginWith(ctx, env, args, out.New(r.stdout), out.New(r.stderr)) }()
+	go func() {
+		r.outcome = loginOutcome(ctx, env, args, out.New(r.stdout), out.New(r.stderr))
+		r.code <- r.outcome.code
+	}()
 	t.Cleanup(func() {
 		cancel()
 		r.term.w.Close()
@@ -274,6 +278,10 @@ func TestLoginPastedRedirect(t *testing.T) {
 	if code := r.wait(t); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 	}
+	// The outcome the UI shows (slice M2.3d): who signed in.
+	if o := r.outcome; o.user.UserID != "ada" || o.cancelled || o.reason.String() != "" {
+		t.Errorf("outcome %+v", o)
+	}
 	a, ok := storedAccount(t, r.stateDir, srv.URL)
 	if !ok || a.Scheme != "token" || a.Token != "st_ADA_TOKEN" || a.UserID != "ada" {
 		t.Errorf("stored %+v, %v", a, ok)
@@ -388,6 +396,9 @@ func TestLoginCancelKeys(t *testing.T) {
 			}
 			if !strings.Contains(r.stderr.String(), "sign-in cancelled") {
 				t.Errorf("output:\n%s", r.stderr.String())
+			}
+			if !r.outcome.cancelled || r.outcome.user.UserID != "" {
+				t.Errorf("outcome %+v", r.outcome)
 			}
 			c.ExpectClosed()
 			if _, err := http.Get(q.Get("redirect_uri")); err == nil {
@@ -698,6 +709,10 @@ func TestN53_NoTokenStoresNothing(t *testing.T) {
 	finish(t, c, q, "C", `{"you":{"user_id":"ada"}}`)
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "the server gave no token to sign back in with") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
+	}
+	// The UI shows the same reason, without "login: " (slice M2.3d).
+	if o := r.outcome; o.cancelled || !strings.Contains(o.reason.String(), "the server gave no token to sign back in with") || strings.HasPrefix(o.reason.String(), "login:") {
+		t.Errorf("outcome %+v", o)
 	}
 	checkNothingStored(t, r, srv.URL)
 }

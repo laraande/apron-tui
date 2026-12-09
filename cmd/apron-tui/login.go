@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -126,6 +127,11 @@ type loginFlags struct {
 }
 
 func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Printer) int {
+	return loginOutcome(ctx, env, args, o, e).code
+}
+
+// loginOutcome is login: how it ended, and its exit status.
+func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Printer) signInOutcome {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
 	var f loginFlags
@@ -146,22 +152,22 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return 0
+			return signInOutcome{}
 		}
-		return 2
+		return signInOutcome{code: 2}
 	}
 	if len(pos) > 1 {
 		e.Printf("login: unexpected argument %s", sanitize.Line(pos[1]))
-		return 2
+		return signInOutcome{code: 2}
 	}
 	if f.callbackPort < 0 || f.callbackPort > 65535 {
 		e.Printf("login: --callback-port must be a port number, 1 to 65535")
-		return 2
+		return signInOutcome{code: 2}
 	}
 	// N1, as in tail: a control character in a name is a mistake.
 	if strings.ContainsFunc(f.name, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r <= 0x9f) }) {
 		e.Printf("login: --name must not contain control characters")
-		return 2
+		return signInOutcome{code: 2}
 	}
 	f.name = sanitize.Outgoing(f.name)
 	// An empty --token, such as --token "$T" with T unset, is a mistake;
@@ -170,11 +176,11 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	fs.Visit(func(fl *flag.Flag) { tokenSet = tokenSet || fl.Name == "token" })
 	if tokenSet && *tokenFlag == "" {
 		e.Printf("login: --token is empty")
-		return 2
+		return signInOutcome{code: 2}
 	}
 	if f.register && (f.guest || tokenSet || *tokenStdin) {
 		e.Printf("login: --register signs in with a passkey: not with --guest, --token, or --token-stdin")
-		return 2
+		return signInOutcome{code: 2}
 	}
 	// docs/DESIGN.md §7.2: on a terminal, --token-stdin is the token
 	// prompt, in raw mode without echo; otherwise stdin holds the token.
@@ -186,23 +192,23 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	}
 	given, code := givenAccount("login", getenv, env.term, f.guest, *tokenFlag, fromStdin, e)
 	if code != 0 {
-		return code
+		return signInOutcome{code: code}
 	}
 	if promptToken && (f.guest || *tokenFlag != "") {
 		e.Printf("login: use only one of --guest, --token, and --token-stdin")
-		return 2
+		return signInOutcome{code: 2}
 	}
 
 	// V-S-7: the config directory is checked on every run.
 	dir, err := env.configDir()
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return signInOutcome{code: 1}
 	}
 	cfg, err := config.Load(dir)
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return signInOutcome{code: 1}
 	}
 	addrArg := ""
 	if len(pos) == 1 {
@@ -211,31 +217,31 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	addr, err := pickAddress(addrArg, cfg)
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 2
+		return signInOutcome{code: 2}
 	}
 	sd, err := env.stateDir()
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return signInOutcome{code: 1}
 	}
 	store := auth.NewStore(sd)
 	// An unsafe account file is refused before anything is sent.
 	stored, _, err := store.Load(addr)
 	if err != nil {
 		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return signInOutcome{code: 1}
 	}
 
 	insecure, code := confirmInsecure(ctx, "login", addr, f.insecure, env.term, env.tty != nil, e)
 	if code != 0 {
-		return code
+		return signInOutcome{code: code}
 	}
 	ccfg := client.Config{Address: addr, Insecure: insecure, Agent: "apron-tui/" + version}
 	if f.debug {
 		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
 			e.Printf("login: cannot open the debug log: %s", sanitize.Line(err.Error()))
-			return 1
+			return signInOutcome{code: 1}
 		}
 		defer l.Close()
 		ccfg.Frames = l.Frame
@@ -249,56 +255,87 @@ func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Print
 	if given != nil && given.Scheme == "token" {
 		s.given = given.Token
 	}
+	return s.signIn(ctx, dir)
+}
+
+// signInOutcome is how a sign-in ended. login prints it as it goes and
+// exits with code; the UI (slice M2.3d) shows it when it resumes. Only
+// signIn sets cancelled, user and reason; login's other outcomes (usage,
+// --help, its files, the insecure question) set code alone.
+type signInOutcome struct {
+	code      int           // login's exit status
+	cancelled bool          // Ctrl+C, Ctrl+D, or Esc (docs/DESIGN.md §7.1)
+	user      proto.User    // who signed in, when signIn's code is 0
+	reason    sanitize.Safe // why not, when signIn's code is 1 and not cancelled
+}
+
+// signIn signs in and stores the account (docs/DESIGN.md §7.3, §7.6):
+// login's work once its flags are read and the insecure question is
+// answered, and the sign-in the UI runs. The terminal's reader ends before
+// it returns.
+func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 	stop, err := s.start()
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return s.fail("%s", sanitize.Line(err.Error()))
 	}
 	defer stop()
 	if s.guestUnstorable() && !s.addsPasskey() {
-		if f.guest {
+		if s.flags.guest {
 			// A guest is always another user, and nothing could store
 			// it: refuse before one is made.
-			e.Printf("login: the stored account of this server is @%s's. Without a terminal a new guest cannot replace it; --replace replaces it.", sanitize.Ident(stored.UserID))
-			return 1
+			return s.fail("the stored account of this server is @%s's. Without a terminal a new guest cannot replace it; --replace replaces it.", sanitize.Ident(s.stored.UserID))
 		}
 		// S-M5: nobody can be asked later, so say it before the code is
 		// used, not after.
-		e.Printf("login: the stored account of this server is @%s's. Without a terminal, a sign-in as another user is stored only with --replace.", sanitize.Ident(stored.UserID))
+		s.e.Printf("login: the stored account of this server is @%s's. Without a terminal, a sign-in as another user is stored only with --replace.", sanitize.Ident(s.stored.UserID))
 	}
 	res, err := s.run(ctx)
 	if err != nil {
 		if errors.Is(err, errCancelled) || ctx.Err() != nil {
-			e.Printf("sign-in cancelled")
-			return 1
+			return s.cancelled()
 		}
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return 1
+		return s.fail("%s", sanitize.Line(err.Error()))
 	}
-	return finishLogin(ctx, s, store, dir, res, f.replace, o, e)
+	return finishLogin(ctx, s, dir, res)
+}
+
+// fail prints why the sign-in failed, after "login: ", and returns it.
+func (s *pageSignIn) fail(format string, args ...sanitize.Safe) signInOutcome {
+	s.e.Printf("login: "+format, args...)
+	a := make([]any, len(args))
+	for i, x := range args {
+		a[i] = x.String()
+	}
+	return signInOutcome{code: 1, reason: sanitize.Line(fmt.Sprintf(format, a...))}
+}
+
+// cancelled prints that the sign-in was cancelled, and returns it.
+func (s *pageSignIn) cancelled() signInOutcome {
+	s.e.Printf("sign-in cancelled")
+	return signInOutcome{code: 1, cancelled: true}
 }
 
 // finishLogin stores the account (docs/DESIGN.md §7.3 step 10, §7.6) and
 // adds the server to servers.toml (§7.1).
-func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, replace bool, o, e *out.Printer) int {
+func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
+	store, e := s.store, s.e
 	you := res.you
 	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
 	if res.added {
-		return finishAdd(ctx, s, store, cfgDir, res, e)
+		return finishAdd(ctx, s, cfgDir, res)
 	}
 	acct, why := accountFor(res)
 	lost := acct.Token != "" && (res.m == methodGuest || (res.m == methodToken && res.token != ""))
 	if why != "" {
 		// N53: nothing can sign back in: nothing is stored and the server
 		// is not added.
-		e.Printf("login: %s", sanitize.Line(why))
-		return 1
+		return s.fail("%s", sanitize.Line(why))
 	}
 	// S-M5: another user's account is replaced when the user says so, or
 	// with --replace; without a terminal nobody is asked.
 	var ask func(string, string) bool
 	switch {
-	case replace:
+	case s.flags.replace:
 		ask = func(string, string) bool { return true }
 	case s.raw:
 		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
@@ -308,19 +345,17 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 	switch {
 	case err != nil && ctx.Err() != nil:
 		// A signal during the question or the wait for the lock.
-		e.Printf("sign-in cancelled")
-		return 1
+		return s.cancelled()
 	case errors.As(err, &oe):
-		e.Printf("login: not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
+		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
 		warnLost(e, lost, you.UserID)
-		return 1
+		return o
 	case errors.Is(err, errNotReplaced):
-		e.Printf("login: not stored: the stored account of @%s was kept", sanitize.Ident(s.kept))
+		o := s.fail("not stored: the stored account of @%s was kept", sanitize.Ident(s.kept))
 		warnLost(e, lost, you.UserID)
-		return 1
+		return o
 	case err != nil:
-		e.Printf("login: the account could not be stored: %s", sanitize.Line(err.Error()))
-		return 1
+		return s.fail("the account could not be stored: %s", sanitize.Line(err.Error()))
 	}
 	if acct.Scheme == "guest" {
 		// P-M5, D1: a guest without a token has no way back.
@@ -340,30 +375,29 @@ func finishLogin(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir s
 		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Next: apron-tui tail %s", sanitize.Line(s.addr))
-	return 0
+	return signInOutcome{user: you}
 }
 
 // finishAdd ends a run that added a passkey to the stored account
 // (docs/DESIGN.md §7.2). The account stays; a token the finish returned
 // replaces the stored one.
-func finishAdd(ctx context.Context, s *pageSignIn, store *auth.Store, cfgDir string, res signInResult, e *out.Printer) int {
+func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
+	store, e := s.store, s.e
 	if res.you.UserID != s.adding {
 		// The finish signed in someone else: nothing is changed.
 		// N57.
-		e.Printf("login: the server signed in @%s, not @%s; the stored account was not changed, but a passkey may have been made for @%s", sanitize.Ident(res.you.UserID), sanitize.Ident(s.adding), sanitize.Ident(res.you.UserID))
-		return 1
+		return s.fail("the server signed in @%s, not @%s; the stored account was not changed, but a passkey may have been made for @%s", sanitize.Ident(res.you.UserID), sanitize.Ident(s.adding), sanitize.Ident(res.you.UserID))
 	}
 	// N59: the account has a passkey now; a token the finish (or the
 	// passkey sign-in before it) returned replaces the stored one.
 	if err := notePasskey(ctx, store, s.addr, res.you.UserID, res.token, offers(res.server, "token")); err != nil {
-		e.Printf("login: the stored account could not be updated: %s", sanitize.Line(err.Error()))
-		return 1
+		return s.fail("the stored account could not be updated: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
 	if err := addServer(cfgDir, s.addr); err != nil {
 		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
-	return 0
+	return signInOutcome{user: res.you}
 }
 
 // notePasskey notes in the stored account that user has a passkey, and
