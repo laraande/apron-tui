@@ -34,6 +34,9 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "switch", "-q", "-c", "main")
         with open(os.path.join(r, "README.md"), "w") as f:
             f.write("x\n")
+        os.makedirs(os.path.join(r, ".claude"))
+        with open(os.path.join(r, ".claude", "keep.json"), "w") as f:
+            f.write("{}\n")
         sh(r, "git", "add", ".")
         sh(r, "git", "commit", "-q", "-m", "init")
         sh(r, "git", "push", "-q", "origin", "main")
@@ -61,6 +64,11 @@ class PushGateTest(unittest.TestCase):
                 f.write("y\n")
             sh(r, "git", "add", ".")
             sh(r, "git", "commit", "-q", "-m", branch)
+        # m2/moved renames a protected file out of its folder: a diff
+        # with rename detection names only the new path.
+        sh(r, "git", "switch", "-q", "-c", "m2/moved", "main")
+        sh(r, "git", "mv", ".claude/keep.json", "keep.json")
+        sh(r, "git", "commit", "-q", "-m", "m2/moved")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -260,7 +268,7 @@ class PushGateTest(unittest.TestCase):
         self.assertRefused(self.bash("git push", branch="m2/bad2", chain=True), "m2/bad2 (CLAUDE.md)")
         self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok")
         self.assertAllowed(self.bash("git push origin m2/hc", chain=True), "m2/hc (a scenario)")
-        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto"):
+        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto", "m2/moved"):
             self.assertRefused(self.bash("git push -u origin " + b, chain=True), b)
         self.assertAllowed(self.bash("git push -u origin m2/bad"), "m2/bad outside the chain")
 

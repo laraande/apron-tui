@@ -256,9 +256,10 @@ def current_branch(d):
 
 
 def touches_protected(d, src):
-    """The protected paths that src changes against origin/main."""
+    """The protected paths that src changes against origin/main. Without
+    renames, a file moved out of a protected folder shows its old path."""
     try:
-        names = pr_gate.git(d, "diff", "--name-only", "origin/main..." + src)
+        names = pr_gate.git(d, "diff", "--name-only", "--no-renames", "origin/main..." + src)
     except Exception as e:
         block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
     return [
