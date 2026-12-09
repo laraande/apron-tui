@@ -287,6 +287,7 @@ func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 	if err != nil {
 		return s.fail("%s", sanitize.Line(err.Error()))
 	}
+	s.stopKeys = stop
 	defer stop()
 	if s.guestUnstorable() && !s.addsPasskey() {
 		if s.flags.guest {
@@ -361,7 +362,16 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	case s.raw:
 		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
 	}
+	if ask == nil || !s.mayAskReplace(acct.UserID) {
+		// No question is left: the reader stops now, so a key typed while
+		// the account is stored is left for the UI (M2.3d1's review). An
+		// account that turns into another user's meanwhile (a login run
+		// at the same time) then asks with no keys to read, which is a
+		// no.
+		s.stopKeys()
+	}
 	err := saveAccount(ctx, store, s.addr, acct, ask)
+	s.stopKeys()
 	var oe *auth.OtherUserError
 	switch {
 	case err != nil && ctx.Err() != nil:
@@ -460,6 +470,14 @@ func (s *pageSignIn) warnLost(lost bool, user string) {
 	if lost {
 		s.note("login: the token of @%s was not stored; if it was the only way back into that account, that account cannot be signed in to again", sanitize.Ident(user))
 	}
+}
+
+// mayAskReplace reports whether storing user's account may ask the
+// replace question: the stored account is another user's that has
+// something to lose (saveAccount). When it cannot be read, it may.
+func (s *pageSignIn) mayAskReplace(user string) bool {
+	old, ok, err := s.store.Load(s.addr)
+	return err != nil || ok && old.UserID != "" && old.UserID != user && !replaceable(old)
 }
 
 // replaceable reports a stored account with nothing to lose: a guest

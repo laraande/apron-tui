@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
@@ -101,6 +102,38 @@ func TestSignInOutcomeServersWarning(t *testing.T) {
 	got := noteTexts(r.outcome)
 	if len(got) != 2 || !strings.HasPrefix(got[1], "login: warning: could not add the server to servers.toml: ") {
 		t.Errorf("notes %q", got)
+	}
+}
+
+// The terminal's reader stops once no question is left, before the
+// account is stored, so a key typed meanwhile is left for the UI
+// (M2.3d1's review): the raw mode ends while the store's lock is held.
+func TestSignInStopsKeysBeforeStoring(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd := filepath.Join(t.TempDir(), "state")
+	r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(guestServer)
+	f, _ := expectAuth(t, c)
+	h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
+	deadline := time.Now().Add(10 * time.Second)
+	for r.term.raw.Load() {
+		if time.Now().After(deadline) {
+			h.Unlock()
+			t.Fatal("still reading the terminal while the account waits to be stored")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, ok := storedAccount(t, sd, srv.URL); ok {
+		t.Error("stored before the lock was free")
+	}
+	h.Unlock()
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 	}
 }
 

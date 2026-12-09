@@ -47,7 +47,10 @@ type pageSignIn struct {
 	adding      string       // the user a passkey is added to (--register)
 	only        *page        // the page the scheme question picked, if not the first
 
-	notes []sanitize.Safe // signInOutcome.notes, so far
+	// stopKeys stops the terminal's reader (start); it may be called more
+	// than once.
+	stopKeys func()
+	notes    []sanitize.Safe // signInOutcome.notes, so far
 }
 
 type signInResult struct {
