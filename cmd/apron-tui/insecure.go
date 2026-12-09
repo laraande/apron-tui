@@ -3,20 +3,12 @@ package main
 import (
 	"context"
 	"io"
-	"net/url"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
-
-// isInsecure reports a ws:// address of another machine: nothing on that
-// connection is encrypted (docs/DESIGN.md §5.2 step 1, §9.5).
-func isInsecure(addr string) bool {
-	u, err := url.Parse(addr)
-	return err == nil && u.Scheme == "ws" && !auth.IsLoopback(u.Hostname())
-}
 
 // confirmInsecure decides whether cmd may connect addr, before anything is
 // sent. N79: a ws:// address of another machine is asked about every time,
@@ -27,7 +19,7 @@ func isInsecure(addr string) bool {
 // client.Config and, when cmd must stop, its exit code (2: nobody can be
 // asked, 1: the user said no or the run was cancelled).
 func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
-	if !isInsecure(addr) {
+	if !auth.IsInsecure(addr) {
 		return false, 0
 	}
 	c, a := sanitize.Line(cmd), sanitize.Line(addr)
