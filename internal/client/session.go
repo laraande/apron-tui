@@ -147,6 +147,10 @@ type Session struct {
 	readMu  sync.Mutex
 	readReq map[string]store.LogID
 	editReq map[string][]store.LogID // ReadEdited
+	// ob is the outbox (outbox.go), and obPoke pokes the loop when the UI
+	// changed it.
+	ob     outbox
+	obPoke chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -175,7 +179,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // Events delivers the session's events. It is closed when Run returns.
@@ -326,6 +330,12 @@ type loop struct {
 	// viewDue is the coalescing wait before the next RoomView; nil when
 	// none runs (view.go).
 	viewDue *time.Timer
+	// obDue fires at the next outbox mark, obAt (outbox.go); nil when
+	// none. obGen counts the armings, so that a stale due message is told
+	// apart.
+	obDue *time.Timer
+	obAt  time.Time
+	obGen uint64
 
 	// muteReqs are the status requests with mute that wait for their
 	// reply, by id (mute.go).
@@ -377,6 +387,10 @@ func (s *Session) Run(ctx context.Context) error {
 		l.stopTimers()
 		l.endConnection()
 		l.releaseAll(cancel)
+		// Posts written and not answered are unconfirmed (docs/DESIGN.md
+		// §5.5).
+		s.outboxLost()
+		s.emitOutbox(func(e Event) { s.emit(ctx, e) })
 		// The mutes asked for and not answered (slice M2.2h3).
 		for _, r := range l.lostMutes() {
 			s.emit(ctx, r)
@@ -436,6 +450,9 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			return true
 		case f := <-s.cmds:
 			f(nil)
+		case <-s.obPoke:
+			// Between connections a post only waits (docs/DESIGN.md §5.4).
+			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
 		case <-s.watchPoke:
 			// Between connections: the next listing tracks it.
 			s.st.open(s.watched())
@@ -671,11 +688,15 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.outboxStep()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
+			l.outboxStep()
+		case <-l.s.obPoke:
+			l.outboxStep()
 		case <-l.s.watchPoke:
 			l.openWatched()
 			if l.s.takeNew() {
@@ -717,6 +738,8 @@ func (l *loop) handle(m any) error {
 		l.retryWait(m)
 	case delayOverMsg:
 		l.delayOver(m)
+	case outboxDueMsg:
+		l.outboxDue(m) // outboxStep follows
 	case viewDueMsg:
 		l.viewDue = nil
 		l.s.sendView(l.st, l.emit, false)
@@ -928,6 +951,9 @@ func (l *loop) stopTimers() {
 	if l.viewDue != nil {
 		l.viewDue.Stop()
 	}
+	if l.obDue != nil {
+		l.obDue.Stop()
+	}
 }
 
 func (l *loop) timeout(id string) error {
@@ -955,7 +981,7 @@ func (l *loop) timeout(id string) error {
 
 func (l *loop) reply(call *proto.Call) error {
 	res, err := call.Result()
-	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) {
+	if l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if r, ok := l.byReq[call.ID]; ok {
@@ -1068,6 +1094,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.st.resetReads()
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	l.outboxSignedIn(ar.You.UserID)
 	// §4.5.4: at each sign-in, the mutes kept go; the server sends those in
 	// effect. The chosen status comes only from you (§4.5.2).
 	l.st.mutes = mutes{}

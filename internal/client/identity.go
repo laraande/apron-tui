@@ -168,7 +168,8 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 			}
 		}
 	}
-	// Step 2 (the outbox) is M2.3; step 3 (per-user state) is the UI's.
+	// Step 2: the outbox; step 3 (per-user state) is the UI's.
+	l.outboxIdentity(you.UserID, same)
 	if !l.server.HasCapability("rooms") {
 		// Nothing lists the rooms, so none recovers: buffers apply now,
 		// since no recovery would bring their records back.

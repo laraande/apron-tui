@@ -23,6 +23,15 @@ type harness struct {
 	events chan Event
 	done   chan error
 	cancel context.CancelFunc
+	// ob is the latest OutboxChanged that next or outbox passed.
+	ob []OutboxEntry
+}
+
+// note keeps what tests read later from an event that goes by.
+func (h *harness) note(e Event) {
+	if oc, ok := e.(OutboxChanged); ok {
+		h.ob = oc.Entries
+	}
 }
 
 // start runs a session against srv. mut may change the config.
@@ -62,6 +71,7 @@ func (h *harness) next() Event {
 		if !ok {
 			h.t.Fatal("events closed")
 		}
+		h.note(e)
 		return e
 	case <-time.After(time.Hour):
 		h.t.Fatal("no event")
