@@ -12,9 +12,10 @@
 [2mhome.example[m            [2m│[m                                                                           
 [2m8 [m#rm-1a07d4            [2m│[m                                                                           
 [2m9 [m#rm-4f2a91            [2m│[m                                                                           
-[2m  [m#rm-8c11e0            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
-[2m  [m#rm-c07e3b            [2m│[m [1;32mAda[m  [2m14:21[m                                                                
-[2m  [m#rm-f3d2a6            [2m│[m [2m▏ [mdeploy is done; anyone seeing errors?                                   
+[2m  [m#rm-8c11e0            [2m│[m                                                                           
+[2m  [m#rm-c07e3b            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2m  [m#rm-f3d2a6            [2m│[m [1;32mAda[m  [2m14:21[m                                                                
+                        [2m│[m [2m▏ [mdeploy is done; anyone seeing errors?                                   
                         [2m│[m                                                                           
                         [2m│[m [1;31mBob[m  [2m14:25[m                                                                
                         [2m│[m [2m▏ [mall quiet on #ops                                                       
@@ -24,8 +25,7 @@
                         [2m│[m                                                                           
                         [2m│[m [2mLars[m  [2mqueued[m                                                              
                         [2m│[m [2m┆ [m[2mback in 10 min[m                                                          
-[33m 2 unsent, 1 may still post · [m[1;33mquit and drop them? y/N[m                                               
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [2m› [m                                                                                                  
-[1;44;30m INSERT [m live[2m · [mExample Chat[2m · [m2 unsent                                                 [2my yes · n no[m
+[1;44;30m INSERT [m [1;33mquit and drop 2 unsent, 1 may still post? y/N[m                                  [2my yes · n no[m
 -- no cursor

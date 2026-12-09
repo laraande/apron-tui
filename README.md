@@ -95,7 +95,8 @@ replies, reactions and commands come in the next versions. What it has:
   (`3 unsent · 1 failed`) and says `no reply` while one has waited for
   the server for a few seconds. A message the server took but did not
   send back shows as `sent · it shows here when the room reloads`.
-  `Ctrl+C` with unsent messages asks `quit and drop them? y/N`; a second
+  `Ctrl+C` with unsent messages asks in the status bar
+  `quit and drop 2 unsent? y/N`; a second
   `Ctrl+C` quits too, and the unsent messages are lost.
 - **A line that starts with `/`** is a command. Commands come in a later
   version, so for now such a line is not sent, and the status bar says
@@ -106,8 +107,8 @@ replies, reactions and commands come in the next versions. What it has:
   `Return made a new line? /set return lf`). It lasts until apron-tui
   quits; `return_key` in [Settings](#settings) keeps it.
 - **Pasting:** a paste goes into the input and is never sent by itself:
-  look it over and press `Enter`. A paste of more than 20 lines asks
-  `paste as a code block? y/N`: `y` puts it in between two ` ``` ` lines,
+  look it over and press `Enter`. A paste of more than 20 lines asks in
+  the status bar `paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines,
   so it shows line for line, in a fixed-width font (messages are
   Markdown, which would turn `#` into headings, `*` into emphasis and
   drop indentation; tabs become spaces either way); `n`, `Esc` or

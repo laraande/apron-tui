@@ -94,7 +94,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		if n, _, _, _ := m.unsent(); n == 0 {
 			return m.answer(false)
 		}
-		c.lead = m.quitLead()
+		c.question, c.short = m.quitQuestion()
 	}
 	return nil // Update asks for outTick
 }
@@ -546,9 +546,9 @@ func (m *Shell) dropOut(i int, key uint64) {
 	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
 }
 
-// quit is Ctrl+C: with posts in any outbox it asks first, in the question
-// row over the input (decision 4A): `2 unsent, 1 may still post · quit and
-// drop them? y/N`; a second Ctrl+C quits. A question open before it (a
+// quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in
+// the status bar (option A, agreed 2026-12-09): `quit and drop 2 unsent,
+// 1 may still post? y/N`; a second Ctrl+C quits. A question open before it (a
 // paste) comes back on no.
 func (m *Shell) quit() tea.Cmd {
 	n, _, _, _ := m.unsent()
@@ -556,7 +556,7 @@ func (m *Shell) quit() tea.Cmd {
 		return tea.Quit
 	}
 	prev := m.confirm
-	q := &confirmState{lead: m.quitLead(), question: "quit and drop them? y/N", quit: true,
+	q := &confirmState{quit: true,
 		yes: func() tea.Cmd { return tea.Quit },
 		no: func() tea.Cmd {
 			if prev != nil {
@@ -564,6 +564,12 @@ func (m *Shell) quit() tea.Cmd {
 			}
 			return nil
 		}}
+	q.question, q.short = m.quitQuestion()
+	if prev != nil {
+		// The paste that waits stays in the input, so the pane does not
+		// move (found in the code review).
+		q.paste = prev.paste
+	}
 	if prev != nil && m.top() == modeConfirm {
 		m.confirm = q
 		return nil
@@ -572,12 +578,13 @@ func (m *Shell) quit() tea.Cmd {
 	return nil
 }
 
-// quitLead is the count Ctrl+C's question opens with.
-func (m *Shell) quitLead() string {
+// quitQuestion is Ctrl+C's question with the count as it is now, and the
+// short one, without what may still post, for a narrow status bar.
+func (m *Shell) quitQuestion() (question, short string) {
 	n, _, written, _ := m.unsent()
-	lead := fmt.Sprint(n) + " unsent"
+	short = fmt.Sprintf("quit and drop %d unsent? y/N", n)
 	if written > 0 {
-		lead += fmt.Sprintf(", %d may still post", written)
+		return fmt.Sprintf("quit and drop %d unsent, %d may still post? y/N", n, written), short
 	}
-	return lead
+	return short, short
 }

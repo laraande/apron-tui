@@ -95,6 +95,9 @@ func TestOutboxGolden(t *testing.T) {
 		{"selectASCII", Options{ASCII: true, NoColor: true}, 72, 24, []tea.Msg{three}, []string{"up", "k", "k"}},
 		{"ctrlc", Options{}, 100, 30, []tea.Msg{outboxOf(written(post(1, "rolling back now", client.Sending), now), post(2, "back in 10 min", client.Queued))}, []string{"ctrl+c"}},
 		{"ctrlc44", Options{}, 44, 26, []tea.Msg{outboxOf(written(post(1, "rolling back now", client.Sending), now), post(2, "back in 10 min", client.Queued))}, []string{"ctrl+c"}},
+		{"ctrlc72", Options{}, 72, 24, []tea.Msg{outboxOf(written(post(1, "rolling back now", client.Sending), now), post(2, "back in 10 min", client.Queued))}, []string{"ctrl+c"}},
+		{"ctrlcASCII", Options{ASCII: true}, 72, 24, []tea.Msg{outboxOf(written(post(1, "rolling back now", client.Sending), now), post(2, "back in 10 min", client.Queued))}, []string{"ctrl+c"}},
+		{"ctrlcNoColor", Options{NoColor: true}, 72, 24, []tea.Msg{outboxOf(written(post(1, "rolling back now", client.Sending), now), post(2, "back in 10 min", client.Queued))}, []string{"ctrl+c"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := outShell(tc.o, tc.w, tc.h)
@@ -256,7 +259,7 @@ func TestOutboxInputHint(t *testing.T) {
 	}
 }
 
-// Ctrl+C with posts in the outbox asks in the question row (decision 4A):
+// Ctrl+C with posts in the outbox asks in the status bar (decision 4A):
 // n keeps them; y quits; a second Ctrl+C quits; with nothing unsent it
 // quits at once. A paste question open before it comes back on no.
 func TestCtrlCAsks(t *testing.T) {
@@ -273,8 +276,8 @@ func TestCtrlCAsks(t *testing.T) {
 	if cmd := keys(m, "ctrl+c"); quits(cmd) || m.confirm == nil {
 		t.Fatal("Ctrl+C did not ask")
 	}
-	if got := linePlain(m.askLines(100)[0]); !strings.HasPrefix(got, " 3 unsent, 1 may still post · quit and drop them? y/N") {
-		t.Errorf("question %q", got)
+	if got, want := linePlain(m.status(100)), " INSERT  quit and drop 3 unsent, 1 may still post? y/N"; !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "y yes · n no") || strings.Count(got, "unsent") != 1 {
+		t.Errorf("status bar %q, want %q … y yes · n no, the count said once", got, want)
 	}
 	keys(m, "n")
 	if m.confirm != nil || m.top() != modeInput || len(m.servers[0].outbox) != 2 {
@@ -318,11 +321,11 @@ func TestCtrlCAsks(t *testing.T) {
 	if !quits(keys(m, "ctrl+c")) {
 		t.Error("nothing unsent: Ctrl+C did not quit")
 	}
-	// The lead goes when the question does not fit (the M2.3c rule).
+	// At 44 columns the keys go, then what may still post (askStatus).
 	m, _ = outShell(Options{}, 44, 26)
 	feed(m, outboxOf(written(post(1, "a", client.Sending), now), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
-	if got := strings.TrimSpace(linePlain(m.askLines(44)[0])); got != "quit and drop them? y/N" {
+	if got := strings.TrimSpace(linePlain(m.status(44))); got != "INSERT  quit and drop 2 unsent? y/N" {
 		t.Errorf("at 44 columns: %q", got)
 	}
 }
@@ -612,8 +615,8 @@ func TestCtrlCQuestionFollowsOutbox(t *testing.T) {
 	feed(m, outboxOf(post(1, "a", client.Queued), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
 	feed(m, outboxOf(post(2, "b", client.Queued)))
-	if got := linePlain(m.askLines(100)[0]); !strings.HasPrefix(got, " 1 unsent · quit") {
-		t.Errorf("question %q", got)
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  quit and drop 1 unsent? y/N") {
+		t.Errorf("status bar %q", got)
 	}
 	feed(m, outboxOf())
 	if m.confirm != nil || m.top() != modeInput {
