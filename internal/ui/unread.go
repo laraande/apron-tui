@@ -237,7 +237,7 @@ func messageAt(items []item, id store.LogID) int {
 		return -1
 	}
 	for k := range items {
-		if items[k].local == nil && !items[k].notice && items[k].key.id == id {
+		if items[k].message() && items[k].key.id == id {
 			return k
 		}
 	}
@@ -248,7 +248,7 @@ func messageAt(items []item, id store.LogID) int {
 // none.
 func newestMessage(items []item) int {
 	for k := len(items) - 1; k >= 0; k-- {
-		if items[k].local == nil && !items[k].notice {
+		if items[k].message() {
 			return k
 		}
 	}
@@ -292,7 +292,7 @@ func (p *paneData) divAt(you string) int {
 	first := -1
 	for k := range p.items {
 		it := &p.items[k]
-		if it.local != nil || it.notice || it.key.id <= p.div {
+		if !it.message() || it.key.id <= p.div {
 			continue
 		}
 		if first < 0 {

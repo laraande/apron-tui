@@ -161,8 +161,8 @@ func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
 	}
 	from := max(m.paneTop(c, n)-n, 0)
 	for k, f := range c.first {
-		if items[k].local != nil {
-			continue // a state row's key is the message before it, or 0
+		if items[k].block() {
+			continue // a state row's key is the message before it, or 0; an outbox row's is past them
 		}
 		if f >= from || c.last[k] >= from {
 			// A notice's key is the newest message_id when it came, or the
@@ -178,9 +178,10 @@ func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
 
 // items are the current room's items, built from its latest view.
 func (m *Shell) items() []item {
-	if p := m.panes[m.cur]; p != nil && m.roomOf(m.cur) != nil {
-		s := &m.servers[m.cur.srv]
-		p.build(s.youID, s.youName)
+	if m.panes[m.cur] == nil && len(m.postsAt(m.cur)) == 0 {
+		return nil // no pane yet, and none to make for posts
+	}
+	if p := m.layoutPane(); p != nil {
 		return p.items
 	}
 	return nil
@@ -305,9 +306,11 @@ func (m *Shell) enterSelect() {
 	if !m.selecting() {
 		m.push(modeSelection)
 	}
-	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 {
+	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && len(m.postsAt(m.cur)) == 0 {
 		// Opened at the divider: selection starts on the first unread
-		// message, where the pane is (the M2.2f mockup).
+		// message, where the pane is (the M2.2f mockup). With posts
+		// unsent, Up reaches the newest of them first (V-UX-14): the
+		// bottom row, below.
 		m.pv.held, m.pv.sel, m.pv.hasSel = false, p.items[p.divK].key, true
 		m.pv.seen = m.seenAll(p.items)
 		m.settle()
@@ -412,10 +415,10 @@ func (m *Shell) paneLines(w, n int) []line {
 	if w <= 0 || n <= 0 {
 		return out
 	}
-	if m.roomOf(m.cur) == nil {
+	if !m.hasPane() {
 		return m.noRoomLines(w, n)
 	}
-	if p := m.panes[m.cur]; p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 {
+	if p := m.panes[m.cur]; p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 && len(m.postsAt(m.cur)) == 0 {
 		return m.loadingLines(w, n)
 	}
 	c := m.viewLayout(w, n)
@@ -454,8 +457,9 @@ func (m *Shell) newer(c *paneLayout, end int) int {
 	}
 	k := 0
 	for i, f := range c.first {
-		// Past the window's end is below the view too.
-		if (f >= end || i >= c.end) && !m.pv.seen.has(items[i].key) {
+		// Past the window's end is below the view too. An outbox row is
+		// yours, not news.
+		if (f >= end || i >= c.end) && items[i].out == nil && !m.pv.seen.has(items[i].key) {
 			k++
 		}
 	}

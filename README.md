@@ -81,13 +81,22 @@ replies, reactions and commands come in the next versions. What it has:
   how many lines are out of view (`↑ 5 more`). `←`/`→` move in the text,
   `↑`/`↓` move between its lines, `Backspace` (or `Ctrl+H`) deletes, and
   `Ctrl+U` deletes the line the cursor is on. Each room keeps its own
-  draft while apron-tui runs. Your message shows once the server sends it
-  back; until then the status bar counts what waits (`2 unsent`), also
-  while the connection is down: it is sent when apron-tui is connected
-  again. If the server refuses a message, a note from apron-tui in the
-  room says why and holds the text, which is also put back in the input
-  when that is empty. `Ctrl+C` with unsent messages says so, and quits on
-  a second `Ctrl+C`; the unsent messages are lost.
+  draft while apron-tui runs.
+- **Unsent messages:** until the server has your message, it is a dim
+  row at the bottom of its room, with what it waits for where a message
+  has its time: `sending…`, `queued (offline)` while the connection is
+  down (it is sent when apron-tui is connected again), `rate limited —
+  sending again in 45s`, `waiting for the message above`, `no reply yet`.
+  If the server refuses it, the row turns red and says why
+  (`failed: …`), and the text stays. `↑` in an empty input selects the
+  newest of them; on the selected row, `R` retries, `x` discards it,
+  and `e` puts its text back into the input to change and send again;
+  the status bar lists what the row offers. The status bar counts them
+  (`3 unsent · 1 failed`) and says `no reply` while one has waited for
+  the server for a few seconds. A message the server took but did not
+  send back shows as `sent · it shows here when the room reloads`.
+  `Ctrl+C` with unsent messages asks `quit and drop them? y/N`; a second
+  `Ctrl+C` quits too, and the unsent messages are lost.
 - **A line that starts with `/`** is a command. Commands come in a later
   version, so for now such a line is not sent, and the status bar says
   so; start it with `//` to send a message that starts with `/`. The one

@@ -64,6 +64,9 @@ const (
 	actDeleteLine // Ctrl+U on a draft: delete the cursor's line
 	// /set return cr|lf (slice M2.3a): the one command before M3's.
 	actSetReturn
+	// The outbox's rows (slice M2.3b2).
+	actDiscard  // x on a selected post that waits or failed
+	actEditPost // e on one: its text back into the input
 )
 
 // scope is where a key has its binding.
@@ -168,7 +171,11 @@ var bindings = []row{
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
 	// R acts only on a selected row that offers it: a phone keyboard may
 	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).
-	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry (on a failure row)"},
+	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry failure or unsent"},
+	// x and e on an unsent message (slice M2.3b2): elsewhere they do
+	// nothing; e on your own message is M3's edit.
+	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
+	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message"},
 	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys"}, works: true, help: "This help"},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).

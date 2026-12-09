@@ -183,9 +183,9 @@ type server struct {
 	statusList   []string
 	askingStatus bool
 
-	// unsent counts its outbox's posts that are not confirmed and not
-	// failed (input.go, slice M2.3a).
-	unsent int
+	// outbox is its outbox as the session last sent it (outbox.go, slice
+	// M2.3b2): the posts that wait, in the order sent.
+	outbox []client.OutboxEntry
 }
 
 // maxAddress is the most runes the welcome screen's address field holds;
@@ -219,15 +219,14 @@ type Shell struct {
 	// justCR: the last key was a \r; afterCR: the one before this key.
 	justCR, afterCR bool
 	returnSet       returnSetting
-	// quitArmed: Ctrl+C with unsent posts said so; a second one quits.
-	quitArmed bool
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
-	// gone are the failed posts taken out of the outbox; send and
-	// discard stand in for the sessions in tests.
-	gone    map[postRef]bool
-	send    func(i int, p client.Post) (uint64, error)
-	discard func(i int, key uint64)
+	// send, discard and retrySend stand in for the sessions in tests.
+	send      func(i int, p client.Post) (uint64, error)
+	discard   func(i int, key uint64) (client.OutboxEntry, bool)
+	retrySend func(i int, key uint64)
+	// outTicking: an outTickMsg is on its way (outbox.go).
+	outTicking bool
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -411,6 +410,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if b := m.bell(); b != nil {
 		cmd = tea.Batch(cmd, b)
 	}
+	if t := m.outTick(); t != nil {
+		// A wait counts down in the room in view, also one switched to.
+		cmd = tea.Batch(cmd, t)
+	}
 	if t := m.syncStatus(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -468,6 +471,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case serverMsg:
 		return m.event(msg)
+	case outTickMsg:
+		m.outTicking = false // Update asks for the next
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil
@@ -590,11 +595,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.welcomeKey(msg, k)
 	}
 	m.afterCR, m.justCR = m.justCR, false
-	// A notice goes at the next key (slice M2.2h3), and so does Ctrl+C's
-	// warning (the M2.3a mockup's decision 5A).
+	// A notice goes at the next key (slice M2.2h3).
 	m.notice = nil
-	if k != "ctrl+c" {
-		m.quitArmed = false
+	if m.top() == modeConfirm {
+		// Over a menu too: Ctrl+C's question (slice M2.3b2).
+		return m.confirmKey(msg, k)
 	}
 	if m.menu != nil {
 		// The menu is the topmost popup: it has the keys, and Esc closes
@@ -602,8 +607,6 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.menuKey(k)
 	}
 	switch m.top() {
-	case modeConfirm:
-		return m.confirmKey(msg, k)
 	case modeHelp:
 		return m.helpKey(msg, k)
 	case modeSwitch:
@@ -644,13 +647,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch a {
 	case actQuit:
-		// With unsent posts the first Ctrl+C says so, and a second quits
-		// (the M2.3a mockup's decision 5A; slice b2 makes it a question).
-		if m.unsent() > 0 && !m.quitArmed {
-			m.quitArmed = true
-			return nil, true
-		}
-		return tea.Quit, true
+		// With posts in the outbox it asks first (outbox.go).
+		return m.quit(), true
 	case actSend:
 		return m.keyEnter(), true
 	case actNewline:
@@ -742,7 +740,19 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
 		return m.cursorKey(a), true
 	case actRetry:
+		if o := m.selOut(); o != nil {
+			m.retryPost(o)
+			break
+		}
 		m.retry()
+	case actDiscard:
+		if o := m.selOut(); o != nil {
+			return m.discardRow(o), true
+		}
+	case actEditPost:
+		if o := m.selOut(); o != nil {
+			return m.editRow(o), true
+		}
 	case actReconnect:
 		for _, s := range m.servers {
 			if s.session != nil {

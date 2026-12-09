@@ -27,7 +27,9 @@
                     │   [1mSpace[m                         Page down                │                    
                     │   [1mb[m                             Page up                  │                    
                     │   [1m←[m[2m, [m[1mh[m                          Rooms in the sidebar     │                    
-                    │   [1mR[m                             Retry (on a failure row) │                    
+                    │   [1mR[m                             Retry failure or unsent  │                    
+                    │   [1mx[m                             Discard unsent message   │                    
+                    │   [1me[m                             Edit unsent message      │                    
                     │   [1m?[m                             This help                │                    
                     │   [1m,[m                             Preferences              │                    
                     │                                                          │                    
@@ -36,8 +38,6 @@
                     │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
                     │   [1mk[m[2m, [m[1m↑[m                          Row above                │                    
                     │   [1mj[m[2m, [m[1m↓[m                          Row below                │                    
-                    │   [1mg[m                             First server's heading   │                    
-                    │   [1mG[m                             Last room                │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

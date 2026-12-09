@@ -83,7 +83,17 @@ type item struct {
 	own      bool
 	retry    bool
 	retrying bool
+	// out is an outbox row (outbox.go): a post that waits, or one posted
+	// whose message the room lacks; nil for anything else.
+	out *outRow
 }
+
+// block reports an item drawn as a block of its own, in no day or group:
+// a state row or an outbox row.
+func (it *item) block() bool { return it.local != nil || it.out != nil }
+
+// message reports an item that is a message of the room.
+func (it *item) message() bool { return !it.block() && !it.notice }
 
 // paneData is what the shell holds of one room's pane.
 type paneData struct {
@@ -92,6 +102,12 @@ type paneData struct {
 	own     []ownNote // the client's own notices (states.go)
 	// retrying: R ran the room's recovery again, and no result came yet.
 	retrying bool
+	// The outbox's rows (outbox.go): the posts that wait, as of the last
+	// syncOut, and what they drew then; the posts sent whose messages the
+	// room lacks (N115).
+	outs     []outRow
+	outStamp string
+	sent     []sentNote
 	items    []item
 	dirty    bool // items are to be built again
 	// The "new messages" divider (unread.go): after message div, when
@@ -306,8 +322,9 @@ func (m *Shell) dropPanes(i int) {
 		case ref == m.cur && m.roomOf(ref) != nil:
 			// The client sends the watched room's view only when it
 			// changes, and N84 keeps its rows from the previous account:
-			// the pane keeps its view, and loses its notices.
-			p.notices, p.dirty = nil, true
+			// the pane keeps its view, and loses its notices and the
+			// previous account's sent rows.
+			p.notices, p.sent, p.dirty = nil, nil, true
 		default:
 			delete(m.panes, ref)
 		}
@@ -405,6 +422,7 @@ func (p *paneData) build(youID, youName string) {
 		}
 		p.items = append(p.items, ownItem(o))
 	}
+	p.items = append(p.items, p.outItems()...)
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
 	you := p.you() // the session's user_id, as for reactions
 	if you == "" {
@@ -431,6 +449,7 @@ const (
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
 	partDivider               // the "new messages" divider (unread.go)
+	partOut                   // an outbox row (outbox.go)
 )
 
 // prow is one row of the pane's layout.
@@ -469,13 +488,20 @@ func (m *Shell) fresh(c *paneLayout, p *paneData, w int) bool {
 // layoutPane is the current room's pane, built from its latest view; nil
 // when the room is gone.
 func (m *Shell) layoutPane() *paneData {
-	if m.roomOf(m.cur) == nil {
+	if !m.hasPane() {
 		return nil
 	}
 	p := m.paneOf(m.cur)
+	m.syncOut(m.cur, p)
 	s := &m.servers[m.cur.srv]
 	p.build(s.youID, s.youName)
 	return p
+}
+
+// hasPane reports whether the current room has a pane: it is a room, or a
+// server's own placeholder that holds posts without a room (outbox.go).
+func (m *Shell) hasPane() bool {
+	return m.roomOf(m.cur) != nil || (m.cur.id == "" && len(m.postsAt(m.cur)) > 0)
 }
 
 // layout is the current room's layout at width w (docs/DESIGN.md §8.1,
@@ -534,14 +560,21 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l.fit(w), k, pt}) }
 	for k := start; k < end; k++ {
 		it := &p.items[k]
-		if it.local != nil {
-			// A state row (states.go): a blank row above, then the row.
+		if it.block() {
+			// A state row (states.go) or an outbox row (outbox.go): a
+			// blank row above, then the row.
 			if k > 0 {
 				add(nil, -1, partNone)
 			}
 			c.first[k] = len(c.rows)
-			for _, l := range m.localLines(it, w) {
-				add(l, k, partLocal)
+			if it.out != nil {
+				for _, l := range m.outLines(p, it, w) {
+					add(l, k, partOut)
+				}
+			} else {
+				for _, l := range m.localLines(it, w) {
+					add(l, k, partLocal)
+				}
 			}
 			c.last[k] = len(c.rows) - 1
 			continue
@@ -598,12 +631,12 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	lastDay := "" // of the last message or notice: a local row has no day
 	for k := range p.items {
 		it := &p.items[k]
-		if it.local != nil {
-			continue // its own block (states.go), in no day or group
+		if it.block() {
+			continue // its own block (states.go, outbox.go), in no day or group
 		}
 		day := it.at.In(m.zone()).Format(time.DateOnly)
 		newDay[k], lastDay = day != lastDay, day
-		head[k] = newDay[k] || k == p.divK || it.notice || p.items[k-1].notice || p.items[k-1].local != nil ||
+		head[k] = newDay[k] || k == p.divK || it.notice || p.items[k-1].notice || p.items[k-1].block() ||
 			it.userID != p.items[k-1].userID || it.at.Sub(groupAt) > groupSpan
 		if head[k] {
 			groupAt = it.at
@@ -617,8 +650,13 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 // M2.2d2 fixes: an estimate stopped short).
 func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	it := &p.items[k]
-	if it.local != nil {
-		rows := len(m.localLines(it, w))
+	if it.block() {
+		rows := 0
+		if it.out != nil {
+			rows = len(m.outLines(p, it, w))
+		} else {
+			rows = len(m.localLines(it, w))
+		}
 		if k > 0 {
 			rows++ // the blank row above
 		}
@@ -901,7 +939,8 @@ func (m *Shell) selected(l line, dim bool) line {
 				st = stMark
 			}
 			mark := s.text
-			if strings.TrimSpace(mark.String()) == m.gutterGlyph() {
+			if g := strings.TrimSpace(mark.String()); g == m.gutterGlyph() || g == m.glyphs().pend || g == m.glyphs().fail {
+				// Or an outbox row's mark (outbox.go).
 				// The gutter is one cell on an empty line: the mark
 				// keeps its width.
 				mark = sanitize.Fit(sanitize.Line(m.glyphs().mark), mark.Width())

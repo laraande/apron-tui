@@ -19,11 +19,13 @@ const pasteAsk = 20
 
 // confirmState is the open question of confirm mode (docs/DESIGN.md §8.2):
 // inline, on the row it is about; y answers yes, n, Esc and Enter no. A
-// paste is the first to ask; slice b2's Ctrl+C with unsent posts is next.
+// paste asks, and Ctrl+C with posts in the outbox (outbox.go).
 type confirmState struct {
 	lead     string // before the question: "21 lines pasted"
 	question string // "paste as a code block? y/N"
 	yes, no  func() tea.Cmd
+	// quit: Ctrl+C's question; a second Ctrl+C quits.
+	quit bool
 	// paste is the text that waits for the answer, shown dim in the
 	// input at the cursor meanwhile; nil for a question about something
 	// else.

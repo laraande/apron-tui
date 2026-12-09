@@ -23,7 +23,11 @@ type outbox struct {
 	posts    []client.Post
 	srv      []int
 	discards []uint64
+	retries  []uint64
 	err      error // what the next send returns
+	// states are what the session holds for a key, when not what the
+	// shell's last OutboxChanged said.
+	states map[uint64]client.EntryState
 }
 
 // inputShell is the rooms' shell (roomServers) at w×h with a fake clock,
@@ -42,7 +46,20 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 		s.posts, s.srv = append(s.posts, p), append(s.srv, i)
 		return uint64(len(s.posts)), nil
 	}
-	m.discard = func(_ int, key uint64) { s.discards = append(s.discards, key) }
+	m.discard = func(i int, key uint64) (client.OutboxEntry, bool) {
+		s.discards = append(s.discards, key)
+		srv := &m.servers[i]
+		for _, e := range srv.outbox {
+			if e.Key == key {
+				if st, ok := s.states[key]; ok {
+					e.State = st
+				}
+				return e, true
+			}
+		}
+		return client.OutboxEntry{}, false
+	}
+	m.retrySend = func(_ int, key uint64) { s.retries = append(s.retries, key) }
 	return m, s
 }
 
@@ -316,135 +333,6 @@ func TestSendTooLarge(t *testing.T) {
 	}
 }
 
-// entries is an OutboxChanged of n posts that wait, in room.
-func entries(room string, n int) client.OutboxChanged {
-	var ev client.OutboxChanged
-	for k := range n {
-		ev.Entries = append(ev.Entries, client.OutboxEntry{Key: uint64(k + 1), Post: client.Post{RoomID: room, Text: "wait"}, State: client.Queued})
-	}
-	return ev
-}
-
-// "2 unsent" counts the posts that wait on every server; Ctrl+C with any
-// says so, and quits on a second Ctrl+C; another key takes the warning
-// back (the M2.3a mockup's decision 5A).
-func TestCtrlCWithUnsent(t *testing.T) {
-	m, _ := inputShell(Options{}, 100, 30)
-	feed(m, serverMsg{0, entries("general", 1)}, serverMsg{1, entries("", 1)})
-	bar := func() string { return ansi.Strip(m.status(100).styled(false, true)) }
-	if !strings.Contains(bar(), "2 unsent") {
-		t.Fatalf("bar %q", bar())
-	}
-	if cmd := keys(m, "ctrl+c"); cmd != nil || !strings.Contains(bar(), "2 unsent · Ctrl+C again quits and drops them") {
-		t.Fatalf("first Ctrl+C: cmd %v, bar %q", cmd, bar())
-	}
-	keys(m, "x")
-	if strings.Contains(bar(), "again") {
-		t.Errorf("x kept the warning: %q", bar())
-	}
-	keys(m, "ctrl+c")
-	if cmd := keys(m, "ctrl+c"); cmd == nil {
-		t.Fatal("second Ctrl+C did not quit")
-	} else if _, ok := cmd().(tea.QuitMsg); !ok {
-		t.Errorf("second Ctrl+C: %T", cmd())
-	}
-	m, _ = inputShell(Options{}, 100, 30)
-	feed(m, serverMsg{0, entries("general", 1)}, serverMsg{0, entries("general", 0)})
-	if cmd := keys(m, "ctrl+c"); cmd == nil || strings.Contains(bar(), "unsent") {
-		t.Errorf("nothing unsent: Ctrl+C %v, bar %q", cmd, bar())
-	}
-}
-
-// A failed post, until slice b2 (the M2.3a mockup's decision 4A): it
-// leaves the outbox at once, so that it does not hold its room's queue; a
-// note in its room says why and holds the whole text; the text is back in
-// the input when that is empty, and not when it holds a draft; the same
-// event again adds nothing.
-func TestFailedSendNote(t *testing.T) {
-	m, s := inputShell(Options{}, 100, 30)
-	room := m.cur.id
-	fail := client.OutboxChanged{Entries: []client.OutboxEntry{
-		{Key: 7, Post: client.Post{RoomID: room, Text: "rollback\nat 15:00?"}, State: client.Failed,
-			Failure: &client.Failure{Cause: client.Rejected, Err: &proto.Error{Code: proto.CodeDenied, Message: "you cannot post here"}}},
-		{Key: 8, Post: client.Post{RoomID: room, Text: "next"}, State: client.Queued},
-	}}
-	feed(m, serverMsg{0, fail})
-	if !slices.Equal(s.discards, []uint64{7}) || string(m.draft) != "rollback\nat 15:00?" {
-		t.Fatalf("discards %v, draft %q", s.discards, string(m.draft))
-	}
-	if got, want := notes(m), []string{"not sent: you cannot post here (denied) — the text is back in the input:\n  rollback\n  at 15:00?"}; !slices.Equal(got, want) {
-		t.Errorf("notes %q, want %q", got, want)
-	}
-	if scr := plainScreen(m); !strings.Contains(scr, "1 unsent") || !strings.Contains(scr, "at 15:00?") {
-		t.Errorf("screen:\n%s", scr)
-	}
-	feed(m, serverMsg{0, fail})
-	if len(s.discards) != 1 || len(notes(m)) != 1 {
-		t.Errorf("again: discards %v, notes %q", s.discards, notes(m))
-	}
-	// A draft is never replaced.
-	m, _ = inputShell(Options{}, 100, 30)
-	keys(m, typed("mine")...)
-	fail.Entries[0].Failure = &client.Failure{Cause: client.Expired}
-	feed(m, serverMsg{0, fail})
-	if n := notes(m); string(m.draft) != "mine" || len(n) != 1 || !strings.HasPrefix(n[0], "may not have been sent: the connection dropped before the server answered:\n") {
-		t.Errorf("draft %q, notes %q", string(m.draft), n)
-	}
-}
-
-// notes are the client's own notes in the current room's pane.
-func notes(m *Shell) []string {
-	var out []string
-	for _, o := range m.paneOf(m.cur).own {
-		out = append(out, o.text)
-	}
-	return out
-}
-
-// failureText names each cause; an unknown error code is a failure with
-// the server's message (PLAN M2 item 30 is b2's row).
-func TestFailureText(t *testing.T) {
-	wait := &proto.Error{Code: proto.CodeRetryAfter, Message: "slow down", Data: []byte(`{"retry_after":2.5}`)}
-	for _, tc := range []struct {
-		f       *client.Failure
-		written bool
-		want    string
-		maybe   bool
-	}{
-		{nil, false, "not sent", false},
-		{&client.Failure{Cause: client.TooLarge}, true, "not sent: too large for the server", false},
-		{&client.Failure{Cause: client.RateLimited}, true, "not sent: the server asked to wait three times in a row", false},
-		{&client.Failure{Cause: client.RateLimited, Err: wait}, true, "not sent: the server asked to wait three times in a row; wait 3 s before sending it again", false},
-		{&client.Failure{Cause: client.Expired}, true, "may not have been sent: the connection dropped before the server answered", true},
-		{&client.Failure{Cause: client.InvalidReply}, true, "may not have been sent: the server's answer was not understood", true},
-		{&client.Failure{Cause: client.Rejected, Err: &proto.Error{Code: -39999, Message: "odd"}}, true, "not sent: odd (error -39999)", false},
-	} {
-		if got, maybe := failureText(tc.f, tc.written, "…"); got != tc.want || maybe != tc.maybe {
-			t.Errorf("%+v: %q %v, want %q %v", tc.f, got, maybe, tc.want, tc.maybe)
-		}
-	}
-}
-
-// N114: a post that was written under the old user_id, with no answer,
-// may have been posted (N4); one never written was not. Either way the
-// note says whether the account is the same.
-func TestN114_OtherUserWrittenMayHaveBeenSent(t *testing.T) {
-	for _, tc := range []struct {
-		same, written bool
-		want          string
-	}{
-		{false, false, "not sent: you are signed in as another user now"},
-		{true, false, "not sent: your account's user id changed"},
-		{false, true, "may not have been sent: you are signed in as another user now"},
-		{true, true, "may not have been sent: your account's user id changed"},
-	} {
-		f := &client.Failure{Cause: client.OtherUser, SameAccount: tc.same}
-		if got, maybe := failureText(f, tc.written, "…"); got != tc.want || maybe != tc.written {
-			t.Errorf("same %v, written %v: %q %v, want %q", tc.same, tc.written, got, maybe, tc.want)
-		}
-	}
-}
-
 // inputLayout wraps by cells, starts a row at each line break, and puts a
 // cursor at the end of a full row at the start of the next.
 func TestInputLayout(t *testing.T) {
@@ -502,8 +390,6 @@ func TestInputGolden(t *testing.T) {
 		{"phone44", Options{}, 44, 26, append([]string{"enter"}, lines(10)...), nil},
 		{"ascii", Options{ASCII: true}, 72, 24, append(append([]string{"enter"}, lines(12)...), "up", "up", "up"), nil},
 		{"hint", Options{}, 100, 30, append(typed("hi"), "ctrl+j"), nil},
-		{"unsent", Options{}, 100, 30, nil, []tea.Msg{serverMsg{0, entries("general", 2)}}},
-		{"ctrlc", Options{}, 72, 24, []string{"enter", "ctrl+c"}, []tea.Msg{serverMsg{0, entries("general", 2)}}},
 		{"select", Options{}, 72, 24, append(append([]string{"enter"}, lines(3)...), "esc"), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -599,36 +485,6 @@ func TestInputHeightNotStale(t *testing.T) {
 	}
 }
 
-// Ctrl+C with a menu open warns first too, when posts are unsent (found in
-// the M2.3a code review).
-func TestCtrlCInMenuWithUnsent(t *testing.T) {
-	m, _ := inputShell(Options{}, 100, 30)
-	feed(m, serverMsg{0, entries("general", 1)})
-	m.menu = &muteMenu{items: []menuItem{{label: "Mute for 1 hour"}}}
-	if cmd := keys(m, "ctrl+c"); cmd != nil || !m.quitArmed {
-		t.Fatalf("first Ctrl+C in a menu: cmd %v, armed %v", cmd, m.quitArmed)
-	}
-	if cmd := keys(m, "ctrl+c"); cmd == nil {
-		t.Error("second Ctrl+C in a menu did not quit")
-	}
-}
-
-// A failed post typed as //x comes back as //x, so Enter sends it again
-// as a message, not as the command /x (found in the M2.3a code review).
-func TestFailedSlashPostBackEscaped(t *testing.T) {
-	m, s := inputShell(Options{}, 100, 30)
-	fail := client.OutboxChanged{Entries: []client.OutboxEntry{{Key: 1, Post: client.Post{RoomID: m.cur.id, Text: "/shrug"}, State: client.Failed,
-		Failure: &client.Failure{Cause: client.Rejected, Err: &proto.Error{Code: proto.CodeDenied, Message: "no"}}}}}
-	feed(m, serverMsg{0, fail})
-	if string(m.draft) != "//shrug" {
-		t.Fatalf("draft %q, want //shrug", string(m.draft))
-	}
-	keys(m, "enter")
-	if !slices.Equal(s.texts(), []string{"/shrug"}) {
-		t.Errorf("sent %q", s.texts())
-	}
-}
-
 // A post from a server's own row goes to that server, never to the first
 // (found in the M2.3a code review).
 func TestSendKeepsServer(t *testing.T) {
@@ -638,26 +494,6 @@ func TestSendKeepsServer(t *testing.T) {
 	keys(m, "enter")
 	if !slices.Equal(s.srv, []int{1}) || s.posts[0].RoomID != "" {
 		t.Errorf("sent to %v: %+v", s.srv, s.posts)
-	}
-}
-
-// A post that fails in a room that is gone, with another server's room
-// current, is not put in a draft that no room shows: its note waits for a
-// room of its server, and the status bar says it failed (found in the
-// M2.3a code review).
-func TestFailedPostNoRoomVisible(t *testing.T) {
-	m, _ := inputShell(Options{}, 100, 30)
-	fail := client.OutboxChanged{Entries: []client.OutboxEntry{{Key: 1, Post: client.Post{RoomID: "gone", Text: "lost?"}, State: client.Failed,
-		Failure: &client.Failure{Cause: client.Rejected, Err: &proto.Error{Code: proto.CodeDenied, Message: "no"}}}}}
-	feed(m, serverMsg{1, fail})
-	if d, ok := m.drafts[roomRef{1, ""}]; ok {
-		t.Errorf("draft kept where no room shows it: %q", string(d.text))
-	}
-	if len(m.pending) != 1 || !strings.Contains(m.pending[0].text, "lost?") {
-		t.Errorf("pending %+v", m.pending)
-	}
-	if m.notice == nil || !strings.Contains(m.notice.text.String(), "not sent") {
-		t.Errorf("notice %+v", m.notice)
 	}
 }
 

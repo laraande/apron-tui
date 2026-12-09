@@ -45,13 +45,16 @@ type glyphs struct {
 	muted string
 	// The status in effect in the status menu (slice M2.2h5).
 	chosen string
+	// The outbox's rows (slice M2.3b2): the gutter of a post that waits
+	// and of one that failed, and the dash of `rate limited — …`.
+	pend, fail, dash string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — "}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] ", chosen: "*"}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - "}
 )
 
 func (m *Shell) glyphs() glyphs {
@@ -102,6 +105,8 @@ const (
 	stApplied  // a setting a reload changed, and its notice: bold, green (slice M2.2h2)
 	// Confirm mode (slice M2.3c).
 	stAsk // the question: bold, in the warning color
+	// The outbox's rows (slice M2.3b2).
+	stFailed // a failed post's words, mark and count: bold, red
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -248,6 +253,12 @@ func styleOf(st style, noColor bool) ansi.Style {
 		}
 		return a.ForegroundColor(ansi.Yellow)
 	case stError:
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Red)
+	case stFailed:
+		a = a.Bold()
 		if noColor {
 			return a
 		}
@@ -823,6 +834,10 @@ func (m *Shell) status(w int) line {
 				// selected.
 				hints = []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
 			}
+			if o := m.selOut(); o != nil {
+				// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
+				hints = []string{o.keys, o.short}
+			}
 		case top == modeRooms:
 			// The M2.2d4 mockup's hints, longest first; m where the
 			// cursor's server takes mutes (slice M2.2h3).
@@ -868,21 +883,22 @@ func (m *Shell) status(w int) line {
 	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
 	// name, never dropped before them; a notice is cut first.
-	paused := ""
+	var paused line
 	if !m.welcome {
-		// With dnd before it (slice M2.2h5, decision 6A), and the posts
-		// that wait before both (slice M2.3a: "2 unsent").
-		paused = m.quietText()
-		if u := m.unsentText(); u != "" && paused != "" {
-			paused = u + g.sep + paused
-		} else if u != "" {
-			paused = u
+		// With dnd before it (slice M2.2h5, decision 6A), and the outbox's
+		// count before both (slice M2.3b2, decision 3A).
+		paused = m.countLine()
+		if q := m.quietText(); q != "" {
+			if len(paused) > 0 {
+				paused = append(paused, glyph(g.sep, stFaint))
+			}
+			paused = append(paused, glyph(q, stWarn))
 		}
 	}
 	sepW0 := sanitize.Line(g.sep).Width()
 	pausedW := 0
-	if paused != "" {
-		pausedW = sepW0 + sanitize.Line(paused).Width()
+	if len(paused) > 0 {
+		pausedW = sepW0 + paused.width()
 	}
 	if n := m.notice; n != nil && !m.welcome {
 		if room := w - badge.text.Width() - 1 - pausedW; items[0].Width() > room {
@@ -896,13 +912,13 @@ func (m *Shell) status(w int) line {
 	}
 	switch {
 	case m.welcome:
-	case m.quitArmed:
-		// Ctrl+C with unsent posts (the M2.3a mockup's decision 5A),
-		// in every mode, until another key.
-		hints, hintSt = []string{m.unsentText() + g.sep + "Ctrl+C again quits and drops them", "Ctrl+C again quits", "Ctrl+C quits"}, stWarn
 	case m.lfHint && top == modeInput && m.menu == nil && m.askRows() == 0:
 		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
 		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
+	case top == modeInput && m.menu == nil && m.askRows() == 0 && m.outAttention():
+		// A post of this room failed or has no reply for 30 s: Up
+		// reaches it first (the M2.3b2 mockup's decision 2B).
+		hints, hintSt = []string{g.up + "retry or discard"}, stWarn
 	}
 	sepW := sanitize.Line(g.sep).Width()
 	need := func(n int, withHint bool) int {
@@ -947,12 +963,12 @@ func (m *Shell) status(w int) line {
 		}
 		l = append(l, sp(it, st))
 	}
-	if paused != "" && l.width()+pausedW <= w {
+	if len(paused) > 0 && l.width()+pausedW <= w {
 		sep := glyph(g.sep, stFaint)
 		if len(l) == 1 {
 			sep = glyph(" ", stPlain)
 		}
-		l = append(l, sep, glyph(paused, stWarn))
+		l = append(append(l, sep), paused...)
 	}
 	// The reason comes last, cut to the room left: it can be long (a path),
 	// and must not push the state and the name out.

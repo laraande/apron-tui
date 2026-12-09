@@ -843,42 +843,76 @@ Rules:
   own user signs in again, it goes back to where it was (agreed in the
   M2.3b1 spec review): queued when it was never written, else
   unconfirmed, for the 60 s rule to decide at that sign-in.
-- **Where it shows.** A message entry is a dimmed pending row at the bottom of
-  its room's pane. It goes when the result arrives; the broadcast is usually
-  shown by then (§1). Not always (N115; found in the M2.3b1 spec review):
-  the result of a resend the server deduplicated has no broadcast of its
-  own, and a room without history, or whose recovery failed, does not
-  bring the message back. So the result is reported with its
-  `message_id` (`OutboxChanged.Confirmed`), and when the store lacks that
-  message the room shows a local notice, `sent; it will show when the
-  room reloads` (b2; agreed in the M2.3b1 spec review). Other entries
-  have no row: they count in the status bar (`2 unsent`), and a failure
-  is a local notice in the room.
-- **Until slice b2 draws the rows** (slice M2.3a, the M2.3a mockup's
-  decisions 4A and 5A): a message shows when its broadcast arrives, and
-  `2 unsent` in the status bar, after the server's name and before
-  `paused`, counts the posts not confirmed and not failed, on every
-  server. A post that fails leaves the outbox at once (`DiscardSend`), so
-  that it does not hold its room's queue with no `R` or `x` to act on
-  it, and a note from apron-tui in its room says why and holds the whole
-  text (`not sent: <the server's message> (<code>)`; for `Expired` and
-  `invalid reply`, and for `OtherUser` once written, `may not have been
-  sent: …`, with `check the room before sending it again`, since the
-  text sent again takes a new `id` (NOTES N4, N114)); when the room's
-  input is empty, the text is also back in it, through `sanitize.Block`
-  (S-M11, as UX-10 has it for a command). Known gaps until b2: a post
-  failed by its third `retry_after` leaves at once, so the wait is not
-  kept and the posts behind it are written (its note gives the wait,
-  NOTES N113); a resend that the server deduplicated, with no broadcast
-  and no history to recover it, shows nothing (NOTES N115). A failed
-  post with no room to show its note in yet (a server without `rooms`,
-  before its first message) says so on the status bar, and its note waits
-  for one of that server's rooms. A `//x` post comes back as `//x`. `Ctrl+C` with unsent posts says
-  `2 unsent · Ctrl+C again quits and drops them` on the status bar's
-  right, until another key; a second `Ctrl+C` quits.
+- **Where it shows** (slice M2.3b2, the agreed options of
+  `docs/mockups/m2.3b2-outbox.html`). A message entry is a row at the
+  bottom of its room's pane, after the last message, in the order sent
+  (a post to a room that is gone, or without a room, in its server's
+  first room; on a server without rooms before it has one, in the
+  server's placeholder pane). Its header is your name and, where a
+  message has its time, the state's words (decision 1A): the table's
+  `queued (offline)` (`queued` while the connection is up and it waits
+  for its room or the post ahead), `sending…`, `no reply yet`, `rate
+  limited — sending again in 1m 20s`, `waiting for the message above`;
+  a failed one says why: `failed: <the server's message> (<code>)`, the
+  message through `sanitize.Line` and cut at 200 characters, `(error
+  4711)` for a code the client does not know; `failed: too large for
+  the server`; `failed: rate limited three times in a row`; `may not
+  have been sent: no answer before the connection dropped` (N4) or
+  `…: the server's answer was not understood`; `failed: signed in as
+  another user` or `…: your account's user id changed` (N114), `may not
+  have been sent: …` once written. A waiting row is dim, its text behind
+  a gutter of `┆` (ASCII `.`); a failed one has its words in red, its
+  text at full strength behind `✗` (ASCII `!`), so the marks carry the
+  state without color. The rows are not stored and do not count as
+  unread or as newer messages.
+  - **Keys** (decision 2B): in selection mode, on the selected row, `R`
+    as above (not offered during a `retry_after` wait; on a post failed
+    by its third `retry_after`, `R in 1m 20s`); `x` discards at once,
+    without asking, and the status bar says `discarded` (`discarded; it
+    may still be posted` for one written with no answer, `discarded; it
+    may have been posted` for one whose failure leaves that open, N4)
+    until the next key; `e` (edit and resend) takes the post out of the outbox and puts
+    its text into the input, through `sanitize.Block` (S-M11), before
+    any draft there with a line break between, so nothing is lost (a
+    `//x` post comes back as `//x`); `e` is not offered on a post
+    written with no answer, which may still arrive (`x` first), and on a
+    post that may have been posted it says to check the room before
+    sending it again (N4); after `R` such a post's queued row says `it
+    may have been posted already`. The
+    status bar lists the selected row's keys (`R retry · x discard · e
+    edit`); while a post of the room failed or has no reply for 30 s,
+    the input's hint is `↑ retry or discard`, and `Up` in an empty
+    input selects the bottom row, the newest unsent post (V-UX-14).
+    `y` (copy) comes with M3's `y`.
+  - **The count** (decision 3A): `3 unsent · 1 failed` in the status
+    bar, after the server's name and before `dnd` and `paused`, counts
+    every entry on every server, the failed ones in red after it; `no
+    reply`, yellow, follows while a post has waited 6 s for its result
+    (V-UX-12). A failed post in a room not in view is shown by the count
+    alone.
+  - **A post sent but not shown** (decision 5A, N115): the result of a
+    resend the server deduplicated has no broadcast of its own, and a
+    room without history, or whose recovery failed, does not bring the
+    message back. So the result is reported with its `message_id`, and
+    whether the store held that message then (`OutboxChanged.Confirmed`,
+    `Held`); when it did not, the row stays, at full strength with the
+    ordinary gutter, as `sent · it shows here when the room reloads`,
+    where its `message_id` sorts, until the message is in the room's
+    view. A post to the default room or to a room gone since gets no
+    such row (N117), nor does a late result for a user signed out since;
+    a sign-in as another account drops the rows.
+  - **Quitting** (decision 4A): `Ctrl+C` (and `/quit`, M3) with any entry
+    asks in the question row over the input: `2 unsent, 1 may still post ·
+    quit and drop them? y/N` (`may still post`: written with no answer;
+    the lead goes when the row is too narrow). The count follows the
+    outbox while the question is open, and with nothing left the
+    question closes. `n`, `Esc` and Enter keep
+    them; a second `Ctrl+C` quits; a question open before it (a paste)
+    comes back on no.
+  - Other entries (M3, M4) have no row: they count in the status bar,
+    and a failure is a local notice in the room.
 - A command that fails puts its text back into the input when the input is
   empty (UX-10).
-- `/quit` and `Ctrl+C` with a non-empty outbox ask first.
 - `auth` is never in the outbox. It is executed again on each connection, with
   a new `id` (§1.2). Reads are never in the outbox; recovery sends new ones.
   `activity` and `ping` are dropped on disconnect; current typing and read
@@ -2113,7 +2147,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then the input); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
-| Confirm | (as below it) | `d`, quit with unsent, large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | Inline, on the row it is about: for the input, a row over the rule above it (the M2.3c mockup's decision 1A), with the status bar's hint `y yes · n no`. Other keys do nothing while it asks; `Ctrl+C` still quits |
+| Confirm | (as below it) | `d`, quit with unsent (`2 unsent · quit and drop them? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | Inline, on the row it is about: for the input, a row over the rule above it (the M2.3c mockup's decision 1A), with the status bar's hint `y yes · n no`. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
@@ -2169,7 +2203,9 @@ A test walks the binding table and fails if an action has only extras.
 | Selection mode | `Esc`; `Up` in an empty input | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
-| Retry | `R` in selection mode, on a selected failure row or retry notice (D§8.6) | - |
+| Retry | `R` in selection mode, on a selected failure row, retry notice, or unsent message (D§8.6, D§5.4) | - |
+| Discard | `x` in selection mode, on a selected unsent message (D§5.4) | - |
+| Edit and resend | `e` in selection mode, on a selected unsent message: its text back into the input (D§5.4) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1` |
 | Preferences | `,` in selection mode and in the sidebar cursor | `F2` |
 | Edit config.toml | `e` in the Preferences (D§8.14) | - |
@@ -2518,7 +2554,7 @@ message that the view and a page above it need, which eviction then keeps
 | `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
 | `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; unfold a long message; load a gap (D§6.4 `LoadGap`) | - | - |
-| `R` / `x` | Retry / discard | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. | - | - |
+| `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); elsewhere they do nothing until M3's `e` edits your own message. | - | - |
 | `m` | Mark read | On a gap, failure, or older row: sets `R` past the unloaded part (D§4.5) | - | - |
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
