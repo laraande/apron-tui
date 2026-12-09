@@ -511,17 +511,12 @@ func first(d []rune) *rune {
 }
 
 // bodyHeight is the rows above the rule: the sidebar's and, with it, the
-// pane's; less the question's row while one is open (paste.go).
-func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() - m.askRows() }
+// pane's. An open question takes none: it is in the status bar.
+func (m *Shell) bodyHeight() int { return m.height - 2 - m.inputHeight() }
 
-// askRows is the rows the open question takes over the input: one
-// (decision 1A of the M2.3c mockup), or none.
-func (m *Shell) askRows() int {
-	if m.confirm != nil && m.top() == modeConfirm {
-		return 1
-	}
-	return 0
-}
+// asking reports whether a question is open (paste.go): the status bar
+// then asks it.
+func (m *Shell) asking() bool { return m.confirm != nil && m.top() == modeConfirm }
 
 // settleInput keeps the input's first row in view where the last update
 // left the cursor.

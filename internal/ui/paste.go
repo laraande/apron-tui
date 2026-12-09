@@ -10,20 +10,25 @@ import (
 // Slice M2.3c, paste (docs/DESIGN.md §8.2 Confirm, §8.3 "Paste"; the
 // decisions agreed on the M2.3c mockup, docs/mockups/m2.3c-paste.html): a
 // paste only inserts, and one of more than pasteAsk lines asks first
-// whether to wrap it in a code block (1A a row over the input, 2A y puts
-// it in the input, 3A a backtick fence). A paste without bracketed paste
-// reaches the shell as one through pasteTap (paste_tap.go).
+// whether to wrap it in a code block (2A y puts it in the input, 3A a
+// backtick fence). The question is in the status bar (option A, agreed
+// 2026-12-09, in place of the mockup's 1A, a row over the input). A paste
+// without bracketed paste reaches the shell as one through pasteTap
+// (paste_tap.go).
 
 // pasteAsk: a paste of more lines than this asks (docs/DESIGN.md §8.3).
 const pasteAsk = 20
 
 // confirmState is the open question of confirm mode (docs/DESIGN.md §8.2):
-// inline, on the row it is about; y answers yes, n, Esc and Enter no. A
-// paste asks, and Ctrl+C with posts in the outbox (outbox.go).
+// in the status bar, in place of its left part (option A, agreed
+// 2026-12-09); y answers yes, n, Esc and Enter no. A paste asks, and
+// Ctrl+C with posts in the outbox (outbox.go).
 type confirmState struct {
-	lead     string // before the question: "21 lines pasted"
-	question string // "paste as a code block? y/N"
-	yes, no  func() tea.Cmd
+	// question is what the status bar asks, the count worked in: "paste
+	// 21 lines as a code block? y/N"; short is the same question for a
+	// narrow status bar: "paste as a code block? y/N".
+	question, short string
+	yes, no         func() tea.Cmd
 	// quit: Ctrl+C's question; a second Ctrl+C quits.
 	quit bool
 	// paste is the text that waits for the answer, shown dim in the
@@ -44,8 +49,8 @@ func (m *Shell) paste(s string) tea.Cmd {
 	body := strings.TrimRight(text, "\n")
 	if lines := strings.Count(body, "\n") + 1; body != "" && lines > pasteAsk {
 		m.ask(&confirmState{
-			lead:     fmt.Sprintf("%d lines pasted", lines),
-			question: "paste as a code block? y/N",
+			question: fmt.Sprintf("paste %d lines as a code block? y/N", lines),
+			short:    "paste as a code block? y/N",
 			yes:      func() tea.Cmd { return m.insertBlock(body) },
 			no:       func() tea.Cmd { return m.insert(text) },
 			paste:    []rune(body),

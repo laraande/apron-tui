@@ -30,12 +30,15 @@ check "a third post waits behind it, and the count says 2 unsent"
   see   "waiting for the message above" above "┆ third post"
   see   "2 unsent"
 
-check "Ctrl+C asks first, over the input; n keeps both"
+check "Ctrl+C asks first, in yellow in the status bar, the count said once; n keeps both"
   key   ctrl+c
-  see   "2 unsent · quit and drop them? y/N"
+  see   "INSERT  quit and drop 2 unsent? y/N"
+  see   "quit and drop 2 unsent? y/N" in yellow
+  see   "─" above "quit and drop 2 unsent? y/N"
   see   "y yes · n no"
+  see-not "2 unsent ·"
   key   n
-  see-not "quit and drop them?"
+  see-not "quit and drop"
   see   "2 unsent"
 
 check "Up selects the newest unsent post, and the status bar lists its keys"
