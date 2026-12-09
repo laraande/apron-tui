@@ -1,0 +1,384 @@
+# The slice chain
+
+Status: **proposed** (2026-12-09), not built. It carries out the
+docs/BACKLOG.md item "A planner, builder and validator chain for each
+slice". The steps and the review table come from the `pr-ready` skill, and
+are not copied here.
+
+The chain takes a slice from its PLAN row to a ready PR. It stops for the
+user only for UX decisions and the merge, and the merge starts the next
+slice.
+
+## The flow
+
+### The loop
+
+```mermaid
+flowchart TD
+    planner["Planner session (Opus, interactive)<br/>check-in on the merged slice<br/>writes docs/briefs/#lt;slice#gt;.md"]
+    planner -->|UX decision, slice list change,<br/>increment boundary| user1(["User decides"])
+    user1 --> planner
+    planner -->|starts| wf["Workflow slice-build<br/>(next diagram)"]
+    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, watch CI"]
+    wf -.->|stopped| stop1(["Stop: tell the user why"])
+    publish --> review(["User reviews and merges"])
+    review --> watch["Merge watch<br/>gh event listen + 10 min poll"]
+    watch --> confirm{"gh api: merged,<br/>by you, authored by<br/>the chain, on main?"}
+    confirm -.->|no, or closed<br/>without merge| stop2(["Stop: tell the user why"])
+    confirm -->|yes| launch{"launch.sh #lt;row-id#gt;<br/>(origin/main's copy)<br/>row agreed in PLAN,<br/>protected paths unchanged,<br/>no STOP?"}
+    launch -.->|no| stop3(["Stop: tell the user why"])
+    launch -->|yes: next PLAN row| planner
+```
+
+### Inside the workflow
+
+8 roles; the numbers match the agents table below. Each fix loop runs
+once: a second failure stops the run. A run starts at most 15 agents (up
+to 3 builders, gates and validator twice each, 3 reviews, up to 4 fixer
+runs, 1 re-check); past that it stops. The BACKLOG item's "under 10"
+counted roles, not runs.
+
+```mermaid
+flowchart TD
+    build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (Sonnet)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
+    gates1 -->|red| fixG["7 Fixer (Opus)"] --> gates1
+    gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
+    val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
+    val1 -->|yes| reviews["4–6 Reviews, in parallel<br/>code: Opus, high<br/>security: Opus<br/>spec: spec-architect, Fable"]
+    reviews --> fix["7 Fixer (Opus)<br/>failing test, proof,<br/>one fixup per finding"]
+    fix --> recheck["8 Re-check review (Opus)<br/>of the fixups"]
+    recheck -->|findings| fixR["7 Fixer (Opus)"] --> fold
+    recheck -->|none| fold["Autosquash<br/>unpushed commits only"]
+    fold --> val2{"3 Validator again:<br/>all evidenced?"}
+    val2 -->|yes| gates2{"2 Gates again:<br/>all green?"}
+    gates2 -->|yes| done(["Return green to the planner"])
+
+    build -.->|needs a decision| stop(["Return stopped, with the reason"])
+    gates1 -.->|red again after<br/>its fix round| stop
+    val1 -.->|missing again, or a<br/>protected path changed| stop
+    fix -.->|needs a decision, or a<br/>security finding left| stop
+    fixR -.->|needs a decision| stop
+    val2 -.->|no| stop
+    gates2 -.->|no| stop
+```
+
+Every push and `gh` write also passes the hooks below, and every chain
+session start passes the launcher's and the SessionStart hook's checks.
+STOP, a `stop` label, or a failed lookup ends the chain at the next
+hand-off.
+
+## Pieces
+
+| Piece | Where | What it does |
+|---|---|---|
+| `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist |
+| Workflow | `.claude/workflows/slice-build` | Build, gates, validator, reviews, fixes, re-check (table below) |
+| Validator | `.claude/agents/validator.md` | Evidence for each checklist item: a test, a golden line, a `.hc` check |
+| Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
+| Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
+| Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
+| Allowlist | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |
+| STOP file | `~/.local/state/apron-tui/chain/STOP` | Outside the repo; you remove it (a convention: see Safety) |
+
+### The workflow's agents
+
+| # | Agent | Gets | Returns |
+|---|---|---|---|
+| 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, or "needs a decision" |
+| 2 | Gates (Sonnet) | worktree, `pre` or `post` | pass/fail per check, result lines, coverage |
+| 3 | Validator (Sonnet) | checklist, mockup, `main...HEAD` diff, never the builder's summary | evidence per item, or a finding for each item without any |
+| 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
+| 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
+| 8 | Re-check review (Opus) | fixup commits only | findings |
+
+The workflow never pushes. The planner session publishes once the
+workflow returns green, so `mark-ready.sh` and the PR gate stay the only
+way to a ready PR.
+
+## What changes from today
+
+The reviews, their models and the review table stay as they are; the
+workflow reads its steps from `pr-ready`, which stays usable by hand. A
+slice always takes the review table's strictest row (increment or slice).
+
+| Step | Today | With the chain |
+|---|---|---|
+| Plan, mockup, decisions | Interactive session (Opus) | Same, plus a written brief and checklist |
+| Build | Main session (Opus), with you there | Builder agent (Opus), working from the brief |
+| Hand check, CI checks, conform | Agent (Sonnet) | Same: Gates agent (Sonnet) |
+| Checklist against the diff | Not done | **New:** Validator (Sonnet), before the reviews and again at the end |
+| Code review | Opus, `high` | Same |
+| Security review | Opus | Same |
+| Spec review | `spec-architect` (Fable) | Same |
+| Fixes | Main session (Opus), which knows the whole build | Fixer agent (Opus), one per finding group: sees the finding and the code, not the build session |
+| Re-check of fixes | Opus | Same |
+| `mark-ready.sh`, PR gate, PR | `pr-ready` session | Planner session; same gate |
+| Hand-offs (clear, paste prompt, start `pr-ready`, start next slice) | You | The chain, except UX decisions |
+| Merge | You | Same; before stage 3, a ruleset that needs your approval makes it the only way (see Safety) |
+
+The one quality trade: a fixer lacks the build session's context. Each fix
+still needs a failing test, and the Opus re-check reviews every fixup.
+
+## Hooks
+
+`push-gate.py` (PreToolUse, every tool; named after `pr-gate.py`: that one
+gates opening a PR, this one what reaches GitHub):
+
+- **Always on, in every session:** it refuses a push to `main` (and
+  `--all`, `--mirror`), deleting a remote branch (`--delete`, `--prune`,
+  `:branch`, the API's `DELETE` on a ref), `gh pr merge` (including
+  `--auto`), the merge and auto-merge API and GraphQL calls, `gh repo edit
+  --enable-auto-merge`, and MCP tools whose name holds `merge`. CLAUDE.md
+  already says the user merges and nothing is pushed to `main`; deleting
+  a remote branch is added. Force-pushes to other branches stay allowed
+  here: folding review fixes into a draft mockup PR's pushed commits
+  needs one.
+- **While `APRON_CHAIN=1`** (set by the launcher in Claude's environment,
+  which a command cannot change for the hook), the push gate also
+  refuses force-pushes (`--force`, `-f`, `--force-with-lease`,
+  `--force-if-includes`, `+refspec`), and a push of any branch whose
+  diff against `origin/main` touches a protected path (Safety).
+- **While `APRON_CHAIN=1`**, `chain-stop.py`, at session start and before
+  every push and `gh` write: STOP is set when the file exists, or when
+  checking it fails for any reason but "no such file"; and the branch's
+  PR is stopped when it has a `stop` label or the label lookup fails ("no
+  PR yet" passes). It refuses writes, through any tool, to STOP, to
+  everything under `.claude/`, and to `~/.claude/settings*.json`. Only
+  collaborators can add labels, so a commenter can't stop or resume it.
+
+Hooks are guardrails: a hook sees only the command a tool runs, not what
+a script, a test or a Makefile target it starts goes on to do (the
+`pr-gate.py` note says the same). The boundary is on GitHub, and today
+it is not enough for stage 3 (Safety).
+
+## What it costs and what it saves
+
+An estimate (2026-12-09), to be checked with `session-usage` on the first
+slices through the workflow.
+
+- **Tokens.** The waste today is the main thread re-reading a large
+  context on every call: in the M2.3b2 code session (#118), about 90 calls
+  at about 150k each went to fixing 17 review findings, some 13M tokens.
+  A fixer agent starts fresh and reads only the finding and its code. The
+  chain adds the validator (twice a run), a second gates run, and agents
+  re-reading files a live session would have open. Expected net: fewer
+  tokens per slice, mostly from the fixes. No step moves to a cheaper
+  model; the only Sonnet steps are the checks (Sonnet today) and the new
+  validator.
+- **Time.** Per slice, shorter wall-clock: no waiting between the steps
+  for a clear, a pasted prompt or a new session. Up front, longer: the
+  pieces are several tooling PRs, so the first payoff is slice e (stage
+  2), and the unattended one M2.4.
+- **Your interventions.** Routine hand-offs (about five a slice) go down to
+  the UX decisions and the merge. A new kind comes in: reading a stop
+  reason and deciding. Expect more stops in the first two or three runs,
+  while the workflow is tuned.
+- **What gets harder.** When the chain stops, you get a reason and a
+  summary, not a session you watched; working out why the builder chose
+  something means reading agent transcripts (`/workflows`). A builder
+  can't ask mid-build: it must return "needs a decision", and a choice the
+  brief misses may be guessed (the validator checks only the checklist).
+  So the brief matters more, and the PR description with the validator's
+  evidence carries more of your review.
+
+## Stages
+
+Built in stages, with a decision after stage 2.
+
+1. **Push gate, plus the merge-event trial** (1–2 sessions). The push
+   gate, and `gh event listen` tried on throwaway PRs into a `chain-test`
+   base branch (one merged by the user, one closed without a merge). Your
+   way of working doesn't change, and the push gate is useful whatever
+   comes next.
+2. **Workflow, validator and `slice-brief`, run with you there** (2–3
+   sessions). You start the workflow yourself and watch it; nothing runs
+   unattended. Most of the token saving is here.
+3. **The unattended part** (1–2 sessions). The merge watch, the launcher,
+   `chain-stop.py` and the allowlist, with every Safety item below in
+   place first, the chain's own GitHub identity included.
+
+**Decide after stage 2**, from slice e's `session-usage` against the 194k
+baseline and the quality of the fixers' work: go on to stage 3, or keep
+starting each slice yourself and leave stage 3 for later or drop it. It
+carries the most risk and the most rules, and most of the benefit comes
+without it.
+
+**First slices** (proposed): M2.3d2 (sign-in UI) is built by hand now, as its
+decisions are settled; slice e is the first through the workflow (stage
+2), so d2 doesn't wait for the tooling. The first unattended run (stage
+3) can only be an M2.4 slice once M2.4's slice list is agreed. The
+BACKLOG item's "slice d is the first" is out of date; it is updated
+when the chain is built.
+
+## What runs unattended
+
+The chain never runs a whole slice without you. Each slice has two
+stretches where it waits for you, and two where it doesn't.
+
+| Stretch | Who | How long |
+|---|---|---|
+| You merge the PR | you | — |
+| The merge watch confirms the merge; the launcher removes the worktree, records usage and opens the planner in the `planner` window | **unattended** | minutes |
+| The planner's check-in on the merged slice (what it showed, whether the slice list should change), and any UX decision or mockup | **you**, always | as long as you need |
+| The planner writes the brief and starts the workflow; build, gates, validator, reviews, fixes, re-check; the planner pushes, opens the PR and watches CI | **unattended** | hours |
+| You review the PR and its validator evidence, and merge | you | — |
+
+Stage 2 runs the second unattended stretch too, but you start it and any
+permission prompt reaches you. Stage 3 adds the first stretch, and runs
+both when you may be away: a permission prompt has no one to answer it,
+so it stalls the chain and counts as a stop. That is why stage 3 needs the
+written allowlist.
+
+While unattended, on your Mac, it may (and nothing else without a stop):
+
+- edit files in the slice's worktree, outside the protected paths;
+- run the allowlist's exact commands (`go test ./...`, `make check`,
+  `make handcheck`, `make conform`, ...), and a local aprond for the
+  hand check in the rex window `handcheck`;
+- commit, and push the slice's branch (never `main`, never a force-push);
+- open the PR and edit its description, and read its CI checks;
+- start the merge watch, and the launcher with a PLAN row id.
+
+It never merges, never answers PR comments or reviews, never reads or
+acts on their text, and never connects to a remote chat server: the hand
+check uses a local aprond only, built from `../apron-server-go` at the
+commit in `handcheck.conf`, which the chain never updates. Network use:
+GitHub, Go's module proxy and vuln.go.dev (`govulncheck`), PyPI (`uv`
+in `make conform`), and the Anthropic API.
+
+## Safety
+
+Every item here is in place before stage 3; stages 1 and 2 run with you
+there. From the BACKLOG item's Safety list and this design's security
+review (2026-12-09).
+
+- **The chain's own GitHub identity.** Today a session pushes with your
+  token, which can merge any PR whose checks pass, edit the ruleset, and
+  turn auto-merge on; and `main`'s ruleset needs no approving review. So
+  "merged by you" can't be told from a merge the agent made, and the
+  hooks are all that stop one. Before stage 3: a machine account or
+  GitHub App with write access and no admin pushes and opens the chain's
+  PRs; the ruleset needs one approving review (and approval of the last
+  push), so your approval is what lets a chain PR merge; and the merge
+  watch checks that `merged_by` is you and the PR's author is the chain.
+  To be decided with you: your own PRs would need a way through the
+  review rule.
+- **Hooks are advisory once code runs.** The builder writes code and runs
+  it; a test or a Makefile target can do what a hook would refuse. So the
+  allowlist names exact commands, never `go *` or `make *`; and STOP
+  being removable only by you is a convention, not enforced, until it
+  lives where the chain's user can't write. The identity above is the
+  real control.
+- **Protected paths.** `CLAUDE.md` anywhere, `CLAUDE.local.md`, `.claude/`,
+  `.mcp.json`, the `Makefile`, `tools/`, `handcheck/handcheck.conf`,
+  `.github/`, `go.mod`, `go.sum`, and the `protocol` submodule pointer
+  (`make conform` runs its Python). While the chain runs, no branch it
+  pushes may change them (the push gate and the validator check), and
+  anything merged since the last run that changes them stops the chain
+  (the launcher checks), Dependabot's bumps included. A slice's own
+  `handcheck/*.hc` scenario doesn't.
+- **The launcher** runs from `origin/main`'s copy in the main checkout,
+  after `git pull --ff-only`, never from a worktree. It takes one
+  argument, a row id matching `^M[0-9]+\.[0-9]+[a-z][0-9]?$` that is a
+  row of an agreed slice list in `docs/PLAN.md`, never through a shell
+  string, and never free text from PLAN or a PR.
+- **Never `bypassPermissions`.** The allowlist is written and approved
+  by you; anything outside it prompts, and a prompt nobody answers is a
+  stop.
+- **Only structured GitHub reads.** The merge watch and the planner read
+  PRs only as fields (`gh pr view --json state,mergedBy,mergeCommit,labels,author`,
+  `gh pr checks --json name,state`); never a PR body, comment, review or
+  CI log, which anyone can write to.
+- **`rex capture` narrowed.** `.claude/settings.json` lets `rex capture`
+  and `rex block capture` read any pane without a prompt; a pane may show
+  a sign-in code, a token, or chat text from a server. While the chain
+  runs, capture is allowed only in the `handcheck` window.
+- **Nothing private in what the chain writes.** Briefs, checklists,
+  workflow arguments and PR text carry no tokens, credentials, private
+  server addresses, session ids or claude.ai URLs; token counts are
+  numbers. The security review checks the PR body as well as the diff.
+- **Stops:** a step that fails or is skipped, a PR closed without a
+  merge, an increment boundary, and any item above that can't be
+  confirmed.
+
+## Cloud
+
+Considered 2026-12-09; not planned. The chain runs on the Mac, as the
+BACKLOG item says.
+
+- **Could run in a cloud session:** the planner (from claude.ai/code,
+  phone included), the builder, `make check`, `make conform` and
+  coverage, the validator, the reviews, the fixers, and the merge watch,
+  which a cloud session can do with the PR activity subscription instead
+  of `gh event listen` and a poll. Not checked: whether Fable and the
+  Workflow tool are available there.
+- **Tied to the Mac:** the hand check (rex and a local aprond; rex has a
+  Linux server, untried in a cloud VM), the `planner` rex window and the
+  launcher, the STOP file, and the keychain token that pushes. In the
+  cloud, pushes would use the Claude GitHub App, which might be the
+  chain's own identity that Safety asks for, depending on its
+  permissions.
+- **Why not a split:** the branch would be pushed halfway to pass it
+  between machines, so fixes after the reviews could no longer be folded
+  in, and each side would need its own stop and safety rules. The gain is
+  that the Mac need not be on; the work is not cheaper.
+- **If ever:** after stage 2, run one whole slice in a cloud session,
+  rex and aprond included. Only if that works would the whole chain move,
+  with STOP and the launcher redesigned for it.
+
+## Turning it on
+
+Two parts switch on differently:
+
+- **The push gate** is on in every session once its PR merges (it is a
+  hook in `.claude/settings.json`). It has no switch of its own. Outside
+  the chain it refuses merges, pushes to `main` and remote branch
+  deletion.
+- **The chain** runs only when a planner is started by the launcher.
+  Once the pieces are merged, the Safety items are in place, and you
+  have approved the allowlist (`.claude/chain/settings.json`), start it
+  once by hand with the next row of an agreed slice list:
+  `.claude/chain/launch.sh <row-id>`. From then on it carries
+  itself: each planner publishes its PR and starts the merge watch, and
+  your merge launches the next planner. A session you start yourself
+  with plain `claude` is not part of the chain (no `APRON_CHAIN=1`),
+  even in the same repo.
+
+## Pausing, turning off, reverting
+
+From lightest to heaviest:
+
+1. **Pause the chain:** `mkdir -p ~/.local/state/apron-tui/chain && touch
+   ~/.local/state/apron-tui/chain/STOP`, or add the `stop` label to the
+   open PR. The chain halts at the next hand-off (a push, opening the
+   PR, starting the next planner); work in progress stays on its branch.
+   To resume, delete the file or the label, then run `launch.sh` again
+   or carry on in the stopped session.
+2. **Stop using it:** don't run `launch.sh`, and close the `planner`
+   window. Slices go back to the manual flow: build session, then
+   `handoff`, then `pr-ready` in a fresh session. The push gate's
+   always-on refusals stay (merges, pushes to `main`, remote branch
+   deletion).
+3. **Turn off the push gate:** in a session that is not running the
+   chain, remove the `push-gate` entry from `hooks.PreToolUse` in
+   `.claude/settings.json`, in a PR like any other.
+4. **Remove it all:** `git revert` the chain's PRs, newest first. Each
+   piece is its own PR and can be reverted alone; the push gate is the
+   first one in. Reverting removes the CLAUDE.md lines the chain changed,
+   and the stop rules for the chain that go with them. Then delete
+   `~/.local/state/apron-tui/chain/` by hand. GitHub's ruleset and the
+   auto-merge setting predate the chain, so they stay.
+
+## Open points
+
+- Fixes on a pushed branch: proposed, fold only commits not yet pushed;
+  after the PR opens, fixes are new commits (one CLAUDE.md line, approved
+  by the user).
+- `docs/briefs/<slice>.md` after the merge: proposed, keep, unchanged,
+  as with mockups.
+- Which slice goes first (see Stages).
+- The chain's GitHub identity and the approval rule, and how your own
+  PRs get through it (see Safety).
+- A cloud trial after stage 2 (see Cloud); not planned.
+- The merge event: to be tried on throwaway PRs into a `chain-test` base
+  branch (one merged, one closed) before the watch relies on it.
