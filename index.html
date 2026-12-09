@@ -129,7 +129,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): your status (M2.2h5)"><a href="https://github.com/laraande/apron-tui/pull/100">#100</a> <span class="id">M2.2h5</span> your status</li><li class="off" title="chore(claude): pr-ready and handoff skills, and a gate on opening PRs"><a href="https://github.com/laraande/apron-tui/pull/101">#101</a> pr-ready and handoff skills, and a gate on opening PRs</li><li class="off" title="docs(plan): a review of the whole codebase after M2.4"><a href="https://github.com/laraande/apron-tui/pull/102">#102</a> a review of the whole codebase after M2.4</li><li class="off" title="ci(pages): list only the mockups a pull request changes in its preview comment"><a href="https://github.com/laraande/apron-tui/pull/103">#103</a> list only the mockups a pull request changes in its preview comment</li><li class="off" title="docs(plan): M2.2 done"><a href="https://github.com/laraande/apron-tui/pull/104">#104</a> M2.2 done</li><li class="off" title="ci(conformance): run sign-in conformance on pull requests that touch sign-in"><a href="https://github.com/laraande/apron-tui/pull/106">#106</a> run sign-in conformance on pull requests that touch sign-in</li><li class="off" title="ci: weekly Dependabot updates for Go modules and Actions"><a href="https://github.com/laraande/apron-tui/pull/107">#107</a> weekly Dependabot updates for Go modules and Actions</li><li class="off" title="refactor(client): one wire layer for Session and Bare"><a href="https://github.com/laraande/apron-tui/pull/109">#109</a> one wire layer for Session and Bare</li><li class="off" title="docs(claude): exempt Dependabot&#39;s commit subjects"><a href="https://github.com/laraande/apron-tui/pull/110">#110</a> exempt Dependabot&#39;s commit subjects</li><li class="off" title="ci: wait 7 days before Dependabot proposes a version update"><a href="https://github.com/laraande/apron-tui/pull/111">#111</a> wait 7 days before Dependabot proposes a version update</li><li class="off" title="build(deps): Bump github.com/charmbracelet/x/exp/golden from 0.0.0-20251109135125-8916d276318f to 0.1.0 in the go-modules group across 1 directory"><a href="https://github.com/laraande/apron-tui/pull/112">#112</a> Bump github.com/charmbracelet/x/exp/golden from 0.0.0-20251109135125-8916d276318f to 0.1.0 in the go-modules group across 1 directory</li><li class="off" title="docs(plan): the M2.3 slices"><a href="https://github.com/laraande/apron-tui/pull/113">#113</a> the M2.3 slices</li><li class="off" title="fix(client): stopping the WebSocket pinger never ends a ping write"><a href="https://github.com/laraande/apron-tui/pull/114">#114</a> stopping the WebSocket pinger never ends a ping write</li><li title="feat(client): outbox for message posts (M2.3b1)"><a href="https://github.com/laraande/apron-tui/pull/115">#115</a> <span class="id">M2.3b</span> outbox for message posts (M2.3b1)</li><li title="feat(ui): input and send (M2.3a)"><a href="https://github.com/laraande/apron-tui/pull/116">#116</a> <span class="id">M2.3a</span> input and send</li></ul></dd>
   <dt>To plan</dt><dd>3 of 15 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="test: throwaway conformance failure check (do not merge)"><a href="https://github.com/laraande/apron-tui/pull/105">#105</a> throwaway conformance failure check (do not merge)</li><li class="off" title="build(deps): Bump the go-modules group with 2 updates"><a href="https://github.com/laraande/apron-tui/pull/108">#108</a> Bump the go-modules group with 2 updates</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="test: throwaway conformance failure check (do not merge)"><a href="https://github.com/laraande/apron-tui/pull/105">#105</a> throwaway conformance failure check (do not merge)</li><li class="off" title="build(deps): Bump the go-modules group with 2 updates"><a href="https://github.com/laraande/apron-tui/pull/108">#108</a> Bump the go-modules group with 2 updates</li><li class="off" title="feat(ui): paste (M2.3c)"><a href="https://github.com/laraande/apron-tui/pull/117">#117</a> paste (M2.3c)</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/114">#114</a> stopping the WebSocket pinger never ends a ping write</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 14 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/100">#100</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 5 findings, 4 fixed.</li><li><b>Re-check of the fixes:</b> found that a late answer could undo a newer one&#39;s.</li><li><b>Security review:</b> no findings; every new path of server text to the screen goes through <code>sanitize</code>.</li><li><b>Spec-architect review:</b> no must-fix; v10 and v11 agree on everything this slice uses.</li></ul>
@@ -147,8 +147,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/115">#115</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 3 important and 4 nits:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (spec-architect), 1 must-fix and 6 should-fix:</li><li><b>Re-check of the fixes</b>, 2 important and 3 nits, all fixed with tests:</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/116">#116</a></p><ul><li><b>Code review</b> (<code>/code-review</code>, level high): 5 important findings, 4 nits.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): 1 must-fix, 6 should-fix.</li><li><b>Re-check of the fixups</b>: no bugs.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>44 runs: 41 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled, 1 running · median 2 min</dd>
-  <dt>CodeQL</dt><dd>43 runs: 42 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>45 runs: 42 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>44 runs: 43 passed, 1 running · median 1 min</dd>
   <dt>Conformance</dt><dd>12 runs: 11 passed, <span class="bad">1 failed</span> (conformance on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545944">ci/conformance-break-check</a>) · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 11 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
  </dl>
@@ -306,7 +306,7 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/34">#34</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 9 findings, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect), 3 findings beyond the code review:</li></ul>
   </details></dd>
   <dt>CI</dt><dd>45 runs: 33 passed, <span class="bad">1 failed</span> (test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46916121809">main</a>), 3 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/46956158745">m1/keys-record</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46951751051">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/46939772116">main</a>), 8 cancelled · median 1 min</dd>
-  <dt>CodeQL</dt><dd>46 runs: 46 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>45 runs: 45 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 12 min, longest 1 h 41 min (<a href="https://github.com/laraande/apron-tui/pull/24">#24</a>)</dd>
  </dl>
 </article>
@@ -366,7 +366,8 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Open previews</h2>
- <p>No pull request has a preview now.</p>
+ <ul><li><a href="https://github.com/laraande/apron-tui/pull/117">#117</a> <span class="tag">draft</span> feat(ui): paste (M2.3c)
+ <span class="links"><a class="mock" href="pr-preview/pr-117/mockups/m2.3c-paste.html">m2.3c-paste</a> · <a href="pr-preview/pr-117/">preview</a></span></li></ul>
 </section>
 <section>
  <h2>Repo health</h2>
@@ -379,7 +380,7 @@ table+.key,.quiet+.key{margin-top:8px}
 </section>
 <section>
  <h2>Mockups</h2>
- <p><a href="mockups/">All 20 mockups →</a></p>
+ <p><a href="mockups/">All 20 mockups, 1 proposed change →</a></p>
 </section>
 </aside>
 </div>
