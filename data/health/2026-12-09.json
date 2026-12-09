@@ -1,22 +1,22 @@
 {
  "date": "2026-12-09",
- "commit": "956346afd220a003a6ecae3de859287601ee5d3a",
+ "commit": "5f9ccefe7ae49c12012358ee6b08a48786bb8061",
  "lines": {
-  "ci": 851,
-  "docs": 13754,
+  "ci": 874,
+  "docs": 13846,
   "integration": 427,
-  "production": 25281,
-  "testdata": 7369,
+  "production": 25315,
+  "testdata": 7444,
   "testinfra": 794,
-  "tests": 34351,
+  "tests": 34457,
   "tooling": 12801,
   "website": 15858
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 9194,
-   "tests": 8998
+   "code": 9228,
+   "tests": 9104
   },
   {
    "path": "internal/client",
@@ -103,7 +103,7 @@
   ]
  ],
  "funcs": 1356,
- "avg_cyclo": 5.42,
+ "avg_cyclo": 5.43,
  "hot": [
   {
    "score": 98,
@@ -115,7 +115,7 @@
    "score": 75,
    "pkg": "ui",
    "func": "(*Shell).status",
-   "at": "internal/ui/view.go:765"
+   "at": "internal/ui/view.go:752"
   },
   {
    "score": 70,
@@ -189,7 +189,7 @@
   },
   {
    "file": "internal/ui/view.go",
-   "lines": 1070
+   "lines": 1113
   },
   {
    "file": "internal/ui/pane.go",
