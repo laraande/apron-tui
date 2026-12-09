@@ -259,7 +259,9 @@ func TestPasteTapThroughBubbleTea(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer r.Close()
+			// Only the writer is closed: Bubble Tea's input goroutine can
+			// outlive Run, still asking r for its fd, and the EOF ends it.
+			// Closing r here was a data race (CI, linux/arm64).
 			defer w.Close()
 			rec := &msgRecorder{want: len(c.want)}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
