@@ -790,16 +790,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** CLAUDE.md and `pr-ready` say which review each kind of
   PR gets, approved by the user.
 
-### Fewer permission prompts
-
-- **What:** run the `fewer-permission-prompts` skill on this project's
-  transcripts and add an allowlist of the read-only commands that are
-  approved again and again to `.claude/settings.json`.
-- **Why later:** optional, the user's call (2026-12-08).
-- **Done when:** the allowlist holds only read-only commands, each
-  checked by hand; nothing that writes, pushes, or runs code from the
-  network is allowed without a prompt.
-
 ### Trim the per-call context floor
 
 - **What:** every call of every session starts with about 78k tokens of
@@ -936,10 +926,16 @@ The rules for how one version reads another's files are in docs/DESIGN.md
       `.claude/hooks/` (the tools session that builds the chain writes
       them by hand, as now). Only the user removes it.
     - Never `bypassPermissions`: what runs unattended is a written
-      allowlist the user approved, beyond "Fewer permission prompts"
-      (above), which allows only read-only commands. A fixed launcher
-      script starts the next planner, taking only a PLAN row id that
-      matches a pattern, never free text from PLAN or a PR.
+      allowlist the user approved, beyond the read-only one in
+      `.claude/settings.json`. A fixed launcher script starts the next
+      planner, taking only a PLAN row id that matches a pattern, never
+      free text from PLAN or a PR.
+    - That read-only allowlist lets `rex capture` and `rex block capture`
+      read any pane without a prompt (a reach to another host, `-S`,
+      still prompts). Before
+      the chain runs unattended, its capture rules are narrowed to the
+      hand-check window: a pane may show a sign-in code or a token, and
+      chat text from a server is untrusted input.
     - Briefs, checklists, workflow arguments and PR text carry no
       tokens, credentials, private server addresses, session ids or
       claude.ai URLs; the token count each PR gives is a number. The
@@ -961,8 +957,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   slice d is the first to run through it. With or after "CLAUDE.md's PR
   steps into the `pr-ready` skill" and "Reviews scaled to the PR"
   (above), so the steps and the review set are moved once, into the
-  workflow; "Fewer permission prompts" first. Read the Workflow
-  authoring reference (the `workflow-authoring` skill) and try the
+  workflow. Read the Workflow authoring reference (the
+  `workflow-authoring` skill) and try the
   merge event on a throwaway PR first: the outline was written from the
   tools' descriptions, not from a run.
 - **Done when:**

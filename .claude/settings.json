@@ -1,4 +1,24 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(rex capture *)",
+      "Bash(rex block ls *)",
+      "Bash(rex block capture *)",
+      "Bash(rex window ls *)",
+      "Bash(rex --help)",
+      "Bash(gh run watch *)",
+      "mcp__superlogical__read_doc",
+      "mcp__superlogical__search_docs",
+      "mcp__superlogical__search_changelog",
+      "mcp__superlogical__search_feedback"
+    ],
+    "ask": [
+      "Bash(rex *-*S*)",
+      "Bash(rex *--server*)",
+      "Bash(gh run watch *-R*)",
+      "Bash(gh run watch *--repo*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
