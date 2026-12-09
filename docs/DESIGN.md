@@ -1611,11 +1611,11 @@ address = "wss://chat.example/ws"
 - **Sign-in from inside the UI:** the UI suspends itself with Bubble Tea's
   `tea.Exec`, runs the same `login` code on the plain terminal (it prints a
   URL and reads a paste), and resumes. The store, drafts, and outbox survive,
-  because the process never exits. Before M2.3 can do that, the stand-alone code needs
-  a stdin reader that stops: today `login` reads stdin in a goroutine that
-  ends only with stdin, which is fine for a command that exits but would
-  take the UI's keys afterwards. M2.3 takes the terminal from `tea.Exec`
-  and gives `login` a reader that it stops and joins when the sign-in ends.
+  because the process never exits. `login` reads the terminal with a reader
+  that it stops and joins when the sign-in ends, so no read is left to take
+  the UI's keys afterwards (M2.3d1); stdin that is a file or `/dev/null`,
+  whose read never waits, is read plainly. M2.3d2 takes the terminal from
+  `tea.Exec`.
 - **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
   process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
   `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the

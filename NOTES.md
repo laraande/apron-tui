@@ -1293,7 +1293,10 @@ whether sending the same code and verifier again gives the same result.
   on a new connection (after a silent one, docs/DESIGN.md §7.3 step 9) is
   not sent a third time. Every other error after the code went out whose
   outcome is unknown (the redial fails, no reply within 30 s) also says to
-  run `login` again.
+  run `login` again. A cancel (`Ctrl+C`, `Ctrl+D`, `Esc`) after the code
+  went out is reported as `sign-in cancelled`: the user chose to stop, the
+  token, if the server issued one, is not stored, and a new sign-in gets a
+  new one (M2.3d1's review).
 - Code: `cmd/apron-tui/signin.go` (`run`, `finishError`). Tests:
   `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`,
   `TestFinishError`; `TestLoginSilentRedialSendsOnce` for the limit.

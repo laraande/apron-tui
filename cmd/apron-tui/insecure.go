@@ -86,14 +86,25 @@ func askYes(ctx context.Context, t terminal, e *out.Printer, prompt sanitize.Saf
 	if f, ok := t.(inputFlusher); ok {
 		f.FlushInput() // best effort: without it a typed-ahead line answers
 	}
+	cr, err := stoppable(t)
+	if err != nil {
+		return false, err
+	}
 	e.Prompt(prompt)
 	got := make(chan bool, 1)
-	go func() { got <- readYes(t) }()
+	go func() { got <- readYes(cr) }()
 	select {
 	case yes := <-got:
+		cr.Close()
 		return yes, nil
 	case <-ctx.Done():
-		// The reader stays blocked in Read; the command is ending.
+		// The read is stopped and waited for, so it takes no later key
+		// (docs/DESIGN.md §7.1); one that cannot be stopped (see
+		// stoppable: a fake in tests, a file) ends at its next read.
+		if cr.Cancel() {
+			<-got
+			cr.Close()
+		}
 		return false, ctx.Err()
 	}
 }
