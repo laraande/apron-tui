@@ -103,7 +103,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
-| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns` | open, interim; M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser` | open, interim; M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -149,9 +149,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N50 | How `iss` is compared with `external.issuer`, and a redirect without `iss` | upstream | M1 | `TestN50_IssuerComparison`, `TestN50_MissingIssAccepted` | open, interim; conform: in `conform_client.py` `external.A1.resource` (`-v` log), a page on another port with `issuer` its origin, without a path, and `iss` equal, is redeemed, 2026-12-02. An issuer with a path and a redirect without `iss` are not exercised; `external.A1.iss` skips (it is for token endpoint clients) |
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
-| N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing` | open, interim |
+| N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing`, `TestN53_UISignInNeverAdopts` | open, interim; the UI never adopts the finish connection (M2.3d2) |
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply` | open, interim |
-| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack` | open, interim |
+| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`, `TestSignInFromWelcome` | open, interim; the UI shows it too (M2.3d2) |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
@@ -175,7 +175,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI in M2.3 |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
@@ -214,6 +214,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
 | N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_OnlySetReturnIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
+| N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1268,12 +1269,19 @@ that cannot keep the finish connection open has nothing to store, and
   to sign back in with; it stores nothing, does not add the server, and
   exits 1. Whether `token` is offered is read from the server frame that
   held when the finish was sent (N47).
-- Later (M2.3): the UI may adopt the finish connection into a `Session`
-  instead, or call the server unsupported.
-- Code: `cmd/apron-tui/login.go` (`finishLogin`). Tests:
+- The UI (M2.3d2) does not adopt the finish connection: its sign-in is
+  `login`'s, on a `Bare` connection that closes when the sign-in ends
+  (S-L3), and a server that signed in connects through a new `Session`
+  from the stored account. On such a server the UI shows the same
+  failure as `login`, under the welcome screen's field or in the status
+  bar. (Settled for M2.3 in docs/PLAN.md row M2.3d; the question to the
+  spec stays.)
+- Code: `cmd/apron-tui/login.go` (`finishLogin`),
+  `cmd/apron-tui/signin_ui.go`. Tests:
   `TestN53_NoTokenStoresNothing` (a result without `token`),
   `TestN53_TokenNotOfferedStoresNothing` (a token from a server that does
-  not offer `token`).
+  not offer `token`), `TestN53_UISignInNeverAdopts` (the UI's sign-in
+  closes its connection; the server connects through a new session).
 
 ### N54. A finish whose reply was lost (§1.2, §4.12.3, §4.12.4)
 
@@ -1319,9 +1327,14 @@ an account's credentials.
   says so conditionally ("If this token is the only way back…"), and not at
   all when the stored account is the same user (a rotation). A server that
   offers only `external` gets no hint, since no passkey can be added there.
-- Code: `cmd/apron-tui/schemes.go` (`onlyWayBack`). Tests:
+  The UI (M2.3d2) shows the same notice once it resumes: the status bar's
+  `signed in` notice counts it, and it stays in the pane as an
+  `apron-tui` notice.
+- Code: `cmd/apron-tui/schemes.go` (`onlyWayBack`), `cmd/apron-tui/login.go`
+  (`note`), `internal/ui/signin.go`. Tests:
   `TestN55_RotationNoHint`, `TestLoginTokenInvite`,
-  `TestLoginGuestWithTokenOnlyWayBack`.
+  `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`,
+  `TestSignInFromWelcome`.
 
 ### N56. `action: "register"` and `server.signup` (§3.2, §4.10)
 
@@ -1889,8 +1902,15 @@ first stopped the whole UI for any of them.
   typed before the question is dropped first. Both stdin and stderr must be
   terminals (the question is shown on stderr). A no exits 1, no terminal
   exits 2 (as for a refused address); a signal while asking is a cancel. One yes holds for the whole run: `tail`
-  reconnects without asking again. The UI asks from M2.3 (its yes/no
-  dialog), and until then lists the server as `not connected`.
+  reconnects without asking again. The UI asks from M2.3d2, as a
+  confirm question in its status bar: before a sign-in to such an
+  address (`insecure connection to <addr>: sign in? y/N`), and at the
+  start for each such server listed with an account (`…: connect? y/N`),
+  one at a time, in file order, every run, after any question already
+  open. A yes holds for the run and is passed to the sign-in as
+  `--insecure`, so `login` does not ask again; a no leaves the server
+  `not connected` for the run, with why. The welcome screen says
+  `connects to <addr>, not encrypted` under such an address.
   `check` (2026-12-05) asks as `tail` does, though it sends no token:
   what it prints could be forged on the way. With several addresses, one
   that is refused or not asked about is skipped, and the next is checked;
@@ -1906,7 +1926,9 @@ first stopped the whole UI for any of them.
   pane says why once, as an `apron-tui` notice in the room in view, or in
   the middle of the pane when there is no room),
   `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`,
-  `TestN79_CheckSkipsInsecureGoesOn`.
+  `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`,
+  `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`,
+  `TestN79_UIConnectAfterYes`.
 
 ### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
 
@@ -2906,6 +2928,25 @@ post to it waits for its result.
   shows when its record arrives.
 - Code and tests: `internal/ui/outbox.go` (`postRoom`, `outboxEvent`);
   `TestN117_NoSentRowWithoutRoom`.
+
+### N118. A guest sign-in from the UI makes a second guest (§3.2, §3.2.1)
+
+The UI's sign-in runs on a connection of its own and never hands it to
+the session (N53, M2.3d2). For a guest without a token, the stored
+account holds no credential: the session that starts after the sign-in
+signs in as another new guest (§3.2: "The server assigns the
+identity"), and the first one is left on the server unused.
+
+- Question (upstream): may a client keep a guest's connection as its
+  session, or is there a way to come back as the same guest without a
+  token? And may a server leave such unused guests behind?
+- Interim (M2.3d2): the status bar says `signed in as a guest`, with no
+  user_id, since the identity shown would not be the session's; the
+  session's own sign-in then names the guest it got. login's guest notice
+  (each later run signs in as a new guest) is shown as before.
+- Code and tests: `cmd/apron-tui/login.go` (`signInOutcome.guest`),
+  `internal/ui/signin.go` (`signedIn`); `TestN118_UIGuestNotNamed`,
+  `TestSignInOutcomeNotes`.
 
 ## Closed
 
