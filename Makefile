@@ -8,10 +8,11 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check conform handcheck pi
+.PHONY: help check hooktest conform handcheck pi
 
 help:
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, staticcheck, govulncheck"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, staticcheck, govulncheck, hooktest"
+	@echo "make hooktest             the tests of the Claude Code hooks in .claude/hooks"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
 	@echo "make handcheck            the hand-check scenarios this checkout adds or changes, as it is"
 	@echo "make handcheck PR=73      the scenarios pull request 73 adds or changes, built at its head (no switch)"
@@ -29,6 +30,11 @@ check:
 	go test -race ./...
 	go run $(STATICCHECK) ./...
 	go run $(GOVULNCHECK) ./...
+	$(MAKE) --no-print-directory hooktest
+
+# The Claude Code hooks' tests (python3, standard library only).
+hooktest:
+	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \
