@@ -1,0 +1,338 @@
+"""Tests for push-gate.py: each refusal once, and what must pass.
+
+Run by `make check` (make hooktest). Each case runs push-gate.sh as
+Claude Code does, with the hook's JSON on stdin, in a scratch repository
+whose origin is a bare repository beside it.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.sh")
+
+
+def sh(d, *args):
+    subprocess.run(args, cwd=d, check=True, capture_output=True, text=True)
+
+
+class PushGateTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = cls.tmp.name
+        origin = os.path.join(root, "origin.git")
+        cls.repo = os.path.join(root, "repo")
+        sh(root, "git", "init", "-q", "--bare", "-b", "main", origin)
+        sh(root, "git", "clone", "-q", origin, cls.repo)
+        r = cls.repo
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            sh(r, "git", "config", k, v)
+        sh(r, "git", "switch", "-q", "-c", "main")
+        with open(os.path.join(r, "README.md"), "w") as f:
+            f.write("x\n")
+        sh(r, "git", "add", ".")
+        sh(r, "git", "commit", "-q", "-m", "init")
+        sh(r, "git", "push", "-q", "origin", "main")
+        # m2/ok changes only code (and its own scenario); the rest each
+        # change one protected path (docs/CHAIN.md, Safety).
+        for branch, path in (
+            ("m2/ok", "main.go"),
+            ("m2/hc", "handcheck/m2.hc"),
+            ("m2/bad", ".claude/x.json"),
+            ("m2/bad2", "CLAUDE.md"),
+            ("m2/nested", "internal/CLAUDE.md"),
+            ("m2/local", "CLAUDE.local.md"),
+            ("m2/mcp", ".mcp.json"),
+            ("fix/make", "Makefile"),
+            ("m2/tools", "tools/x/main.go"),
+            ("m2/hcconf", "handcheck/handcheck.conf"),
+            ("m2/ci", ".github/workflows/ci.yml"),
+            ("m2/gomod", "go.mod"),
+            ("m2/gosum", "go.sum"),
+            ("m2/proto", "protocol"),
+        ):
+            sh(r, "git", "switch", "-q", "-c", branch, "main")
+            os.makedirs(os.path.dirname(os.path.join(r, path)), exist_ok=True)
+            with open(os.path.join(r, path), "w") as f:
+                f.write("y\n")
+            sh(r, "git", "add", ".")
+            sh(r, "git", "commit", "-q", "-m", branch)
+        sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_hook(self, payload, cwd=None, branch="chore/x", chain=False):
+        sh(self.repo, "git", "switch", "-q", branch)
+        data = {"cwd": cwd or self.repo}
+        data.update(payload)
+        env = {k: v for k, v in os.environ.items() if k != "APRON_CHAIN"}
+        if chain:
+            env["APRON_CHAIN"] = "1"
+        return subprocess.run([HOOK], input=json.dumps(data), capture_output=True, text=True, env=env)
+
+    def bash(self, command, **kw):
+        return self.run_hook({"tool_name": "Bash", "tool_input": {"command": command}}, **kw)
+
+    def assertRefused(self, r, cmd):
+        self.assertEqual(r.returncode, 2, "not refused: %s\n%s" % (cmd, r.stderr))
+        self.assertIn("push-gate:", r.stderr)
+
+    def assertAllowed(self, r, cmd):
+        self.assertEqual(r.returncode, 0, "refused: %s\n%s" % (cmd, r.stderr))
+
+    def test_refuses_push_to_main(self):
+        for cmd in (
+            "git push origin main",
+            "git push origin HEAD:main",
+            "git push origin chore/x:refs/heads/main",
+            "git push --all origin",
+            "git push --mirror origin",
+            "git -C %s push origin main" % self.repo,
+            "cd %s && git push origin main" % self.repo,
+            "GIT_TRACE=0 git push origin main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        self.assertRefused(self.bash("git push", branch="main"), "git push on main")
+        self.assertRefused(self.bash("git push origin HEAD", branch="main"), "git push origin HEAD on main")
+
+    def test_refuses_push_to_main_in_shell_forms(self):
+        # Redirections, keywords and wrappers an agent writes by habit.
+        for cmd in (
+            "git push origin main 2>&1",
+            "git push origin main >/dev/null",
+            "if true; then git push origin main; fi",
+            "for b in a; do git push origin main; done",
+            "{ git push origin main; }",
+            "sudo git push origin main",
+            "xargs -n1 git push origin main",
+            "sh -c 'git push origin main'",
+            "bash -lc 'cd /tmp && git push origin main'",
+            "eval git push origin main",
+            "git push origin @:main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in ("git push origin 2>&1", "git push origin 2>&1 | tail -3", "git push 2> log", "git push origin @"):
+            self.assertRefused(self.bash(cmd, branch="main"), cmd + " on main")
+
+    def test_refuses_push_to_main_around_substitutions(self):
+        # Words after $(...), `...` or <(...) still count, and git inside
+        # one is checked too.
+        for cmd in (
+            "git -C $(pwd) push origin main",
+            "git -C \"$(git rev-parse --show-toplevel)\" push origin main",
+            "git push origin $(echo x) main",
+            "git push origin `echo x` main",
+            "git push origin <(true) HEAD:main",
+            "echo $(git push origin main)",
+            "echo \"$(gh pr merge 5)\"",
+            "git push --repo origin main",
+            "git push --repo=origin main",
+            "git push origin ma\\\nin",
+            "gh pr -R o/r merge 1",
+            "gh pr --repo=o/r merge 1",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            'git push -u origin "$(git branch --show-current)"',
+            "git push origin $(git branch --show-current):$(git branch --show-current)",
+        ):
+            self.assertRefused(self.bash(cmd, branch="main"), cmd + " on main")
+        for cmd in (
+            "echo `echo \\`gh pr merge 1\\``",
+            "echo \\\\\ngit push origin main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            'git commit -m "fix(push-gate): handle <( inside quotes"',
+            'git commit -m "push-gate: a=>(b"',
+            'git commit -m "see <(git push origin main)"',
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+        for cmd in ("echo $(git rev-parse HEAD)", "git log -1 --format=%s $(git rev-parse HEAD)", "git push origin \"$(git branch --show-current)\""):
+            self.assertAllowed(self.bash(cmd), cmd)
+
+    def test_allows_multiline_quoted_text(self):
+        for cmd in (
+            'git commit -m "feat: x\n\nthe push gate refuses merges"',
+            'gh pr create --draft --title t --body "line one\nmerge later"',
+            "git commit -m 'a\n# not a comment\ngit push origin main'",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+        self.assertRefused(self.bash("echo 'a\nb'\ngit push origin main"), "push after a multi-line string")
+
+    FORCE = (
+            "git push --force origin chore/x",
+            "git push -f origin chore/x",
+            "git push -fu origin chore/x",
+            "git push --force-with-lease origin chore/x",
+            "git push --force-with-lease=chore/x origin chore/x",
+            "git push --force-if-includes origin chore/x",
+            "git push origin +chore/x",
+    )
+
+    def test_refuses_force_push_in_chain(self):
+        for cmd in self.FORCE:
+            self.assertRefused(self.bash(cmd, chain=True), cmd)
+
+    def test_allows_force_push_outside_chain(self):
+        # A draft mockup PR's pushed commits get review fixes folded in.
+        for cmd in self.FORCE:
+            self.assertAllowed(self.bash(cmd), cmd)
+
+    def test_refuses_forced_push_to_main_outside_chain(self):
+        for cmd in ("git push --force origin main", "git push origin +main", "git push origin +HEAD:main"):
+            self.assertRefused(self.bash(cmd), cmd)
+
+    def test_refuses_remote_branch_deletion(self):
+        for cmd in (
+            "git push --delete origin chore/x",
+            "git push -d origin chore/x",
+            "git push origin :chore/x",
+            "git push --prune origin",
+            "gh api -X DELETE repos/o/r/git/refs/heads/chore/x",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+
+    def test_refuses_merge(self):
+        for cmd in (
+            "gh pr merge 5",
+            "gh pr merge --auto --squash 5",
+            "gh api -X PUT repos/o/r/pulls/5/merge",
+            "gh api repos/o/r/merges -f base=main -f head=x",
+            "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+            "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'",
+            "gh api -X PATCH repos/o/r -F allow_auto_merge=true",
+            "gh repo edit --enable-auto-merge",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+
+    def test_refuses_api_ref_changes(self):
+        for cmd in (
+            "gh api -XDELETE repos/o/r/git/refs/heads/x",
+            "gh api --method=DELETE repos/o/r/git/refs/heads/x",
+            "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc -F force=true",
+            "gh api graphql -f query='mutation { deleteRef(input: {}) { clientMutationId } }'",
+            "gh api graphql -f query='mutation { updateRefs(input: {}) { clientMutationId } }'",
+            "gh api graphql -f query='mutation { enqueuePullRequest(input: {}) { clientMutationId } }'",
+            "gh api -X PUT repos/o/r/contents/a.txt -f message=m -f content=eA==",
+            "gh api -X PUT repos/o/r/contents/a.txt -f message=m -f content=eA== -f branch=main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for name, inp in (
+            ("mcp__github__push_files", {"branch": "main", "files": []}),
+            ("mcp__github__create_or_update_file", {"branch": "refs/heads/main", "path": "a"}),
+            ("mcp__github__delete_branch", {"branch": "chore/x"}),
+            ("mcp__github__update_ref", {"ref": "heads/main", "sha": "abc"}),
+        ):
+            self.assertRefused(self.run_hook({"tool_name": name, "tool_input": inp}), name)
+
+    def test_allows_reads_and_branch_work(self):
+        for cmd in (
+            "gh api repos/o/r/pulls/5/merge",
+            "gh api repos/o/r --jq .allow_auto_merge",
+            "gh api graphql -f query='query { repository(owner: \"o\", name: \"r\") { pullRequest(number: 5) { mergeable } } }'",
+            "gh api -X PUT repos/o/r/contents/a.txt -f message=m -f content=eA== -f branch=chore/x",
+            "git push origin -odeploy chore/x",
+            "gh api -X PATCH repos/o/r/issues/comments/1 -f body='see /git/refs/heads/main'",
+            "gh api repos/o/r/issues/1/comments -f body='see the /merges endpoint and allow_auto_merge'",
+            "cd \"$NOPE/x\" && git push origin chore/x",
+            "git merge origin/main",
+            "git pull origin main",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+        self.assertAllowed(
+            self.run_hook({"tool_name": "mcp__github__push_files", "tool_input": {"branch": "chore/x", "files": []}}),
+            "push_files to a branch",
+        )
+
+    def test_refuses_mcp_merge(self):
+        r = self.run_hook({"tool_name": "mcp__github__merge_pull_request", "tool_input": {"pull_number": 5}})
+        self.assertRefused(r, "mcp merge")
+
+    def test_refuses_branch_changing_protected_paths_in_chain(self):
+        self.assertRefused(self.bash("git push -u origin m2/bad", chain=True), "m2/bad")
+        self.assertRefused(self.bash("git push", branch="m2/bad2", chain=True), "m2/bad2 (CLAUDE.md)")
+        self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok")
+        self.assertAllowed(self.bash("git push origin m2/hc", chain=True), "m2/hc (a scenario)")
+        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto"):
+            self.assertRefused(self.bash("git push -u origin " + b, chain=True), b)
+        self.assertAllowed(self.bash("git push -u origin m2/bad"), "m2/bad outside the chain")
+
+    def test_allows(self):
+        for cmd in (
+            "git push -u origin chore/x",
+            "git push origin HEAD",
+            "git push origin m2/ok",
+            "git push origin v1.0.0",
+            "git status && git log --oneline -1",
+            "echo git push --force origin main",
+            "git commit --allow-empty -m 'git push --force origin main'",
+            "gh pr view 5 --json state",
+            "gh api repos/o/r/pulls/5",
+            "gh pr create --draft --title t --body b",
+            "cat <<'EOF'\ngit push --force origin main\nEOF",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+        self.assertAllowed(self.bash("git push"), "git push on chore/x")
+        self.assertAllowed(self.bash("git push", branch="m2/ok"), "git push on m2/ok")
+
+    def test_allows_other_tools(self):
+        for payload in (
+            {"tool_name": "Read", "tool_input": {"file_path": "/tmp/merge-notes.md"}},
+            {"tool_name": "Edit", "tool_input": {"file_path": "/tmp/a", "old_string": "git push --force", "new_string": ""}},
+            {"tool_name": "mcp__github__get_pull_request", "tool_input": {"pull_number": 5}},
+        ):
+            self.assertAllowed(self.run_hook(payload), payload["tool_name"])
+
+    def test_without_python_refuses_only_push_or_merge_calls(self):
+        # A checkout path that holds "push" or "merge" must not refuse
+        # every call.
+        cwd = "/w/apron-tui-push-gate"
+        cases = (
+            ({"tool_name": "Read", "tool_input": {"file_path": cwd + "/merge.md"}}, 0),
+            ({"tool_name": "Bash", "tool_input": {"command": "make check"}}, 0),
+            ({"tool_name": "Bash", "tool_input": {"command": "git push origin chore/x"}}, 2),
+            ({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 5"}}, 2),
+            ({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}, 2),
+            ({"tool_name": "Bash", "tool_input": {"command": "git push\ngit status"}}, 2),
+            ({"tool_name": "Bash", "tool_input": {"command": "git status", "description": "push the branch"}}, 0),
+            ({"tool_name": "Bash", "tool_input": {"command": 'echo "a", git push', "description": "x"}}, 2),
+            ({"tool_name": "Bash", "tool_input": {"command": "git\tpush"}}, 2),
+        )
+        for payload, want in cases:
+            for sep in (":", ": "):
+                raw = json.dumps(dict(payload, cwd=cwd, transcript_path="/t/merge-push.jsonl"), separators=(",", sep))
+                r = subprocess.run(["/bin/sh", HOOK], input=raw, capture_output=True, text=True, env={"PATH": "/nonexistent"})
+                self.assertEqual(r.returncode, want, "%s: %s" % (raw, r.stderr))
+
+    def test_broken_python_falls_back(self):
+        # A push-gate.py that cannot run (exit 1) must not let a push through.
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(HOOK, d)
+            with open(os.path.join(d, "push-gate.py"), "w") as f:
+                f.write("this is not python\n")
+            hook = os.path.join(d, "push-gate.sh")
+            for command, want in (("git push origin chore/x", 2), ("make check", 0)):
+                raw = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": d})
+                r = subprocess.run(["/bin/sh", hook], input=raw, capture_output=True, text=True)
+                self.assertEqual(r.returncode, want, "%s: %s" % (command, r.stderr))
+
+    def test_bad_input_ignores_push_in_paths(self):
+        r = subprocess.run([HOOK], input='{"cwd": "/w/apron-tui-push-gate", oops', capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_bad_input_fails_closed_only_for_push_or_merge(self):
+        bad = subprocess.run([HOOK], input="not json git push", capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 2)
+        ok = subprocess.run([HOOK], input="not json", capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

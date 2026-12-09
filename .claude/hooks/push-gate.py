@@ -1,0 +1,535 @@
+"""PreToolUse hook (every tool): the gate on what reaches GitHub.
+
+Refuses, with exit 2, in every session:
+  - git push to main: a refspec whose destination is main, a push with no
+    refspec from the main branch, and --all and --mirror;
+  - deleting a remote branch: --delete, -d, --prune, a :branch refspec,
+    and gh api DELETE on a branch ref;
+  - gh pr merge (with or without --auto), and gh api writes that merge a
+    PR or branch, turn on auto-merge, change refs/heads/main, or commit to
+    main through the contents API; GraphQL mutations that merge, queue a
+    merge, or update or delete a ref (reads, GETs and queries, pass);
+  - gh repo edit --enable-auto-merge;
+  - MCP tools whose name holds "merge", delete_branch or delete_ref, and
+    MCP branch writes (push, create_or_update_file, ...) to main.
+And only while the chain runs (APRON_CHAIN=1, set by its launcher):
+  - force-pushes: --force, -f, --force-with-lease, --force-if-includes,
+    and a +refspec (outside the chain, folding review fixes into a draft
+    mockup PR's pushed commits still needs one);
+  - git push of any branch whose diff against origin/main touches a
+    protected path (docs/CHAIN.md, Safety: CLAUDE.md anywhere,
+    CLAUDE.local.md, .claude/, .mcp.json, Makefile, tools/,
+    handcheck/handcheck.conf, .github/, go.mod, go.sum, protocol).
+The user merges PRs (CLAUDE.md); nothing here has an override.
+
+Commands are split into simple commands (quotes, comments, redirections
+and shell keywords understood; pr-gate.py's helpers are loaded from that
+file), with `cd <dir>` and `git -C <dir>` tracked to find the branch, and
+the scripts of `sh -c` and `eval` and the commands inside $(...), `...`
+and <(...) checked too. It guards against mistakes,
+not an attacker: git or gh in an alias or a script, a cd to an unexpanded
+$VAR, a brace expansion, or a GraphQL query read from a file are not seen. GitHub's ruleset on main is the boundary
+(docs/CHAIN.md).
+
+When it cannot judge a call (input it cannot read, an internal error, or
+push-gate.sh finding no python3 or this file failing), it refuses the
+call only if it is a Bash command that mentions push or merge as a word,
+or an MCP tool that may merge, push or delete a branch; every other call
+passes, so a broken gate does not stop
+all work.
+
+Run with python3 -I (see push-gate.sh), so nothing in the working
+directory can shadow the standard library.
+"""
+
+import importlib.util
+import json
+import os
+import re
+import shlex
+import sys
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location("pr_gate", os.path.join(_here, "pr-gate.py"))
+pr_gate = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pr_gate)
+
+MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
+# Protected paths (docs/CHAIN.md, Safety): no branch the chain pushes may
+# change them. CLAUDE.md counts anywhere; the protocol submodule pointer
+# shows as the path "protocol".
+PROTECTED_FILES = {"CLAUDE.local.md", ".mcp.json", "Makefile", "handcheck/handcheck.conf", "go.mod", "go.sum", "protocol"}
+PROTECTED_DIRS = (".claude/", "tools/", ".github/")
+# git options that take a value as the next word, before the subcommand
+GIT_GLOBAL_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
+# git push options that take a value as the next word
+PUSH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+# REST calls that merge or turn on auto-merge, when not a GET
+GH_API_MERGE = re.compile(r"/pulls/[^/\s]+/merge\b|/merges\b", re.IGNORECASE)
+# GraphQL mutations that merge, queue a merge, or move or delete a ref
+GH_GRAPHQL_WRITE = re.compile(
+    r"mergepullrequest|enablepullrequestautomerge|mergebranch|enqueuepullrequest|deleteref|updateref",
+    re.IGNORECASE,
+)
+GH_FIELD = ("-f", "-F", "--field", "--raw-field")
+# gh api options that take a value as the next word
+GH_API_VALUE = {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template",
+                "--input", "--hostname", "--cache", "-p", "--preview", *GH_FIELD}
+# MCP tools that write to a branch, refused when the branch is main
+MCP_BRANCH_WRITE = ("push", "create_or_update_file", "delete_file", "update_ref", "create_commit")
+MAIN_REFS = ("main", "heads/main", "refs/heads/main")
+
+# Words before a command that the gate skips: shell keywords and wrappers.
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "}", "!", "time"}
+# Wrappers whose options take a value as the next word.
+WRAPPER_VALUE = {
+    "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T"},
+    "xargs": {"-n", "-I", "-L", "-P", "-d", "-E", "-s", "-a"},
+}
+SHELLS = {"sh", "bash", "zsh", "dash"}
+REDIRECT = re.compile(r"[0-9]*(?:&>>|&>|>>|>&|<&|>\||<>|<<<|<<|>|<)")
+
+
+def subst_end(cmd, i):
+    """The index just past the ')' that closes the $( or <( opened before
+    i, counting nested parentheses and skipping quotes."""
+    depth, quote, n = 1, None, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    raise ValueError("unclosed substitution")
+
+
+def substitution(cmd, i, quote=None):
+    """If a $(...), `...`, <(...) or >(...) starts at i: (its end, its
+    inner command); else None. In double quotes only $( and ` count."""
+    if cmd.startswith("$(", i) or quote is None and cmd.startswith(("<(", ">("), i):
+        end = subst_end(cmd, i + 2)
+        return end, cmd[i + 2:end - 1]
+    if cmd[i] == "`":
+        j = i + 1
+        while j < len(cmd) and cmd[j] != "`":
+            j += 2 if cmd[j] == "\\" else 1
+        if j >= len(cmd):
+            raise ValueError("unclosed backquote")
+        # in backquotes, \` and \\ stand for ` and \ (sh's rule)
+        return j + 1, re.sub(r"\\([`\\$])", r"\1", cmd[i + 1:j])
+    return None
+
+
+def clean(cmd, inner):
+    """Turns newlines outside quotes into ';' and drops comments and
+    redirections (operator and target), so a multi-line quoted string is
+    one word and `2>&1` is not read as a refspec. Each $(...), `...`,
+    <(...) and >(...) becomes the word _SUBST_ and its command is added to
+    inner, to be checked on its own."""
+    out, i, n, quote = [], 0, len(cmd), None
+    while i < n:
+        c = cmd[i]
+        if quote != "'":
+            sub = substitution(cmd, i, quote)
+            if sub:
+                i, text = sub
+                inner.append(text)
+                out.append("_SUBST_")
+                continue
+        if quote == "'":
+            out.append(c)
+            if c == "'":
+                quote = None
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            out.append(cmd[i:i + 2])
+            i += 2
+            continue
+        if quote == '"':
+            out.append(c)
+            if c == '"':
+                quote = None
+            i += 1
+            continue
+        if c in "'\"":
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        at_word = i == 0 or cmd[i - 1] in " \t\n;&|()"
+        if c == "#" and at_word:
+            while i < n and cmd[i] != "\n":
+                i += 1
+            continue
+        if c == "\n":
+            out.append(" ; ")
+            i += 1
+            continue
+        m = REDIRECT.match(cmd, i) if at_word or c in "<>" else None
+        if m:
+            i = m.end()
+            while i < n and cmd[i] in " \t":
+                i += 1
+            # the target: one word, quotes included
+            q = None
+            while i < n:
+                ch = cmd[i]
+                if q:
+                    if ch == q:
+                        q = None
+                elif ch in "'\"":
+                    q = ch
+                elif ch in " \t\n;&|()<>":
+                    break
+                i += 1
+            out.append(" ")
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def split(cmd):
+    """Splits cmd (already cleaned) into simple commands."""
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()")
+    lex.whitespace_split = True
+    lex.commenters = ""
+    out, cur = [], []
+    for tok in lex:
+        if set(tok) <= set(";&|()"):
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def command_words(words):
+    """Drops assignments, wrappers and keywords before the command word."""
+    while True:
+        before = len(words)
+        words = pr_gate.strip_env(words)
+        while words and words[0] in KEYWORDS:
+            words = words[1:]
+        if words and words[0] in WRAPPER_VALUE:
+            values, i = WRAPPER_VALUE[words[0]], 1
+            while i < len(words) and words[i].startswith("-"):
+                i += 2 if words[i] in values else 1
+            words = words[i:]
+        if len(words) == before:
+            return words
+
+
+# push or merge as a word, not inside a path such as apron-tui-push-gate.
+RISKY = re.compile(r"(?<![\w.-])(push|merge)(?![\w.-])|pullrequest|automerge", re.IGNORECASE)
+
+
+def chain_running():
+    return os.environ.get("APRON_CHAIN") == "1"
+
+
+def block(msg):
+    print("push-gate: " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def current_branch(d):
+    try:
+        return pr_gate.git(d, "branch", "--show-current")
+    except Exception as e:
+        block("cannot find the branch in %s: %s" % (d, e))
+
+
+def touches_protected(d, src):
+    """The protected paths that src changes against origin/main."""
+    try:
+        names = pr_gate.git(d, "diff", "--name-only", "origin/main..." + src)
+    except Exception as e:
+        block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
+    return [
+        n for n in names.splitlines()
+        if os.path.basename(n) == "CLAUDE.md" or n in PROTECTED_FILES or n.startswith(PROTECTED_DIRS)
+    ]
+
+
+def short_flags(a):
+    """The letters of a bundle of short flags (-fu), or '' for anything else."""
+    if re.fullmatch(r"-[A-Za-z]+", a):
+        return a[1:]
+    return ""
+
+
+def gate_push(d, args):
+    flags, words, skip = [], [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in PUSH_VALUE:
+            skip = True
+        elif a.startswith("-o") and len(a) > 2:
+            continue  # -o<option>
+        elif a == "--":
+            continue
+        elif a.startswith("-"):
+            flags.append(a)
+        else:
+            words.append(a)
+    for f in flags:
+        name = f.split("=", 1)[0]
+        letters = short_flags(f)
+        if chain_running() and (name in ("--force", "--force-with-lease", "--force-if-includes") or "f" in letters):
+            block("force-pushes are not allowed; a pushed branch is never rewritten (CLAUDE.md, docs/CHAIN.md).")
+        if name in ("--delete", "--prune") or "d" in letters:
+            block("deleting a remote branch is not allowed from Claude; do it by hand if it is meant.")
+        if name in ("--all", "--mirror", "--branches"):
+            block("git push %s would push main; push the one branch." % name)
+    # with --repo the remote is not a word, so every word is a refspec
+    has_repo = any(a == "--repo" or a.startswith("--repo=") for a in args)
+    refspecs = words if has_repo else words[1:]
+    branch = None
+    if not refspecs:
+        branch = current_branch(d)
+        if branch == "main":
+            block("pushing main is not allowed; changes reach main only through a PR the user merges.")
+        sources = [branch] if branch else []
+    else:
+        sources = []
+        for r in refspecs:
+            if r.startswith("+") and chain_running():
+                block("a +refspec forces the push; force-pushes are not allowed.")
+            src, sep, dst = r.lstrip("+").partition(":")
+            if sep and not src:
+                block("a :branch refspec deletes the remote branch; not allowed from Claude.")
+            if src in ("HEAD", "@"):
+                src = current_branch(d)
+            if not sep:
+                dst = src
+            if dst.startswith("refs/heads/"):
+                dst = dst[len("refs/heads/"):]
+            # a destination from $(...) is unknown: judged as the branch
+            unknown = "_SUBST_" in dst or "$" in dst
+            if dst == "main" or (dst in ("HEAD", "@") or unknown) and current_branch(d) == "main":
+                block("pushing to main is not allowed; changes reach main only through a PR the user merges.")
+            if src:
+                sources.append(src)
+    for src in sources if chain_running() else []:
+        hit = touches_protected(d, src)
+        if hit:
+            block("%s changes %s; while the chain runs, no branch it pushes may change a protected path (docs/CHAIN.md, Safety)." % (src, ", ".join(hit)))
+
+
+def gate_git(d, args):
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        a = args[i]
+        if a in GIT_GLOBAL_VALUE and i + 1 < len(args):
+            if a == "-C":
+                d = os.path.normpath(os.path.join(d, os.path.expanduser(args[i + 1])))
+            i += 2
+        else:
+            i += 1
+    if i < len(args) and args[i] == "push":
+        gate_push(d, args[i + 1:])
+
+
+def api_fields(args):
+    """The name=value fields of a gh api call (-f, -F and their long forms)."""
+    out, take = [], False
+    for a in args:
+        if take:
+            out.append(a)
+            take = False
+        elif a in GH_FIELD:
+            take = True
+        elif a[:2] in ("-f", "-F") and not a.startswith("--"):
+            out.append(a[2:])
+        elif a.startswith(("--field=", "--raw-field=")):
+            out.append(a.split("=", 1)[1])
+    return out
+
+
+def api_method(args):
+    """The HTTP method of a gh api call: -X, or POST when it sends fields."""
+    for i, a in enumerate(args):
+        if a in ("-X", "--method") and i + 1 < len(args):
+            return args[i + 1].upper()
+        if a.startswith("--method="):
+            return a.split("=", 1)[1].upper()
+        if a.startswith("-X") and len(a) > 2:
+            return a[2:].upper()
+    if api_fields(args) or "--input" in args or any(a.startswith("--input=") for a in args):
+        return "POST"
+    return "GET"
+
+
+def api_endpoint(args):
+    """The first argument of a gh api call that is not an option or the
+    value of one."""
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in GH_API_VALUE:
+            skip = True
+        elif not a.startswith("-"):
+            return a
+    return ""
+
+
+def gate_api(args):
+    fields = api_fields(args)
+    endpoint = "/" + api_endpoint(args).lstrip("/")
+    if endpoint == "/graphql":
+        query = " ".join(fields)
+        if re.search(r"\bmutation\b", query) and GH_GRAPHQL_WRITE.search(query):
+            block("gh api mutations that merge, queue a merge or change a ref are not allowed from Claude.")
+        return
+    method = api_method(args)
+    if method == "GET":
+        return
+    names = [f.split("=", 1)[0] for f in fields]
+    if GH_API_MERGE.search(endpoint) or "allow_auto_merge" in names:
+        block("gh api calls that merge or turn on auto-merge are not allowed; the user merges PRs.")
+    if "/git/refs" in endpoint and method == "DELETE":
+        block("deleting a branch through gh api is not allowed from Claude.")
+    if re.search(r"/git/refs/heads/main(?![\w/.-])", endpoint):
+        block("changing main through gh api is not allowed; changes reach main only through a PR the user merges.")
+    if "/contents/" in endpoint and method in ("PUT", "DELETE"):
+        branch = [f.split("=", 1)[1] for f in fields if f.startswith("branch=")]
+        if not branch or branch[-1] in MAIN_REFS:
+            block("a contents API write without branch= (or with branch=main) commits to main; not allowed.")
+
+
+def gate_gh(args):
+    out, skip = [], False
+    for a in args:  # drop -R/--repo: they may come before the subcommand
+        if skip:
+            skip = False
+        elif a in ("-R", "--repo"):
+            skip = True
+        elif not a.startswith("--repo="):
+            out.append(a)
+    args = out
+    if not args:
+        return
+    if args[0] == "pr" and len(args) > 1 and args[1] == "merge":
+        block("gh pr merge is not allowed; the user merges PRs.")
+    if args[0] == "repo" and len(args) > 1 and args[1] == "edit":
+        if any(a.split("=", 1)[0] == "--enable-auto-merge" for a in args[2:]):
+            block("turning on auto-merge is not allowed; the user merges PRs.")
+    if args[0] == "api":
+        gate_api(args[1:])
+
+
+def gate_mcp(tool, inp):
+    name = tool.lower()
+    if "merge" in name:
+        block("%s is not allowed; the user merges." % tool)
+    if "delete_branch" in name or "delete_ref" in name:
+        block("%s is not allowed; deleting a remote branch is done by hand." % tool)
+    if any(w in name for w in MCP_BRANCH_WRITE) and isinstance(inp, dict):
+        if any(str(inp.get(k, "")) in MAIN_REFS for k in ("branch", "ref")):
+            block("%s on main is not allowed; changes reach main only through a PR the user merges." % tool)
+
+
+def gate_bash(cmd, d, depth=0):
+    # sh joins a backslash-newline with no space (pr-gate leaves one);
+    # pr_gate.normalize would join an escaped backslash too; drop heredoc
+    # bodies with its pattern
+    cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+    cmd = pr_gate.HEREDOC.sub(lambda m: "<< " + m.group(2), cmd)
+    if not MENTION.search(cmd):
+        return
+    inner = []
+    try:
+        cmds = split(clean(cmd, inner))
+    except ValueError:
+        if re.search(r"\b(push|merge)\b", cmd, re.IGNORECASE):
+            block("could not parse the command; refusing a command that may push or merge.")
+        return
+    for text in inner if depth < 4 else []:
+        gate_bash(text, d, depth + 1)
+    for words in cmds:
+        words = command_words(words)
+        if not words:
+            continue
+        name = os.path.basename(words[0])
+        if name == "cd":
+            target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
+            target = os.path.normpath(os.path.join(d, target))
+            if os.path.isdir(target):  # else (an unexpanded $VAR) keep d
+                d = target
+        elif name == "git":
+            gate_git(d, words[1:])
+        elif name == "gh":
+            gate_gh(words[1:])
+        elif depth < 4 and name == "eval":
+            gate_bash(" ".join(words[1:]), d, depth + 1)
+        elif depth < 4 and name in SHELLS:
+            # sh -c 'script': the script is the word after the option
+            # bundle that holds c.
+            for i, a in enumerate(words[1:], 1):
+                if not a.startswith("-"):
+                    break
+                if not a.startswith("--") and "c" in a and i + 1 < len(words):
+                    gate_bash(words[i + 1], d, depth + 1)
+                    break
+
+
+def risky(data):
+    """Whether a call the gate could not judge may push or merge."""
+    if not isinstance(data, dict):
+        return bool(RISKY.search(data))
+    tool = str(data.get("tool_name", ""))
+    if tool.startswith("mcp__"):
+        return bool(re.search(r"merge|push|delete_branch|_ref", tool, re.IGNORECASE))
+    inp = data.get("tool_input")
+    return tool == "Bash" and isinstance(inp, dict) and bool(RISKY.search(str(inp.get("command", ""))))
+
+
+def main(raw):
+    try:
+        data = json.loads(raw)
+        tool = data.get("tool_name", "") or ""
+        inp = data.get("tool_input", {}) or {}
+        d = data.get("cwd") or os.getcwd()
+    except Exception:
+        if risky(raw):
+            block("could not read the hook input; refusing a call that may push or merge.")
+        return
+    if tool.startswith("mcp__"):
+        gate_mcp(tool, inp)
+    if tool == "Bash":
+        gate_bash(inp.get("command", "") or "", d)
+
+
+if __name__ == "__main__":
+    raw = sys.stdin.read()
+    try:
+        main(raw)
+    except SystemExit:
+        raise
+    except Exception as e:
+        # Fail closed only for what might push or merge, so a broken hook
+        # does not stop every other tool call.
+        try:
+            data = json.loads(raw)
+        except Exception:
+            data = raw
+        if risky(data):
+            block("internal error (%s); refusing a call that may push or merge." % e)

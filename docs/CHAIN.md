@@ -127,8 +127,10 @@ gates opening a PR, this one what reaches GitHub):
 - **Always on, in every session:** it refuses a push to `main` (and
   `--all`, `--mirror`), deleting a remote branch (`--delete`, `--prune`,
   `:branch`, the API's `DELETE` on a ref), `gh pr merge` (including
-  `--auto`), the merge and auto-merge API and GraphQL calls, `gh repo edit
-  --enable-auto-merge`, and MCP tools whose name holds `merge`. CLAUDE.md
+  `--auto`), the merge and auto-merge API and GraphQL calls, API writes
+  that move `main` (its ref, or a contents-API commit to it) and GraphQL
+  ref updates, `gh repo edit --enable-auto-merge`, MCP tools whose name
+  holds `merge` or that delete a branch, and MCP writes to `main`. CLAUDE.md
   already says the user merges and nothing is pushed to `main`; deleting
   a remote branch is added. Force-pushes to other branches stay allowed
   here: folding review fixes into a draft mockup PR's pushed commits
@@ -138,6 +140,11 @@ gates opening a PR, this one what reaches GitHub):
   refuses force-pushes (`--force`, `-f`, `--force-with-lease`,
   `--force-if-includes`, `+refspec`), and a push of any branch whose
   diff against `origin/main` touches a protected path (Safety).
+- **When it can't judge a call** (input it can't read, an internal
+  error, no `python3`, or `push-gate.py` failing), it refuses a Bash
+  command that mentions push or merge as a word, or an MCP tool that may
+  merge, push or delete a branch, and lets every other call through, so a
+  broken gate doesn't stop all work. Its message names the reason.
 - **While `APRON_CHAIN=1`**, `chain-stop.py`, at session start and before
   every push and `gh` write: STOP is set when the file exists, or when
   checking it fails for any reason but "no such file"; and the branch's
