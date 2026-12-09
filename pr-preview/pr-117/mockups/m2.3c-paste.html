@@ -95,7 +95,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Paste</h1>
 <p class="lede">Slice <b>c</b> of M2.3. Since slice a, Enter sends, so a paste must never send by surprise: <b>a paste of several lines only goes into the input</b>, and you send it with Enter when you are ready.</p>
 <p class="lede">Most terminals mark a paste (<b>bracketed paste</b>), and apron-tui inserts it, as it has since slice a. Some don't, for example a multiplexer whose outer terminal lacks it. Then a paste arrives as fast typing, and each line break looks like Return. apron-tui looks at each <b>read</b> from the terminal, the bytes that arrive together, before they become keys: <b>a line break with more text after it in the same read is a paste</b>. A phone keyboard that writes <code>hello⏎</code> in one go still sends, as Return. Try the buttons under the terminal, with "Bracketed paste" on and off.</p>
-<p class="lede">A paste of <b>more than 20 lines</b> is almost always code, a log or a config. Messages are Markdown, which would join its lines into one paragraph and turn <code>#</code> into headings, so apron-tui asks whether to wrap it in a <b>code block</b>, which shows it exactly as pasted. That question is the first <b>confirm</b> of the UI; slice b2 reuses it for <code>Ctrl+C</code> with unsent messages, and M3 for <code>d</code>. Dashed orange marks the <b>proposed</b> option of each decision; the rest are alternatives.</p>
+<p class="lede">A paste of <b>more than 20 lines</b> is almost always code, a log or a config. Messages are Markdown, which would turn <code>#</code> into headings and <code>*</code> into emphasis, and drop indentation, so apron-tui asks whether to wrap it in a <b>code block</b>, which shows it line for line in a fixed-width font. That question is the first <b>confirm</b> of the UI; slice b2 reuses it for <code>Ctrl+C</code> with unsent messages, and M3 for <code>d</code>. An orange frame marks the <b>agreed</b> option of each decision (2026-12-08, the proposed ones, with the smaller choices below); the rest are alternatives.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
@@ -140,7 +140,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec4"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed with the decisions, without alternatives drawn.</p>
+<p class="lede">Agreed with the decisions, without alternatives drawn.</p>
 <ul class="plain">
 <li><b>How a paste is found without bracketed paste</b> (agreed 2026-12-08). apron-tui reads the terminal itself (as <code>apron-tui keys</code> does) and looks at each read before Bubble Tea turns it into keys. A read of text with a line break followed by more text is handed on as a bracketed paste, so it only inserts. A read that starts within 10 ms of such a read continues it, since a long paste arrives in several reads. Return is never held back, so a send is as quick as before. A read with an escape sequence in it (an arrow key, say) is left as keys.</li>
 <li><b>Line breaks at the end.</b> A burst paste drops one line break at its end, so <code>a\nb\n</code> leaves the cursor after <code>b</code>. A bracketed paste keeps what it holds, as since slice a. <code>\r</code>, <code>\n</code> and <code>\r\n</code> are each one line break.</li>
@@ -193,14 +193,15 @@ const now=()=>`14:${String(clock).padStart(2,"0")}`;
 // ---- Markdown in the pane, only as far as needed here --------------------------------
 function md(text,w){
   const out=[];const L=text.split("\n");let para=[];
-  const flush=()=>{if(para.length){wrapw(para.join(" "),w).forEach(x=>out.push([x,""]));para=[]}};
+  // A soft line break shows as a line break (the spec, 3.5.2).
+  const flush=()=>{para.forEach(l=>wrapw(l,w).forEach(x=>out.push([x,""])));para=[]};
   for(let i=0;i<L.length;i++){
     const fm=L[i].match(/^(`{3,}|~{3,})/);
     if(fm){flush();const f=fm[1];i++;while(i<L.length&&!L[i].startsWith(f)){out.push([cut(L[i],w),"cb"]);i++}continue}
     if(/^#{1,6} /.test(L[i])){flush();out.push([cut(L[i].replace(/^#+ /,""),w),"b"]);continue}
     if(/^[-*] /.test(L[i])){flush();out.push([cut("• "+L[i].slice(2),w),""]);continue}
-    if(!L[i].trim()){flush();continue}
-    para.push(L[i].replace(/\*([^*]+)\*/g,"$1"));
+    if(!L[i].trim()){flush();if(out.length&&out[out.length-1][0]!=="")out.push(["",""]);continue}
+    para.push(L[i].replace(/^\s+/,"").replace(/\*([^*]+)\*/g,"$1"));
   }
   flush();return out;
 }
@@ -398,16 +399,16 @@ function opt(el,o){
   $(el).appendChild(d);
 }
 [
- {title:"A · a row over the input",state:"proposed",why:"On the input it is about, full width, so it fits the phone. b2's Ctrl+C question can take the same row; M3's d puts it on the message's row. The pane loses a row while it asks.",pre:" 21 lines pasted · paste as a code block? y/N\n──────────────┴───────────────────────────────\n› #!/bin/sh\n  # rotate the chat logs, keep 7 days\n INSERT  live · Example Chat        y yes · n no"},
+ {title:"A · a row over the input",state:"agreed",why:"On the input it is about, full width, so it fits the phone. b2's Ctrl+C question can take the same row; M3's d puts it on the message's row. The pane loses a row while it asks.",pre:" 21 lines pasted · paste as a code block? y/N\n──────────────┴───────────────────────────────\n› #!/bin/sh\n  # rotate the chat logs, keep 7 days\n INSERT  live · Example Chat        y yes · n no"},
  {title:"B · on the rule above the input",why:"Takes no row: the rule is there anyway, and holds ↑ n more in the same place. Shorter on the phone, where the rule is 44 columns.",pre:"──────┴──── 21 lines · paste as a code block? y/N ──\n› #!/bin/sh\n  # rotate the chat logs, keep 7 days"},
  {title:"C · the status bar's right side",why:"Where the Ctrl+C warning of slice a is, and the hint. The badge and the bar are where the eye goes for state; but the bar is far from the input on a tall screen.",pre:"› #!/bin/sh\n  # rotate the chat logs, keep 7 days\n INSERT  live · Example Chat   21 lines pasted · paste as a code block? y/N"},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · y puts it in the input as a code block",state:"proposed",why:"A paste never sends, as DESIGN 8.3 says first; you look it over and press Enter. The question reads paste as a code block? y/N (DESIGN's wording changes).",pre:"› ```\n  #!/bin/sh\n  …\n  exit 0\n  ```"},
+ {title:"A · y puts it in the input as a code block",state:"agreed",why:"A paste never sends, as DESIGN 8.3 says first; you look it over and press Enter. The question reads paste as a code block? y/N (DESIGN's wording changes).",pre:"› ```\n  #!/bin/sh\n  …\n  exit 0\n  ```"},
  {title:"B · y sends it as a code block",why:"One key fewer, and DESIGN's wording stays (send as a code block? y/N). But y sends 21 lines you haven't seen in the input, and any draft stays behind.",pre:"→ message {\"text\":\"```\\n#!/bin/sh\\n…\\nexit 0\\n```\"}"},
 ].forEach(o=>opt("dec2",o));
 [
- {title:"A · backticks: ```",state:"proposed",why:"What people type, and what the web client and apron-tui's renderer read for sure. Lengthened to ```` when the paste holds ```.",pre:"```\nfor f in *.log; do\n```"},
+ {title:"A · backticks: ```",state:"agreed",why:"What people type, and what the web client and apron-tui's renderer read for sure. Lengthened to ```` when the paste holds ```.",pre:"```\nfor f in *.log; do\n```"},
  {title:"B · tildes: ~~~",why:"Rarer inside pasted text, so it lengthens less often; but some renderers handle it less well, and people rarely type it.",pre:"~~~\nfor f in *.log; do\n~~~"},
 ].forEach(o=>opt("dec4",o));
 render();
