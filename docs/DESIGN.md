@@ -2113,7 +2113,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then the input); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
-| Confirm | (as below it) | `d`, quit with unsent, large paste, multi-line copy | `y`, `n`, `Esc` (= no) | Inline, on the row it is about |
+| Confirm | (as below it) | `d`, quit with unsent, large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | Inline, on the row it is about: for the input, a row over the rule above it (the M2.3c mockup's decision 1A), with the status bar's hint `y yes · n no`. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
@@ -2207,10 +2207,8 @@ A test walks the binding table and fails if an action has only extras.
   with one `/` is a command: until M3 only `/set return cr|lf` runs, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
-  line without its first `/`. Until slice M2.3c, a bracketed paste
-  inserts its text, as UX-9 has it; bursts without bracketed paste and
-  the 20-line question are c's. Rooms with a draft have no mark in the
-  sidebar (7A).
+  line without its first `/`. A paste only inserts (Paste, below).
+  Rooms with a draft have no mark in the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
   config restores the Slack habit: `Up` opens my last message for editing.
@@ -2271,7 +2269,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 - **In text** (a paste, a burst, a draft), each of the three is **one** line
   break. Drafts and sent text hold `\n` only.
 - **As a key.** With keyboard enhancements, Return and `Ctrl+J` are different
-  events and nothing is ambiguous. In legacy mode Return is `\r` and `Ctrl+J`
+  events; the one exception is a terminal's `\r\n`, below. `return_key`
+  is for legacy mode only: with enhancements a bare `\n` and a real
+  `Ctrl+J` reach the UI as the same key, so `"lf"` there would make
+  `Ctrl+J` send (raised in the M2.3c spec review). In legacy mode Return is `\r` and `Ctrl+J`
   is `\n`, but some phone terminals send `\n` for Return. The setting
   `return_key` decides: `"cr"` (default; `\n` is the newline key) or `"lf"`
   (`\n` sends too; a newline is then only pasted or typed with an extra
@@ -2302,8 +2303,29 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 
 - A bracketed-paste event only inserts text, whatever it ends with.
 - Without bracketed paste (a multiplexer passes it only if the outer terminal
-  supports it), input that arrives as one burst within a few milliseconds is
-  judged by where its line breaks are:
+  supports it), input that arrives as one burst is judged by where its line
+  breaks are. A burst is one read from the terminal: the UI's input tap
+  (`pasteTap`) looks at each read before Bubble Tea decodes it, and hands a
+  burst that is a paste on between the bracketed-paste markers, so the
+  shell sees a paste (agreed 2026-12-08, before the M2.3c mockup; timing in
+  the shell, holding each Return, was the other way). Input that comes
+  within 10 ms of such a read is more of the same paste, since a long
+  paste arrives in several reads; Return is never held back. A read that
+  ends at its first line break starts a paste only when more input is
+  already waiting behind it (a terminal that writes a paste line by line).
+  Only text is taken for a paste: a read with an escape in it is keys, and
+  so is one of line breaks alone (Return pressed twice), one inside a real
+  bracketed paste, or one after an unfinished escape sequence; other
+  control bytes, such as a form feed in source code, go in and the input
+  drops them (the M2.3c code review). The cost of the rule: a word, Return
+  and more typing that a slow link delivers in one read is a paste, and
+  the Return does not send. Known limits, where bracketed paste is
+  missing (the M2.3c spec review): a read that starts with a terminal
+  reply (a focus report) and holds the paste after it is keys, so its
+  line breaks send; and a reply that arrives within 10 ms after a found
+  paste becomes part of it, its ESC dropped, so its event is lost. Ending
+  the paste at an ESC instead would let a paste with escapes in it
+  arrive as keys.
   - a line break **followed by more text** in the same burst makes the burst
     a paste: every line break is inserted, a single trailing one is dropped,
     and nothing is sent;
@@ -2312,8 +2334,19 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
     together with its Return in one write; treating that as a paste would
     make Return never send (V-UX-3). The cost: one pasted line that ends in a
     line break is sent, as it would be in a shell.
-- A paste of more than 20 lines asks `send as a code block? y/N` before
-  anything is sent.
+- A paste of more than 20 lines asks `paste as a code block? y/N` (the
+  M2.3c mockup; it read `send as a code block?`, which a paste that never
+  sends cannot be). The lines count blank ones, not line breaks at the
+  end. While it asks, the paste shows faint in the input at the cursor,
+  and another paste is left out, the status bar saying so. `y` puts it in
+  the input as a fenced code block (2A), on lines of its own at the
+  cursor, the cursor after the closing fence; `n`, `Esc`, or Enter put it
+  in as it is. Either way nothing is sent until Enter. The fence is
+  backticks (3A), one more than the longest run of backticks in the
+  paste and at least three, so a paste that holds its own fences shows
+  whole (CommonMark). It shows line for line in a fixed-width font, with
+  tabs as spaces (S-M11), and in apron-tui as written past 8 KiB (N75). A block that would pass the draft's limit loses the
+  end of its text, never the closing fence.
 
 ### 8.4 Sidebar and switching
 

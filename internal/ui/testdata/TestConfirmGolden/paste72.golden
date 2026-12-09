@@ -1,0 +1,25 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[7m🔒 ada, bob[m [2m│[m                                                         
+[2m2 [m#design-re… [2m│[m                                                         
+[2m3 [m#general    [2m│[m                                                         
+[2m4 [m#ops        [2m│[m                                                         
+[2m5 [m[2m ↳ [mdeploy … [2m│[m                                                         
+[2m6 [m[2m ↳ [mpager r… [2m│[m                                                         
+[2m7 [m#random  [2m …[m [2m│[m                                                         
+              [2m│[m                                                         
+[1mHome Lab[m      [2m│[m                                                         
+[2mhome.example[m  [2m│[m                                                         
+[2m8 [m#rm-1a07d4  [2m│[m                                                         
+[2m↓ 4 more[m      [2m│[m                                                         
+[33m 21 lines pasted · [m[1;33mpaste as a code block? y/N[m                           
+[2m──────────────┴────────────────────────────────────────────[m[33m ↓ 14 more [m[2m──[m
+[2m› [msee the script:[2mline 1[m                                                 
+  [2mline 2[m                                                                
+  [2mline 3[m                                                                
+  [2mline 4[m                                                                
+  [2mline 5[m                                                                
+  [2mline 6[m                                                                
+  [2mline 7[m                                                                
+[1;44;30m INSERT [m live[2m · [mExample Chat                                [2my yes · n no[m
+-- no cursor

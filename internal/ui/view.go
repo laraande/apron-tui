@@ -100,6 +100,8 @@ const (
 	badgePrefs // the PREFS badge
 	stError    // a config.toml that would not load: red
 	stApplied  // a setting a reload changed, and its notice: bold, green (slice M2.2h2)
+	// Confirm mode (slice M2.3c).
+	stAsk // the question: bold, in the warning color
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -224,7 +226,7 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.Bold()
 	case stMarkRev, stCursorCur, stCurBold:
 		return a.Bold().Reverse(true)
-	case stMention:
+	case stMention, stAsk:
 		a = a.Bold()
 		if noColor {
 			return a
@@ -353,7 +355,8 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	g := m.glyphs()
 	side := sidebarWidth(w)
 	in, cx, cy := m.inputLines(w, h)
-	body := h - 2 - len(in) // the rule, the input, the status bar
+	ask := m.askLines(w)
+	body := h - 2 - len(in) - len(ask) // the question, the rule, the input, the status bar
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
@@ -371,11 +374,15 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		for i := range body {
 			out = append(out, append(append(sl[i], glyph(g.vrule, stFaint), glyph(" ", stPlain)), pane[i]...).fit(w))
 		}
-		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
 	} else {
 		// No sidebar: a one-line header names where the pane is (§8.1).
 		out = append(out, m.header(w).fit(w))
 		out = append(out, pane...)
+	}
+	out = append(out, ask...)
+	if side > 0 {
+		out = append(out, append(line{glyph(strings.Repeat(g.hrule, side)+g.tee+strings.Repeat(g.hrule, rest), stFaint)}, tail...).fit(w))
+	} else {
 		out = append(out, append(line{glyph(strings.Repeat(g.hrule, rest+1), stFaint)}, tail...).fit(w))
 	}
 	out = append(out, in...)
@@ -385,6 +392,26 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		cur = tea.NewCursor(cx, h-1-len(in)+cy)
 	}
 	return out, cur
+}
+
+// askLines is the open question's row, over the rule and the input it is
+// about (docs/DESIGN.md §8.2: inline, on the row it is about; decision 1A
+// of the M2.3c mockup): " 21 lines pasted · paste as a code block? y/N",
+// the question bold. None while no question is open. The texts are the
+// shell's own; a narrow screen cuts the lead first.
+func (m *Shell) askLines(w int) []line {
+	if m.askRows() == 0 {
+		return nil
+	}
+	c := m.confirm
+	q := glyph(c.question, stAsk)
+	l := line{glyph(" ", stPlain), q}
+	if c.lead != "" {
+		if lead := glyph(" "+c.lead+m.glyphs().sep, stWarn); lead.text.Width()+q.text.Width() <= w {
+			l = line{lead, q}
+		}
+	}
+	return []line{l.fit(w)}
 }
 
 // name is how server s is named (N78, as the web client does): its title,
@@ -727,6 +754,10 @@ const maxHost = 1 << 12
 func (m *Shell) status(w int) line {
 	g := m.glyphs()
 	top := m.top()
+	if top == modeConfirm && len(m.stack) > 1 {
+		// Confirm has the badge of the mode below it (docs/DESIGN.md §8.2).
+		top = m.stack[len(m.stack)-2]
+	}
 	st := badgeInput
 	switch top {
 	case modeSelection:
@@ -825,6 +856,10 @@ func (m *Shell) status(w int) line {
 		if m.menu != nil {
 			hints = []string{"Esc back"}
 		}
+		if m.askRows() > 0 {
+			// The question's keys (the M2.3c mockup).
+			hints, hint = nil, "y yes"+g.sep+"n no"
+		}
 		if n := m.notice; n != nil {
 			// In place of the state and the server's name (the M2.2h3
 			// mockup); the reason waits.
@@ -865,7 +900,7 @@ func (m *Shell) status(w int) line {
 		// Ctrl+C with unsent posts (the M2.3a mockup's decision 5A),
 		// in every mode, until another key.
 		hints, hintSt = []string{m.unsentText() + g.sep + "Ctrl+C again quits and drops them", "Ctrl+C again quits", "Ctrl+C quits"}, stWarn
-	case m.lfHint && top == modeInput && m.menu == nil:
+	case m.lfHint && top == modeInput && m.menu == nil && m.askRows() == 0:
 		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
 		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
 	}
