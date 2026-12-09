@@ -83,6 +83,9 @@ jobs:
 
   vulncheck:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload-sarif
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,8 +94,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # govulncheck v1.10.0 is pinned in both steps below and in the
+      # Makefile; Dependabot does not bump `go run` versions, so bump all
+      # three together.
       - name: govulncheck
+        # The gate: fails on a vulnerability the code reaches.
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      # The same scan as SARIF, uploaded to Security → Code scanning, so a
+      # finding of the nightly run shows there without opening this log,
+      # and a pull request shows the alerts it adds. -format sarif exits 0
+      # even with findings, so it never fails the job; it runs even when
+      # the gate failed. Code scanning closes an alert at the next upload
+      # that no longer has it.
+      - name: govulncheck (SARIF)
+        if: ${{ !cancelled() }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format sarif ./... > govulncheck.sarif
+      - name: Upload to code scanning
+        # A fork's pull request gets a read-only token and cannot upload.
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: govulncheck.sarif
+          category: govulncheck
 
   build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
