@@ -12,7 +12,7 @@ SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store 
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, staticcheck, govulncheck, hooktest"
-	@echo "make hooktest             the tests of the Claude Code hooks in .claude/hooks"
+	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
 	@echo "make handcheck            the hand-check scenarios this checkout adds or changes, as it is"
 	@echo "make handcheck PR=73      the scenarios pull request 73 adds or changes, built at its head (no switch)"
@@ -32,9 +32,10 @@ check:
 	go run $(GOVULNCHECK) ./...
 	$(MAKE) --no-print-directory hooktest
 
-# The Claude Code hooks' tests (python3, standard library only).
+# The tests of the Claude Code hooks and skill scripts (python3, standard library only).
 hooktest:
 	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
+	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \

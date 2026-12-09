@@ -1,6 +1,7 @@
 # The slice chain
 
-Status: **proposed** (2026-12-09), not built. It carries out the
+Status: **stage 2 being built** (2026-12-09): the `slice-brief` skill is
+in; the validator and the workflow follow, one PR each. It carries out the
 docs/BACKLOG.md item "A planner, builder and validator chain for each
 slice". The steps and the review table come from the `pr-ready` skill, and
 are not copied here.
@@ -71,7 +72,7 @@ hand-off.
 
 | Piece | Where | What it does |
 |---|---|---|
-| `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist |
+| `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist, `docs/briefs/<row-id>.md`; `check_brief.py` checks its format and that every criterion of the PLAN row and every decision has an item |
 | Workflow | `.claude/workflows/slice-build` | Build, gates, validator, reviews, fixes, re-check (table below) |
 | Validator | `.claude/agents/validator.md` | Evidence for each checklist item: a test, a golden line, a `.hc` check |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
@@ -227,8 +228,8 @@ stretches where it waits for you, and two where it doesn't.
 |---|---|---|
 | You merge the PR | you | — |
 | The merge watch confirms the merge; the launcher removes the worktree, records usage and opens the planner in the `planner` window | **unattended** | minutes |
-| The planner's check-in on the merged slice (what it showed, whether the slice list should change), and any UX decision or mockup | **you**, always | as long as you need |
-| The planner writes the brief and starts the workflow; build, gates, validator, reviews, fixes, re-check; the planner pushes, opens the PR and watches CI | **unattended** | hours |
+| The planner's check-in on the merged slice (what it showed, whether the slice list should change), any UX decision or mockup, and agreeing the next slice's brief and checklist (`slice-brief`) | **you**, always | as long as you need |
+| The planner starts the workflow; build, gates, validator, reviews, fixes, re-check; the planner pushes, opens the PR and watches CI | **unattended** | hours |
 | You review the PR and its validator evidence, and merge | you | — |
 
 Stage 2 runs the second unattended stretch too, but you start it and any
@@ -382,8 +383,8 @@ From lightest to heaviest:
 - Fixes on a pushed branch: proposed, fold only commits not yet pushed;
   after the PR opens, fixes are new commits (one CLAUDE.md line, approved
   by the user).
-- `docs/briefs/<slice>.md` after the merge: proposed, keep, unchanged,
-  as with mockups.
+- `docs/briefs/<row-id>.md` after the merge: proposed, keep, unchanged,
+  as with mockups; the `slice-brief` skill follows this.
 - Which slice goes first (see Stages).
 - The chain's GitHub identity and the approval rule, and how your own
   PRs get through it (see Safety).

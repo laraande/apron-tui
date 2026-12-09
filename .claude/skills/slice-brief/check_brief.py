@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+"""Check a slice brief (docs/briefs/<row-id>.md) before anything builds from it.
+
+Usage: check_brief.py [--draft] [--json] [--plan docs/PLAN.md] docs/briefs/<row-id>.md
+
+The format is in .claude/skills/slice-brief/SKILL.md. This checks what a
+script can: the title and header lines, the sections in order, the
+checklist table (ids C1..Cn in order, a source and a known evidence kind on
+every item), that every criterion id in the slice's docs/PLAN.md row and
+every decision (B<n>) appears as some item's source (a row that closes "none
+of its own" requires no ids), a `plan` item always, an `hc` item when
+the code touches the UI, a `by-hand` item when the row asks for one, no
+protected path in the code or checklist, and a best-effort scan for
+private data (tokens, session links, non-example addresses).
+It cannot judge whether an item says the right thing: the user does that
+when the planner shows the checklist.
+
+Exit status 0 with no output (or the brief as JSON with --json) when the
+brief passes; 1 with one problem per line on stderr when it does not; 2 on
+a usage error. `Agreed: pending` passes only with --draft: a brief the
+user has not agreed is never built from. Standard library only.
+"""
+
+import datetime
+import json
+import os
+import re
+import sys
+
+ROW_ID = re.compile(r"^M([0-9]+\.[0-9]+)([a-z])([0-9]?)$")
+SECTIONS = ["Scope", "Decisions", "Out of scope", "Code", "Checklist", "Stop and ask"]
+HEADER_FIELDS = ["Agreed", "Mockup"]
+EVIDENCE = ["test", "golden", "hc", "notes", "plan", "readme", "design", "by-hand"]
+CHECKLIST_HEADER = ["#", "Item", "Source", "Evidence"]
+
+# Criterion ids as docs/DESIGN.md §12 and docs/PLAN.md write them: UX-1,
+# V-UX-11, S-M11, P-m8, P-B1, UX-N-c, NOTES rows N79, design decisions D1,
+# invariants I2c, "decision 4" and §12 "item 13".
+CRITERION = re.compile(
+    r"(?<![\w-])(?:V-)?(?:UX|S|P)-[A-Za-z0-9]+(?:-[a-z])?(?![\w-])"
+    r"|(?<![\w-])[ND][0-9]{1,3}(?![\w-])"
+    r"|(?<![\w-])I[0-9][a-z]?(?![\w-])"
+    r"|\b(?:decision|item) [0-9]{1,3}\b"
+)
+DECISION = re.compile(r"^- \*\*(B[0-9]+)\*\* ")
+ANY_DECISION = re.compile(r"\bB[0-9]+\b")
+# The protected paths of docs/CHAIN.md, Safety, as a file the brief names
+# in backticks (`go.mod`, `.claude/settings.json`, `internal/x/CLAUDE.md`).
+# A mention in prose is not a file to change, and passes.
+PROTECTED = re.compile(
+    r"^(?:(?:.*/)?CLAUDE(?:\.local)?\.md|\.claude(?:/.*)?|\.mcp\.json|Makefile|tools(?:/.*)?"
+    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|protocol/?)$"
+)
+
+# A best-effort scan for the common leaks, not a guarantee: a host written
+# without a scheme, or a token in an unknown format, passes. The author and
+# the PR's security review still check (SKILL.md, "Nothing private").
+PRIVATE = [
+    (re.compile(r"(?i)claude\.ai/"), "a claude.ai link"),
+    (re.compile(r"(?i)\bsession_(?=[0-9A-Za-z]*[0-9])[0-9A-Za-z]{16,}"), "a session id"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[0-9A-Za-z_]{10,}"), "a GitHub token"),
+    (re.compile(r"\bsk-ant-[0-9A-Za-z_-]{8,}"), "an API key"),
+    (re.compile(r"(?i)\bbearer\s+[0-9A-Za-z._~+/-]{16,}"), "a bearer token"),
+    # A long value after token= / token: / --token, not a Go test name.
+    (re.compile(r"(?i)(?:\btoken\s*[=:]|--token[ =])\s*[\"'`]?(?!Test)(?=[0-9A-Za-z._~+/-]*[0-9])[0-9A-Za-z._~+/-]{24,}"), "a token"),
+]
+URL = re.compile(r"(?i)\b(wss?|https?)://([^/\s`'\"<>)]+)")
+EXAMPLE_HOST = re.compile(r"(?i)^(?:localhost|127\.0\.0\.1|\[::1\]|192\.0\.2\.[0-9]+|(?:[\w-]+\.)*example(?:\.(?:com|org|net))?|<[^>]*>)(?::[0-9]+)?$")
+# Public sites a brief may link (https only): the repo, its Pages, Go docs.
+PUBLIC_HOST = re.compile(r"(?i)^(?:github\.com|[\w-]+\.github\.io|go\.dev|pkg\.go\.dev)$")
+
+
+def cells(line):
+    """The cells of a Markdown table row, with escaped pipes kept."""
+    s = line.strip()
+    if not (s.startswith("|") and s.endswith("|")):
+        return None
+    parts = re.split(r"(?<!\\)\|", s[1:-1])
+    return [p.strip().replace("\\|", "|") for p in parts]
+
+
+def is_rule(row):
+    return row is not None and all(re.fullmatch(r":?-{3,}:?", c) for c in row)
+
+
+def plan_criteria(plan_text, row_id):
+    """The criteria cell of row_id's row in docs/PLAN.md, or None.
+
+    In order of preference:
+    1. a slice table row that starts with **<row-id>** (`| **M2.2d4** ... |`),
+       or **<letter>** under a heading that names the increment for a
+       slice without a sub-slice digit (`| **e** ... |` under `## Now: M2.3`);
+    2. a Done table row with the row id as its second cell
+       (`| #60 | M2.2d2 | ... |`), criteria in its last cell;
+    3. for a sub-slice, its parent's row: **<increment><letter>**, or
+       **<letter>** under a heading that names the increment
+       (`| **d** sign-in |` under `## Now: M2.3`). When the parent's
+       criteria cell marks the parts (**d1**: ... **d2**: ...), the
+       sub-slice takes the text before the first mark (shared by the
+       parts) and its own part; otherwise the whole cell.
+    In a slice table the criteria are the column headed "§12 criteria".
+    """
+    m = ROW_ID.match(row_id)
+    inc, letter, sub = "M" + m.group(1), m.group(2), m.group(3)
+    under_inc = False
+    col = None
+    exact = done = parent = None
+    for line in plan_text.splitlines():
+        if re.match(r"#+ ", line):
+            under_inc = re.search(r"(?<![\w.])" + re.escape(inc) + r"(?![\w.])", line) is not None
+            col = None
+            continue
+        row = cells(line)
+        if row is None:
+            col = None
+            continue
+        if is_rule(row):
+            continue
+        if "§12 criteria" in row:
+            col = row.index("§12 criteria")
+            continue
+        first = row[0]
+        if col is not None and col < len(row):
+            if exact is None and first.startswith("**%s**" % row_id):
+                exact = row[col]
+            elif exact is None and not sub and under_inc and first.startswith("**%s**" % letter):
+                exact = row[col]
+            elif parent is None and sub and (first.startswith("**%s%s**" % (inc, letter)) or (under_inc and first.startswith("**%s**" % letter))):
+                parent = row[col]
+        if done is None and len(row) >= 3 and row[1] == row_id:
+            done = row[-1]
+    if exact is not None:
+        return exact
+    if done is not None:
+        return done
+    if parent is None:
+        return None
+    marks = list(re.finditer(r"\*\*%s[0-9]\*\*" % letter, parent))
+    own = [i for i, mk in enumerate(marks) if mk.group(0) == "**%s%s**" % (letter, sub)]
+    if not own:
+        # Parts marked, but not this one: it has no row.
+        return parent if not marks else None
+    i = own[0]
+    end = marks[i + 1].start() if i + 1 < len(marks) else len(parent)
+    return (parent[: marks[0].start()] + " " + parent[marks[i].end():end]).strip()
+
+
+def required_ids(criteria):
+    """The criterion ids a brief must cover: none when the cell says the
+    slice closes none of its own (`none ...`, `—`), whatever it names."""
+    if re.match(r"(?i)\s*(?:none\b|—|-\s*$|$)", criteria):
+        return []
+    return sorted(set(CRITERION.findall(criteria)))
+
+
+def parse(text):
+    """The brief's parts: title, header fields, sections, checklist, decisions."""
+    lines = text.splitlines()
+    out = {"title": None, "fields": {}, "sections": [], "body": {}, "items": [], "decisions": [], "table_header": None}
+    sec = None
+    fence = False
+    for i, line in enumerate(lines):
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            fence = not fence
+            if sec is not None:
+                out["body"][sec].append(line)
+            continue
+        if fence:
+            if sec is not None:
+                out["body"][sec].append(line)
+            continue
+        if out["title"] is None and line.startswith("# "):
+            out["title"] = line[2:].strip()
+            continue
+        if line.startswith("## "):
+            sec = line[3:].strip()
+            out["sections"].append(sec)
+            out["body"][sec] = []
+            continue
+        if sec is None:
+            fm = re.match(r"^([A-Z][a-z]+): (.+)$", line)
+            if fm and out["title"] is not None:
+                if fm.group(1) in out["fields"]:
+                    out.setdefault("dup_fields", []).append(fm.group(1))
+                out["fields"][fm.group(1)] = fm.group(2).strip()
+            elif line.strip():
+                out.setdefault("stray", []).append(i + 1)
+            continue
+        out["body"][sec].append(line)
+        if sec == "Decisions":
+            dm = DECISION.match(line)
+            if dm:
+                out["decisions"].append(dm.group(1))
+            elif re.match(r"^(?:[-*]|[0-9]+\.)\s", line) and ANY_DECISION.search(line):
+                out.setdefault("bad_decisions", []).append(i + 1)
+        if sec == "Checklist":
+            row = cells(line)
+            if row is None or is_rule(row):
+                continue
+            if out["table_header"] is None:
+                out["table_header"] = row
+                continue
+            out["items"].append({"line": i + 1, "cells": row})
+    return out
+
+
+def valid_date(s):
+    m = re.fullmatch(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?: .*)?", s)
+    if not m:
+        return False
+    try:
+        datetime.date.fromisoformat(m.group(1))
+    except ValueError:
+        return False
+    return True
+
+
+def evidence_kinds(cell):
+    """The evidence kinds of a checklist cell: `test TestX; hc m2.3e.hc` → [test, hc]."""
+    kinds = []
+    for part in cell.split(";"):
+        part = part.strip()
+        if part:
+            kinds.append(part.split()[0].strip("`"))
+    return kinds
+
+
+def check(path, plan_path, draft=False):
+    problems = []
+    name = os.path.basename(path)
+    row_id = name[:-3] if name.endswith(".md") else name
+    if not name.endswith(".md") or not ROW_ID.match(row_id):
+        return ["%s: the file name must be <row-id>.md, the row id like M2.3e or M2.3d2" % path], None
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    b = parse(text)
+    b["row"] = row_id
+
+    if b["title"] is None or not b["title"].startswith(row_id + ": ") or len(b["title"]) <= len(row_id) + 2:
+        problems.append("the first line must be '# %s: <what the slice is>'" % row_id)
+    for k in HEADER_FIELDS:
+        if k not in b["fields"]:
+            problems.append("missing the header line '%s: ...' before the first section" % k)
+    for k in b["fields"]:
+        if k not in HEADER_FIELDS:
+            problems.append("unknown header line '%s:' (only %s; anything else goes in Scope)" % (k, ", ".join(HEADER_FIELDS)))
+    for k in b.pop("dup_fields", []):
+        problems.append("the header line '%s:' is there more than once" % k)
+    for n in b.pop("stray", []):
+        problems.append("line %d: text before the first section that is not the title or a header line" % n)
+    for n in b.pop("bad_decisions", []):
+        problems.append("line %d: a decision must be written '- **B<n>** <what was decided> (<who>, <date>)'" % n)
+    agreed = b["fields"].get("Agreed")
+    if agreed == "pending":
+        if not draft:
+            problems.append("Agreed: pending: the user has not agreed the brief yet (check a draft with --draft)")
+    elif agreed is not None and not valid_date(agreed):
+        problems.append("Agreed: must be 'pending' or start with the date the user agreed the brief, YYYY-MM-DD")
+    mockup = b["fields"].get("Mockup")
+    if mockup is not None and mockup != "none":
+        mp = mockup.split()[0].strip("`")
+        if not re.fullmatch(r"docs/mockups/m[0-9][\w.-]*\.html", mp):
+            problems.append("Mockup: must be 'none' or docs/mockups/<file>.html")
+        else:
+            # The repo: docs/briefs/<row-id>.md is two levels below it.
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+            if not os.path.exists(os.path.join(root, mp)):
+                problems.append("Mockup: %s does not exist" % mp)
+    if b["sections"] != SECTIONS:
+        problems.append("the sections must be, in order: %s (found: %s)" % (", ".join("## " + s for s in SECTIONS), ", ".join(b["sections"]) or "none"))
+
+    if b["table_header"] != CHECKLIST_HEADER:
+        problems.append("the Checklist must be a table with the columns | # | Item | Source | Evidence |")
+    items = []
+    for n, it in enumerate(b["items"], 1):
+        c = it["cells"]
+        where = "checklist line %d" % it["line"]
+        if len(c) != 4:
+            problems.append("%s: needs 4 cells, has %d" % (where, len(c)))
+            continue
+        iid, item, source, ev = c
+        if iid != "C%d" % n:
+            problems.append("%s: the id must be C%d (ids run C1, C2, ... in order)" % (where, n))
+        if not item:
+            problems.append("%s: the Item is empty" % where)
+        if not source:
+            problems.append("%s: the Source is empty (a criterion id, a decision B<n>, 'row', or a DESIGN section)" % where)
+        kinds = evidence_kinds(ev)
+        if not kinds:
+            problems.append("%s: the Evidence is empty" % where)
+        for k in kinds:
+            if k not in EVIDENCE:
+                problems.append("%s: unknown evidence kind %r (one of: %s)" % (where, k, ", ".join(EVIDENCE)))
+        for part in ev.split(";"):
+            words = part.split()
+            if words and words[0].strip("`") == "hc" and len(words) < 2:
+                problems.append("%s: 'hc' needs the scenario file, as 'hc m2.3e.hc'" % where)
+        items.append({"id": iid, "item": item, "source": source, "evidence": ev, "kinds": kinds})
+    if not items and b["table_header"] == CHECKLIST_HEADER:
+        problems.append("the Checklist has no items")
+    b["items"] = items
+
+    sources = " ".join(i["source"] for i in items)
+    all_kinds = {k for i in items for k in i["kinds"]}
+    for d in b["decisions"]:
+        if not re.search(r"(?<![\w-])%s(?![\w-])" % d, sources):
+            problems.append("decision %s is the Source of no checklist item" % d)
+    if items and "plan" not in all_kinds:
+        problems.append("no 'plan' item: every slice updates its docs/PLAN.md row")
+    code = "\n".join(b["body"].get("Code", []))
+    if items and re.search(r"internal/(?:ui|render)\b", code) and "hc" not in all_kinds:
+        problems.append("the Code section names internal/ui or internal/render, but no item has 'hc' evidence (a handcheck/*.hc check)")
+    build = code + "\n" + "\n".join(b["body"].get("Checklist", []))
+    hits = sorted({t.strip() for t in re.findall(r"`([^`\n]+)`", build) if PROTECTED.match(t.strip())})
+    if hits:
+        problems.append("the Code section or the Checklist names a protected path (%s); a slice never changes one (docs/CHAIN.md, Safety): put the need in Stop and ask" % ", ".join(hits))
+
+    try:
+        with open(plan_path, encoding="utf-8") as f:
+            plan = f.read()
+    except OSError as e:
+        problems.append("cannot read %s: %s" % (plan_path, e.strerror))
+        plan = None
+    if plan is not None:
+        crit = plan_criteria(plan, row_id)
+        if crit is None:
+            problems.append("no row for %s in %s (a slice table row **%s** or **<letter>** under its increment's heading)" % (row_id, plan_path, row_id))
+        else:
+            b["plan_criteria"] = crit
+            for cid in required_ids(crit):
+                if not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(cid), sources):
+                    problems.append("the PLAN row's criterion %s is the Source of no checklist item" % cid)
+            if re.search(r"(?i)\bby hand\b", crit) and items and "by-hand" not in all_kinds:
+                problems.append("the PLAN row asks for a check by hand, but no item has 'by-hand' evidence")
+
+    for i, line in enumerate(text.splitlines(), 1):
+        for rx, what in PRIVATE:
+            if rx.search(line):
+                problems.append("line %d: %s; a brief holds nothing private (docs/CHAIN.md, Safety)" % (i, what))
+        for m in URL.finditer(line):
+            scheme, host = m.group(1).lower(), m.group(2).rstrip(".,;:!?")
+            if "@" in host:
+                problems.append("line %d: a URL with credentials in it; a brief holds nothing private" % i)
+                host = host.rsplit("@", 1)[1]
+            if EXAMPLE_HOST.match(host) or (scheme == "https" and PUBLIC_HOST.match(host)):
+                continue
+            problems.append("line %d: a %s:// address that is not an example; use chat.example, 192.0.2.1 or localhost (and only github.com, *.github.io or go.dev over https)" % (i, scheme))
+    return problems, b
+
+
+def main(argv):
+    args = argv[1:]
+    as_json = False
+    draft = False
+    plan = None
+    paths = []
+    while args:
+        a = args.pop(0)
+        if a == "--json":
+            as_json = True
+        elif a == "--draft":
+            draft = True
+        elif a == "--plan" and args:
+            plan = args.pop(0)
+        elif a.startswith("-"):
+            paths = []
+            break
+        else:
+            paths.append(a)
+    if len(paths) != 1:
+        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        return 2
+    path = paths[0]
+    if plan is None:
+        plan = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "PLAN.md")
+    if not os.path.isfile(path):
+        print("%s: no such file" % path, file=sys.stderr)
+        return 2
+    problems, b = check(path, plan, draft)
+    if problems:
+        for p in problems:
+            print("%s: %s" % (path, p), file=sys.stderr)
+        return 1
+    if as_json:
+        b.pop("body", None)
+        b.pop("table_header", None)
+        json.dump(b, sys.stdout, indent=2, ensure_ascii=False)
+        print()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
