@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup-only draft PR.
+description: Take an apron-tui branch from "code written" to an open, ready PR. It runs the hand check, the CI checks and conformance, and the code, security and spec reviews, with the heavy work in background agents so the main context stays small. Use when a PR's code (or a docs-only change) is committed and it is time for the checks and reviews: for code, in a fresh session after the build session's handoff; or when the user types /pr-ready. Not for a mockup draft PR that will get its code later; a standalone mockup PR uses it.
 ---
 
 # pr-ready: checks, reviews, and the PR
@@ -22,27 +22,47 @@ result lines and findings.
   only if the main checkout is on `main`, has a clean tree, and no other
   session is working there (`git -C <main checkout> pull --ff-only`);
   otherwise ask the user.
-- Commit layout: one commit per feature or fix, each with its code, tests
-  and docs, each passing `go test ./...` on its own. The NOTES.md Tracker
-  may be one `docs(notes)` commit at the end. Fix the layout now if needed.
-- Note which kind of PR this is: an increment or slice (needs the
-  spec-architect review), code (needs a hand check), or docs only.
+- Check the commit layout (CLAUDE.md, "Git workflow") and fix it now if
+  needed.
+- Pick the PR's row in the review table below. A PR (or a file) that
+  matches more than one row takes, in each column, the strictest value of
+  the rows it matches.
+- For an increment or slice (or any PR that changes a NOTES.md answer):
+  update the NOTES.md Tracker and the docs/PLAN.md row now, as their own
+  commits, so the reviews in step 2 cover them.
+
+## Review table
+
+| Kind of PR | Hand check | Code review | Security | Spec review | Re-check of fixes |
+|---|---|---|---|---|---|
+| Increment or slice | yes (step 1) | `high` | yes | yes | always |
+| Other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | always |
+| Tooling (`CLAUDE.md` except its Go version line, `.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`) | try the change once (run the hook, follow the changed steps, run the workflow; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high` | yes | no | always |
+| Docs only (other `*.md`, NOTES.md) | no | `medium` | yes (it catches wrong security claims) | if it changes a NOTES.md answer or DESIGN's protocol text | only if a fix changes code or a script; otherwise list the fixes in Reviews |
+| Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | yes | no | if a fix changes the script |
+| Go version bump (only the `go` line in `go.mod`, and CLAUDE.md's version line) | no | `medium` | yes | no | no |
+
+The checks (step 2.1) run for every kind.
 
 ## 1. Hand check (code PRs)
 
 - UI change: the PR's `handcheck/*.hc` scenario must exist and pass with
   `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`).
   Run it in an agent (model `sonnet`) that returns the pass count and
-  any failing check with its screen, not the whole log. Skip the run
+  any failing check with its screen, not the whole log. Then check by
+  hand anything the scenario can't drive, and say what you saw. Skip the run
   only when the prompt names a passing report of this PR's scenario and
   the commit it ran on, that commit is `HEAD`, and the tree is clean;
   name the report in the PR.
-- Other code: run the change against a local aprond as CLAUDE.md says, and
-  note what was exercised and what was found.
+- Other code: run the change against a local aprond from
+  `../apron-server-go`, at the commit in `handcheck/handcheck.conf` (v11),
+  or at `3312b89`, its last v10 commit, for v10 behavior; in a rex pane if
+  you have rex. Exercise what the change adds and note what was found.
 
 ## 2. Checks and reviews, in parallel
 
-Launch these in one message, in the background. Brief each agent with the
+Launch the ones the review table calls for in one message, in the
+background. Brief each agent with the
 review target (`main...HEAD` in this worktree, with its path), what the
 change is for, and how the code is used (who calls it, what it prints or
 draws), not only what is out of scope.
@@ -53,16 +73,15 @@ draws), not only what is out of scope.
    output trimmed to what matters, each conform mode's result line
    (`13 pass, 0 fail, …`), and the coverage of each package.
 2. **Code review** (general-purpose agent): invoke the `code-review` skill
-   at level `high` on the branch diff. Return its findings verbatim.
+   at the table's level on the branch diff. Return its findings verbatim.
 3. **Security review** (general-purpose agent): invoke the
    `security-review` skill on the branch, against the Security rules in
    CLAUDE.md. Return its report.
-4. **Spec review** (`spec-architect` agent), for increments and slices:
+4. **Spec review** (`spec-architect` agent), when the table calls for it:
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
    Tracker. Return must-fix and should-fix findings with § refs.
 
-While they run, draft the PR description (step 5) and update the NOTES.md
-Tracker and the docs/PLAN.md row.
+While they run, draft the PR description (step 5).
 
 ## 3. Fixes
 
@@ -72,8 +91,9 @@ Tracker and the docs/PLAN.md row.
 
 ## 4. Re-check and fold
 
-- A short review of the fixup commits only (general-purpose agent), since
-  fixes can add bugs. Fix what it finds, as more fixups.
+- When the review table calls for it: a short review of the fixup
+  commits only (general-purpose agent), since fixes can add bugs. Fix
+  what it finds, as more fixups.
 - `git rebase --autosquash main`, then rerun the checks agent from
   step 2.1 on the result. For a UI change whose fixes changed code, run
   the hand check (step 1) again too, before the PR opens.
@@ -85,19 +105,33 @@ Tracker and the docs/PLAN.md row.
 
 ## 5. The PR
 
-- Description, in order: a plain-English summary (one short paragraph per
-  feature or fix: what, why, whether you'll notice it today); what changed;
-  how it was tested (conform result lines, coverage per package, the
-  hand check); what to try by hand (`make handcheck PR=<n>` and what to
-  look at; `- [ ]` boxes for what a scenario can't drive); NOTES.md
-  changes; §12 criteria and finding IDs closed; **Reviews** (each finding
-  and what was done).
+- Description, in order:
+  - a plain-English summary: one short paragraph per feature or fix
+    (what it is, why it's needed, whether you'll notice it today);
+  - what changed;
+  - how it was tested: each conform mode's result line
+    (`13 pass, 0 fail, …`), coverage per package, the hand check;
+  - what to try by hand: for a PR that changes what the UI shows, its
+    `handcheck/<increment>.hc` scenario, with one `check` per thing to
+    verify, run with `make handcheck PR=<n>`, and what to look at in the
+    report; `- [ ]` boxes for what still needs eyes (a layout on the
+    phone) and for what a scenario can't drive (`tail`, `login`);
+  - NOTES.md changes;
+  - §12 criteria and finding IDs closed;
+  - **Reviews**: the code, security (and spec) review findings and what
+    was done about each, and which row of the review table the PR took.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the
   worktree.
 - Push with `git push -u origin <branch>`, then `gh pr create` (or
   `gh pr ready` for a PR opened earlier as a draft mockup). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
+- Standalone mockup: open it with `gh pr create --draft`, since its Pages
+  preview exists only once the PR does. Add the preview links, then do
+  the browser check: open the preview in Chrome, check the console for
+  errors, try a key, and click a link inside a framed page. A fix found
+  there is a new commit that gets its re-check (step 4), then
+  `mark-ready.sh` again, a line in Reviews, and only then `gh pr ready`.
 - Give the user the summary at once, then watch CI in the background
   (`gh pr checks <n> --watch`). Fix a failure (tests, lint, vulncheck,
   CodeQL) without being asked: a new commit (a failing test first for a

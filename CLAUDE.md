@@ -81,60 +81,33 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Commit layout, checked before opening a PR: one commit per feature or
   fix, each with its code, tests and docs, and each passing `go test ./...`
   on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
-  Fixes from the reviews before the PR is opened go in as fixup commits
-  (`git commit --fixup=<sha>`); after the re-check below, fold them in with
-  `git rebase --autosquash main`. Fixes after the PR is open are new commits.
-- Finish a PR with the `pr-ready` skill: it runs the steps below in order,
-  with the checks and reviews in background agents. A hook refuses
+  Fixes from the reviews are folded into their commits before the PR
+  opens; fixes after it opens are new commits.
+- Finish a PR with the `pr-ready` skill: it holds the steps in order, the
+  review table and the PR description template, and runs the checks and
+  reviews in background agents. A hook refuses
   `gh pr create` (except `--draft`) and `gh pr ready` until
   `.claude/hooks/mark-ready.sh` has passed on HEAD. End a work session with
   the `handoff` skill.
-- Every PR gets a **code review** and a **security review** before it is opened,
-  on the full branch diff against `main`:
+- Every PR gets a **code review** and a **security review** (against the
+  Security rules below) on the full branch diff against `main` before it is opened; increments and slices
+  also get the spec-architect review. How deep each review goes, and
+  whether the fixes get a re-check, depends on the kind of PR (the table
+  in `pr-ready`). Fix real findings; for any not fixed, say why in the PR.
   - A mockup for feedback may go up first as a draft PR, with no code yet:
     the code is added to the same PR once the mockup is agreed, and the
     reviews run before it is marked ready.
-  - Code review: the `/code-review` skill (level `high`). Fix real findings; for
-    any not fixed, say why in the PR.
-  - Security review: the `/security-review` skill, checked against the
-    Security rules below.
-  - Increment PRs (M0.1, M1.2, …) also get the spec-architect review against the spec.
-  - Docs-only PRs still get both reviews (they catch wrong security claims).
-  - Before the reviews, for a PR that changes code: a hand check. Run the
-    change against a local server (aprond from `../apron-server-go`, at its
-    commit in handcheck/handcheck.conf (v11), or `3312b89`, its last v10 commit, for v10 behavior; in a rex pane if you have rex),
-    exercise what it adds, and say in the PR whether it found anything.
-    For a UI change, this is the PR's `handcheck/*.hc` scenario run with
-    `make handcheck` (aprond at the commit in `handcheck/handcheck.conf`),
-    plus anything it can't check.
-  - After fixing findings: a short re-check of the fixup commits, before
-    folding them in and opening the PR (fixes can add bugs).
+  - Before the reviews, a PR that changes `internal/` or `cmd/` gets a
+    hand check against a local aprond, and the PR says whether it found anything (for UI
+    changes, see "Manual check" in the Testing standard).
   - A change made after the reviews gets a short review of its own, or
     waits for the next PR. Its result goes in the Reviews section, and the
     CI checks (and the conformance run, if it applies) are run again.
-- Before opening a PR, run `make check`: CI's gofmt, `go mod tidy` (no
-  diff), `go vet`, `go test -race`, staticcheck and govulncheck, at CI's
-  versions. It skips CI's cross-builds and actionlint; on a Mac, also run
-  `GOOS=linux go vet ./...`.
-- Sign-in conformance: before every PR, run `make conform` (needs uv); CI
-  runs it too, on PRs that touch the sign-in paths
-  (`.github/workflows/conformance.yml`), so a failure found here saves a
-  red PR. It runs the tests if the branch changes the sign-in paths (the
-  list is in the Makefile, the workflow and docs/CONFORMANCE.md, kept
-  equal by TestSigninPathsInSync), and says so if not. Give the result
-  line of each mode (`13 pass, 0 fail, …`) in "how it was tested". What
-  the tests check, the expected result, and what to do on a failure:
-  `docs/CONFORMANCE.md`.
-- Open the PR with `gh pr create`; the description opens with a
-  plain-English summary, one short paragraph per feature or fix (what it
-  is, why it's needed, whether you'll notice it today), then lists what
-  changed, how it was tested, what to try by hand (for a PR that changes
-  what the UI shows, a `handcheck/<increment>.hc` scenario with one
-  `check` per thing to verify, run with `make handcheck PR=<n>`; `- [ ]`
-  checkboxes for what still needs eyes, such as a layout on the phone,
-  and for what a scenario can't drive, such as `tail` or `login`), NOTES.md
-  changes, and a **Reviews** section summarizing the code, security (and
-  spec) review findings and what was done about each.
+- `make check` (CI's checks, at CI's versions) passes before a PR opens;
+  on a Mac, so does `GOOS=linux go vet ./...`.
+- Sign-in conformance: `make conform` (needs uv) before every PR; it runs
+  the tests only if the branch changes the sign-in paths. What it checks,
+  the expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
 - A PR that adds or changes a command, flag, or file location updates
   `README.md` (the user guide) in the same PR.
 - Go: `go.mod` requires the current stable release (now `go 1.27.4`). When a
