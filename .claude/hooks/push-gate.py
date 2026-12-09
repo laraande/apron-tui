@@ -262,10 +262,13 @@ def touches_protected(d, src):
         names = pr_gate.git(d, "diff", "--name-only", "--no-renames", "origin/main..." + src)
     except Exception as e:
         block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
-    return [
-        n for n in names.splitlines()
-        if os.path.basename(n) == "CLAUDE.md" or n in PROTECTED_FILES or n.startswith(PROTECTED_DIRS)
-    ]
+    return [n for n in names.splitlines() if is_protected(n)]
+
+
+def is_protected(path):
+    """Whether a repository path is protected (also used by the validator's
+    .claude/chain/check_validation.py)."""
+    return os.path.basename(path) == "CLAUDE.md" or path in PROTECTED_FILES or path.startswith(PROTECTED_DIRS)
 
 
 def short_flags(a):

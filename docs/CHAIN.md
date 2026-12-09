@@ -74,7 +74,7 @@ hand-off.
 |---|---|---|
 | `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist, `docs/briefs/<row-id>.md`; `check_brief.py` checks its format and that every criterion of the PLAN row and every decision has an item |
 | Workflow | `.claude/workflows/slice-build` | Build, gates, validator, reviews, fixes, re-check (table below) |
-| Validator | `.claude/agents/validator.md` | Evidence for each checklist item: a test, a golden line, a `.hc` check |
+| Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -87,10 +87,24 @@ hand-off.
 |---|---|---|---|
 | 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, or "needs a decision" |
 | 2 | Gates (Sonnet) | worktree, `pre` or `post` | pass/fail per check, result lines, coverage |
-| 3 | Validator (Sonnet) | checklist, mockup, `main...HEAD` diff, never the builder's summary | evidence per item, or a finding for each item without any |
+| 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
 | 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
+
+The validator's input comes from `check_validation.py prepare` and its
+report goes through `check_validation.py check` before the workflow acts
+on it. The report is one JSON object: a `verdict` (`pass`, `missing`, or
+`stop` when a protected path changed), the `protected` paths, each item's
+`status` (`evidenced`, `missing`, `by-hand`) with its evidence (kind,
+`path:line`, the quoted line) or its finding, and the `by_hand` items,
+which become the PR's checkboxes. The script checks each quote against
+its line in the head commit, that the evidence is in its kind's file
+and is the test or file the item names, and that plan, README and
+DESIGN evidence is changed in the diff; it computes the protected paths
+and the verdict again, and checks every item is there once. Whether a
+test really pins its item is left to the reviews. A brief still `Agreed: pending` is refused by `prepare`
+(without `--draft`, for trials only), not by the validator.
 
 The workflow never pushes. The planner session publishes once the
 workflow returns green, so `mark-ready.sh` and the PR gate stay the only

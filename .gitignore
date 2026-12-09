@@ -3,4 +3,4 @@
 
 # make pi
 /apron-tui-linux-arm64
-.claude/hooks/__pycache__/
+__pycache__/
