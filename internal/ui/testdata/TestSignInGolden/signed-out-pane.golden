@@ -1,0 +1,13 @@
+[1mchat.example[m  [2m│[m                                                         
+[2msigned out[m    [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                [1mchat.example is signed out[m               
+              [2m│[m                     [2mEnter to sign in[m                    
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;44;30m INSERT [m signed out[2m · [mchat.example             [2mEsc select · Ctrl+C quits[m
+-- cursor 2,10

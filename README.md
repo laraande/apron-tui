@@ -43,7 +43,8 @@ means `wss://<host>/`, so a server whose chat endpoint has a path needs it:
 machine (`localhost`, `127.0.0.1`, `::1`). Anything else, a server on your LAN
 included, should use `wss://`. A `ws://` address of another machine is an
 insecure connection: the token and every message cross the network in
-clear text. `login`, `tail`, and `check` ask first, every time:
+clear text. `login`, `tail`, and `check` ask first, every time (the UI
+asks in its status bar, see below):
 
 ```text
 ws:// to another machine is not encrypted: your token and every message cross the network in clear text.
@@ -65,11 +66,30 @@ With no command, apron-tui opens the full-screen UI. It connects to every
 server in `servers.toml` that has a stored account (from `login` or
 `tail --save`), and lists each server in the sidebar; a server without an
 account shows `signed out`. A server it cannot connect shows `not
-connected`, with why in the status bar: a `ws://` address of another
-machine, which is an insecure connection (the UI will ask before
-connecting one in a later version, as `login` and `tail` do), or an account file from a newer apron-tui. With no server at all, it opens a welcome
-screen that explains addresses. Signing in from inside the UI comes later:
-for now, quit and run `apron-tui login <address>`.
+connected`, with why in the status bar, such as an account file from a
+newer apron-tui. With no server at all, it opens a welcome screen that
+explains addresses.
+
+**Signing in from the UI:** type an address on the welcome screen and press
+`Enter`, or press `Enter` on a signed-out server: on its name in the
+sidebar (`←` from the messages, then `↑`/`↓` to it), or in the empty input
+when there is no room yet. The UI steps aside and the sign-in runs on the
+plain terminal, as `apron-tui login` does, under the line `Signing in to
+<address> · Ctrl+C cancels`. When it ends, the UI comes back at once: the
+status bar says who signed in, and the server connects; or it says why
+not (on the welcome screen, under the address, which is kept for you to
+fix), or `sign-in cancelled`. `Ctrl+C`, `Ctrl+D` or `Esc` cancel the
+sign-in only, never the UI; your drafts and unsent messages stay as they
+were, and a failed message of that server stays failed until you press `R`
+on it. A notice worth keeping, such as a token that is the only way back
+into the account, is also left in the messages. The sign-in does not use
+`$APRON_TOKEN`.
+
+**Insecure servers in the UI:** before it signs in to, or connects, a
+`ws://` address of another machine, the UI asks in the status bar:
+`insecure connection to ws://192.168.1.10:8080/: connect? y/N`. It asks
+about each such server at the start, one at a time, every run; a no
+leaves the server `not connected` until the next run.
 
 So far the UI lists your rooms, shows their messages, and sends yours;
 replies, reactions and commands come in the next versions. What it has:

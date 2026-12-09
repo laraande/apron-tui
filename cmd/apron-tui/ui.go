@@ -32,6 +32,17 @@ type uiEnv struct {
 	run        func(ctx context.Context, in *os.File, out io.Writer, servers []ui.Server, o ui.Options) error
 }
 
+// uiLoginEnv is login's environment for a sign-in from inside the UI:
+// the UI's directories and variables, so that login stores the account
+// where the UI then reads it (found by the code review).
+func uiLoginEnv(env uiEnv) func(io.Writer) loginEnv {
+	return func(w io.Writer) loginEnv {
+		l := defaultLoginEnv(w)
+		l.getenv, l.configDir, l.stateDir = env.getenv, env.configDir, env.stateDir
+		return l
+	}
+}
+
 var defaultUIEnv = uiEnv{
 	stdin:      os.Stdin,
 	terminal:   bothTerminals,
@@ -66,9 +77,10 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		return 1
 	}
 	var servers []ui.Server
-	var states []*uiState
+	opts := uiOptions(env, dir, cfg)
+	acc := &uiAccounts{ctx: ctx, env: env, ascii: opts.ASCII, login: uiLoginEnv(env), states: map[string]*uiState{}}
 	defer func() {
-		for _, st := range states {
+		for _, st := range acc.order {
 			st.Close() // docs/DESIGN.md §6.2: saved on exit
 		}
 	}()
@@ -91,21 +103,16 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 				continue
 			}
 			seen[addr] = true
-			srv := uiServer(env, store, addr)
+			srv := uiServer(env, store, addr, false)
 			if srv.Session != nil {
 				// docs/DESIGN.md §6.2 (slice M2.2f3): the last run's room
 				// and read cursors.
-				st, note := openState(sd, addr)
-				if st != nil {
-					srv.State = st
-					states = append(states, st)
-				}
-				srv.Note = note
+				srv.State, srv.Note = acc.open(sd, addr)
 			}
 			servers = append(servers, srv)
 		}
 	}
-	opts := uiOptions(env, dir, cfg)
+	opts.Accounts = acc.accounts()
 	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1
@@ -114,8 +121,9 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 }
 
 // uiServer is the UI's entry for one server. A server that cannot connect
-// is listed with why, and the UI opens for the others (N79).
-func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
+// is listed with why, and the UI opens for the others (N79). insecure: the
+// user said yes to a ws:// address of another machine.
+func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool) ui.Server {
 	srv := ui.Server{Address: addr}
 	// docs/DESIGN.md §7.7: a newer account file is refused before
 	// connecting; for that server only.
@@ -128,15 +136,15 @@ func uiServer(env uiEnv, store *auth.Store, addr string) ui.Server {
 		return srv
 	}
 	// N79: a ws:// address of another machine is an insecure connection
-	// (§5.2 step 1). The UI will ask first (its yes/no dialog comes in
-	// M2.3); until then it does not connect it.
-	if auth.IsInsecure(addr) {
-		srv.Problem = "insecure connection (ws:// to another machine); use wss://"
+	// (§5.2 step 1): the UI asks first, in its status bar, on every run,
+	// and connects it with Accounts.Connect on a yes.
+	if auth.IsInsecure(addr) && !insecure {
+		srv.Ask = true
 		return srv
 	}
 	// Rooms and their recovery are shown from M2.2c on; the session
 	// recovers them already, newest page first.
-	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr),
+	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr), Insecure: insecure,
 		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest,
 		// Five pages for a room not in view (docs/DESIGN.md §6.4); no
 		// room is in view before M2.2c.

@@ -74,6 +74,10 @@ func (m *Shell) cursorKey(a action) tea.Cmd {
 		i = len(st) - 1
 	case actCursorGo:
 		if m.cursorHead {
+			if i := m.cursor.srv; i >= 0 && i < len(m.servers) && m.servers[i].signedOut {
+				// Its row says Enter signs in (docs/DESIGN.md §7.1).
+				return m.signIn(i, m.servers[i].addr)
+			}
 			// A heading is not a room (the M2.2h5 mockup).
 			return m.say("s sets your status here", stFaint)
 		}

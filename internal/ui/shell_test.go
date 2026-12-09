@@ -171,23 +171,20 @@ func TestWelcomeKeys(t *testing.T) {
 	if string(m.addr) != "chat.example" || badges(m) != "INSERT" {
 		t.Errorf("addr %q, stack %s", string(m.addr), badges(m))
 	}
-	keys(m, "enter")
-	if !m.tried {
-		t.Error("Enter did not note the try")
-	}
+	m.welcomeSays = []string{"connection refused"}
 	keys(m, "s")
-	if m.tried {
-		t.Error("an edit did not clear the note")
+	if m.welcomeSays != nil {
+		t.Error("an edit did not clear the reason")
 	}
 	m.addr = nil
 	feed(m, tea.PasteMsg{Content: "  wss://a.example/ws \r\nsecond line"})
 	if string(m.addr) != "wss://a.example/ws" {
 		t.Errorf("paste: %q", string(m.addr))
 	}
-	keys(m, "enter")
+	m.welcomeSays = []string{"connection refused"}
 	feed(m, tea.PasteMsg{Content: "x"})
-	if m.tried {
-		t.Error("a paste did not clear the note")
+	if m.welcomeSays != nil {
+		t.Error("a paste did not clear the reason")
 	}
 }
 
@@ -356,7 +353,6 @@ func TestWelcomeGolden(t *testing.T) {
 	}{
 		{"empty", 72, 18, nil},
 		{"typed", 72, 18, typed("chat.example")},
-		{"tried", 72, 18, append(typed("chat.example"), "enter")},
 		{"invalid", 72, 18, typed("https://chat.example")},
 		{"phone", 44, 22, typed("chat.example:9000")},
 		{"short", 72, 9, typed("chat.example")}, // the field is below the screen: no cursor
@@ -474,7 +470,9 @@ func TestN78_HostShownWithTitle(t *testing.T) {
 			t.Errorf("%d columns: the untitled server is not named %q:\n%s", tc.w, tc.name, got)
 		}
 	}
-	if got := ansi.Strip(shellWith(Options{}, 50, 12, servers, ev...).View().Content); strings.Contains(got, "s.example") {
+	// (The pane below may: with no room, it says the second is signed out.)
+	got := ansi.Strip(shellWith(Options{}, 50, 12, servers, ev...).View().Content)
+	if head, _, _ := strings.Cut(got, "\n"); strings.Contains(head, "s.example") {
 		t.Errorf("50 columns: the header names a second server:\n%s", got)
 	}
 	// The path as the web client's URL.pathname has it: percent-encoded, so
