@@ -429,20 +429,33 @@ func (m *Shell) retry() {
 func (it *item) selectable() bool { return it.local == nil || it.local.kind == store.RowFailure }
 
 // noRoomLines is the pane with no room at all: when a server is not
-// connected, why, in the middle (the M2.2e mockup).
+// connected, why, in the middle (the M2.2e mockup); when one is signed
+// out, that Enter signs in to the first (slice M2.3d2).
 func (m *Shell) noRoomLines(w, n int) []line {
 	out := make([]line, n)
 	for i := range out {
 		out[i] = line{}.fit(w)
 	}
 	var text []line
-	for _, s := range m.servers {
-		if s.problem == "" {
+	target := m.signInTarget()
+	for i, s := range m.servers {
+		why := s.problem
+		head := s.name().String() + " is not connected"
+		switch {
+		case s.signedOut:
+			head, why = s.name().String()+" is signed out", ""
+			if i == target {
+				why = "Enter to sign in"
+			}
+		case why == "":
 			continue
 		}
-		head := fitIn(sanitize.Ident(s.name().String()+" is not connected"), w)
-		text = append(text, line{glyph(strings.Repeat(" ", max((w-head.Width())/2, 0)), stPlain), sp(head, stBold)})
-		for _, l := range wrapWords(sanitize.Line(s.problem).String(), max(min(w-4, 56), 1)) {
+		hd := fitIn(sanitize.Ident(head), w)
+		text = append(text, line{glyph(strings.Repeat(" ", max((w-hd.Width())/2, 0)), stPlain), sp(hd, stBold)})
+		if why == "" {
+			continue
+		}
+		for _, l := range wrapWords(sanitize.Line(why).String(), max(min(w-4, 56), 1)) {
 			t := fitIn(sanitize.Line(l), w)
 			text = append(text, line{glyph(strings.Repeat(" ", max((w-t.Width())/2, 0)), stPlain), sp(t, stFaint)})
 		}

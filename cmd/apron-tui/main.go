@@ -15,8 +15,6 @@ import (
 	"flag"
 	"io"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -27,10 +25,9 @@ var version = "dev"
 
 func main() {
 	harden()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	// After the first signal, a second one kills the process as usual, in
-	// case shutdown stalls.
-	context.AfterFunc(ctx, stop)
+	// SIGINT and SIGTERM end ctx, except a SIGINT during a sign-in from
+	// inside the UI, which cancels the sign-in only (signals.go).
+	ctx, stop := notifyContext(context.Background(), interrupts)
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)

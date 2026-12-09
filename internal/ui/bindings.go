@@ -167,7 +167,7 @@ var bindings = []row{
 	{act: actCursorDown, name: "Sidebar cursor", keys: []binding{always("j", inRooms), always("down", inRooms)}, works: true, help: "Row below"},
 	{act: actCursorFirst, name: "Sidebar cursor", keys: []binding{always("g", inRooms)}, works: true, help: "First server's heading"},
 	{act: actCursorLast, name: "Sidebar cursor", keys: []binding{always("G", inRooms)}, works: true, help: "Last room"},
-	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, then type"},
+	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, or sign in to it"},
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
 	// R acts only on a selected row that offers it: a phone keyboard may
 	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).

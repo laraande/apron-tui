@@ -202,13 +202,11 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	// V-S-7: the config directory is checked on every run.
 	dir, err := env.configDir()
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return signInOutcome{code: 1}
+		return failed(e, 1, err)
 	}
 	cfg, err := config.Load(dir)
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return signInOutcome{code: 1}
+		return failed(e, 1, err)
 	}
 	addrArg := ""
 	if len(pos) == 1 {
@@ -216,20 +214,17 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	}
 	addr, err := pickAddress(addrArg, cfg)
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return signInOutcome{code: 2}
+		return failed(e, 2, err)
 	}
 	sd, err := env.stateDir()
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return signInOutcome{code: 1}
+		return failed(e, 1, err)
 	}
 	store := auth.NewStore(sd)
 	// An unsafe account file is refused before anything is sent.
 	stored, _, err := store.Load(addr)
 	if err != nil {
-		e.Printf("login: %s", sanitize.Line(err.Error()))
-		return signInOutcome{code: 1}
+		return failed(e, 1, err)
 	}
 
 	insecure, code := confirmInsecure(ctx, "login", addr, f.insecure, env.term, env.tty != nil, e)
@@ -240,8 +235,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	if f.debug {
 		l, err := debuglog.OpenServer(sd, addr)
 		if err != nil {
-			e.Printf("login: cannot open the debug log: %s", sanitize.Line(err.Error()))
-			return signInOutcome{code: 1}
+			return failed(e, 1, fmt.Errorf("cannot open the debug log: %w", err))
 		}
 		defer l.Close()
 		ccfg.Frames = l.Frame
@@ -259,14 +253,29 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 }
 
 // signInOutcome is how a sign-in ended. login prints it as it goes and
-// exits with code; the UI (slice M2.3d) shows it when it resumes. Only
-// signIn sets cancelled, user and reason; login's other outcomes (usage,
-// --help, its files, the insecure question) set code alone.
+// exits with code; the UI (slice M2.3d2) shows it when it resumes. Usage,
+// --help and the insecure question set code alone; login's files set code
+// and reason; signIn sets them all.
 type signInOutcome struct {
 	code      int           // login's exit status
 	cancelled bool          // Ctrl+C, Ctrl+D, or Esc (docs/DESIGN.md §7.1)
-	user      proto.User    // who signed in, when signIn's code is 0
-	reason    sanitize.Safe // why not, when signIn's code is 1 and not cancelled
+	user      proto.User    // who signed in, when signIn's code is 0; server text
+	reason    sanitize.Safe // why not, when code is not 0 and not cancelled
+	// notes are what login printed beside the outcome that the user must
+	// not miss, in order: a guest's lack of a way back, the token that is
+	// the only way back (§3.2.1, N55), a token not stored, a servers.toml
+	// not updated. The UI shows them when it resumes (M2.3d2).
+	notes []sanitize.Safe
+	// guest: user is a guest without a token, stored as such (N118).
+	guest bool
+}
+
+// failed prints err after "login: " and returns it as the outcome's
+// reason, with code.
+func failed(e *out.Printer, code int, err error) signInOutcome {
+	r := sanitize.Line(err.Error())
+	e.Printf("login: %s", r)
+	return signInOutcome{code: code, reason: r}
 }
 
 // signIn signs in and stores the account (docs/DESIGN.md §7.3, §7.6):
@@ -278,6 +287,7 @@ func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 	if err != nil {
 		return s.fail("%s", sanitize.Line(err.Error()))
 	}
+	s.stopKeys = stop
 	defer stop()
 	if s.guestUnstorable() && !s.addsPasskey() {
 		if s.flags.guest {
@@ -296,7 +306,9 @@ func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 		}
 		return s.fail("%s", sanitize.Line(err.Error()))
 	}
-	return finishLogin(ctx, s, dir, res)
+	o := finishLogin(ctx, s, dir, res)
+	o.notes = s.notes
+	return o
 }
 
 // fail prints why the sign-in failed, after "login: ", and returns it.
@@ -307,6 +319,16 @@ func (s *pageSignIn) fail(format string, args ...sanitize.Safe) signInOutcome {
 		a[i] = x.String()
 	}
 	return signInOutcome{code: 1, reason: sanitize.Line(fmt.Sprintf(format, a...))}
+}
+
+// note prints one of the notices the outcome carries (signInOutcome.notes).
+func (s *pageSignIn) note(format string, args ...sanitize.Safe) {
+	s.e.Printf(format, args...)
+	a := make([]any, len(args))
+	for i, x := range args {
+		a[i] = x.String()
+	}
+	s.notes = append(s.notes, sanitize.Line(fmt.Sprintf(format, a...)))
 }
 
 // cancelled prints that the sign-in was cancelled, and returns it.
@@ -340,7 +362,16 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	case s.raw:
 		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
 	}
+	if ask == nil || !s.mayAskReplace(acct.UserID) {
+		// No question is left: the reader stops now, so a key typed while
+		// the account is stored is left for the UI (M2.3d1's review). An
+		// account that turns into another user's meanwhile (a login run
+		// at the same time) then asks with no keys to read, which is a
+		// no.
+		s.stopKeys()
+	}
 	err := saveAccount(ctx, store, s.addr, acct, ask)
+	s.stopKeys()
 	var oe *auth.OtherUserError
 	switch {
 	case err != nil && ctx.Err() != nil:
@@ -348,34 +379,34 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		return s.cancelled()
 	case errors.As(err, &oe):
 		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
-		warnLost(e, lost, you.UserID)
+		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced):
 		o := s.fail("not stored: the stored account of @%s was kept", sanitize.Ident(s.kept))
-		warnLost(e, lost, you.UserID)
+		s.warnLost(lost, you.UserID)
 		return o
 	case err != nil:
 		return s.fail("the account could not be stored: %s", sanitize.Line(err.Error()))
 	}
 	if acct.Scheme == "guest" {
 		// P-M5, D1: a guest without a token has no way back.
-		e.Printf("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", sanitize.Line(s.addr))
+		s.note("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", sanitize.Line(s.addr))
 	} else {
 		e.Printf("Stored the account for %s.", sanitize.Line(s.addr))
 	}
 	switch onlyWayBack(res, s.stored) {
 	case wayBackSure:
 		// §3.2.1 SHOULD: the token is the only credential of the account.
-		e.Printf("This token is the only way back into this account. Add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+		s.note("This token is the only way back into this account. Add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
 	case wayBackMaybe:
 		// N55: a token result may be a rotation of a device token.
-		e.Printf("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
+		s.note("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", sanitize.Line(s.addr))
 	}
 	if err := addServer(cfgDir, s.addr); err != nil {
-		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
+		s.note("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Next: apron-tui tail %s", sanitize.Line(s.addr))
-	return signInOutcome{user: you}
+	return signInOutcome{user: you, guest: acct.Scheme == "guest"}
 }
 
 // finishAdd ends a run that added a passkey to the stored account
@@ -395,7 +426,7 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
 	if err := addServer(cfgDir, s.addr); err != nil {
-		e.Printf("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
+		s.note("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	return signInOutcome{user: res.you}
 }
@@ -435,10 +466,18 @@ func notePasskey(ctx context.Context, store *auth.Store, addr, user, token strin
 }
 
 // warnLost says that a token that only this run had was not stored.
-func warnLost(e *out.Printer, lost bool, user string) {
+func (s *pageSignIn) warnLost(lost bool, user string) {
 	if lost {
-		e.Printf("login: the token of @%s was not stored; if it was the only way back into that account, that account cannot be signed in to again", sanitize.Ident(user))
+		s.note("login: the token of @%s was not stored; if it was the only way back into that account, that account cannot be signed in to again", sanitize.Ident(user))
 	}
+}
+
+// mayAskReplace reports whether storing user's account may ask the
+// replace question: the stored account is another user's that has
+// something to lose (saveAccount). When it cannot be read, it may.
+func (s *pageSignIn) mayAskReplace(user string) bool {
+	old, ok, err := s.store.Load(s.addr)
+	return err != nil || ok && old.UserID != "" && old.UserID != user && !replaceable(old)
 }
 
 // replaceable reports a stored account with nothing to lose: a guest

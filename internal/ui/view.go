@@ -531,9 +531,26 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			// N93: a server error with no room to show it in yet; the
 			// current server's is in the status bar.
 			add(line{sp(sanitize.Fit(sanitize.Line(s.lastErr), w-1), stFaint)}, false)
+		case s.askInsecure:
+			// N79: the status bar asks.
+			add(line{glyph("not connected", stFaint)}, false)
 		case s.signedOut:
-			// "· Enter to sign in" comes with the sign-in (M2.3).
-			add(line{glyph("signed out", stFaint)}, false)
+			// Enter on the heading signs in (docs/DESIGN.md §7.1): the
+			// longest hint that fits whole, only where Enter does it (the
+			// cursor on the heading, or the empty input with no room). In
+			// the input, Enter sends the draft.
+			t := "signed out"
+			hints := []string{"Enter to sign in", "Enter"}
+			if !(head && m.cursor.srv == i) && m.signInTarget() != i {
+				hints = nil
+			}
+			for _, h := range hints {
+				if l := t + m.glyphs().sep + h; sanitize.Line(l).Width() <= w-1 {
+					t = l
+					break
+				}
+			}
+			add(line{glyph(t, stFaint)}, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
 			if !head && m.order[k].ref == want {
@@ -1042,7 +1059,7 @@ func reasonWidth(r sanitize.Safe, sepW int) int {
 // connected" is the status bar's last item.
 func stateText(s server) string {
 	switch {
-	case s.problem != "":
+	case s.problem != "" || s.askInsecure:
 		return "not connected"
 	case s.signedOut:
 		return "signed out"
@@ -1088,9 +1105,18 @@ func (m *Shell) welcomeLines(w, h int) ([]line, *tea.Cursor) {
 		under("for example chat.example", stFaint)
 	case err != nil:
 		under("not an address: "+err.Error(), stFaint)
-	case m.tried:
-		// The sign-in runs from here in M2.3.
-		under("Signing in from this screen comes in a later version. For now, quit (Ctrl+C) and run: apron-tui login "+norm, stPlain)
+	case len(m.welcomeSays) > 0:
+		// After a sign-in from here (signin.go): why not, then its notes.
+		for k, s := range m.welcomeSays {
+			st := stWarn
+			if k > 0 || s == "sign-in cancelled" {
+				st = stPlain
+			}
+			under(sanitize.Line(s).String(), st)
+		}
+	case auth.IsInsecure(norm):
+		// N79: the sign-in asks first.
+		under("connects to "+norm+", not encrypted", stWarn)
 	default:
 		under("connects to "+norm, stFaint)
 	}

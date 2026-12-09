@@ -1,0 +1,19 @@
+                                        
+ [1mapron-tui[m                              
+                                        
+ No servers yet. Type the address of an 
+ Apron server and press Enter to sign   
+ in.                                    
+                                        
+ [2mAn address looks like[m                  
+ [2mwss://chat.example/ws. A host name[m     
+ [2mworks too: chat.example becomes[m        
+ [2mwss://chat.example/.[m                   
+                                        
+ [1mAddress › [mws://chat.example/ws         
+           [33mconnects to[m                  
+           [33mws://chat.example/ws, not[m    
+           [33mencrypted[m                    
+                                        
+ [1;33minsecure connection: sign in? y/N[m      
+-- cursor 31,12

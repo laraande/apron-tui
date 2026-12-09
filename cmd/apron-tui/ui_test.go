@@ -91,7 +91,10 @@ func TestUINoServers(t *testing.T) {
 	if r.opts.Prefs == nil || r.opts.Prefs.Found {
 		t.Errorf("prefs %+v, want no file", r.opts.Prefs)
 	}
-	if r.opts.Prefs = nil; r.opts != (ui.Options{Status: true}) {
+	if r.opts.Accounts == nil || r.opts.Accounts.SignIn == nil || r.opts.Accounts.Connect == nil {
+		t.Errorf("no sign-in from the UI: %+v", r.opts.Accounts)
+	}
+	if r.opts.Prefs, r.opts.Accounts = nil, nil; r.opts != (ui.Options{Status: true}) {
 		t.Errorf("opts %+v", r.opts)
 	}
 }
@@ -118,10 +121,10 @@ func TestUIServers(t *testing.T) {
 }
 
 // N79: one server that cannot connect does not stop the UI. A ws://
-// address of another machine (saved by login --insecure) is not connected
-// in clear text, a newer account file is refused (docs/DESIGN.md §7.7),
-// and each is listed with why; the other servers open as usual. A second
-// entry for the same address is dropped.
+// address of another machine (saved by login --insecure) waits for the
+// UI's question (slice M2.3d2), a newer account file is refused
+// (docs/DESIGN.md §7.7) and listed with why; the other servers open as
+// usual. A second entry for the same address is dropped.
 func TestN79_OneServerDoesNotStopTheUI(t *testing.T) {
 	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
 	storeAccount2(t, sd, "ws://192.0.2.5/", auth.Account{Scheme: "token", Token: "L", UserID: "ada"})
@@ -143,7 +146,7 @@ func TestN79_OneServerDoesNotStopTheUI(t *testing.T) {
 		t.Fatalf("servers %+v, want 3 (the duplicate dropped)", r.servers)
 	}
 	lan, a, c := r.servers[0], r.servers[1], r.servers[2]
-	if lan.Session != nil || !strings.Contains(lan.Problem, "ws://") {
+	if lan.Session != nil || lan.Problem != "" || !lan.Ask {
 		t.Errorf("ws:// server: %+v", lan)
 	}
 	if a.Session == nil || a.Problem != "" {
@@ -190,7 +193,7 @@ func TestUIOptions(t *testing.T) {
 		if r.opts.Prefs == nil {
 			t.Errorf("%q: no Prefs", tc.settings)
 		}
-		r.opts.Prefs = nil // TestUIPrefs
+		r.opts.Prefs, r.opts.Accounts = nil, nil // TestUIPrefs, TestUINoServers
 		if code != 0 || r.opts != tc.want {
 			t.Errorf("%q %v: code %d, opts %+v, want %+v, stderr %q", tc.settings, tc.env, code, r.opts, tc.want, stderr)
 		}

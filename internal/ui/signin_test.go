@@ -1,0 +1,492 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+)
+
+// fakeSignIn is a sign-in that ends with out at once.
+type fakeSignIn struct {
+	addr     string
+	insecure bool
+	out      SignInOutcome
+}
+
+func (f *fakeSignIn) Run() error             { return nil }
+func (f *fakeSignIn) SetStdin(io.Reader)     {}
+func (f *fakeSignIn) SetStdout(io.Writer)    {}
+func (f *fakeSignIn) SetStderr(io.Writer)    {}
+func (f *fakeSignIn) Outcome() SignInOutcome { return f.out }
+
+// fakeAccounts records the sign-ins, connects, and session starts of a
+// test shell.
+type fakeAccounts struct {
+	out      SignInOutcome // the next sign-in's
+	runs     []*fakeSignIn
+	connects []string // addresses, "+insecure" after a yes
+	started  []int
+	server   func(addr string) Server // nil: a session
+}
+
+// withAccounts gives m fake accounts whose sign-ins end with out.
+func withAccounts(m *Shell, out SignInOutcome) *fakeAccounts {
+	fa := &fakeAccounts{out: out}
+	m.opts.Accounts = &Accounts{
+		SignIn: func(addr string, insecure bool) SignIn {
+			f := &fakeSignIn{addr, insecure, fa.out}
+			fa.runs = append(fa.runs, f)
+			return f
+		},
+		Connect: func(addr string, insecure bool) Server {
+			if insecure {
+				addr += "+insecure"
+			}
+			fa.connects = append(fa.connects, addr)
+			if fa.server != nil {
+				return fa.server(addr)
+			}
+			return Server{Address: addr, Session: &client.Session{}}
+		},
+	}
+	m.execSignIn = func(c tea.ExecCommand, fn tea.ExecCallback) tea.Cmd {
+		return func() tea.Msg { return fn(c.Run()) }
+	}
+	m.start = func(i int, _ *client.Session) { fa.started = append(fa.started, i) }
+	return fa
+}
+
+// finish runs what a key started: the sign-in, and its end.
+func finish(t *testing.T, m *Shell, cmd tea.Cmd) {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("nothing ran")
+	}
+	msg := cmd()
+	if _, ok := msg.(signInDone); !ok {
+		t.Fatalf("ran %T, not a sign-in", msg)
+	}
+	feed(m, msg)
+}
+
+func ada() *proto.User { return &proto.User{UserID: "ada", Name: proto.Some("Ada")} }
+
+// ended is a session whose Run returned, as one that ended signed out.
+func ended(t *testing.T, addr string) *client.Session {
+	t.Helper()
+	s, err := client.New(client.Config{Address: addr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s.Run(ctx)
+	return s
+}
+
+// [UX-1] Enter on the welcome screen signs in to the address typed; a
+// sign-in adds the server, starts its session, and says who signed in.
+func TestSignInFromWelcome(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{User: ada(), Notes: []string{"This token is the only way back."}})
+	keys(m, typed("chat.example")...)
+	finish(t, m, keys(m, "enter"))
+	if len(fa.runs) != 1 || fa.runs[0].addr != "wss://chat.example/" || fa.runs[0].insecure {
+		t.Fatalf("sign-ins %+v", fa.runs)
+	}
+	if m.welcome || len(m.servers) != 1 || m.servers[0].addr != "wss://chat.example/" || m.servers[0].signedOut {
+		t.Fatalf("welcome %v, servers %+v", m.welcome, m.servers)
+	}
+	if !slices.Equal(fa.connects, []string{"wss://chat.example/"}) || !slices.Equal(fa.started, []int{0}) {
+		t.Errorf("connects %q, started %v", fa.connects, fa.started)
+	}
+	if got := m.notice.text.String(); got != "signed in as Ada (@ada) · 1 notice" {
+		t.Errorf("notice %q", got)
+	}
+	if len(m.pending) != 1 || m.pending[0].text != "This token is the only way back." || !m.pending[0].anyRoom {
+		t.Errorf("pending %+v", m.pending)
+	}
+}
+
+// docs/DESIGN.md §7.1: a sign-in that fails keeps the typed address and
+// says why under the field, with its notes; a cancel says so there.
+func TestSignInWelcomeFails(t *testing.T) {
+	for _, tc := range []struct {
+		out  SignInOutcome
+		want []string
+	}{
+		{SignInOutcome{Reason: "connection refused"}, []string{"connection refused"}},
+		{SignInOutcome{Reason: "not stored", Notes: []string{"the token was not stored"}}, []string{"not stored", "the token was not stored"}},
+		{SignInOutcome{Cancelled: true}, []string{"sign-in cancelled"}},
+	} {
+		m := shellWith(Options{}, 72, 18, nil)
+		fa := withAccounts(m, tc.out)
+		keys(m, typed("chat.example")...)
+		finish(t, m, keys(m, "enter"))
+		if !m.welcome || string(m.addr) != "chat.example" || !slices.Equal(m.welcomeSays, tc.want) || len(fa.connects) != 0 {
+			t.Errorf("%+v: welcome %v, addr %q, says %q, connects %q", tc.out, m.welcome, string(m.addr), m.welcomeSays, fa.connects)
+		}
+	}
+}
+
+// signedOutShell is outShell with Home Lab signed out, the sidebar cursor
+// on its heading, a draft in #general, and a failed post in its outbox.
+func signedOutShell(t *testing.T, out SignInOutcome) (*Shell, *fakeAccounts) {
+	t.Helper()
+	m, _ := outShell(Options{}, 100, 24)
+	fa := withAccounts(m, out)
+	feed(m, outboxOf(denied(post(1, "rolling back now", client.Sending))))
+	keys(m, typed("half typed")...)
+	feed(m, serverMsg{1, client.StateChanged{State: client.SignedOut, Reason: "denied"}})
+	m.servers[1].session = ended(t, "wss://home.example/")
+	keys(m, "esc", "left")
+	m.cursor, m.cursorHead = roomRef{srv: 1}, true
+	return m, fa
+}
+
+// [UX-1], [V-UX-1]: Enter on a signed-out server's heading signs in; the
+// draft and the outbox are as they were, whether it is cancelled, fails,
+// or signs in.
+func TestSignInKeepsDraftAndOutbox(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		out    SignInOutcome
+		notice string
+	}{
+		{"cancelled", SignInOutcome{Cancelled: true}, "sign-in cancelled"},
+		{"failed", SignInOutcome{Reason: "connection refused"}, "! connection refused"},
+		{"signed in", SignInOutcome{User: ada()}, "signed in as Ada (@ada)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, tc.out)
+			finish(t, m, keys(m, "enter"))
+			if len(fa.runs) != 1 || fa.runs[0].addr != "wss://home.example/" {
+				t.Fatalf("sign-ins %+v", fa.runs)
+			}
+			if m.notice == nil || m.notice.text.String() != tc.notice {
+				t.Errorf("notice %+v", m.notice)
+			}
+			if m.cur != (roomRef{0, "general"}) || string(m.draft) != "half typed" {
+				t.Errorf("draft %q", string(m.draft))
+			}
+			if len(m.servers[0].outbox) != 1 || m.servers[0].outbox[0].Key != 1 {
+				t.Errorf("outbox %+v", m.servers[0].outbox)
+			}
+			signedIn := tc.out.User != nil
+			if m.servers[1].signedOut == signedIn || (len(fa.started) == 1) != signedIn {
+				t.Errorf("signed out %v, started %v", m.servers[1].signedOut, fa.started)
+			}
+		})
+	}
+}
+
+// The new session takes over the outbox of the one that ended signed out
+// (client.Session.Adopt): its rows stay, and nothing says they were lost.
+func TestSignInReplacesSignedOutSession(t *testing.T) {
+	m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+	old := m.servers[1].session
+	m.servers[1].outbox = []client.OutboxEntry{denied(post(7, "from before", client.Sending))}
+	var made *client.Session
+	fa.server = func(addr string) Server {
+		s, err := client.New(client.Config{Address: addr})
+		if err != nil {
+			t.Fatal(err)
+		}
+		made = s
+		return Server{Address: addr, Session: s}
+	}
+	finish(t, m, keys(m, "enter"))
+	if m.servers[1].session != made || made == old || len(m.servers[1].outbox) != 1 {
+		t.Errorf("session replaced %v, outbox %+v", m.servers[1].session == made, m.servers[1].outbox)
+	}
+	if strings.Contains(m.notice.text.String(), "could not be kept") {
+		t.Errorf("notice %q", m.notice.text)
+	}
+}
+
+// A sign-in whose session cannot be started (Connect gives a Problem)
+// keeps the session that ended signed out, and so its outbox: R and x
+// still act on the rows shown (found by the spec and code reviews).
+func TestSignInConnectFailsKeepsOutbox(t *testing.T) {
+	m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+	old := m.servers[1].session
+	m.servers[1].outbox = []client.OutboxEntry{denied(post(7, "from before", client.Sending))}
+	fa.server = func(addr string) Server {
+		return Server{Address: addr, Problem: "the account file is newer"}
+	}
+	finish(t, m, keys(m, "enter"))
+	s := m.servers[1]
+	if s.session != old || !s.signedOut || len(s.outbox) != 1 {
+		t.Errorf("session kept %v, signed out %v, outbox %+v", s.session == old, s.signedOut, s.outbox)
+	}
+	if len(fa.started) != 0 {
+		t.Errorf("started %v", fa.started)
+	}
+	if sc := plainScreen(m); !strings.Contains(sc, "the account file is newer") {
+		t.Errorf("the problem is not shown:\n%s", sc)
+	}
+}
+
+// A new session is told the room in view afresh: connect forgets what
+// the ended one was told (§4.3.5: a client recovers each room it shows).
+func TestSignInWatchesAfresh(t *testing.T) {
+	m, _ := signedOutShell(t, SignInOutcome{User: ada()})
+	s := &m.servers[1]
+	s.watching, s.keep, s.up = "general", 5, true
+	m.connect(1, Server{Address: s.addr, Session: &client.Session{}})
+	if s.watching != "" || s.keep != 0 || s.up {
+		t.Errorf("watching %q, keep %d, up %v", s.watching, s.keep, s.up)
+	}
+}
+
+// A sign-in that could not get the terminal says why.
+func TestSignInExecError(t *testing.T) {
+	m, _ := signedOutShell(t, SignInOutcome{})
+	feed(m, signInDone{i: 1, addr: "wss://home.example/", err: errors.New("no terminal")})
+	if m.notice == nil || m.notice.text.String() != "! no terminal" {
+		t.Errorf("notice %+v", m.notice)
+	}
+}
+
+// N118: a guest without a token is not named: the session that follows
+// the sign-in signs in as another new guest.
+func TestN118_UIGuestNotNamed(t *testing.T) {
+	m, _ := signedOutShell(t, SignInOutcome{User: &proto.User{UserID: "guest_1"}, Guest: true})
+	finish(t, m, keys(m, "enter"))
+	if m.notice == nil || m.notice.text.String() != "signed in as a guest" {
+		t.Errorf("notice %+v", m.notice)
+	}
+}
+
+// With no room at all, Enter in the empty input signs in to the first
+// signed-out server, as the pane says; with text it does not.
+func TestSignInFromEmptyPane(t *testing.T) {
+	m := shellWith(Options{}, 80, 20, []Server{{Address: "wss://a.example/", Problem: "refused"}, {Address: "wss://b.example/"}, {Address: "wss://c.example/"}})
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	if s := plainScreen(m); !strings.Contains(s, "b.example is signed out") || strings.Count(s, "Enter to sign in") != 1 {
+		t.Errorf("pane:\n%s", s)
+	}
+	finish(t, m, keys(m, "enter"))
+	if len(fa.runs) != 1 || fa.runs[0].addr != "wss://b.example/" {
+		t.Fatalf("sign-ins %+v", fa.runs)
+	}
+	keys(m, "x", "backspace", " ")
+	if cmd := keys(m, "enter"); cmd != nil || len(fa.runs) != 1 {
+		t.Errorf("Enter with a space signed in: %d", len(fa.runs))
+	}
+}
+
+// The empty pane holds no blank line for a signed-out server that Enter
+// does not sign in to (found by the code review).
+func TestSignInEmptyPaneNoBlankLine(t *testing.T) {
+	m := shellWith(Options{}, 80, 20, []Server{{Address: "wss://b.example/"}, {Address: "wss://c.example/"}, {Address: "wss://d.example/"}})
+	lines := m.noRoomLines(60, 20)
+	var text []string
+	for _, l := range lines {
+		text = append(text, strings.TrimSpace(ansi.Strip(l.styled(true, false))))
+	}
+	got := strings.TrimSpace(strings.Join(text, "\n"))
+	want := "b.example is signed out\nEnter to sign in\nc.example is signed out\nd.example is signed out"
+	if got != want {
+		t.Errorf("pane:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A signed-out row offers Enter only where Enter signs in: with the
+// sidebar cursor on its heading; in the input, Enter sends the draft, and
+// the row says only that it is signed out (found by the code review).
+func TestSignInHintOnlyWhereEnterWorks(t *testing.T) {
+	m, _ := signedOutShell(t, SignInOutcome{Cancelled: true})
+	if s := plainScreen(m); !strings.Contains(s, "signed out · Enter") {
+		t.Errorf("cursor on the heading:\n%s", s)
+	}
+	keys(m, "k")
+	if s := plainScreen(m); strings.Contains(s, "signed out · Enter") || !strings.Contains(s, "signed out") {
+		t.Errorf("cursor on a room:\n%s", s)
+	}
+	m.stack = m.stack[:1] // back to the input
+	if s := plainScreen(m); strings.Contains(s, "signed out · Enter") || !strings.Contains(s, "signed out") {
+		t.Errorf("in the input:\n%s", s)
+	}
+}
+
+// Enter on a heading that is not signed out still says what s does.
+func TestSignInOnlyOnSignedOutHeading(t *testing.T) {
+	m, fa := signedOutShell(t, SignInOutcome{})
+	m.cursor = roomRef{srv: 0}
+	keys(m, "enter")
+	if len(fa.runs) != 0 || m.notice == nil || m.notice.text.String() != "s sets your status here" {
+		t.Errorf("runs %d, notice %+v", len(fa.runs), m.notice)
+	}
+}
+
+// docs/DESIGN.md §9.1: who signed in is server text, drawn through
+// sanitize (M2.3d1's review).
+func TestSignInSanitizesUser(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	withAccounts(m, SignInOutcome{User: &proto.User{UserID: "ev\x1b[2Jil", Name: proto.Some("Eve\x1b]0;pwned\x07\u202e")},
+		Notes: []string{"note\x1b[31m"}})
+	keys(m, typed("chat.example")...)
+	finish(t, m, keys(m, "enter"))
+	if got := m.notice.text.String(); strings.ContainsAny(got, "\x1b\x07\u202e") {
+		t.Errorf("notice %q", got)
+	}
+	if strings.ContainsAny(screen(m), "\x07\u202e") || strings.Contains(ansi.Strip(screen(m)), "\x1b") {
+		t.Error("the screen holds control characters")
+	}
+}
+
+// N79: before a sign-in to a ws:// address of another machine typed on
+// the welcome screen, the status bar asks; a yes signs in with insecure,
+// a no says why under the field.
+func TestN79_UIAsksBeforeSignIn(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter")
+	if !m.asking() || len(fa.runs) != 0 {
+		t.Fatalf("asking %v, runs %d", m.asking(), len(fa.runs))
+	}
+	if bar := ansi.Strip(m.status(72).styled(false, true)); !strings.Contains(bar, "insecure connection to ws://chat.example/ws") {
+		t.Errorf("bar %q", bar)
+	}
+	keys(m, "n")
+	if len(fa.runs) != 0 || len(m.welcomeSays) != 1 || !strings.Contains(m.welcomeSays[0], "not connected") {
+		t.Errorf("no: runs %d, says %q", len(fa.runs), m.welcomeSays)
+	}
+	keys(m, "enter")
+	finish(t, m, keys(m, "y"))
+	if len(fa.runs) != 1 || !fa.runs[0].insecure {
+		t.Errorf("yes: %+v", fa.runs)
+	}
+	// A ws:// address of this machine asks nothing.
+	m = shellWith(Options{}, 72, 18, nil)
+	fa = withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://localhost:8080/ws")...)
+	finish(t, m, keys(m, "enter"))
+	if len(fa.runs) != 1 || fa.runs[0].insecure {
+		t.Errorf("loopback: %+v", fa.runs)
+	}
+}
+
+// N79: at the start, each listed ws:// server of another machine with an
+// account is asked about in the status bar, one at a time, in order; a
+// yes connects it, a no leaves it not connected.
+func TestN79_UIAsksAtStart(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true},
+		{Address: "wss://b.example/", Session: &client.Session{}}, {Address: "ws://c.example/", Ask: true}})
+	fa := withAccounts(m, SignInOutcome{})
+	m.Init()
+	bar := func() string { return ansi.Strip(m.status(100).styled(false, true)) }
+	if !m.asking() || !strings.Contains(bar(), "ws://a.example/") {
+		t.Fatalf("first question: %q", bar())
+	}
+	if s := plainScreen(m); !strings.Contains(s, "not connected") {
+		t.Errorf("sidebar while asking:\n%s", s)
+	}
+	keys(m, "n")
+	if m.servers[0].problem != insecureNo || m.servers[0].askInsecure {
+		t.Errorf("no: %+v", m.servers[0])
+	}
+	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
+		t.Fatalf("second question: %q", bar())
+	}
+	keys(m, "y")
+	if m.asking() || !slices.Equal(fa.connects, []string{"ws://c.example/+insecure"}) || !slices.Equal(fa.started, []int{2}) {
+		t.Errorf("yes: asking %v, connects %q, started %v", m.asking(), fa.connects, fa.started)
+	}
+	if m.servers[2].session == nil || m.servers[2].askInsecure {
+		t.Errorf("connected: %+v", m.servers[2])
+	}
+}
+
+// N79: a yes holds for the run. A server said yes to at the start that
+// ends signed out signs in again without the question (found by the
+// code review).
+func TestN79_UIYesHoldsForRun(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	m.Init()
+	keys(m, "y")
+	m.servers[0].session, m.servers[0].signedOut = ended(t, "wss://a.example/"), true
+	m.welcome = false
+	cmd := m.signIn(0, "ws://a.example/")
+	if m.asking() {
+		t.Fatal("asked again after a yes")
+	}
+	finish(t, m, cmd)
+	if len(fa.runs) != 1 || !fa.runs[0].insecure {
+		t.Errorf("sign-ins %+v", fa.runs)
+	}
+}
+
+// N79: the question waits while another one is open, such as Ctrl+C's.
+func TestN79_UIAskWaitsForOtherQuestion(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "wss://b.example/", Session: &client.Session{}}})
+	withAccounts(m, SignInOutcome{})
+	feed(m, outboxOf(post(1, "x", client.Queued)))
+	keys(m, "ctrl+c")
+	if !m.asking() || !m.confirm.quit {
+		t.Fatal("no quit question")
+	}
+	m.addServer(Server{Address: "ws://a.example/", Ask: true})
+	m.nextAsk()
+	if !m.confirm.quit {
+		t.Fatal("the N79 question replaced the quit question")
+	}
+	keys(m, "n")
+	if !m.asking() || m.confirm.quit {
+		t.Error("the N79 question did not follow")
+	}
+}
+
+// The new screen states of slice M2.3d2 (UX-4).
+func TestSignInGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		w, h    int
+		servers []Server
+		out     *SignInOutcome
+		keys    []string
+		init    bool
+	}{
+		{"welcome-failed", 72, 18, nil, &SignInOutcome{Reason: "not stored: the stored account of @bob was kept",
+			Notes: []string{"login: the token of @ada was not stored; if it was the only way back into that account, that account cannot be signed in to again"}},
+			typed("chat.example"), false},
+		{"welcome-cancelled", 72, 18, nil, &SignInOutcome{Cancelled: true}, typed("chat.example"), false},
+		{"welcome-insecure", 72, 18, nil, nil, append(typed("ws://chat.example/ws"), "enter"), false},
+		{"welcome-insecure-phone", 40, 18, nil, nil, append(typed("ws://chat.example/ws"), "enter"), false},
+		{"signed-in", 72, 12, nil, &SignInOutcome{User: ada(), Notes: []string{"a", "b"}}, typed("chat.example"), false},
+		{"signed-out-pane", 72, 12, oneServer(), nil, nil, false},
+		{"start-question", 100, 12, []Server{{Address: "ws://192.168.1.10:8080/ws", Ask: true}}, nil, nil, true},
+		{"start-question-phone", 40, 12, []Server{{Address: "ws://192.168.1.10:8080/ws", Ask: true}}, nil, nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := shellWith(Options{}, tc.w, tc.h, tc.servers)
+			out := SignInOutcome{}
+			if tc.out != nil {
+				out = *tc.out
+			}
+			withAccounts(m, out)
+			if tc.init {
+				m.Init()
+			}
+			keys(m, tc.keys...)
+			if tc.out != nil {
+				finish(t, m, keys(m, "enter"))
+			}
+			checkGrid(t, m, tc.w, tc.h)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}

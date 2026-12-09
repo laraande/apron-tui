@@ -272,20 +272,3 @@ func TestN79_CancelledWhileAsking(t *testing.T) {
 		t.Errorf("exit %d: %s", code, stderr.String())
 	}
 }
-
-func TestIsInsecure(t *testing.T) {
-	for addr, want := range map[string]bool{
-		"ws://chat.example/":      true,
-		"ws://192.168.1.10:8080/": true,
-		"ws://[fe80::1]/":         true,
-		"ws://localhost/":         false,
-		"ws://127.0.0.1:9/":       false,
-		"ws://[::1]/":             false,
-		"wss://chat.example/":     false,
-		"%zz":                     false,
-	} {
-		if got := isInsecure(addr); got != want {
-			t.Errorf("isInsecure(%q) = %v", addr, got)
-		}
-	}
-}

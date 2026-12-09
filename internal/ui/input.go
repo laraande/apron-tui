@@ -296,6 +296,11 @@ func isCommand(text string) bool {
 func (m *Shell) sendDraft() tea.Cmd {
 	text := strings.TrimRight(string(m.draft), "\n")
 	if strings.TrimSpace(text) == "" {
+		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
+			// No room at all, and a server signed out: the pane says
+			// Enter signs in (signin.go).
+			return m.signIn(i, m.servers[i].addr)
+		}
 		return nil
 	}
 	if isCommand(text) {

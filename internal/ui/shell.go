@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -41,6 +42,10 @@ type Server struct {
 	// Note, when not empty, is said once in a notice: as why nothing is
 	// saved.
 	Note string
+	// Ask: the address is a ws:// address of another machine with an
+	// account: the shell asks before it connects (N79), and connects it
+	// with Accounts.Connect on a yes. Session and Problem are empty.
+	Ask bool
 }
 
 // State is a server's saved state (state.json, docs/DESIGN.md §6.2), by
@@ -88,6 +93,9 @@ type Options struct {
 	// without keyboard enhancements, a \n from the keyboard sends, as
 	// Return does (input.go).
 	ReturnLF bool
+	// Accounts signs in from inside the UI and connects the servers it
+	// asked about (signin.go, slice M2.3d2); nil: neither.
+	Accounts *Accounts
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -118,12 +126,14 @@ type serverMsg struct {
 // server is what the shell knows of one server. Its strings are drawn
 // through sanitize.
 type server struct {
-	addr      string
-	session   *client.Session
-	title     string // server.title, raw; "" until the server frame
-	state     client.State
-	signedOut bool   // no stored account, or the session ended signed out
-	problem   string // why it is not connected (Server.Problem), raw
+	addr        string
+	session     *client.Session
+	title       string // server.title, raw; "" until the server frame
+	state       client.State
+	signedOut   bool   // no stored account, or the session ended signed out
+	problem     string // why it is not connected (Server.Problem), raw
+	askInsecure bool   // waits for the N79 question (Server.Ask; signin.go)
+	insecureYes bool   // N79: said yes to this run; not asked again
 	// guest: the account is a guest without a token, new on every
 	// connection (decision D1); warnedVersion: the Apron version a notice
 	// was shown for (states.go).
@@ -341,7 +351,19 @@ type Shell struct {
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
-	tried   bool   // Enter was pressed on the welcome screen
+	// welcomeSays is what shows under the field after a sign-in from it
+	// that did not sign in: the reason or `sign-in cancelled`, then its
+	// notes (signin.go); raw, drawn through sanitize.
+	welcomeSays []string
+
+	// The sign-in from inside the UI (signin.go, slice M2.3d2): one runs;
+	// the servers that wait for the N79 question, in order; start runs a
+	// session added while the UI runs (RunShell); execSignIn gives the
+	// terminal to a sign-in (tea.Exec when nil; tests run it on their own).
+	signing    bool
+	asks       []int
+	start      func(i int, s *client.Session)
+	execSignIn func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
 }
 
 // NewShell returns the shell for servers; with none, it opens on the
@@ -349,11 +371,7 @@ type Shell struct {
 func NewShell(servers []Server, o Options) *Shell {
 	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0}
 	for _, s := range servers {
-		m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
-			signedOut: s.Session == nil && s.Problem == "", problem: s.Problem, saved: s.State})
-		if s.Note != "" {
-			m.pend(pendNote{srv: len(m.servers) - 1, text: s.Note})
-		}
+		m.addServer(s)
 	}
 	m.notConnected()
 	if o.Note != "" {
@@ -367,6 +385,7 @@ func NewShell(servers []Server, o Options) *Shell {
 // starts the attended timer (unread.go).
 func (m *Shell) Init() tea.Cmd {
 	m.ticking = true
+	m.nextAsk() // N79: the first listed server to ask about
 	m.attend(nil)
 	return tea.Batch(tea.RequestBackgroundColor, m.statusQuery(), m.attendTimer())
 }
@@ -438,13 +457,15 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		return m.key(msg)
+	case signInDone:
+		return m.signedIn(msg)
 	case tea.PasteMsg:
 		if m.welcome {
 			// The first line only: an address has none after it.
 			line, _, _ := strings.Cut(strings.ReplaceAll(msg.Content, "\r", "\n"), "\n")
 			m.addr = append(m.addr, []rune(strings.TrimSpace(line))...)
 			m.addr = m.addr[:min(len(m.addr), maxAddress)]
-			m.tried = false
+			m.welcomeSays = nil
 		}
 		if m.top() == modeHelp && m.filtering {
 			m.addFilter(msg.Content)
@@ -589,9 +610,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 // key handles a key press through the binding table.
 func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
-	if m.welcome {
+	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it
-		// (docs/DESIGN.md §8.3).
+		// (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
 		return m.welcomeKey(msg, k)
 	}
 	m.afterCR, m.justCR = m.justCR, false
@@ -815,18 +836,21 @@ func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "ctrl+l":
 		return tea.ClearScreen
 	case "enter":
-		// Running the sign-in from here comes in M2.3.
-		m.tried = strings.TrimSpace(string(m.addr)) != ""
+		// The sign-in (signin.go), to an address that works; the line
+		// under the field already says why one does not.
+		if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
+			return m.signIn(-1, a)
+		}
 	case "backspace", "ctrl+h":
 		if n := len(m.addr); n > 0 {
 			m.addr = m.addr[:n-1]
 		}
-		m.tried = false
+		m.welcomeSays = nil
 	default:
 		if msg.Text != "" && k != "esc" {
 			m.addr = append(m.addr, []rune(msg.Text)...)
 			m.addr = m.addr[:min(len(m.addr), maxAddress)]
-			m.tried = false
+			m.welcomeSays = nil
 		}
 	}
 	return nil

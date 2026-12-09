@@ -1615,7 +1615,17 @@ address = "wss://chat.example/ws"
   that it stops and joins when the sign-in ends, so no read is left to take
   the UI's keys afterwards (M2.3d1); stdin that is a file or `/dev/null`,
   whose read never waits, is read plainly. M2.3d2 takes the terminal from
-  `tea.Exec`.
+  `tea.Exec`, under a one-line header (`Signing in to <addr> · Ctrl+C
+  cancels`), and the UI comes back at once with the outcome: `signed in as
+  Ada (@ada)` in the status bar, with the count of the notices `login`
+  printed beside it (each an `apron-tui` notice in the pane); or why not,
+  under the welcome screen's field (the address kept, the notices after
+  it) or in the status bar; or `sign-in cancelled`. A sign-in starts a new
+  session for the server, which takes over the outbox of the one that
+  ended signed out (its failed posts stay failed until `R`); the sign-in's
+  `Bare` connection is never adopted (S-L3, N53). While it runs, a
+  `SIGINT` cancels the sign-in, not the program. `$APRON_TOKEN` is not
+  used.
 - **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
   process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
   `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the
@@ -1629,7 +1639,19 @@ address = "wss://chat.example/ws"
   account (`The stored account of this server is @bob's.`), goes on a line
   of its own above a short prompt (`Replace it with @ada? [y/N]`).
 - **A signed-out server** (after `denied`) is a sidebar row
-  `signed out · Enter to sign in`. Enter does the same.
+  `signed out`. Enter on its heading signs in, and so does Enter in an
+  empty input while there is no room at all, where the pane says
+  `<server> is signed out · Enter to sign in` (M2.3d2). Where Enter does
+  it, the row says so: `signed out · Enter to sign in` (`signed out ·
+  Enter` where the sidebar is narrow), with the sidebar cursor on the
+  heading or when Enter in the empty input signs in to it; in the input,
+  Enter sends the draft, and the row says only `signed out` (decided at
+  the M2.3d2 code review, 2026-12-09).
+- **N79 in the UI:** a `ws://` address of another machine asks first, as
+  a confirm question in the status bar (D§8.2): before a sign-in to it
+  (`insecure connection to <addr>: sign in? y/N`), and at the start for
+  each such server listed with an account (`…: connect? y/N`), one at a
+  time, every run. A no leaves it `not connected` for the run.
 - `apron-tui login` also still works on its own, outside the UI.
 
 ### 7.2 Choosing a scheme

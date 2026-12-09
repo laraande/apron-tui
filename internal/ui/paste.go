@@ -102,10 +102,14 @@ func (m *Shell) answer(yes bool) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	var cmd tea.Cmd
 	if yes {
-		return c.yes()
+		cmd = c.yes()
+	} else {
+		cmd = c.no()
 	}
-	return c.no()
+	m.nextAsk() // N79: the next listed server, one question at a time
+	return cmd
 }
 
 // insertBlock puts body into the input as a fenced code block, on lines of

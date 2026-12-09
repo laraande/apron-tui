@@ -26,15 +26,22 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	// (paste_tap.go; docs/DESIGN.md §8.3, UX-9).
 	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out))
 	var wg sync.WaitGroup
-	for i, s := range servers {
-		if s.Session == nil {
-			continue
-		}
-		wg.Go(func() { s.Session.Run(ctx) })
+	run := func(i int, s *client.Session) {
+		wg.Go(func() { s.Run(ctx) })
 		wg.Go(func() {
-			relay(ctx, s.Session.Events(), func(ev client.Event) { p.Send(serverMsg{i, ev}) })
+			relay(ctx, s.Events(), func(ev client.Event) { p.Send(serverMsg{i, ev}) })
 		})
 	}
+	for i, s := range servers {
+		if s.Session != nil {
+			run(i, s.Session)
+		}
+	}
+	// A session added while the UI runs: after a sign-in from inside it,
+	// or a yes to the N79 question (signin.go). The shell calls it from
+	// its own goroutine, before Run returns, so wg.Wait below waits for
+	// it too.
+	m.start = run
 	_, err := p.Run()
 	cancel()
 	wg.Wait()

@@ -243,6 +243,13 @@ func removeDotSegments(in string) string {
 	return p
 }
 
+// IsInsecure reports a ws:// address of another machine: nothing on that
+// connection is encrypted (docs/DESIGN.md §5.2 step 1, §9.5).
+func IsInsecure(addr string) bool {
+	u, err := url.Parse(addr)
+	return err == nil && u.Scheme == "ws" && !IsLoopback(u.Hostname())
+}
+
 // IsLoopback reports whether host (without port) is loopback as
 // docs/DESIGN.md §9.5 defines it: an IP literal in 127.0.0.0/8 or ::1, or
 // the names localhost and *.localhost. Nothing is resolved, so

@@ -46,6 +46,11 @@ type pageSignIn struct {
 	promptToken bool         // --token-stdin on a terminal: the token prompt
 	adding      string       // the user a passkey is added to (--register)
 	only        *page        // the page the scheme question picked, if not the first
+
+	// stopKeys stops the terminal's reader (start); it may be called more
+	// than once.
+	stopKeys func()
+	notes    []sanitize.Safe // signInOutcome.notes, so far
 }
 
 type signInResult struct {
