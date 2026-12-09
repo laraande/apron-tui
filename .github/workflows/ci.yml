@@ -105,7 +105,10 @@ jobs:
       # and a pull request shows the alerts it adds. -format sarif exits 0
       # even with findings, so it never fails the job; it runs even when
       # the gate failed. Code scanning closes an alert at the next upload
-      # that no longer has it.
+      # that no longer has it. Kept in this job, not a weekly workflow of
+      # its own: a category on main that pull requests lack makes each
+      # PR's code scanning check warn that it cannot tell which alerts the
+      # PR adds.
       - name: govulncheck (SARIF)
         if: ${{ !cancelled() }}
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format sarif ./... > govulncheck.sarif

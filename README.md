@@ -726,13 +726,17 @@ or the token (for example `coder/websocket`, `golang.org/x/net`,
 for major versions, for new modules, and for every Action.
 
 govulncheck runs in CI on every pull request, every push to `main` and
-nightly, and fails the run on a known vulnerability that the code reaches.
-The same job also uploads its findings to the repository's Security → Code
-scanning page, so a vulnerability published since the last push shows
-there after the nightly run, without opening the Actions log, and a pull
-request's code scanning check shows the alerts it adds. govulncheck also
-covers the Go standard library of the `go.mod` version, which Dependabot
-does not watch.
+nightly, and fails the run on a known vulnerability that the code
+reaches. The same job also uploads its findings to the repository's
+Security → Code scanning page (category `govulncheck`), so a
+vulnerability published since the last push shows there after the
+nightly run, without opening the Actions log, and a pull request's code
+scanning check shows the alerts it adds (a pull request from a fork has
+a read-only token and cannot upload, so its findings are only in the job
+log). GitHub turns the nightly run off after 60 days without activity;
+re-enable the workflow in the Actions tab then. govulncheck also covers
+the Go standard library of the `go.mod` version, which Dependabot does
+not watch.
 Code scanning lists everything govulncheck finds, at three levels: error
 (the code calls the vulnerable function), warning (it imports the package)
 and note (only a required module has it). An alert on `main` closes at the
