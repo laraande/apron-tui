@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: a starter config.toml (M2.2h6 mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (a starter config.toml; same system as the M2.2h1 to h3 pages), for colleagues to give feedback on
+   IDEA a terminal you can type into (Preferences, an editor, a shell), with the file beside it, then each decision with its options side by side
+   PICTURE terminal screens drawn by one small renderer; option samples and the file as plain text
+   COLOUR aluminium ground, black ink, orange frame for the agreed option, dashed orange for a proposed one, dashed grey for one kept for later
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with the file log and key panel; decisions; smaller choices; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:6em;overflow-wrap:anywhere}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li.old{color:var(--mut)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.phone pre{font-size:13px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.b{font-weight:700}.f{opacity:.55}.bf{font-weight:700;opacity:.55}
+.dim{opacity:.32}
+.bh{background:#e6e6e6;color:var(--tbg);font-weight:700}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.rv{background:var(--tfg);color:var(--tbg)}
+.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}
+.nocolor .bh,.nocolor .bi{background:var(--tfg);color:var(--tbg)}
+.nocolor .y,.nocolor .r,.nocolor .g,.nocolor .a1,.nocolor .a2,.nocolor .a3{color:inherit}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane.proposed{border:2px dashed var(--acc)}
+.proposed .tag{border-color:var(--acc);color:var(--ink)}
+.pane.open,.pane.later{border:2px dashed var(--mut)}
+.open .tag,.later .tag{border-color:var(--ink);color:var(--ink);font-weight:500}
+.opt pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #126 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.2</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>A starter config.toml</h1>
+<p class="lede">Slice <b>h6</b> of M2.2h. Today, <code>e</code> in Preferences with no <code>config.toml</code> opens your editor on an empty new file, and you have to know the setting names. Here, <code>e</code> first <b>creates the file with every setting commented out</b>, each with its default and a line on what it does, then opens it. <b><code>apron-tui config init</code></b> writes the same file from a shell, and never touches one that is there.</p>
+<p class="lede">The file is built from the same table as the Preferences overlay, so the two say the same thing. Every line is a comment, so every setting still says <code>default</code> in Preferences, and the locale still chooses <code>ascii</code>. DESIGN §7.1 changes from "the program never writes config.toml" to "may create it, and never rewrites it".</p>
+<p class="lede">An orange frame marks the <b>agreed</b> option: decisions 1 and 4 in the plan, the others on this mockup (2026-12-06), where the review added the link to the documentation (7) and the build that wrote the file (8). A dashed grey frame marks one kept for <b>later</b>, in docs/BACKLOG.md.</p>
+
+<div class="bar" role="group" aria-label="Settings">
+  <div class="ctl"><span>Where</span><div class="seg" data-k="where"><button data-v="app">apron-tui (F2, e)</button><button data-v="shell">a shell (config init)</button></div></div>
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
+  <div class="ctl"><span>config.toml at the start</span><div class="seg" data-k="start"><button data-v="none">none</button><button data-v="own">your own</button></div></div>
+  <div class="ctl"><span>Comments wrapped at (decision 6)</span><div class="seg" data-k="wrapw"><button data-v="64">64</button><button data-v="40">40</button></div></div>
+  <div class="ctl"><span>Glyphs</span><div class="seg" data-k="glyphs"><button data-v="utf">UTF-8</button><button data-v="ascii">ASCII</button></div></div>
+  <div class="ctl"><span>Colour</span><div class="seg" data-k="color"><button data-v="on">On</button><button data-v="off">NO_COLOR</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui's Preferences, or a shell; type the keys listed under the terminal"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <p class="hint" id="hint"></p>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>The file</h3><ul class="log" id="file" aria-live="polite"></ul>
+      <p class="hint">What is at <code>~/.config/apron-tui/config.toml</code>, and how it got there.</p></div>
+    <div class="box"><h3>Keys</h3><ul class="log" id="log" aria-live="polite"></ul></div>
+  </div>
+</div>
+
+<h2 class="sec">The file</h2>
+<p class="lede">As <code>e</code> and <code>config init</code> write it, with the comments wrapped at the width chosen above. Uncommenting any one line gives a file that loads (a test checks each).</p>
+<div class="term"><pre id="tmpl"></pre></div>
+
+<h2 class="sec">Decisions</h2>
+
+<section class="dec"><h3>1. What the new file holds</h3>
+<p>Settings commented out was the user's proposal, agreed with the plan. The others are drawn for the record.</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. How each setting is laid out</h3>
+<p>Preferences shows a setting as its name and value, with what it does below. A file read in an editor has no columns to lean on.</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. The line for <code>ascii</code></h3>
+<p><code>ascii</code> has no default value: unset, the locale decides (ASCII when it is not UTF-8). The commented line still needs a value to uncomment.</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. When <code>e</code> creates the file</h3>
+<p>The editor needs a file to open. The question is what is left behind when you quit it without saving, or it fails.</p>
+<div class="opts" id="dec4"></div></section>
+
+<section class="dec"><h3>5. <code>config init</code> when the file is there</h3>
+<p>The plan says it refuses. What else it offers was open: after an upgrade adds a setting, someone may want the new template to compare with. Try it: "Where: a shell", "config.toml at the start: your own", then <kbd>i</kbd>.</p>
+<div class="opts" id="dec5"></div></section>
+
+<section class="dec"><h3>6. How wide the comments are</h3>
+<p>The overlay wraps to the screen; a file has one width for every screen it is read on. Switch "Comments wrapped at" above, and look at the editor on the phone size.</p>
+<div class="opts" id="dec6"></div></section>
+
+<section class="dec"><h3>7. The file's header, and a link to the documentation</h3>
+<p>The first lines anyone sees when they open the file, perhaps months later, maybe on a machine without apron-tui. Added on the mockup's review: a link to the settings on GitHub. The link goes to a new README.md section, <code>## Settings</code>, with one entry per setting; a test checks that it names every key of the table.</p>
+<div class="opts" id="dec7"></div></section>
+
+<section class="dec"><h3>8. Which build wrote the file</h3>
+<p>Added on the mockup's review: a version tag. The file's format has no version (DESIGN §7.7): unknown keys are ignored, so an older build reads a newer file. What can help is knowing which build wrote the template, and so which settings it lists. Builds report <code>dev</code> until releases begin (distribution, after M5); a release build reports its version, such as 0.9.0.</p>
+<div class="opts" id="dec8"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Proposed without alternatives drawn.</p>
+<ul class="plain">
+<li><b>Created safely.</b> Mode 0600, with <code>O_EXCL</code>, so a file that appears in the meantime is never overwritten; the config directory is created 0700 when missing, as <code>e</code> does today. If creating finds something there (a file made meanwhile, or a symlink into a dotfiles checkout whose target is missing), <code>e</code> opens the editor on the path as h2 does, without a template, and <code>config init</code> refuses.</li>
+<li><b>Only the settings of <code>config.toml</code>.</b> The five keys: <code>notify</code>, <code>notify_about</code>, <code>away_after</code>, <code>idle_after</code>, <code>ascii</code>. The status record and colour rows of Preferences are not keys, so they are not in the file. <code>servers.toml</code> stays the program's: login and logout write it.</li>
+<li><b>Coming back from the editor</b> works as in h2: status 0 reads the file and applies it, and the notice says it was created: "✓ Created at 14:32: no setting changed." when you saved nothing, "✓ Created at 14:32 and applied: notify." when you did. Any other status applies nothing and says the file stays: "! Your editor (nano) exited with status 1: nothing applied. config.toml was created, every setting commented out."</li>
+<li><b>Preferences without a file</b> says what <code>e</code> will do: "To change: e creates it, every setting commented out, and opens it in nano." (today: "e creates it in nano").</li>
+<li><b><code>apron-tui config</code></b> is a new command with one subcommand, <code>init</code>. Alone, or with <code>--help</code>, it prints its usage. It honors <code>$XDG_CONFIG_HOME</code>, as every command does. It prints the path it wrote, with <code>~</code> for the home directory, and exits 0; a refusal exits 1.</li>
+<li><b>No new key</b> in the UI, so help and its test do not change. README.md gets a section on <code>config init</code> and a <code>## Settings</code> section, and its <code>config.toml</code> row points to both.</li>
+<li><b>No spec question.</b> The file is local; NOTES.md gets no new row.</li>
+</ul>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>§12 criteria closed:</b> none; h is a feature added at the user's request (PLAN row h).</li>
+<li><b>docs/DESIGN.md:</b> §7.1, "the program may create config.toml, and never rewrites it"; §8.14's file and edit paragraphs say what <code>e</code> creates; the commands list gains <code>config init</code>.</li>
+<li><b>README.md:</b> a section for <code>apron-tui config init</code>, and a <code>## Settings</code> section, one entry per setting, which the file links to; a test checks that it names every key.</li>
+<li><b>Code:</b> <code>internal/config</code> gets the settings table (key, section, default, what it does) and the template built from it; <code>internal/ui</code>'s Preferences rows read the same table; <code>cmd/apron-tui</code> gets <code>config init</code> and creates the file before <code>e</code>'s editor. Tests: the template parses with nothing set, every key in it, each line uncommented alone loads; the overlay's text and the file's agree; O_EXCL refuses an existing file and a dangling symlink; mode 0600.</li>
+<li><b>Hand check:</b> <code>handcheck/m2.2h6.hc</code>: <code>F2</code>, <code>e</code> with no file, quit the editor, check the file and the notice; then <code>config init</code> twice.</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.2h6, <code>docs/mockups/m2.2h6-config.html</code>. The Preferences overlay is h1's (<code>docs/mockups/m2.2h1-preferences.html</code>), its edit and reload h2's (<code>docs/mockups/m2.2h2-reload.html</code>). The screens are drawn by a script in this page; the editor is a sketch of nano, not nano. Names, paths and times are made up, and the clock stands at 14:32 on Dec 6.</p>
+</div></div>
+<script>
+"use strict";
+(()=>{
+const NOW="14:32";
+const S={where:"app",size:"100",start:"none",wrapw:"64",glyphs:"utf",color:"on",
+  file:null,readAt:"09:02",found:false,mode:"prefs",scroll:0,ed:0,edited:false,edMsg:"",notice:null,applied:[],sh:[]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const cw=()=>1;
+const wid=s=>[...s].length;
+const ascii=()=>S.glyphs==="ascii";
+const G=k=>(ascii()?{sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",tl:"+",tr:"+",bl:"+",br:"+",prompt:">",up:"^",down:"v",gut:" : ",ok:"* "}
+  :{sep:" · ",ell:"…",vbar:"│",hbar:"─",cross:"┴",tl:"┌",tr:"┐",bl:"└",br:"┘",prompt:"›",up:"↑",down:"↓",gut:" ▏ ",ok:"✓ "})[k];
+function cut(s,w){return[...s].slice(0,Math.max(0,w)).join("")}
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room){const e=G("ell");p=cut(t,room-wid(e))+e}o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+const segw=l=>l.reduce((a,[t])=>a+wid(t),0);
+function wrap(s,w){const out=[];let line="";for(const word of s.split(" ")){if(!line)line=word;else if(wid(line)+1+wid(word)<=w)line+=" "+word;else{out.push(line);line=word}}out.push(line);return out}
+function chop(s,w){if(!s.length)return[""];const o=[];for(let i=0;i<s.length;i+=w)o.push(s.slice(i,i+w));return o}
+
+// ---- the settings table: one source for the overlay and the file -------------
+const TABLE=[
+ {sec:"Notifications",items:[
+  {k:"notify",def:'["status"]',show:'["status"]',does:'How you are told: "status", a mark on the terminal\'s tab; "bell". [] for none.'},
+  {k:"notify_about",def:'["mentions", "replies", "private"]',show:"mentions, replies, private",does:'What for: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).'}]},
+ {sec:"Away and idle",items:[
+  {k:"away_after",def:'"10s"',show:"10s",does:'After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".'},
+  {k:"idle_after",def:'"5m"',show:"5m",does:'Without a key for this long, the room on screen is no longer marked read. A time such as "5m", at most "24h".'}]},
+ {sec:"Display",items:[
+  {k:"ascii",def:"true",does:"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."}]}];
+const HEADER=["apron-tui settings.",
+ 'Every setting below is commented out, so it has its default. To change one, remove the "# " before it and edit the value. In apron-tui, F2 shows each setting in effect; e there edits this file, and r applies it.',
+ "Each setting, explained: https://github.com/laraande/apron-tui#settings",
+ "apron-tui 0.9.0 created this file and never changes it. A later build may know more settings; F2 in it lists them all."];
+function template(w,edited){
+  const W=+w-2,o=[];
+  HEADER.forEach((p,i)=>{if(i)o.push("#");wrap(p,W).forEach(l=>o.push("# "+l))});
+  TABLE.forEach(s=>{o.push("","# --- "+s.sec+" ---");s.items.forEach(it=>{o.push("");wrap(it.does,W).forEach(l=>o.push("# "+l));
+    o.push(edited&&it.k==="notify"?'notify = ["status", "bell"]':"# "+it.k+" = "+it.def)})});
+  return o;
+}
+const OWN=edited=>["# mine","idle_after = \"15m\"",...(edited?['notify = ["status", "bell"]']:[])];
+const content=()=>S.file==="own"||S.file==="own-edited"?OWN(S.file==="own-edited"):template(S.wrapw,S.file==="edited");
+const bytes=()=>new TextEncoder().encode(content().join("\n")+"\n").length;
+
+// ---- the screen behind the overlay -------------------------------------------
+const ROOMS=["#general","#ops","#random"];
+function sidebar(SW){const o=[fit([["Example Chat","b"]],SW),fit([["chat.example","f"]],SW)];
+  ROOMS.forEach((r,i)=>o.push(fit([[(i+1)+" ","f"],[r,""]],SW)));return o}
+const MSGS=()=>[[["ada","a1"],["  14:12","f"]],[[G("gut"),"f"],["lunch at the usual place?",""]],[["bob","a2"],["  14:21","f"]],[[G("gut"),"f"],["yes, 12:30",""]]];
+const dims=()=>{const W=+S.size;return{W,H:W===100?30:W===72?24:26,phone:W<60}};
+function toCells(l){const o=[];for(const[t,c]of l)for(const ch of t)o.push([ch,c]);return o}
+function paint(grid,box,x,y,dimRest){
+  if(dimRest)grid.forEach(r=>r.forEach(c=>{c[1]="dim"}));
+  box.forEach((l,i)=>{const row=grid[y+i];if(!row)return;toCells(l).forEach((c,j)=>{if(x+j<row.length)row[x+j]=c})});
+}
+function cellsHTML(grid){return grid.map(r=>{let o="",cls=null,buf="";const flush=()=>{if(buf)o+=cls?`<span class="${cls}">${esc(buf)}</span>`:esc(buf);buf=""};
+  for(const[ch,c]of r){if(c!==cls){flush();cls=c}buf+=ch}flush();return o}).join("\n")}
+
+// ---- Preferences --------------------------------------------------------------
+const PATH="~/.config/apron-tui/config.toml";
+function prefLines(w){
+  const out=[];const nw=w>=60?15:14;
+  const txt=(s,c)=>wrap(s,w).forEach(l=>out.push(fit([[l,c]],w)));
+  const note=(s,k)=>{const lead=k==="ok"?G("ok"):"! ",c=k==="ok"?"g":k==="err"?"r":"y";
+    wrap(s,w-2).forEach((l,i)=>out.push(fit([[i?"  ":lead,c],[l,c]],w)))};
+  const row=(n,v,src,does)=>{
+    const on=S.applied.includes(n);
+    const name=on?[[G("ok"),"g"],[n.padEnd(nw),"g"]]:[["  "+n.padEnd(nw),""]];
+    const vs=[[v,""]],srcs=[[src,src==="config.toml"?"b":"f"]];
+    const room=w-2-nw-segw(vs)-segw(srcs);
+    out.push(fit(room>=2?[...name,...vs,sp(room),...srcs]:[...name,...vs],w));
+    if(does)wrap(does,w-4).forEach(l=>out.push(fit([sp(4),[l,"f"]],w)));
+  };
+  if(S.found)txt("Read at "+S.readAt+" from "+PATH,"f");
+  else if(!S.notice)txt("No config.toml: every setting is its default.","");
+  else txt("No config.toml at "+S.readAt+": every setting is its default.","f");
+  if(S.notice)note(S.notice.t,S.notice.k);
+  if(S.file)txt("To change: e edits it in nano; or edit it elsewhere, then r.","f");
+  else txt("To change: e creates it, every setting commented out, and opens it in nano.","f");
+  const set=k=>{const c=S.found?content():[];return c.find(l=>l.startsWith(k+" ="))};
+  TABLE.forEach(s=>{
+    out.push(fit([],w));out.push(fit([[s.sec,"b"]],w));
+    s.items.forEach(it=>{
+      const line=set(it.k);
+      let v=it.show,src="default";
+      if(it.k==="ascii"){v=String(ascii());src="locale"}
+      if(line){src="config.toml";v=line.split(" = ")[1].replace(/"/g,it.k==="notify"?'"':"")}
+      row(it.k,v,src,it.does);
+      if(it.k==="notify_about")row("status record","on","","The terminal answered: its tab shows what is unread.");
+    });
+    if(s.sec==="Display")row("colour",S.color==="off"?"off":"on",S.color==="off"?"NO_COLOR":"default","Off when NO_COLOR is set in the environment.");
+  });
+  out.push(fit([],w));
+  txt("(each server's section, as in h3)","f");
+  return out;
+}
+function appScreen(){
+  const{W,H,phone}=dims();
+  const bodyH=H-3,SW=W>=100?24:W>=72?16:17;
+  const side=sidebar(SW),lines=[];
+  for(let i=0;i<bodyH;i++){const msgs=MSGS(),pane=msgs[i-(bodyH-msgs.length)]||[];
+    lines.push([...(side[i]||fit([],SW)),[G("vbar"),"f"],...fit(pane,W-SW-1)])}
+  lines.push(fit([[G("hbar").repeat(SW),"f"],[G("cross"),"f"],[G("hbar").repeat(W-SW-1),"f"]],W));
+  lines.push(fit([[G("prompt")+" ",""]],W));
+  const hint="e edit"+G("sep")+"Esc close",left=W-7-wid(hint)-1;
+  lines.push(fit([[" PREFS ","bh"],...fit([[" live"+G("sep")+"Example Chat",""]],left),sp(1),[hint,"f"]],W));
+  const grid=lines.map(toCells);
+  const bw=phone?W:Math.min(W-6,76),bx=Math.floor((W-bw)/2),by=phone?0:1,bh=phone?bodyH+2:bodyH-1,iw=phone?W-2:bw-4;
+  const all=prefLines(iw),vis=bh-(phone?2:4);
+  const max=Math.max(0,all.length-vis);S.scroll=Math.min(S.scroll,max);S.maxScroll=max;
+  const view=all.slice(S.scroll,S.scroll+vis);while(view.length<vis)view.push(fit([],iw));
+  const more=S.scroll>0&&S.scroll<max?G("up")+G("down")+" more":S.scroll<max?G("down")+" more":S.scroll>0?G("up")+" more":"";
+  const title=fit([["Preferences","b"],sp(iw-11-wid(more)),[more,"f"]],iw);
+  const foot=fit([["p pause"+G("sep")+"e edit"+G("sep")+"r reload"+G("sep")+"j/k scroll"+G("sep")+"Esc close","f"]],iw);
+  const box=[];
+  if(phone){box.push([sp(1),...title,sp(1)]);view.forEach(l=>box.push([sp(1),...l,sp(1)]));box.push([sp(1),...foot,sp(1)])}
+  else{box.push([[G("tl")+G("hbar").repeat(bw-2)+G("tr"),""]]);box.push([[G("vbar")+" ",""],...title,[" "+G("vbar"),""]]);view.forEach(l=>box.push([[G("vbar")+" ",""],...l,[" "+G("vbar"),""]]));box.push([[G("vbar")+" ",""],...foot,[" "+G("vbar"),""]]);box.push([[G("bl")+G("hbar").repeat(bw-2)+G("br"),""]])}
+  const status=grid[grid.length-1].map(c=>c.slice());
+  paint(grid,box,bx,by,true);grid[grid.length-1]=status;
+  return grid;
+}
+
+// ---- the editor: a sketch of nano ------------------------------------------------
+function edScreen(){
+  const{W,H,phone}=dims();
+  const lines=content(),body=H-4;
+  const max=Math.max(0,lines.length-body);S.ed=Math.min(S.ed,max);S.edMax=max;
+  const name=phone?"config.toml":PATH,mod=S.edited?"Modified":"";
+  const t0="  GNU nano 8.2",mid=Math.max(wid(t0)+1,Math.floor((W-wid(name))/2));
+  const out=[fit([[t0+" ".repeat(Math.max(1,mid-wid(t0)))+name+" ".repeat(Math.max(1,W-mid-wid(name)-wid(mod)-1))+mod+" ","rv"]],W)];
+  for(let i=0;i<body;i++){const l=lines[S.ed+i];
+    if(l===undefined){out.push(fit([],W));continue}
+    const c=l.startsWith("#")?"f":"";
+    out.push(wid(l)>W?fit([[cut(l,W-1),c],[">","rv"]],W):fit([[l,c]],W))}
+  const m=S.edMsg;const pad=Math.max(0,Math.floor((W-wid(m))/2));
+  out.push(m?fit([sp(pad),[m,"rv"]],W):fit([],W));
+  const k=phone?[["^G Help  ^O Write  ^W Where"],["^X Exit  ^R Read   ^K Cut"]]:[["^G Help      ^O Write Out   ^W Where Is    ^K Cut         ^T Execute"],["^X Exit      ^R Read File   ^\\ Replace     ^U Paste       ^J Justify"]];
+  k.forEach(([s])=>out.push(fit([[s,""]],W)));
+  return out.map(toCells);
+}
+
+// ---- the shell -------------------------------------------------------------
+const PROMPT="ada@pi:~$ ";
+function shScreen(){
+  const{W,H}=dims();const rows=[];
+  S.sh.forEach(([t,c])=>chop(t,W).forEach(p=>rows.push(fit([[p,c]],W))));
+  rows.push(fit([[PROMPT,"g"],[" ","rv"]],W));
+  while(rows.length<H)rows.push(fit([],W));
+  return rows.slice(rows.length-H).map(toCells);
+}
+function shRun(cmd,outLines){S.sh.push([PROMPT+cmd,""]);outLines.forEach(l=>S.sh.push(l));if(S.sh.length>200)S.sh=S.sh.slice(-200)}
+const USAGE=["usage: apron-tui config init","",
+ "Create config.toml in the config directory ($XDG_CONFIG_HOME/apron-tui,","or ~/.config/apron-tui), with every setting commented out, each with","its default and what it does. A config.toml that is there is never","changed."];
+function init(){
+  if(S.file){shRun("apron-tui config init",[["apron-tui config init: "+PATH+" is already there; nothing written.",""],["F2 in apron-tui shows each setting, its default and the value in effect.",""]]);
+    fileLog("config init refused: already there");return"refuses: the file is there (exit status 1)"}
+  S.file="template";S.found=false;
+  shRun("apron-tui config init",[["Created "+PATH+", every setting commented out.",""],['Remove the "# " before a setting to change it. F2 in apron-tui',""],["shows what is in effect.",""]]);
+  fileLog("created by config init at "+NOW+" (0600, "+content().length+" lines)");return"creates the file (exit status 0)";
+}
+function ls(){const l=[["total 8",""]];
+  if(S.file)l.push(["-rw-------  1 ada  ada  "+String(bytes()).padStart(4)+" Dec  6 "+(S.file==="own"?"09:01":NOW)+" config.toml",""]);
+  l.push(["-rw-------  1 ada  ada    58 Dec  2 09:12 servers.toml",""]);shRun("ls -l ~/.config/apron-tui",l)}
+
+// ---- the file log and keys -----------------------------------------------------
+const files=[],logged=[];
+function fileLog(s){files.unshift(s);if(files.length>8)files.pop();$("file").innerHTML=files.map((l,i)=>`<li class="${i?"old":""}">${esc(l)}</li>`).join("")}
+function log(s){logged.unshift(s);if(logged.length>8)logged.pop();$("log").innerHTML=logged.map((l,i)=>`<li class="${i?"old":""}">${esc(l)}</li>`).join("")}
+function reset(){S.file=S.start==="own"?"own":null;S.found=S.start==="own";S.readAt="09:02";S.mode="prefs";S.notice=null;S.applied=[];S.scroll=0;S.sh=[];
+  files.length=0;fileLog(S.start==="own"?"yours, read at the start (09:02)":"none at the start");logged.length=0;$("log").innerHTML=""}
+function leaveEditor(status){
+  const created=S.createdNow;S.createdNow=false;S.mode="prefs";S.scroll=0;S.applied=[];
+  if(status!==0){S.notice={k:"err",t:"Your editor (nano) exited with status 1: nothing applied."+(created?" config.toml was created, every setting commented out.":"")};
+    if(S.edited&&S.file!=="own")fileLog("unsaved edit lost; the file stays as created");
+    S.edited=false;return"quits the editor with status 1: nothing applied"}
+  if(S.edited){S.file=S.file==="own"?"own-edited":"edited";fileLog("saved: notify uncommented, \"bell\" added")}
+  S.found=true;S.readAt=NOW;
+  if(S.edited){S.applied=["notify"];S.notice={k:"ok",t:created?"Created at "+NOW+" and applied: notify.":"Applied at "+NOW+": notify."}}
+  else S.notice={k:"ok",t:created?"Created at "+NOW+": no setting changed.":"Read again at "+NOW+": nothing has changed."};
+  S.edited=false;return"leaves the editor with status 0: read and applied";
+}
+function key(k){
+  let what;
+  if(S.where==="shell"){
+    if(k==="i")what=init();
+    else if(k==="l"){ls();what="lists the config directory"}
+    else if(k==="c"){if(S.file){shRun("cat ~/.config/apron-tui/config.toml",content().map(l=>[l,""]))}else shRun("cat ~/.config/apron-tui/config.toml",[["cat: "+PATH+": No such file or directory",""]]);what="shows the file"}
+    else if(k==="h"){shRun("apron-tui config",USAGE.map(l=>[l,""]));what="prints the usage"}
+    else if(k==="L"){S.sh=[];what="clears the screen"}
+    else return false;
+  }else if(S.mode==="editor"){
+    if(k==="j"||k==="ArrowDown"){S.ed=Math.min(S.edMax||0,S.ed+1);S.edMsg="";what="scrolls down"}
+    else if(k==="k"||k==="ArrowUp"){S.ed=Math.max(0,S.ed-1);S.edMsg="";what="scrolls up"}
+    else if(k==="b"){if(S.edited)return false;S.edited=true;S.edMsg="";what="edits: uncomments notify and adds \"bell\" (not saved yet)"}
+    else if(k==="x")what=leaveEditor(0);
+    else if(k==="!")what=leaveEditor(1);
+    else return false;
+  }else{
+    if(k==="j"||k==="ArrowDown"){S.scroll=Math.min(S.maxScroll||0,S.scroll+1);what="scrolls down"}
+    else if(k==="k"||k==="ArrowUp"){S.scroll=Math.max(0,S.scroll-1);what="scrolls up"}
+    else if(k==="e"){
+      if(!S.file){S.file="template";S.createdNow=true;fileLog("created by e at "+NOW+" (0600, "+content().length+" lines), before the editor opens");what="creates config.toml, then opens nano on it"}
+      else what="opens nano on config.toml";
+      S.mode="editor";S.ed=0;S.edited=false;S.edMsg="[ Read "+content().length+" lines ]";
+    }
+    else if(k==="r"){S.applied=[];if(S.file){S.found=true;S.readAt=NOW;S.notice={k:"ok",t:"Read again at "+NOW+": nothing has changed."}}else S.notice=null;what="reads config.toml again"}
+    else if(k==="Escape"||k==="q")what="(closes Preferences: not drawn here)";
+    else return false;
+  }
+  log(`${k==="Escape"?"Esc":k} ${what}`);render();return true;
+}
+function render(){
+  const{W,H,phone}=dims();
+  const grid=S.where==="shell"?shScreen():S.mode==="editor"?edScreen():appScreen();
+  $("scr").innerHTML=cellsHTML(grid);
+  $("sz").textContent=`${W}×${H} · `+(S.where==="shell"?"a shell":S.mode==="editor"?"the editor (nano)":"Preferences");
+  $("term").classList.toggle("phone",phone);
+  $("term").classList.toggle("nocolor",S.color==="off");
+  let hint,ks;
+  if(S.where==="shell"){hint="Click the terminal and type: <kbd>i</kbd> runs <code>apron-tui config init</code>, <kbd>c</kbd> shows the file, <kbd>l</kbd> lists the directory, <kbd>h</kbd> runs <code>apron-tui config</code>, <kbd>L</kbd> clears. Or use the keys:";
+    ks=[["i","i init"],["c","c cat"],["l","l ls"],["h","h usage"],["L","L clear"]]}
+  else if(S.mode==="editor"){hint="In the editor: <kbd>j</kbd>/<kbd>k</kbd> scroll, <kbd>b</kbd> uncomments <code>notify</code> and adds <code>\"bell\"</code>, <kbd>x</kbd> saves and exits (status 0, as <kbd>Ctrl+X</kbd>), <kbd>!</kbd> exits with status 1 (as vim's <code>:cq</code>). Or use the keys:";
+    ks=[["k","k ↑"],["j","j ↓"],["b","b edit"],["x","x exit 0"],["!","! exit 1"]]}
+  else{hint="Click the terminal and type: <kbd>e</kbd> creates or edits <code>config.toml</code>, <kbd>r</kbd> reads it again, <kbd>j</kbd>/<kbd>k</kbd> scroll. Or use the keys:";
+    ks=[["e","e"],["r","r"],["k","k ↑"],["j","j ↓"]]}
+  $("hint").innerHTML=hint;
+  $("keys").innerHTML=ks.map(([k,l])=>`<button data-key="${esc(k)}">${esc(l)}</button>`).join("");
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
+  $("tmpl").innerHTML=template(S.wrapw,false).map(l=>l.startsWith("#")?`<span class="f">${esc(l)}</span>`:esc(l)).join("\n");
+}
+$("term").addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(key(e.key))e.preventDefault()});
+$("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){key(b.dataset.key);$("term").focus()}});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  S[g.dataset.k]=b.dataset.v;if(g.dataset.k==="start")reset();render()}));
+
+// ---- the decisions --------------------------------------------------------
+function opt(el,o){
+  const d=document.createElement("div");d.className="pane opt "+(o.state||"");
+  d.innerHTML=`<header><h4>${o.title}</h4><span class="tag">${{agreed:"agreed",proposed:"proposed",open:"your call",later:"later"}[o.state]||"passed over"}</span></header><p>${o.why}</p>${o.pre?`<pre>${esc(o.pre)}</pre>`:""}`;
+  $(el).appendChild(d);
+}
+const T=template("64",false);
+const snip=(a,b)=>T.slice(a,b).join("\n");
+const notifyAt=T.findIndex(l=>l.startsWith("# --- Notifications"));
+[
+ {title:"A · every setting, commented out, with its default and what it does",state:"agreed",why:"Shows what can be set without the file setting anything: every source in Preferences still says default, the locale still chooses ascii, and a later build's new default still reaches you. Remove the # to change one.",pre:snip(notifyAt,notifyAt+9)},
+ {title:"B · every setting, set to its default",why:"Ready to edit, but every source says config.toml, ascii is pinned to this terminal's locale, and a default changed by a later build never reaches you: the file holds the old one.",pre:'notify = ["status"]\nnotify_about = ["mentions", "replies", "private"]\naway_after = "10s"\nidle_after = "5m"\nascii = false'},
+ {title:"C · an empty file, as today",why:"What e does now: the editor opens on nothing, and you need README.md or F2 to know a name.",pre:"(empty)"},
+].forEach(o=>opt("dec1",o));
+[
+ {title:"A · a comment block per setting, in the overlay's sections",state:"agreed",why:"What it does, then the line to uncomment; the same sections and words as Preferences. Long, but read once, and every line fits the width chosen in decision 6.",pre:snip(notifyAt,notifyAt+5)},
+ {title:"B · one line per setting, its meaning after it",why:"Short, but each line runs past 100 columns, and TOML puts the comment on the value's line, which uncommenting keeps.",pre:'# notify = ["status"]   # How you are told: "status", a mark on the terminal\'s tab; "bell". [] for none.'},
+ {title:"C · names only; F2 explains them",why:"Shortest, and nothing to keep in step, but an editor on another machine (a dotfiles repository) has no F2.",pre:'# See F2 in apron-tui for what each does.\n# notify = ["status"]\n# notify_about = ["mentions", "replies", "private"]\n# away_after = "10s"'},
+].forEach(o=>opt("dec2",o));
+const asc=T.findIndex(l=>l.startsWith("# --- Display"));
+[
+ {title:"A · # ascii = true, and the locale named",state:"agreed",why:"The value someone on a UTF-8 locale uncomments when the line glyphs come out wrong (a Pi console font, a phone); the comment says what happens unset.",pre:snip(asc,asc+5)},
+ {title:"B · # ascii = false",why:"Reads like a default, but there is none: uncommenting it pins the line glyphs, even on a terminal that cannot draw them.",pre:"# ascii = false"},
+ {title:"C · the locale's choice of today, as a comment",why:"Accurate on the day it is written, wrong on the next machine the file is copied to: the pinning the commented-out file avoids, in another form.",pre:"# Here: false (from en_US.UTF-8).\n# ascii = false"},
+].forEach(o=>opt("dec3",o));
+[
+ {title:"A · before the editor opens; it stays when you quit",state:"agreed",why:"The editor opens a real file, in its real place (a symlink stays one). Quitting without saving, or a status other than 0, leaves the template, which sets nothing; the notice says so, and e edits it again.",pre:"! Your editor (nano) exited with status 1: nothing applied.\n  config.toml was created, every setting commented out."},
+ {title:"B · in a temporary file, moved into place on status 0",why:"Nothing is left behind, but the editor shows a temporary name, an editor that saves in place and then fails loses the edit, and a second rename step needs its own lock.",pre:"nano /tmp/apron-tui-config-3141.toml\n(status 0: link to ~/.config/apron-tui/config.toml)"},
+ {title:"C · ask first",why:"e already says \"creates it\" on the line above it; a question adds a key for nothing.",pre:"Create config.toml with every setting commented out? [Y/n]"},
+].forEach(o=>opt("dec4",o));
+[
+ {title:"A · refuse, and point at F2",state:"agreed",why:"Exit status 1 and one line on where to look. F2 lists every setting this build knows, with its default, including one that a newer build added since the file was made.",pre:"$ apron-tui config init\napron-tui config init: ~/.config/apron-tui/config.toml is already there; nothing written.\nF2 in apron-tui shows each setting, its default and the value in effect."},
+ {title:"A+ · also --print, the template on standard output",state:"later",why:"For comparing after an upgrade (apron-tui config init --print | diff - ~/.config/apron-tui/config.toml), or for a dotfiles repository. Later, the user's call on review: in docs/BACKLOG.md.",pre:"$ apron-tui config init --print > config.toml.new"},
+ {title:"B · --force to replace it",why:"Throws away hand edits; the program never rewrites config.toml (DESIGN §7.1).",pre:"$ apron-tui config init --force"},
+].forEach(o=>opt("dec5",o));
+[
+ {title:"A · 64 columns",state:"agreed",why:"The width of the welcome screen's text: whole lines at 72 and 100 columns. On the phone, nano cuts them with >; its soft wrap (Alt+$) or another editor shows them whole.",pre:template("64",false).slice(notifyAt+2,notifyAt+5).join("\n")},
+ {title:"B · 40 columns",why:"Fits a phone in rex, but twice the lines, and choppy at every other width.",pre:template("40",false).slice(template("40",false).findIndex(l=>l.startsWith("# --- Notif"))+2).slice(0,4).join("\n")},
+].forEach(o=>opt("dec6",o));
+[
+ {title:"A · what the file is, how to use it, and a link to main's README",state:"agreed",why:"Says why everything is a comment, how to change a setting, where to see it in effect, and where each setting is explained. The link goes to main, since there are no release tags yet.",pre:T.slice(0,T.indexOf("")).join("\n")},
+ {title:"A+ · later: the link pinned to the build's release",why:"Once releases are tagged, the build writes the link to its own tag (…/blob/v0.9.0/README.md#settings), so the text matches the settings that build knows. Not possible yet: there are no tags. A dev build would still link to main.",pre:"# Each setting, explained:\n# https://github.com/laraande/apron-tui/blob/v0.9.0/README.md#settings"},
+ {title:"C · no link, no header",why:"The file starts at the first section; a reader may not know that the # lines are meant to be removed, or where to read more.",pre:"# --- Notifications ---"},
+].forEach(o=>opt("dec7",o));
+[
+ {title:"A · a comment naming the build",state:"agreed",why:"The idiom of generated config files (Doxygen's Doxyfile starts \"# Doxyfile 1.9.1\"): it tells a reader which build's settings the template lists, and nothing reads it, so editing or deleting it changes nothing. With the A+ of decision 5 (--print), a newer template can be compared with it.",pre:"# apron-tui 0.9.0 created this file and never changes it. A later\n# build may know more settings; F2 in it lists them all."},
+ {title:"B · a version key, as servers.toml can have",why:"servers.toml gets one only when a build adds a key an older build would refuse (DESIGN §7.7). config.toml ignores unknown keys, so it never needs one, and every build since h2 would warn about it: \"Unknown key version: ignored (a typo, or a newer apron-tui's)\".",pre:"version = 1\n\n# --- Notifications ---"},
+ {title:"C · a schema line for editors",state:"later",why:"Taplo (the TOML language server in VS Code, Helix and Zed) reads a #:schema line and then completes and checks each key. It needs a JSON Schema built from the same table and published on Pages. Wanted, as its own piece of work: in docs/BACKLOG.md.",pre:"#:schema https://laraande.github.io/apron-tui/config.schema.json"},
+].forEach(o=>opt("dec8",o));
+reset();render();
+})();
+</script>
+</body>
+</html>
