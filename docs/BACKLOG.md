@@ -766,6 +766,139 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   checked by hand; nothing that writes, pushes, or runs code from the
   network is allowed without a prompt.
 
+### A planner, builder and validator chain for each slice
+
+- **What:** each slice now takes the user at every hand-off: agreeing
+  the mockup, clearing the session, pasting the next prompt, watching
+  `pr-ready`, and starting the next slice after the merge. Sessions that
+  did the mockup and the code together ran a median main-session
+  context of 191k to 257k per call (M2.3 b1, a, c), against a 194k
+  baseline for Dec 1–8; the b2 mockup alone, 177k (all measured with the
+  `session-usage` skill, 2026-12-08 and 09). The user wants the manual
+  steps down to UX decisions and the merge (2026-12-09).
+- **Proposal** (agreed in outline 2026-12-09, after the M2.3b2 mockup):
+  1. **Planner**, an interactive session (Opus): the PLAN row, the
+     mockup, the decisions. It writes the build brief and an
+     **acceptance checklist** (one item per agreed decision, each smaller
+     choice and each §12 criterion) to `docs/briefs/<slice>.md`, committed
+     with the PLAN row's first change and copied into the PR description
+     when the PR opens (whether the file stays after the merge is the
+     tools session's call). It stops for the user only when
+     the slice has a UX decision; a slice with none (client work, a
+     refactor, a fix) runs straight through. A `slice-brief` skill
+     writes the brief and the checklist.
+  2. **Builder**: the planner ends by starting a saved workflow
+     (`.claude/workflows/slice-build`, the Workflow tool, under 10
+     agents) that carries every gate of `pr-ready`: the build, the hand
+     check, the CI checks and `make conform`, then the **validator**,
+     then the code, security and spec reviews in parallel, the fixes, a
+     re-check that runs the validator again, and the PR marked ready.
+     The NOTES.md Tracker is updated before the reviews, so they cover it.
+  3. **Validator**, a custom agent (`.claude/agents/validator.md`,
+     Sonnet; spec rules stay with the spec review): given the
+     checklist, the mockup and the diff, never the builder's summary,
+     it names evidence for each item (a test, a golden and its line, a
+     `check` in the `.hc` scenario), and an item without evidence is a
+     finding, fixed before the reviews start.
+  4. **The user** reviews and merges.
+  5. **The merge starts the next slice.** A background `gh api` poll
+     sees the merge. The PR activity subscription could replace it if
+     its events reach a local session; `subscribe_pr_activity` is a
+     remote tool, so this is to be tried. On a confirmed merge the
+     session removes the worktree, records its
+     usage, and starts the planner for the next PLAN row in one named
+     rex window, `planner`, reused and cleared. The planner opens with
+     the check-in CLAUDE.md asks for after each slice (what the merged
+     slice showed, whether the slice list should change) and waits for
+     the user when it proposes a change to the list.
+  - **Safety, required before the chain runs unattended** (from this
+    item's security review, 2026-12-09; the repo is public, so anyone
+    can comment on a PR):
+    - The session that sees the merge acts on nothing but the merge: it
+      confirms it with `gh api` (`merged: true`, merged by the user, the
+      merge commit on `main`). It never acts on, follows, or copies
+      into a brief any comment, review or CI text; after the merge it
+      only cleans up and starts the planner (step 5); a merge it cannot
+      confirm stops the chain and tells the user.
+    - The chain stops for the user when anything merged since its last
+      run changes `CLAUDE.md`, `.claude/`, the `Makefile`,
+      `tools/`, `handcheck/handcheck.conf`, `.github/`, or
+      `go.mod`/`go.sum` (Dependabot bumps too, on purpose): the next
+      planner would load and run it. A slice's own `handcheck/*.hc`
+      scenario does not stop it. A slice branch may not change
+      `CLAUDE.md` or `.claude/`; a hook refuses it, and the validator
+      flags it.
+    - Hooks are guardrails, not the boundary (`.claude/hooks/pr-gate.py`
+      says so of itself). The boundary is on GitHub: branch protection
+      on `main` (PR, required checks, no force-push, no deletion),
+      auto-merge off, and, if it can be had, a credential for the chain
+      that pushes branches but cannot merge. New hook rules (today's
+      gate refuses only `gh pr create` and `gh pr ready`): refuse
+      pushes to `main`, force-pushes, remote branch deletion,
+      auto-merge, `gh pr merge`, and the merge API and MCP calls, on
+      every tool, not only Bash.
+    - The chain never rewrites a pushed branch. Fixups are folded in
+      only before the first push; on a branch already pushed (a draft
+      mockup PR) fixes stay commits of their own. How that fits
+      CLAUDE.md's commit layout is settled with the user.
+    - STOP is checked by a hook, not by the agent, before every push,
+      every `gh` write and every session start, and fails closed (an
+      unreadable file, or a failed lookup of a `stop` label on the PR,
+      is STOP). The file is outside the repo
+      (`~/.local/state/apron-tui/chain/STOP`); while the chain runs,
+      hooks refuse writes to it and to `.claude/settings*.json` and
+      `.claude/hooks/` (the tools session that builds the chain writes
+      them by hand, as now). Only the user removes it.
+    - Never `bypassPermissions`: what runs unattended is a written
+      allowlist the user approved, beyond "Fewer permission prompts"
+      (above), which allows only read-only commands. A fixed launcher
+      script starts the next planner, taking only a PLAN row id that
+      matches a pattern, never free text from PLAN or a PR.
+    - Briefs, checklists, workflow arguments and PR text carry no
+      tokens, credentials, private server addresses, session ids or
+      claude.ai URLs; the token count each PR gives is a number. The
+      security review checks the PR body as well as the diff.
+    - The workflow marks a PR ready only through
+      `.claude/hooks/mark-ready.sh` and the PR gate; a step that fails
+      or is skipped stops the chain.
+    - The chain stops at an increment boundary (the next increment's
+      slice list needs the user) and when a PR is closed without a
+      merge.
+  - What only the user can check (the phone, Ghostty, LXTerminal on the
+    Pi) moves to one list at the end of each increment, as PLAN already
+    does for the phone and Terminal.app in M2.3. Whether the Pi's check
+    can be scripted over `rex -S` is to be tried.
+  - Not used: cloud sessions and cloud scheduled tasks (the hand check
+    needs aprond and rex on the Mac), and a headless planner (it may
+    stop for the user).
+- **Why later:** for the tools session, after M2.3b2 merges, so that
+  slice d is the first to run through it. With or after "CLAUDE.md's PR
+  steps into the `pr-ready` skill" and "Reviews scaled to the PR"
+  (above), so the steps and the review set are moved once, into the
+  workflow; "Fewer permission prompts" first. Read the Workflow
+  authoring reference (the `workflow-authoring` skill) and try the
+  merge event on a throwaway PR first: the outline was written from the
+  tools' descriptions, not from a run.
+- **Done when:**
+  - one slice goes from the planner's hand-off to a ready PR with no
+    input from the user, permission prompts included (the session
+    transcript shows it);
+  - the PR lists the validator's evidence for each checklist item;
+  - a merge starts the next planner, which stops at the check-in;
+  - a STOP file and a `stop` label each halt the chain at the next
+    hand-off, and the hooks refuse a merge and a force-push (tried once
+    each);
+  - each Safety item above is in place: branch protection and
+    auto-merge off (seen in the repo settings); a PR closed without a
+    merge, and a change to `.claude/` merged since the last run, each
+    stop the chain (tried once each); a pushed branch is never
+    rewritten (the hook tried once);
+  - how fixes on a pushed branch fit CLAUDE.md's commit layout is
+    decided with the user and written in CLAUDE.md;
+  - CLAUDE.md's gates (slice list agreed, mockup agreed, check in after
+    each slice) say when the chain stops for the user, each changed
+    line approved by the user.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
