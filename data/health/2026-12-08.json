@@ -1,22 +1,22 @@
 {
  "date": "2026-12-08",
- "commit": "1b1d6ad0d5d345647bd1d34e875a35501d5d0267",
+ "commit": "321fdd9e1228ae1042929e2ad544d831e359c6b0",
  "lines": {
   "ci": 851,
-  "docs": 13450,
+  "docs": 13499,
   "integration": 427,
-  "production": 24569,
-  "testdata": 6822,
+  "production": 24917,
+  "testdata": 6955,
   "testinfra": 794,
-  "tests": 33436,
-  "tooling": 12784,
-  "website": 14907
+  "tests": 33933,
+  "tooling": 12801,
+  "website": 15325
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 8492,
-   "tests": 8111
+   "code": 8840,
+   "tests": 8608
   },
   {
    "path": "internal/client",
@@ -102,8 +102,8 @@
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 1314,
- "avg_cyclo": 5.43,
+ "funcs": 1335,
+ "avg_cyclo": 5.42,
  "hot": [
   {
    "score": 98,
@@ -112,16 +112,16 @@
    "at": "internal/ui/prefs.go:231"
   },
   {
+   "score": 71,
+   "pkg": "ui",
+   "func": "(*Shell).status",
+   "at": "internal/ui/view.go:754"
+  },
+  {
    "score": 70,
    "pkg": "main",
    "func": "(*pageSignIn).wait",
    "at": "cmd/apron-tui/signin.go:642"
-  },
-  {
-   "score": 68,
-   "pkg": "ui",
-   "func": "(*Shell).status",
-   "at": "internal/ui/view.go:727"
   },
   {
    "score": 57,
@@ -183,7 +183,7 @@
   },
   {
    "file": "internal/ui/view.go",
-   "lines": 1019
+   "lines": 1054
   },
   {
    "file": "internal/ui/pane.go",
