@@ -20,14 +20,13 @@ import (
 // agreed options): typing, a draft per room in memory only (§4.6), the
 // input growing with its text to a third of the pane, Return and Ctrl+J,
 // return_key and /set return, and sending through the session's outbox
-// (§5.4). Until slice b2 draws the outbox's rows, a message shows when its
-// broadcast arrives, the status bar counts what waits, and a failed post
-// becomes a note in its room that holds its text (decision 4A).
+// (§5.4). The outbox's rows, its count and Ctrl+C's question are
+// outbox.go's (slice M2.3b2).
 //
 // Each choice of the mockup is in one place here, so that it can change
 // with feedback: inputShare (how far the input grows), crlfWindow, the
-// texts of notes and notices (failureText, setReturn, command), and the
-// status bar's words (unsentText, the hints in view.go).
+// texts of notes and notices (setReturn, command), and the status bar's
+// words (the hints in view.go).
 
 // draftState is a room's draft while another room is current: its text
 // and the cursor, as runes after it.
@@ -44,12 +43,6 @@ const (
 	returnCR                              // /set return cr
 	returnLF                              // /set return lf
 )
-
-// postRef names a post of server srv's outbox.
-type postRef struct {
-	srv int
-	key uint64
-}
 
 const (
 	// crlfWindow: a \n this soon after a \r is the same key press, the
@@ -382,169 +375,6 @@ func (m *Shell) setReturn(v string) tea.Cmd {
 	}
 	m.addOwn(m.cur, text, false, false)
 	return nil
-}
-
-// unsent counts the posts not yet confirmed, on every server (the status
-// bar's "2 unsent").
-func (m *Shell) unsent() int {
-	n := 0
-	for _, s := range m.servers {
-		n += s.unsent
-	}
-	return n
-}
-
-// unsentText is the status bar's count; "" for none.
-func (m *Shell) unsentText() string {
-	if n := m.unsent(); n > 0 {
-		return fmt.Sprint(n) + " unsent"
-	}
-	return ""
-}
-
-// outboxEvent applies server i's outbox. Until slice b2 draws its rows, a
-// failed post leaves the outbox at once, so that it does not hold its
-// room's queue with no key to act on it, and becomes a note in its room
-// that holds its text; when the room's input is empty, the text is back in
-// it (the mockup's decision 4A).
-func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
-	s := &m.servers[i]
-	n := 0
-	var cmd tea.Cmd
-	for _, e := range ev.Entries {
-		if e.State != client.Failed {
-			n++
-			continue
-		}
-		ref := postRef{i, e.Key}
-		if m.gone[ref] {
-			continue
-		}
-		if m.gone == nil {
-			m.gone = map[postRef]bool{}
-		}
-		m.gone[ref] = true
-		m.discardPost(i, e.Key)
-		if c := m.failed(i, e); c != nil {
-			cmd = c
-		}
-	}
-	s.unsent = n
-	if m.unsent() == 0 {
-		m.quitArmed = false
-	}
-	return cmd
-}
-
-// discardPost takes a post out of server i's outbox.
-func (m *Shell) discardPost(i int, key uint64) {
-	switch {
-	case m.discard != nil:
-		m.discard(i, key)
-	case m.servers[i].session != nil:
-		m.servers[i].session.DiscardSend(key)
-	}
-}
-
-// failed shows a failed post: a note in its room, and the text back in the
-// room's input when that is empty. With no room to show the note in yet,
-// the note waits for one of its server's rooms, and the status bar says
-// the post failed.
-func (m *Shell) failed(i int, e client.OutboxEntry) tea.Cmd {
-	ref := roomRef{i, e.Post.RoomID}
-	if m.roomOf(ref) == nil {
-		ref = roomRef{i, ""}
-		if m.cur.srv == i && m.roomOf(m.cur) != nil {
-			ref = m.cur
-		}
-	}
-	// S-M11: a failed send returned to the input goes through Block.
-	back := cleanTyped(sanitize.Block(e.Post.Text).String())
-	if strings.HasPrefix(back, "/") {
-		back = "/" + back // it was typed as //x: Enter sends it as a message again
-	}
-	put := false
-	if ref == m.cur || ref.id == "" && m.cur.srv == i {
-		if len(m.draft) == 0 {
-			m.draft, m.back, put = []rune(back), 0, true
-		}
-	} else if d := m.drafts[ref]; ref.id != "" && len(d.text) == 0 {
-		if m.drafts == nil {
-			m.drafts = map[roomRef]draftState{}
-		}
-		m.drafts[ref], put = draftState{text: []rune(back)}, true
-	}
-	text, maybe := failureText(e.Failure, !e.Written.IsZero(), m.glyphs().ell)
-	why := text
-	switch {
-	case put && maybe:
-		// N4: sending it again takes a new id, which the server cannot
-		// deduplicate; the room shows whether it came.
-		text += " — the text is back in the input: check the room before sending it again"
-	case put:
-		text += " — the text is back in the input"
-	}
-	var b strings.Builder
-	b.WriteString(text + ":")
-	for l := range strings.SplitSeq(e.Post.Text, "\n") {
-		b.WriteString("\n  " + l)
-	}
-	if ref.id == "" {
-		m.pend(pendNote{srv: i, text: b.String()})
-		return m.sayErr(m.servers[i].name().String() + ": " + why)
-	}
-	m.addOwn(ref, b.String(), false, false)
-	return nil
-}
-
-// failureText says why a post failed, in the note's words, and whether it
-// may have been posted after all. written: the post was written at least
-// once. The server's message is drawn through sanitize with the note.
-func failureText(f *client.Failure, written bool, ell string) (string, bool) {
-	if f == nil {
-		return "not sent", false
-	}
-	switch f.Cause {
-	case client.TooLarge:
-		return "not sent: too large for the server", false
-	case client.RateLimited:
-		text := "not sent: the server asked to wait three times in a row"
-		if f.Err != nil {
-			// N113: until b2, the wait is not kept; the note gives it.
-			if d, ok := f.Err.RetryAfter(); ok && d > 0 {
-				text += "; wait " + waitText(d) + " before sending it again"
-			}
-		}
-		return text, false
-	case client.Expired:
-		// N4: written, but no answer before the connection dropped, and
-		// the next sign-in came too late to send it again safely.
-		return "may not have been sent: the connection dropped before the server answered", true
-	case client.InvalidReply:
-		return "may not have been sent: the server's answer was not understood", true
-	case client.OtherUser:
-		// N4, N114: a post written under the old user_id with no answer
-		// may have been posted; one never written was not.
-		lead := "not sent: "
-		if written {
-			lead = "may not have been sent: "
-		}
-		if f.SameAccount {
-			return lead + "your account's user id changed", written
-		}
-		return lead + "you are signed in as another user now", written
-	}
-	if f.Err != nil {
-		msg := f.Err.Message
-		if r := []rune(msg); len(r) > 200 {
-			msg = string(r[:199]) + ell
-		}
-		if n := f.Err.Name(); n != "" {
-			return "not sent: " + msg + " (" + n + ")", false
-		}
-		return fmt.Sprintf("not sent: %s (error %d)", msg, f.Err.Code), false
-	}
-	return "not sent", false
 }
 
 // swapDraft keeps each room's draft (docs/DESIGN.md §8.2: the draft is per

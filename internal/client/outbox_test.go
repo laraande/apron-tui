@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -255,12 +256,16 @@ func TestN4_ResendOnlyWithin60s(t *testing.T) {
 				}
 				c = reconnectAs(h, c, "guest_1")
 				if !tc.resent {
-					if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Expired {
+					if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Expired || !e.MayBePosted {
 						t.Fatalf("at the sign-in: %+v", e)
 					}
 					resumeGeneral(t, c)
 					noPost(t, c, "expired")
 					h.s.RetrySend(k)
+					// R keeps the mark: the server may have the first write.
+					if e := h.entryOf(k); !e.MayBePosted {
+						t.Fatalf("after R: %+v", e)
+					}
 				} else {
 					noPost(t, c, "before the recovery")
 					if e := h.entryOf(k); e.State != Unconfirmed {
@@ -685,7 +690,7 @@ func FuzzOutboxReply(f *testing.F) {
 	f.Add(int64(0), []byte(nil), 0, true)
 	f.Fuzz(func(t *testing.T, code int64, data []byte, retries int, ok bool) {
 		s := &Session{obPoke: make(chan struct{}, 1)}
-		l := &loop{s: s}
+		l := &loop{s: s, st: &sessionState{store: store.New(store.Config{})}}
 		e := &entry{key: 1, post: Post{Text: "keep"}, reqID: "r1", state: Sending, retries: retries % MaxRetryAfters}
 		s.ob.entries = []*entry{e}
 		var err error
@@ -755,7 +760,7 @@ func TestOutboxWriteFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
-			l := &loop{s: s}
+			l := &loop{s: s, st: &sessionState{store: store.New(store.Config{})}}
 			l.life = t.Context()
 			l.conn = proto.NewConn(failingTransport{}, nil, nil)
 			if tc.closed {
@@ -1032,7 +1037,7 @@ func TestN115_ConfirmedCarriesMessageID(t *testing.T) {
 				}
 			}
 		}
-		if got := confirmed(); len(got) != 1 || got[0].Key != k || got[0].MessageID != "101" || got[0].Resent || got[0].Post.Text != "once" {
+		if got := confirmed(); len(got) != 1 || got[0].Key != k || got[0].MessageID != "101" || got[0].Resent || got[0].Held || got[0].Post.Text != "once" {
 			t.Fatalf("confirmed %+v", got)
 		}
 
@@ -1043,6 +1048,24 @@ func TestN115_ConfirmedCarriesMessageID(t *testing.T) {
 		c.Reply(takePost(t, c, "twice").ID, `{"message_id":"bad id"}`)
 		if got := confirmed(); len(got) != 1 || got[0].Key != k2 || got[0].MessageID != "" || !got[0].Resent {
 			t.Fatalf("after a resend: %+v", got)
+		}
+		// Its broadcast came first: the store holds it (Held), so the UI
+		// has no sent row to show.
+		kb := send(t, h, "general", "seen")
+		id := takePost(t, c, "seen").ID
+		c.Notify("message", m("102", "102", "general"))
+		c.Reply(id, `{"message_id":"102"}`)
+		if got := confirmed(); len(got) != 1 || got[0].Key != kb || !got[0].Held {
+			t.Fatalf("after its broadcast: %+v", got)
+		}
+		// Only embedded in a reply that came first (found in the M2.3b2
+		// code review): no row of the room (N25), so not Held.
+		ke := send(t, h, "general", "quoted")
+		id = takePost(t, c, "quoted").ID
+		c.Notify("message", `{"message_id":"104","log_id":"104","room_id":"general","from":{"user_id":"u"},"body":{"text":"re"},"reply_to":`+m("103", "103", "general")+`}`)
+		c.Reply(id, `{"message_id":"103"}`)
+		if got := confirmed(); len(got) != 1 || got[0].Key != ke || got[0].Held {
+			t.Fatalf("only embedded: %+v", got)
 		}
 		h.cancel()
 		<-h.done
@@ -1156,5 +1179,18 @@ func TestN113_WaitKeptAcrossIdentityRoundTrip(t *testing.T) {
 	l.outboxSignedIn("a")
 	if e.state != Queued || !e.retryAt.Equal(at) {
 		t.Errorf("back: %v, wait %v, want %v", e.state, e.retryAt, at)
+	}
+}
+
+// N4, N114: a post failed by an identity change after a write may have
+// been posted (MayBePosted); one never written was not.
+func TestN114_OtherUserMayBePosted(t *testing.T) {
+	ob := &outbox{user: "guest_2"}
+	written := &entry{key: 1, user: "guest_1", state: Unconfirmed, written: time.Now()}
+	never := &entry{key: 2, user: "guest_1", state: Queued}
+	ob.otherUser(written, false)
+	ob.otherUser(never, false)
+	if !written.view(false).MayBePosted || never.view(false).MayBePosted {
+		t.Errorf("written %v, never %v", written.maybe, never.maybe)
 	}
 }

@@ -103,7 +103,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved` | open, interim |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
-| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailureText` | open, interim; M2.3a: an `Expired` post, and one written before an `OtherUser` failure, is `may not have been sent`, and its note says to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns` | open, interim; M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -209,10 +209,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
-| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3a: until b2 a post failed by its third `retry_after` leaves the outbox at once, so the posts behind it are written and the wait is not kept; its note gives the wait (`TestFailureText`) |
-| N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3a's note says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id` |
-| N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; until b2 (M2.3a) a confirmed post with no broadcast shows nothing, as DESIGN §5.4 says |
+| N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
+| N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
+| N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
 | N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_OnlySetReturnIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2769,9 +2770,12 @@ answered with `retry_after`:
   sends it again with the same `id` (the user's choice, 2026-12-08),
   once that third answer's delay is over (also the user's choice, in
   the M2.3b1 spec review). The
-  row (decided in M2.3b1, design §5.4): `rate limited — sending again in
-  1m 20s · x discard`, a clock time past ten minutes, without the
-  server's message and without `R` while it waits. A `status` or `me
+  row (decided in M2.3b1, design §5.4; drawn in M2.3b2): `rate limited —
+  sending again in 1m 20s`, counting down, with `x` and `e` in the status
+  bar when selected, a clock time past ten minutes, without the
+  server's message and without `R` while it waits. A post failed by its
+  third `retry_after` stays as a failed row (M2.3b2), and its keys say
+  when `R` sends it: `R in 1m 20s`. A `status` or `me
   {status}` write never retries (D§5.4, D§8.14):
   they show the wait and leave the next request to the user, with a new
   `id` (D§8.14).
@@ -2787,7 +2791,11 @@ answered with `retry_after`:
   again.
 - Code and tests: M2.3b1, `internal/client/outbox.go`;
   `TestN113_RetryAfterWaitsAndResendsSameID`,
-  `TestN113_RetryAfterClampedAndIdentity`, `TestN113_WaitEndReported`.
+  `TestN113_RetryAfterClampedAndIdentity`, `TestN113_WaitEndReported`;
+  the row: `internal/ui/outbox.go`, `TestN113_RateLimitedRow`.
+- Observed (M2.3b2 hand check, 2026-12-09): aprond (`3b08304`) with
+  `--messages-per-minute 1` answers the second post of a minute with
+  `retry_after`.
 
 ### N114. Deduplication across a `user_id` change of the same account (§1.2, §3.3.3)
 
@@ -2804,8 +2812,18 @@ change runs as.
   operation with a new `id`; the row says it is the same account
   (`Failure.SameAccount`), so it does not read as someone else's
   sign-in. A post in flight waits for its answer (design §5.4).
-- Code and tests: `internal/client/outbox.go` (`outboxIdentity`);
-  `TestN114_SameAccountRenameFailsEntries`.
+- M2.3b2: the row reads `your account's user id changed`, or `may not
+  have been sent` for a post written under the old `user_id`
+  (`MayBePosted`), named by the user it was made as, and offers
+  `R send as @<user>`, also while the old user's `retry_after` runs.
+  A late confirmation for the old user (`Confirmed.User`) shows no sent
+  row under the new one.
+- Code and tests: `internal/client/outbox.go` (`outboxIdentity`,
+  `otherUser`), `internal/ui/outbox.go` (`outRowOf`, `outboxEvent`);
+  `TestN114_SameAccountRenameFailsEntries`,
+  `TestN114_OtherUserMayBePosted`,
+  `TestN114_OtherUserWrittenMayHaveBeenSent`,
+  `TestOutboxOtherUserNotWaiting`.
 
 ### N115. The result of a deduplicated `message` post (§1.2, §3.5.1)
 
@@ -2823,14 +2841,23 @@ also says a client does not depend on the broadcast.
   `history`, how does a client get the message it posted?
 - Interim (M2.3b1, the user's choice in its spec review): the result's
   `message_id` is reported with the post (`OutboxChanged.Confirmed`,
-  with `Resent` when it was written more than once). When the store
-  lacks that message, b2 shows a local notice, `sent; it will show when
-  the room reloads`, instead of dropping the row silently (design §5.4).
+  with `Resent` when it was written more than once, and `Held` when the
+  store held the message as the result came). When it did not, b2 keeps
+  the post's row as `sent · it shows here when the room reloads`, at full
+  strength, until the message is in the room's view (the M2.3b2
+  mockup's decision 5A), instead of dropping the row silently (design
+  §5.4).
+- `Held` relies on §1 Order: on the posting connection the broadcast
+  comes before the result, so a store without the message as the result
+  comes has missed the broadcast. A third case without a broadcast:
+  posting to a room the connection has not joined (§3.5.1, §3.5.3) gives
+  a result and no `message`; the sent row covers it too.
 - Observed: aprond (`3b08304`) answers the resend with the original
   `message_id` (`TestIntegrationOutbox`), 2026-12-08. Not observed yet:
   whether it broadcasts again. Observe both on aprond and the demo.
-- Code and tests: `internal/client/outbox.go` (`outboxReply`);
-  `TestN115_ConfirmedCarriesMessageID`.
+- Code and tests: `internal/client/outbox.go` (`outboxReply`),
+  `internal/ui/outbox.go` (`outboxEvent`, `outItems`);
+  `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage`.
 
 ### N116. Client-side commands and the server's, in one `/` namespace (§4.1)
 
@@ -2860,6 +2887,22 @@ own `/set return cr|lf` can never be reached from this client.
   (`handcheck/m2.3a.hc`), 2026-12-08.
 - Code and tests: `internal/ui/input.go` (`command`);
   `TestN116_OnlySetReturnIsLocal`.
+
+### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
+
+§3.5.1 lets a `message` post leave out `room_id` for the server's
+default room, and does not say which room that is; the client learns
+it only from the record. A room can also be left or deleted while a
+post to it waits for its result.
+
+- Question (upstream, clarification needed): may a client learn the
+  default room before posting to it (for example from `server`)?
+- Interim (M2.3b2, found in its spec review): such a post shows in the
+  server's first room while it waits, and once confirmed it gets no
+  `sent` row, since no room's view would ever clear it; the message
+  shows when its record arrives.
+- Code and tests: `internal/ui/outbox.go` (`postRoom`, `outboxEvent`);
+  `TestN117_NoSentRowWithoutRoom`.
 
 ## Closed
 

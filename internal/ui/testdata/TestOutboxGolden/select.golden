@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m                                                                           
+[7m3 [m[7m#general[m[7m             [m [2m│[m                                                                           
+[2m4 [m#ops                  [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mHome Lab[m                [2m│[m                                                                           
+[2mhome.example[m            [2m│[m                                                                           
+[2m8 [m#rm-1a07d4            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2m9 [m#rm-4f2a91            [2m│[m [1;32mAda[m  [2m14:21[m                                                                
+[2m  [m#rm-8c11e0            [2m│[m [2m▏ [mdeploy is done; anyone seeing errors?                                   
+[2m  [m#rm-c07e3b            [2m│[m                                                                           
+[2m  [m#rm-f3d2a6            [2m│[m [1;31mBob[m  [2m14:25[m                                                                
+                        [2m│[m [2m▏ [mall quiet on #ops                                                       
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mLars[m  [1;31mfailed: posting needs membership (denied)[m                           
+                        [2m│[m [1;31m✗ [mthe deploy broke the login page                                         
+                        [2m│[m                                                                           
+                        [2m│[m [2mLars[m  [2mwaiting for the message above[m                                       
+                        [2m│[m [2m┆ [m[2mrolling back now[m                                                        
+                        [2m│[m                                                                           
+                        [2m│[m [2mLars[m  [2mwaiting for the message above[m                                       
+                        [2m│[m [1;7m▶ [m[2mback in 10 min[m                                                          
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[2m› [m                                                                                                  
+[1;43;30m SELECT [m live[2m · [mExample Chat[2m · [m3 unsent[2m · [m[1;31m1 failed[m        [2mR retry the one above · x discard · e edit[m
+-- no cursor

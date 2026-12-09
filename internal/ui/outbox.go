@@ -1,0 +1,583 @@
+package ui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The outbox's rows (docs/DESIGN.md §5.4; slice M2.3b2, the agreed options
+// of docs/mockups/m2.3b2-outbox.html): each post that waits is a row at
+// the bottom of its room, after the last message, in the order sent. Its
+// header has your name and, where a message has its time, the state's
+// words (decision 1A); its text is behind a gutter of its own, ┆ (ASCII
+// .) while it waits and ✗ (ASCII !) once it failed. A waiting row is dim;
+// a failed one has its words in red and its text at full strength. In
+// selection mode R retries, x discards and e edits it, and the status bar
+// lists what the selected row offers (decision 2B). A post that got its
+// result while the store lacks its message stays as a sent row until the
+// message arrives (decision 5A, N115). The rows are not stored and do
+// not count as unread.
+
+// postBase puts the outbox's rows after every other item of a room: past
+// the failure notice at lastKey, whose n counts the client's notices.
+const postBase = 1 << 40
+
+// outRow is an outbox row of a pane: a post that waits, or one that was
+// posted and whose message the room lacks (sent).
+type outRow struct {
+	e    client.OutboxEntry
+	sent bool
+	// words are the header's, in style st; keys are what the row offers,
+	// for the status bar ("" for none), and short the same as letters, for
+	// a narrow one.
+	words       string
+	st          style
+	keys, short string
+	// What R, x and e do on it; attention: failed, or no reply for 30 s
+	// (the input's `↑ retry or discard`).
+	retry, discard, edit, attention bool
+}
+
+// sentNote is a post that was posted while its room lacked the message
+// (N115): its row stays until the message is in the room's view.
+type sentNote struct {
+	key  itemKey
+	at   time.Time
+	id   store.LogID
+	text string
+	form string // the post's format, as it was sent
+}
+
+// maxSent bounds the sent rows a room keeps.
+const maxSent = 50
+
+// outboxEvent applies server i's outbox: its entries are the rows, and a
+// confirmed post whose message the store lacked becomes a sent row
+// (N115).
+func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
+	s := &m.servers[i]
+	s.outbox = ev.Entries
+	for _, c := range ev.Confirmed {
+		id, err := proto.ParseLogID(c.MessageID)
+		if c.Held || err != nil || (c.User != "" && c.User != s.youID) {
+			// A late answer for a user signed out since: that user's
+			// message, not one to show as this user's.
+			continue
+		}
+		ref := roomRef{i, c.Post.RoomID}
+		if m.roomOf(ref) == nil {
+			// N117: a post to no room (the server's default) or to a room
+			// gone since has no pane whose view would clear the row.
+			continue
+		}
+		p := m.paneOf(ref)
+		m.seq++
+		// Keyed by its message_id: the row sorts where the message will.
+		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, text: c.Post.Text, form: c.Post.Format})
+		if len(p.sent) > maxSent {
+			p.sent = p.sent[1:]
+		}
+		p.dirty = true
+	}
+	if c := m.confirm; c != nil && c.quit {
+		// Ctrl+C's question says the count as it is now; with nothing
+		// left unsent it has nothing to ask.
+		if n, _, _, _ := m.unsent(); n == 0 {
+			return m.answer(false)
+		}
+		c.lead = m.quitLead()
+	}
+	return nil // Update asks for outTick
+}
+
+// outTickMsg redraws the rows that count down a retry_after wait.
+type outTickMsg struct{}
+
+// outTick asks for a redraw in a second while a post of the current room
+// waits out a retry_after (its row counts down); nil otherwise, or while
+// one is asked for already.
+func (m *Shell) outTick() tea.Cmd {
+	if m.outTicking {
+		return nil
+	}
+	now := m.clock()
+	for _, e := range m.postsAt(m.cur) {
+		if e.RetryAt.After(now) {
+			m.outTicking = true
+			return tea.Tick(time.Second, func(time.Time) tea.Msg { return outTickMsg{} })
+		}
+	}
+	return nil
+}
+
+// unsent counts the posts in the outboxes of every server, failed ones
+// too: the status bar's `3 unsent`, and what Ctrl+C asks about.
+func (m *Shell) unsent() (n, failed, written int, noReply bool) {
+	for _, s := range m.servers {
+		for _, e := range s.outbox {
+			n++
+			switch e.State {
+			case client.Failed:
+				failed++
+			case client.Sending, client.Unconfirmed:
+				// Written with no answer: it may still be posted.
+				written++
+			}
+			noReply = noReply || e.NoReply
+		}
+	}
+	return n, failed, written, noReply
+}
+
+// countLine is the status bar's count (decision 3A): `3 unsent · 1
+// failed`, failed in red, and `no reply` while a post has waited 6 s for
+// its answer (V-UX-12); nil for none.
+func (m *Shell) countLine() line {
+	n, failed, _, noReply := m.unsent()
+	sep := glyph(m.glyphs().sep, stFaint)
+	var l line
+	add := func(s seg) {
+		if len(l) > 0 {
+			l = append(l, sep)
+		}
+		l = append(l, s)
+	}
+	if n > 0 {
+		add(glyph(fmt.Sprint(n)+" unsent", stPlain))
+	}
+	if failed > 0 {
+		add(glyph(fmt.Sprint(failed)+" failed", stFailed))
+	}
+	if noReply {
+		add(glyph("no reply", stWarn))
+	}
+	return l
+}
+
+// firstRoom is server i's first room in the sidebar.
+func (m *Shell) firstRoom(i int) (roomRef, bool) {
+	for _, r := range m.order {
+		if r.ref.srv == i {
+			return r.ref, true
+		}
+	}
+	return roomRef{}, false
+}
+
+// postRoom is the pane a post of server i to room shows in: the room's;
+// for a room that is gone, or a post without a room, the server's first
+// room (a server without rooms has the one it learned); with none, the
+// server's own placeholder pane.
+func (m *Shell) postRoom(i int, room string) roomRef {
+	if r := (roomRef{i, room}); m.roomOf(r) != nil {
+		return r
+	}
+	if r, ok := m.firstRoom(i); ok {
+		return r
+	}
+	return roomRef{i, ""}
+}
+
+// postsAt are the outbox entries that show in ref's pane, in the order
+// sent.
+func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
+	if ref.srv < 0 || ref.srv >= len(m.servers) {
+		return nil
+	}
+	var out []client.OutboxEntry
+	for _, e := range m.servers[ref.srv].outbox {
+		if m.postRoom(ref.srv, e.Post.RoomID) == ref {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// syncOut gives ref's pane its outbox rows as of now, and marks it to be
+// built again when what they draw changed: their state, their words
+// (a wait counts down), or their keys.
+func (m *Shell) syncOut(ref roomRef, p *paneData) {
+	now := m.clock()
+	var outs []outRow
+	var b strings.Builder
+	for _, e := range m.postsAt(ref) {
+		o := m.outRowOf(ref.srv, e, now)
+		outs = append(outs, o)
+		fmt.Fprintf(&b, "%d\x00%s\x00%d\x00%s\n", e.Key, o.words, o.st, o.keys)
+	}
+	if stamp := b.String(); stamp != p.outStamp {
+		p.outs, p.outStamp, p.dirty = outs, stamp, true
+	}
+}
+
+// outRowOf is entry e's row of server i at now: the words of DESIGN §5.4,
+// and the keys the mockup's smaller choices give each state.
+func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
+	g := m.glyphs()
+	s := &m.servers[i]
+	o := outRow{e: e, st: stFaint, discard: true}
+	keys := func(k ...string) string {
+		var short []string
+		for _, s := range k {
+			short = append(short, s[:1])
+		}
+		o.short = strings.Join(short, " ")
+		return strings.Join(k, g.sep)
+	}
+	waiting := e.RetryAt.After(now)
+	switch {
+	case e.State == client.Failed:
+		o.words, o.st = m.failWords(e), stFailed
+		o.retry, o.edit, o.attention = true, true, true
+		r, other := "R retry", false
+		if f := e.Failure; f != nil && f.Cause == client.OtherUser && s.youID != "" && f.MadeAs != s.youID {
+			// §1.2: a new operation, as the user signed in now; a wait
+			// for the old user's retry_after does not apply to it.
+			r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
+		}
+		o.keys = keys(r, "x discard", "e edit")
+		if waiting && !other {
+			// N113: R waits out the third retry_after's delay.
+			o.keys = keys("x discard", "e edit", "R in "+m.waitWords(e.RetryAt, now))
+		}
+	case waiting:
+		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
+		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again in "+m.waitWords(e.RetryAt, now), stWarn, true
+		o.keys = keys("x discard", "e edit")
+	case e.Held:
+		// V-UX-7: R acts on the head of the queue.
+		o.words, o.retry, o.edit = "waiting for the message above", true, true
+		o.keys = keys("R retry the one above", "x discard", "e edit")
+	case e.State == client.Queued:
+		o.words, o.edit = "queued", true
+		if s.state != client.Live && s.state != client.Listing {
+			o.words = "queued (offline)"
+		}
+		if e.MayBePosted {
+			// N4: sent again after a failure that may have posted it.
+			o.words += g.dash + "it may have been posted already"
+		}
+		o.keys = keys("x discard", "e edit")
+	case e.Stalled:
+		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
+		o.keys = keys("R retry", "x discard")
+	default:
+		// Sending or unconfirmed: written, no answer yet. e is not offered:
+		// it may still be posted (x first).
+		o.words = "sending" + g.ell
+		o.keys = keys("x discard")
+	}
+	return o
+}
+
+// waitWords is how long a retry_after wait has left: `45s` under a minute,
+// then `1m 20s`, and past ten minutes the clock time, `at 14:52`.
+func (m *Shell) waitWords(at, now time.Time) string {
+	sec := int((at.Sub(now) + time.Second - 1) / time.Second)
+	switch {
+	case sec < 60:
+		return fmt.Sprintf("%ds", sec)
+	case sec <= 600:
+		return fmt.Sprintf("%dm %02ds", sec/60, sec%60)
+	}
+	return "at " + at.In(m.zone()).Format("15:04")
+}
+
+// failWords say why a post failed, for its row (the mockup's smaller
+// choices). The server's message goes through sanitize.Line and is cut at
+// 200 characters; a code this client does not know is given as a number
+// (item 30).
+func (m *Shell) failWords(e client.OutboxEntry) string {
+	f := e.Failure
+	if f == nil {
+		return "failed"
+	}
+	written := !e.Written.IsZero()
+	switch f.Cause {
+	case client.TooLarge:
+		return "failed: too large for the server"
+	case client.RateLimited:
+		return "failed: rate limited three times in a row"
+	case client.Expired:
+		// N4: written, and the next sign-in came too late to send it
+		// again safely.
+		return "may not have been sent: no answer before the connection dropped"
+	case client.InvalidReply:
+		return "may not have been sent: the server's answer was not understood"
+	case client.OtherUser:
+		// N4, N114: one written under the old user_id may have been
+		// posted; one never written was not.
+		lead := "failed: "
+		if written {
+			lead = "may not have been sent: "
+		}
+		if f.SameAccount {
+			return lead + "your account's user id changed"
+		}
+		return lead + "signed in as another user"
+	}
+	if f.Err == nil {
+		return "failed"
+	}
+	msg := sanitize.Line(f.Err.Message).String()
+	if r := []rune(msg); len(r) > 200 {
+		msg = string(r[:199]) + m.glyphs().ell
+	}
+	if n := f.Err.Name(); n != "" {
+		return "failed: " + msg + " (" + n + ")"
+	}
+	return fmt.Sprintf("failed: %s (error %d)", msg, f.Err.Code)
+}
+
+// outItems are p's outbox rows as items: the sent rows where they were
+// posted, the waiting ones after everything. A sent row goes once its
+// message is in the view.
+func (p *paneData) outItems() []item {
+	var items []item
+	if len(p.sent) > 0 && p.view != nil {
+		have := map[store.LogID]bool{}
+		for _, r := range p.view.Rows {
+			if r.Kind == store.RowMessage {
+				have[r.Msg.ID] = true
+			}
+		}
+		p.sent = slices.DeleteFunc(p.sent, func(s sentNote) bool { return have[s.id] })
+	}
+	for _, s := range p.sent {
+		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, st: stFaint}, m: postMessage(s.text, s.form)})
+	}
+	for k := range p.outs {
+		o := &p.outs[k]
+		items = append(items, item{key: itemKey{lastKey, postBase + int(o.e.Key), 0}, at: o.e.Written, out: o, m: postMessage(o.e.Post.Text, o.e.Post.Format)})
+	}
+	return items
+}
+
+// postMessage is a post's text as render draws a message.
+func postMessage(text, format string) proto.Message {
+	return proto.Message{Body: &proto.Body{Text: proto.Some(text), Format: proto.Some(format)}}
+}
+
+// outLines draws an outbox row at width w (decision 1A): the header, your
+// name and the state's words where a message has its time; then the text,
+// rendered as it will be posted, behind the row's own gutter mark. A sent
+// row has the ordinary gutter and its text at full strength.
+func (m *Shell) outLines(p *paneData, it *item, w int) []line {
+	o := it.out
+	g := m.glyphs()
+	s := &m.servers[m.cur.srv]
+	name, by := sanitize.Line("you"), s.youID
+	if f := o.e.Failure; f != nil && f.Cause == client.OtherUser && f.MadeAs != "" {
+		// Made as the user before: named by its user_id, the only name
+		// kept of it.
+		name, by = sanitize.Ident(f.MadeAs), f.MadeAs
+	} else if s.youID != "" {
+		name = authorName(&proto.User{UserID: s.youID, Name: proto.Some(s.youName)}, false)
+	}
+	nameSt := stFaint
+	if o.sent || o.e.State == client.Failed {
+		nameSt = authorStyle(by)
+	}
+	words := o.words
+	if o.sent {
+		words = "sent" + g.sep + "it shows here when the room reloads"
+	}
+	ws := wrapFirst(words, max(w-name.Width()-2, 1), max(w-3, 1))
+	out := []line{{sp(name, nameSt), glyph("  ", stPlain), glyph(ws[0], o.st)}}
+	for _, l := range ws[1:] {
+		out = append(out, line{glyph("   ", stPlain), glyph(l, o.st)})
+	}
+	mark, markSt := g.pend, stFaint
+	if o.e.State == client.Failed {
+		mark, markSt = g.fail, stFailed
+	}
+	for _, rl := range m.body(p, it, w) {
+		l := fromRender(rl, m.opts.NoColor)
+		if !o.sent {
+			for j, sg := range l {
+				switch {
+				case sg.gutter:
+					t := strings.Replace(sg.text.String(), m.gutterGlyph(), mark, 1)
+					l[j] = seg{text: sanitize.Line(t), st: markSt, gutter: true}
+				case o.e.State != client.Failed:
+					l[j].sgr = sg.sgr.Faint()
+				}
+			}
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// wrapFirst wraps s at spaces: the first line to w1 cells, the others to
+// w2.
+func wrapFirst(s string, w1, w2 int) []string {
+	first := wrapWords(s, w1)
+	if len(first) == 1 {
+		return first
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(strings.Join(strings.Fields(s), " "), first[0]))
+	return append([]string{first[0]}, wrapWords(rest, w2)...)
+}
+
+// selOut is the selected outbox row in selection mode; nil for none.
+func (m *Shell) selOut() *outRow {
+	items := m.items()
+	if !m.selecting() || !m.pv.hasSel || len(items) == 0 {
+		return nil
+	}
+	it := &items[index(items, m.pv.sel)]
+	if it.key != m.pv.sel || it.out == nil || it.out.sent {
+		return nil
+	}
+	return it.out
+}
+
+// outAttention reports whether a post of the current room needs you:
+// failed, or no reply for 30 s (decision 2B's `↑ retry or discard`).
+func (m *Shell) outAttention() bool {
+	now := m.clock()
+	for _, e := range m.postsAt(m.cur) {
+		if m.outRowOf(m.cur.srv, e, now).attention {
+			return true
+		}
+	}
+	return false
+}
+
+// retryPost is R on a selected outbox row (docs/DESIGN.md §5.4): the
+// session retries the room's failed posts, or the head the row waits
+// behind, or writes a stalled one again with its id.
+func (m *Shell) retryPost(o *outRow) {
+	if !o.retry {
+		return
+	}
+	i := m.cur.srv
+	switch {
+	case m.retrySend != nil:
+		m.retrySend(i, o.e.Key)
+	case m.servers[i].session != nil:
+		m.servers[i].session.RetrySend(o.e.Key)
+	}
+}
+
+// discardPost takes a post out of server i's outbox.
+func (m *Shell) discardPost(i int, key uint64) (client.OutboxEntry, bool) {
+	switch {
+	case m.discard != nil:
+		return m.discard(i, key)
+	case m.servers[i].session != nil:
+		return m.servers[i].session.DiscardSend(key)
+	}
+	return client.OutboxEntry{}, false
+}
+
+// discardRow is x: the post goes at once, without asking (the mockup's
+// smaller choices), and the status bar says so until the next key; one
+// written with no answer may still be posted.
+func (m *Shell) discardRow(o *outRow) tea.Cmd {
+	e, ok := m.discardPost(m.cur.srv, o.e.Key)
+	if !ok {
+		return nil
+	}
+	m.dropOut(m.cur.srv, e.Key)
+	if e.State == client.Sending || e.State == client.Unconfirmed {
+		return m.say("discarded; it may still be posted", stWarn)
+	}
+	if e.MayBePosted {
+		return m.say("discarded; it may have been posted", stWarn)
+	}
+	return m.say("discarded", stWarn)
+}
+
+// editRow is e: the post leaves the outbox and its text goes into the
+// input, before the draft there with a line break between, so that
+// nothing is lost; the input takes the keys. Not offered on a post that
+// was written and has no answer: it may still arrive.
+func (m *Shell) editRow(o *outRow) tea.Cmd {
+	if !o.edit {
+		return nil
+	}
+	// S-M11: text back into the input goes through Block.
+	back := []rune(cleanTyped(sanitize.Block(o.e.Post.Text).String()))
+	if len(back) > 0 && back[0] == '/' {
+		back = append([]rune{'/'}, back...) // typed as //x: Enter sends it as a message again
+	}
+	join := back
+	if len(m.draft) > 0 {
+		join = append(append(slices.Clip(back), '\n'), m.draft...)
+	}
+	if len(join) > maxDraft {
+		return m.sayErr("no room in the input for it: x discards it")
+	}
+	e, ok := m.discardPost(m.cur.srv, o.e.Key)
+	if !ok {
+		return nil
+	}
+	m.dropOut(m.cur.srv, e.Key)
+	m.draft, m.inTop = join, 0
+	m.setPos(len(back))
+	m.toInput()
+	if e.State == client.Sending || e.State == client.Unconfirmed {
+		// Written since the row was drawn: the call is forgotten, and the
+		// server may still post it.
+		return m.say("back in the input; it may still be posted: check the room before sending it again", stWarn)
+	}
+	if e.MayBePosted {
+		// N4: the failure left it unknown whether the room has it.
+		return m.say("it may have been posted: check the room before sending it again", stWarn)
+	}
+	return nil
+}
+
+// dropOut takes an entry out of server i's outbox as the shell holds it,
+// until the session's next OutboxChanged says the same.
+func (m *Shell) dropOut(i int, key uint64) {
+	s := &m.servers[i]
+	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
+}
+
+// quit is Ctrl+C: with posts in any outbox it asks first, in the question
+// row over the input (decision 4A): `2 unsent, 1 may still post · quit and
+// drop them? y/N`; a second Ctrl+C quits. A question open before it (a
+// paste) comes back on no.
+func (m *Shell) quit() tea.Cmd {
+	n, _, _, _ := m.unsent()
+	if n == 0 || (m.confirm != nil && m.confirm.quit) {
+		return tea.Quit
+	}
+	prev := m.confirm
+	q := &confirmState{lead: m.quitLead(), question: "quit and drop them? y/N", quit: true,
+		yes: func() tea.Cmd { return tea.Quit },
+		no: func() tea.Cmd {
+			if prev != nil {
+				m.ask(prev)
+			}
+			return nil
+		}}
+	if prev != nil && m.top() == modeConfirm {
+		m.confirm = q
+		return nil
+	}
+	m.ask(q)
+	return nil
+}
+
+// quitLead is the count Ctrl+C's question opens with.
+func (m *Shell) quitLead() string {
+	n, _, written, _ := m.unsent()
+	lead := fmt.Sprint(n) + " unsent"
+	if written > 0 {
+		lead += fmt.Sprintf(", %d may still post", written)
+	}
+	return lead
+}
