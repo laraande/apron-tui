@@ -800,6 +800,50 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   checked by hand; nothing that writes, pushes, or runs code from the
   network is allowed without a prompt.
 
+### Trim the per-call context floor
+
+- **What:** every call of every session starts with about 78k tokens of
+  context before any work (`/context`, 2026-12-09): 37.8k of MCP tools
+  loaded up front, 14.5k of built-in tools, 9.2k of CLAUDE.md files and
+  MEMORY.md, 7k of skills and 8.9k of system prompt and MCP
+  instructions. Each call reads all of it again: from the prompt cache,
+  which is cheaper per token, but every read counts in the session's
+  tokens, so the floor costs about as much as the work in a session of a
+  few hundred calls. Of the 37.8k,
+  about 31k is the `claude-code-remote` server (cloud sessions,
+  environments, scheduled tasks, PR subscriptions) and about 6.5k is
+  `claude-artifacts`; apron-tui's work runs locally (rex, aprond, `gh`)
+  and its mockups are on GitHub Pages, so neither is used here. About 4k
+  of the skills are claude.ai-synced ones this repo never uses (docx,
+  pptx, xlsx, google-workspace, learn, ...). Tools listed as deferred
+  (Linear, superlogical, ...) cost only their names in a list until one
+  is loaded.
+- **Proposal:**
+  - Turn `claude-code-remote` and `claude-artifacts` off for this
+    project (`/mcp`, or the project's settings with the `update-config`
+    skill, each change approved by the user), about 40k off every call:
+    at M2.3b2's 207 main-thread calls, about 8M tokens a session, and
+    compaction comes later.
+  - **First check the phone:** the user consults sessions from the
+    phone and wants to keep that. Find out whether reaching a local
+    session from the phone (Remote Control) depends on the
+    `claude-code-remote` MCP server or not, and whether a server turned
+    off for this project stays on for the others. Keep it on if the
+    phone needs it, or turn it on only for the sessions that need it
+    (the chain's trial of `subscribe_pr_activity`, below). Both are
+    claude.ai connectors, not `.mcp.json` servers, so whether either
+    can be turned off for one project is part of the check; if not,
+    the choice is all projects or none.
+  - Turn off the synced skills this repo doesn't use, if they can be
+    turned off per project.
+  - CLAUDE.md's share: see "CLAUDE.md's PR steps into the `pr-ready`
+    skill" (above).
+- **Why later:** the user's call (2026-12-09), after the phone check.
+- **Done when:** `/context` in a fresh session of this project shows the
+  loaded tools, skills and memory under about 40k; the phone still
+  reaches a session as before (tried once); the change and how to undo
+  it are written here.
+
 ### A planner, builder and validator chain for each slice
 
 - **What:** each slice now takes the user at every hand-off: agreeing
@@ -828,6 +872,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
      then the code, security and spec reviews in parallel, the fixes, a
      re-check that runs the validator again, and the PR marked ready.
      The NOTES.md Tracker is updated before the reviews, so they cover it.
+     Each fix is an agent's, one per finding or small group: it writes
+     the test, shows it fails without the fix (CLAUDE.md's scratch
+     worktree check), makes the fix as a `--fixup` commit
+     (CLAUDE.md), and returns the commit and the test's name, not its
+     logs. In the M2.3b2 code
+     session (PR #118) the main thread spent about 90 calls at about
+     150k each fixing 17 review findings this way by hand, more than a
+     third of the session.
   3. **Validator**, a custom agent (`.claude/agents/validator.md`,
      Sonnet; spec rules stay with the spec review): given the
      checklist, the mockup and the diff, never the builder's summary,
@@ -917,6 +969,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - one slice goes from the planner's hand-off to a ready PR with no
     input from the user, permission prompts included (the session
     transcript shows it);
+  - the planner session's median main context per call is under 150k,
+    and no agent of the workflow passes 200k (the `session-usage`
+    skill shows it; M2.3b2's code session: median 178k, max 367k);
   - the PR lists the validator's evidence for each checklist item;
   - a merge starts the next planner, which stops at the check-in;
   - a STOP file and a `stop` label each halt the chain at the next

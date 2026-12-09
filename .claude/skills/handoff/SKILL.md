@@ -1,9 +1,17 @@
 ---
 name: handoff
-description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
+description: End an apron-tui work session cleanly and give the user the prompt for the next one. Use after a PR merges, when a code session has committed its code and passed its hand check (pr-ready then runs in a fresh session), when the user asks whether to clear or what the next prompt should be, when the main context is past about 150k tokens, or when the user types /handoff.
 ---
 
 # handoff: close this session, brief the next
+
+A code session ends once its code is committed and its hand check
+passes: `pr-ready` (checks, reviews, fixes, the PR) runs in a fresh
+session, started by this skill's prompt. The M2.3 slices that built
+and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
+median main context of 178k to 257k per call (`session-usage-trend`
+in memory); the reviews' fixes on top of the build cost the most. Step 1
+doesn't apply then: the branch, its worktree and any draft PR stay.
 
 1. **Finish what a merge leaves.** If the branch's PR has merged:
    - remove the worktree and the local branch (`git worktree remove`; use
@@ -31,6 +39,9 @@ description: End an apron-tui work session cleanly and give the user the prompt 
    - what to read first (files and § numbers);
    - decisions already made, and the ones still open;
    - the first step (for a sliced increment: propose or confirm the slice
-     list before any code).
+     list before any code; for a session after the build: run `pr-ready`
+     on the branch, naming the hand check's report and the commit it
+     ran on, `git rev-parse HEAD`, since the report names aprond's
+     commit, not the branch's).
 5. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).
