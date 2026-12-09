@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: unsent messages (M2.3b2 mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review of one UI slice (unsent messages; same system as the M2.3a and c pages), for colleagues to give feedback on
+   IDEA a terminal whose server you drive by hand, with what happened and what went over the wire beside it, then each decision with its options
+   PICTURE terminal screens drawn by one small renderer; option samples as plain text
+   COLOUR aluminium ground, black ink, orange frame for the agreed option, dashed orange for a proposed one
+   TYPE Geist for the page, JetBrains Mono inside the terminals
+   LAYOUT controls across the top; the live terminal with its read panel and wire log; decisions; smaller choices; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2.sec{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;align-items:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.keys button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box p{font-size:14px;color:var(--mut);margin:0}
+.log{font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:0;padding:0;list-style:none;min-height:6em;overflow-wrap:anywhere}
+.log li{border-bottom:1px solid var(--line);padding:3px 0}
+.log li.old{color:var(--mut)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:13px "JetBrains Mono",ui-monospace,monospace;min-height:40px;min-width:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:active{background:var(--acc);color:#fff}
+.phonetype{display:flex;gap:8px;margin-top:10px;align-items:center}
+.phonetype input{flex:1;font:16px "JetBrains Mono",ui-monospace,monospace;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.phonetype label{font-size:14px;color:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--red:#ff6b6b;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent;position:relative}
+.term.liveterm{cursor:text;outline:none}
+.term.liveterm:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 14px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.term.phone pre{font-size:13px}
+.size{display:block;font:12px "JetBrains Mono",ui-monospace,monospace;color:color-mix(in srgb,var(--tfg) 40%,transparent);padding:0 14px 6px;user-select:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.b{font-weight:700}.f{opacity:.55}.bf{font-weight:700;opacity:.55}
+.dim{opacity:.32}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--mag);color:var(--tbg);font-weight:700}
+.rv{background:var(--tfg);color:var(--tbg)}
+.y{color:var(--yel)}.r{color:var(--red)}.g{color:var(--grn)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}.a4{color:var(--grn);font-weight:700}
+.cy{background:color-mix(in srgb,var(--cyn) 28%,transparent)}
+.nocolor .bi,.nocolor .bs{background:var(--tfg);color:var(--tbg)}
+.nocolor .y,.nocolor .r,.nocolor .g,.nocolor .a1,.nocolor .a2,.nocolor .a3,.nocolor .a4{color:inherit}
+.nocolor .cy{background:none;text-decoration:underline}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.pane.proposed{border:2px dashed var(--acc)}
+.proposed .tag{border-color:var(--acc);color:var(--ink)}
+.opt pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:600px){.bar{gap:8px;position:static}.seg button{padding:0 9px}}
+.act{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cb{background:color-mix(in srgb,var(--tfg) 12%,transparent)}
+.nocolor .cb{background:none}
+.cyx{background:color-mix(in srgb,var(--cyn) 28%,transparent)}
+.rb{color:var(--red);font-weight:700}
+.nocolor .rb{color:inherit}
+.nocolor .cyx{background:none}
+.keys .lbl{font-size:13px;color:var(--mut);align-self:center;min-width:6.5em}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #130 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M2.3b outbox</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Unsent messages</h1>
+<p class="lede">Slice <b>b2</b> of M2.3. Since slice b1, every message you send goes through the <b>outbox</b>: it waits there while the connection is down, is written again with the same request id after a short drop, and stays there when the server refuses it, so <b>its text is never lost</b> (DESIGN 5.4). Slice a showed none of that: a message appeared when the server sent it back, the status bar counted <code>2 unsent</code>, and a failed send became a note with its text.</p>
+<p class="lede">b2 draws each unsent message as a <b>row at the bottom of its room</b>, in the state it is in, and lets you act on it: <code>R</code> retry, <code>x</code> discard, <code>e</code> edit (the text back into the input). <code>Up</code> in an empty input selects the newest of them first. <code>Ctrl+C</code> asks before it quits while the outbox is not empty, with c's question row. You play the server here: send a message, then answer it, drop the connection, let time pass, or sign in as someone else. The <b>Set up</b> buttons go straight to each state.</p>
+<p class="lede">An <b>orange</b> frame marks the <b>agreed</b> option of each decision (2026-12-09: 1A, 2B, 3A, 4A, 5A, with the smaller choices below); the rest are alternatives. The bar at the top switches the live terminal between them.</p>
+
+<div class="bar" role="group" aria-label="Settings">
+  <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
+  <div class="ctl"><span>Rows (1)</span><div class="seg" data-k="look"><button data-v="head">A state in the header</button><button data-v="under">B a line under</button><button data-v="line">C one line each</button></div></div>
+  <div class="ctl"><span>R x e (2)</span><div class="seg" data-k="keys"><button data-v="row">A on the row</button><button data-v="bar">B in the status bar</button></div></div>
+  <div class="ctl"><span>Count (3)</span><div class="seg" data-k="count"><button data-v="both">A unsent · failed</button><button data-v="one">B unsent, red</button><button data-v="failed">C failed only</button></div></div>
+  <div class="ctl"><span>Ctrl+C (4)</span><div class="seg" data-k="quit"><button data-v="drop">A drop them?</button><button data-v="with">B quit with?</button><button data-v="anyway">C quit anyway?</button></div></div>
+  <div class="ctl"><span>Sent, not shown (5)</span><div class="seg" data-k="unseen"><button data-v="row">A the row stays</button><button data-v="note">B a note</button></div></div>
+  <div class="ctl"><span>Glyphs</span><div class="seg" data-k="glyphs"><button data-v="utf">UTF-8</button><button data-v="ascii">ASCII</button></div></div>
+  <div class="ctl"><span>Colour</span><div class="seg" data-k="color"><button data-v="on">On</button><button data-v="off">NO_COLOR</button></div></div>
+  <div class="ctl"><button class="act" id="restart" type="button">Start again</button></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term liveterm" id="term" tabindex="0" aria-label="apron-tui in #general; type a message and press Enter"><span class="size" id="sz"></span><pre id="scr"></pre></div>
+    <p class="hint" id="hint"></p>
+    <div class="keys" id="setups"></div>
+    <div class="keys" id="server"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>What happened</h3><ul class="log" id="log" aria-live="polite"></ul>
+      <p class="hint">Newest first: each key or server event, and what apron-tui did.</p></div>
+    <div class="box"><h3>On the wire</h3><ul class="log" id="wire" aria-live="polite"></ul>
+      <p class="hint"><code>→</code> apron-tui writes, <code>←</code> the server answers. The frames are shortened.</p></div>
+  </div>
+</div>
+
+<h2 class="sec">Decisions</h2>
+
+<section class="dec"><h3>1. How an unsent message looks</h3>
+<p>DESIGN 5.4 says a dimmed row at the bottom of the room, and gives each state's words: <code>queued (offline)</code>, <code>sending…</code>, <code>no reply yet</code>, <code>rate limited — sending again in 1m 20s</code>, <code>waiting for the message above</code>, <code>failed: &lt;reason&gt;</code>. Open is where the words go and what marks the row. In every option a pending row is dim, a failed one is red with its text in full strength (it needs you), and without colour the marks (<code>┆</code> and <code>✗</code>; ASCII <code>.</code> and <code>!</code>) carry it alone. Try "Set up: three, the first fails" and switch "Rows".</p>
+<div class="opts" id="dec1"></div></section>
+
+<section class="dec"><h3>2. Where R, x and e are offered</h3>
+<p>The keys work in selection mode, on the selected row (DESIGN 8.5). DESIGN 5.4 writes them into the row: <code>failed: … — R retry · x discard · e edit and resend · y copy</code>, which takes a second line at 72 columns and two on the phone, and offers keys that do nothing until you press <code>Up</code>. Either way, a selected row lists its keys in the status bar, as the selected notice does since M2.2e.</p>
+<div class="opts" id="dec2"></div></section>
+
+<section class="dec"><h3>3. The status bar's count, and slice a's note</h3>
+<p>Slice a's <code>2 unsent</code> counts the posts on every server that are not confirmed and not failed, since a failed post left the outbox at once and became a note. Now a failed post stays, with its row, until you act. In every option, the note goes: the row holds the text, and <code>e</code> brings it back into the input (slice a put it there by itself). A failed post in a room you are not looking at is shown by the count alone (sidebar marks are not part of this slice). <code>no reply</code>, yellow, follows the count while a post has waited 6 s (V-UX-12).</p>
+<div class="opts" id="dec3"></div></section>
+
+<section class="dec"><h3>4. The Ctrl+C question</h3>
+<p>In c's question row over the input, with the status bar's <code>y yes · n no</code>; <code>n</code>, <code>Esc</code> and <code>Enter</code> stay, and a second <code>Ctrl+C</code> quits (DESIGN 8.2). It counts every entry, failed ones too. A post that was written and has no answer yet may still be posted after you quit: the server may have it already. Send a message and press <code>Ctrl+C</code>.</p>
+<div class="opts" id="dec4"></div></section>
+
+<section class="dec"><h3>5. A post that was sent but does not show (N115)</h3>
+<p>When a post is written again after a drop, the server may answer with the message it already has, and send no copy of it to the room. In a room with history, recovery brings it back; on a server without <code>history</code>, or in a room whose recovery failed, nothing does. The outbox reports the answer's <code>message_id</code>; when the room lacks that message, DESIGN 5.4 shows <code>sent; it will show when the room reloads</code>. Open is the look. Try "Set up: sent, never shown".</p>
+<div class="opts" id="dec5"></div></section>
+
+<h2 class="sec">Smaller choices</h2>
+<p class="lede">Agreed with the decisions, without alternatives drawn.</p>
+<ul class="plain">
+<li><b>The states' words</b> are DESIGN 5.4's. A post written before a drop and not answered (<code>unconfirmed</code>) shows <code>sending…</code>, as the table says; one never written shows <code>queued (offline)</code> while the connection is down, and <code>queued</code> while it waits for the room to load or for the post ahead of it. A rate-limited wait counts down in seconds under a minute (<code>45s</code>), then <code>1m 20s</code>, and past ten minutes a clock time (<code>at 14:52</code>).</li>
+<li><b>The reasons</b> are slice a's, shortened for the row: <code>failed: &lt;the server's message&gt; (&lt;code&gt;)</code>, the message through <code>sanitize.Line</code> and cut at 200 characters (an unknown code: <code>(error 4711)</code>, item 30); <code>failed: too large for the server</code>; <code>failed: rate limited three times in a row</code>; <code>may not have been sent: no answer before the connection dropped</code> (written, and the reconnect came after 60 s); <code>may not have been sent: the server's answer was not understood</code>; <code>failed: signed in as another user</code>, with <code>R send as @guest-42</code> (and N114's <code>your account's user id changed</code>).</li>
+<li><b>R</b>, as DESIGN 5.4 says: on any failed row it retries the room's failed posts from the oldest; on a row waiting behind one, it acts on that one; on <code>no reply yet</code> it writes the post again with the same id; while a rate-limited wait runs it is not offered, and after the third <code>retry_after</code> it waits out that answer's delay (the row says when).</li>
+<li><b>x</b> discards at once, without asking (the row and its text go; the status bar says <code>discarded</code> until the next key). On a written post with no answer, the status bar says <code>discarded; it may still be posted</code>.</li>
+<li><b>e</b> on a failed post, or on one never written: the entry leaves the outbox and its text goes into the input, through <code>sanitize.Block</code> (S-M11), before any draft there, with a line break between, so nothing is lost; the input takes the keys. On a written post with no answer it is not offered (the post may still arrive); <code>x</code> first.</li>
+<li><b>Up</b> in an empty input selects the bottom row, which is the newest unsent post when there is one (V-UX-14); <code>k</code> goes up through the others to the messages.</li>
+<li><b>Identity.</b> Failed rows from another identity stay in their room (item 13); when their own user signs in again, they go back to where they were (b1).</li>
+<li><b>Where the rows are.</b> In their room's pane, after the last message, in the order sent; a post without a room (a server without <code>rooms</code>) in the placeholder pane. They are not stored and do not count as unread.</li>
+</ul>
+
+<h2 class="sec">What this slice changes in the plan and the design</h2>
+<ul class="plain">
+<li><b>§12 criteria closed:</b> item 16 [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12] (<code>y</code> copy waits for M3); item 13, a failed outbox across an identity change; item 27 [V-UX-14], the question with unsent messages and <code>Up</code> reaching pending rows first; item 30, an unknown error code in reply to a post fails its row.</li>
+<li><b>docs/DESIGN.md:</b> 5.4 loses "Until slice b2 draws the rows", and gets the rows' look and the decisions; 8.5's <code>R</code>/<code>x</code> row gets <code>e</code>; 8.2's Confirm row names the quit question.</li>
+<li><b>NOTES.md:</b> N113 (the third <code>retry_after</code> now keeps its wait and holds the queue) and N115 (the row for a post that does not show) lose their "until b2" parts.</li>
+<li><b>Code:</b> <code>internal/ui</code>: the rows, selection on them, <code>R</code>, <code>x</code>, <code>e</code>, the count, the quit question; goldens for each state, ASCII and no colour; a hand-check scenario <code>handcheck/m2.3b2.hc</code> against aprond. By hand: rex, Ghostty, LXTerminal on the Pi.</li>
+</ul>
+
+<p class="foot">A hand-written mockup for the pull request of slice M2.3b2, <code>docs/mockups/m2.3b2-outbox.html</code>. The pane, input and question row are those of <code>docs/mockups/m2.3a-input.html</code> and <code>m2.3c-paste.html</code>, drawn only as far as needed here (no grouping, no Markdown). Names, times and the server's messages are made up; the frames on the wire are shortened.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const S0={size:"100",look:"head",keys:"bar",count:"both",quit:"drop",unseen:"row",glyphs:"utf",color:"on"};
+const S=Object.assign({},S0);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;
+const ascii=()=>S.glyphs==="ascii";
+const G=k=>(ascii()?{sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",prompt:">",up:"^",gut:" : ",pend:" . ",fail:" ! ",sel:" * ",mpend:"~",mfail:"!",dash:" - "}
+  :{sep:" · ",ell:"…",vbar:"│",hbar:"─",cross:"┴",prompt:"›",up:"↑",gut:" ▏ ",pend:" ┆ ",fail:" ✗ ",sel:" ▶ ",mpend:"◌",mfail:"✗",dash:" — "})[k];
+function cut(s,w){return[...s].slice(0,Math.max(0,w)).join("")}
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room){const e=G("ell");p=cut(t,room-wid(e))+e}o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+const sp=n=>[" ".repeat(Math.max(0,n)),""];
+function wrapw(s,w){if(!s)return[""];const out=[];let line="";for(const word of s.split(" ")){if(!line)line=word;else if(wid(line)+1+wid(word)<=w)line+=" "+word;else{out.push(line);line=word}while(wid(line)>w){out.push(cut(line,w));line=[...line].slice(w).join("")}}out.push(line);return out}
+// Wraps s into a first line of w1 columns and the rest of w2.
+function wrap2(s,w1,w2){const f=wrapw(s,w1);if(f.length===1)return f;const first=f[0];return[first,...wrapw(s.slice(first.length).trim(),w2)]}
+const ellT=()=>ascii()?"...":"…";
+
+// ---- the model: messages in the room, and the outbox (b1's entries) ----------------
+let msgs,ob,draft,pos,mode,sel,live,sec,quit,flash,nextKey,nextId,who,prevMode;
+function reset(){
+  msgs=[{kind:"msg",who:"Ada",c:"a1",at:-540,text:"deploy is done; anyone seeing errors?"},{kind:"msg",who:"Bob",c:"a2",at:-300,text:"all quiet on #ops"}];
+  ob=[];draft=[];pos=0;mode="input";sel=-1;live=true;sec=0;quit=false;flash=null;nextKey=1;nextId=41;who="lars";prevMode="input";
+}
+reset();
+const clock=s=>{const t=14*3600+30*60+s;return`${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,"0")}`};
+const waitT=d=>d<60?`${d}s`:d<=600?`${Math.floor(d/60)}m ${String(d%60).padStart(2,"0")}s`:"at "+clock(sec+d);
+const waiting=e=>e.retryUntil!=null&&e.retryUntil>sec;
+const stalled=e=>e.state==="sending"&&sec-e.written>=30;
+const noReply=e=>e.state==="sending"&&sec-e.written>=6;
+const blocks=e=>e.state==="failed"||stalled(e)||waiting(e);
+const held=i=>ob.slice(0,i).some(blocks);
+const mayPost=e=>e.state==="sending"||e.state==="unconfirmed";
+const attention=e=>e.state==="failed"||stalled(e);
+
+// ---- logs ---------------------------------------------------------------------------
+const wired=[],logged=[];
+function wire(s){wired.unshift(s);if(wired.length>12)wired.pop();$("wire").innerHTML=wired.map((l,i)=>`<li class="${i?"old":""}">${esc(l)}</li>`).join("")}
+function log(s){logged.unshift(s);if(logged.length>10)logged.pop();$("log").innerHTML=logged.map((l,i)=>`<li class="${i?"old":""}">${esc(l)}</li>`).join("")}
+const short=s=>{const v=JSON.stringify(s).slice(1,-1);return v.length>30?v.slice(0,29)+"…":v};
+
+// ---- the outbox, as b1 runs it -------------------------------------------------------
+function write(e,again){
+  e.state="sending";e.written=sec;e.writes++;
+  wire(`→ message {"id":"${e.id}","room_id":"general","body":{"text":"${short(e.text)}"}}`+(again?" (same id)":""));
+}
+// Only the head of the room's queue is written (V-UX-7).
+function pump(){
+  if(!live||!ob.length)return;
+  const h=ob[0];
+  if(h.state==="queued"&&!waiting(h)){h.retryUntil=null;write(h,h.writes>0)}
+}
+function post(text){
+  ob.push({key:nextKey++,id:String(nextId++),text,state:"queued",written:null,writes:0,ras:0,retryUntil:null,fail:null});
+  const first=ob.length===1;pump();
+  return !live?"queued: the connection is down":first?"written":"queued behind the message above";
+}
+function headSending(){const h=ob[0];if(!h||h.state!=="sending"){log("server: nothing is waiting for an answer"+(live?"":" (offline)"));return null}return h}
+function failHead(h,text,extra){h.state="failed";h.fail=Object.assign({text},extra||{})}
+const srv={
+  ok(){const h=headSending();if(!h)return;ob.shift();wire(`← {"id":"${h.id}","result":{"message_id":"m${h.id}"}}`);
+    wire(`← message {"message_id":"m${h.id}","from":"lars",…}`);msgs.push({kind:"msg",who:"Lars",c:"a4",at:sec,text:h.text});
+    log("server: posted, and the broadcast came: the row becomes the message");pump()},
+  dedup(){const h=headSending();if(!h)return;ob.shift();wire(`← {"id":"${h.id}","result":{"message_id":"m${h.id}"}} (no broadcast)`);
+    msgs.push({kind:"unseen",at:sec,text:h.text});log("server: posted, no broadcast, and the room has no m"+h.id+" (N115)");pump()},
+  denied(){const h=headSending();if(!h)return;wire(`← {"id":"${h.id}","error":{"code":"denied","message":"posting needs membership"}}`);
+    failHead(h,"posting needs membership (denied)");log("server: an error; the row fails and the queue holds")},
+  unknown(){const h=headSending();if(!h)return;wire(`← {"id":"${h.id}","error":{"code":4711,"message":"the room is archived"}}`);
+    failHead(h,"the room is archived (error 4711)");log("server: a code apron-tui does not know; the row fails (item 30)")},
+  retry(){const h=headSending();if(!h)return;h.ras++;wire(`← {"id":"${h.id}","error":{"code":"retry_after","retry_after":80}}`);
+    h.retryUntil=sec+80;
+    if(h.ras>=3){failHead(h,"rate limited three times in a row");log("server: the third retry_after in a row: failed; R waits out the delay")}
+    else{h.state="queued";log(`server: retry_after ${h.ras} of 3: it waits 80 s, then goes again with the same id`)}},
+  drop(){if(!live){log("the connection is already down");return}live=false;ob.forEach(e=>{if(e.state==="sending")e.state="unconfirmed"});
+    wire("✕ the connection dropped");log("the connection dropped: a written post waits for the next sign-in")},
+  back(d){if(live){log("already connected");return}sec+=d;live=true;wire(`→ auth … ← you: @${who}`);
+    for(const e of ob)if(e.state==="unconfirmed"){
+      if(sec-e.written<=60){write(e,true);log(`back after ${d} s: written ${sec-e.written} s ago, so sent again with the same id`)}
+      else{failHead(e,"no answer before the connection dropped",{maybe:true});log(`back after ${waitT(d)}: written over 60 s ago; it may have been posted, so it fails`)}}
+    tick();pump();if(!ob.some(e=>e.writes))log(`back after ${waitT(d)}`)},
+  other(){if(who!=="lars"){log("already @guest-42");return}who="guest-42";wire("← user {you: @guest-42}");
+    ob.forEach(e=>{const w=e.writes>0;e.state="failed";e.fail={text:"signed in as another user",maybe:w,other:true}});
+    log("another user signed in: every unsent post fails and is never sent by itself")},
+  again(){if(who==="lars"){log("already @lars");return}who="lars";wire("← user {you: @lars}");
+    ob.forEach(e=>{if(e.fail&&e.fail.other){e.fail=null;e.state=e.writes?"unconfirmed":"queued"}});
+    for(const e of ob)if(e.state==="unconfirmed"){if(sec-e.written<=60)write(e,true);else failHead(e,"no answer before the connection dropped",{maybe:true})}
+    pump();log("@lars again: each post goes back to where it was")},
+};
+function tick(){for(const e of ob)if(e.retryUntil!=null&&e.retryUntil<=sec&&e.state==="queued")e.retryUntil=null}
+function pass(d){sec+=d;tick();pump();log(`${d} s pass`)}
+
+// ---- the keys on a row --------------------------------------------------------------
+function retry(e){
+  const i=ob.indexOf(e);
+  if(waiting(e)&&e.state!=="failed")return"R is not offered: the server asked to wait";
+  if(held(i))return retry(ob.find(blocks))+" (R on a waiting row acts on the one above)";
+  if(stalled(e)){write(e,true);return"R: written again with the same id; the first answer wins"}
+  if(e.state!=="failed")return"R does nothing: it is on its way";
+  ob.filter(x=>x.state==="failed").forEach(x=>{if(x.fail.other)x.id=String(nextId++);x.state="queued";x.fail=null});
+  pump();return"R: the room's failed posts go again, oldest first";
+}
+function discard(e){ob.splice(ob.indexOf(e),1);const m=mayPost(e);flash=m?"discarded; it may still be posted":"discarded";pump();return"x: "+flash}
+function edit(e){
+  if(mayPost(e))return"e is not offered: it may still be posted (x first)";
+  ob.splice(ob.indexOf(e),1);const t=[...e.text];
+  const join=draft.length?[...t,"\n"]:t;draft.splice(0,0,...join);pos=t.length;mode="input";sel=-1;pump();
+  return"e: the text is back in the input, before the draft";
+}
+
+// ---- the pane -----------------------------------------------------------------------
+function items(){return[...msgs,...ob.map(e=>({kind:"entry",e}))]}
+function stateOf(e,i){
+  if(e.state==="failed"){const f=e.fail,lead=f.maybe?"may not have been sent: ":"failed: ";
+    let k=f.other?"R send as @"+who+G("sep")+"x discard"+G("sep")+"e edit":"R retry"+G("sep")+"x discard"+G("sep")+"e edit";
+    if(waiting(e))k="x discard"+G("sep")+"e edit"+G("sep")+"R in "+waitT(e.retryUntil-sec);
+    if(mayPost(e))k="x discard";
+    return{t:lead+f.text,cls:"rb",mark:"fail",keys:k,att:true}}
+  if(waiting(e))return{t:"rate limited"+G("dash")+"sending again in "+waitT(e.retryUntil-sec),cls:"y",mark:"pend",keys:"x discard"+G("sep")+"e edit",att:true};
+  if(held(i))return{t:"waiting for the message above",cls:"f",mark:"pend",keys:"R retry the one above"+G("sep")+"x discard"+G("sep")+"e edit"};
+  if(e.state==="queued")return{t:live?"queued":"queued (offline)",cls:"f",mark:"pend",keys:"x discard"+G("sep")+"e edit"};
+  if(stalled(e))return{t:"no reply yet",cls:"y",mark:"pend",keys:"R retry"+G("sep")+"x discard",att:true};
+  return{t:"sending"+ellT(),cls:"f",mark:"pend",keys:"x discard"};
+}
+function itemLines(it,i,PW,isSel){
+  const L=[];const tint=a=>isSel?a.map(([t,c])=>[t,(c?c+" ":"")+"cyx"]):a;
+  const gut=(g,c)=>isSel?[G("sel"),S.color==="off"?"rv":"b"]:[g,c];
+  const body=(text,gc,tc)=>text.split("\n").forEach(l=>wrapw(l,PW-3).forEach(x=>L.push(tint([gut(G(gc==="f"?"gut":gc),gc==="fail"?"rb":"f"),[x,tc]]))));
+  const head=(segs)=>L.push(tint([[" ",""],...segs]));
+  if(it.kind==="msg"){head([[it.who,it.c],["  "+clock(it.at),"f"]]);body(it.text,"f","");return L}
+  if(it.kind==="unseen"){
+    if(S.unseen==="row"){head([["Lars","a4"],["  sent"+G("sep")+"it shows here when the room reloads","f"]]);body(it.text,"f","")}
+    else{head([["~apron-tui","y"],["  "+clock(it.at),"f"]]);body("sent; it will show when the room reloads:","f","");body("  "+it.text,"f","")}
+    return L}
+  const e=it.e,st=stateOf(e,i-msgs.length);
+  const words=st.t+(S.keys==="row"&&st.att?G("dash")+st.keys:"");
+  const tc=st.mark==="fail"?"":"f",nc=st.mark==="fail"?"a4":"f";
+  if(S.look==="line"){
+    const first=e.text.split("\n")[0]+(e.text.includes("\n")?" "+ellT():"");
+    const room=PW-3;const right=" "+words;
+    const r=wid(right)>room-8?wrapw(words,room).map(x=>" "+x):[right];
+    const lw=Math.max(4,room-wid(r[0]));
+    let t=first;if(wid(t)>lw)t=cut(t,lw-1)+ellT();
+    L.push(tint([gut(G(st.mark),st.mark==="fail"?"rb":"f"),[t,tc],sp(lw-wid(t)),[r[0],st.cls]]));
+    r.slice(1).forEach(x=>L.push(tint([gut(G(st.mark),st.mark==="fail"?"rb":"f"),sp(lw),[x,st.cls]])));
+    return L}
+  if(S.look==="head"){
+    const ws=wrap2(words,PW-1-4-2,PW-3);
+    head([["Lars",nc],["  "+ws[0],st.cls]]);ws.slice(1).forEach(x=>L.push(tint([["   ",""],[x,st.cls]])));
+    body(e.text,st.mark,tc);return L}
+  head([["Lars",nc]]);body(e.text,st.mark,tc);
+  wrapw(words,PW-5).forEach((x,k)=>L.push(tint([gut(G(st.mark),st.mark==="fail"?"rb":"f"),[(k?"  ":G(st.mark==="fail"?"mfail":"mpend")+" ")+x,st.cls]])));
+  return L;
+}
+
+// ---- painting -----------------------------------------------------------------------
+function toCells(l){const o=[];for(const[t,c]of l)for(const ch of t)o.push([ch,c]);return o}
+function cellsHTML(grid){return grid.map(r=>{let o="",cls=null,buf="";const flush=()=>{if(buf)o+=cls?`<span class="${cls}">${esc(buf)}</span>`:esc(buf);buf=""};
+  for(const[ch,c]of r){if(c!==cls){flush();cls=c}buf+=ch}flush();return o}).join("\n")}
+const dims=()=>{const W=+S.size;return{W,H:W===100?30:W===72?24:26,phone:W<60}};
+function sidebar(SW,H){
+  const out=[fit([["Example Chat","b"]],SW),fit([["chat.example","f"]],SW)];
+  [["#general",true],["#ops",false]].forEach(([r,on],i)=>{let l=fit([[(i+1)+" ","f"],[r,""]],SW);if(on)l=l.map(([t,c])=>[t,"cy"+(c?" "+c:"")]);out.push(l)});
+  while(out.length<H)out.push(fit([],SW));return out;
+}
+function quitQuestion(){
+  const n=ob.length,w=ob.filter(mayPost).length,s=n===1?"":"s";
+  if(S.quit==="drop")return[`${n} unsent`+(w?`, ${w} may still post`:""),"quit and drop them? y/N"];
+  if(S.quit==="with")return["",`quit with ${n} message${s} unsent? y/N`];
+  return[`${n} message${s} not sent`,"quit anyway? y/N"];
+}
+function countSegs(){
+  const n=ob.length,f=ob.filter(e=>e.state==="failed").length,o=[];
+  if(S.count==="both"){if(n)o.push([G("sep"),"f"],[`${n} unsent`,""]);if(f)o.push([G("sep"),"f"],[`${f} failed`,"rb"])}
+  else if(S.count==="one"){if(n)o.push([G("sep"),"f"],[`${n} unsent`,f?"rb":""])}
+  else if(f)o.push([G("sep"),"f"],[`${f} failed`,"rb"]);
+  if(ob.some(noReply))o.push([G("sep"),"f"],["no reply","y"]);
+  return o;
+}
+function screen(){
+  const{W,H,phone}=dims();
+  const SW=phone?0:W>=100?24:16,PW=phone?W:W-SW-1;
+  const rows=[[]];draft.forEach(ch=>{if(ch==="\n"){rows.push([]);return}if(rows[rows.length-1].length>=W-2)rows.push([]);rows[rows.length-1].push(ch)});
+  const shown=Math.min(rows.length,Math.max(1,Math.floor((H-2)/3)));
+  const asking=mode==="confirm";
+  const bodyH=H-2-shown-(asking?1:0);
+  const its=items();const pl=[];let selStart=-1,selEnd=-1;
+  its.forEach((it,i)=>{if(pl.length&&!(S.look==="line"&&it.kind==="entry"&&i>0&&its[i-1].kind==="entry"))pl.push([]);
+    if(i===sel)selStart=pl.length;itemLines(it,i,PW,i===sel&&mode!=="input").forEach(l=>pl.push(l));if(i===sel)selEnd=pl.length});
+  let start=Math.max(0,pl.length-bodyH);
+  if(selStart>=0&&selStart<start)start=selStart;
+  if(selEnd>start+bodyH)start=selEnd-bodyH;
+  const vis=pl.slice(start,start+bodyH);
+  const paneL=[];for(let k=0;k<bodyH-vis.length;k++)paneL.push(fit([],PW));
+  vis.forEach(x=>paneL.push(fit(x,PW)));
+  const side=phone?[]:sidebar(SW,bodyH);
+  const lines=[];
+  for(let k=0;k<bodyH;k++)lines.push(phone?paneL[k]:[...side[k],[G("vbar"),"f"],...paneL[k]]);
+  if(asking){const[lead,q]=quitQuestion();const full=" "+(lead?lead+G("sep"):"")+q;
+    lines.push(fit(wid(full)<=W?[[" "+(lead?lead+G("sep"):""),"y"],[q,"y b"]]:[[" ","y"],[q,"y b"]],W))}
+  const ruleW=Math.max(0,W-2);
+  if(phone)lines.push(fit([[G("hbar").repeat(W),"f"]],W));
+  else lines.push(fit([[G("hbar").repeat(SW),"f"],[G("cross"),"f"],[G("hbar").repeat(Math.max(0,ruleW-SW+1)),"f"]],W));
+  const inGrid=[];
+  rows.slice(Math.max(0,rows.length-shown)).forEach((r,k)=>{
+    const pre=k===0&&rows.length<=shown?[G("prompt")+" ","b"]:["  ",""];
+    const cells=[...toCells([pre]),...r.map(ch=>[ch,""])];while(cells.length<W)cells.push([" ",""]);cells.length=W;
+    inGrid.push(cells);
+  });
+  if(mode==="input"&&!quit){let r=0,c=0;draft.slice(0,pos).forEach(ch=>{if(ch==="\n"){r++;c=0}else c++});
+    const rr=r-Math.max(0,rows.length-shown);if(inGrid[rr]&&inGrid[rr][2+c])inGrid[rr][2+c]=[inGrid[rr][2+c][0],"rv"]}
+  const badge=mode==="select"||mode==="confirm"&&prevMode==="select"?[" SELECT ","bs"]:[" INSERT ","bi"];
+  let right,rc="f";
+  const it=its[sel];
+  if(asking)right="y yes"+G("sep")+"n no";
+  else if(mode==="select")right=it&&it.kind==="entry"?stateOf(it.e,sel-msgs.length).keys:(phone?"Esc back":"j/k move"+G("sep")+"Esc back");
+  else right=S.keys==="bar"&&ob.some(attention)?G("up")+" retry or discard":(phone?"Esc select":"Esc select"+G("sep")+"Ctrl+K rooms");
+  if(S.keys==="bar"&&mode==="input"&&ob.some(attention))rc="y";
+  const mid=[[" "+(live?"live":"offline"),live?"":"y"],[G("sep"),"f"],["Example Chat",""]];
+  if(who!=="lars")mid.push([G("sep"),"f"],["@"+who,""]);
+  mid.push(...countSegs());
+  if(flash)mid.push([G("sep"),"f"],[flash,"y"]);
+  const rw=Math.min(wid(right),Math.floor((W-8)/2)+8);
+  const mf=fit(mid,W-wid(badge[0])-rw-1);
+  const bar=fit([badge,...mf,sp(1),[right,rc]],W);
+  const grid=[...lines.map(toCells),...inGrid,toCells(bar)];
+  if(quit){const msg=" apron-tui has quit ";const y=Math.floor(H/2);const x=Math.floor((W-msg.length)/2);
+    grid.forEach(r=>r.forEach(c=>{c[1]="dim"}));[...msg].forEach((ch,j)=>{grid[y][x+j]=[ch,"rv"]})}
+  return grid;
+}
+
+// ---- keys ---------------------------------------------------------------------------
+function key(k){
+  if(quit)return false;
+  let what;
+  flash=null;
+  if(k==="Ctrl+C"){
+    if(mode==="confirm"){quit=true;what="Ctrl+C again: quits"}
+    else if(ob.length){prevMode=mode;mode="confirm";what="asks first: the outbox is not empty"}
+    else{quit=true;what="quits: nothing is unsent"}
+  }else if(mode==="confirm"){
+    if(k==="y"||k==="Y"){quit=true;what="y: quits"+(ob.some(mayPost)?"; a written post may still arrive":"")}
+    else if(["n","N","Escape","Enter"].includes(k)){mode=prevMode;what="no: back, nothing dropped"}
+    else what="does nothing while it asks";
+  }else if(mode==="select"){
+    const its=items(),it=its[sel],e=it&&it.kind==="entry"?it.e:null;
+    if(k==="ArrowUp"||k==="k"){sel=Math.max(0,sel-1);what=null}
+    else if(k==="ArrowDown"||k==="j"){sel=Math.min(its.length-1,sel+1);what=null}
+    else if(k==="g"){sel=0;what=null}else if(k==="G"){sel=its.length-1;what=null}
+    else if(k==="Escape"||k==="i"){mode="input";sel=-1;what="back to the input"}
+    else if(k==="R"||k==="x"||k==="e"){
+      if(!e)what=k+" does nothing here: only on an unsent post";
+      else what=k==="R"?retry(e):k==="x"?discard(e):edit(e);
+      if(mode==="select"){const n=items().length;sel=Math.min(sel,n-1)}
+    }else return false;
+  }else{
+    if(k==="Enter"){const t=draft.join("").replace(/\n+$/,"");
+      if(!t.trim())what="Enter: nothing to send";else{draft=[];pos=0;what="Enter: "+post(t)}}
+    else if(k==="Ctrl+J"){draft.splice(pos,0,"\n");pos++;what=null}
+    else if(k==="Backspace"){if(pos>0){draft.splice(pos-1,1);pos--}what=null}
+    else if(k==="ArrowLeft"){pos=Math.max(0,pos-1);what=null}
+    else if(k==="ArrowRight"){pos=Math.min(draft.length,pos+1);what=null}
+    else if(k==="ArrowUp"||k==="Escape"){
+      if(k==="ArrowUp"&&draft.length)return false;
+      mode="select";sel=items().length-1;const it=items()[sel];
+      what=(k==="Escape"?"Esc":"Up")+": selection, on the bottom row"+(it.kind==="entry"?", an unsent post":"");
+    }
+    else if([...k].length===1){draft.splice(pos,0,k);pos++;what=null}
+    else return false;
+  }
+  if(what)log(`${k==="Escape"?"Esc":k==="ArrowUp"?"Up":k==="ArrowDown"?"Down":k} → ${what}`);
+  render();return true;
+}
+
+const SETUPS=[
+  ["fail3","three, the first fails",()=>{post("the deploy broke the login page");post("rolling back now");post("back in 10 min");srv.denied()}],
+  ["offline","offline, two queued",()=>{srv.drop();post("is the server down for you too?");post("retrying in a minute")}],
+  ["slow","no reply for 30 s",()=>{post("rolling back now");post("back in 10 min");pass(30)}],
+  ["rate","rate limited",()=>{post("rolling back now");srv.retry();pass(5)}],
+  ["unseen","sent, never shown (N115)",()=>{post("rolling back now");srv.drop();srv.back(20);srv.dedup()}],
+  ["other","another user signs in",()=>{post("rolling back now");post("back in 10 min");srv.other()}],
+];
+const SERVER=[
+  ["ok","answer: posted",()=>srv.ok()],["dedup","posted, no broadcast",()=>srv.dedup()],["denied","error: denied",()=>srv.denied()],
+  ["unknown","error 4711",()=>srv.unknown()],["retry","retry_after 80 s",()=>srv.retry()],
+  ["s6","+6 s",()=>pass(6)],["s30","+30 s",()=>pass(30)],["s80","+80 s",()=>pass(80)],
+  ["drop","drop the connection",()=>srv.drop()],["back","back in 20 s",()=>srv.back(20)],["late","back after 2 min",()=>srv.back(120)],
+  ["other","sign in as @guest-42",()=>srv.other()],["again","as @lars again",()=>srv.again()],
+];
+function render(){
+  const{W,H,phone}=dims();
+  $("scr").innerHTML=cellsHTML(screen());
+  $("sz").textContent=`${W}×${H}${G("sep")}#general on Example Chat${G("sep")}${clock(sec)}:${String((sec%60+60)%60).padStart(2,"0")}`+(phone?`${G("sep")}no sidebar under 60 columns`:"");
+  $("term").classList.toggle("phone",phone);
+  $("term").classList.toggle("nocolor",S.color==="off");
+  $("hint").innerHTML=quit?"Press “Start again” above."
+    :mode==="confirm"?"It asks: <kbd>y</kbd> quits; <kbd>n</kbd>, <kbd>Esc</kbd> or <kbd>Enter</kbd> go back; <kbd>Ctrl+C</kbd> again quits."
+    :mode==="select"?"Selection: <kbd>j</kbd>/<kbd>k</kbd> move; on an unsent post <kbd>R</kbd> retry, <kbd>x</kbd> discard, <kbd>e</kbd> edit; <kbd>Esc</kbd> back."
+    :"Click the terminal, type a message and press <kbd>Enter</kbd>; then answer it as the server. <kbd>Up</kbd> in an empty input selects the bottom row.";
+  const btns=(el,list,lbl)=>{$(el).innerHTML=`<span class="lbl">${lbl}</span>`+list.map(([id,l])=>`<button data-id="${id}">${esc(l)}</button>`).join("")};
+  btns("setups",SETUPS,"Set up");btns("server",SERVER,"The server");
+  const ks=mode==="confirm"?[["y","y"],["n","n"],["Escape","Esc"],["Ctrl+C","Ctrl+C"]]
+    :mode==="select"?[["ArrowUp","↑ k"],["ArrowDown","↓ j"],["R","R"],["x","x"],["e","e"],["Escape","Esc"],["Ctrl+C","Ctrl+C"]]
+    :[["Enter","Return"],["ArrowUp","↑"],["Escape","Esc"],["Backspace","⌫"],["Ctrl+C","Ctrl+C"]];
+  $("keys").innerHTML=`<span class="lbl">Keys</span>`+ks.map(([k,l])=>`<button data-key="${esc(k)}">${esc(l)}</button>`).join("");
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))));
+}
+function keyName(e){
+  if(e.ctrlKey&&!e.altKey&&!e.metaKey){const c=e.key.toLowerCase();if(c==="j")return"Ctrl+J";if(c==="c")return"Ctrl+C";return null}
+  if(e.metaKey||e.altKey)return null;
+  return e.key;
+}
+$("term").addEventListener("keydown",e=>{const k=keyName(e);if(k&&key(k))e.preventDefault()});
+$("keys").addEventListener("click",e=>{const b=e.target.closest("button");if(b){key(b.dataset.key);$("term").focus({preventScroll:true})}});
+$("setups").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;restart(false);const s=SETUPS.find(x=>x[0]===b.dataset.id);log("set up: "+s[1]);s[2]();render();$("term").focus({preventScroll:true})});
+$("server").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||quit)return;flash=null;SERVER.find(x=>x[0]===b.dataset.id)[2]();
+  if(sel>=items().length)sel=items().length-1;render()});
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S[g.dataset.k]=b.dataset.v;render()}));
+function restart(all){if(all)Object.assign(S,S0);reset();wired.length=0;logged.length=0;$("wire").innerHTML="";$("log").innerHTML=""}
+$("restart").addEventListener("click",()=>{restart(true);render()});
+
+// ---- the decisions ------------------------------------------------------------------
+function opt(el,o){
+  const d=document.createElement("div");d.className="pane opt "+(o.state||"");
+  d.innerHTML=`<header><h4>${o.title}</h4><span class="tag">${{agreed:"agreed",proposed:"proposed"}[o.state]||"alternative"}</span></header><p>${o.why}</p>${o.pre?`<pre>${esc(o.pre)}</pre>`:""}`;
+  $(el).appendChild(d);
+}
+[
+ {title:"A · the state in the header, where the time goes",state:"agreed",why:"The row looks like the message it will become, and the state sits where its time will be. One row more than a message, none more for the state. ASCII: . and ! in the gutter.",pre:" Bob  14:25\n ▏ all quiet on #ops\n Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n Lars  waiting for the message above\n ┆ rolling back now\n Lars  waiting for the message above\n ┆ back in 10 min"},
+ {title:"B · a state line under the text",why:"The text reads first, then what happened to it, with a mark (◌ pending, ✗ failed; ASCII ~ and !). One row more per post.",pre:" Lars\n ✗ the deploy broke the login page\n ✗ ✗ failed: posting needs membership (denied)\n Lars\n ┆ rolling back now\n ┆ ◌ waiting for the message above"},
+ {title:"C · one line per post",why:"Compact: the first line of the text, cut, and the state on the right. Several unsent posts take little room; a long one shows only its start (v shows it whole, in M2.4).",pre:" ✗ the deploy broke…  failed: posting needs membership…\n ┆ rolling back now   waiting for the message above\n ┆ back in 10 min     waiting for the message above"},
+].forEach(o=>opt("dec1",o));
+[
+ {title:"A · on the row, as DESIGN 5.4 writes it",why:"Seen without selecting anything, for the rows that need you (failed, no reply yet, rate limited). It costs a line, two on the phone, and shows keys that work only after Up.",pre:" Lars  failed: posting needs membership (denied)\n    — R retry · x discard · e edit\n ✗ the deploy broke the login page\n────────────────┴─────────────────────────────\n›\n INSERT  live · Example Chat · 1 failed   Esc select"},
+ {title:"B · in the status bar",state:"agreed",why:"The row says only what happened. In the input, the hint says ↑ retry or discard while a post needs you; once selected, the bar lists that row's keys, as for a selected notice.",pre:" Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n›\n INSERT  live · Example Chat · 1 failed   ↑ retry or discard\n\n Lars  failed: posting needs membership (denied)\n ▶ the deploy broke the login page\n SELECT  live · Example Chat   R retry · x discard · e edit"},
+].forEach(o=>opt("dec2",o));
+[
+ {title:"A · 3 unsent · 1 failed",state:"agreed",why:"Every post not yet posted counts (what Ctrl+C would drop), and the failed ones, red, again: those wait for you, in any room.",pre:" INSERT  live · Example Chat · 3 unsent · 1 failed"},
+ {title:"B · 3 unsent, red when one failed",why:"One item, shorter on the phone; red says some need you, not how many.",pre:" INSERT  live · Example Chat · 3 unsent"},
+ {title:"C · 1 failed only",why:"Pending posts are on their rows, and most are gone in a second, so only the failed are counted. A post queued in another room while offline is not seen until you go there.",pre:" INSERT  live · Example Chat · 1 failed"},
+].forEach(o=>opt("dec3",o));
+[
+ {title:"A · 2 unsent · quit and drop them? y/N",state:"agreed",why:"Says what quitting does. When a post was written and has no answer, the lead says so: 2 unsent, 1 may still post. On the phone, the lead goes when it does not fit.",pre:" 2 unsent, 1 may still post · quit and drop them? y/N\n───────────────┴──────────────────────────────\n›\n INSERT  live · Example Chat · 2 unsent   y yes · n no"},
+ {title:"B · quit with 2 messages unsent? y/N",why:"One sentence, short enough for the phone with nothing cut; it does not say that a written one may still arrive.",pre:" quit with 2 messages unsent? y/N"},
+ {title:"C · 2 messages not sent · quit anyway? y/N",why:"As c's question: what it is about, then the question.",pre:" 2 messages not sent · quit anyway? y/N"},
+].forEach(o=>opt("dec4",o));
+[
+ {title:"A · the row stays, as sent",state:"agreed",why:"Your text stays where you saw it, at full strength, with DESIGN's words where the time goes. It goes when the message arrives (history, a reload); x hides it.",pre:" Lars  sent · it shows here when the room reloads\n ▏ rolling back now"},
+ {title:"B · a note from apron-tui",why:"DESIGN 5.4 as written: the row goes, as for any confirmed post, and a local notice says it was sent. The note quotes the text, so it is not lost from view.",pre:" ~apron-tui  14:31\n ▏ sent; it will show when the room reloads:\n ▏   rolling back now"},
+].forEach(o=>opt("dec5",o));
+render();
+})();
+</script>
+</body>
+</html>
