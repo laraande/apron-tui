@@ -100,7 +100,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Unsent messages</h1>
 <p class="lede">Slice <b>b2</b> of M2.3. Since slice b1, every message you send goes through the <b>outbox</b>: it waits there while the connection is down, is written again with the same request id after a short drop, and stays there when the server refuses it, so <b>its text is never lost</b> (DESIGN 5.4). Slice a showed none of that: a message appeared when the server sent it back, the status bar counted <code>2 unsent</code>, and a failed send became a note with its text.</p>
 <p class="lede">b2 draws each unsent message as a <b>row at the bottom of its room</b>, in the state it is in, and lets you act on it: <code>R</code> retry, <code>x</code> discard, <code>e</code> edit (the text back into the input). <code>Up</code> in an empty input selects the newest of them first. <code>Ctrl+C</code> asks before it quits while the outbox is not empty, with c's question row. You play the server here: send a message, then answer it, drop the connection, let time pass, or sign in as someone else. The <b>Set up</b> buttons go straight to each state.</p>
-<p class="lede">Nothing is agreed yet. A <b>dashed orange</b> frame marks the option I propose for each decision; the bar at the top switches the live terminal between them.</p>
+<p class="lede">An <b>orange</b> frame marks the <b>agreed</b> option of each decision (2026-12-09: 1A, 2A, 3A, 4A, 5A, with the smaller choices below); the rest are alternatives. The bar at the top switches the live terminal between them.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
@@ -153,7 +153,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec5"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed with the decisions, without alternatives drawn. Say if any should change.</p>
+<p class="lede">Agreed with the decisions, without alternatives drawn.</p>
 <ul class="plain">
 <li><b>The states' words</b> are DESIGN 5.4's. A post written before a drop and not answered (<code>unconfirmed</code>) shows <code>sending…</code>, as the table says; one never written shows <code>queued (offline)</code> while the connection is down, and <code>queued</code> while it waits for the room to load or for the post ahead of it. A rate-limited wait counts down in seconds under a minute (<code>45s</code>), then <code>1m 20s</code>, and past ten minutes a clock time (<code>at 14:52</code>).</li>
 <li><b>The reasons</b> are slice a's, shortened for the row: <code>failed: &lt;the server's message&gt; (&lt;code&gt;)</code>, the message through <code>sanitize.Line</code> and cut at 200 characters (an unknown code: <code>(error 4711)</code>, item 30); <code>failed: too large for the server</code>; <code>failed: rate limited three times in a row</code>; <code>may not have been sent: no answer before the connection dropped</code> (written, and the reconnect came after 60 s); <code>may not have been sent: the server's answer was not understood</code>; <code>failed: signed in as another user</code>, with <code>R send as @guest-42</code> (and N114's <code>your account's user id changed</code>).</li>
@@ -179,7 +179,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <script>
 "use strict";
 (()=>{
-const S0={size:"100",look:"head",keys:"bar",count:"both",quit:"drop",unseen:"row",glyphs:"utf",color:"on"};
+const S0={size:"100",look:"head",keys:"row",count:"both",quit:"drop",unseen:"row",glyphs:"utf",color:"on"};
 const S=Object.assign({},S0);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -504,26 +504,26 @@ function opt(el,o){
   $(el).appendChild(d);
 }
 [
- {title:"A · the state in the header, where the time goes",state:"proposed",why:"The row looks like the message it will become, and the state sits where its time will be. One row more than a message, none more for the state. ASCII: . and ! in the gutter.",pre:" Bob  14:25\n ▏ all quiet on #ops\n Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n Lars  waiting for the message above\n ┆ rolling back now\n Lars  waiting for the message above\n ┆ back in 10 min"},
+ {title:"A · the state in the header, where the time goes",state:"agreed",why:"The row looks like the message it will become, and the state sits where its time will be. One row more than a message, none more for the state. ASCII: . and ! in the gutter.",pre:" Bob  14:25\n ▏ all quiet on #ops\n Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n Lars  waiting for the message above\n ┆ rolling back now\n Lars  waiting for the message above\n ┆ back in 10 min"},
  {title:"B · a state line under the text",why:"The text reads first, then what happened to it, with a mark (◌ pending, ✗ failed; ASCII ~ and !). One row more per post.",pre:" Lars\n ✗ the deploy broke the login page\n ✗ ✗ failed: posting needs membership (denied)\n Lars\n ┆ rolling back now\n ┆ ◌ waiting for the message above"},
  {title:"C · one line per post",why:"Compact: the first line of the text, cut, and the state on the right. Several unsent posts take little room; a long one shows only its start (v shows it whole, in M2.4).",pre:" ✗ the deploy broke…  failed: posting needs membership…\n ┆ rolling back now   waiting for the message above\n ┆ back in 10 min     waiting for the message above"},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · on the row, as DESIGN 5.4 writes it",why:"Seen without selecting anything, for the rows that need you (failed, no reply yet, rate limited). It costs a line, two on the phone, and shows keys that work only after Up.",pre:" Lars  failed: posting needs membership (denied)\n    — R retry · x discard · e edit\n ✗ the deploy broke the login page\n────────────────┴─────────────────────────────\n›\n INSERT  live · Example Chat · 1 failed   Esc select"},
- {title:"B · in the status bar",state:"proposed",why:"The row says only what happened. In the input, the hint says ↑ retry or discard while a post needs you; once selected, the bar lists that row's keys, as for a selected notice.",pre:" Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n›\n INSERT  live · Example Chat · 1 failed   ↑ retry or discard\n\n Lars  failed: posting needs membership (denied)\n ▶ the deploy broke the login page\n SELECT  live · Example Chat   R retry · x discard · e edit"},
+ {title:"A · on the row, as DESIGN 5.4 writes it",state:"agreed",why:"Seen without selecting anything, for the rows that need you (failed, no reply yet, rate limited). It costs a line, two on the phone, and shows keys that work only after Up.",pre:" Lars  failed: posting needs membership (denied)\n    — R retry · x discard · e edit\n ✗ the deploy broke the login page\n────────────────┴─────────────────────────────\n›\n INSERT  live · Example Chat · 1 failed   Esc select"},
+ {title:"B · in the status bar",why:"The row says only what happened. In the input, the hint says ↑ retry or discard while a post needs you; once selected, the bar lists that row's keys, as for a selected notice.",pre:" Lars  failed: posting needs membership (denied)\n ✗ the deploy broke the login page\n›\n INSERT  live · Example Chat · 1 failed   ↑ retry or discard\n\n Lars  failed: posting needs membership (denied)\n ▶ the deploy broke the login page\n SELECT  live · Example Chat   R retry · x discard · e edit"},
 ].forEach(o=>opt("dec2",o));
 [
- {title:"A · 3 unsent · 1 failed",state:"proposed",why:"Every post not yet posted counts (what Ctrl+C would drop), and the failed ones, red, again: those wait for you, in any room.",pre:" INSERT  live · Example Chat · 3 unsent · 1 failed"},
+ {title:"A · 3 unsent · 1 failed",state:"agreed",why:"Every post not yet posted counts (what Ctrl+C would drop), and the failed ones, red, again: those wait for you, in any room.",pre:" INSERT  live · Example Chat · 3 unsent · 1 failed"},
  {title:"B · 3 unsent, red when one failed",why:"One item, shorter on the phone; red says some need you, not how many.",pre:" INSERT  live · Example Chat · 3 unsent"},
  {title:"C · 1 failed only",why:"Pending posts are on their rows, and most are gone in a second, so only the failed are counted. A post queued in another room while offline is not seen until you go there.",pre:" INSERT  live · Example Chat · 1 failed"},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · 2 unsent · quit and drop them? y/N",state:"proposed",why:"Says what quitting does. When a post was written and has no answer, the lead says so: 2 unsent, 1 may still post. On the phone, the lead goes when it does not fit.",pre:" 2 unsent, 1 may still post · quit and drop them? y/N\n───────────────┴──────────────────────────────\n›\n INSERT  live · Example Chat · 2 unsent   y yes · n no"},
+ {title:"A · 2 unsent · quit and drop them? y/N",state:"agreed",why:"Says what quitting does. When a post was written and has no answer, the lead says so: 2 unsent, 1 may still post. On the phone, the lead goes when it does not fit.",pre:" 2 unsent, 1 may still post · quit and drop them? y/N\n───────────────┴──────────────────────────────\n›\n INSERT  live · Example Chat · 2 unsent   y yes · n no"},
  {title:"B · quit with 2 messages unsent? y/N",why:"One sentence, short enough for the phone with nothing cut; it does not say that a written one may still arrive.",pre:" quit with 2 messages unsent? y/N"},
  {title:"C · 2 messages not sent · quit anyway? y/N",why:"As c's question: what it is about, then the question.",pre:" 2 messages not sent · quit anyway? y/N"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · the row stays, as sent",state:"proposed",why:"Your text stays where you saw it, at full strength, with DESIGN's words where the time goes. It goes when the message arrives (history, a reload); x hides it.",pre:" Lars  sent · it shows here when the room reloads\n ▏ rolling back now"},
+ {title:"A · the row stays, as sent",state:"agreed",why:"Your text stays where you saw it, at full strength, with DESIGN's words where the time goes. It goes when the message arrives (history, a reload); x hides it.",pre:" Lars  sent · it shows here when the room reloads\n ▏ rolling back now"},
  {title:"B · a note from apron-tui",why:"DESIGN 5.4 as written: the row goes, as for any confirmed post, and a local notice says it was sent. The note quotes the text, so it is not lost from view.",pre:" ~apron-tui  14:31\n ▏ sent; it will show when the room reloads:\n ▏   rolling back now"},
 ].forEach(o=>opt("dec5",o));
 render();
