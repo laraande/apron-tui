@@ -93,7 +93,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Typing and sending</h1>
 <p class="lede">Slice <b>a</b> of M2.3. Until now the input took one line and <code>Enter</code> did nothing. With this slice you type a message, <b><code>Enter</code> sends it</b>, and <code>Ctrl+J</code> starts a new line. The input <b>grows</b> with its text, up to a third of the pane. Each room keeps its own draft while apron-tui runs.</p>
 <p class="lede">A send goes through the outbox (M2.3b1, merged): it waits while the connection is down, and two messages in one room go in the order you sent them. The outbox's own rows in the pane come with slice b2. Until then your message shows <b>when the server's broadcast of it arrives</b>, the status bar counts what still waits (<code>2 unsent</code>), and a send that fails becomes a note from apron-tui in the room, holding your text.</p>
-<p class="lede">Some terminals send Return as a different byte (<code>\n</code>, as <code>Ctrl+J</code> does). The setting <code>return_key</code> covers that, and <b><code>/set return lf</code></b>, the one command before M3, changes it from the phone. Try "Return sends <code>\n</code>" below. A dashed orange frame marks the <b>proposed</b> option of each decision; the rest are alternatives.</p>
+<p class="lede">Some terminals send Return as a different byte (<code>\n</code>, as <code>Ctrl+J</code> does). The setting <code>return_key</code> covers that, and <b><code>/set return lf</code></b>, the one command before M3, changes it from the phone. Try "Return sends <code>\n</code>" below. An orange frame marks the <b>agreed</b> option of each decision (2026-12-08, the proposed ones, with the smaller choices below); the rest are alternatives.</p>
 
 <div class="bar" role="group" aria-label="Settings">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button data-v="100">100×30</button><button data-v="72">72×24</button><button data-v="44">Phone 44×26</button></div></div>
@@ -156,7 +156,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec7"></div></section>
 
 <h2 class="sec">Smaller choices</h2>
-<p class="lede">Proposed without alternatives drawn.</p>
+<p class="lede">Agreed with the decisions, without alternatives drawn.</p>
 <ul class="plain">
 <li><b>What is sent.</b> The draft as typed, through <code>sanitize.Outgoing</code>, with <code>format: "markdown"</code> (DESIGN 8.6) and no <code>mentions</code> (M3). Line breaks at the end are dropped; a draft of only spaces and line breaks sends nothing. Enter clears the input at once, and you can keep typing.</li>
 <li><b>Editing keys.</b> <code>Left</code> and <code>Right</code> move over line breaks too; <code>Up</code> and <code>Down</code> move between the draft's lines (<code>Up</code> in an <i>empty</i> input still enters selection); <code>Backspace</code> and <code>Ctrl+H</code> delete backward; <code>Ctrl+U</code> deletes the line the cursor is on (the whole draft when it has one line; on an empty input it stays M3's member list). <code>Home</code>/<code>End</code>, <code>Ctrl+A</code>/<code>Ctrl+E</code> and <code>Ctrl+W</code> are not in this slice (screen's prefix is <code>Ctrl+A</code>): a BACKLOG row, if wanted.</li>
@@ -491,32 +491,32 @@ function opt(el,o){
   $(el).appendChild(d);
 }
 [
- {title:"A · every row after the first indented",state:"proposed",why:"The text lines up under the first line, as a shell's continuation. A wrap and a line break look the same; the cursor and Up/Down tell them apart.",pre:"› Two things for the release notes:\n  • the sidebar lists threads\n  • Ctrl+K opens the switcher, and it also\n  finds rooms by their title"},
+ {title:"A · every row after the first indented",state:"agreed",why:"The text lines up under the first line, as a shell's continuation. A wrap and a line break look the same; the cursor and Up/Down tell them apart.",pre:"› Two things for the release notes:\n  • the sidebar lists threads\n  • Ctrl+K opens the switcher, and it also\n  finds rooms by their title"},
  {title:"B · a dim ┆ where a line break starts a line",why:"Shows which lines you broke and which only wrapped, so what is sent is clear before Enter. One more mark on a small screen.",pre:"› Two things for the release notes:\n┆ • the sidebar lists threads\n┆ • Ctrl+K opens the switcher, and it also\n  finds rooms by their title"},
 ].forEach(o=>opt("dec1",o));
 [
- {title:"A · on the rule above the input",state:"proposed",why:"Next to the lines it is about, in the rule that is there anyway; ↑ for lines above, ↓ for lines below. Nothing moves in the status bar.",pre:"──────────────┴──────────────── ↑ 5 more · ↓ 2 more ──\n  line 6 of the release notes\n  line 7 of the release notes"},
+ {title:"A · on the rule above the input",state:"agreed",why:"Next to the lines it is about, in the rule that is there anyway; ↑ for lines above, ↓ for lines below. Nothing moves in the status bar.",pre:"──────────────┴──────────────── ↑ 5 more · ↓ 2 more ──\n  line 6 of the release notes\n  line 7 of the release notes"},
  {title:"B · line n of m in the status bar",why:"Says where the cursor is too, but in the bar that already carries the connection, the count, and the notes.",pre:" INSERT  live · Example Chat · line 12 of 14   Esc select"},
 ].forEach(o=>opt("dec2",o));
 [
- {title:"A · the status bar's right side, while it holds",state:"proposed",why:"Where DESIGN 8.3 puts it, in place of the key hint, from the first such line break until a \\r arrives or /set return is used. Yellow, so it is seen, but it takes no row.",pre:" INSERT  live · Example Chat     Return made a new line? /set return lf"},
+ {title:"A · the status bar's right side, while it holds",state:"agreed",why:"Where DESIGN 8.3 puts it, in place of the key hint, from the first such line break until a \\r arrives or /set return is used. Yellow, so it is seen, but it takes no row.",pre:" INSERT  live · Example Chat     Return made a new line? /set return lf"},
  {title:"B · a row over the input",why:"Wider on the phone, where the status bar is short, but it takes a row of the pane while it shows.",pre:" Return made a new line? /set return lf\n────────────────────────────────\n› hello\n"},
  {title:"C · a note from apron-tui in the room, once",why:"Stays in the room's history, and can be read after; but it scrolls away, and the pane is the server's messages.",pre:"apron-tui  14:31\n▏ Return made a new line? /set return lf"},
 ].forEach(o=>opt("dec3",o));
 [
- {title:"A · a note with the text, and the text back in an empty input",state:"proposed",why:"The note says why, and holds the whole text in any case. When the room's input is empty, the text also comes back into it (through sanitize.Block), as DESIGN 5.4 does for a failed command (UX-10), to fix and send again. b2 then replaces the note with the failed row.",pre:"apron-tui  14:31\n▏ not sent: you cannot post in #ops (forbidden) — the text is back in the input:\n▏   rollback at 15:00?\n─────────────────────────\n› rollback at 15:00?"},
+ {title:"A · a note with the text, and the text back in an empty input",state:"agreed",why:"The note says why, and holds the whole text in any case. When the room's input is empty, the text also comes back into it (through sanitize.Block), as DESIGN 5.4 does for a failed command (UX-10), to fix and send again. b2 then replaces the note with the failed row.",pre:"apron-tui  14:31\n▏ not sent: you cannot post in #ops (forbidden) — the text is back in the input:\n▏   rollback at 15:00?\n─────────────────────────\n› rollback at 15:00?"},
  {title:"B · a note with the text only",why:"The input is never touched behind your back; the text is copied from the note by hand.",pre:"apron-tui  14:31\n▏ not sent: you cannot post in #ops (forbidden):\n▏   rollback at 15:00?"},
 ].forEach(o=>opt("dec4",o));
 [
- {title:"A · the warning holds until another key",state:"proposed",why:"Ctrl+C, then Ctrl+C quits. Any other key takes the warning back, so a later Ctrl+C warns again. No timer to race on a slow phone link.",pre:" INSERT  live · Example Chat · 2 unsent    2 unsent · Ctrl+C again quits and drops them"},
+ {title:"A · the warning holds until another key",state:"agreed",why:"Ctrl+C, then Ctrl+C quits. Any other key takes the warning back, so a later Ctrl+C warns again. No timer to race on a slow phone link.",pre:" INSERT  live · Example Chat · 2 unsent    2 unsent · Ctrl+C again quits and drops them"},
  {title:"B · the warning holds for 3 s",why:"As some shells and editors; a second Ctrl+C after 3 s warns again. Easy to miss when the screen updates late over rex.",pre:"(the same line, gone after 3 s)"},
 ].forEach(o=>opt("dec5",o));
 [
- {title:"A · the status bar says why, and how to send it",state:"proposed",why:"Short, goes with the next key, and the draft stays for you to change.",pre:" INSERT  live · Example Chat · /topic not sent: commands come with M3 (// sends it)"},
+ {title:"A · the status bar says why, and how to send it",state:"agreed",why:"Short, goes with the next key, and the draft stays for you to change.",pre:" INSERT  live · Example Chat · /topic not sent: commands come with M3 (// sends it)"},
  {title:"B · a note from apron-tui in the room",why:"Easier to read on the phone, but one note each time you try.",pre:"apron-tui  14:31\n▏ /topic was not sent: commands come with M3. The draft is kept; start it with // to send it as text."},
 ].forEach(o=>opt("dec6",o));
 [
- {title:"A · no mark",state:"proposed",why:"Drafts are in memory only, and a room with a draft is a room you were just in. Nothing new in the sidebar.",pre:"1 #general\n2 #ops\n3 #lab"},
+ {title:"A · no mark",state:"agreed",why:"Drafts are in memory only, and a room with a draft is a room you were just in. Nothing new in the sidebar.",pre:"1 #general\n2 #ops\n3 #lab"},
  {title:"B · a dim ✎ after the room's name",why:"A draft left in another room shows from anywhere, beside unread marks. Not under 60 columns, where there is no sidebar.",pre:"1 #general      ✎\n2 #ops\n3 #lab"},
 ].forEach(o=>opt("dec7",o));
 render();
