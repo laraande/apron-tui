@@ -134,20 +134,20 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 ### Scheduled vulnerability checks
 
-- **What:** govulncheck runs on PRs, pushes to `main` and nightly
-  (`ci.yml`), and its result shows only in the Actions log, so a
-  vulnerability published between runs, in a module or in the Go standard
-  library of the `go.mod` version, is noticed only when a run fails and
-  someone looks.
-- **Proposal:** a weekly workflow that runs govulncheck and uploads
-  `govulncheck -format sarif` with `github/codeql-action/upload-sarif`, so
-  findings show under Security → Code scanning (the action adds the
-  `partialFingerprints` that keep alerts from repeating). PRs keep the
-  plain run as the gate.
-- **Why later:** CI already blocks a merge with a known vulnerability; this
-  only makes a nightly finding visible without opening the Actions log.
-- **Done when:** the weekly run uploads to code scanning (seen once in the
-  Security tab), and README's Development section names it.
+- **What:** govulncheck's result showed only in the Actions log, so a
+  vulnerability published between runs, in a module or in the Go
+  standard library of the `go.mod` version, was noticed only when a run
+  failed and someone looked.
+- **Built** (`ci.yml`'s `vulncheck` job): the job also uploads
+  `govulncheck -format sarif` to Security → Code scanning, category
+  `govulncheck`, on every pull request, push to `main` and nightly run.
+  In CI's job rather than a weekly workflow of its own: a category on
+  `main` that a pull request lacks makes the PR's code scanning check
+  warn that it cannot tell which alerts the PR adds, and CI's job
+  already runs on every PR. A fork's PR skips the upload.
+- **Done when:** a run on `main` has uploaded to code scanning (seen once
+  in the Security tab; then remove this item), and README's Development
+  section names it.
 
 ### Hand-check reports on Pages, and an independent runner
 

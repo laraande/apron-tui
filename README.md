@@ -726,6 +726,19 @@ or the token (for example `coder/websocket`, `golang.org/x/net`,
 `golang.org/x/text`, `golang.org/x/term`, the charmbracelet libraries),
 for major versions, for new modules, and for every Action.
 
+govulncheck runs in CI on every pull request, every push to `main` and
+nightly, and fails the run on a known vulnerability that the code reaches.
+The same job also uploads its findings to the repository's Security → Code
+scanning page, so a vulnerability published since the last push shows
+there after the nightly run, without opening the Actions log, and a pull
+request's code scanning check shows the alerts it adds. govulncheck also
+covers the Go standard library of the `go.mod` version, which Dependabot
+does not watch.
+Code scanning lists everything govulncheck finds, at three levels: error
+(the code calls the vulnerable function), warning (it imports the package)
+and note (only a required module has it). An alert on `main` closes at the
+next run on `main` that no longer finds it.
+
 ## License
 
 MIT: see [LICENSE](LICENSE). The Apron protocol in `protocol/` has its own
