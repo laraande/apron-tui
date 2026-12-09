@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 118,
+  "head": "dd0e94eee6a970754b14f3423ea3fb470940259a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "4264c4b3cb90e8b3677ebb9de4515d59acf97a46",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-09T11:14:03-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3b2.hc",
+      "sha256": "eca69b2a943d93547a37b8121345c4705a846e975c30c4c31a787335b8504375",
+      "checks": [
+        {
+          "label": "the first post goes; the second is rate limited, its row counting down in yellow",
+          "result": "pass"
+        },
+        {
+          "label": "a third post waits behind it, and the count says 2 unsent",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+C asks first, over the input; n keeps both",
+          "result": "pass"
+        },
+        {
+          "label": "Up selects the newest unsent post, and the status bar lists its keys",
+          "result": "pass"
+        },
+        {
+          "label": "the rate-limited row offers x and e, not R",
+          "result": "pass"
+        },
+        {
+          "label": "x discards the post behind it at once, and says so",
+          "result": "pass"
+        },
+        {
+          "label": "e puts the rate-limited text back into the input, and it leaves the outbox",
+          "result": "pass"
+        }
+      ],
+      "passed": 7,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=118",
+  "published_by": "laraande"
+}
