@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -102,10 +103,12 @@ func pages(srv proto.Server) []page {
 }
 
 // start puts the terminal in raw mode, with bracketed paste on, and starts
-// reading it. stop undoes it; it may be called more than once.
+// reading it. stop undoes it, and ends the reader and waits for it, so the
+// UI gets the keys typed after a sign-in run from it (docs/DESIGN.md
+// §7.1); stop may be called more than once.
 func (s *pageSignIn) start() (stop func(), err error) {
 	t := s.env.term
-	stop = func() {}
+	restoreMode := func() {}
 	if t.IsTerminal() {
 		restore, err := t.MakeRaw()
 		if err != nil {
@@ -115,12 +118,7 @@ func (s *pageSignIn) start() (stop func(), err error) {
 		s.o.SetRaw(true)
 		s.e.SetRaw(true)
 		s.e.BracketedPaste(true)
-		done := false
-		stop = func() {
-			if done {
-				return
-			}
-			done = true
+		restoreMode = func() {
 			s.e.BracketedPaste(false)
 			restore()
 			s.raw = false
@@ -128,10 +126,19 @@ func (s *pageSignIn) start() (stop func(), err error) {
 			s.e.SetRaw(false)
 		}
 	}
-	keys := make(chan []byte, 16)
-	s.keys = keys
-	go readKeys(t, keys)
-	return stop, nil
+	k, err := startKeys(t)
+	if err != nil {
+		restoreMode()
+		return nil, err
+	}
+	s.keys = k.keys
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			k.stop()
+			restoreMode()
+		})
+	}, nil
 }
 
 // run signs in. Call start first.
@@ -617,22 +624,6 @@ func (s *pageSignIn) header(srv proto.Server) {
 	if w := sanitize.Block(srv.Welcome); strings.TrimSpace(w.String()) != "" {
 		s.e.Printf("")
 		s.e.Printf("%s", w)
-	}
-}
-
-// readKeys copies the terminal's input to keys until it ends. It is one
-// goroutine for the whole run, so no byte is lost between prompts.
-func readKeys(t terminal, keys chan<- []byte) {
-	defer close(keys)
-	buf := make([]byte, 4096)
-	for {
-		n, err := t.Read(buf)
-		if n > 0 {
-			keys <- append([]byte(nil), buf[:n]...)
-		}
-		if err != nil {
-			return
-		}
 	}
 }
 
