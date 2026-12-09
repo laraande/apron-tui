@@ -134,6 +134,11 @@ type OutboxEntry struct {
 	// out a retry_after (`waiting for the message above`), as of the event.
 	Held    bool
 	Failure *Failure
+	// MayBePosted: it failed after a write with no usable answer (N4:
+	// Expired, InvalidReply, OtherUser once written), so the server may
+	// have posted it; R, which sends it again with its id where it can,
+	// keeps the mark. Its text sent as a new post (e) may post it twice.
+	MayBePosted bool
 }
 
 // OutboxChanged is the whole outbox, in the order the posts were sent,
@@ -159,6 +164,13 @@ type Confirmed struct {
 	// Resent: it was written more than once, so the result may be a
 	// deduplicated one with no broadcast of its own (§1.2, N115).
 	Resent bool
+	// User is the user_id it was posted as.
+	User string
+	// Held: the store held the message when the result came, from its
+	// broadcast or a recovery. The UI shows a post that is not held as
+	// sent until its message arrives (N115; slice M2.3b2), without waiting
+	// for the next RoomView to tell.
+	Held bool
 }
 
 func (OutboxChanged) event() {}
@@ -215,7 +227,11 @@ type entry struct {
 	retries int
 	// writes counts the writes that may have reached the server.
 	writes int
-	fail   *Failure
+	// maybe: it failed with no usable answer after a write (Expired,
+	// InvalidReply, OtherUser once written), so it may have been posted;
+	// R keeps it.
+	maybe bool
+	fail  *Failure
 	// rewrite: R on a stalled post: write it again with the same id.
 	rewrite bool
 	// sameAccount: in flight when the account's user_id changed (N114);
@@ -370,7 +386,7 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held}
+	v := OutboxEntry{Key: e.key, Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
 	if e.fail != nil {
 		f := *e.fail
@@ -617,13 +633,20 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 			MessageID string `json:"message_id"`
 		}
 		proto.Unmarshal(res, &r)
-		if _, err := proto.ParseLogID(r.MessageID); err != nil {
+		msgID, perr := proto.ParseLogID(r.MessageID)
+		if perr != nil {
 			r.MessageID = "" // §2.1: a message_id is a log_id
 		}
 		if prev && e.state == Sending {
 			ob.forget = append(ob.forget, e.reqID) // its answer no longer matters
 		}
-		done := Confirmed{Key: e.key, Post: e.view(false).Post, MessageID: r.MessageID, Resent: e.writes > 1}
+		done := Confirmed{Key: e.key, Post: e.view(false).Post, MessageID: r.MessageID, Resent: e.writes > 1, User: e.user}
+		if perr == nil {
+			// Delivered: a snapshot only embedded in a reply is no row of
+			// the room (N25), so the post would show nowhere.
+			m, ok := l.st.store.Message(msgID)
+			done.Held = ok && m.Delivered
+		}
 		ob.confirmed = append(ob.confirmed, done)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case prev, e.state != Sending:
@@ -632,7 +655,7 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		return true
 	case errors.Is(err, proto.ErrInvalidReply):
 		// Found by the code review: no call is left to answer it.
-		e.state, e.fail = Failed, &Failure{Cause: InvalidReply}
+		e.state, e.fail, e.maybe = Failed, &Failure{Cause: InvalidReply}, true
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
 		return true
@@ -694,7 +717,7 @@ func (l *loop) outboxSignedIn(user string) {
 			// unconfirmed falls through to the 60 s rule below.
 		case e.state == Unconfirmed && e.elapsed(now) > ResendWindow:
 			// N4: the server may have forgotten the id by now.
-			e.state, e.fail = Failed, &Failure{Cause: Expired}
+			e.state, e.fail, e.maybe = Failed, &Failure{Cause: Expired}, true
 			ob.dirty = true
 		}
 	}
@@ -727,7 +750,7 @@ func (l *loop) outboxIdentity(user string, same bool) {
 		case e.user != user:
 			ob.otherUser(e, same)
 		case e.user == user && ob.back(e) && e.state == Unconfirmed && e.elapsed(now) > ResendWindow:
-			e.state, e.fail = Failed, &Failure{Cause: Expired} // N4
+			e.state, e.fail, e.maybe = Failed, &Failure{Cause: Expired}, true // N4
 		}
 	}
 }
@@ -753,6 +776,7 @@ func (ob *outbox) otherUser(e *entry, same bool) {
 		return
 	}
 	e.state, e.fail = Failed, &Failure{Cause: OtherUser, MadeAs: e.user, Now: ob.user, SameAccount: same}
+	e.maybe = e.maybe || !e.written.IsZero()
 	// A retry_after wait is kept: if its user comes back, it still holds
 	// (found by the re-check of the review fixes).
 	e.noReply, e.stalled, e.rewrite = false, false, false
