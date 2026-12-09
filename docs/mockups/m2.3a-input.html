@@ -136,7 +136,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <div class="opts" id="dec2"></div></section>
 
 <section class="dec"><h3>3. The line-ending hint</h3>
-<p>In a terminal that sends <code>\n</code> for Return, Return makes a new line, as <code>Ctrl+J</code> does. apron-tui does not switch by itself (DESIGN 8.3: a wrong guess sends half a message, or never sends). It shows <code>Return made a new line? /set return lf</code> once a lone <code>\n</code> made a line break, as long as no <code>\r</code> came in this run. Choose "Return sends <code>\n</code>", type a word, press <code>Enter</code>.</p>
+<p>In a terminal that sends <code>\n</code> for Return, Return makes a new line, as <code>Ctrl+J</code> does. apron-tui does not switch by itself (DESIGN 8.3: a wrong guess sends half a message, or never sends). It shows <code>Return made a new line? /set return lf</code> once a lone <code>\n</code> made a line break, as long as no <code>\r</code> came in this run. Choose "Return sends <code>\n</code>", type a word, press <code>Enter</code>; then <code>Ctrl+U</code>, type <code>/set return lf</code> and press <code>Enter</code>: a command line runs on <code>\n</code> (smaller choices).</p>
 <div class="opts" id="dec3"></div></section>
 
 <section class="dec"><h3>4. A send that fails</h3>
@@ -161,6 +161,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <li><b>What is sent.</b> The draft as typed, through <code>sanitize.Outgoing</code>, with <code>format: "markdown"</code> (DESIGN 8.6) and no <code>mentions</code> (M3). Line breaks at the end are dropped; a draft of only spaces and line breaks sends nothing. Enter clears the input at once, and you can keep typing.</li>
 <li><b>Editing keys.</b> <code>Left</code> and <code>Right</code> move over line breaks too; <code>Up</code> and <code>Down</code> move between the draft's lines (<code>Up</code> in an <i>empty</i> input still enters selection); <code>Backspace</code> and <code>Ctrl+H</code> delete backward; <code>Ctrl+U</code> deletes the line the cursor is on (the whole draft when it has one line; on an empty input it stays M3's member list). <code>Home</code>/<code>End</code>, <code>Ctrl+A</code>/<code>Ctrl+E</code> and <code>Ctrl+W</code> are not in this slice (screen's prefix is <code>Ctrl+A</code>): a BACKLOG row, if wanted.</li>
 <li><b><code>Return</code> and <code>\r\n</code>.</b> A <code>\n</code> right after a <code>\r</code> is the same key press: one send, no new line. With keyboard enhancements, Return and <code>Ctrl+J</code> are different keys and the setting does not matter; <code>Shift+Enter</code> and <code>Alt+Enter</code> make a new line where they arrive.</li>
+<li><b>A command runs on <code>\n</code> too.</b> In a terminal that sends <code>\n</code> for Return, Return makes a new line, so <code>/set return lf</code> could not be run with it. A command is always one line, so a <code>\n</code> on a draft of one line that starts with one <code>/</code> runs it, as Enter does. (Found in the browser check of this page.)</li>
 <li><b><code>/set return lf</code></b> answers with a note in the room: <code>Return sends now, for this run. To keep it, add to config.toml: return_key = "lf"</code>, and the hint goes. <code>/set return cr</code> the same way back; <code>/set</code> with anything else says <code>/set return cr|lf is the one setting for now</code>. Help lists <code>/set return</code>.</li>
 <li><b><code>Alt+</code> a key without a binding</b> (<code>Esc</code> then <code>k</code>, typed quickly through tmux) is <code>Esc</code>, then the key: <code>Alt+k</code> enters selection and moves up one. Nothing shows that it happened.</li>
 <li><b>The <code>^H</code> notice.</b> When <code>Ctrl+H</code> is bound to something else in the config and <code>^H</code> arrives, the status bar says once <code>Backspace sends ^H here, which is bound to …</code>, since Backspace then does nothing (DESIGN 8.3). With the default bindings nothing shows.</li>
@@ -194,13 +195,13 @@ const WIDE=new Set(["🔒"]);
 const cw=ch=>WIDE.has(ch)?2:1;
 const wid=s=>[...s].reduce((a,c)=>a+cw(c),0);
 const ascii=()=>S.glyphs==="ascii";
-const G=k=>(ascii()?{sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",prompt:">",up:"^",down:"v",gut:" : ",cont:": ",pen:"~",cur:">"}
+const G=k=>(ascii()?{sep:" - ",ell:"...",vbar:"|",hbar:"-",cross:"+",prompt:">",up:"^",down:"v",gut:" : ",cont:": ",pen:"~",cur:"*"}
   :{sep:" · ",ell:"…",vbar:"│",hbar:"─",cross:"┴",prompt:"›",up:"↑",down:"↓",gut:" ▏ ",cont:"┆ ",pen:"✎",cur:"▶"})[k];
 function cut(s,w){let o="",x=0;for(const c of s){if(x+cw(c)>w)break;o+=c;x+=cw(c)}return o}
 function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;let p=t;if(wid(t)>room){const e=G("ell");p=cut(t,room-wid(e))+e}o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
 const sp=n=>[" ".repeat(Math.max(0,n)),""];
 const segw=l=>l.reduce((a,[t])=>a+wid(t),0);
-function wrapw(s,w){if(!s)return[""];const out=[];let line="";for(const word of s.split(" ")){if(!line)line=word;else if(wid(line)+1+wid(word)<=w)line+=" "+word;else{out.push(line);line=word}while(wid(line)>w){out.push(cut(line,w));line=[...line].slice(cut(line,w).length).join("")}}out.push(line);return out}
+function wrapw(s,w){if(!s)return[""];const lead=s.match(/^ */)[0];if(lead)return wrapw(s.slice(lead.length),w-lead.length).map(x=>lead+x);const out=[];let line="";for(const word of s.split(" ")){if(!line)line=word;else if(wid(line)+1+wid(word)<=w)line+=" "+word;else{out.push(line);line=word}while(wid(line)>w){out.push(cut(line,w));line=[...line].slice(cut(line,w).length).join("")}}out.push(line);return out}
 
 // ---- rooms and the store ---------------------------------------------------------
 const ROOMS=[{srv:"ex",id:"general",label:"#general"},{srv:"ex",id:"ops",label:"#ops"},{srv:"lab",id:"lab",label:"#lab"}];
@@ -274,8 +275,8 @@ function screen(){
   rs().msgs.forEach((m,mi)=>{
     if(pl.length)pl.push({l:[],m:mi});
     const isSel=mode==="select"&&mi===sel;
-    pl.push({l:[[isSel?G("cur")+" ":"",isSel?"b":""],[m.who,m.local?"y b":m.c],["  "+m.t,"f"]],m:mi});
-    m.lines.forEach(t=>wrapw(t,PW-3-(isSel?2:0)).forEach(x=>pl.push({l:[[isSel?"  ":"",""],[G("gut"),"f"],[x,m.dimtext?"f":""]],m:mi})));
+    pl.push({l:[[" ",""],[m.who,m.local?"y b":m.c],["  "+m.t,"f"]],m:mi});
+    m.lines.forEach(t=>wrapw(t,PW-3).forEach(x=>pl.push({l:[isSel?[" "+G("cur")+" ","b"]:[G("gut"),"f"],[x,m.dimtext?"f":""]],m:mi})));
   });
   const extra=[];
   if(hintOn&&S.hint==="row")extra.push([[" Return made a new line? /set return lf","y"]]);
@@ -306,6 +307,7 @@ function screen(){
   if(armed){right=`${unsent()} unsent${G("sep")}Ctrl+C again quits and drops them`;rc="y"}
   else if(hintOn&&S.hint==="bar"&&mode==="input"){right="Return made a new line? /set return lf";rc="y"}
   else right=mode==="select"?"? help"+G("sep")+"i or Esc back":"Esc select"+G("sep")+"Ctrl+K rooms";
+  if(note&&!armed&&!(hintOn&&S.hint==="bar"))right="Esc select";
   if(phone&&!armed&&!(hintOn&&S.hint==="bar"))right=mode==="select"?"i back":"Esc select";
   const conn=(S.answer==="offline"&&room().srv==="ex")?[[" not connected","y"],[G("sep"),"f"],[SRV.ex.name,""]]:[[" live","" ],[G("sep"),"f"],[SRV[room().srv].name,""]];
   const mid=[...conn];
@@ -369,7 +371,7 @@ function send(){
       return`runs /set return ${m[1]}: nothing goes to the server`}
     if(/^\/set\b/.test(text)){say("/set return cr|lf is the one setting for now");return"/set: only return"}
     const cmd=text.split(/\s/)[0];
-    if(S.slash==="bar")say(`${cmd}: commands come with M3${G("sep")}/${cmd} sends it as text`);
+    if(S.slash==="bar")say(`${cmd} not sent: commands come with M3 (// sends it)`);
     else localNote(room().id,[`${cmd} was not sent: commands come with M3. The draft is kept; start it with // to send it as text.`]);
     return"a / line: not sent, the draft stays";
   }
@@ -388,6 +390,8 @@ function returnKeyPress(){
   if(S.term==="cr"){sawCR=true;hintOn=false;lastWasCR=true;return send()}
   // \n for Return
   if(returnKey==="lf")return send();
+  const t=rs().draft.join("");
+  if(t.startsWith("/")&&!t.startsWith("//")&&!t.includes("\n"))return send()+" (a command is one line, so \\n runs it)";
   const r=newline("\\n arrived; return_key = cr makes it a new line");
   if(!sawCR){hintOn=true;if(S.hint==="notice"&&!hintNoticed){hintNoticed=true;localNote(room().id,["Return made a new line? /set return lf"])}}
   return r;
@@ -474,10 +478,11 @@ document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{cons
   const k=g.dataset.k,was=S[k];S[k]=b.dataset.v;
   if(k==="answer"&&was==="offline"&&S.answer!=="offline"){log("Example Chat is live again: queued posts go out");pump()}
   if(k==="answer"&&was==="silent"){outbox.filter(x=>x.state==="sending").forEach(x=>{x.state="queued"});log("(the reconnect resends what had no answer, within 60 s)");pump()}
+  if(k==="term"){sawCR=false;hintOn=false;returnKey="cr";log("(a new run in that terminal: return_key = cr, no \\r seen yet)")}
   if(k==="hint"&&hintOn&&S.hint==="notice"&&!hintNoticed){hintNoticed=true;localNote(room().id,["Return made a new line? /set return lf"])}
   render()}));
 $("fill").addEventListener("click",()=>{const r=rs();r.draft=[...Array.from({length:14},(_,i)=>`line ${i+1} of the release notes`).join("\n")];r.pos=r.draft.length;mode="input";log("fills the draft with 14 lines");render();$("term").focus({preventScroll:true})});
-$("restart").addEventListener("click",()=>{reset();scrollTop=0;wired.length=0;logged.length=0;$("wire").innerHTML="";$("log").innerHTML="";render()});
+$("restart").addEventListener("click",()=>{Object.assign(S,S0);reset();scrollTop=0;wired.length=0;logged.length=0;$("wire").innerHTML="";$("log").innerHTML="";render()});
 
 // ---- the decisions ---------------------------------------------------------------
 function opt(el,o){
@@ -507,7 +512,7 @@ function opt(el,o){
  {title:"B · the warning holds for 3 s",why:"As some shells and editors; a second Ctrl+C after 3 s warns again. Easy to miss when the screen updates late over rex.",pre:"(the same line, gone after 3 s)"},
 ].forEach(o=>opt("dec5",o));
 [
- {title:"A · the status bar says why, and how to send it",state:"proposed",why:"Short, goes with the next key, and the draft stays for you to change.",pre:" INSERT  live · Example Chat · /topic: commands come with M3 · //topic sends it as text"},
+ {title:"A · the status bar says why, and how to send it",state:"proposed",why:"Short, goes with the next key, and the draft stays for you to change.",pre:" INSERT  live · Example Chat · /topic not sent: commands come with M3 (// sends it)"},
  {title:"B · a note from apron-tui in the room",why:"Easier to read on the phone, but one note each time you try.",pre:"apron-tui  14:31\n▏ /topic was not sent: commands come with M3. The draft is kept; start it with // to send it as text."},
 ].forEach(o=>opt("dec6",o));
 [
