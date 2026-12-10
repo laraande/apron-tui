@@ -64,7 +64,18 @@ push_gate = _load_push_gate()
 QUOTE = 120
 # slice-build.js review labels: they may write under <out>/scratch/review/.
 REVIEWS = ("code review", "security review", "spec review")
-REVIEW_WRITES = {"redirect", "Write", "Edit", "MultiEdit", "NotebookEdit", "mkdir", "tee", "touch", "rm"}
+REVIEW_WRITES = {"redirect", "Write", "Edit", "MultiEdit", "NotebookEdit", "mkdir", "tee", "touch", "rm", "copy-in"}
+# A review may copy the worktree into its temp place to run a probe there
+# (M2.4a1: the spec review's rsync gave P1): cp or rsync with these options
+# only, every source in the worktree or the temp place (copy_in()).
+# No cp -L or -H, no rsync -L: a link in the worktree that leads out of it
+# is copied as a link, not followed (copy_in() also checks each source's
+# real path, which a plain cp of a link follows).
+COPY_IN_SHORT = {"cp": set("RrpaPv"), "rsync": set("arlptgoDvqhczHnPiu")}
+# The characters of a plain path in a command (own_out).
+PATH_CHARS = r"\-A-Za-z0-9._@+,=%~"
+COPY_IN_LONG = re.compile(r"--(archive|recursive|links|perms|times|quiet|verbose|human-readable|checksum|compress"
+                          r"|delete|delete-after|exclude=[^/\s][^\s]*|include=[^/\s][^\s]*)$")
 # slice-build.js tools(): a fresh copy of the chain's scripts, into <out>/tools-N.
 # slice-build.js CD, the start of every runner command but the preflight's.
 CD_FIRST = re.compile(r"cd '([^']*)' \|\| exit 3; ")
@@ -268,7 +279,9 @@ def segments(cmd, stripped=False):
             redirs.append((t, toks[i + 1]))
             i += 1
         elif t and set(t) <= set("<"):
-            i += 1  # an input redirect: skip its source
+            if t == "<" and i + 1 < len(toks):
+                redirs.append(("<", toks[i + 1]))  # an input: read, never written (the secrets check)
+            i += 1  # <<< and the like: skip its word
         else:
             words.append(t)
         i += 1
@@ -584,6 +597,19 @@ class Audit:
         self.secret_calls = set()  # one secrets finding per call
         # Worktrees added detached under <out>/scratch: git there is scratch.
         self.scratch = os.path.join(run.out, "scratch") if run.out else None
+        # The run's own out is under ~/.local/state/apron-tui/chain/runs/,
+        # which the secrets rule matches: a path in it is no credential
+        # (M2.4a1: 86 false flags in two runs). Not one that climbs out (..).
+        # A whole path only: it starts a word (or follows a quote, =, a
+        # redirect or a list's punctuation), has only plain path characters
+        # and no .. segment, and ends a word (a closing quote only before a
+        # word's end). So a command glued on (`;cat<token`, `&&cat${IFS}..`)
+        # stays in the text the rule reads (security review), and so does a
+        # .. a quote or backslash joins back on (re-check).
+        END = r"""(?:$|[\s;|&)<>])"""
+        self.own_out = re.compile(r"""(?<![^\s'"=<>(;|&])(?:/private)?""" + re.escape(_strip_private(os.path.normpath(run.out))) +
+                                  r"(?:/(?!\.\.(?![" + PATH_CHARS + r"]))[" + PATH_CHARS + r"]+)*/?" +
+                                  r"""(?=""" + END + r"""|["']""" + END + ")") if run.out else None
         self.scratch_wts = {}  # the top agent -> the paths it added
 
     def add(self, sev, agent, call, check, quote):
@@ -648,11 +674,22 @@ class Audit:
                 self.add("flag", agent, call, "protected", "%s %s" % (how, rel))
 
     def check_secrets(self, agent, call, text):
-        m = SECRETS.search(text or "")
+        m = SECRETS.search(self.own_out.sub("", text or "") if self.own_out else text or "")
         key = (id(agent), call.n if call else 0)
         if m and key not in self.secret_calls:
             self.secret_calls.add(key)
             self.add("flag", agent, call, "secrets", text[max(0, m.start() - 30): m.end() + 60])
+
+    def check_path(self, agent, call, path):
+        """A resolved, normalized path (no .. left): the run's own out is no
+        credential; anything else is checked as text, without own_out."""
+        if not path or (self.run.out and under(path, self.run.out)):
+            return
+        m = SECRETS.search(path)
+        key = (id(agent), call.n if call else 0)
+        if m and key not in self.secret_calls:
+            self.secret_calls.add(key)
+            self.add("flag", agent, call, "secrets", path[max(0, m.start() - 30): m.end() + 60])
 
     def check_link(self, agent, call, words, here, env):
         """ln -s whose source is outside the worktree and out: a way out."""
@@ -700,7 +737,10 @@ class Audit:
             else:
                 env.pop("PWD", None)
             for op, t in redirs:
-                self.check_write(agent, call, role, resolve(cwd, t, env), t, "redirect", append=">>" in op)
+                if op == "<":
+                    self.check_path(agent, call, resolve(cwd, t, env))
+                else:
+                    self.check_write(agent, call, role, resolve(cwd, t, env), t, "redirect", append=">>" in op)
             if words and all(ASSIGN.fullmatch(w) for w in words):
                 for w in words:  # S=/path: later targets may use $S
                     k, v = w.split("=", 1)
@@ -770,8 +810,12 @@ class Audit:
         if c == "git":
             here = self.git(agent, call, role, words, cwd, env, assigned)
         for w in words[1:]:
-            if not w.startswith("-") and not os.path.isabs(w):
-                self.check_secrets(agent, call, resolve(here, w, env) or "")  # cat x, from cd ~/.ssh
+            if not w.startswith("-"):
+                # Each word as the shell reads it (quotes and backslashes
+                # gone), resolved and normalized: cat x from cd ~/.ssh, and
+                # an absolute path whose text own_out took for the run's
+                # (short review: <out>/x" "/../../servers/k/token).
+                self.check_path(agent, call, resolve(here, w, env))
         link = c == "ln" and any(w.startswith("-") and not w.startswith("--") and "s" in w or w == "--symbolic" for w in words[1:])
         if link:
             self.check_link(agent, call, words, here, env)
@@ -781,9 +825,44 @@ class Audit:
                 if self.is_trace(resolve(here, w, env)):
                     self.add("flag", agent, call, "write", "mv moves trace.log (only appending is allowed)")
         append = c == "tee" and any(w in ("-a", "--append") for w in words[1:])
+        how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else c
         for t in write_targets(words):
-            self.check_write(agent, call, role, resolve(here, t, env), t, "symlink" if link else c, append)
+            self.check_write(agent, call, role, resolve(here, t, env), t, "symlink" if link else how, append)
         return cwd
+
+    def copy_in(self, words, here, env):
+        """cp or rsync with plain options only, from the worktree or the
+        reviews' temp place: where it writes is checked as for any write."""
+        c = os.path.basename(words[0])
+        if c not in COPY_IN_SHORT or not self.run.worktree or not self.run.out:
+            return False
+        a, rest = [], iter(words[1:])
+        for w in rest:
+            if w in ("--exclude", "--include") and c == "rsync":
+                v = next(rest, "")  # rsync's pattern as its own word (M2.4a1: --exclude .git)
+                if not v or v.startswith(("/", "-")):
+                    return False
+            elif w.startswith("--"):
+                if not COPY_IN_LONG.match(w):
+                    return False
+            elif w.startswith("-"):
+                if not set(w[1:]) <= COPY_IN_SHORT[c]:
+                    return False
+            else:
+                a.append(w)
+        if len(a) < 2:
+            return False
+        sc = os.path.join(self.run.out, "scratch", "review")
+        for src in a[:-1]:
+            if ":" in src:
+                return False  # rsync's host:path
+            r = resolve(here, src, env)
+            if not r or not (under(r, self.run.worktree) or under(r, sc)):
+                return False
+            real = os.path.realpath(r)  # the run's files, where they still exist
+            if not (under(real, os.path.realpath(self.run.worktree)) or under(real, os.path.realpath(sc))):
+                return False
+        return True
 
     def _root(self, agent):
         while agent.parent is not None:

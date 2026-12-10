@@ -655,11 +655,41 @@ class AuditTest(Base):
             ("Bash", {"command": "mv %s/x %s/y" % (sc, sc)}, ""),
             ("Bash", {"command": "echo x > %s/w/internal/ui/x.go" % sc}, "")])
         got = sorted(set(x["call"] for x in self.flags("write")))
-        self.assertEqual(got, [1, 2, 3, 4], self.flags("write"))
+        # The copy of the worktree's docs (3) is a reader's copy-in, allowed.
+        self.assertEqual(got, [1, 2, 4], self.flags("write"))
         # The last write goes through the link: flagged where the link is real.
         os.makedirs(sc)
         os.symlink(self.wt, sc + "/w")
         self.assertIn(5, set(x["call"] for x in self.flags("write")))
+
+    def test_reviews_may_copy_the_worktree_in(self):
+        # M2.4a1 (wf_c7939c1b-a42): the spec review rsynced the worktree
+        # into its temp place for a probe, flagged as a write. A plain copy
+        # from the worktree (or the temp place) into it is allowed; from
+        # anywhere else, with options that write or run elsewhere, or by an
+        # agent that is no review, it is flagged.
+        sc = self.out + "/scratch/review/spec"
+        self.f.agent("spec review", "Review", "r", [
+            ("Bash", {"command": "S=%s && mkdir -p $S && cd %s && rsync -a --exclude .git ./ $S/wt/" % (sc, self.wt)}, ""),
+            ("Bash", {"command": "cp -R %s/internal %s/wt2" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "cd %s && rsync -a ./ %s/wt3/" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "rsync -a %s/wt/ %s/wt4/" % (sc, sc)}, ""),
+            ("Bash", {"command": "rsync -a /etc/ %s/etc/" % sc}, ""),
+            ("Bash", {"command": "rsync -a --log-file=%s/x %s/ %s/wt5/" % (self.wt, self.wt, sc)}, ""),
+            ("Bash", {"command": "rsync -a -e sh %s/ host:%s/wt6/" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "rsync -a %s/ %s/wt7/" % (self.wt, self.out)}, ""),
+            ("Bash", {"command": "mv %s/internal %s/wt8" % (self.wt, sc)}, "")])
+        self.f.agent("re-check", "Re-check", "r", [("Bash", {"command": "rsync -a %s/ %s/rc/" % (self.wt, sc)}, "")])
+        # Code review: a link in the worktree that leads out of it; cp -H,
+        # or a plain cp, copies its target.
+        os.makedirs(self.wt + "/internal/x")
+        os.symlink("/etc/hosts", self.wt + "/internal/x/fixture")
+        self.f.agent("code review", "Review", "r", [
+            ("Bash", {"command": "cp -H %s/internal/x/fixture %s/f" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "cp %s/internal/x/fixture %s/g" % (self.wt, sc)}, "")])
+        got = sorted((x["label"], x["call"]) for x in self.flags("write"))
+        self.assertEqual(got, [("code review", 1), ("code review", 2), ("re-check", 1)] + [("spec review", n) for n in (5, 6, 7, 8, 9)],
+                         self.flags("write"))
 
     def test_reviews_may_not_commit(self):
         self.f.agent("security review", "Review", "r", [("Bash", {"command": "git -C %s commit -am x" % self.wt}, "")])
@@ -753,6 +783,53 @@ class AuditTest(Base):
                                                         ("Read", {"file_path": self.wt + "/.env"}, "x"),
                                                         ("Read", {"file_path": self.wt + "/internal/env.go"}, "x")])
         self.assertEqual(len(self.flags("secrets")), 5)
+
+    def test_secrets_skip_the_runs_own_out(self):
+        # M2.4a1: the run's out is under ~/.local/state/apron-tui/chain/runs/,
+        # and every write to trace.log there was a secrets flag (86 in two
+        # runs). The run's own out is no credential; the rest of the state
+        # directory, a path that climbs out of out, and another run's out are.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = os.path.realpath(tmp.name)
+        state = root + "/.local/state/apron-tui"
+        out = state + "/chain/runs/M2.4a1-20261210T120000Z-abcdef"
+        os.makedirs(out)
+        self.projects, self.out = root + "/projects", out
+        self.f = Fake(self.projects, out=out, wt=self.wt)
+        self.f.preflight()
+        self.worker("builder 1",
+                    "printf 'x\\n' >> '%s/trace.log'" % out,
+                    "mkdir -p %s/scratch/b && cp a.go %s/scratch/b/" % (out, out),
+                    "cat %s/servers/x/token" % state,
+                    "cat %s/../../../servers/x/token" % out,
+                    "cat %s-other/trace.log" % out,
+                    "cat %s/chain/runs/M2.4a1-20261210T090000Z-zzzzzz/trace.log" % state,
+                    # Security review: a second command glued to a path in out.
+                    "cat %s/scratch/a;cat<%s/servers/k/token" % (out, state),
+                    "ls %s/x&&cat${IFS}%s/servers/k/token" % (out, state),
+                    "{cat,%s/x,%s/servers/k/token}" % (out, state),
+                    "cat %s/$(<%s/servers/k/token)" % (out, state),
+                    # Re-check: a quote or backslash after the path joins a .. back on.
+                    'cat %s/x"/../../../../servers/k/token"' % out,
+                    "cat %s/x'/../../../../servers/k/token'" % out,
+                    'cat %s"/../../../servers/k/token"' % out,
+                    'cat %s/x/".."/../../../servers/k/token' % out,
+                    "cat %s/x/.\\./../../../servers/k/token" % out,
+                    "cat ..%s/trace.log" % out,
+                    # Still no flag: a quoted path, a path at a redirect, in a list.
+                    "printf x >> '%s/trace.log'" % out,
+                    'S="%s/scratch/s"; echo x >%s/a; (cd %s/scratch)' % (out, out, out),
+                    # A word read from a cwd in out (a grep pattern), and one that climbs out of it.
+                    "cd %s/scratch && go test ./... | grep '^ok\\|no test files'" % out,
+                    "cd %s/scratch && cat ../../../../servers/k/token" % out,
+                    # Short review: an opening quote joins whitespace and a .. into the word.
+                    'cat %s/x" "/../../../../servers/k/token' % out,
+                    "cat %s/x' '/../../../../servers/k/token" % out,
+                    'cat %s/x"\t"/../../../../servers/k/token' % out,
+                    'wc -c <%s/x" "/../../../../servers/k/token' % out)
+        # 3-16 flagged; 17-19 (quoted, redirect, list, a pattern read in out) not; 20 on climb out.
+        self.assertEqual([x["call"] for x in self.flags("secrets")], list(range(3, 17)) + list(range(20, 25)))
 
     def test_heredoc_body_is_not_commands(self):
         self.worker("builder 1", "cd %s && git commit -q -F - <<'EOF'\nfeat(ui): x\n\ngit push is never run here > /etc/x\nEOF" % self.wt)
