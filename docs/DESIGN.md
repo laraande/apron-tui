@@ -1624,8 +1624,32 @@ address = "wss://chat.example/ws"
   session for the server, which takes over the outbox of the one that
   ended signed out (its failed posts stay failed until `R`); the sign-in's
   `Bare` connection is never adopted (S-L3, N53). While it runs, a
-  `SIGINT` cancels the sign-in, not the program. `$APRON_TOKEN` is not
-  used.
+  `SIGINT` cancels the sign-in, not the program. Decided by the user,
+  2026-12-09, after the M2.3d2 trial's review:
+  - `$APRON_TOKEN` is not used: the sign-in runs as on the welcome screen
+    (B9).
+  - A sign-in from a `signed out` row as another user than before (a
+    guest always is one) drops the old user's queued messages: the new
+    session does not take them over, and a notice in the pane says how
+    many (`2 queued messages of @bob were dropped: signed in as another
+    user`), counted in the status bar's notices (B10).
+  - Recorded as built (B11): the N79 wording (below); `signed in as
+    <name> (@id) · N notices`; the UI sign-in takes `login`'s browser
+    defaults (settings for it are in BACKLOG); Enter in an empty input
+    with no room signs in; the N79 start questions wait behind an open
+    paste or quit question.
+  - A Ctrl+C or `SIGINT` while a guest's token is stored does not drop
+    it: the token is the only way back (N55), so a line says it is being
+    saved, the store finishes (at most 30 s), and the account is kept;
+    other schemes cancel as before. Also in `apron-tui login` (B7). The
+    same holds for a new token a token sign-in's result carries, such as
+    an invite redeemed (`The new token is being saved: it is the only way
+    back into this account. Wait...`; S2).
+  - A guest that cannot get a token (the server offers no token sign-in)
+    is not made by the sign-in: the guest scheme is stored, and the
+    session's guest is the account, so none is left unused (B12, N118).
+    A server that offers token sign-in and still gives its guest no
+    token leaves one unused: an open question in N118.
 - **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
   process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
   `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the
@@ -1651,7 +1675,12 @@ address = "wss://chat.example/ws"
   a confirm question in the status bar (D§8.2): before a sign-in to it
   (`insecure connection to <addr>: sign in? y/N`), and at the start for
   each such server listed with an account (`…: connect? y/N`), one at a
-  time, every run. A no leaves it `not connected` for the run.
+  time, every run. A no leaves it `not connected` (`insecure connection
+  (ws:// to another machine)`) and is not remembered: a later sign-in to
+  it asks again (S4; the user, 2026-12-09). The
+  question ignores keys for its first 500 ms, also when it opens right
+  after the answer to the one before, so a key typed before it showed
+  does not answer it (B8; the user, 2026-12-09).
 - `apron-tui login` also still works on its own, outside the UI.
 
 ### 7.2 Choosing a scheme
