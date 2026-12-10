@@ -284,17 +284,44 @@ brief's shape isn't known yet.
 | 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
-| 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
+| 4–6 | Code review (Opus, `code-review` at `high`), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
 | 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle) |
 | 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
-The code and security reviews call skills, which may start an agent of
-their own. Their agents take no schema: a schema's `StructuredOutput`
+The security review is an agent of the repo's own
+(`.claude/agents/security-reviewer.md`), not the built-in
+`security-review` skill: the skill fills its diff from the agent's
+working directory, the main checkout on a clean `main`, whatever the
+prompt names. 8 of 9 runs' security reviews (and pr-ready's for #142,
+#145 and #149) got an empty diff that way; 7 of the runs' reviews still
+answered `skill_result_received: true` with no findings. The agent
+carries the skill's criteria, with the CLAUDE.md Security rules ahead of
+its exclusions, and reads `git -C <worktree> diff` itself. It filters
+its own false positives (confidence 8 or more) without the skill's
+nested agents: triage, the fixer and the re-check are the second look.
+
+So `skill_result_received` alone proves nothing, and every review also
+reports what it saw: `reviewed_head` (`git -C <worktree> rev-parse
+HEAD`) and `reviewed_shortstat` (`git -C <worktree> diff --no-renames
+--shortstat <base>...HEAD`, the whole branch, even on a rerun). The
+script stops unless both match the last validation's `prepare`
+(`input.json`'s `head` and `shortstat`), so a review that says it saw
+another checkout, another head or an empty diff stops the run. The code
+review's two values must be the skill's own, from its answer: the agent's
+own `git -C` commands would vouch for a skill that read the main
+checkout. A branch with no changes stops before any review. The re-check
+has no `prepare` to match (none runs between the fixer and it): it
+reports the shortstat of `<reviewed head> HEAD`, which is empty on a
+resume whose fixer cites fixups made before the reviews.
+
+The code review calls a skill, which may start an agent of its own; the
+security review keeps the same answer format. Their agents take no schema: a schema's `StructuredOutput`
 tool reaches the agent the skill starts, which then answers through it,
 and the review agent gets back only "completed" (trial 1: the code
 review needed a second call). They answer in text, ending with a fenced
-`json` block (`skill_result_received`, `reviewed_head`, `findings`)
+`json` block (`skill_result_received`, `reviewed_head`,
+`reviewed_shortstat`, `findings`)
 that the script parses, as it does the validator's. A review whose
 result never came back, or with no block, stops the run, so a missing
 review never reads as a clean one. A security finding the fixer doesn't fix (`not a bug`

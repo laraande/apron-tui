@@ -35,6 +35,13 @@ preflight says which).
   in the step-1 trial the lost-lock case passed without testing Close at
   all, because the lock was gone before Close ran. Say in the brief what
   each such case must do to be a real test.
+- **A case that stays unchanged but that the fix newly reaches gets a
+  test too.** When Intended behavior keeps today's behavior for a case
+  (an empty value, an unreadable file) and the fix's code now runs on
+  it (a new Load, a new branch before it), that case is a new path:
+  give it a checklist item with `test` evidence, set up so the case
+  reaches the new code. In the first real fix both such cases went
+  untested, and dropping the fix's `!= ""` guard passed every test.
 - Only `*_test.go` files and `testdata/` go in the brief's commit, never
   in a protected path (check_validation.py refuses anything else).
 
@@ -117,7 +124,11 @@ protected paths and "nothing private" hold as they are):
 - **Intended behavior**: `- **F1** ...`, one per behavior the code must
   have; each is the Source of some item.
 - **Checklist**: an item with Source `Reproducing test` and `test`
-  evidence (fails at the brief commit, passes at HEAD); no `plan` item (no
+  evidence (fails at the brief commit, passes at HEAD); when a
+  reproducing test pins a spec question (`TestNxx_...`), an item with
+  `notes Nxx` evidence (the NOTES entry and its Tracker row name the
+  test, in the PR's `docs(notes)` commit), and the Code section says
+  so; no `plan` item (no
   PLAN row: the builder is told never to change PLAN.md); an `hc` item if
   what the UI shows changes; a hostile-data item for any new path server
   bytes take to the screen, as in slice-brief.

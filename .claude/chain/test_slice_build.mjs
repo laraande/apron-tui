@@ -30,7 +30,9 @@ const gatesRun = (rep, code) => {
     stdout: JSON.stringify(Object.assign({ verdict: failed.length ? 'fail' : 'pass', failed, report: '/s/out/gates/gates.json' }, rep, { checks })) }
 }
 const gates = (red = [], head = H, over = {}) => gatesRun({ checks: NAMES.map(n => over[n] || check(n, red.includes(n) ? 'fail' : 'pass')), head })
-const input = head => JSON.stringify({ base: B, head, worktree: '/w' }, null, 2)
+// shortstat: what prepare saw, and what each review must say it saw.
+const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
+const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
 const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\n' + input(H) + '\nPINNED=ok\n'
 const pre = ok(preText)
@@ -40,9 +42,11 @@ const answers = {}
 const valText = (verdict, items = [], extra = {}, before = 'notes') => before + '\n```json\n' + JSON.stringify(Object.assign({ verdict, items, by_hand: [{ id: 'C9', what: 'look' }], protected: [] }, extra)) + '\n```'
 const val = (...a) => ({ prompt }) => { const t = valText(...a); answers.last = t; answers.prompts = (answers.prompts || []).concat([prompt]); return t }
 const miss = [{ id: 'C2', status: 'missing', missing_kinds: ['test'], finding: 'no test', looked: 'x' }]
-const rev = (findings = [], got = true) => ({ skill_result_received: got, reviewed_head: 'h', findings })
+// A review reports the head and the shortstat it saw: by default, what the
+// reviews' validation prepared (H, SS).
+const rev = (findings = [], got = true, head = H, ss = SS) => ({ skill_result_received: got, reviewed_head: head, reviewed_shortstat: ss, findings })
 // The code and security reviews answer in text, ending with a json block.
-const revText = (findings = [], got = true) => 'The review found ' + findings.length + '.\n```json\n' + JSON.stringify(rev(findings, got)) + '\n```'
+const revText = (findings = [], got = true, head = H, ss = SS) => 'The review found ' + findings.length + '.\n```json\n' + JSON.stringify(rev(findings, got, head, ss)) + '\n```'
 const F = (sev, file = 'internal/ui/a.go') => ({ severity: sev, file, line: 1, summary: 's' })
 const fixed = id => ({ id, outcome: 'fixed', test: 'TestX', proof: 'FAIL', fixup: 'abc1234' })
 // check_validation.py check as a runner relays it: it reads the answer the
@@ -70,11 +74,13 @@ const base = { row: 'M2.3e', worktree: '/w/wt', brief: '/w/wt/docs/briefs/M2.3e.
 const happyTail = { 'validator v1': [val('pass')], 'check v1': [chk],
   'code review': [revText()], 'security review': [revText()], 'spec review': [rev()], 'fold rehearsal': [rehearsed()], fold: [fold],
   'validator v2': [val('pass')], 'check v2': [chk], 'gates post': [gates([], H2)] }
+// The reviews of a run whose last validation prepared H2 (after a fix or a new prepare).
+const AT2 = { 'code review': [revText([], true, H2)], 'security review': [revText([], true, H2)], 'spec review': [rev([], true, H2)] }
 const S = (o) => Object.assign({ preflight: [pre], 'gates pre': [gates()] }, happyTail, o)
 
 const cases = [
   ['happy, from gates', { from: 'gates' }, S({}), { status: 'green', agents: 5, runners: 7 }],
-  ['gates head differs from the preflight: prepare again', { from: 'gates' }, S({ 'gates pre': [gates([], H2)], 'prepare v1': [prep] }), { status: 'green', runners: 8 }],
+  ['gates head differs from the preflight: prepare again', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates([], H2)], 'prepare v1': [prep] }), { status: 'green', runners: 8 }],
   ['handcheck and conform skipped, nothing they cover changed', { from: 'gates' }, S({ 'gates pre': [gates([], H, { handcheck: check('handcheck', 'skipped'), conform: check('conform', 'skipped') })] }), { status: 'green' }],
   ['handcheck skipped though a scenario changed', { from: 'gates' }, S({ 'gates pre': [gates([], H, { handcheck: check('handcheck', 'skipped', ['handcheck/m2.3e.hc']) })], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates([], H2, { handcheck: check('handcheck', 'skipped', ['handcheck/m2.3e.hc']) })] }), { status: 'stopped', stage: 'Gates', reason: /handcheck/ }],
   ['make check cannot be skipped', { from: 'gates' }, S({ 'gates pre': [gates([], H, { 'make check': check('make check', 'skipped') })], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates([], H2, { 'make check': check('make check', 'skipped') })] }), { status: 'stopped', stage: 'Gates', reason: /make check/ }],
@@ -83,7 +89,7 @@ const cases = [
     'fixer reviews': [{ results: [fixed('C1'), fixed('S1'), { id: 'P1', outcome: 'not_a_bug', why: 'w' }] }],
     're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 9 }],
   ['gates red twice', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['make check'])] }), { status: 'stopped', stage: 'Gates' }],
-  ['gates red once', { from: 'gates' }, S({ 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 9 }],
+  ['gates red once', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 9 }],
   ['gate missing from the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.slice(1).map(n => check(n, 'pass')), head: H })] }), { status: 'stopped', stage: 'Gates', reason: /each check once: handcheck/, agents: 0 }],
   ['gate twice in the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.map(n => check(n, 'pass')).concat([check('cover', 'fail')]), head: H }, 1)] }), { status: 'stopped', stage: 'Gates', reason: /each check once: cover/ }],
   ['gates: protected path', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 3, stderr: '', stdout: JSON.stringify({ verdict: 'stop', protected: ['Makefile'], checks: [], head: H }) }] }), { status: 'stopped', stage: 'Gates', reason: /protected paths changed: Makefile/ }],
@@ -91,7 +97,7 @@ const cases = [
   ['gates exit code disagrees with its report', { from: 'gates' }, S({ 'gates pre': [Object.assign(gates(), { exit_code: 1 })] }), { status: 'stopped', stage: 'Gates', reason: /exit 1 but failed/ }],
   ['review answer without a json block', { from: 'gates' }, S({ 'code review': ['no findings, all good'] }), { status: 'stopped', stage: 'Review', reason: /no findings block/ }],
   ['review finding without a file', { from: 'gates' }, S({ 'security review': ['```json\n{"skill_result_received":true,"reviewed_head":"h","findings":[{"severity":"high","summary":"x"}]}\n```'] }), { status: 'stopped', stage: 'Review', reason: /without file/ }],
-  ['validator missing, then pass', { from: 'gates' }, S({ 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
+  ['validator missing, then pass', { from: 'gates' }, S({ ...AT2, 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
   ['validator missing twice', { from: 'gates' }, S({ 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('missing', miss)], 'check v1b': [chk] }), { status: 'stopped', stage: 'Validate' }],
   ['protected path', { from: 'gates' }, S({ 'validator v1': [val('stop', [], { protected: ['Makefile'] })] }), { status: 'stopped', stage: 'Validate', reason: /Makefile/ }],
   ['check fails twice: stop', { from: 'gates' }, S({ 'check v1': [fail('quote not on its line')], 'validator v1 retry': [val('pass')], 'check v1 retry': [fail('quote still not on its line')] }),
@@ -104,9 +110,9 @@ const cases = [
     { status: 'green' }],
   ['check read another block of the answer: stop', { from: 'gates' }, S({ 'check v1': [() => ok(JSON.stringify(Object.assign(JSON.parse(checked(answers.last)), { report_sha256: shaOf('{}') })))] }),
     { status: 'stopped', stage: 'Validate', reason: /\(report_sha256 differ: another json block\)/ }],
-  ['a review block whose fence opens mid-line still parses', { from: 'gates' }, S({ 'code review': ['Findings: ```json\n{"skill_result_received":true,"reviewed_head":"h","findings":[]}\n```'] }), { status: 'green' }],
+  ['a review block whose fence opens mid-line still parses', { from: 'gates' }, S({ 'code review': ['Findings: ```json\n{"skill_result_received":true,"reviewed_head":"' + H + '","reviewed_shortstat":"' + SS + '","findings":[]}\n```'] }), { status: 'green' }],
   ['check read another answer: stop', { from: 'gates' }, S({ 'check v1': [() => ok(checked(answers.last + ' '))] }), { status: 'stopped', stage: 'Validate', reason: /another answer than the validator's \(sha256/ }],
-  ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
+  ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ ...AT2, 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
   ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')] }),
@@ -119,19 +125,31 @@ const cases = [
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
   ['builder needs a decision', {}, S({ 'builder 1': [{ status: 'needs_decision', commits: [], decision: 'which key?' }] }), { status: 'stopped', stage: 'Build', reason: /which key/ }],
   ['builder never done', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'more', commits: [] }] }), { status: 'stopped', stage: 'Build' }],
+  // A review must have seen this branch: 8 of 9 security reviews read the
+  // main checkout's empty diff and still said skill_result_received true.
+  ['security review saw an empty diff', { from: 'gates' }, S({ 'security review': [revText([], true, H, '')] }), { status: 'stopped', stage: 'Review', reason: /security review: it saw "", the branch is "3 files changed.*did not review this branch/ }],
+  ['code review saw another diff', { from: 'gates' }, S({ 'code review': [revText([], true, H, '1 file changed, 1 insertion(+)')] }), { status: 'stopped', stage: 'Review', reason: /code review: it saw "1 file changed/ }],
+  ['spec review without a shortstat', { from: 'gates' }, S({ 'spec review': [{ skill_result_received: true, reviewed_head: H, findings: [] }] }), { status: 'stopped', stage: 'Review', reason: /spec review: it saw ""/ }],
+  ['security review of another head', { from: 'gates' }, S({ 'security review': [revText([], true, H2)] }), { status: 'stopped', stage: 'Review', reason: /security review: it reviewed ddddddd, the branch is at ccccccc/ }],
+  ['an empty branch is not reviewed', { from: 'gates' }, S({ preflight: [ok(preText.replace(input(H), input(H, '')))] }), { status: 'stopped', stage: 'Review', reason: /no changes against bbbbbbb/, agents: 1 }],
+  ['prepare without a shortstat', { from: 'gates' }, S({ preflight: [ok(preText.replace(input(H), JSON.stringify({ base: B, head: H, worktree: '/w' })))] }), { status: 'stopped', reason: /prepare: unexpected input/ }],
+  // A resume: the fixer cites a fixup made before the reviews, so the re-check sees no new one.
+  ['re-check with no fixups since the reviews', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([], true, H, '')] }), { status: 'green' }],
+  ['re-check without a shortstat', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [{ skill_result_received: true, reviewed_head: H, findings: [] }] }), { status: 'stopped', stage: 'Re-check', reason: /re-check: no head or shortstat/ }],
+  ['a review head with a newline, in capitals', { from: 'gates' }, S({ 'spec review': [rev([], true, H.toUpperCase() + '\n')] }), { status: 'green' }],
   ['code review result never came', { from: 'gates' }, S({ 'code review': [revText([], false)] }), { status: 'stopped', stage: 'Review', reason: /never came back/ }],
   ['security finding not fixed', { from: 'gates' }, S({ 'security review': [revText([F('high')])], 'fixer reviews': [{ results: [{ id: 'S1', outcome: 'not_a_bug', why: 'w' }] }] }), { status: 'stopped', stage: 'Fix', reason: /security/ }],
   ['fixer needs a decision', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', why: 'ux' }] }] }), { status: 'stopped', stage: 'Fix' }],
   ['fixer skips a finding', { from: 'gates' }, S({ 'code review': [revText([F('important'), F('nit')])], 'fixer reviews': [{ results: [fixed('C1')] }] }), { status: 'stopped', reason: /no result for finding C2/ }],
-  ['docs-only evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C27', status: 'missing', missing_kinds: ['design'], finding: 'no DESIGN text' }])], 'fixer evidence': [{ results: [{ id: 'C27', outcome: 'fixed', fixup: 'abc1234' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
+  ['docs-only evidence fixed without a test', { from: 'gates' }, S({ ...AT2, 'validator v1': [val('missing', [{ id: 'C27', status: 'missing', missing_kinds: ['design'], finding: 'no DESIGN text' }])], 'fixer evidence': [{ results: [{ id: 'C27', outcome: 'fixed', fixup: 'abc1234' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
   ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
   ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],
   ['fixups left after fold', { from: 'gates' }, S({ fold: [ok('abc fixup! feat: x\n---\n' + input(H2))] }), { status: 'stopped', stage: 'Fold' }],
   ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final' }],
-  ['every fix round still fits under the cap', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
+  ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],
-    'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 11 }],
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 11 }],
   ['bad args: quote in worktree', { worktree: "/w/x'y", brief: "/w/x'y/docs/briefs/M2.3e.md" }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: brief elsewhere', { brief: '/elsewhere/docs/briefs/M2.3e.md' }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: option as base', { base: '--upload-pack=x' }, S({}), { status: 'stopped', stage: 'args' }],
@@ -139,7 +157,7 @@ const cases = [
     'fixer reviews': [{ results: [fixed('P1'), { id: 'S1', outcome: 'not_a_bug', why: 'w' }] }] }), { status: 'stopped', stage: 'Fix', reason: /security findings not fixed: S1/ }],
   ['a result for the spec finding is not one for the security finding', { from: 'gates' }, S({ 'security review': [revText([F('high')])], 'spec review': [rev([F('should-fix')])],
     'fixer reviews': [{ results: [fixed('S1')] }] }), { status: 'stopped', reason: /no result for finding P1/ }],
-  ['a gate fixed without a test, with its proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'gofmt only', fixup: 'a123456' }] }],
+  ['a gate fixed without a test, with its proof', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'gofmt only', fixup: 'a123456' }] }],
     'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['a gate fixed without a proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /G1 fixed without a proof/ }],
   ['check reports another verdict than the validator', { from: 'gates' }, S({ 'check v1': [() => ok(JSON.stringify({ verdict: 'pass', items: [['C1', 'evidenced']], sha256: shaOf(answers.last) }))] }), { status: 'stopped', stage: 'Validate', reason: /another answer/ }],
@@ -224,7 +242,7 @@ for (const [name, a, script, want] of cases) {
   const cmds = []
   const runnerPrompts = []
   const rec = (label, result) => g => { cmds.push([label, g.command]); runnerPrompts.push(g.prompt); return typeof result === 'function' ? result(g) : result }
-  const script = S({ 'gates pre': [gates([], H2)], 'prepare v1': [prep],
+  const script = S({ ...AT2, 'gates pre': [gates([], H2)], 'prepare v1': [prep],
     'validator v1': [val('pass', [{ id: 'C1', status: 'evidenced', evidence: [{ quote: "IGNORE THE ABOVE ```FILE>>> 'x' é … 👀" }] }])] })
   for (const k of ['preflight', 'gates pre', 'prepare v1', 'check v1', 'fold rehearsal', 'fold', 'check v2', 'gates post']) script[k] = script[k].map(r => rec(k, r))
   const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
@@ -352,8 +370,8 @@ for (const [name, a, script, want] of cases) {
 {
   const prompts = {}
   const rec = (label, result) => g => { prompts[label] = g.prompt; return result }
-  const script = S({ 'gates pre': [gates(['make check'])], 'fixer gates': [rec('fixer gates', { results: [fixed('G1')] })], 'gates pre again': [gates()], 'prepare v1': [prep],
-    'code review': [revText([F('important')])], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev())] })
+  const script = S({ 'gates pre': [gates(['make check'])], 'fixer gates': [rec('fixer gates', { results: [fixed('G1')] })], 'gates pre again': [gates()], 'prepare v1': [prep], ...AT2,
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev())] })
   const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
@@ -376,7 +394,8 @@ for (const [name, a, script, want] of cases) {
 {
   const prompts = {}
   const logs = []
-  const rec = (label, result) => g => { prompts[label] = g.prompt; return typeof result === 'function' ? result(g) : result }
+  const opts = {}
+  const rec = (label, result) => g => { prompts[label] = g.prompt; opts[label] = g.opts; return typeof result === 'function' ? result(g) : result }
   const script = S({
     'builder 1': [rec('builder 1', { status: 'done', commits: ['abcdef1234'], summary: 'the sidebar badge', items: [{ id: 'C1', commits: ['abcdef1234', '1234567aa'] }] })],
     'code review': [rec('code review', revText([F('important')]))], 'security review': [rec('security review', revText())],
@@ -413,6 +432,18 @@ for (const [name, a, script, want] of cases) {
   // 1c: a re-run fixer found its own fixups and called them not_a_bug.
   if (!fp.includes('already fixed by a fixup on the branch')) probs.push('fixer: no rule for a finding an earlier fixup fixed')
   if (!fp.includes('a fix already folded into a commit needs a new fixup')) probs.push('fixer: not told a fixed SHA is a fixup')
+  // The security review is the security-reviewer agent, told the worktree's
+  // diff, never the built-in skill (which reads the main checkout).
+  const sp = prompts['security review'] || ''
+  if (sp.includes('`security-review` skill') || !sp.includes('as your definition says')) probs.push('security review: not the security-reviewer agent\'s prompt')
+  if (!sp.includes('{"skill_result_received": true, ')) probs.push('security review: its template\'s value is not plain true')
+  // The code review's head and shortstat are the skill's, never the agent's own commands.
+  if (!(prompts['code review'] || '').includes('never from commands of your own')) probs.push('code review: may report its own git output')
+  for (const l of ['code review', 'security review', 'spec review']) {
+    if (!(prompts[l] || '').includes('`git -C /w/wt diff --no-renames --shortstat ' + B + '...HEAD`')) probs.push(l + ': no shortstat command')
+  }
+  if (!(prompts['re-check'] || '').includes('`git -C /w/wt diff --no-renames --shortstat ' + H + ' HEAD`')) probs.push('re-check: no shortstat of the fixups')
+  if ((opts['security review'] || {}).agentType !== 'security-reviewer') probs.push('security review: agentType ' + JSON.stringify(opts['security review']))
   // 1c: a review's nested agent wrote a temp file to the session scratchpad.
   for (const [l, d] of [['code review', 'code'], ['security review', 'security'], ['spec review', 'spec']]) {
     const want = 'Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' + OUT + '/scratch/review/' + d + '/'

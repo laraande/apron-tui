@@ -72,7 +72,7 @@ function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + 
 // head: the last validated HEAD (the reviews see it). reviewed: what the
 // last review saw (the preflight's mark, from an earlier run); reviewHead:
 // what this run's reviews saw, marked at the fold or on a stop (markCmd()).
-const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, marked: false, nits: 0 }
+const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, shortstat: '', marked: false, nits: 0 }
 // deferred: findings triaged out, each a fix/ or BACKLOG candidate;
 // questions: the ones taken with an interim answer, asked at the end.
 const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '', deferred: [], questions: [] }
@@ -95,7 +95,7 @@ function stub(label, given) {
 async function work(label, prompt, opts) {
   state.agents++
   if (state.agents > MAX_AGENTS) throw new Stop(state.stage, 'agent cap: a run starts at most ' + MAX_AGENTS + ' agents')
-  if (A.script) return stub(label, { prompt })
+  if (A.script) return stub(label, { prompt, opts })
   const r = await agent(prompt, Object.assign({ label, phase: state.stage }, opts))
   if (r === null || r === undefined) throw new Stop(state.stage, label + ': the agent died or was skipped')
   return r
@@ -622,8 +622,10 @@ async function validate(tag, head) {
     input = parseJson(prep)
   }
   if (!input) throw new Stop(state.stage, 'prepare printed no JSON')
-  if (input.base !== BASE || !SHA.test(input.head || '') || input.worktree === undefined) throw new Stop(state.stage, 'prepare: unexpected input')
+  if (input.base !== BASE || !SHA.test(input.head || '') || input.worktree === undefined || typeof input.shortstat !== 'string')
+    throw new Stop(state.stage, 'prepare: unexpected input' + (typeof input.shortstat !== 'string' ? ' (no shortstat: the tools at ' + TOOLS_REV + ' older than the workflow?)' : ''))
   state.head = input.head
+  state.shortstat = typeof input.shortstat === 'string' ? input.shortstat.trim() : ''
   prepared = null // one validation per input
   let problems = null
   let first = null // the answer that failed the check, to show what the retry changed
@@ -690,6 +692,7 @@ const FINDINGS_SCHEMA = {
   properties: {
     skill_result_received: { type: 'boolean', description: 'true only if you hold the review skill\'s own findings (maybe none)' },
     reviewed_head: { type: 'string', description: 'the commit reviewed (git rev-parse HEAD in the worktree)' },
+    reviewed_shortstat: { type: 'string', description: 'verbatim, the line the shortstat command in the prompt prints ("" if it prints nothing)' },
     findings: {
       type: 'array',
       items: {
@@ -705,19 +708,37 @@ const FINDINGS_SCHEMA = {
       },
     },
   },
-  required: ['skill_result_received', 'reviewed_head', 'findings'],
+  required: ['skill_result_received', 'reviewed_head', 'reviewed_shortstat', 'findings'],
 }
 
 // Reviews that call a skill take no schema: a schema's StructuredOutput tool
 // reaches the agent the skill starts, which then answers through it and the
 // review agent gets only "completed" (trial 1). They answer in text, ending
 // with a fenced json block like the validator's, which the script parses.
-const REVIEW_JSON =
+// The security review is an agent of its own (security-reviewer.md), not the
+// built-in skill: the skill fills its diff from the agent's cwd, the main
+// checkout, so 8 of 9 runs reviewed an empty diff and said "no findings".
+const SKILL_WAIT =
   ' The skill may run its review in another agent: wait for its result before you answer, and never ' +
   'answer "no findings" because nothing came back yet. Return its findings as they are: don\'t drop or ' +
-  'soften any. End your answer with one fenced ```json block and nothing after it: ' +
-  '{"skill_result_received": <true only if you hold the skill\'s own result, even an empty one>, ' +
-  '"reviewed_head": "<git rev-parse HEAD in the worktree>", "findings": [{"severity": "<as the review gives ' +
+  'soften any.'
+// What every review reports it saw, checked against prepare's (reviews()):
+// a review of another checkout, or of nothing, can't match it.
+const SHORTSTAT = () => '`git -C ' + W + ' diff --no-renames --shortstat ' + BASE + '...HEAD`'
+// received: the value to give skill_result_received; skill: the code
+// review's values must be the skill's own, or the agent's own git commands
+// would vouch for a skill that read the main checkout.
+const REVIEW_JSON = (received, skill) =>
+  (skill
+    ? ' Tell the skill to run every git command as `git -C ' + W + ' ...`, and to give, with its findings, the full SHA ' +
+      '`git -C ' + W + ' rev-parse HEAD` prints and the line ' + SHORTSTAT() + ' prints (the whole branch\'s, even when ' +
+      'it reviews less). Report those two from the skill\'s answer, never from commands of your own; if its answer lacks ' +
+      'them, or that whole-branch line is empty, set skill_result_received to false. '
+    : ' Before you answer, run ' + SHORTSTAT() + ' and `git -C ' + W + ' rev-parse HEAD` yourself. ') +
+  'End your answer with one fenced ```json block and nothing after it: ' +
+  '{"skill_result_received": ' + received + ', ' +
+  '"reviewed_head": "<the full SHA git rev-parse HEAD printed>", "reviewed_shortstat": "<the line the shortstat command ' +
+  'printed, verbatim>", "findings": [{"severity": "<as the review gives ' +
   'it>", "file": "<path>", "line": <n>, "summary": "<the defect>", "detail": "<the failure scenario>"}]}.'
 
 function reviewJson(source, text) {
@@ -747,18 +768,22 @@ async function reviews() {
   // them) go under out, where audit_run.py allows the reviews to write.
   const tmp = d => ' Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' +
     OUT + '/scratch/review/' + d + '/; write nothing else, in the worktree or outside it.'
+  // An empty branch has nothing to review, and every review would match it.
+  if (!state.shortstat) throw new Stop('Review', 'the branch has no changes against ' + short(BASE) + ' to review')
   const stops = []
   const keep = p => p.catch(e => { if (e instanceof Stop) stops.push(e); else throw e; return null })
   if (state.reviewed) log('reviews: only ' + short(state.reviewed) + '..' + short(state.head) + ', reviewed before up to ' + short(state.reviewed))
   const [code, sec, spec] = await parallel([
     () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` on ' + target +
-      '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
-    () => keep(work('security review', CONTEXT() + '\n\n' + 'Invoke the `security-review` skill on ' + target +
-      ', against the Security rules in CLAUDE.md. Run it from the worktree, and ask it to give its findings ' +
-      'as text in its final message. ' + what + tmp('security') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('security', t))),
+      '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + SKILL_WAIT +
+      REVIEW_JSON('<true only if you hold the skill\'s own result, even an empty one>', true), { model: 'opus' }).then(t => reviewJson('code', t))),
+    () => keep(work('security review', CONTEXT() + '\n\n' + 'Review ' + target + ' for security, as your definition ' +
+      'says: the Security rules in CLAUDE.md first. Base: ' + BASE + '. ' + what + tmp('security') +
+      ' You are the review yourself: skill_result_received is true.' + REVIEW_JSON('true', false), { agentType: 'security-reviewer' }).then(t => reviewJson('security', t))),
     () => work('spec review', CONTEXT() + '\n\n' + 'Review ' + target + ' against protocol/PROTOCOL.md and the ' +
       'NOTES.md Tracker, as for an increment PR. ' + what + ' Return must-fix and should-fix findings with § ' +
-      'refs in detail. You are the review yourself: set skill_result_received to true.' + tmp('spec'),
+      'refs in detail. You are the review yourself: set skill_result_received to true. reviewed_head is the full SHA ' +
+      '`git -C ' + W + ' rev-parse HEAD` prints; reviewed_shortstat, the line ' + SHORTSTAT() + ' prints.' + tmp('spec'),
       { agentType: 'spec-architect', schema: FINDINGS_SCHEMA }),
   ])
   if (stops.length) throw stops[0]
@@ -766,6 +791,12 @@ async function reviews() {
   for (const [source, r] of [['code', code], ['security', sec], ['spec', spec]]) {
     if (!r) throw new Stop('Review', source + ' review: no result')
     if (r.skill_result_received !== true) throw new Stop('Review', source + ' review: the skill\'s result never came back; the review did not run')
+    // skill_result_received alone proved nothing: 7 reviews of an empty diff
+    // answered true. What it saw must be the branch prepare saw.
+    const head = String(r.reviewed_head || '').trim().toLowerCase()
+    if (head !== state.head) throw new Stop('Review', source + ' review: it reviewed ' + short(String(r.reviewed_head)) + ', the branch is at ' + short(state.head))
+    const saw = typeof r.reviewed_shortstat === 'string' ? r.reviewed_shortstat.trim() : ''
+    if (saw !== state.shortstat) throw new Stop('Review', source + ' review: it saw "' + saw.slice(0, 120) + '", the branch is "' + state.shortstat + '": it did not review this branch')
     // C, S, P: security and spec both start with s, and an id must name one finding.
     ;(r.findings || []).forEach((f, i) => out.push(Object.assign({ id: { code: 'C', security: 'S', spec: 'P' }[source] + (i + 1), source }, f)))
     report.reviews.push({ source, reviewed_head: r.reviewed_head, findings: r.findings || [] })
@@ -788,8 +819,17 @@ async function recheck(fixed) {
     'BACKLOG item) is there. Change nothing.\n\n' +
     JSON.stringify(fixed.map(x => Object.assign({ id: x.id, outcome: x.outcome, fixup: x.fixup, test: x.test },
       x.interim ? { interim: x.interim, record: x.record } : {})), null, 1) +
-    '\n\nSet skill_result_received to true (you are the review); reviewed_head is the full SHA `git rev-parse HEAD` prints.' + TRACE('re-check'),
-    { model: 'opus', schema: FINDINGS_SCHEMA })
+    '\n\nSet skill_result_received to true (you are the review); reviewed_head is the full SHA `git -C ' + W + ' rev-parse HEAD` prints; ' +
+    'reviewed_shortstat, the line `git -C ' + W + ' diff --no-renames --shortstat ' + state.reviewHead + ' HEAD` prints.' + TRACE('re-check'),
+    { model: 'opus', schema: FINDINGS_SCHEMA }).then(rc => {
+    // No prepare runs between the fixer and the re-check, so nothing to match
+    // the head against. Its shortstat may be empty: on a resume the fixer
+    // cites fixups made before the reviews (below reviewHead), no new ones.
+    if (!SHA.test(String(rc.reviewed_head || '').trim().toLowerCase()) || typeof rc.reviewed_shortstat !== 'string')
+      throw new Stop('Re-check', 're-check: no head or shortstat in its answer (head "' + String(rc.reviewed_head).slice(0, 40) + '")')
+    if (!rc.reviewed_shortstat.trim()) log('re-check: no fixups since the reviews (the fold checks each cited one)')
+    return rc
+  })
 }
 
 // The mark of what this run reviewed: the head the reviews saw, which

@@ -33,6 +33,7 @@ The prompt is a JSON object, written by
   checked the brief is unchanged since; nothing for you to do with it.
 - `diff`: the diff as a patch file. It may be large: Grep it rather than
   read it whole.
+- `shortstat`: not for you (the workflow checks the reviews against it).
 - `files`: the changed paths, `git diff --name-status --no-renames`
   (a status letter, a tab, the path).
 - `previous_problems` (only on a second try): your earlier answer
