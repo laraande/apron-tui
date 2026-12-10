@@ -343,6 +343,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   exit code, and a `shell` step that reaches outside the run folder is
   refused.
 
+### `edit` and `thread` steps in hand-check scenarios
+
+- **What:** the read-state log's hand check (feat/reads-log) needed a
+  thread and an edit of an older message by another user. The scenario
+  language has neither, so the check ran by hand with a scratch client
+  built on apron-server-go's `apron/client`, and its one-off commands
+  each asked for permission.
+- **Proposal:** `thread TITLE in ROOM by USER [with NAME...]` and
+  `edit USER ROOM N TEXT` (the Nth message USER posted there), driven by
+  the runner's users as `post` is.
+- **Why later:** a runner change, in its own tooling PR.
+- **Done when:** fix-thread-edit-unread's hand check is a scenario.
+
+### N3's interim answer says R is kept
+
+- **What:** N3's interim says "Keep the read cursor" on a restart on
+  another log, but N96, N101 and the code (`restartRead`) forget it,
+  and the read-state log says `restarted-log`. Found by the read-state
+  log's spec review.
+- **Proposal:** correct N3's text to the code's behavior (a NOTES answer
+  change, so with a spec review), or decide R should be kept.
+- **Why later:** a NOTES answer change, outside the log's PR.
+- **Done when:** N3 and the code agree, with a test pinning it.
+
 ### tmux as a tested terminal
 
 - **What:** apron-tui is designed to work inside tmux (DESIGN §8.2 `Esc`
