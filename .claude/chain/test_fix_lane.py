@@ -1,0 +1,296 @@
+"""Tests for fix_lane.py. Run by `make check` (make hooktest)."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+# git here runs on the tests' own scratch repositories (see test_check_validation).
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import fix_lane  # noqa: E402
+
+BRIEF = "docs/briefs/fix-a.md"
+FAILING = "package pkg\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n"
+
+
+def sh(cwd, *args, **kw):
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+class Repo(unittest.TestCase):
+    """base: go.mod, pkg/a.go (Two returns 1); then the commits a test adds."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.wt = os.path.join(self.tmp.name, "wt")
+        os.makedirs(self.wt)
+        sh(self.wt, "git", "init", "-q", "-b", "main")
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            sh(self.wt, "git", "config", k, v)
+        self.write("go.mod", "module example.com/x\n\ngo 1.21\n")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 1 }\n")
+        self.write("pkg/old_test.go", "package pkg\n")
+        self.commit("base")
+        self.base = self.rev("HEAD")
+        sh(self.wt, "git", "switch", "-q", "-c", "fix/a")
+
+    def write(self, rel, text):
+        p = os.path.join(self.wt, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def commit(self, msg, date=None):
+        sh(self.wt, "git", "add", "-A")
+        e = dict(os.environ, GIT_AUTHOR_DATE=date) if date else None
+        sh(self.wt, "git", "commit", "-q", "-m", msg, env=e)
+        return self.rev("HEAD")
+
+    def rev(self, r):
+        return sh(self.wt, "git", "rev-parse", r).strip()
+
+    def files(self, c):
+        return sh(self.wt, "git", "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", c).split()
+
+    def brief_with_red_test(self):
+        self.write(BRIEF, "# fix-a: a\n")
+        self.write("pkg/a_test.go", FAILING)
+        self.write("pkg/old_test.go", "package pkg\n\n// changed\n")
+        return self.commit("docs(briefs): brief for fix-a", date="1700000000 +0100")
+
+    def fix(self):
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        return self.commit("fix(pkg): two\n\nBody line.\n\nCo-Authored-By: x <x@example.com>")
+
+
+class MoveTest(Repo):
+    def move(self, pin, brief=BRIEF):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return fix_lane.move(self.wt, self.base, pin, brief)
+
+    def test_moves_the_test_into_the_fix_commit(self):
+        pin = self.brief_with_red_test()
+        fix = self.fix()
+        self.write("README", "docs\n")
+        self.commit("docs: more")
+        head_tree = self.rev("HEAD^{tree}")
+        old_msg = sh(self.wt, "git", "log", "-1", "--format=%B", fix)
+        out = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "fix_lane.py"), "move", "--worktree", self.wt,
+                              "--base", self.base, "--brief-commit", pin, "--brief", BRIEF], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        new_pin = out.stdout.strip()
+        self.assertIn("moved pkg/a_test.go, pkg/old_test.go into", out.stderr)
+        log = sh(self.wt, "git", "rev-list", "--reverse", "%s..HEAD" % self.base).split()
+        self.assertEqual(len(log), 3)
+        self.assertEqual(log[0], new_pin)
+        self.assertEqual(self.files(log[0]), [BRIEF])
+        self.assertEqual(self.files(log[1]), ["pkg/a.go", "pkg/a_test.go", "pkg/old_test.go"])
+        self.assertEqual(self.files(log[2]), ["README"])
+        # HEAD's tree, the messages and the authors' dates are kept; the worktree is clean.
+        self.assertEqual(self.rev("HEAD^{tree}"), head_tree)
+        self.assertEqual(sh(self.wt, "git", "log", "-1", "--format=%B", log[1]), old_msg)
+        self.assertEqual(sh(self.wt, "git", "log", "-1", "--date=raw", "--format=%ad", log[0]).strip(), "1700000000 +0100")
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+        # The old test file is back to base in the brief commit.
+        self.assertEqual(sh(self.wt, "git", "show", "%s:pkg/old_test.go" % log[0]), "package pkg\n")
+        # Again: nothing to move, nothing changes.
+        head = self.rev("HEAD")
+        self.move(new_pin)
+        self.assertEqual(self.rev("HEAD"), head)
+
+    def test_the_brief_commit_after_the_move_passes_go_test(self):
+        if shutil.which("go") is None:
+            self.skipTest("no go")
+        pin = self.brief_with_red_test()
+        self.fix()
+        self.move(pin)
+        for c in sh(self.wt, "git", "rev-list", "%s..HEAD" % self.base).split():
+            sh(self.wt, "git", "checkout", "-q", c)
+            r = subprocess.run(["go", "test", "./..."], cwd=self.wt, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, c + r.stdout + r.stderr)
+
+    def test_keeps_odd_paths_messages_and_authors(self):
+        # Review: --index-info without -z, text-mode pipes, git log for the author.
+        sh(self.wt, "git", "config", "log.showSignature", "true")
+        self.write(BRIEF, "# fix-a: a\n")
+        self.write('pkg/testdata/"q".golden', "x\n")
+        self.write('"q"/a_test.go', "package q\n")  # a path that starts with a quote: --index-info needs -z
+        self.write("pkg/a_test.go", FAILING)
+        sh(self.wt, "git", "add", "-A")
+        sh(self.wt, "git", "commit", "-q", "--cleanup=verbatim", "-m", "brief\r\n\r\nline\r\n",
+           env=dict(os.environ, GIT_AUTHOR_NAME="Ünïcode Name", GIT_AUTHOR_EMAIL="u@example.com"))
+        pin = self.rev("HEAD")
+        raw_before = subprocess.run(["git", "-C", self.wt, "cat-file", "commit", pin], capture_output=True).stdout
+        self.fix()
+        self.move(pin)
+        new_pin = self.rev("HEAD~1")
+        self.assertEqual(self.files(new_pin), [BRIEF])
+        self.assertIn('pkg/testdata/"q".golden', sh(self.wt, "git", "ls-tree", "-z", "-r", "--name-only", "HEAD", "--", "pkg/testdata/").split("\0"))
+        self.assertNotIn("testdata", sh(self.wt, "git", "ls-tree", "-r", "--name-only", new_pin))
+        self.assertNotIn("a_test.go", sh(self.wt, "git", "ls-tree", "-r", "--name-only", new_pin))
+        raw = subprocess.run(["git", "-C", self.wt, "cat-file", "commit", new_pin], capture_output=True).stdout
+        self.assertEqual(raw.split(b"\n\n", 1)[1], raw_before.split(b"\n\n", 1)[1])
+        author = lambda b: [l for l in b.split(b"\n") if l.startswith(b"author ")]
+        self.assertEqual(author(raw), author(raw_before))
+
+    def test_a_brief_alone_is_left_as_is(self):
+        self.write(BRIEF, "# fix-a: a\n")
+        pin = self.commit("brief")
+        self.fix()
+        head = self.rev("HEAD")
+        self.move(pin)
+        self.assertEqual(self.rev("HEAD"), head)
+
+    def test_refusals(self):
+        pin = self.brief_with_red_test()
+        with self.assertRaisesRegex(fix_lane.Refused, "no commit after the brief commit"):
+            self.move(pin)
+        self.fix()
+        with self.assertRaises(fix_lane.UsageError):
+            self.move(pin, brief="docs/briefs/M2.3e.md")
+        self.write("x", "dirty\n")
+        with self.assertRaisesRegex(fix_lane.Refused, "uncommitted changes"):
+            self.move(pin)
+        os.remove(os.path.join(self.wt, "x"))
+        with self.assertRaisesRegex(fix_lane.Refused, "not on the branch after base"):
+            self.move(self.base)
+
+    def test_refuses_a_commit_before_the_brief(self):
+        self.write("y.txt", "y\n")
+        self.commit("first")
+        pin = self.brief_with_red_test()
+        self.fix()
+        with self.assertRaisesRegex(fix_lane.Refused, "starts with its brief"):
+            self.move(pin)
+
+    def test_refuses_a_merge(self):
+        pin = self.brief_with_red_test()
+        sh(self.wt, "git", "switch", "-q", "-c", "side", self.base)
+        self.write("side.txt", "s\n")
+        self.commit("side")
+        sh(self.wt, "git", "switch", "-q", "fix/a")
+        sh(self.wt, "git", "merge", "-q", "--no-edit", "side")
+        self.fix()
+        with self.assertRaisesRegex(fix_lane.Refused, "a fix branch has none"):
+            self.move(pin)
+
+
+class RedTest(Repo):
+    def setUp(self):
+        if shutil.which("go") is None:
+            self.skipTest("no go")
+        super().setUp()
+
+    def red(self, pin, tests, *extra):
+        out = os.path.join(self.tmp.name, "out")
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "checklist.json"), "w") as f:
+            json.dump({"kind": "fix", "tests": tests}, f)
+        with open(os.path.join(out, "input.json"), "w") as f:
+            json.dump({"worktree": self.wt, "base": self.base, "brief_commit": pin, "checklist": os.path.join(out, "checklist.json")}, f)
+        scratch = os.path.join(self.tmp.name, "scratch", "red")
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "fix_lane.py"), "red",
+                            "--input", os.path.join(out, "input.json"), "--scratch", scratch] + list(extra), capture_output=True, text=True)
+        # The scratch worktree is always removed.
+        self.assertFalse(os.path.exists(scratch))
+        self.assertNotIn("red", sh(self.wt, "git", "worktree", "list"))
+        return r
+
+    def test_red_at_the_brief_commit(self):
+        pin = self.brief_with_red_test()
+        self.fix()
+        r = self.red(pin, ["TestA"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "RED TestA: fails at %s\nRED=ok\n" % pin[:12])
+
+    def test_a_test_of_an_api_the_fix_adds(self):
+        self.write(BRIEF, "# fix-a: a\n")
+        self.write("pkg/b_test.go", "package pkg\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { Three() }\n")
+        pin = self.commit("brief")
+        r = self.red(pin, ["TestB"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("RED TestB: its package does not build", r.stdout)
+
+    def test_refuses_a_test_that_passes_or_does_not_run(self):
+        self.write(BRIEF, "# fix-a: a\n")
+        self.write("pkg/a_test.go", FAILING + "\nfunc TestPasses(t *testing.T) {}\n")
+        pin = self.commit("brief")
+        r = self.red(pin, ["TestA", "TestPasses"])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("RED TestPasses: PASSES", r.stdout)
+        self.assertIn("not red at the brief commit: TestPasses", r.stderr)
+        r = self.red(pin, ["TestMissing"])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("RED TestMissing: did not run", r.stdout)
+
+    def test_a_build_failure_elsewhere_does_not_make_a_test_red(self):
+        # Review: one flag for the whole output let a test that never ran pass.
+        self.write(BRIEF, "# fix-a: a\n")
+        self.write("other/b_test.go", "package other\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { Three() }\n")
+        self.write("pkg/a_test.go", FAILING)
+        pin = self.commit("brief")
+        r = self.red(pin, ["TestA", "TestTypo"])
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("RED TestTypo: did not run", r.stdout)
+        self.assertIn("RED TestA: fails", r.stdout)
+
+    def test_a_moved_test_passes_only_on_a_resume(self):
+        pin = self.brief_with_red_test()
+        self.fix()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            fix_lane.move(self.wt, self.base, pin, BRIEF)
+        new_pin = self.rev("HEAD~1")
+        r = self.red(new_pin, ["TestA"])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("carries no test", r.stderr)
+        r = self.red(new_pin, ["TestA"], "--moved-ok", "yes")
+        self.assertEqual((r.returncode, r.stdout), (0, "RED=moved\n"), r.stderr)
+        # Moved, not missing: a test HEAD lacks is no proof.
+        r = self.red(new_pin, ["TestA", "TestNowhere"], "--moved-ok", "yes")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("HEAD has no TestNowhere", r.stderr)
+
+    def test_refuses_a_slice_brief(self):
+        out = os.path.join(self.tmp.name, "o")
+        os.makedirs(out)
+        with open(os.path.join(out, "checklist.json"), "w") as f:
+            json.dump({"kind": "slice", "tests": []}, f)
+        with open(os.path.join(out, "input.json"), "w") as f:
+            json.dump({"worktree": self.wt, "brief_commit": self.base, "checklist": os.path.join(out, "checklist.json")}, f)
+        with self.assertRaisesRegex(fix_lane.UsageError, "not a fix brief"):
+            fix_lane.red(os.path.join(out, "input.json"), os.path.join(self.tmp.name, "s"))
+
+
+class VerdictsTest(unittest.TestCase):
+    def test_reads_go_test_output(self):
+        out = "=== RUN   TestA\n--- FAIL: TestA (0.00s)\n=== RUN   TestAB\n--- PASS: TestAB (0.00s)\n    --- SKIP: TestC (0.00s)\n"
+        self.assertEqual(fix_lane.verdicts(out, ["TestA", "TestAB", "TestC", "TestD"]),
+                         {"TestA": "fail", "TestAB": "pass", "TestC": "skip", "TestD": "none"})
+        built = "# example.com/x/pkg [example.com/x/pkg.test]\nFAIL\texample.com/x/pkg [build failed]\n"
+        self.assertEqual(fix_lane.verdicts(built, ["TestA"], {"TestA": ["example.com/x/pkg"]}), {"TestA": "build"})
+        # Only the test's own package: not another's, not a prefix of it.
+        self.assertEqual(fix_lane.verdicts(built, ["TestA"], {"TestA": ["example.com/x/other"]}), {"TestA": "none"})
+        self.assertEqual(fix_lane.verdicts(built, ["TestA"], {"TestA": ["example.com/x/pk"]}), {"TestA": "none"})
+        self.assertEqual(fix_lane.verdicts(built, ["TestA"]), {"TestA": "none"})
+
+
+class CliTest(unittest.TestCase):
+    def test_usage(self):
+        for args in ([], ["nope"], ["red"], ["red", "--input", "x"], ["move", "--worktree", "w"],
+                     ["red", "--input", "x", "--scratch", "s", "--moved-ok", "no"]):
+            r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "fix_lane.py")] + args, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, args)
+
+
+if __name__ == "__main__":
+    unittest.main()

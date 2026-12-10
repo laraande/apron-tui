@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""The red-test rule of a fix run (docs/CHAIN.md, "Fixes").
+
+Usage:
+  fix_lane.py red --input DIR/input.json --scratch DIR [--moved-ok yes]
+  fix_lane.py move --worktree DIR --base REV --brief-commit REV --brief docs/briefs/fix-<slug>.md
+
+A fix's reproducing test is committed red with its brief (the brief
+commit, which the user agrees by its SHA), so the run can prove it fails
+before the fix; at the fold it moves into the fix's commit, so that every
+commit of the PR passes `go test`.
+
+red (the preflight): checks out the brief commit of a prepared input
+(check_validation.py prepare) in a scratch worktree under --scratch, runs
+the brief's reproducing tests there (the `TestX` names of its Reproducing
+test section, from checklist.json), and requires each to fail, or its
+package not to build (a test of an API the fix adds; only the package
+that holds it counts). Prints one `RED <test>: <how>` line per test and
+`RED=ok`, and removes the scratch worktree. Exit 1 when a test passes or
+doesn't run. With --moved-ok yes (a resume after the fold), a brief
+commit that carries no test any more (move ran) prints `RED=moved`: the
+earlier run proved it red.
+
+move (the fold, after autosquash): rewrites the commits from base through
+the brief commit without the test files they add (each set back to base),
+and keeps every later commit's tree as it is: the test lands in the first
+commit after the brief commit (the builder's fix commit) and HEAD's tree
+does not change. Then moves the branch to the new head. Prints the new
+brief commit's SHA. A branch with nothing to move (already moved) is left
+as is, and its brief commit printed. Exit 1 when the branch can't be
+rewritten (a merge, no commit after the brief, a commit before it).
+
+Exit 2 on a usage error. Standard library only.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
+TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
+ZERO = "0" * 40
+
+
+class UsageError(Exception):
+    pass
+
+
+class Refused(Exception):
+    pass
+
+
+def env():
+    """The environment without GIT_* (memory: rebase --exec sets GIT_DIR)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(wt, *args, extra_env=None, check=True):
+    e = env()
+    e.update(extra_env or {})
+    r = subprocess.run(["git", "-C", wt] + list(args), capture_output=True, text=True, env=e)
+    if check and r.returncode != 0:
+        raise Refused("git %s: %s" % (args[0], r.stderr.strip() or r.stdout.strip()))
+    return r.stdout
+
+
+# ---- red ------------------------------------------------------------------------
+
+def verdicts(output, tests, pkgs=None):
+    """Each test's result in `go test -v` output: fail, build, pass or none.
+    A build failure counts only in a package that holds the test (pkgs:
+    test -> import paths)."""
+    pkgs = pkgs or {}
+    out = {}
+    for t in tests:
+        built = any(re.search(r"(?m)^FAIL\s+%s\s+\[(?:build|setup) failed\]" % re.escape(p), output)
+                    for p in pkgs.get(t, []))
+        if re.search(r"(?m)^\s*--- FAIL: %s(?:\s|$)" % re.escape(t), output):
+            out[t] = "fail"
+        elif re.search(r"(?m)^\s*--- PASS: %s(?:\s|$)" % re.escape(t), output):
+            out[t] = "pass"
+        elif re.search(r"(?m)^\s*--- SKIP: %s(?:\s|$)" % re.escape(t), output):
+            out[t] = "skip"
+        elif built:
+            out[t] = "build"
+        else:
+            out[t] = "none"
+    return out
+
+
+def packages(wt, tests):
+    """The import paths of the packages whose _test.go files declare each test."""
+    module = None
+    try:
+        with open(os.path.join(wt, "go.mod"), encoding="utf-8") as f:
+            m = re.search(r"(?m)^module\s+(\S+)", f.read())
+            module = m.group(1) if m else None
+    except OSError:
+        pass
+    out = {}
+    for t in tests:
+        files = git(wt, "grep", "-l", "-E", r"^func %s\(" % t, "--", "*_test.go", check=False).split("\n")
+        dirs = sorted({os.path.dirname(f) for f in files if f})
+        out[t] = [module + ("/" + d if d else "") for d in dirs] if module else []
+    return out
+
+
+def carries_test(wt, base, pin):
+    return any(p and not p.startswith("docs/briefs/")
+               for p in git(wt, "diff", "-z", "--name-only", "--no-renames", base, pin).split("\0"))
+
+
+def red(input_path, scratch, moved_ok=False):
+    with open(input_path, encoding="utf-8") as f:
+        inp = json.load(f)
+    with open(inp["checklist"], encoding="utf-8") as f:
+        brief = json.load(f)
+    if brief.get("kind") != "fix":
+        raise UsageError("the brief is not a fix brief (kind %r)" % brief.get("kind"))
+    tests = brief.get("tests") or []
+    if not tests or not all(TEST.match(t) for t in tests):
+        raise UsageError("the brief names no reproducing test: %r" % tests)
+    wt, pin = inp["worktree"], inp["brief_commit"]
+    if not carries_test(wt, inp["base"], pin):
+        if moved_ok:
+            # Moved, not missing: each test is on the branch at HEAD.
+            gone = [t for t in tests if not git(wt, "grep", "-l", "-E", r"^func %s\(" % t, "HEAD", "--", "*_test.go", check=False).strip()]
+            if gone:
+                raise Refused("the brief commit carries no test, and HEAD has no %s" % ", ".join(gone))
+            print("RED=moved")
+            return
+        raise Refused("the brief commit %s carries no test: the reproducing test is committed red with the brief" % pin[:12])
+    if os.path.exists(scratch):
+        raise UsageError("%s exists" % scratch)
+    os.makedirs(os.path.dirname(scratch), exist_ok=True)
+    git(wt, "worktree", "add", "-q", "--detach", scratch, pin)
+    try:
+        git(scratch, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+        pkgs = packages(scratch, tests)
+        r = subprocess.run(["go", "test", "-count=1", "-v", "-run", "^(%s)$" % "|".join(tests), "./..."],
+                           cwd=scratch, capture_output=True, text=True, env=env())
+    finally:
+        git(wt, "worktree", "remove", "--force", scratch, check=False)
+        shutil.rmtree(scratch, ignore_errors=True)
+    output = r.stdout + r.stderr
+    v = verdicts(output, tests, pkgs)
+    how = {"fail": "fails", "build": "its package does not build", "pass": "PASSES", "skip": "is SKIPPED", "none": "did not run"}
+    for t in tests:
+        print("RED %s: %s at %s" % (t, how[v[t]], pin[:12]))
+    bad = [t for t in tests if v[t] not in ("fail", "build")]
+    if bad or r.returncode == 0:
+        tail = "\n".join(output.strip().splitlines()[-20:])
+        raise Refused("not red at the brief commit: %s\n%s" % (", ".join(bad) or "go test passed", tail))
+    print("RED=ok")
+
+
+# ---- move -----------------------------------------------------------------------
+
+def move(wt, base, pin, brief):
+    for r in (base, pin):
+        if not REV.match(r):
+            raise UsageError("not a revision: %r" % r)
+    if not re.fullmatch(r"docs/briefs/fix-[a-z0-9-]+\.md", brief):
+        raise UsageError("--brief: docs/briefs/fix-<slug>.md")
+    if git(wt, "status", "--porcelain").strip():
+        raise Refused("the worktree has uncommitted changes")
+    branch = git(wt, "symbolic-ref", "-q", "HEAD").strip()
+    if not branch.startswith("refs/heads/"):
+        raise Refused("not on a branch")
+    base = git(wt, "rev-parse", "--verify", base + "^{commit}").strip()
+    pin = git(wt, "rev-parse", "--verify", pin + "^{commit}").strip()
+    head = git(wt, "rev-parse", "HEAD").strip()
+    commits = []
+    for line in git(wt, "rev-list", "--reverse", "--parents", "%s..%s" % (base, head)).splitlines():
+        c, *parents = line.split()
+        if len(parents) != 1:
+            raise Refused("the merge %s: a fix branch has none" % c[:12])
+        commits.append(c)
+    if pin not in commits:
+        raise Refused("the brief commit %s is not on the branch after base" % pin[:12])
+    at = commits.index(pin)
+    upto = commits[: at + 1]
+    first = git(wt, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--no-renames", upto[0]).split("\n")
+    if brief not in first:
+        raise Refused("the branch's first commit %s is not the brief's: a fix branch starts with its brief" % upto[0][:12])
+    moved = sorted(p for p in git(wt, "diff", "-z", "--name-only", "--no-renames", base, pin).split("\0")
+                   if p and not p.startswith("docs/briefs/"))
+    if not moved:
+        print("nothing to move: the brief commit carries only the brief", file=sys.stderr)
+        print(pin)
+        return
+    if at + 1 >= len(commits):
+        raise Refused("no commit after the brief commit to carry the test")
+    sign = git(wt, "config", "--bool", "commit.gpgsign", check=False).strip() == "true"
+    index = os.path.join(git(wt, "rev-parse", "--absolute-git-dir").strip(), "fix-lane-index")
+    at_base = {}
+    for p in moved:
+        entry = git(wt, "ls-tree", base, "--", p).strip()
+        at_base[p] = entry.split("\t", 1)[0].split() if entry else None
+    parent = base
+    new = []
+    try:
+        for i, c in enumerate(commits):
+            tree = git(wt, "rev-parse", c + "^{tree}").strip()
+            if i <= at:
+                ie = {"GIT_INDEX_FILE": index}
+                git(wt, "read-tree", tree, extra_env=ie)
+                # -z: a path as git gave it, unquoted.
+                info = "".join(
+                    ("%s %s\t%s\0" % (e[0], e[2], p)) if e else ("0 %s\t%s\0" % (ZERO, p))
+                    for p, e in ((p, at_base[p]) for p in moved))
+                r = subprocess.run(["git", "-C", wt, "update-index", "-z", "--index-info"], input=info, text=True,
+                                   capture_output=True, env=dict(env(), **ie))
+                if r.returncode != 0:
+                    raise Refused("git update-index: " + r.stderr.strip())
+                tree = git(wt, "write-tree", extra_env=ie).strip()
+            # The author and the message exactly, as bytes, from the commit
+            # object (git log may print a signature check first): the
+            # message is after the headers (a signature's lines are
+            # continuation lines, never blank).
+            raw = subprocess.run(["git", "-C", wt, "cat-file", "commit", c], capture_output=True, check=True, env=env()).stdout
+            headers, msg = raw.split(b"\n\n", 1)
+            am = re.search(rb"(?m)^author (.*) <([^>\n]*)> ([0-9]+ [+-][0-9]{4})$", headers)
+            if not am:
+                raise Refused("commit %s: no author header" % c[:12])
+            name, email, date = (x.decode("utf-8", "surrogateescape") for x in am.groups())
+            args = ["commit-tree", tree, "-p", parent] + (["-S"] if sign else [])
+            e = dict(env(), GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_AUTHOR_DATE=date)
+            r = subprocess.run(["git", "-C", wt] + args, input=msg, capture_output=True, env=e)
+            if r.returncode != 0:
+                raise Refused("git commit-tree: " + r.stderr.decode("utf-8", "replace").strip())
+            parent = r.stdout.decode().strip()
+            new.append(parent)
+    finally:
+        if os.path.exists(index):
+            os.remove(index)
+    if git(wt, "rev-parse", parent + "^{tree}").strip() != git(wt, "rev-parse", head + "^{tree}").strip():
+        raise Refused("the rewritten head's tree differs from HEAD's")
+    git(wt, "update-ref", "-m", "fix_lane.py move: the reproducing test into the fix commit", branch, parent, head)
+    if git(wt, "status", "--porcelain").strip():
+        raise Refused("the worktree is not clean after the move")
+    print("moved %s into %s" % (", ".join(moved), new[at + 1][:12]), file=sys.stderr)
+    print(new[at])
+
+
+def main(argv):
+    args = argv[1:]
+    if not args or args[0] not in ("red", "move"):
+        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        return 2
+    cmd, opts, rest = args[0], {}, args[1:]
+    while rest:
+        k = rest.pop(0)
+        if not k.startswith("--") or not rest:
+            print("usage: see fix_lane.py's docstring", file=sys.stderr)
+            return 2
+        opts[k[2:]] = rest.pop(0)
+    need = ("input", "scratch") if cmd == "red" else ("worktree", "base", "brief-commit", "brief")
+    moved_ok = opts.pop("moved-ok", None) if cmd == "red" else None
+    if sorted(opts) != sorted(need) or moved_ok not in (None, "yes"):
+        print("%s needs --%s" % (cmd, ", --".join(need)), file=sys.stderr)
+        return 2
+    try:
+        if cmd == "red":
+            red(opts["input"], opts["scratch"], moved_ok == "yes")
+        else:
+            move(opts["worktree"], opts["base"], opts["brief-commit"], opts["brief"])
+    except UsageError as e:
+        print("fix_lane.py %s: %s" % (cmd, e), file=sys.stderr)
+        return 2
+    except Refused as e:
+        print("fix_lane.py %s: %s" % (cmd, e), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
