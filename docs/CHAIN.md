@@ -448,7 +448,9 @@ The brief is pinned in every stage (security review of the validator, L3):
 
 - **The brief is the one you agreed.** `Agreed:` is a line anything can
   write, so it is not the check. The workflow's arguments name
-  `briefCommit`, the commit the brief was agreed at (the branch's first);
+  `briefCommit`, the commit the brief was agreed at (the branch's first,
+  or the commit of the latest brief change, which you agree again and
+  which goes right after the brief's last commit, so the fold keeps it;
   in stage 2 you start the workflow, so approving those arguments is
   agreeing that brief. `check_validation.py prepare` (in the preflight
   and at every validation) refuses the run if that commit is not on the
@@ -632,7 +634,22 @@ From lightest to heaviest:
   from the session's working directories, so the planner runs it by name
   (`slice-build`, from the main checkout's `.claude/workflows/`, which is
   `origin/main`'s once merged), with the slice's worktree in the
-  arguments.
+  arguments. `args` is an object, never a `key=value` string:
+
+  ```js
+  { row: "M2.3e",
+    worktree: "/Users/<you>/github/laraande/apron-tui-m2.3e",
+    brief: "/Users/<you>/github/laraande/apron-tui-m2.3e/docs/briefs/M2.3e.md",
+    briefCommit: "<the brief commit's SHA>",
+    base: "origin/main",
+    out: "<the session scratchpad>/slice-build-m2.3e" }
+  ```
+
+  `out` is a path prefix: the preflight makes
+  `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps
+  the same arguments. The planner shows the arguments and starts the run
+  on the user's explicit go; after a brief change, `briefCommit` is that
+  change's commit (Safety).
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event

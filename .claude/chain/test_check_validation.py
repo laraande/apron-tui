@@ -522,6 +522,48 @@ class PrepareTest(unittest.TestCase):
         with self.assertRaisesRegex(cv.UsageError, "a brief changed after --brief-commit"):
             self.prepare(base="HEAD~3", pin="HEAD~2")
 
+    def test_pin_accepts_a_brief_change_commit(self):
+        # After a needs-decision stop, the brief changes in a commit of its own
+        # and that commit is the new briefCommit (docs/CHAIN.md, Safety).
+        with open(self.brief) as f:
+            text = f.read()
+        self.commit("docs/briefs/M2.3d2.md", text + "\n")
+        self.prepare(base="HEAD~3", pin="HEAD")
+
+    def rev(self, r):
+        return subprocess.run(["git", "rev-parse", r], cwd=self.wt, check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_brief_change_after_the_last_brief_commit_survives_the_fold(self):
+        # The slice-brief skill's procedure: the change goes right after the
+        # last commit that changes the brief, the builder's commits replayed
+        # onto it, so the fold's autosquash (fixups of later commits) keeps
+        # its SHA. On top of the builder's commits, the fold would rewrite it.
+        base = self.rev("HEAD~2")
+        self.commit("x.txt", "x\n")
+        last = subprocess.run(["git", "log", "-1", "--format=%H", base + "..HEAD", "--", "docs/briefs/M2.3d2.md"],
+                              cwd=self.wt, check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(last, self.rev("HEAD~2"))
+        with open(self.brief) as f:
+            text = f.read()
+        sh(self.wt, "git", "switch", "-q", "--detach", last)
+        self.commit("docs/briefs/M2.3d2.md", text + "\n")
+        pin = self.rev("HEAD")
+        sh(self.wt, "git", "rebase", "-q", "--onto", pin, last, "main")
+        self.commit("y.txt", "y\n")
+        self.write("x.txt", "x2\n")
+        sh(self.wt, "git", "commit", "-q", "-a", "--fixup=HEAD~1")
+        sh(self.wt, "git", "rebase", "-q", "--autosquash", base)
+        self.assertEqual(self.rev("HEAD~3"), pin)
+        self.prepare(base=base, pin=pin)
+        # The other way: the change on top, then a fixup of an earlier commit.
+        self.commit("docs/briefs/M2.3d2.md", text + "\n\n")
+        on_top = self.rev("HEAD")
+        self.write("x.txt", "x3\n")
+        sh(self.wt, "git", "commit", "-q", "-a", "--fixup=HEAD~2")
+        sh(self.wt, "git", "rebase", "-q", "--autosquash", base)
+        with self.assertRaisesRegex(cv.UsageError, "not a commit of the branch|not an ancestor"):
+            self.prepare(base=base, pin=on_top)
+
     def test_pin_refuses_another_brief_after_it(self):
         self.commit("docs/Briefs/M1.1a.md", "x\n")
         with self.assertRaisesRegex(cv.UsageError, "a brief changed after"):

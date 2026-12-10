@@ -161,8 +161,26 @@ Rules for the parts:
 - Commit it on the slice's branch as the first commit,
   `docs: brief for M2.3e`. It goes in the slice's PR.
 - The workflow takes the brief's path and that commit's SHA
-  (`briefCommit`), which the user sees in the arguments they approve; it
-  stops if the brief changes after that commit (docs/CHAIN.md, Safety).
-  To change the brief later, commit the change, get the user's OK, and
-  start a new run with the new commit. `check_brief.py --json` gives the
-  workflow the checklist as data.
+  (`briefCommit`), which the user sees in the arguments they approve (the
+  args object, docs/CHAIN.md, "Starting the workflow"); it stops if the
+  brief changes after that commit (docs/CHAIN.md, Safety).
+  `check_brief.py --json` gives the workflow the checklist as data.
+- To change the brief later (a "needs decision" stop), get the user's OK
+  on the change and commit it on its own, right after the last commit
+  that changed the brief, with the branch's later commits replayed onto
+  it. On top of them, the fold's autosquash would give it a new SHA and
+  the run would stop. In the slice's worktree, with a clean tree:
+
+  ```sh
+  branch=$(git branch --show-current)
+  last=$(git log -1 --format=%H <base>..HEAD -- docs/briefs/<row-id>.md)
+  git switch --detach "$last"
+  # edit docs/briefs/<row-id>.md, run check_brief.py on it
+  git add docs/briefs/<row-id>.md && git commit -m "docs: brief for <row-id>, <what changed>"
+  pin=$(git rev-parse HEAD)
+  git rebase --onto "$pin" "$last" "$branch"
+  ```
+
+  The new `briefCommit` is `$pin`, not the branch's first. Show the new
+  arguments with that SHA and wait for the user's explicit go before the
+  next run.

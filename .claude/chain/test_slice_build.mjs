@@ -283,4 +283,10 @@ for (const [name, a, script, want] of cases) {
   if (!logs.includes('validator v1 retry changed: C12')) probs.push('no log line of what the retry changed')
   if (probs.length) { bad++; console.log('FAIL validator retry', probs.join('; ')) } else console.log('ok   validator retry')
 }
+{ // The skill listing's invoke text comes from meta.whenToUse: it must say args is an object.
+  const m = new Function(src.replace(/^[\s\S]*?(const meta = \{[\s\S]*?\n\})[\s\S]*$/, '$1') + '\nreturn meta')()
+  const w = m.whenToUse || ''
+  const miss = ['object', '\\{row, worktree, brief \\(absolute\\), briefCommit, base, out \\(an absolute path prefix'].filter(k => !new RegExp(k).test(w))
+  if (miss.length) { bad++; console.log('FAIL whenToUse args object', 'missing: ' + miss.join(', ')) } else console.log('ok   whenToUse args object')
+}
 process.exit(bad ? 1 : 0)
