@@ -425,6 +425,9 @@ async function fix(label, kind, findings) {
     '`git -c protocol.file.allow=always submodule update --init`; copy only the test in, run it, `git worktree remove ' +
     '--force`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash). A gate failure ' +
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
+    'A finding already fixed by a fixup on the branch (an earlier run of this step, before a resume) is `fixed`: ' +
+    'give that fixup\'s SHA and its test, and run the proof again; make no second fixup. A `fixed` SHA is always ' +
+    'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
     'If it isn\'t real, say why (`not_a_bug`). If fixing it needs a product, UX or spec choice the brief ' +
     'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the ' +
     'question. Run `go test ./...` before each commit. Return one result per finding id.' + TRACE(label, true) + '\n\n' +
@@ -445,6 +448,8 @@ async function fix(label, kind, findings) {
     const need = f.docsOnly ? 'a fixup SHA' : f.source === 'gates' ? 'a proof and fixup SHA' : 'a test, proof and fixup SHA'
     const ok = x.fixup && (f.docsOnly || (x.proof && (f.source === 'gates' || x.test)))
     if (x.outcome === 'fixed' && !ok) throw new Stop(state.stage, label + ': ' + x.id + ' fixed without ' + need)
+    // The SHA reaches the fold's command, which checks it is a fixup on the branch.
+    if (x.outcome === 'fixed' && !/^[0-9a-f]{7,40}$/.test(x.fixup)) throw new Stop(state.stage, label + ': ' + x.id + ' fixed with ' + JSON.stringify(x.fixup) + ', not a commit SHA')
   }
   return results
 }
@@ -647,9 +652,16 @@ async function fold() {
   state.stage = 'Fold'
   phase('Fold')
   const t = tools()
+  // Each SHA a fixer gave for `fixed` (hex, fix() checked) is a `fixup! `
+  // commit on the branch: a fixer may name an earlier run's fixup, never
+  // just any commit.
+  const shas = [...new Set(report.fixes.flatMap(f => f.results.filter(x => x.outcome === 'fixed').map(x => x.fixup)))]
+  const checkFixups = shas.length ? 'for s in ' + shas.join(' ') + '; do git merge-base --is-ancestor ' + BASE + ' "$s" 2>/dev/null && ' +
+    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
+    '{ echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; ' : ''
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' +
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + checkFixups +
     'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' +
     'git log --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv))
   if (r.exit_code !== 0) throw new Stop('Fold', 'autosquash or prepare failed: ' + tail(said(r), 1500))

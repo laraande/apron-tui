@@ -173,7 +173,7 @@ hand-off.
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
+| 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA (a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each `fixed` SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
@@ -240,7 +240,10 @@ runs name it in the command):
 since the agent's last activity (a stuck agent shows), the trace's last
 lines (local times), the commits since the brief, uncommitted files, and
 the agents and runners used against their caps; with no `<out>`, the
-newest run. A resume writes to the same journal: a step it runs again
+newest run. A resume serves each step from the journal up to the first
+step the script, its arguments or an earlier step changed (a script
+edit between the stop and the resume re-runs every step from the edit
+on), and writes to the same journal: a step it runs again
 replaces the earlier agent of its label, which counts once, and the run
 isn't ended while its record is older than the journal. git runs in the
 worktree only if its `.git` leads to the main checkout's repository
