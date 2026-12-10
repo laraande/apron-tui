@@ -57,11 +57,12 @@ _spec.loader.exec_module(pr_gate)
 
 MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 # Protected paths (docs/CHAIN.md, Safety): no branch the chain pushes may
-# change them. CLAUDE.md counts anywhere; the protocol submodule pointer
-# shows as the path "protocol". make reads GNUmakefile before Makefile, and
-# Go builds vendor/ and a go.work's modules without go.sum's check.
-# docs/chain/ holds the proposals ledger, whose rows only the user declines.
-PROTECTED_FILES = {"CLAUDE.local.md", ".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
+# change them. CLAUDE.md and CLAUDE.local.md count anywhere; the protocol
+# submodule pointer shows as the path "protocol". make reads GNUmakefile
+# before Makefile, and Go builds vendor/ and a go.work's modules without
+# go.sum's check. docs/chain/ holds the proposals ledger, whose rows only
+# the user declines.
+PROTECTED_FILES = {".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
                    "go.mod", "go.sum", "go.work", "go.work.sum", "protocol"}
 PROTECTED_DIRS = (".claude/", "tools/", ".github/", "vendor/", "docs/chain/")
 # git options that take a value as the next word, before the subcommand
@@ -271,14 +272,18 @@ def touches_protected(d, src):
 
 
 def is_protected(path):
-    """Whether a repository path is protected (also used by the validator's
-    .claude/chain/check_validation.py). Case is ignored: a Mac checkout
-    puts .Claude/x in .claude/, and Claude Code reads claude.md."""
-    p = path.casefold()
-    return (os.path.basename(p) == "claude.md" or p in _PROTECTED_FILES_CF
-            or p.startswith(_PROTECTED_DIRS_CF))
+    """Whether a repository path is protected (also used by the chain's
+    gates.py, check_validation.py and audit_run.py, and by the slice-brief
+    checker check_brief.py). Case is ignored: a Mac checkout puts .Claude/x
+    in .claude/, and Claude Code reads claude.md. A protected folder named
+    alone (".claude", "tools/", "docs/chain") counts, as a brief may name
+    one; so does a trailing slash ("protocol/")."""
+    p = path.casefold().rstrip("/")
+    return (os.path.basename(p) in _CLAUDE_FILES_CF or p in _PROTECTED_FILES_CF
+            or (p + "/").startswith(_PROTECTED_DIRS_CF))
 
 
+_CLAUDE_FILES_CF = {"claude.md", "claude.local.md"}
 _PROTECTED_FILES_CF = {f.casefold() for f in PROTECTED_FILES}
 _PROTECTED_DIRS_CF = tuple(d.casefold() for d in PROTECTED_DIRS)
 

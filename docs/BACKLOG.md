@@ -1063,24 +1063,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
 
-### `check_brief.py`: protected paths in any case
-
-- **What:** the slice-brief checker's `PROTECTED` regex
-  (`.claude/skills/slice-brief/check_brief.py`) matches case-sensitively,
-  while the push gate's `is_protected` ignores case. A brief that names
-  `` `.Claude/x` ``, `` `makefile` `` or `` `Docs/Chain/x.md` `` passes the
-  checker. The gates, the validator and the push gate still catch the
-  path, so nothing unprotected lands; the brief check only runs first. Found in the re-check of #159.
-- **Proposal:** match with `re.IGNORECASE`, or call
-  `push_gate.is_protected` so there is one list; a test with mixed-case
-  paths.
-- **Why later:** older than #159 and outside its change. The fix is in
-  `.claude/`, a protected path, which slice-build refuses to change: a
-  hand PR (pr-ready, Tooling row), unless the fix lane grows a way to
-  build tooling fixes.
-- **Done when:** `check_brief.py` reports a protected path named in any
-  case, with a test.
-
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

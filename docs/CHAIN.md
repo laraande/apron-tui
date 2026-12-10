@@ -618,7 +618,7 @@ review (2026-12-09).
   being removable only by you is a convention, not enforced, until it
   lives where the chain's user can't write. The identity above is the
   real control.
-- **Protected paths.** `CLAUDE.md` anywhere, `CLAUDE.local.md`, `.claude/`,
+- **Protected paths.** `CLAUDE.md` and `CLAUDE.local.md` anywhere, `.claude/`,
   `.mcp.json`, the `Makefile` and a `GNUmakefile` (which make reads
   first), `tools/`, `handcheck/handcheck.conf`, `.github/`, `go.mod`,
   `go.sum`, `go.work`, `go.work.sum`, `vendor/` (Go builds these without
