@@ -82,7 +82,10 @@ type signInDone struct {
 }
 
 // insecureNo is why a server the user said no to is not connected (N79).
-const insecureNo = "insecure connection (ws:// to another machine), not allowed in this run"
+// A no is not remembered, unlike a yes: the next Enter or sign-in asks
+// again, so it says nothing about the rest of the run (S4, decided
+// 2026-12-09).
+const insecureNo = "insecure connection (ws:// to another machine)"
 
 // signIn runs the sign-in to addr for server i (-1: from the welcome
 // screen), asking first about a ws:// address of another machine (N79).

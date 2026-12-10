@@ -810,6 +810,40 @@ func TestN79_UIYesHoldsForRun(t *testing.T) {
 	}
 }
 
+// N79: a no is not remembered: the question is asked again at the next
+// Enter or sign-in, so what a no says makes no claim about the rest of the
+// run (S4, decided 2026-12-09).
+func TestN79_UINoAsksAgain(t *testing.T) {
+	const why = "insecure connection (ws:// to another machine)"
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter")
+	keys(settled(m), "n")
+	if !slices.Equal(m.welcomeSays, []string{"not connected: " + why}) {
+		t.Errorf("welcome no says %q", m.welcomeSays)
+	}
+	keys(m, "enter")
+	if !m.asking() || len(fa.runs) != 0 {
+		t.Errorf("Enter after a no: asking %v, runs %d", m.asking(), len(fa.runs))
+	}
+
+	m = shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+	withAccounts(m, SignInOutcome{Cancelled: true})
+	m.Init()
+	keys(settled(m), "n")
+	if m.servers[0].problem != why {
+		t.Errorf("start no: problem %q", m.servers[0].problem)
+	}
+	if s := plainScreen(m); strings.Contains(s, "in this run") {
+		t.Errorf("screen after a no:\n%s", s)
+	}
+	m.signIn(0, "ws://a.example/")
+	if !m.asking() {
+		t.Error("a sign-in after a no did not ask")
+	}
+}
+
 // N79: the question waits while another one is open, such as Ctrl+C's.
 func TestN79_UIAskWaitsForOtherQuestion(t *testing.T) {
 	m := shellWith(Options{}, 100, 20, []Server{{Address: "wss://b.example/", Session: &client.Session{}}})
