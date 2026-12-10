@@ -22,8 +22,9 @@ lets `Agreed: pending` through, for a trial), diff.patch (git diff
 base...head), files.txt (git diff --name-status --no-renames base...head,
 one `status<TAB>path` line each, the path unquoted; a changed path with a
 tab or newline is refused) and input.json, the validator's prompt, which it
-also prints. The worktree must be at --head: the validator reads the code
-there.
+also prints; its shortstat (git diff --no-renames --shortstat base...head)
+is what slice-build's reviews must say they saw. The worktree must be at
+--head: the validator reads the code there.
 
 check reads the validator's answer, of which the last ```json block is the
 report (or the whole text, the JSON alone). The workflow names the answer
@@ -244,6 +245,8 @@ def prepare(brief, base, head, worktree, out, brief_commit, draft=False):
         "brief": brief, "checklist": paths["checklist"], "mockup": mockup,
         "worktree": worktree, "base": base_sha, "head": head_sha, "brief_commit": pin_sha,
         "diff": paths["diff"], "files": paths["files"],
+        # What the reviews must say they saw (slice-build.js reviews()).
+        "shortstat": git(worktree, "diff", "--no-renames", "--shortstat", rng).strip(),
     }
     with open(os.path.join(out, "input.json"), "w", encoding="utf-8") as f:
         json.dump(inp, f, indent=2)

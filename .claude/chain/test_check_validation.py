@@ -445,6 +445,8 @@ class PrepareTest(unittest.TestCase):
             self.assertEqual(json.load(f), inp)
         with open(inp["diff"]) as f:
             self.assertIn("keep.json", f.read())
+        # What the reviews must match: --no-renames, so the move is two files.
+        self.assertRegex(inp["shortstat"], r"^3 files changed, \d+ insertions?\(\+\), 1 deletion\(-\)$")
 
     def test_the_mockup_is_read_at_the_pin(self):
         # Rebuild: a, the mockup, the brief naming it, then a change to the mockup.

@@ -77,12 +77,24 @@ draws), not only what is out of scope.
    (`13 pass, 0 fail, …`), and the coverage of each package.
 2. **Code review** (general-purpose agent): invoke the `code-review` skill
    at the table's level on the branch diff. Return its findings verbatim.
-3. **Security review** (general-purpose agent): invoke the
-   `security-review` skill on the branch, against the Security rules in
-   CLAUDE.md. Return its report.
+3. **Security review** (`security-reviewer` agent; not the built-in
+   `security-review` skill, which reads the diff from the main
+   checkout): review `main...HEAD` in the worktree, with its path,
+   against the Security rules in CLAUDE.md. Return its report, with the
+   HEAD and the `--shortstat` line it reviewed.
 4. **Spec review** (`spec-architect` agent), when the table calls for it:
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
    Tracker. Return must-fix and should-fix findings with § refs.
+
+Ask each review (2–4) to give, before its findings, the HEAD it
+reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
+<worktree> diff --no-renames --shortstat main...HEAD` printed; for the
+code review, the skill's own (tell it to run its git commands with `git
+-C <worktree>` and print both), not the agent's. Before
+you take its findings, compare both with your own: a review whose line
+is empty or differs read another checkout (the built-in skills fill
+their diff from the agent's working directory; docs/CHAIN.md, "Inside
+the workflow"), so run it again, never count it as "no findings".
 
 While they run, draft the PR description (step 5).
 
