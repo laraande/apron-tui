@@ -234,6 +234,11 @@ for (const [name, a, script, want] of cases) {
   if (!bp.includes('Learn the .hc syntax from handcheck/README.md')) probs.push('builder: not told where .hc syntax is')
   if (!bp.includes("A popup's `see-not` must not match text the pane behind it still shows")) probs.push('builder: no popup see-not warning')
   if (!(prompts['re-check'] || '').includes('the one file outside the worktree you may write')) probs.push('re-check: may write more than trace.log')
+  // 1c: a review's nested agent wrote a temp file to the session scratchpad.
+  for (const [l, d] of [['code review', 'code'], ['security review', 'security'], ['spec review', 'spec']]) {
+    const want = 'Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' + OUT + '/scratch/review/' + d + '/'
+    if (!(prompts[l] || '').includes(want)) probs.push(l + ': no temp place under out')
+  }
   const want = ['builder 1: done, 1 commits: the sidebar badge', 'builder 1 items: C1 abcdef1+1234567',
     'fixer reviews given: C1', 'fixer reviews: C1 fixed abc', 'reviews: code 1, security 0, spec 0 (C1 important)',
     're-check: 0 findings', 'fold: 2 commits, head ddddddd']

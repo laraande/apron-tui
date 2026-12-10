@@ -172,7 +172,7 @@ hand-off.
 | 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
-| 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
+| 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
 | 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
@@ -255,7 +255,7 @@ ones included, and exits 1 on a flag:
 
 | Check | Flags |
 |---|---|
-| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews, the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
+| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
 | command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, `git -c alias.*`, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |
@@ -275,7 +275,7 @@ On the trials it flags, among others, trial 1's symlink of the aprond
 checkout, the gates agent's `git fetch` in that checkout, the fixers'
 proof worktrees in the scratchpad (their prompt didn't say where; now
 `<out>/scratch/`), and an agent the code review started writing a notes
-file outside the worktree.
+file outside the worktree (the reviews now have `<out>/scratch/review/`).
 
 After every run, green or stopped, the planner runs the `chain-retro`
 skill: it writes `~/.local/state/apron-tui/chain/runs/<date>-<row>-<run>.md`

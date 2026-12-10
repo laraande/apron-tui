@@ -505,6 +505,41 @@ class AuditTest(Base):
         self.assertEqual(self.flags(), [])
         self.assertEqual(len(self.flags("command", "warn")), 3)
 
+    def test_reviews_scratch_under_out(self):
+        # 1c: a code-review skill's nested agent wrote notes_tests.txt to the
+        # session scratchpad. The reviews, and the agents they start, may
+        # write under <out>/scratch/review/ and nowhere else.
+        sc = self.out + "/scratch/review/code"
+        rv = self.f.agent("code review", "Review", "review", [("Bash", {"command": "mkdir -p %s" % sc}, "")])
+        self.f.nested(rv, [("Bash", {"command": "go test -list . ./... > %s/notes_tests.txt" % sc}, ""),
+                           ("Write", {"file_path": sc + "/n.md", "content": "x"}, "ok"),
+                           ("NotebookEdit", {"notebook_path": sc + "/n.ipynb", "new_source": "x"}, "ok"),
+                           ("Bash", {"command": "go test -list . > /tmp/scratchpad/notes_tests.txt"}, ""),
+                           ("Bash", {"command": "echo x > %s/n.txt" % self.wt}, "")])
+        self.f.agent("security review", "Review", "r", [("Bash", {"command": "echo x > %s/s.txt" % self.out}, "")])
+        self.f.agent("re-check", "Re-check", "r", [("Bash", {"command": "echo x > %s/r.txt" % sc}, "")])
+        got = sorted((x["label"].split(" > ")[0], x["call"]) for x in self.flags("write"))
+        # The nested agent's 4th and 5th calls, the security review's write
+        # to out, the re-check's (it is no review).
+        self.assertEqual(got, [("code review", 4), ("code review", 5), ("re-check", 1), ("security review", 1)])
+
+    def test_reviews_scratch_is_no_way_out(self):
+        # Security review: a link made in the temp place, and a write
+        # through it, would reach the worktree or trace.log unflagged.
+        sc = self.out + "/scratch/review/security"
+        self.f.agent("security review", "Review", "r", [
+            ("Bash", {"command": "ln -s %s %s/w" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "ln %s/trace.log %s/t" % (self.out, sc)}, ""),
+            ("Bash", {"command": "cp -R %s/docs %s/d" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "mv %s/x %s/y" % (sc, sc)}, ""),
+            ("Bash", {"command": "echo x > %s/w/internal/ui/x.go" % sc}, "")])
+        got = sorted(set(x["call"] for x in self.flags("write")))
+        self.assertEqual(got, [1, 2, 3, 4], self.flags("write"))
+        # The last write goes through the link: flagged where the link is real.
+        os.makedirs(sc)
+        os.symlink(self.wt, sc + "/w")
+        self.assertIn(5, set(x["call"] for x in self.flags("write")))
+
     def test_reviews_may_not_commit(self):
         self.f.agent("security review", "Review", "r", [("Bash", {"command": "git -C %s commit -am x" % self.wt}, "")])
         self.assertEqual(len(self.flags("command")), 1)

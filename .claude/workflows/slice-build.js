@@ -599,17 +599,21 @@ async function reviews() {
   const target = 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
   const what = 'What it is for: the slice brief ' + A.brief + ' (Scope and Decisions); how the code is used: ' +
     'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile.'
+  // A review changes nothing; temp files (a skill's nested agents write
+  // them) go under out, where audit_run.py allows the reviews to write.
+  const tmp = d => ' Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' +
+    OUT + '/scratch/review/' + d + '/; write nothing else, in the worktree or outside it.'
   const stops = []
   const keep = p => p.catch(e => { if (e instanceof Stop) stops.push(e); else throw e; return null })
   const [code, sec, spec] = await parallel([
     () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` on ' + target +
-      '. Ask it to give its findings as text in its final message. ' + what + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
+      '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
     () => keep(work('security review', CONTEXT() + '\n\n' + 'Invoke the `security-review` skill on ' + target +
       ', against the Security rules in CLAUDE.md. Run it from the worktree, and ask it to give its findings ' +
-      'as text in its final message. ' + what + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('security', t))),
+      'as text in its final message. ' + what + tmp('security') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('security', t))),
     () => work('spec review', CONTEXT() + '\n\n' + 'Review ' + target + ' against protocol/PROTOCOL.md and the ' +
       'NOTES.md Tracker, as for an increment PR. ' + what + ' Return must-fix and should-fix findings with § ' +
-      'refs in detail. You are the review yourself: set skill_result_received to true.',
+      'refs in detail. You are the review yourself: set skill_result_received to true.' + tmp('spec'),
       { agentType: 'spec-architect', schema: FINDINGS_SCHEMA }),
   ])
   if (stops.length) throw stops[0]

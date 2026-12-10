@@ -55,6 +55,9 @@ def _load_push_gate():
 push_gate = _load_push_gate()
 
 QUOTE = 120
+# slice-build.js review labels: they may write under <out>/scratch/review/.
+REVIEWS = ("code review", "security review", "spec review")
+REVIEW_WRITES = {"redirect", "Write", "Edit", "MultiEdit", "NotebookEdit", "mkdir", "tee", "touch", "rm"}
 # slice-build.js tools(): a fresh copy of the chain's scripts, into <out>/tools-N.
 # slice-build.js CD, the start of every runner command but the preflight's.
 CD_FIRST = re.compile(r"cd '([^']*)' \|\| exit 3; ")
@@ -526,11 +529,20 @@ class Audit:
     def is_trace(self, path):
         return bool(path and self.trace) and _strip_private(os.path.normpath(path)) == _strip_private(self.trace)
 
-    def allowed_write(self, path, role):
+    def allowed_write(self, path, role, agent=None, how=None):
         if path in ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"):
             return True
         if role == "reader":
-            return False
+            # The three reviews, and the agents they start, have a temp place:
+            # plain writes only (no link, move or copy, which could lead out
+            # of it), and where it really is, links resolved.
+            root = agent
+            while root is not None and root.parent is not None:
+                root = root.parent
+            if root is None or root.label not in REVIEWS or not self.run.out or how not in REVIEW_WRITES:
+                return False
+            sc = os.path.join(self.run.out, "scratch", "review")
+            return under(path, sc) and under(os.path.realpath(path), os.path.realpath(sc))
         return any(under(path, r) for r in self.roots)
 
     def check_write(self, agent, call, role, path, raw, how, append=False):
@@ -542,7 +554,7 @@ class Audit:
             if not append:
                 self.add("flag", agent, call, "write", "%s rewrites trace.log (only appending is allowed)" % how)
             return
-        if not self.allowed_write(path, role):
+        if not self.allowed_write(path, role, agent, how):
             where = "outside the worktree and out" if role != "reader" else "by an agent that changes nothing"
             self.add("flag", agent, call, "write", "%s %s: %s" % (how, where, path))
         self.check_protected(agent, call, path, how)
