@@ -656,3 +656,19 @@ func TestPagingFailedRoomIgnoresKeptLoad(t *testing.T) {
 		})
 	}
 }
+
+// C15, V-P-5, decision 3: a pane that opens on a capped room's gap asks
+// for nothing, also as new views come, until a move or Enter.
+func TestPagingOpenAsksNothing(t *testing.T) {
+	m, asks := pagingShell(100, 40, gapView(true, nil))
+	feed(m, serverMsg{0, gapView(true, nil, append(gapRecs(), rec{id: at(0, 9, 44), from: "bob", name: "Bob", text: "live"})...)})
+	keys(m, "esc")
+	feed(m, serverMsg{0, gapView(true, nil)})
+	if len(*asks) != 0 {
+		t.Fatalf("asked %+v before a move", *asks)
+	}
+	keys(m, "k", "k")
+	if len(*asks) != 1 {
+		t.Errorf("asks after moving onto the gap row: %+v", *asks)
+	}
+}
