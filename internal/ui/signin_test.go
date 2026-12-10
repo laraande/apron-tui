@@ -584,6 +584,30 @@ func TestN79_UIAsksBeforeSignIn(t *testing.T) {
 	}
 }
 
+// N79: a paste on the welcome screen while the question is open is left
+// out, as the status bar says: the address on screen stays the one a yes
+// signs in to (found by the M2.3d2 code and spec reviews).
+func TestN79_UIPasteWhileAskingLeavesAddress(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://a.lan/ws")...)
+	keys(m, "enter")
+	if !m.asking() {
+		t.Fatal("no question")
+	}
+	feed(m, tea.PasteMsg{Content: "x"})
+	if got := string(m.addr); got != "ws://a.lan/ws" {
+		t.Errorf("address %q after a paste while asking", got)
+	}
+	if m.notice == nil || !strings.Contains(m.notice.text.String(), "left out") {
+		t.Errorf("notice %v", m.notice)
+	}
+	finish(t, m, keys(m, "y"))
+	if len(fa.runs) != 1 || fa.runs[0].addr != "ws://a.lan/ws" {
+		t.Errorf("sign-ins %+v", fa.runs)
+	}
+}
+
 // N79: at the start, each listed ws:// server of another machine with an
 // account is asked about in the status bar, one at a time, in order; a
 // yes connects it, a no leaves it not connected.

@@ -478,8 +478,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case signInDone:
 		return m.signedIn(msg)
 	case tea.PasteMsg:
-		if m.welcome {
-			// The first line only: an address has none after it.
+		if m.welcome && m.top() != modeConfirm {
+			// The first line only: an address has none after it. While the
+			// N79 question is open the paste is left out (below), as typed
+			// keys are (welcomeKey): the address on screen stays the one a
+			// yes signs in to.
 			line, _, _ := strings.Cut(strings.ReplaceAll(msg.Content, "\r", "\n"), "\n")
 			m.addr = append(m.addr, []rune(strings.TrimSpace(line))...)
 			m.addr = m.addr[:min(len(m.addr), maxAddress)]
