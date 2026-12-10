@@ -157,7 +157,7 @@ func TestCreateUnwritable(t *testing.T) {
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) // best effort: so TempDir can clean up
 	err := Create(dir, "dev")
 	if err == nil || errors.Is(err, fs.ErrExist) {
 		t.Errorf("err = %v, want a permission error", err)

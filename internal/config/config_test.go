@@ -263,7 +263,7 @@ func TestLoadNotifyAbout(t *testing.T) {
 
 // A typo in servers.toml is an error, not an empty server list.
 func TestLoadUnknownServersKey(t *testing.T) {
-	for _, body := range []string{"[[servers]]\naddress = \"x\"\n", "[[server]]\nadress = \"x\"\n"} {
+	for _, body := range []string{"[[servers]]\naddress = \"x\"\n", "[[server]]\nadress = \"x\"\n"} { //nolint:misspell // a typo on purpose: the test's input
 		d := cfgDir(t)
 		write(t, filepath.Join(d, ServersFile), body, 0o600)
 		if _, err := Load(d); err == nil || !strings.Contains(err.Error(), "unknown key") {
@@ -281,7 +281,7 @@ func TestServersVersion(t *testing.T) {
 	}{
 		{"none", "[[server]]\naddress = \"wss://a.example/\"\n", ""},
 		{"1", "version = 1\n[[server]]\naddress = \"wss://a.example/\"\n", ""},
-		{"1 with a typo", "version = 1\n[[server]]\nadress = \"x\"\n", "unknown key"},
+		{"1 with a typo", "version = 1\n[[server]]\nadress = \"x\"\n", "unknown key"}, //nolint:misspell // a typo on purpose: the test's input
 		{"0", "version = 0\n", "unknown version 0"},
 		{"-1", "version = -1\n", "unknown version -1"},
 		{"text", "version = \"2\"\n", ServersFile},
@@ -383,11 +383,17 @@ func TestWriteServers(t *testing.T) {
 // stays a symlink.
 func TestWriteServersThroughSymlink(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	target := filepath.Join(t.TempDir(), "servers.toml")
-	os.WriteFile(target, nil, 0o600)
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(dir, ServersFile)
-	os.Symlink(target, link)
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteServers(dir, []Server{{Address: "wss://a.example/"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +404,9 @@ func TestWriteServersThroughSymlink(t *testing.T) {
 		t.Errorf("Load = %+v", c)
 	}
 	// A target that others may write is refused (V-S-7).
-	os.Chmod(target, 0o666)
+	if err := os.Chmod(target, 0o666); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("writable target: %v", err)
 	}
@@ -406,8 +414,12 @@ func TestWriteServersThroughSymlink(t *testing.T) {
 
 func TestWriteServersUnsafeDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
-	os.Chmod(dir, 0o777)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("WriteServers = %v", err)
 	}
@@ -416,9 +428,13 @@ func TestWriteServersUnsafeDir(t *testing.T) {
 // A symlink that does not resolve is an error, and stays a symlink.
 func TestWriteServersDanglingSymlink(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(dir, ServersFile)
-	os.Symlink(filepath.Join(t.TempDir(), "missing", "servers.toml"), link)
+	if err := os.Symlink(filepath.Join(t.TempDir(), "missing", "servers.toml"), link); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteServers(dir, nil); err == nil {
 		t.Error("wrote through a dangling symlink")
 	}
@@ -430,13 +446,23 @@ func TestWriteServersDanglingSymlink(t *testing.T) {
 // The directory of a symlink's target must pass the rule too.
 func TestWriteServersTargetDirChecked(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	tdir := filepath.Join(t.TempDir(), "dots")
-	os.Mkdir(tdir, 0o700)
+	if err := os.Mkdir(tdir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	target := filepath.Join(tdir, "servers.toml")
-	os.WriteFile(target, nil, 0o600)
-	os.Symlink(target, filepath.Join(dir, ServersFile))
-	os.Chmod(tdir, 0o777)
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dir, ServersFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(tdir, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	if err := WriteServers(dir, nil); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("WriteServers = %v", err)
 	}
@@ -456,7 +482,9 @@ func TestUpdateServersNoChangeNoDir(t *testing.T) {
 // A writer waits for another, and gives up after lockWait.
 func TestUpdateServersLock(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	unlock, err := lock(filepath.Join(dir, lockFile))
 	if err != nil {
 		t.Fatal(err)
@@ -477,7 +505,9 @@ func TestUpdateServersLock(t *testing.T) {
 	}
 	// A symlinked lock file is refused.
 	os.Remove(filepath.Join(dir, lockFile))
-	os.Symlink(filepath.Join(dir, "elsewhere"), filepath.Join(dir, lockFile))
+	if err := os.Symlink(filepath.Join(dir, "elsewhere"), filepath.Join(dir, lockFile)); err != nil {
+		t.Fatal(err)
+	}
 	if err := UpdateServers(dir, add); err == nil {
 		t.Error("locked through a symlink")
 	}
@@ -486,16 +516,26 @@ func TestUpdateServersLock(t *testing.T) {
 // An unsafe directory or file is refused before anything is written.
 func TestUpdateServersRefusesUnsafe(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
-	os.Chmod(dir, 0o777)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	edit := func(l []Server) ([]Server, bool) { return l, true }
 	if err := UpdateServers(dir, edit); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("open dir: %v", err)
 	}
-	os.Chmod(dir, 0o700)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	p := filepath.Join(dir, ServersFile)
-	os.WriteFile(p, []byte("[[server]]\naddress = \"wss://a/\"\n"), 0o600)
-	os.Chmod(p, 0o666)
+	if err := os.WriteFile(p, []byte("[[server]]\naddress = \"wss://a/\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, 0o666); err != nil {
+		t.Fatal(err)
+	}
 	if err := UpdateServers(dir, edit); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("open file: %v", err)
 	}
