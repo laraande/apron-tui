@@ -2178,6 +2178,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
+| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
@@ -2307,6 +2308,26 @@ A test walks the binding table and fails if an action has only extras.
   value keeping `config.toml` from loading, as a bad `away_after` does.
   Past it the oldest entry goes, from whichever room
   holds it, and an entry larger than the whole limit is not saved.
+  `Ctrl+R` in the input opens a search popup over the current room's
+  history, as a shell's: the mode `HISTORY`, in the switcher's box (near
+  the top, at most 60 columns with borders, 10 rows; under 60 columns the
+  whole screen above the status bar), the query line first, titled
+  `history`. The query matches a substring, case ignored, marked as the
+  switcher marks a match; rows are newest first, an empty query listing
+  every text. A row shows the line of the text that holds the match
+  (the first line for an empty query), after `… ` when it is not the
+  first, and ends with `↵ +2 lines` (`+1 line`; no arrow in ASCII) when
+  the text has more lines; a row too long is cut as the switcher's.
+  With no history in the room the box says `nothing sent yet` (with the
+  history off, `input history is off (input_history_mib = 0)`); with no
+  match, `no match`. `Up`/`Down` and `Ctrl+P`/`Ctrl+N` move the `▶`,
+  `Ctrl+R` moves to the next older match, typing and `Backspace` edit
+  the query, `Enter` puts the chosen text in the input in place of the
+  draft, the cursor at its end, and never sends; `Esc` closes and leaves
+  the draft as it was; `Ctrl+C` quits as anywhere. With text in the
+  draft the box's last line says `Enter replaces your draft`. The status
+  bar's hint is `Enter use · Esc close`. The box covers the pane, so the
+  room under it is not read, as under the switcher.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
 - **`?` is an ordinary character in the input.** It opens help only in

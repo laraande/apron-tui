@@ -1,0 +1,21 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[2m1 [m🔒 ada, bob [2m│[m                                                         
+[2m2 [m#des┌──────────────────────────────────────────────────────────┐      
+[7m3 [m[7m#gen[m│ [1mhistory [mlogin                                            │      
+[2m4 [m#ops│ [2m────────────────────────────────────────────────────────[m │      
+[2m5 [m[2m ↳ [md│ [7m▶ [m[7mcan someone check the [m[7;1;4mLogin[m[7m page?[m[7m                     [m │      
+[2m6 [m[2m ↳ [mp│   … the [1;4mlogin[m page is broken                  [2m↵ +2 lines[m │      
+[2m7 [m#ran│                                                          │      
+      │                                                          │      
+[1mHome L[m│                                                          │      
+[2mhome.e[m│ [2mEnter replaces your draft[m                                │      
+[2m8 [m#rm-└──────────────────────────────────────────────────────────┘      
+[2m9 [m#rm-4f2a91  [2m│[m                                                         
+[2m  [m#rm-8c11e0  [2m│[m                                                         
+[2m  [m#rm-c07e3b  [2m│[m                                                         
+[2m  [m#rm-f3d2a6  [2m│[m                                                         
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[2m› [mdraft                                                                 
+[1;7m HISTORY [m live[2m · [mExample Chat                      [2mEnter use · Esc close[m
+-- cursor 21,4

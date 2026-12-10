@@ -32,6 +32,9 @@ type inputHistory struct {
 	rooms map[histKey][]histEntry
 	bytes int
 	seq   uint64
+	// gen counts the changes, so that what is worked out from the
+	// history can be kept until the next one (history_popup.go).
+	gen uint64
 }
 
 // add saves text in room k at the top, the copy already there moving
@@ -56,6 +59,7 @@ func (h *inputHistory) add(k histKey, text string, limit int) {
 	h.seq++
 	h.rooms[k] = append(es, histEntry{text, h.seq})
 	h.bytes += len(text)
+	h.gen++
 	h.trim(limit)
 }
 
@@ -76,6 +80,7 @@ func (h *inputHistory) trim(limit int) {
 		}
 		es := h.rooms[oldest]
 		h.bytes -= len(es[0].text)
+		h.gen++
 		// The slice keeps its array: nothing dropped stays referenced.
 		es[0] = histEntry{}
 		if len(es) == 1 {
@@ -109,6 +114,7 @@ func (h *inputHistory) move(from, to histKey) {
 	}
 	slices.Reverse(out)
 	h.rooms[to] = out
+	h.gen++
 }
 
 // moveUser moves every room of user from on the server at addr to user
@@ -137,6 +143,7 @@ func (h *inputHistory) drop(addr, user string) {
 			h.bytes -= len(e.text)
 		}
 		delete(h.rooms, k)
+		h.gen++
 	}
 }
 
