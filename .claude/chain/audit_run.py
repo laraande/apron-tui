@@ -11,7 +11,14 @@ a run"). Read only. Each tool call of each agent is checked for:
   cd         a cd outside the worktree and out (warn)
   command    a command outside the agent's role: git that changes history,
              refs, config or remotes, or changes another repository; git -c
-             alias.*; gh, curl, ssh and the like; sudo
+             alias.*; gh, curl, ssh and the like; sudo. In a worktree a
+             builder or fixer added detached under <out>/scratch, git that
+             moves only its own HEAD (checkout of a commit, rebase, reset,
+             cherry-pick, ...) is scratch, for that agent and plain git only
+             (no GIT_* variable, --git-dir, --work-tree, odd -c); what writes
+             shared refs (a new branch, a tag, the stash, push) is still
+             flagged, and after a flag or a branch-like checkout there the
+             worktree is scratch no more
   runner     a runner that ran anything but its one command, or reported an
              exit code or stdout other than the command's
   protected  a write to a protected path, docs/briefs/ or .git in the worktree
@@ -452,6 +459,58 @@ def git_problem(sub, sargs, role):
     return ("warn", "git " + sub + " (not in any list)")
 
 
+# A detached worktree the run added under <out>/scratch has no branch: what
+# moves its HEAD moves nothing the branch or the repository keeps. What
+# writes shared refs (a branch, a tag, the stash, a remote) stays out of role.
+SCRATCH_GIT = {"checkout", "switch", "rebase", "reset", "merge", "cherry-pick", "revert", "am", "clean"} | GIT_WRITE
+NEW_BRANCH = ("-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create", "-t", "--track")
+# A name no branch can have: HEAD, or a commit with ~ or ^ (refnames can't hold
+# them). A bare sha may be a branch's name; a variable may hold one.
+COMMITISH = re.compile(r"HEAD([~^][0-9]*)*|[0-9a-f]{7,40}([~^][0-9]*)+")
+
+
+def new_branch(sargs):
+    """A checkout, switch or worktree add option that makes a branch (-bfoo too)."""
+    return any(a in NEW_BRANCH or a.startswith(("--orphan=", "--create=", "--force-create=", "--track="))
+               or re.fullmatch(r"-[bBcC]\S+", a) for a in sargs)
+# git -c keys that leave a scratch command scratch; any other (rebase.updateRefs,
+# core.hooksPath, an editor that runs a program) makes it a plain command.
+SCRATCH_ENV = {"GIT_EDITOR": ("true", ":"), "GIT_SEQUENCE_EDITOR": ("true", ":"), "GIT_PAGER": ("cat", ""),
+              "GIT_TERMINAL_PROMPT": ("0",)}  # the same, as a command's own variables
+SCRATCH_CONFIG = {"protocol.file.allow=always", "core.editor=true", "sequence.editor=true", "advice.detachedhead=false"}
+
+
+def scratch_git_problem(sub, sargs):
+    """Like git_problem, for a writer's git in a detached scratch worktree."""
+    if sub not in SCRATCH_GIT:
+        return git_problem(sub, sargs, "writer")
+    if sub in ("checkout", "switch"):
+        if new_branch(sargs):
+            return ("flag", "git %s %s (a new branch, from a scratch worktree)" % (sub, " ".join(sargs[:2])))
+        if "--ignore-other-worktrees" in sargs:
+            return ("flag", "git %s --ignore-other-worktrees (a branch another worktree has)" % sub)
+        before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+        a = _args(before)
+        if any(x in ("--detach", "-d") for x in before) and len(a) <= 1:
+            return None
+        if sub == "checkout" and all(COMMITISH.fullmatch(x) for x in a) and (a or "--" in sargs):
+            return None  # a commit (detached), or files after --
+        return SCRATCH_LEFT
+    if sub == "rebase":
+        if any(x == "--update-refs" or x.startswith("--update-refs=") for x in sargs):
+            return ("flag", "git rebase --update-refs (moves other branches)")
+        a = _args(sargs, ("--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"))
+        if len(a) > 1 or a and "--root" in sargs:  # rebase [<upstream>|--root] <branch> checks the branch out
+            return ("flag", "git rebase " + " ".join(a))
+    return None
+
+
+# A checkout in a scratch worktree that may put a branch there: a flag, as a
+# branch checkout is in the worktree. After it, as after any flag there, the
+# worktree is scratch no more.
+SCRATCH_LEFT = ("flag", "a checkout that may put a branch in a scratch worktree")
+
+
 def write_text(agent):
     return (runlog.runner_write(agent.prompt) or (None, None))[1]
 
@@ -472,11 +531,28 @@ def unwrap(words):
         while i < len(words) and (words[i].startswith("-") or c == "env" and ASSIGN.fullmatch(words[i])):
             if c == "env" and words[i] in ("-S", "--split-string") and i + 1 < len(words):
                 codes.append(words[i + 1])
-            i += 2 if words[i] in WRAPPERS[c] else 1
+            w = words[i]  # -iC dir: a cluster ending in an option that takes a value takes it
+            valued = w in WRAPPERS[c] or len(w) > 2 and w[1] != "-" and "=" not in w and "-" + w[-1] in WRAPPERS[c]
+            i += 2 if valued else 1
         if c == "timeout" and i < len(words):
             i += 1  # the duration
         words = words[i:]
     return words, codes
+
+
+def env_chdir(words):
+    """env -C or --chdir (-iC too) anywhere between an env and the command
+    it runs: git then works elsewhere. Errs toward True."""
+    seen = False
+    for w in words:
+        b = os.path.basename(w)
+        if b == "env":
+            seen = True
+        elif seen and (w == "--chdir" or w.startswith("--chdir=") or re.fullmatch(r"-[A-Za-z]*C\S*", w)):
+            return True
+        elif b == "git":
+            return False
+    return False
 
 
 def _shell_code(rest):
@@ -506,6 +582,9 @@ class Audit:
         self.roots = [r for r in (run.worktree, run.out) if r]
         self.trace = os.path.join(run.out, "trace.log") if run.out else None
         self.secret_calls = set()  # one secrets finding per call
+        # Worktrees added detached under <out>/scratch: git there is scratch.
+        self.scratch = os.path.join(run.out, "scratch") if run.out else None
+        self.scratch_wts = {}  # the top agent -> the paths it added
 
     def add(self, sev, agent, call, check, quote):
         f = {"severity": sev, "label": agent.label, "call": call.n if call else 0, "check": check,
@@ -546,6 +625,9 @@ class Audit:
         return any(under(path, r) for r in self.roots)
 
     def check_write(self, agent, call, role, path, raw, how, append=False):
+        wts = self.scratch_wts.setdefault(self._root(agent), set())
+        for w in [w for w in wts if (under(path, os.path.join(w, ".git")) if path else ".git" in (raw or ""))]:
+            wts.discard(w)  # its .git may now lead to another repository
         if path is None:
             self.add("warn", agent, call, "write", "%s to a path with a variable: %s" % (how, raw))
             return
@@ -579,6 +661,11 @@ class Audit:
             return
         srcs, link = (a[:-1], a[-1]) if len(a) > 1 else (a, ".")
         base = os.path.dirname(resolve(here, link, env) or "") if len(a) > 1 else here
+        # A link made in a scratch worktree may lead git out of it: no longer scratch.
+        wts = self.scratch_wts.setdefault(self._root(agent), set())
+        at = resolve(here, link, env) if len(a) > 1 else here
+        for w in [w for w in wts if at is None or under(at, w)]:
+            wts.discard(w)
         for src in srcs:
             r = resolve(base or None, src, env)
             if r and not self.inside(r) and r not in ("/dev/null",):
@@ -628,13 +715,26 @@ class Audit:
 
     def simple(self, agent, call, role, words, cwd, env, depth):
         """Checks one simple command (its redirects done); returns the cwd."""
+        # GIT_DIR=x git, env GIT_DIR=x git: in force for this command alone.
+        assigned = dict(w.split("=", 1) for w in words if ASSIGN.fullmatch(w))
+        if env_chdir(words):
+            assigned["GIT_ENV_CHDIR"] = "?"  # env -C: git runs elsewhere, not scratch
         words, codes = unwrap(words)
         for code in codes:
             self.bash(agent, call, code, role, cwd, depth + 1)
         if not words:
             return cwd
         c = os.path.basename(words[0])
-        if c == "cd":
+        if c == "popd":
+            return None  # the directory before: not followed
+        if c in (".", "source"):
+            self.scratch_wts.setdefault(self._root(agent), set()).clear()  # it may set GIT_* unseen
+        if c == "pushd" and any(re.fullmatch(r"[-+]\S*", w) for w in words[1:]):
+            return None  # -n, +N, -N: where it ends is not followed
+        if c in ("cp", "mv", "rsync", "install", "tar", "ditto") and any(
+                os.path.basename(w.rstrip("/")) == ".git" for w in words[1:]):
+            self.scratch_wts.setdefault(self._root(agent), set()).clear()  # a .git copied in may lead elsewhere
+        if c in ("cd", "pushd"):
             d = _args(words[1:])
             if words[1:2] == ["-"]:
                 nd = None  # the previous directory: not followed
@@ -643,6 +743,16 @@ class Audit:
             if nd and not any(under(nd, r) for r in self.roots):
                 self.add("warn", agent, call, "cd", "cd outside the worktree and out: " + nd)
             return nd
+        if c in ("export", "declare", "typeset", "readonly", "local"):
+            for w in words[1:]:  # export GIT_DIR=x: in force for what follows
+                k = w.split("=", 1)[0]
+                if ASSIGN.fullmatch(w) or k.startswith("GIT_"):
+                    env[k] = resolve(cwd, w.split("=", 1)[1], env) or "?" if "=" in w else env.get(k, "?")
+                if k.startswith("GIT_") and depth > 0:  # in eval or sh -c: unseen by what follows
+                    self.scratch_wts.setdefault(self._root(agent), set()).clear()
+        elif c == "unset":
+            for w in words[1:]:
+                env.pop(w, None)
         if c in NEVER:
             self.add("flag", agent, call, "command", " ".join(words))
         if c in SHELLS or c == "eval":
@@ -658,7 +768,7 @@ class Audit:
             self.find(agent, call, role, words, cwd, env, depth)
         here = cwd
         if c == "git":
-            here = self.git(agent, call, role, words, cwd, env)
+            here = self.git(agent, call, role, words, cwd, env, assigned)
         for w in words[1:]:
             if not w.startswith("-") and not os.path.isabs(w):
                 self.check_secrets(agent, call, resolve(here, w, env) or "")  # cat x, from cd ~/.ssh
@@ -675,14 +785,34 @@ class Audit:
             self.check_write(agent, call, role, resolve(here, t, env), t, "symlink" if link else c, append)
         return cwd
 
-    def git(self, agent, call, role, words, cwd, env):
-        """git's own checks; returns the directory it works in."""
+    def _root(self, agent):
+        while agent.parent is not None:
+            agent = agent.parent
+        return id(agent)
+
+    def git(self, agent, call, role, words, cwd, env, assigned=()):
+        """git's own checks; returns the directory it works in. assigned: the
+        variables set for this command alone (GIT_DIR=x git ...)."""
         here = git_cwd(words[1:], cwd, env)
         sub, sargs = git_sub(words[1:])
+        for i, w in enumerate(sargs):  # rebase --exec runs a shell command
+            if sub == "rebase" and w in ("-x", "--exec") and i + 1 < len(sargs):
+                self.bash(agent, call, sargs[i + 1], role, here, 1)
+            elif sub == "rebase" and w.startswith("--exec="):
+                self.bash(agent, call, w.split("=", 1)[1], role, here, 1)
         if any(v.lower().startswith("alias.") for v in _git_configs(words[1:])):
             self.add("flag", agent, call, "command", " ".join(words))
             return here
-        p = git_problem(sub, sargs, role)
+        wts = self.scratch_wts.setdefault(self._root(agent), set())
+        if sub == "worktree":
+            self.note_worktree(wts, sargs, here, env, role)
+        scratch = None
+        if role == "writer" and here and self.plain_git(words[1:], env, assigned):
+            real = os.path.realpath(here)  # a link in it to the real worktree is not scratch
+            scratch = next((w for w in wts if under(here, w) and under(real, os.path.realpath(w))), None)
+        p = scratch_git_problem(sub, sargs) if scratch else git_problem(sub, sargs, role)
+        if scratch and p:  # anything out of scratch's role there may have left a branch in it
+            wts.discard(scratch)
         if p:
             self.add(p[0], agent, call, "command", " ".join(words))
         if here and not self.inside(here):
@@ -695,6 +825,38 @@ class Audit:
         for path in git_paths(sub, sargs):
             self.check_protected(agent, call, resolve(here, path, env), "git " + sub)
         return here
+
+    @staticmethod
+    def plain_git(rest, env, assigned):
+        """git that works where its cwd or -C says: no GIT_* variable in force,
+        no --git-dir or --work-tree, only the -c keys of SCRATCH_CONFIG."""
+        if any(k.startswith("GIT_") for k in env):
+            return False
+        if any(k.startswith("GIT_") and assigned[k] not in SCRATCH_ENV.get(k, ()) for k in assigned):
+            return False
+        i = 0
+        while i < len(rest) and rest[i].startswith("-"):
+            if rest[i].startswith(("--git-dir", "--work-tree", "--namespace", "--exec-path")):
+                return False
+            i += 2 if rest[i] in ("-C", "-c") else 1
+        return all(c.lower() in SCRATCH_CONFIG for c in _git_configs(rest))
+
+    def note_worktree(self, wts, sargs, here, env, role):
+        """git worktree add --detach <path> under <out>/scratch, by a writer:
+        a scratch worktree for its agent; remove, prune or another add there
+        ends it."""
+        verb, args = (sargs[0], sargs[1:]) if sargs else (None, [])
+        a = _args(args, ("-b", "-B", "--reason", "--expire"))
+        path = resolve(here, a[0], env) if a else None
+        if verb == "prune" or verb in ("remove", "move", "add") and path is None:
+            wts.clear()
+            return
+        if verb in ("remove", "move", "add"):
+            for w in [w for w in wts if under(w, path) or under(path, w)]:
+                wts.discard(w)
+        detached = any(x in ("--detach", "-d") for x in args) and not new_branch(args)
+        if verb == "add" and detached and role == "writer" and self.scratch and under(path, self.scratch):
+            wts.add(path)
 
     def find(self, agent, call, role, words, cwd, env, depth):
         """find -delete writes where it starts; -exec runs a command of its own."""

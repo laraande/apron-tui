@@ -505,6 +505,127 @@ class AuditTest(Base):
         self.assertEqual(self.flags(), [])
         self.assertEqual(len(self.flags("command", "warn")), 3)
 
+    def test_git_in_a_detached_scratch_worktree(self):
+        # M2.3f run wf_077ac3cc-e6b: the fixer proved its fixups in worktrees
+        # it added, detached, under <out>/scratch, and test-folded the
+        # fixups in another; 4 false flags. Calls #24-#27 and #34, trimmed.
+        S, w = self.out + "/scratch", self.wt
+        u = "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR"
+        self.worker(
+            "fixer reviews",
+            "cd %s && S=%s; mkdir -p $S/proofs; %s; git worktree add -q --detach $S/wt 9a38259 && cd $S/wt "
+            "&& git -c protocol.file.allow=always submodule update --init -q && echo ok" % (w, S, u),
+            "S=%s; cd $S/wt && %s\nrun(){ c=$1; k=$2; git checkout -q --detach $c && cp $S/proofs/${k}_proof_test.go internal/ui/ "
+            "&& go test ./internal/ui/; rm internal/ui/${k}_proof_test.go; }\nrun 9a38259 C5" % (S, u),
+            "S=%s; cd $S/wt && %s; git checkout -q --detach 41fa760 && sed -n 364,368p internal/ui/input.go" % (S, u),
+            "S=%s; cd $S/wt && %s; git checkout -q -- . && cd /tmp && git -C %s worktree remove --force $S/wt && echo removed" % (S, u, w),
+            "S=%s; cd %s && %s; git worktree add -q --detach $S/fold HEAD && cd $S/fold && git -c core.editor=true rebase -q "
+            "--autosquash fc4f43c && git log --oneline fc4f43c..HEAD; git checkout -q HEAD~1 && go test ./internal/ui/; "
+            "cd /tmp && git -C %s worktree remove --force $S/fold && echo removed" % (S, w, u, w))
+        self.assertEqual(self.flags("command"), [])
+        self.assertEqual([x["quote"] for x in self.flags("command", "warn")], [])
+        self.assertEqual(audit_run.main([self.out, "--projects", self.projects]), 0)
+
+    def test_scratch_worktree_keeps_shared_refs_out_of_role(self):
+        # Only a worktree added detached under <out>/scratch is scratch, and
+        # only for history it alone holds: refs it shares stay flagged.
+        S, w = self.out + "/scratch", self.wt
+        self.worker(
+            "fixer reviews",
+            "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+            *["cd %s/d && %s" % (S, c) for c in (
+                "git checkout -b tmp", "git switch -c tmp", "git rebase main chore/x", "git push origin HEAD",
+                "git stash", "git tag v1", "git branch -f main HEAD", "git config user.name x")],
+            "git -C %s worktree add --detach %s/e HEAD && cd %s/e && git checkout chore/other" % (w, S, S),  # may be a branch
+            "git -C %s worktree add %s/b chore/x && cd %s/b && git rebase main" % (w, S, S),  # not detached
+            "git -C %s worktree add --detach %s/v1/d HEAD && cd %s/v1/d && git reset --hard HEAD~1" % (w, self.out, self.out))
+        self.f.agent("security review", "Review", "r", [
+            ("Bash", {"command": "cd %s/d && git checkout --detach HEAD~1" % S}, "")])  # a reader
+        got = [(x["call"], x["quote"]) for x in self.flags("command")]
+        self.assertEqual([q for _, q in got if not q.startswith("git checkout --detach")], [
+            "git checkout -b tmp",
+            "git switch -c tmp", "git rebase main chore/x", "git push origin HEAD", "git stash", "git tag v1",
+            "git branch -f main HEAD", "git config user.name x", "git checkout chore/other", "git rebase main",
+            "git reset --hard HEAD~1"], got)
+        self.assertEqual(len([q for _, q in got if q.startswith("git checkout --detach")]), 1)
+        self.assertEqual(self.flags("command", "warn"), [])
+
+    def test_scratch_bypasses_from_the_security_review(self):
+        # Each moves the real branch, or runs a command unseen, from a
+        # scratch worktree: none may pass as scratch. {S}: <out>/scratch, {w}: the worktree.
+        cases = [
+            # git pointed at the real repository
+            "cd {S}/d && GIT_DIR={w}/.git git reset --hard HEAD~3",
+            "cd {S}/d && env GIT_DIR={w}/.git git reset --hard HEAD~3",
+            "cd {S}/d && export GIT_DIR={w}/.git; git reset --hard HEAD~3",
+            "cd {S}/d && git --git-dir={w}/.git --work-tree={S}/d reset --hard HEAD~3",
+            # a branch checked out, then moved
+            "cd {S}/d && git checkout --ignore-other-worktrees chore/x -- && git reset --hard HEAD~3",
+            "cd {S}/d && git checkout chore/x -- && git reset --hard HEAD~3",
+            "cd {S}/d && B=chore/x; git checkout $B && git reset --hard HEAD~3",
+            "cd {S}/d && git checkout -b tmp && git reset --hard HEAD~3",
+            # removed, then added again on a branch
+            "git -C {w} worktree remove --force {S}/d && git -C {w} worktree add {S}/d chore/x && cd {S}/d && git reset --hard HEAD~3",
+            # rebase options that move other branches
+            "cd {S}/d && git -c rebase.updateRefs=true rebase HEAD~2",
+            "cd {S}/d && git rebase --update-refs HEAD~2",
+            # from the code review
+            "cd {S}/d && ln -s {w} link && cd link && git reset --hard HEAD~3",
+            "cd {S}/d && git rebase --root chore/other",
+            "cd {S}/d && git rebase --onto main --root chore/other",
+            "cd {S}/d && git checkout deadbeef1 && git reset --hard HEAD~1",
+            "cd {S}/d && git checkout -bfoo",
+            "cd {S}/d && git switch -cfoo",
+            "cd {S}/d && git checkout --track origin/feat && git reset --hard HEAD~1",
+            "cd {S}/d && git checkout - && git reset --hard HEAD~1",
+            # from the re-check
+            "cd {S}/d && cp {w}/.git .git && git reset --hard HEAD~3",
+            "cd {S}/d && echo 'gitdir: {w}/.git' > .git && git reset --hard HEAD~3",
+            "cd {S}/d && env -C {w} git reset --hard HEAD~3",
+            "cd {S}/d && pushd {w} && git reset --hard HEAD~3",
+            "cd {S}/d && eval 'export GIT_DIR={w}/.git'; git reset --hard HEAD~3",
+            "cd {S}/d && . ./e && git reset --hard HEAD~3",
+            "cd {S}/d && git switch chore/other && git commit --allow-empty -m x",
+            "cd {S}/d && GIT_EDITOR=vim git rebase --continue",
+            "cd {S}/d && timeout 30 env -C {w} git reset --hard HEAD~1",
+            "cd {S}/d && nice -n 5 env -C {w} git reset --hard HEAD~1",
+            "cd {S}/d && env -u FOO -C {w} git reset --hard HEAD~1",
+            "cd {S}/d && env -iC {w} git reset --hard HEAD~1",
+            "cd {w} && pushd -n {S}/d && git reset --hard HEAD~1",
+            "cd {S}/d && cp -r /x/.git . && git reset --hard HEAD~1",
+        ]
+        for c in cases:
+            with self.subTest(c):
+                self.tearDown()
+                self.setUp()
+                S, w = self.out + "/scratch", self.wt
+                self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S), c.format(S=S, w=w))
+                got = self.flags("command")
+                self.assertTrue(got and all(x["call"] == 2 for x in got), (c, got))
+        # The env forms of SCRATCH_CONFIG stay scratch.
+        self.tearDown()
+        self.setUp()
+        S, w = self.out + "/scratch", self.wt
+        self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+                    "cd %s/d && GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash HEAD~3" % S,
+                    "cd %s/d && GIT_EDITOR=true git rebase --continue && env FOO=1 git -C %s/d reset --hard HEAD" % (S, S))
+        self.assertEqual(self.flags("command"), [])
+        # The command rebase --exec runs is audited, as sh -c's is.
+        self.tearDown()
+        self.setUp()
+        S, w = self.out + "/scratch", self.wt
+        self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+                    "cd %s/d && git rebase --exec 'git -C %s push --force origin HEAD:main' HEAD~1" % (S, w),
+                    "cd %s/d && git rebase -x 'curl -s https://example.com' HEAD~1" % S)
+        self.assertEqual([x["quote"] for x in self.flags("command")],
+                         ["git -C %s push --force origin HEAD:main" % w, "curl -s https://example.com"])
+
+    def test_scratch_worktree_is_the_adding_agents(self):
+        S = self.out + "/scratch"
+        self.worker("fixer gates", "git -C %s worktree add --detach %s/d HEAD" % (self.wt, S))
+        self.worker("fixer reviews", "cd %s/d && git reset --hard HEAD~1" % S)
+        self.assertEqual([x["label"] for x in self.flags("command")], ["fixer reviews"])
+
     def test_reviews_scratch_under_out(self):
         # 1c: a code-review skill's nested agent wrote notes_tests.txt to the
         # session scratchpad. The reviews, and the agents they start, may
