@@ -232,9 +232,9 @@ func TestN79_UIConnectAfterYes(t *testing.T) {
 	if again := a.connect(lan, true); again.State != srv.State {
 		t.Error("a second state opened for the server")
 	}
-	c := &uiSignIn{a: a, addr: lan, insecure: true}
+	a.ctx = cancelledCtx()
+	c := a.signIn(lan, true)
 	c.SetStdout(io.Discard)
-	a.ctx, c.a.ctx = cancelledCtx(), cancelledCtx()
 	c.Run()
 	if o := c.Outcome(); !o.Cancelled {
 		t.Errorf("insecure sign-in: %+v (asked again?)", o)
@@ -331,5 +331,43 @@ func testUIGuestIsTheSessions(t *testing.T, other bool) {
 	// The session signs in from the stored guest scheme.
 	if s := a.connect(srv.URL, false); s.Session == nil || s.Problem != "" {
 		t.Errorf("connect: %+v", s)
+	}
+}
+
+// A SIGINT goes to the sign-in from the moment the UI makes it, before
+// Run: tea.Exec has given the terminal back by then, and a Ctrl+C typed
+// before Run starts must cancel the sign-in, not quit the UI (V-UX-1;
+// found by the M2.3d2 code review). One that never runs still ends it at
+// Outcome.
+func TestUISignInDivertsFromItsStart(t *testing.T) {
+	a, _, _ := uiSignInAccounts(t, true)
+	diverted := func() bool {
+		interrupts.mu.Lock()
+		defer interrupts.mu.Unlock()
+		return interrupts.to != nil
+	}
+	c := a.accounts().SignIn("wss://127.0.0.1:1/", false)
+	if !diverted() {
+		t.Error("not diverted before Run")
+	}
+	c.Outcome()
+	if diverted() {
+		t.Error("still diverted after Outcome")
+	}
+	// A SIGINT before Run cancels the sign-in Run then runs.
+	c = a.accounts().SignIn("wss://127.0.0.1:1/", false)
+	interrupts.mu.Lock()
+	to := interrupts.to
+	interrupts.mu.Unlock()
+	if to == nil {
+		t.Fatal("not diverted before Run")
+	}
+	to()
+	c.SetStdout(io.Discard)
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if o := c.Outcome(); !o.Cancelled {
+		t.Errorf("outcome %+v, want cancelled", o)
 	}
 }

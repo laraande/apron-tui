@@ -13,7 +13,10 @@ import (
 // that sign-in only (docs/DESIGN.md §7.1, V-UX-1: cancelling never quits
 // the app). The sign-in reads Ctrl+C as a byte in raw mode; the signal
 // comes from a Ctrl+C typed while the terminal is in its usual mode, just
-// before or after, or from kill -INT.
+// before or after, or from kill -INT. The router is the UI's only
+// handler: ui.RunShell runs Bubble Tea without its own
+// (tea.WithoutSignalHandler), which would quit the UI on a SIGINT in the
+// moment tea.Exec gives the terminal back (TestRunShellLeavesSignalsToCaller).
 type interruptRouter struct {
 	mu sync.Mutex
 	to func() // the sign-in's cancel; nil: none runs
