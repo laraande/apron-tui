@@ -14,6 +14,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/ui"
@@ -324,5 +325,41 @@ func TestUILostStateLineIsSanitized(t *testing.T) {
 		if r == '\x1b' || r == '\x07' || r == '\u202e' {
 			t.Errorf("raw control %q in %q", r, stderr)
 		}
+	}
+}
+
+// Each server with an account gets its read-state log, always on:
+// reads.log in its log directory, mode 0600, starting with the server and
+// the version, and the UI's Server and the session's Config share it
+// (README, "Files").
+func TestUIOpensReadLog(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n", "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	env.run = func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, _ ui.Options) error {
+		if len(s) != 1 || s[0].ReadLog == nil {
+			t.Fatalf("servers %+v: want a read log", s)
+		}
+		s[0].ReadLog.Info("divider", "room", "g", "div", 7)
+		return nil
+	}
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Fatalf("code %d: %s", code, stderr)
+	}
+	p := filepath.Join(persist.LogDir(sd, "wss://a.example/"), debuglog.ReadsFileName)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if !strings.Contains(s, `"server":"wss://a.example/"`) || !strings.Contains(s, `"msg":"start"`) ||
+		!strings.Contains(s, `"version":`) || !strings.Contains(s, `"msg":"divider"`) {
+		t.Errorf("reads.log:\n%s", s)
+	}
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	if _, err := os.Stat(filepath.Join(persist.LogDir(sd, "wss://a.example/"), debuglog.FileName)); err == nil {
+		t.Error("debug.log written without --debug")
 	}
 }

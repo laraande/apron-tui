@@ -145,6 +145,24 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** say what was printed when it isn't a commit id, with a test.
   Tooling hand PR.
 
+### An edit of an older message in an unopened thread marks it unread
+
+- **What goes wrong:** a later snapshot (an edit, a move, a server
+  update) of a message from before the start, arriving live in a thread
+  you haven't opened, counts as unread: the thread gets the unread mark,
+  and opening it puts "new messages" above messages already seen
+  (internal/client/unread.go: a direct room counts by `message_id` from
+  `R` 0).
+- **Where seen:** reproduced 2026-12-10 against aprond v11, in the
+  read-state log's hand check (#162: `counted … "edit":true "r":0`), and
+  earlier by hand. NOTES N96, "Known bug".
+- **Severity:** medium: misleading unread marks and dividers; nothing
+  is lost.
+- **Fix:** fix lane. The brief and the red test
+  (`TestN96_DirectRoomEditOfOlderMessageIsRead`) wait uncommitted on
+  `fix/thread-edit-unread`, until a few days of `reads.log` show whether
+  this explains the unpredictable divider.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -480,6 +498,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a scenario changes a file mode mid-run and checks the
   exit code, and a `shell` step that reaches outside the run folder is
   refused.
+
+### `edit` and `thread` steps in hand-check scenarios
+
+- **What:** the read-state log's hand check (feat/reads-log) needed a
+  thread and an edit of an older message by another user. The scenario
+  language has neither, so the check ran by hand with a scratch client
+  built on apron-server-go's `apron/client`, and its one-off commands
+  each asked for permission.
+- **Proposal:** `thread TITLE in ROOM by USER [with NAME...]` and
+  `edit USER ROOM N TEXT` (the Nth message USER posted there), driven by
+  the runner's users as `post` is.
+- **Why later:** a runner change, in its own tooling PR.
+- **Done when:** fix-thread-edit-unread's hand check is a scenario.
+
+### N3's interim answer says R is kept
+
+- **What:** N3's interim says "Keep the read cursor" on a restart on
+  another log, but N96, N101 and the code (`restartRead`) forget it,
+  and the read-state log says `restarted-log`. Found by the read-state
+  log's spec review.
+- **Proposal:** correct N3's text to the code's behavior (a NOTES answer
+  change, so with a spec review), or decide R should be kept.
+- **Why later:** a NOTES answer change, outside the log's PR.
+- **Done when:** N3 and the code agree, with a test pinning it.
 
 ### tmux as a tested terminal
 

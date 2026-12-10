@@ -231,6 +231,9 @@ func (st *sessionState) ring(n Notify, emit func(Event)) {
 		return
 	}
 	n.Muted = st.mutes.room(n.RoomID, time.Now()) || st.mutes.room(st.parent(n.RoomID), time.Now())
+	if st.rlog != nil { // whyNames only for a log
+		st.note("notify", "room", n.RoomID, "why", whyNames(n.Why), "missed", n.Missed, "muted", n.Muted, "edited", n.Edited)
+	}
 	emit(n)
 }
 

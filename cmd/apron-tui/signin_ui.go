@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/ui"
@@ -27,6 +28,29 @@ type uiAccounts struct {
 	// address: one each, closed when the UI ends (uiWith).
 	states map[string]*uiState
 	order  []*uiState
+	// reads are the servers' read-state logs opened in this run, by
+	// address, closed when the UI ends; nil for one that did not open.
+	reads map[string]*debuglog.Log
+}
+
+// readLog is addr's read-state log (reads.log, README "Files"), opened
+// once in a run. It is always on; when it cannot be opened the UI runs
+// without it, as it does without a debug log.
+func (a *uiAccounts) readLog(sd, addr string) *debuglog.Log {
+	if l, ok := a.reads[addr]; ok {
+		return l
+	}
+	if a.reads == nil {
+		a.reads = map[string]*debuglog.Log{}
+	}
+	l, err := debuglog.OpenServerFile(sd, addr, debuglog.ReadsFileName, debuglog.ReadsMaxSize)
+	if err != nil {
+		l = nil
+	} else {
+		l.Note("start", "version", version)
+	}
+	a.reads[addr] = l
+	return l
 }
 
 func (a *uiAccounts) accounts() *ui.Accounts {
@@ -59,7 +83,7 @@ func (a *uiAccounts) connect(addr string, insecure bool) ui.Server {
 	if err != nil {
 		return ui.Server{Address: addr, Problem: err.Error()}
 	}
-	srv := uiServer(a.env, auth.NewStore(sd), addr, insecure)
+	srv := uiServer(a.env, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr))
 	if srv.Session != nil {
 		// docs/DESIGN.md §6.2 (slice M2.2f3): the last run's room and
 		// read cursors.

@@ -2423,9 +2423,18 @@ hide what arrives while the program starts.
   start places a room's divider after it without counting: the room opens
   with `new messages` where the last run read to, and no mark. Once its
   newest message is drawn in view, the saved `R` moves there.
+- Evidence for the revisit: the read-state log (`reads.log`, README
+  "Files") records each `R` set and why, what a direct room counts, each
+  divider placed and each cursor saved, across runs.
+- Known bug, reproduced (2026-12-10) and not fixed yet: a later snapshot
+  (an edit, a move, a server update) of a message from before the start
+  counts as unread in a direct room at `R` 0, since unread is by
+  `message_id`; opening the thread then puts `R` below it. Fix brief:
+  fix-thread-edit-unread, waiting on the log's output.
 - Code: `internal/client/unread.go` (`settle`, `joinedRead`, `listed`,
   `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
-  (`trackListed`, `liveRoomUpdate`), `internal/ui/state.go`.
+  (`trackListed`, `liveRoomUpdate`), `internal/ui/state.go`;
+  the log: `internal/client/readlog.go`.
 - Tests: `TestN96_ReadStartsAfterFirstRecovery`,
   `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`,
   `TestN96_FailedThenRetryCountsAsRead`,

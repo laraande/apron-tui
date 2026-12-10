@@ -1,6 +1,9 @@
 package client
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -131,24 +134,36 @@ func (s *Session) takeReads() map[string]store.LogID {
 }
 
 // newRead makes the room's read state at r and counts it.
-func (st *sessionState) newRead(room string, r store.LogID, direct bool) *readState {
+// why says what set it, for the read-state log, with more of the log
+// line's fields in more.
+func (st *sessionState) newRead(room string, r store.LogID, direct bool, why string, more ...any) *readState {
 	if st.reads == nil {
 		st.reads = map[string]*readState{}
 	}
 	rs := &readState{r: r, direct: direct}
 	st.reads[room] = rs
-	st.recount(room, rs)
+	st.recount(room, rs, true)
+	st.note("r-set", append([]any{"room", room, "r", r, "why", why, "direct", direct, "count", rs.count, "mentions", rs.mentions}, more...)...)
 	return rs
 }
 
 // recount counts the room's unread messages at its R again, walking the
 // whole room: when R starts, or your user_id changed.
-func (st *sessionState) recount(room string, rs *readState) {
+//
+// logEach: log each message a direct room counts (noteCounted); off for a
+// count again at another user_id, which logs one recounted line instead,
+// so as not to fill the log with lines it holds already.
+func (st *sessionState) recount(room string, rs *readState, logEach bool) {
 	// Edited mentions are the previous user_id's (found by the code
 	// review).
 	clear(rs.edited)
 	rs.counted, rs.count, rs.mentions, rs.replies = map[store.LogID]forYou{}, 0, 0, 0
 	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
+		if rs.direct && logEach {
+			// A direct room holds only what came live (N96): each
+			// message it counts is logged, an edit marked as one.
+			st.noteCounted(room, id, rs.r)
+		}
 		rs.add(id, st.forYou(id, men))
 	})
 }
@@ -214,6 +229,9 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 		}
 	}
 	if c, men := st.store.UnreadOne(room, id, rs.r, st.userID); c {
+		if rs.direct {
+			st.noteCounted(room, id, rs.r)
+		}
 		rs.add(id, st.forYou(id, men))
 	}
 }
@@ -232,7 +250,10 @@ func (rs *readState) read(id store.LogID) {
 
 // forgetRead forgets the room's R: the user left it, the account changed,
 // or it restarted on another log. It starts again as a new room.
-func (st *sessionState) forgetRead(room string) {
+func (st *sessionState) forgetRead(room, why string) {
+	if _, ok := st.reads[room]; ok {
+		st.note("r-forget", "room", room, "why", why)
+	}
 	delete(st.reads, room)
 }
 
@@ -246,7 +267,7 @@ func (st *sessionState) restartRead(room string) {
 		}
 		st.joined[room] = true
 	}
-	st.forgetRead(room)
+	st.forgetRead(room, "restarted-log")
 }
 
 // editMention notes that a live edit made message id of the room mention
@@ -265,8 +286,11 @@ func (st *sessionState) editMention(room string, id store.LogID) {
 
 // leftRead forgets a room the user left, or that a listing no longer
 // names: its R, and that it was listed. A later join counts all it holds.
-func (st *sessionState) leftRead(room string) {
-	st.forgetRead(room)
+//
+// why: left (a room_update's left, §4.2.3) or not-listed (a full listing
+// no longer names it, §4.2.1).
+func (st *sessionState) leftRead(room, why string) {
+	st.forgetRead(room, why)
 	delete(st.joined, room)
 	delete(st.listedRooms, room)
 	// Its scope is dropped too, as the UI drops it: a later join sends it
@@ -318,13 +342,19 @@ func (st *sessionState) resetReads() {
 	st.readsListed = false
 	clear(st.joined)
 	clear(st.listedRooms)
-	for room, rs := range st.reads {
-		if rs.direct {
+	tracked := 0
+	for _, room := range slices.Sorted(maps.Keys(st.reads)) {
+		if st.reads[room].direct {
 			st.reads[room] = &readState{direct: true, counted: map[store.LogID]forYou{}}
 			st.readsYou = "" // count again for the new user_id
+			st.note("r-set", "room", room, "r", 0, "why", "account-change", "direct", true)
 		} else {
 			delete(st.reads, room)
+			tracked++
 		}
+	}
+	if tracked > 0 {
+		st.note("r-forget", "room", "*", "why", "account-change", "tracked", tracked)
 	}
 }
 
@@ -345,13 +375,28 @@ func (st *sessionState) settle(room string) {
 		if rs != nil {
 			r = rs.r
 		}
-		rs := st.newRead(room, r, false)
+		rs := st.newRead(room, r, false, "joined")
 		rs.joined, rs.joinRing = true, true
 		return
+	}
+	t := st.tracks[room]
+	failed := t != nil && t.phase == PhaseFailed
+	why := "first-recovery"
+	if failed {
+		why = "failed-recovery"
 	}
 	r := st.store.Newest(room)
 	if ri, ok := st.store.Room(room); ok {
 		r = max(r, ri.Head)
+	}
+	if rs != nil && rs.direct {
+		// It counted live messages before its recovery: a thread opened,
+		// or a top-level room that was direct and is tracked now (history
+		// gained on a reconnect, N96; a server without rooms, N6).
+		why = "was-direct"
+		if st.parent(room) != "" {
+			why = "thread-opened"
+		}
 	}
 	if rs != nil && rs.count > 0 {
 		lo := r + 1
@@ -362,7 +407,7 @@ func (st *sessionState) settle(room string) {
 	} else if rs != nil {
 		r = max(r, rs.r)
 	}
-	st.newRead(room, r, false)
+	st.newRead(room, r, false, why, "failed", failed)
 }
 
 // syncUnread applies the reads the UI made, counts again what changed,
@@ -379,7 +424,8 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		// Another user_id: what is yours changed.
 		st.readsYou = st.userID
 		for room, rs := range st.reads {
-			st.recount(room, rs)
+			st.recount(room, rs, false)
+			st.note("recounted", "room", room, "r", rs.r, "direct", rs.direct, "count", rs.count, "mentions", rs.mentions)
 		}
 	}
 	// The R of a tracked room is set from its phase, not from an event:
@@ -395,6 +441,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	}
 	for room, id := range s.takeReads() {
 		if rs := st.reads[room]; rs != nil && id > rs.r {
+			st.note("r-read", "room", room, "from", rs.r, "to", id)
 			rs.read(id)
 		}
 	}
@@ -419,7 +466,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			if t := st.tracks[room]; t != nil && t.phase != PhaseDirect {
 				return // its R waits for its recovery
 			}
-			st.newRead(room, 0, true)
+			st.newRead(room, 0, true, "direct-start")
 			return
 		}
 		st.update(room, rs, id)

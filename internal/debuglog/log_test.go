@@ -388,3 +388,77 @@ func TestHeaderInEveryFile(t *testing.T) {
 		checkClean(t, got)
 	}
 }
+
+// The read-state log: reads.log next to debug.log in the server's log
+// directory, mode 0600, its first line naming the server, rotated at its
+// own size to one old file. Its writes go to it, never to debug.log.
+func TestOpenServerFileReadsLog(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	addr := "wss://chat.example/ws"
+	l, err := OpenServerFile(sd, addr, ReadsFileName, ReadsMaxSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	want := filepath.Join(persist.LogDir(sd, addr), ReadsFileName)
+	if l.Path() != want {
+		t.Fatalf("path %s, want %s", l.Path(), want)
+	}
+	l.Logger().Info("r-set", "room", "general", "r", 42, "why", "first-recovery")
+	got := readLog(t, l.Path())
+	lines := strings.Split(strings.TrimSpace(got), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], `"server":"wss://chat.example/ws"`) ||
+		!strings.Contains(lines[1], `"msg":"r-set"`) || !strings.Contains(lines[1], `"why":"first-recovery"`) {
+		t.Errorf("lines:\n%s", got)
+	}
+	if fi, err := os.Stat(l.Path()); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode: %v %v", fi, err)
+	}
+	if _, err := os.Stat(filepath.Join(persist.LogDir(sd, addr), FileName)); err == nil {
+		t.Error("debug.log made by the read-state log")
+	}
+	if l.max != ReadsMaxSize {
+		t.Errorf("max %d, want %d", l.max, ReadsMaxSize)
+	}
+	l.max = 400
+	for range 20 {
+		l.Logger().Info("r-read", "room", "general", "from", 1, "to", 2)
+	}
+	if _, err := os.Stat(l.Path() + ".1"); err != nil {
+		t.Errorf("not rotated: %v", err)
+	}
+	if !strings.Contains(readLog(t, l.Path()), `"server":"wss://chat.example/ws"`) {
+		t.Error("the rotated file does not name the server")
+	}
+}
+
+// A nil Log gives a nil logger: the UI runs without a read-state log
+// that could not be opened.
+func TestNilLogLogger(t *testing.T) {
+	var l *Log
+	if l.Logger() != nil {
+		t.Error("a logger from a nil Log")
+	}
+}
+
+// A room title from the server reaches the read-state log escaped: no
+// control or bidi override byte is written, so `cat reads.log` is safe
+// (CLAUDE.md, Security rules).
+func TestReadsLogEscapesTitle(t *testing.T) {
+	sd := filepath.Join(t.TempDir(), "state")
+	l, err := OpenServerFile(sd, "wss://chat.example/ws", ReadsFileName, ReadsMaxSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	l.Logger().Info("listed", "room", "r1", "title", "a\x1b]0;x\x07\u202eb\x85c")
+	got := readLog(t, l.Path())
+	for _, bad := range []string{"\x1b", "\x07", "\u202e", "\u0085"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("raw %q in the log:\n%q", bad, got)
+		}
+	}
+	if !strings.Contains(got, `"msg":"listed"`) {
+		t.Errorf("line missing:\n%s", got)
+	}
+}

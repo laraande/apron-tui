@@ -64,6 +64,11 @@ type Config struct {
 	Agent string
 	// Log receives diagnostics; nil discards them.
 	Log *slog.Logger
+	// ReadLog, when set, receives the read-state log's lines
+	// (internal/debuglog's reads.log, always on in the UI): why each
+	// room's read cursor R is set, moved, or forgotten, and each ring,
+	// with ids and reasons only (readlog.go).
+	ReadLog *slog.Logger
 	// Frames, when set, receives every frame in both directions (--debug).
 	// It must redact (internal/debuglog).
 	Frames func(dir string, frame []byte)
@@ -233,6 +238,8 @@ func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
 // (docs/DESIGN.md §5.5 "keep the store").
 type sessionState struct {
 	store *store.Store
+	// rlog is the read-state log (Config.ReadLog); nil discards.
+	rlog *slog.Logger
 	// over: the last Evict left the store past its budget (N38).
 	over bool
 	// userID is the identity of the latest sign-in; before the first, the
@@ -394,7 +401,7 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 	defer s.ended.Store(true)
 	defer close(s.events)
-	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted}
+	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog}
 	s.st = st
 	s.runCtx = ctx
 	var bo backoff
@@ -1180,6 +1187,7 @@ func (l *loop) goLive() {
 				l.store.MarkNoHistory(id)
 			}
 		}
+		l.st.note("live", "reconnect", l.st.wasLive)
 		l.st.wasLive = true
 		l.st.holdScope = false // N102: the mutes of the sign-in are in
 		l.liveAt = time.Now()

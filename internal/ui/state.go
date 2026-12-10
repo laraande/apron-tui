@@ -1,6 +1,21 @@
 package ui
 
-import "github.com/laraande/apron-tui/internal/store"
+import (
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// note writes one line to the server's read-state log (Server.ReadLog);
+// nothing without one.
+func (s *server) note(msg string, args ...any) {
+	if s.rlog != nil {
+		s.rlog.Log(context.Background(), slog.LevelInfo, msg, args...)
+	}
+}
 
 // The saved state (docs/DESIGN.md §6.2, §8.4; slice M2.2f3): the room
 // current in the last run comes back as current, and each room's read
@@ -42,7 +57,11 @@ func (m *Shell) loadState(i int, prev string, same bool) {
 		}
 	}
 	s.savedRead = fresh
+	for _, room := range slices.Sorted(maps.Keys(fresh)) {
+		s.note("saved", "room", room, "r", fresh[room])
+	}
 	room := s.saved.ActiveRoom(s.youID)
+	s.note("saved-active", "room", room)
 	switch {
 	case m.moved && m.cur.srv != i && room != "" && s.saving():
 		s.saved.SetActiveRoom(s.youID, "")
@@ -70,6 +89,7 @@ func (m *Shell) forgetRead(s *server, room string) {
 		return
 	}
 	delete(s.savedRead, room)
+	s.note("state-forget", "room", room)
 	if s.saving() {
 		s.saved.SetRead(s.youID, room, 0)
 	}
@@ -99,6 +119,7 @@ func (m *Shell) saveRead(s *server, room string, id store.LogID) {
 	}
 	s.savedRead[room] = id
 	if s.saving() {
+		s.note("state-save", "room", room, "r", id)
 		s.saved.SetRead(s.youID, room, id)
 	}
 }

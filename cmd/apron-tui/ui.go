@@ -16,6 +16,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/ui"
@@ -81,6 +82,11 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	opts := uiOptions(env, dir, cfg)
 	acc := &uiAccounts{ctx: ctx, env: env, ascii: opts.ASCII, login: uiLoginEnv(env), states: map[string]*uiState{}}
 	defer func() {
+		for _, l := range acc.reads {
+			if l != nil {
+				l.Close()
+			}
+		}
 		for _, st := range acc.order {
 			// docs/DESIGN.md §6.2: saved on exit; a failure is a warning
 			// on stderr, the exit code stays.
@@ -109,7 +115,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 				continue
 			}
 			seen[addr] = true
-			srv := uiServer(env, store, addr, false)
+			srv := uiServer(env, store, addr, false, acc.readLog(sd, addr))
 			if srv.Session != nil {
 				// docs/DESIGN.md §6.2 (slice M2.2f3): the last run's room
 				// and read cursors.
@@ -137,7 +143,9 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 // uiServer is the UI's entry for one server. A server that cannot connect
 // is listed with why, and the UI opens for the others (N79). insecure: the
 // user said yes to a ws:// address of another machine.
-func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool) ui.Server {
+//
+// rl is the server's read-state log (reads.log), nil for none.
+func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool, rl *debuglog.Log) ui.Server {
 	srv := ui.Server{Address: addr}
 	// docs/DESIGN.md §7.7: a newer account file is refused before
 	// connecting; for that server only.
@@ -159,8 +167,9 @@ func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool) ui.Serve
 	// Rooms and their recovery are shown from M2.2c on; the session
 	// recovers them already, newest page first.
 	var sess atomic.Pointer[client.Session]
+	srv.ReadLog = rl.Logger()
 	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr), Insecure: insecure,
-		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest,
+		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest, ReadLog: srv.ReadLog,
 		PageCap: func(room string) int { return pageCap(sess.Load(), room) }})
 	sess.Store(srv.Session)
 	if err != nil {

@@ -332,7 +332,7 @@ func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
 // made for; another user_id counts again without them.
 func TestN99_EditedMentionsGoWithUserID(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{History: true}), userID: "ada", readsYou: "ada"}
-	rs := st.newRead("a", 100, false)
+	rs := st.newRead("a", 100, false, "test")
 	st.editMention("a", 50)
 	st.userID = "eve"
 	var got []Unread

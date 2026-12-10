@@ -316,7 +316,7 @@ func nameOf(u proto.User) string {
 // addServer adds s after the others, and returns its index.
 func (m *Shell) addServer(s Server) int {
 	m.servers = append(m.servers, server{addr: s.Address, session: s.Session,
-		signedOut: s.Session == nil && s.Problem == "" && !s.Ask, problem: s.Problem, saved: s.State,
+		signedOut: s.Session == nil && s.Problem == "" && !s.Ask, problem: s.Problem, saved: s.State, rlog: s.ReadLog,
 		askInsecure: s.Ask})
 	i := len(m.servers) - 1
 	m.noteState(i, s.Note)
@@ -362,6 +362,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	s.watching, s.keep, s.up = "", 0, false
 	if s.saved == nil {
 		s.saved = srv.State
+	}
+	if s.rlog == nil {
+		s.rlog = srv.ReadLog
 	}
 	if srv.Session == nil {
 		return nil

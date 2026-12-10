@@ -162,8 +162,8 @@ func TestUnreadLower(t *testing.T) {
 // account's.
 func TestUnreadForgottenOnNewAccount(t *testing.T) {
 	st := &sessionState{store: store.New(store.Config{})}
-	st.newRead("a", 10, false)
-	st.forgetRead("a")
+	st.newRead("a", 10, false, "test")
+	st.forgetRead("a", "test")
 	if st.reads["a"] != nil {
 		t.Error("forgetRead kept the room")
 	}
@@ -221,7 +221,7 @@ func TestUnreadReset(t *testing.T) {
 	sync()
 	st.store.ApplyMessage([]byte(from("11", "d", "bob")))
 	sync()
-	st.forgetRead("d")
+	st.forgetRead("d", "test")
 	st.store.ApplyMessage([]byte(from("12", "d", "bob")))
 	sync()
 	want := []Unread{{RoomID: "d", Count: 1, Reset: true}, {RoomID: "d", Count: 2}, {RoomID: "d", Count: 3, Reset: true}}
