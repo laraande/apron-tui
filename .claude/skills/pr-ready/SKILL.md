@@ -85,9 +85,26 @@ While they run, draft the PR description (step 5).
 
 ## 3. Fixes
 
-- Fix each real finding as a fixup commit (`git commit --fixup=<sha>`),
-  each bug fix starting with a failing test.
-- For a finding not fixed, write down why: it goes in the Reviews section.
+One review pass per branch: after the fixes, only the re-check below
+looks again, at the fixups alone. Triage each finding by its kind (bug,
+gap, records, test, nit) and impact, not by the reviewer's label
+(docs/CHAIN.md, "Triage, questions and the review mark"):
+
+- Fix: a bug a user can meet; anything that reaches the wrong account,
+  server or data; security; a spec rule; the user guide. Each as a
+  fixup commit (`git commit --fixup=<sha>`) of the commit that
+  introduced the lines it changes (`git log -L`, `git blame`), each bug
+  fix starting with a failing test.
+- Nits: at most 5, about 15 minutes, in a batch, no failing-first test
+  each; the rest are deferred.
+- Everything else is **deferred**, with a one-line why. Each deferred
+  bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` line, or a
+  row in PLAN's fix lane, in this PR's docs commit.
+- A question the brief doesn't settle: take the simplest interim
+  answer, record it (NOTES entry and Tracker row, or a BACKLOG item),
+  and ask the user once, before the PR opens, with any questions a
+  slice-build run returned.
+- A finding not fixed and not deferred (not a bug): write down why.
 
 ## 4. Re-check and fold
 
@@ -119,7 +136,12 @@ While they run, draft the PR description (step 5).
   - NOTES.md changes;
   - §12 criteria and finding IDs closed;
   - **Reviews**: the code, security (and spec) review findings and what
-    was done about each, and which row of the review table the PR took.
+    was done about each, and which row of the review table the PR took;
+  - **Deferred**: each finding deferred (from the reviews here, or a
+    slice-build run's `deferred`): its id, kind, a line on its impact,
+    why it waits, and where it went (the BACKLOG line or PLAN fix-lane
+    row); and each question taken with an interim answer, with its
+    record. "None" when there are none.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the
   worktree.

@@ -8,9 +8,9 @@ export const meta = {
     { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (Sonnet)' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
     { title: 'Review', detail: 'code (Opus, high), security (Opus), spec (spec-architect)' },
-    { title: 'Fix', detail: 'fixer (Opus; Sonnet for a fix): failing test, proof, one fixup per finding' },
+    { title: 'Fix', detail: 'fixer (Opus; Sonnet for a fix): triage, failing test, proof, one fixup per finding; deferred findings and questions go on' },
     { title: 'Re-check', detail: 'review of the fixups (Opus)' },
-    { title: 'Fold', detail: 'git rebase --autosquash, unpushed commits only; a fix: its test into the fix commit' },
+    { title: 'Fold', detail: 'rehearsed first (go test on each folded commit); git rebase --autosquash, unpushed commits only; a fix: its test into the fix commit' },
     { title: 'Final', detail: 'validator and gates again' },
   ],
 }
@@ -40,9 +40,12 @@ export const meta = {
 //   script       trials only: scripted results instead of agents (trial 0)
 
 const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
-const MAX_RUNNERS = 14
+const MAX_RUNNERS = 16 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
+// Nits a run fixes, in a batch, without a failing-first test each (about 15
+// minutes of fixer time); the rest are deferred (docs/CHAIN.md, "Triage").
+const NIT_BUDGET = 5
 
 class Stop extends Error {
   constructor(stage, reason) { super(reason); this.stage = stage; this.reason = reason }
@@ -66,8 +69,13 @@ const SHA = /^[0-9a-f]{40}$/
 function need(ok, what) { if (!ok) throw new Stop('args', what) }
 function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + s + "'" }
 
-const state = { agents: 0, runners: 0, stage: 'args', stubs: {} }
-const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '' }
+// head: the last validated HEAD (the reviews see it). reviewed: what the
+// last review saw (the preflight's mark, from an earlier run); reviewHead:
+// what this run's reviews saw, marked at the fold or on a stop (markCmd()).
+const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, marked: false, nits: 0 }
+// deferred: findings triaged out, each a fix/ or BACKLOG candidate;
+// questions: the ones taken with an interim answer, asked at the end.
+const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '', deferred: [], questions: [] }
 
 // ---- trial 0: scripted results ----------------------------------------------
 // args.script maps a step label to a list of results, used in order. No agent
@@ -215,7 +223,8 @@ function tools() {
   // `|| exit`: a failed copy stops the command, whatever follows it.
   // audit_run.py's TOOLS_COPY knows this text (test_tools_copy_matches_the_workflow).
   return { cmd: '{ mkdir ' + sq(d) + ' && git archive ' + TOOLS + ' .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C ' + sq(d) + '; } || exit 3; ',
-    cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py', fixLane: d + '/.claude/chain/fix_lane.py' }
+    cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py', fixLane: d + '/.claude/chain/fix_lane.py',
+    fold: d + '/.claude/chain/fold.py' }
 }
 // The last prepare's input, reused by the next validation while HEAD has
 // not moved (each runner starts with ~50-80k tokens of context).
@@ -265,7 +274,9 @@ const TRACE = (label, scratch) =>
     : 'the one file outside the worktree you may write') + '), as you go, not at the end, with exactly this command: `printf \'%s\\t%s\\t%s\\t%s\\t%s\\n\' ' +
   '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label + '\' <kind> <item> \'<text>\' >> ' + sq(OUT + '/trace.log') + '`. ' +
   'kind is one of: ' + TRACE_KINDS + '. item is the checklist item or finding id, or -. text is one line for ' +
-  'a person watching the run, at most 200 characters, with no tab and no single quote.'
+  'a person watching the run, at most 200 characters, with no tab and no single quote. Fill in every one of the ' +
+  'five fields, the label as given; for example: `printf \'%s\\t%s\\t%s\\t%s\\t%s\\n\' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label +
+  '\' commit C3 \'a1b2c3d feat(ui): pane state rows\' >> ' + sq(OUT + '/trace.log') + '`.'
 
 // ---- steps --------------------------------------------------------------------
 async function preflight() {
@@ -288,6 +299,15 @@ async function preflight() {
     'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
     'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env && ' +
     'echo "BRANCH=$b" && echo "BASE=$B" && echo "TOOLS=$T" && ' +
+    // The last reviewed head of this branch (an earlier run's mark): the
+    // reviews then see only what changed since. Not on a branch rebased
+    // since (base no longer below it): a full review.
+    // And the same first commit after base (the brief's): a branch made
+    // again under the same name takes no old mark. Not briefCommit, which
+    // a brief change or a fix's fold moves.
+    '{ R=$(git rev-parse -q --verify "refs/chain/reviewed/$b^{commit}"); if [ -n "$R" ] && git merge-base --is-ancestor "$B" "$R" && ' +
+    '[ "$(git rev-list --reverse "$B..$R" | head -n 1)" = "$(git rev-list --reverse "$B..HEAD" | head -n 1)" ]; ' +
+    'then echo "REVIEWED=$R"; else echo "REVIEWED=none${R:+ (another base or first commit than $R)}"; fi; } && ' +
     'python3 -I -B "$O/tools/.claude/chain/check_validation.py" prepare ' + (A.draft ? '--draft ' : '') +
     '--brief ' + sq(A.brief) + ' --brief-commit ' + sq(A.briefCommit) + ' --base "$B" --head HEAD ' +
     '--worktree ' + sq(W) + ' --out "$O/v0" && echo "PINNED=ok"' +
@@ -320,6 +340,9 @@ async function preflight() {
   report.out = OUT
   log('out ' + OUT + ', base ' + BASE.slice(0, 12) + ', branch ' + BRANCH + ', tools ' + TOOLS.slice(0, 12) +
     ', kind ' + KIND + ' (builder ' + MODELS[KIND].builder + ', fixer ' + MODELS[KIND].fixer + ')')
+  if (SHA.test(kv.REVIEWED || '')) state.reviewed = kv.REVIEWED
+  log(state.reviewed ? 'reviewed before at ' + short(state.reviewed) + ': the reviews see only what changed since'
+    : 'no earlier review of this branch' + (kv.REVIEWED && kv.REVIEWED !== 'none' ? ' ' + kv.REVIEWED.replace(/^none ?/, '') : '') + ': a full review')
   if (FIX) log(kv.RED === 'moved' ? 'red: the test has moved into the fix commit (an earlier run\'s fold proved it red)'
     : 'red at the brief commit: ' + said(r).split('\n').filter(l => /^RED Test/.test(l.trim())).map(l => l.trim().slice(4)).join('; '))
 }
@@ -431,21 +454,51 @@ const FIX_SCHEMA = {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          outcome: { enum: ['fixed', 'not_a_bug', 'needs_decision'] },
+          outcome: { enum: ['fixed', 'not_a_bug', 'deferred', 'deferred_question', 'needs_decision'] },
+          kind: { enum: ['bug', 'gap', 'records', 'test', 'nit'], description: 'your triage, not the reviewer\'s label' },
+          impact: { type: 'string', description: 'one line: who meets it, when, and what happens' },
           test: { type: 'string', description: 'the test that failed before the fix' },
           proof: { type: 'string', description: 'the failing run without the fix: command and result line' },
           fixup: { type: 'string', description: 'the fixup commit SHA' },
-          why: { type: 'string', description: 'for not_a_bug and needs_decision' },
+          why: { type: 'string', description: 'for not_a_bug, deferred and needs_decision' },
+          candidate: { enum: ['fix', 'backlog', 'none'], description: 'for deferred: a small fix/ PR, a BACKLOG item, or nothing (why says why)' },
+          question: { type: 'string', description: 'for deferred_question: the question for the user, with the options' },
+          interim: { type: 'string', description: 'for deferred_question: the interim answer the fixup takes' },
+          record: { type: 'string', description: 'for deferred_question: the NOTES.md entry (N<n>) or docs/BACKLOG.md item that records it' },
         },
-        required: ['id', 'outcome'],
+        required: ['id', 'outcome', 'kind'],
       },
     },
   },
   required: ['results'],
 }
 
+// The fixer's triage of review findings (docs/CHAIN.md, "Triage"): by kind
+// and impact, not by the reviewer's label (M2.3f: "nits" that were
+// wrong-account bugs); questions go on with an interim answer (M2.3f: four
+// stops on questions, M2.4a1: every question from one step's limits).
+const TRIAGE = () =>
+  'Triage each finding yourself, by its kind and impact, not by the reviewer\'s label: kind is bug (wrong behavior), ' +
+  'gap (a brief item or a CLAUDE.md rule not met), records (NOTES, PLAN, README, DESIGN, a comment, a commit message), ' +
+  'test (a test missing, or one that would pass without the code), or nit (wording, naming, style, with no effect). ' +
+  'Fix: a bug a user can meet; anything that reaches the wrong account, server or data; security; a spec rule; the ' +
+  'user guide (README). Nits: fix at most ' + NIT_BUDGET + ' in this run, about 15 minutes in all (' + (NIT_BUDGET - state.nits) +
+  ' left), in a batch, each a fixup with no failing-first test; the rest are `deferred`. A nit or records fix in Go code ' +
+  'that the reviewer didn\'t call minor says in proof why it has no test (a comment only, a rename). Anything else not worth its ' +
+  'cost in this ' + KIND + ' (a case no user meets yet, a refactor, a test of a path the code can\'t reach) is ' +
+  '`deferred`, with a one-line why and its candidate: `fix` for a deferred bug (it becomes a small fix/ PR), ' +
+  '`backlog`, or `none`. A question about a case the brief doesn\'t settle doesn\'t stop the run: take the simplest ' +
+  'interim answer, make it (with a test that pins it, if code changes), record it as a NOTES.md entry with its ' +
+  'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question), ' +
+  'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
+  'answer, the record and the fixup. Return `needs_decision` only when a fix would change one of the brief\'s ' +
+  'agreed decisions (B1, B2, ...), the brief itself, or a protected path: the run stops for it. '
+
 async function fix(label, kind, findings) {
   prepared = null // a fixer moves HEAD: never reuse an input from before it
+  // The reviews' findings are triaged; a gate's, the validator's and the
+  // re-check's (bugs a fix added) must be fixed.
+  const triage = findings.some(f => ['code', 'security', 'spec'].includes(f.source))
   const byPkg = {}
   for (const f of findings) {
     const pkg = (f.file || '').split('/').slice(0, -1).join('/') || '(none)'
@@ -454,44 +507,82 @@ async function fix(label, kind, findings) {
   log(label + ' given: ' + findings.map(f => f.id).join(', '))
   const r = await work(label, CONTEXT() + '\n\n' +
     'You are the fixer (docs/CHAIN.md, agent 7). The ' + kind + ' found what follows, grouped by package. ' +
-    'For each finding: if it is real, start with a test that fails because of it, fix it, and commit the ' +
-    'fix with its test as `git commit --fixup=<the branch commit it belongs to>`, one fixup per finding. ' +
+    (triage ? TRIAGE() : '') +
+    'For each finding ' + (triage ? 'you fix' : '(each must be fixed)') + ': if it is real, start with a test that fails because of it, fix it, and commit the ' +
+    'fix with its test as `git commit --fixup=<sha>`, one fixup per finding, where <sha> is the branch commit that ' +
+    'introduced the lines you change: find it with `git log -L<start>,<end>:<file> ' + BASE + '..HEAD` or `git blame ' +
+    BASE + '..HEAD -- <file>`, never just the first commit (the fold squashes each fixup into its target, and every ' +
+    'commit must still pass `go test ./...` there: the workflow rehearses the fold and stops if one fails). ' +
     'Prove the test fails without the fix as CLAUDE.md says (a scratch `git worktree add` under ' + OUT + '/scratch/ at the commit ' +
     'before the fix; in it, with GIT_* unset (`unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR`), ' +
     '`git -c protocol.file.allow=always submodule update --init`; copy only the test in, run it, `git worktree remove ' +
     '--force`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash). A gate failure ' +
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
+    'Nor does a nit or records fix (wording, a comment, NOTES, a Tracker row); give it kind nit or records, and in Go ' +
+    'code, unless the reviewer called it minor, say in proof why it has no test. ' +
     'A finding already fixed by a fixup on the branch (an earlier run of this step, before a resume) is `fixed`: ' +
     'give that fixup\'s SHA and its test, and run the proof again; make no second fixup. A `fixed` SHA is always ' +
     'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
-    'If it isn\'t real, say why (`not_a_bug`). If fixing it needs a product, UX or spec choice the brief ' +
-    'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the ' +
-    'question. Run `go test ./...` before each commit. ' +
+    'If it isn\'t real, say why (`not_a_bug`). ' +
+    (triage ? '' : 'If fixing it needs a product, UX or spec choice the brief ' +
+      'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the question. ') +
+    'Run `go test ./...` before each commit. ' +
     (FIX ? 'The brief\'s commit (' + PIN + ') was agreed by the user: never make a fixup of it, even for the reproducing ' +
       'test it holds; a change to that test is a fixup of the fix commit (the first after it), where the fold moves the test. ' : '') +
-    'Return one result per finding id.' + TRACE(label, true) + '\n\n' +
+    'Return one result per finding id, each with its kind.' + TRACE(label, true) + '\n\n' +
     JSON.stringify(byPkg, null, 1),
     { model: MODELS[KIND].fixer, schema: FIX_SCHEMA })
   const results = r.results || []
   report.fixes.push({ label, kind, results })
-  log(label + ': ' + results.map(x => x.id + ' ' + x.outcome + (x.fixup ? ' ' + short(x.fixup) : '')).join(', '))
+  log(label + ': ' + results.map(x => x.id + ' ' + x.outcome + (x.kind ? ' (' + x.kind + ')' : '') + (x.fixup ? ' ' + short(x.fixup) : '')).join(', '))
   for (const f of findings) {
     if (!results.some(x => x.id === f.id)) throw new Stop(state.stage, label + ': no result for finding ' + f.id)
   }
   const open = results.filter(x => x.outcome === 'needs_decision')
   if (open.length) throw new Stop(state.stage, 'needs a decision: ' + open.map(x => x.id + ': ' + (x.why || '')).join('; '))
   for (const x of results) {
-    // A docs-only finding (NOTES, PLAN, README, DESIGN evidence) has no test
-    // to fail; a gate's may have none (a gofmt), and proof says why.
     const f = findings.find(y => y.id === x.id) || {}
-    const need = f.docsOnly ? 'a fixup SHA' : f.source === 'gates' ? 'a proof and fixup SHA' : 'a test, proof and fixup SHA'
-    const ok = x.fixup && (f.docsOnly || (x.proof && (f.source === 'gates' || x.test)))
-    if (x.outcome === 'fixed' && !ok) throw new Stop(state.stage, label + ': ' + x.id + ' fixed without ' + need)
+    if (!triage && (x.outcome === 'deferred' || x.outcome === 'deferred_question')) {
+      throw new Stop(state.stage, label + ': ' + x.id + ' ' + x.outcome + ': ' + ({ gates: 'a red gate', validator: 'missing evidence' }[f.source] || 'a bug a fix added') + ' is fixed, never deferred')
+    }
+    if (x.outcome === 'deferred') {
+      if (!x.why || !['fix', 'backlog', 'none'].includes(x.candidate)) throw new Stop(state.stage, label + ': ' + x.id + ' deferred without a why and a candidate')
+      report.deferred.push({ id: x.id, source: f.source, kind: x.kind, impact: x.impact || '', file: f.file || '', summary: f.summary || '',
+        why: x.why, candidate: x.candidate })
+      continue
+    }
+    // A docs-only finding (NOTES, PLAN, README, DESIGN evidence, a records
+    // or nit finding) has no test to fail; a gate's may have none (a
+    // gofmt), and proof says why; a question's interim answer is a fixup.
+    // A nit or records fix needs no failing test. Where the finding
+    // doesn't agree (the reviewer didn't call it minor, and it is in Go
+    // code), it says why in proof, for the re-check (code review: a fixer
+    // could call a real bug a nit; re-check: a comment in Go is records).
+    const minor = /^(nit|minor|low|style|cosmetic|trivial)\b/i.test(f.severity || '')
+    // The proof escape only where a re-check follows (the reviews' findings);
+    // nothing re-checks the re-check's or the gates' fixer.
+    const small = (x.kind === 'nit' || x.kind === 'records') && (minor || !/\.go$/.test(f.file || '') || (triage && !!x.proof))
+    const light = f.docsOnly || x.outcome === 'deferred_question' || small
+    const need = light ? 'a fixup SHA' : f.source === 'gates' ? 'a proof and fixup SHA' : 'a test, proof and fixup SHA'
+    const ok = x.fixup && (light || (x.proof && (f.source === 'gates' || x.test)))
+    if (x.outcome === 'deferred_question') {
+      if (!x.question || !x.interim || !x.record) throw new Stop(state.stage, label + ': ' + x.id + ' deferred_question without its question, interim answer and record')
+    }
+    if ((x.outcome === 'fixed' || x.outcome === 'deferred_question') && !ok) throw new Stop(state.stage, label + ': ' + x.id + ' ' + x.outcome + ' without ' + need)
     // The SHA reaches the fold's command, which checks it is a fixup on the branch.
-    if (x.outcome === 'fixed' && !/^[0-9a-f]{7,40}$/.test(x.fixup)) throw new Stop(state.stage, label + ': ' + x.id + ' fixed with ' + JSON.stringify(x.fixup) + ', not a commit SHA')
+    if (x.fixup && x.outcome !== 'not_a_bug' && !/^[0-9a-f]{7,40}$/.test(x.fixup)) throw new Stop(state.stage, label + ': ' + x.id + ' ' + x.outcome + ' with ' + JSON.stringify(x.fixup) + ', not a commit SHA')
+    if (x.outcome === 'deferred_question') report.questions.push({ id: x.id, source: f.source, question: x.question, interim: x.interim, record: x.record, fixup: x.fixup })
+    if (x.outcome === 'fixed' && triage && x.kind === 'nit') state.nits++
+  }
+  if (state.nits > NIT_BUDGET) {
+    report.nits_over_budget = state.nits
+    log(label + ': ' + state.nits + ' nits fixed, over the budget of ' + NIT_BUDGET)
   }
   return results
 }
+
+// The results whose fixups go to the re-check and the fold.
+const fixups = results => results.filter(x => (x.outcome === 'fixed' || x.outcome === 'deferred_question') && x.fixup)
 
 // The validator's report is the last ```json block of its answer
 // (validator.md); a review's findings too. lastBlock returns the block's
@@ -532,6 +623,7 @@ async function validate(tag, head) {
   }
   if (!input) throw new Stop(state.stage, 'prepare printed no JSON')
   if (input.base !== BASE || !SHA.test(input.head || '') || input.worktree === undefined) throw new Stop(state.stage, 'prepare: unexpected input')
+  state.head = input.head
   prepared = null // one validation per input
   let problems = null
   let first = null // the answer that failed the check, to show what the retry changed
@@ -640,7 +732,15 @@ function reviewJson(source, text) {
 async function reviews() {
   state.stage = 'Review'
   phase('Review')
-  const target = 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
+  // One full review per branch: a rerun reviews what changed since the
+  // last reviewed head, as a tree diff, so the fixups no review saw (a run
+  // that stopped after its fix round) are in it, and a fold between is not.
+  const target = state.reviewed
+    ? 'what changed on the branch ' + BRANCH + ' since its last review (`git -C ' + W + ' diff ' + state.reviewed + ' HEAD`: a ' +
+      'tree diff, fixups no review has seen included). The rest of the branch (`git -C ' + W + ' diff ' + BASE + '...HEAD`) ' +
+      'was reviewed in an earlier run: read it for context only, and report only defects in the changed lines or ones ' +
+      'they cause; if that diff is empty, there are no findings'
+    : 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
   const what = 'What it is for: the ' + KIND + ' brief ' + A.brief + (FIX ? ' (Symptom and Intended behavior)' : ' (Scope and Decisions)') + '; how the code is used: ' +
     'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile.'
   // A review changes nothing; temp files (a skill's nested agents write
@@ -649,6 +749,7 @@ async function reviews() {
     OUT + '/scratch/review/' + d + '/; write nothing else, in the worktree or outside it.'
   const stops = []
   const keep = p => p.catch(e => { if (e instanceof Stop) stops.push(e); else throw e; return null })
+  if (state.reviewed) log('reviews: only ' + short(state.reviewed) + '..' + short(state.head) + ', reviewed before up to ' + short(state.reviewed))
   const [code, sec, spec] = await parallel([
     () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` on ' + target +
       '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
@@ -669,6 +770,8 @@ async function reviews() {
     ;(r.findings || []).forEach((f, i) => out.push(Object.assign({ id: { code: 'C', security: 'S', spec: 'P' }[source] + (i + 1), source }, f)))
     report.reviews.push({ source, reviewed_head: r.reviewed_head, findings: r.findings || [] })
   }
+  // Every review returned its result: what they saw is reviewed (markCmd()).
+  state.reviewHead = state.head
   log('reviews: ' + ['code', 'security', 'spec'].map(src => src + ' ' + out.filter(f => f.source === src).length).join(', ') +
     (out.length ? ' (' + out.map(f => f.id + ' ' + f.severity).join(', ') + ')' : ''))
   return out
@@ -680,21 +783,64 @@ async function recheck(fixed) {
   return work('re-check', CONTEXT() + '\n\n' +
     'You are the re-check review (docs/CHAIN.md, agent 8). Review only these fixup commits, which fixed ' +
     'review findings; fixes can add bugs. Look for bugs the fixups add, a test that doesn\'t really fail ' +
-    'without its fix, and a fix that misses its finding. Change nothing.\n\n' +
-    JSON.stringify(fixed.map(x => ({ id: x.id, fixup: x.fixup, test: x.test })), null, 1) +
-    '\n\nSet skill_result_received to true (you are the review); reviewed_head is HEAD.' + TRACE('re-check'),
+    'without its fix, and a fix that misses its finding. A `deferred_question` fixup takes an interim answer to an ' +
+    'open question: check it does what its interim says, and that its record (a NOTES.md entry and Tracker row, or a ' +
+    'BACKLOG item) is there. Change nothing.\n\n' +
+    JSON.stringify(fixed.map(x => Object.assign({ id: x.id, outcome: x.outcome, fixup: x.fixup, test: x.test },
+      x.interim ? { interim: x.interim, record: x.record } : {})), null, 1) +
+    '\n\nSet skill_result_received to true (you are the review); reviewed_head is the full SHA `git rev-parse HEAD` prints.' + TRACE('re-check'),
     { model: 'opus', schema: FINDINGS_SCHEMA })
+}
+
+// The mark of what this run reviewed: the head the reviews saw, which
+// prepare found (never a head an agent reports: the re-check's would mark
+// any commit a fixer added unlisted as reviewed; so the next run reviews
+// this run's fixups again, a small diff). A ref in the worktree's
+// repository, read by the next run's preflight; written before the fold
+// (an ancestor of HEAD then), or by a stop after the reviews.
+function markCmd() {
+  const heads = [state.reviewHead].filter(h => SHA.test(h || ''))
+  if (!heads.length) return ''
+  return 'for m in ' + heads.join(' ') + '; do git merge-base --is-ancestor "$m" HEAD 2>/dev/null && { git update-ref ' +
+    sq('refs/chain/reviewed/' + BRANCH) + ' "$m" && echo "REVIEWED=$m"; break; }; done; '
+}
+function marked(r) {
+  const m = /^REVIEWED=([0-9a-f]{40})$/m.exec(said(r))
+  if (m) { state.marked = true; log('reviewed up to ' + short(m[1]) + ': a rerun reviews only what changes after it') }
+  return m
+}
+
+// Folds the fixups in a scratch worktree first (fold.py): every folded
+// commit must pass go test, and a fixup aimed at the wrong commit shows.
+async function rehearse() {
+  state.stage = 'Fold'
+  phase('Fold')
+  const t = tools()
+  const fixArgs = FIX ? ' --brief-commit ' + sq(PIN) + ' --brief ' + sq('docs/briefs/' + A.row + '.md') : ''
+  const rep = OUT + '/fold-rehearsal.json'
+  const r = await run('fold rehearsal', CD + CLEAN_GIT + t.cmd + 'python3 -I -B ' + sq(t.fold) + ' rehearse --worktree ' + sq(W) +
+    // fold.py stops at its deadline, before the runner's timeout, so it still cleans up.
+    ' --base ' + BASE + ' --scratch ' + sq(OUT + '/scratch/fold') + ' --report ' + sq(rep) + fixArgs + ' --deadline 540', 600000)
+  const g = parseJson(r)
+  if (r.exit_code === 2 || !g || !g.verdict) throw new Stop('Fold', 'fold.py rehearse did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
+  report.rehearsal = g
+  const bad = (g.commits || []).find(c => c.go_test === 'fail')
+  log('fold rehearsal: ' + g.verdict + ', ' + (g.commits || []).length + ' commits' + (bad ? ', ' + bad.was + ' fails go test once folded' : ''))
+  if (g.verdict === 'conflict') throw new Stop('Fold', 'the fold would conflict (fixups out of order or aimed at the wrong commit); ' + rep)
+  if (g.verdict === 'timeout') throw new Stop('Fold', 'the rehearsal\'s go test runs passed its 9-minute deadline; the branch is as it was; ' + rep)
+  if (g.verdict !== 'ok' || r.exit_code !== 0) {
+    throw new Stop('Fold', 'once folded, commit ' + (bad ? bad.was : '?') + ' fails go test: a fixup aimed at the wrong commit? The ' +
+      'branch is as it was; the failure is in ' + rep)
+  }
 }
 
 // Returns HEAD after the fold, with the v2 input prepared at it.
 async function fold() {
-  state.stage = 'Fold'
-  phase('Fold')
   const t = tools()
   // Each SHA a fixer gave for `fixed` (hex, fix() checked) is a `fixup! `
   // commit on the branch: a fixer may name an earlier run's fixup, never
   // just any commit.
-  const shas = [...new Set(report.fixes.flatMap(f => f.results.filter(x => x.outcome === 'fixed').map(x => x.fixup)))]
+  const shas = [...new Set(report.fixes.flatMap(f => fixups(f.results).map(x => x.fixup)))]
   const checkFixups = shas.length ? 'for s in ' + shas.join(' ') + '; do git merge-base --is-ancestor ' + BASE + ' "$s" 2>/dev/null && ' +
     'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
     '{ echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; ' : ''
@@ -709,11 +855,12 @@ async function fold() {
     'grep -qxF "fixup! $bs"; then echo "a fixup of the brief commit: fixups of the reproducing test go to the fix commit" >&2; exit 3; fi; ' : ''
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + checkFixups + briefFixup +
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup +
     'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' + move +
     'git log --no-show-signature --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv, FIX ? '"$P"' : ''))
   // The new pin first, even when a later part of the command failed: the
   // branch is rewritten by then, and a rerun needs the new SHA.
+  marked(r)
   const cut0 = (r.stdout || '').indexOf('\n---\n')
   const pinM = FIX ? /^PIN=([0-9a-f]{40})$/m.exec(cut0 < 0 ? (r.stdout || '') : r.stdout.slice(0, cut0)) : null
   if (pinM) {
@@ -726,7 +873,7 @@ async function fold() {
       (pinM ? ' (the test has moved: the brief commit is now ' + PIN + '; a rerun from the gates takes it as briefCommit)' : ''))
   }
   const cut = r.stdout.indexOf('\n---\n')
-  let logText = cut < 0 ? r.stdout : r.stdout.slice(0, cut)
+  let logText = (cut < 0 ? r.stdout : r.stdout.slice(0, cut)).replace(/^REVIEWED=[0-9a-f]{40}\n/m, '')
   if (FIX) {
     if (!pinM) throw new Stop('Fold', 'the test move printed no PIN line')
     logText = logText.replace(/^PIN=[0-9a-f]{40}\n/m, '')
@@ -788,7 +935,7 @@ try {
     const sec = findings.filter(f => f.source === 'security')
     const leftSec = sec.filter(f => !results.some(x => x.id === f.id && x.outcome === 'fixed'))
     if (leftSec.length) throw new Stop('Fix', 'security findings not fixed: ' + leftSec.map(f => f.id + ' ' + f.summary).join('; '))
-    const fixed = results.filter(x => x.outcome === 'fixed')
+    const fixed = fixups(results)
     if (fixed.length) {
       const rc = await recheck(fixed)
       report.reviews.push({ source: 're-check', reviewed_head: rc.reviewed_head, findings: rc.findings || [] })
@@ -802,6 +949,7 @@ try {
     log('no review findings: no fixer, no re-check')
   }
 
+  await rehearse()
   const folded = await fold()
 
   state.stage = 'Final'
@@ -811,10 +959,23 @@ try {
   const g2 = await gates('post', 'gates post')
   if (g2.failed.length) throw new Stop('Final', 'gates red after the fold: ' + g2.failed.join(', '))
 
+  // The questions, asked once, here: each has its interim answer on the branch.
+  if (report.questions.length) log('questions for the user: ' + report.questions.map(q => q.id + ': ' + q.question + ' (interim: ' + q.interim + ')').join('; '))
+  if (report.deferred.length) log('deferred: ' + report.deferred.map(d => d.id + ' ' + d.kind + ' -> ' + d.candidate).join(', '))
   return Object.assign({ status: 'green', stage: 'done', agents: state.agents, runners: state.runners,
     by_hand: v2.by_hand || [] }, report)
 } catch (e) {
   if (!(e instanceof Stop)) throw e
   log('stopped at ' + e.stage + ': ' + e.reason)
+  // A stop after the fixes keeps what the reviews saw, so a rerun reviews
+  // only what changes after it, the fixups included (M2.4a1: a rerun's
+  // full review found bugs in the first run's fixups, which nothing had
+  // re-checked).
+  // Only once every finding is settled (the fold and after): a stop that
+  // leaves one open (a security finding, a decision, a fixer's bad result)
+  // marks nothing, so the rerun's full review raises it again.
+  if (state.reviewHead && !state.marked && CD && BRANCH && (e.stage === 'Fold' || e.stage === 'Final')) {
+    try { marked(await run('mark reviewed', CD + CLEAN_GIT + markCmd())) } catch (e2) { log('mark reviewed: ' + (e2.reason || e2.message)) }
+  }
   return Object.assign({ status: 'stopped', stage: e.stage, reason: e.reason, agents: state.agents, runners: state.runners }, report)
 }
