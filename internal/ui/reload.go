@@ -149,7 +149,7 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	// answer is not taken (found by the code review).
 	m.prefsOpen++
 	if r.Err != "" {
-		at := ""
+		var at string
 		if p := m.opts.Prefs; p != nil && p.Found {
 			at = " In effect: as read at " + m.when(p.ReadAt) + "."
 		} else {

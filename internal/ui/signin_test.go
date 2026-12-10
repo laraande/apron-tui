@@ -92,7 +92,7 @@ func ended(t *testing.T, addr string) *client.Session {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	s.Run(ctx)
+	_ = s.Run(ctx) // returns at once: the context is cancelled
 	return s
 }
 

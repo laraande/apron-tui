@@ -378,7 +378,7 @@ func (p *paneData) build(youID, youName string) {
 				// The store installed it, so its head parses; a body of
 				// the wrong shape leaves the fields it holds empty.
 				pm = parsedMsg{log: r.Msg.Log, deleted: r.Msg.Deleted}
-				proto.Unmarshal(r.Msg.Raw, &pm.m)
+				_ = proto.Unmarshal(r.Msg.Raw, &pm.m)
 			}
 			parsed[r.Msg.ID] = pm
 			it := item{key: itemKey{r.Msg.ID, 0, 0}, at: time.UnixMilli(int64(r.Msg.ID)), m: pm.m, row: r, log: r.Msg.Log}
@@ -402,7 +402,7 @@ func (p *paneData) build(youID, youName string) {
 		own(it.m.From)
 		if t := it.row.Reply; t != nil && !t.Deleted {
 			var tm proto.Message
-			proto.Unmarshal(t.Raw, &tm)
+			_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
 			own(tm.From)
 		}
 	}
@@ -651,7 +651,7 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	it := &p.items[k]
 	if it.block() {
-		rows := 0
+		var rows int
 		if it.out != nil {
 			rows = len(m.outLines(p, it, w))
 		} else {
@@ -756,7 +756,7 @@ func embedLabels(b *proto.Body) []sanitize.Safe {
 			Kind  string `json:"kind"`
 			Title string `json:"title"`
 		}
-		proto.Unmarshal(raw, &e)
+		_ = proto.Unmarshal(raw, &e) // best effort: a bad embed leaves the kind empty
 		label := sanitize.Ident(e.Kind).String()
 		if label == "" {
 			label = "embed"
@@ -776,7 +776,7 @@ func (p *paneData) replyOf(t *store.Message) *render.Reply {
 		return &render.Reply{Unavailable: true}
 	}
 	var tm proto.Message
-	proto.Unmarshal(t.Raw, &tm)
+	_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
 	text, md := bodyText(tm.Body)
 	return &render.Reply{Author: authorName(tm.From, p.twin(tm.From)), Text: text, Markdown: md}
 }
@@ -787,7 +787,7 @@ func replyFrom(t *store.Message) *proto.User {
 		return nil
 	}
 	var tm proto.Message
-	proto.Unmarshal(t.Raw, &tm)
+	_ = proto.Unmarshal(t.Raw, &tm) // best effort: from a member of the wrong type on, the fields stay empty
 	return tm.From
 }
 

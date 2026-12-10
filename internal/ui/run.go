@@ -35,7 +35,7 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 		tea.WithoutSignalHandler())
 	var wg sync.WaitGroup
 	run := func(i int, s *client.Session) {
-		wg.Go(func() { s.Run(ctx) })
+		wg.Go(func() { _ = s.Run(ctx) }) // how it ended reaches the shell as events
 		wg.Go(func() {
 			relay(ctx, s.Events(), func(ev client.Event) { p.Send(serverMsg{i, ev}) })
 		})

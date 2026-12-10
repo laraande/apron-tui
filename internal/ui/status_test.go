@@ -267,7 +267,10 @@ func TestRunShellStatus(t *testing.T) {
 		}
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			if err != nil {
+				t.Errorf("RunShell: %v", err)
+			}
 		case <-time.After(10 * time.Second):
 			t.Fatal("RunShell did not return")
 		}
