@@ -111,7 +111,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | — | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`, `TestN13_PageLoadRunsAlone` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
@@ -161,7 +161,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID` | open, interim |
+| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
@@ -192,7 +192,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
-| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly` | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4) |
@@ -524,8 +524,23 @@ was too large (the WebSocket library closes the connection).
   reason. Cost: one room at 10 holds the other rooms back for its whole
   catch-up; they buffer meanwhile. An oversized frame that is not a
   `history` reply (a `room_update`) still halves every pending request.
+- M2.4a1, page loads (B7, Design §6.5): a close on an oversized frame while
+  a page load is pending halves the room's limit for page loads, down to
+  10, and holds the load until the room is live. The halved limit stays
+  for the room until the process ends: a page that applies, a reconnect, a
+  reset of the room, leaving it or another account does not take it back
+  to 200 (the user, 2026-12-10). At
+  10, with its request the only one pending, the load fails with `a
+  history record is too large for this client` and is not sent again until
+  it is asked; step 7 does not run for the room until a load of it applies.
+  The page-load limit is the room's own (`loadLimits`), apart from its
+  recovery's. Review fix: a page load at 10 runs alone, as a recovery at
+  10 does, and while either runs alone no other page load is sent; a
+  recovery at 10 also waits for the page loads in flight.
 - Tests: `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitRunsAlone`,
-  `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`.
+  `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`,
+  `TestN13_PageLoadHalves`, `TestN13_PageLoadWaitsForAlone`,
+  `TestN13_PageLoadRunsAlone`.
 - Observed (M2.1d2 hand check, 2026-12-02): a local apron-go/11
   (apron-server-go `3b08304`) does not keep a page under the frame size.
   `history {limit: 200}` over 250 messages of 8 KB each came back as one
@@ -1596,7 +1611,7 @@ fixtures' README says so.
 - Interim: yes. Every live record moves `C` (Design §6.3).
 - Test: `TestReactionsAndMembershipsMoveC`.
 
-### N65. `retry_after` on `history` during a recovery (§1.1, §4.3.5)
+### N65. `retry_after` on `history` during a recovery or a page load (§1.1, §4.3.5)
 
 Neither section says what a recovering room does while it waits. The
 fixture profile applies the pages so far and the buffer, is not failed, and
@@ -1615,9 +1630,31 @@ for up to an hour (the clamp, Design §5.5).
 - M2.1d2: a buffer overflow during a short wait (Design §6.3) restarts the
   recovery when the wait is over, with a new request under a new `id`: the
   old `id` belongs to other params (§1.2).
+- M2.4a1, page loads (`LoadOlder`, `LoadNewer`, `LoadGap`, step 7; the
+  user's decision B2, 2026-12-10; Design §6.5): the room is live and stays
+  so. A wait up to 5 s sends the same request again with the same `id`; a
+  longer one, or the fourth `retry_after` in a row for the room's loads,
+  fails the load with the wait (`try again in 12s`). Nothing retries on a
+  timer: the next ask of the row loads again. The room remembers when the
+  wait ends: an ask of the room before then is held, as B3 holds one, and
+  sent when the wait ends, not before; a newer ask replaces it, B3's drops
+  apply, and a disconnect keeps it held. Until then the room's view keeps
+  the failure, with when the wait ends (`RetryAt`, zero once it is over)
+  (the user's addition to B2, 2026-12-10). Any other reply (an error,
+  an invalid page) or no reply ends the row; a long wait counts in it
+  (review fix). A load held over a disconnect or a recovery (B3) is a new
+  operation, sent under a new `id`, not a retry of the old request (spec
+  review): §1.2's "a retry SHOULD keep the same id ... also across
+  reconnects" is for a retry, and a held load is made again from the
+  segments when the room is live, with params that may differ (the
+  segment moved, or the limit halved, N13), and the same `id` with other
+  params would be `invalid_params`. `history` is a read without effect
+  (§4.3), so a new `id` repeats nothing.
 - Tests: `TestN65_ShortRetryAfterWaitsAndRepeats`,
   `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
-  `TestVP4_OverflowDuringWaitTakesNewID`.
+  `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`,
+  `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`,
+  `TestN65_PageLoadHeldUntilWaitEnds`.
 
 ### N66. Live delivery of a move (§4.3.1, §3.5.3)
 
@@ -2375,6 +2412,13 @@ hide what arrives while the program starts.
   one through a failed first recovery and a restart on another log (N3),
   until it is read.
   A thread is read as before: it recovers when you open it.
+- M2.4a1, step 7 (Design §6.4, B4): its target is `R + 1` for a room whose
+  `R` is known, `1` for a room joined while running (all it holds counts),
+  else `C0 + 1` of a saved checkpoint; with none of these (a room's first
+  recovery) nothing is filled, since what it holds is read. Step 7 never
+  pages into a gap: with a segment below the tip (a capped recovery left a
+  gap), it does not run, and the count stays a lower bound until the user
+  loads the gap (the user, 2026-12-10; `TestFillStopsAtGap`).
 - Since M2.2f3 the UI saves `R` in state.json (`read`), and the next
   start places a room's divider after it without counting: the room opens
   with `new messages` where the last run read to, and no mark. Once its
@@ -2392,7 +2436,8 @@ hide what arrives while the program starts.
   `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`,
   `TestN96_LeftUntrackedRoomForgetsR`,
   `TestN96_JoinedRoomReadThenRestartedIsRead`,
-  `TestN96_SavedReadPlacesDividerOnly` (ui).
+  `TestN96_SavedReadPlacesDividerOnly` (ui), `TestFillForUnread`
+  (`joined`, `none`: the step 7 target), `TestFillStopsAtGap`.
 
 ### N97. When the room in view counts as read (design §4.5)
 

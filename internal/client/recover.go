@@ -129,6 +129,28 @@ type track struct {
 	// not requested again on its own, across reconnects; Retry clears it
 	// (N13, P-m8).
 	tooLarge bool
+
+	// The room's page load (paging.go): asked, held or in flight (B3, B6);
+	// the last one that failed, for the RoomView (B1); the retry_after
+	// replies in a row to its loads (B2). Its limit is the session's
+	// (sessionState.loadLimits): it outlasts the track.
+	load      *pageLoad
+	loadFail  *PageLoad
+	loadWaits int
+	// loadUntil is when the wait of a load that failed on retry_after ends
+	// (B2, N65): an ask before then is held and sent when it ends. Zero when
+	// none runs. untilTimer ends it on this connection's loop.
+	loadUntil  time.Time
+	untilTimer *time.Timer
+	// fill is how many more pages step 7 loads (B4), what is left of the
+	// last recovery's cap; 0 when it does not run. fillTo is its target:
+	// the tip pages older while its lo is above max(fillTo, F).
+	fill   int
+	fillTo store.LogID
+	// loadTooLarge: a load of the room failed at MinPageLimit on a record
+	// above the read limit (B7, N13). Step 7 does not run until a load of
+	// the room applies: on its own, it would close every connection.
+	loadTooLarge bool
 }
 
 // recovery is one room's Recover on one connection.
@@ -161,6 +183,9 @@ type recovery struct {
 	low      store.LogID // the least log_id buffered since the last overflow
 	pages    int         // forward pages of this run, for the cap (I2c)
 	gap      bool        // the cap was reached: the newest page is a new segment
+	// cap is Config.PageCap of the room when this run started: 20 for the
+	// room in view then, 5 for others (B5, decision 3); 0 for none.
+	cap int
 }
 
 type buffered struct {
@@ -233,9 +258,12 @@ func (l *loop) beginBuffering() {
 // buffers go, and every tracked room is pending (docs/DESIGN.md §6.5
 // "Disconnect during recovery"). C is unchanged.
 func (l *loop) endConnection() {
-	if errors.Is(l.cause, websocket.ErrMessageTooBig) {
+	tooBig := errors.Is(l.cause, websocket.ErrMessageTooBig)
+	// Every request pending at the close is a suspect, page loads too.
+	pending := len(l.byReq) + len(l.pageReq)
+	if tooBig {
 		for _, id := range sortedKeys(l.byReq) {
-			l.halve(l.byReq[id], len(l.byReq))
+			l.halve(l.byReq[id], pending)
 		}
 	}
 	for id, t := range l.st.tracks {
@@ -257,6 +285,7 @@ func (l *loop) endConnection() {
 	}
 	l.queue, l.running = nil, 0
 	clear(l.byReq)
+	l.holdLoads(tooBig, pending)
 }
 
 // evict enforces the store's limits after each frame (docs/DESIGN.md
@@ -441,6 +470,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if t.delay != nil {
 		t.delay.Stop()
 	}
+	l.st.dropLoad(l, t) // B3
 	delete(l.st.tracks, room)
 	l.queue = slices.DeleteFunc(l.queue, func(id string) bool { return id == room })
 	l.store.SetTracked(room, false)
@@ -548,7 +578,8 @@ func (l *loop) pump() {
 			l.queue = slices.Insert(slices.Delete(l.queue, k, k+1), 0, w)
 		}
 	}
-	for l.running < Slots && len(l.queue) > 0 && l.state != Closed && l.alone == nil {
+	defer l.sendHeld() // B3, B4: loads held while a recovery ran alone
+	for l.running+l.filling() < Slots && len(l.queue) > 0 && l.state != Closed && l.alone == nil && l.aloneLoad == nil {
 		id := l.queue[0]
 		t := l.st.tracks[id]
 		if t == nil || t.rec == nil || !t.rec.queued {
@@ -557,8 +588,9 @@ func (l *loop) pump() {
 		}
 		if pageLimit(t) == MinPageLimit {
 			// N13: a suspect of an oversized reply at the least limit runs
-			// alone, so that a close names it.
-			if l.running > 0 {
+			// alone, so that a close names it: after the running rooms and
+			// the page loads in flight (found by the code review).
+			if l.running > 0 || l.paging() {
 				return
 			}
 			l.alone = t.rec
@@ -607,7 +639,12 @@ func (l *loop) recover(t *track, r *recovery) {
 	// ones do: every record above the frame's H arrived live since.
 	r.top = max(r.top, t.seen)
 	t.seen = 0
-	r.pages, r.gap = 0, false
+	r.pages, r.gap, r.cap = 0, false, 0
+	if cp := l.s.cfg.PageCap; cp != nil {
+		// B5: fixed when the run starts; watching the room later does
+		// not change it.
+		r.cap = max(cp(room), 0)
+	}
 	ri, _ := l.store.Room(room)
 	// H: the latest_log_id of the newest room record frame on this
 	// connection; without one, the head (§4.3.5 step 2). A latest_log_id
@@ -627,6 +664,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
 		l.st.restartRead(room) // another log: R was the old one's
+		l.st.dropLoad(l, t)    // B3: its rows went
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -884,6 +922,9 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 		return
 	}
 	if !p.More {
+		// The last forward page counts against the cap too, which step 7
+		// shares (B4; found by the code review).
+		r.pages++
 		l.complete(t, r)
 		return
 	}
@@ -898,16 +939,14 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 	l.store.Cover(r.room, lo, p.Last)
 	l.moved(r.room)
 	r.pages++
-	if cp := l.s.cfg.PageCap; cp != nil {
-		if n := cp(r.room); n > 0 && r.pages >= n {
-			// I2c (decision 3): the forward fill ends at this page's
-			// last_log_id, which C reached (I2d). The newest page becomes a
-			// new tip [lo, H], and C reaches H at completion (step 5). A gap
-			// lies between the two segments until the UI loads it.
-			r.newest, r.gap = true, true
-			l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: pageLimit(t)})
-			return
-		}
+	if r.cap > 0 && r.pages >= r.cap {
+		// I2c (decision 3): the forward fill ends at this page's
+		// last_log_id, which C reached (I2d). The newest page becomes a
+		// new tip [lo, H], and C reaches H at completion (step 5). A gap
+		// lies between the two segments until the UI loads it.
+		r.newest, r.gap = true, true
+		l.send(r, proto.History{RoomID: r.room, Before: r.h.String(), Limit: pageLimit(t)})
+		return
 	}
 	// §4.3.2: the next position comes from last_log_id, never from a
 	// record.
@@ -956,11 +995,15 @@ func (l *loop) complete(t *track, r *recovery) {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
 	}
 	l.emit(RoomRecovered{RoomID: room})
+	l.startFill(t, r)
 	// A frame during the recovery reported a head past C: the records
-	// between were not delivered live. Recover again.
+	// between were not delivered live. Recover again; a page load waits
+	// for that recovery (B3, found by the code review).
 	if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {
 		l.enqueue(room)
 	}
+	// pump starts the next recoveries, then sends a load asked meanwhile
+	// (B3) or step 7 (sendHeld), unless a recovery runs alone (N13).
 	l.pump()
 }
 

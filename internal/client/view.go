@@ -27,6 +27,9 @@ type RoomView struct {
 	// You is the user_id of the latest sign-in, "" before one: the pane
 	// marks your own reactions (docs/DESIGN.md §8.5).
 	You string
+	// Load is the room's page load in flight, or the last one, which
+	// failed, while its row is among Rows; nil for none (paging.go).
+	Load *PageLoad
 }
 
 // ViewRow is a row of a RoomView: a store row, and for a message what its
@@ -77,6 +80,11 @@ func (s *Session) poke() {
 	default:
 	}
 }
+
+// Watched is the room the UI watches (Watch), "" for none. A Config.PageCap
+// may ask it: the room in view recovers with a larger cap (docs/DESIGN.md
+// §6.4, decision 3).
+func (s *Session) Watched() string { return s.watched() }
 
 func (s *Session) watched() string {
 	s.watchMu.Lock()
@@ -140,6 +148,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	v := RoomView{RoomID: room, Mode: store.Loading, You: st.userID}
 	if !st.unlisted {
 		v = roomView(st.store, room, st.userID)
+		v.Load = st.loadView(room, v.Rows)
 	}
 	if st.view.seed == (maphash.Seed{}) {
 		st.view.seed = maphash.MakeSeed()
@@ -261,6 +270,19 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		flag(r.Reply != nil)
 		if r.Reply != nil {
 			msg(*r.Reply)
+		}
+	}
+	flag(v.Load != nil)
+	if p := v.Load; p != nil {
+		n(uint64(p.Row))
+		flag(p.Older)
+		flag(p.Failed)
+		str(p.Reason)
+		str(p.Message)
+		n(uint64(p.RetryIn))
+		flag(p.RetryAt.IsZero())
+		if !p.RetryAt.IsZero() {
+			n(uint64(p.RetryAt.UnixNano()))
 		}
 	}
 	return h.Sum64()

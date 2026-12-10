@@ -97,6 +97,9 @@ type Config struct {
 	// prints every change. C then reaches H (step 5), past the gap, so a
 	// caller that resumes from saved checkpoints (Positions) sets no cap.
 	PageCap func(roomID string) int
+	// Limits bound the store's memory (docs/DESIGN.md §4.6); zero fields
+	// take the defaults. Tests set them.
+	Limits store.Limits
 }
 
 // EndError is why a connection ended, and why Run returned when the
@@ -244,6 +247,11 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
+	// loadLimits holds each room's page-load limit, halved by a close on
+	// an oversized frame while one of its loads was pending (B7, N13). It
+	// stays until the process ends: across reconnects, a reset of the
+	// room, leaving it and another account.
+	loadLimits map[string]int
 	// known is the latest position of each room, by user_id: the saved
 	// C0 of Config.Positions, then each C reported in this process. A
 	// sign-in seeds the user's untracked rooms from it (G7), so an
@@ -355,11 +363,15 @@ type loop struct {
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
+	pageReq map[string]*pageLoad // history request id -> its page load (paging.go)
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
 	// alone: the recovery at MinPageLimit that runs by itself (N13).
-	alone   *recovery
-	pumping bool // pump runs
+	alone *recovery
+	// aloneLoad: the page load at MinPageLimit that runs by itself (N13,
+	// B7), in flight or in a short retry_after wait.
+	aloneLoad *pageLoad
+	pumping   bool // pump runs
 	// heads is the latest_log_id of each room in this connection's room
 	// record frames: the H of its recoveries.
 	heads map[string]store.LogID
@@ -460,6 +472,8 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			return true
 		case f := <-s.cmds:
 			f(nil)
+			// A page load held meanwhile shows (B3).
+			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, false)
 		case <-s.obPoke:
 			// Between connections a post only waits (docs/DESIGN.md §5.4).
 			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
@@ -748,6 +762,12 @@ func (l *loop) handle(m any) error {
 		l.retryWait(m)
 	case delayOverMsg:
 		l.delayOver(m)
+	case pageTimeoutMsg:
+		l.loadTimeout(m)
+	case pageWaitMsg:
+		l.loadWait(m)
+	case pageUntilMsg:
+		l.loadUntilOver(m)
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
 	case viewDueMsg:
@@ -850,7 +870,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.startPing(srv.Ping)
 	if l.st.store == nil {
 		// docs/DESIGN.md §5.5: the store lives across connections.
-		l.st.store = store.New(store.Config{Logger: l.s.log})
+		l.st.store = store.New(store.Config{Logger: l.s.log, Limits: l.s.cfg.Limits})
 	}
 	l.st.store.SetHistory(srv.HasCapability("history"))
 	if first {
@@ -998,6 +1018,10 @@ func (l *loop) reply(call *proto.Call) error {
 		l.historyReply(r, res, err)
 		return nil
 	}
+	if p, ok := l.pageReq[call.ID]; ok {
+		l.loadReply(p, res, err)
+		return nil
+	}
 	switch call.ID {
 	case l.probeID:
 		l.probeID = ""
@@ -1102,6 +1126,10 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		// Another account: the read cursors were the previous one's
 		// (found by the code review: only changeIdentity forgot them).
 		l.st.resetReads()
+		// B3: so were the page loads asked.
+		for _, t := range l.st.tracks {
+			l.st.dropLoad(l, t)
+		}
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
 	l.outboxSignedIn(ar.You.UserID)

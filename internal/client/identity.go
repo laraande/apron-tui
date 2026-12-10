@@ -152,6 +152,12 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		// one's; the watched room still counts (trackable).
 		clear(l.st.opened)
 		l.st.resetReads() // the read cursors are the previous account's
+		// B3: so were the page loads asked, their failures and step 7
+		// (found by the code and spec reviews: only authResult dropped
+		// them).
+		for _, t := range l.st.tracks {
+			l.st.dropLoad(l, t)
+		}
 	}
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
