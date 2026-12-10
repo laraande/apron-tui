@@ -85,7 +85,9 @@ func TestAccountFileRefused(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1"})
 	p := accountPath(sd)
-	os.Chmod(p, 0o644)
+	if err := os.Chmod(p, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("0644: %v", err)
 	}
@@ -93,9 +95,13 @@ func TestAccountFileRefused(t *testing.T) {
 		t.Errorf("Acquire 0644: %v", err)
 	}
 	other := filepath.Join(t.TempDir(), "other.json")
-	os.WriteFile(other, []byte(`{"version":1}`), 0o600)
+	if err := os.WriteFile(other, []byte(`{"version":1}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	os.Remove(p)
-	os.Symlink(other, p)
+	if err := os.Symlink(other, p); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("symlink: %v", err)
 	}
@@ -117,17 +123,23 @@ func TestAccountFileContent(t *testing.T) {
 		"token without":   `{"version":1,"address":"wss://chat.example/","scheme":"token"}`,
 		"duplicate names": `{"version":1,"address":"wss://chat.example/","scheme":"token","token":"a","token":"b"}`,
 	} {
-		persist.WritePrivate(p, []byte(content))
+		if err := persist.WritePrivate(p, []byte(content)); err != nil {
+			t.Fatal(err)
+		}
 		if _, _, err := s.Load(addr); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	// docs/DESIGN.md §6.2: a file that names another address is discarded.
-	persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"x"}`))
+	if err := persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"x"}`)); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok, err := s.Load(addr); ok || err != nil {
 		t.Errorf("other address: %v, %v", ok, err)
 	}
-	persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":true}`))
+	if err := persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":true}`)); err != nil {
+		t.Fatal(err)
+	}
 	if a, ok, err := s.Load(addr); !ok || err != nil || a.Scheme != "guest" {
 		t.Errorf("guest with an unknown key: %+v %v %v", a, ok, err)
 	}
@@ -143,7 +155,9 @@ func TestAccountFileNewer(t *testing.T) {
 	// What this build refuses elsewhere in the file does not hide the
 	// version: a repeated name, bytes that are not UTF-8.
 	for _, b := range []string{`{"version":2,"later":1,"later":2}`, "{\"version\":2,\"later\":\"\xff\"}"} {
-		persist.WritePrivate(p, []byte(b))
+		if err := persist.WritePrivate(p, []byte(b)); err != nil {
+			t.Fatal(err)
+		}
 		if _, _, err := s.Load(addr); !errors.Is(err, ErrNewerFile) {
 			t.Errorf("%q: %v, want ErrNewerFile", b, err)
 		}
@@ -176,7 +190,9 @@ func TestAccountFileNewer(t *testing.T) {
 		g, err := Saving(s, addr, Account{Scheme: "token", Token: "invite"}, replace).Acquire(t.Context())
 		check("Saving", err)
 		if err == nil {
-			g.Signed("ada", "own", true)
+			if err := g.Signed("ada", "own", true); err != nil {
+				t.Error(err) // not Fatal: the lock is still held
+			}
 			g.Release()
 		}
 	}
@@ -281,7 +297,9 @@ func TestGuestResult(t *testing.T) {
 	// A guest without a token stays a guest (decision D1).
 	c := Saving(s, addr, Account{Scheme: "guest"}, false)
 	g, _ := c.Acquire(t.Context())
-	g.Signed("guest_1", "", true)
+	if err := g.Signed("guest_1", "", true); err != nil {
+		t.Fatal(err)
+	}
 	g.Release()
 	if a, ok, _ := s.Load(addr); !ok || a.Scheme != "guest" || a.UserID != "guest_1" || a.Token != "" {
 		t.Errorf("stored %+v", a)
@@ -291,7 +309,9 @@ func TestGuestResult(t *testing.T) {
 	if g.Account().Scheme != "guest" {
 		t.Errorf("account %+v", g.Account())
 	}
-	g.Signed("guest_2", "tok", true)
+	if err := g.Signed("guest_2", "tok", true); err != nil {
+		t.Fatal(err)
+	}
 	g.Release()
 	if a, _, _ := s.Load(addr); a.Scheme != "token" || a.Token != "tok" || a.UserID != "guest_2" {
 		t.Errorf("stored %+v", a)
@@ -310,7 +330,7 @@ func TestSaving(t *testing.T) {
 	}
 	// B.3: the result's own token replaces the invite.
 	if err := g.Signed("ada", "own", true); err != nil {
-		t.Fatal(err)
+		t.Error(err) // not Fatal: the lock is still held
 	}
 	g.Release()
 	if a, _, _ := s.Load(addr); a.Token != "own" || a.UserID != "ada" {
@@ -367,13 +387,17 @@ func TestSaveFailureKeepsTokenInMemory(t *testing.T) {
 	c := Stored(s, addr)
 	g, _ := c.Acquire(t.Context())
 	dir := filepath.Dir(accountPath(sd))
-	os.Chmod(dir, 0o500) // no new files
-	defer os.Chmod(dir, 0o700)
+	if err := os.Chmod(dir, 0o500); err != nil { // no new files
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(dir, 0o700) }() // best effort: the test restores it below too
 	if err := g.Signed("ada", "t2", true); err == nil {
 		t.Skip("the directory is writable anyway (root?)")
 	}
 	g.Release()
-	os.Chmod(dir, 0o700)
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if !c.Ephemeral() {
 		t.Error("not ephemeral after a failed save")
 	}
@@ -456,7 +480,9 @@ func TestBusyError(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1"})
 	p := filepath.Join(filepath.Dir(accountPath(sd)), LockFile)
-	os.Chmod(p, 0o644)
+	if err := os.Chmod(p, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Busy(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Busy = %v", err)
 	}
@@ -475,7 +501,9 @@ func TestUnlockedPathsCheckDirs(t *testing.T) {
 	if err := os.Rename(servers, moved); err != nil {
 		t.Fatal(err)
 	}
-	os.Symlink(moved, servers)
+	if err := os.Symlink(moved, servers); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Load = %v", err)
 	}
@@ -505,7 +533,9 @@ func TestRemove(t *testing.T) {
 		t.Error("empty store has or is busy")
 	}
 	save(t, s, Account{Scheme: "token", Token: "t1"})
-	persist.WritePrivate(filepath.Join(filepath.Dir(accountPath(sd)), "state.json"), []byte("{}"))
+	if err := persist.WritePrivate(filepath.Join(filepath.Dir(accountPath(sd)), "state.json"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
 	if !has(t, s) {
 		t.Error("Has = false")
 	}
@@ -541,7 +571,9 @@ func TestN59_PasskeyKeptForSameUser(t *testing.T) {
 		t.Errorf("same user: %+v", a)
 	}
 	g, _ = c.Acquire(t.Context())
-	g.Signed("bob", "t3", true)
+	if err := g.Signed("bob", "t3", true); err != nil {
+		t.Fatal(err)
+	}
 	g.Release()
 	if a, _, _ := s.Load(addr); a.Passkey || a.UserID != "bob" {
 		t.Errorf("another user: %+v", a)
