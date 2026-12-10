@@ -12,6 +12,12 @@ import subprocess
 import tempfile
 import unittest
 
+# git here runs on the tests' own scratch repositories. A GIT_DIR (and the
+# like) inherited from the caller, as `git rebase --exec` sets in a linked
+# worktree, would point every command at the caller's repository instead.
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.sh")
 
 
