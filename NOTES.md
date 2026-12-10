@@ -105,7 +105,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser` | open, interim; M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
@@ -166,7 +166,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
 | N69 | A failed room's evicted messages print again in `tail` | ours | M2 | `TestN69_FailedRoomEvictsAboveC` | open, interim |
-| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open |
+| N70 | `old` in the user's own `user` notification | upstream | M2 | `TestN70_SameAccountCopiesPositions`, `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`, `TestN70_SameAccountKeepsInputHistory` | observed: apron-go/11 source sends its own connections `you` without `old`, 2026-12-02 (read, not run); open |
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
@@ -190,7 +190,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept` | open, interim |
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
-| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused` | open, interim |
+| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
 | N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly` | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
@@ -372,6 +372,14 @@ may reply `unsupported`.
   after a reconnect on such a server (`history {room_id, after}`, Design
   §6.7) is in docs/BACKLOG.md: no server without `rooms` is known (the
   user's choice, 2026-12-02).
+- M2.3e (2026-12-09): the input history keeps a post sent before any
+  `room_id` is known under the server's room-less key; when rooms are
+  first learned (from a message, or from this probe's listing, even
+  several at once), each account's room-less entries move to the room the
+  view moves to as the placeholder pane goes, the first in the sidebar,
+  where those posts went, merged with its own (Design §8.3; the user's
+  choice). Tests: `TestN6_RoomlessHistoryMovesToFirstRoom`,
+  `TestN6_RoomlessHistoryMovesOnProbe`.
 
 ### N7. No way to tell an edit from other later snapshots (§2.2, §4.4, §4.8.3, §4.8.5)
 
@@ -1709,6 +1717,9 @@ was shown; another account was shown nothing.
   that `C` was printed (I3). The same as a reconnect with a new identity.
 - Tests: `TestN70_SameAccountCopiesPositions`,
   `TestN70_OwnPositionsNotReplaced`, `TestN70_TailCopiesPositionsToNewUserID`.
+- M2.3e (2026-12-09): the same account under a new `user_id` keeps its
+  input history too, merged per room with the new one's (Design §8.3).
+  Test: `TestN70_SameAccountKeepsInputHistory`.
 
 ### N71. The removal of the user's own account (§3.3.3)
 
@@ -2248,6 +2259,11 @@ new account without a trace (found in the M2.2e spec review).
 - Code: `internal/store/forget.go` (`NewConnection`, `Unremove`),
   `internal/client` (`applyServer`, `userNotice`).
 - Tests: `TestN94_RemovedUserIDReused`.
+- M2.3e (2026-12-09): when the session ends because the server removed
+  the account (§3.3.3: clients forget the user's records), the UI drops
+  that account's input history on the server, so a new account given
+  the user_id later sees none of it (Design §8.3). Test:
+  `TestN94_RemovedAccountHistoryDropped`.
 
 ### N95. What `R` shows when the history cannot be retried now (design §6.5, §8.6; N65)
 
