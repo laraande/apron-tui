@@ -433,27 +433,56 @@ func FuzzInputLayout(f *testing.F) {
 	})
 }
 
-// N116: the client runs exactly /set return cr and /set return lf itself;
-// every other / line, another /set included, is not sent until M3, when
-// it goes to the server as a command (§4.1).
-func TestN116_OnlySetReturnIsLocal(t *testing.T) {
+// N116: the client runs exactly /set return cr|lf and /add-server itself
+// (slice M2.3f); every other / line, another /set included, is not sent
+// until M3, when it goes to the server as a command (§4.1). /add-server is
+// never sent, now or after M3 (B9).
+func TestN116_SetReturnAndAddServerAreLocal(t *testing.T) {
+	const (
+		ran    = iota // /set return ran: the draft is cleared
+		signIn        // /add-server ran its sign-in
+		usage         // /add-server ran, and gave its usage warning (B2)
+		kept          // not run: the M3 notice, or /set's own; the draft stays
+	)
 	for _, tc := range []struct {
-		line  string
-		local bool
+		line string
+		want int
 	}{
-		{"/set return lf", true},
-		{"/set  return   cr ", true},
-		{"/set return LF", false},
-		{"/set return lf now", false},
-		{"/set theme dark", false},
-		{"/settings", false},
-		{"/me waves", false},
+		{"/set return lf", ran},
+		{"/set  return   cr ", ran},
+		{"/add-server chat2.example", signIn},
+		{"/add-server", usage},
+		{"/add-server a b", usage},
+		{"/set return LF", kept},
+		{"/set return lf now", kept},
+		{"/set theme dark", kept},
+		{"/settings", kept},
+		{"/add-servers chat2.example", kept},
+		{"/me waves", kept},
 	} {
 		m, s := inputShell(Options{}, 100, 30)
+		fa := withAccounts(m, SignInOutcome{Cancelled: true})
 		keys(m, typed(tc.line)...)
 		keys(m, "enter")
-		if local := len(m.draft) == 0; local != tc.local || len(s.posts) != 0 {
-			t.Errorf("%q: ran here %v, want %v; sent %q", tc.line, local, tc.local, s.texts())
+		notice := ""
+		if m.notice != nil {
+			notice = m.notice.text.String()
+		}
+		var ok bool
+		switch tc.want {
+		case ran:
+			ok = len(m.draft) == 0 && m.notice == nil
+		case signIn:
+			ok = len(fa.runs) == 1 && fa.runs[0].addr == "wss://chat2.example/"
+		case usage:
+			ok = notice == addUsage && len(fa.runs) == 0
+		case kept:
+			ok = string(m.draft) == tc.line && len(fa.runs) == 0 &&
+				(strings.Contains(notice, "commands come with M3") || strings.Contains(notice, "is the one setting for now"))
+		}
+		if !ok || len(s.posts) != 0 {
+			t.Errorf("%q: draft %q, notice %q, sign-ins %d, sent %q; want outcome %d",
+				tc.line, string(m.draft), notice, len(fa.runs), s.texts(), tc.want)
 		}
 	}
 }

@@ -67,6 +67,9 @@ const (
 	// The outbox's rows (slice M2.3b2).
 	actDiscard  // x on a selected post that waits or failed
 	actEditPost // e on one: its text back into the input
+	// /add-server <address> (slice M2.3f): sign in to a server while the
+	// UI runs.
+	actAddServer
 )
 
 // scope is where a key has its binding.
@@ -102,7 +105,7 @@ type row struct {
 	works bool
 	help  string // the help's name for it, when not name
 	// cmdWorks marks a row whose commands work before M3's commands
-	// (commandsWork): /set return, slice M2.3a.
+	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f.
 	cmdWorks bool
 }
 
@@ -207,6 +210,7 @@ var bindings = []row{
 	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
 	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
 	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, cmdWorks: true, help: "What Return does: cr, or lf where it sends \\n"},
+	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, cmdWorks: true, help: "Sign in to the server at <address>"},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},
 	{act: actQuit, name: "Quit", keys: []binding{always("ctrl+c", anywhere)}, commands: []string{"/quit"}, works: true},
 }

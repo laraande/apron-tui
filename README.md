@@ -85,11 +85,27 @@ on it. A notice worth keeping, such as a token that is the only way back
 into the account, is also left in the messages. The sign-in does not use
 `$APRON_TOKEN`.
 
+**Adding a server from the UI:** type `/add-server <address>` in the
+input and press `Enter`, such as `/add-server chat.example` (a host name
+becomes `wss://chat.example/`, as on the welcome screen). It runs the same
+sign-in; on success the server goes last in the sidebar and connects, the
+view moves to its first room when its room list arrives (unless you have
+moved first, typed or sent something in the room you are in, or that list
+has no room; with help or another overlay open, once you close it), and
+the line leaves the input. A failure, a cancel or a no says
+why in the status bar, and the line stays in the input for you to fix. An
+address already listed is that server's: a signed-out server, or one
+shown as `not connected: <reason>` (such as an account file of a newer
+version), signs in again; one you said no to as insecure is asked about
+again; and any other says `<server> is already listed` and shows its first room. The line is
+never sent to a server, also once commands come.
+
 **Insecure servers in the UI:** before it signs in to, or connects, a
 `ws://` address of another machine, the UI asks in the status bar:
 `insecure connection to ws://192.168.1.10:8080/: connect? y/N`. It asks
 about each such server at the start, one at a time, every run; a no
-leaves the server `not connected` until the next run.
+leaves the server `not connected` until the next run, or until you ask
+again with `/add-server` and its address.
 
 So far the UI lists your rooms, shows their messages, and sends yours;
 replies, reactions and commands come in the next versions. What it has:
@@ -120,8 +136,9 @@ replies, reactions and commands come in the next versions. What it has:
   `Ctrl+C` quits too, and the unsent messages are lost.
 - **A line that starts with `/`** is a command. Commands come in a later
   version, so for now such a line is not sent, and the status bar says
-  so; start it with `//` to send a message that starts with `/`. The one
-  command so far is `/set return lf` (and `/set return cr`), for a
+  so; start it with `//` to send a message that starts with `/`. The
+  commands so far are `/add-server <address>` (above) and `/set return
+  lf` (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
   `Return made a new line? /set return lf`). It lasts until apron-tui

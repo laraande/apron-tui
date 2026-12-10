@@ -1,0 +1,13 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[7m3 [m[7m#general[m[7m             [m [2m│[m [1;32mAda[m  [2m14:21[m                                                                
+[2m4 [m#ops                  [2m│[m [2m▏ [mdeploy is done; anyone seeing errors?                                   
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m [1;31mBob[m  [2m14:25[m                                                                
+[2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on #ops                                                       
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m/add-server ws://lab.example/ws                                                                   
+[1;44;30m INSERT [m [2mnot connected: insecure connection (ws:// to another machine)[m     [2mEsc select · Ctrl+K rooms[m
+-- cursor 33,10

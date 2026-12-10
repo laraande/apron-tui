@@ -188,8 +188,16 @@ func (m *Shell) histKeyOf(ref roomRef) (histKey, bool) {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return histKey{}, false
 	}
-	s := &m.servers[ref.srv]
-	if s.youID == "" {
+	return m.histKeyAs(ref, m.servers[ref.srv].youID)
+}
+
+// histKeyAs is ref's history key for user, a user_id on ref's server;
+// false for "" or without a server.
+func (m *Shell) histKeyAs(ref roomRef, user string) (histKey, bool) {
+	if ref.srv < 0 || ref.srv >= len(m.servers) {
+		return histKey{}, false
+	}
+	if user == "" {
 		// B12: before the run's first sign-in on a server without
 		// rooms, no account to keep it under.
 		return histKey{}, false
@@ -198,7 +206,7 @@ func (m *Shell) histKeyOf(ref roomRef) (histKey, bool) {
 	if m.roomOf(ref) == nil {
 		room = "" // the server's own row, as sendDraft sends it
 	}
-	return histKey{s.addr, s.youID, room}, true
+	return histKey{m.servers[ref.srv].addr, user, room}, true
 }
 
 // remember saves text, as Enter accepted it, in the current room's
