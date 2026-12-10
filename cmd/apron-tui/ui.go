@@ -81,7 +81,12 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	acc := &uiAccounts{ctx: ctx, env: env, ascii: opts.ASCII, login: uiLoginEnv(env), states: map[string]*uiState{}}
 	defer func() {
 		for _, st := range acc.order {
-			st.Close() // docs/DESIGN.md §6.2: saved on exit
+			// docs/DESIGN.md §6.2: saved on exit; a failure is a warning
+			// on stderr, the exit code stays.
+			if err := st.Close(); err != nil {
+				e.Printf("apron-tui: %s: the latest room and read positions were not saved: %s",
+					sanitize.Line(st.addr), sanitize.Line(err.Error()))
+			}
 		}
 	}()
 	if len(cfg.Servers) > 0 {

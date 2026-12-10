@@ -1147,7 +1147,9 @@ D§7.7.
   UI `C0` is never a resume point (below), so nothing else uses it before
   then. The writes run on a timer's goroutine, never the UI's (an fsync
   on the Pi's SD card can take long); a failed one is tried again at the
-  next change. A guest that is new on every connection saves nothing (as
+  next change, and one that fails on exit is reported on stderr, a line per
+  server, after the UI has given the terminal back (the exit code stays 0).
+  A guest that is new on every connection saves nothing (as
   `tail`, N68). The same account under a new user_id (N70) takes the old
   one's entry when it has none, as the client does for `C`; a room whose
   log started over (N3) forgets its `read`. What `read` is kept for, and

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -59,7 +60,7 @@ func TestStateSaves(t *testing.T) {
 			t.Errorf("not written after %v", saveEvery)
 		}
 		st.SetRead("ada", "o", 7)
-		st.Close()
+		mustClose(t, st)
 		if p, _, _ = persist.LoadPositions(statePath(t, sd), stateAddr); p.Rooms("ada")["o"].Read != "7" {
 			t.Error("not written on Close")
 		}
@@ -69,7 +70,7 @@ func TestStateSaves(t *testing.T) {
 		}
 
 		st, _ = openState(sd, stateAddr)
-		defer st.Close()
+		defer mustClose(t, st)
 		want := map[string]store.LogID{"g": 120, "o": 7}
 		if got := st.Reads("ada"); !maps.Equal(got, want) || st.ActiveRoom("ada") != "g" || st.ActiveRoom("bob") != "" {
 			t.Errorf("read back %v, %q", got, st.ActiveRoom("ada"))
@@ -83,9 +84,9 @@ func TestStateSecondProcess(t *testing.T) {
 	sd := stateDirFor(t)
 	first, _ := openState(sd, stateAddr)
 	first.SetActiveRoom("ada", "g")
-	first.Close()
+	mustClose(t, first)
 	first, _ = openState(sd, stateAddr)
-	defer first.Close()
+	defer mustClose(t, first)
 	second, note := openState(sd, stateAddr)
 	if second == nil || !strings.Contains(note, "another apron-tui runs for this server; this one saves no state") {
 		t.Fatalf("%v, %q", second, note)
@@ -94,7 +95,7 @@ func TestStateSecondProcess(t *testing.T) {
 		t.Error("the second process does not read the state")
 	}
 	second.SetActiveRoom("ada", "o")
-	second.Close()
+	mustClose(t, second)
 	if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "g" {
 		t.Error("the second process saved")
 	}
@@ -133,7 +134,7 @@ func TestStateFileRules(t *testing.T) {
 		t.Errorf("read %v, active %q", got, st.ActiveRoom("ada"))
 	}
 	st.SetRead("ada", "g", 95)
-	st.Close()
+	mustClose(t, st)
 	p, _, _ := persist.LoadPositions(path, stateAddr)
 	if g := p.Rooms("ada")["g"]; g.Checkpoint != "100" || g.Read != "95" {
 		t.Errorf("g %+v", g)
@@ -147,7 +148,7 @@ func TestStateFileRules(t *testing.T) {
 		t.Fatalf("another address: %v, %q", st, note)
 	}
 	st.SetActiveRoom("ada", "g")
-	st.Close()
+	mustClose(t, st)
 	if p, how, _ := persist.LoadPositions(path, stateAddr); how != persist.Loaded || p.ActiveRoom("ada") != "g" {
 		t.Errorf("not replaced: %v", how)
 	}
@@ -166,7 +167,7 @@ func TestStateStopsAfterLogout(t *testing.T) {
 		}
 		time.Sleep(saveEvery)
 		st.SetActiveRoom("ada", "o")
-		st.Close()
+		mustClose(t, st)
 		if _, err := os.Stat(filepath.Dir(statePath(t, sd))); !os.IsNotExist(err) {
 			t.Errorf("written after a logout: %v", err)
 		}
@@ -201,7 +202,7 @@ func TestStateWritesInBackground(t *testing.T) {
 			t.Fatal("a change waited for a write")
 		}
 		close(release)
-		st.Close()
+		mustClose(t, st)
 		p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr)
 		if p.ActiveRoom("ada") != "o" || p.Rooms("ada")["g"].Read != "5" || writes == 0 {
 			t.Errorf("after Close: %q %v, %d writes", p.ActiveRoom("ada"), p.Rooms("ada"), writes)
@@ -209,7 +210,7 @@ func TestStateWritesInBackground(t *testing.T) {
 		// A cursor of 0 forgets the room's (a log that started over, N3).
 		st, _ = openState(sd, stateAddr)
 		st.SetRead("ada", "g", 0)
-		st.Close()
+		mustClose(t, st)
 		if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.Rooms("ada")["g"].Read != "" {
 			t.Errorf("not forgotten: %v", p.Rooms("ada"))
 		}
@@ -247,6 +248,76 @@ func TestStateOneWriteAtATime(t *testing.T) {
 		if p, _, _ := persist.LoadPositions(statePath(t, sd), stateAddr); p.ActiveRoom("ada") != "o" || started != 2 {
 			t.Errorf("active %q, %d writes", p.ActiveRoom("ada"), started)
 		}
-		st.Close()
+		mustClose(t, st)
 	})
+}
+
+func mustClose(t *testing.T, st *uiState) {
+	t.Helper()
+	if err := st.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+}
+
+// stopTimer drops the pending timer write, so that Close writes. The caller
+// sets st.last first: with a zero last the timer has no delay and may have
+// run already.
+func stopTimer(st *uiState) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.timer != nil {
+		st.timer.Stop()
+		st.timer = nil
+	}
+}
+
+// Close returns the final write's error, and nil when nothing changed,
+// when this process holds no lock, and after the lock went (a logout).
+func TestStateCloseReturnsFinalWriteError(t *testing.T) {
+	boom := errors.New("disk full")
+	failing := func(string, []byte) error { return boom }
+
+	sd := stateDirFor(t)
+	st, _ := openState(sd, stateAddr)
+	st.write = failing
+	if err := st.Close(); err != nil {
+		t.Errorf("nothing changed: %v", err)
+	}
+
+	st, _ = openState(sd, stateAddr)
+	st.write = failing
+	st.last = st.now() // as after a write: the timer waits saveEvery
+	st.SetRead("ada", "g", 5)
+	stopTimer(st)
+	if err := st.Close(); !errors.Is(err, boom) {
+		t.Errorf("failed write: %v, want %v", err, boom)
+	}
+
+	// No lock: another process saves; this one reports nothing.
+	first, _ := openState(sd, stateAddr)
+	defer mustClose(t, first)
+	second, note := openState(sd, stateAddr)
+	if second == nil || note == "" {
+		t.Fatalf("%v, %q", second, note)
+	}
+	second.write = failing
+	second.SetRead("ada", "g", 6)
+	if err := second.Close(); err != nil {
+		t.Errorf("no lock: %v", err)
+	}
+}
+
+func TestStateCloseAfterLostLock(t *testing.T) {
+	sd := stateDirFor(t)
+	st, _ := openState(sd, stateAddr)
+	st.write = func(string, []byte) error { return errors.New("must not be written") }
+	st.last = st.now() // as after a write: the timer waits saveEvery, Close is the one to see the lost lock
+	st.SetRead("ada", "g", 5)
+	stopTimer(st)
+	if err := os.Remove(st.lockPath); err != nil { // a logout
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Errorf("lost lock: %v", err)
+	}
 }
