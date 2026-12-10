@@ -29,6 +29,17 @@ a commit of its own, before the workflow runs again.
   answer or change.
 - The code the slice builds on, enough to name the files it will touch.
 
+**Size it.** Estimate the slice's non-test lines from the files it will
+touch. Propose a split to the user, before the decisions, when it is
+over about 400 non-test lines, or when it adds a second behavior with
+failure modes of its own (a wait, a limit, a retry, a second state
+machine): each part gets its own row, brief and run. M2.4a1 was both
+(about 560 lines in its first commit), and every question its two runs
+stopped on came from one of its steps (DESIGN 6.4 step 7, a server wait
+and its limit), which could have been a slice of its own. A split is
+the user's to agree, and goes into the PLAN row (PLAN's "Keeping it
+current"); never split without them.
+
 ## 2. Decide with the user
 
 List every choice the builder would otherwise make that the user would
