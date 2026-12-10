@@ -96,6 +96,7 @@ internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell gri
 internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
 internal/ui/         Bubble Tea models only
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
+internal/testutil/hostile/      hostile server text (escapes, controls, bidi) and Check, for tests that draw server text
 tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md)
 ```
 
@@ -127,6 +128,9 @@ Rules that tests enforce (an import-graph test in `internal/`):
   the standard library, in its code and its tests, and nothing outside
   `tools/` imports one: a tool may move to a module of its own and serve
   other projects. Project specifics (repo name, file paths) are flags.
+- A package under `internal/testutil/` is imported only from `_test.go`
+  files (or another testutil package). `hostile` imports only the
+  standard library, so any package's tests can use it, `sanitize`'s too.
 - `ui` never touches a `proto.Conn`. It talks to `client` through commands and
   events (D§3).
 - Only `sanitize` can construct `sanitize.Safe`, the type that `render` and the
