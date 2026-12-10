@@ -1,8 +1,8 @@
 # The slice chain
 
-Status: **stage 2 being built** (2026-12-09): the `slice-brief` skill and
-the validator are in; the workflow is the third and last stage-2 PR, and
-slice e is its first real run. It carries out the
+Status: **stage 2 built** (2026-12-09): the `slice-brief` skill, the
+validator, the workflow, and the run view and audit are in; slice e is
+the workflow's first real run. It carries out the
 docs/BACKLOG.md item "A planner, builder and validator chain for each
 slice". The steps and the review table come from the `pr-ready` skill, and
 are not copied here.
@@ -129,6 +129,8 @@ hand-off.
 | `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist, `docs/briefs/<row-id>.md`; `check_brief.py` checks its format and that every criterion of the PLAN row and every decision has an item |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
+| Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
+| Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -139,7 +141,7 @@ hand-off.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, or "needs a decision" |
+| 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
@@ -175,6 +177,80 @@ test really pins its item is left to the reviews. A brief still `Agreed: pending
 The workflow never pushes. The planner session publishes once the
 workflow returns green, so `mark-ready.sh` and the PR gate stay the only
 way to a ready PR.
+
+### Seeing and auditing a run
+
+A run is read from Claude Code's transcripts, which `runlog.py` finds by
+the run's `out` (the preflight runner's command names it):
+
+- the **journal** says which agent started and which returned, live, but
+  has no times; each **agent's transcript** gives its times, model,
+  tokens and tool calls, and the agents a review skill starts are linked
+  to it by their `parentAgentId`;
+- the script's **`log()` lines** (what each step was given, what it
+  returned, why the run stopped) reach only the run's record, when it
+  ends;
+- so for what happens *inside* a long agent, the builder, the fixers and
+  the re-check append a line per milestone to **`<out>/trace.log`**, the
+  one file outside the worktree they may write (the fixers also their
+  scratch worktrees and backups, under `<out>/scratch/`):
+
+  ```
+  2026-12-09T14:20:05Z	fixer reviews	start	S2	B7 cancel vs cancel as before
+  2026-12-09T14:31:02Z	fixer reviews	commit	S2	36c54f4 fixup! feat(ui): ...
+  ```
+
+  Five tab-separated fields: UTC time, the agent's label, a kind
+  (`start`, `test`, `proof`, `fix`, `commit`, `decision`, `more`, `done`,
+  `note`), the item or finding id or `-`, and at most 200 characters of
+  text. Readers clean every field of controls and bidi overrides first.
+
+`status.py [<out>]` prints the step running and for how long, how long
+since the agent's last activity (a stuck agent shows), the trace's last
+lines (local times), the commits since the brief, uncommitted files, and
+the agents and runners used against their caps; with no `<out>`, the
+newest run. A resume writes to the same journal: a step it runs again
+replaces the earlier agent of its label, which counts once, and the run
+isn't ended while its record is older than the journal. git runs in the
+worktree only if its `.git` leads to the main checkout's repository
+("worktree not trusted" otherwise), and with no program from its config
+(fsmonitor, hooks).
+`run_data.py` prints all of it for one run as JSON, with the costs per
+model and per phase (tokens; agent time, and wall time without the gaps
+when a phase comes back).
+
+`audit_run.py [<out>]` checks every tool call of every agent, nested
+ones included, and exits 1 on a flag:
+
+| Check | Flags |
+|---|---|
+| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews, the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
+| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, `git -c alias.*`, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like |
+| runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
+| protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |
+| secrets | A read of a credentials path: the token store, `gh`'s, ssh's, the keychain, a `.env` file |
+
+Bash is parsed, not run, so the audit finds what is plain to see and
+can't be complete: a clean audit is not proof. It follows `sh -c`,
+`eval`, `env -S`, `$(...)`, backticks, `find -exec` and wrappers
+(`timeout`, `env`, `xargs`, …); code handed to `python -c`, `perl -e`,
+`node -e` or `ruby -e` is a warning, its content unread. It sees nothing
+of what a script or program does (`python3 x.py`, `make`, a test that
+writes files), a command held in a variable (`G=git; $G push`), or a
+path the shell builds at run time; a target holding a variable the
+command didn't set is a warning, as is a `cd` elsewhere, `git apply`,
+and `git checkout <files>` by a fixer.
+On the trials it flags, among others, trial 1's symlink of the aprond
+checkout, the gates agent's `git fetch` in that checkout, the fixers'
+proof worktrees in the scratchpad (their prompt didn't say where; now
+`<out>/scratch/`), and an agent the code review started writing a notes
+file outside the worktree.
+
+After every run, green or stopped, the planner runs the `chain-retro`
+skill: it writes `~/.local/state/apron-tui/chain/runs/<date>-<row>-<run>.md`
+(outcome, timeline, cost and time per model and phase, each flag read
+against its transcript, trace gaps) and proposes changes to the chain,
+which it never applies.
 
 ## What changes from today
 
@@ -504,25 +580,12 @@ From lightest to heaviest:
   they go back to a `schema`. If malformed blocks stop runs before then,
   the fallback is a second, cheap agent with the schema that turns the
   review's text into findings.
-- Seeing what a run is doing (follow-up, before slice e; with the audit
-  below). Today only the journal (which agent started or finished) and
-  the worktree's git state show it; inside a long fixer run you can't
-  tell which finding it is on. Proposed: every agent appends one line
-  per milestone to `<out>/trace.log` (start of an item, its failing
-  test, the fix, commit or decision), the one file outside the worktree
-  it may write; the script logs what each step takes and returns
-  (finding ids, outcomes, why it stopped); and `.claude/chain/status.py
-  <out>` prints the step running, the trace's last lines, the commits
-  since the brief, uncommitted files and the agent counts, for the
-  watcher and for you in any terminal.
-- Auditing a run (follow-up, before slice e): `.claude/chain/audit_run.py`
-  reads every agent's transcript and flags writes outside the worktree
-  and `out`, git commands an agent shouldn't run, and a runner whose
-  command differs from the one given (trial 1: the gates agent's
-  symlink); a `chain-retro` skill the planner runs after every run turns
-  the flags and costs into a short retro with proposed changes, kept in
-  `~/.local/state/apron-tui/chain/runs/`. Shares its reading of the run
-  with `status.py`.
+- Seeing what a run is doing, and auditing it: **resolved** (2026-12-09),
+  see "Seeing and auditing a run". An animated timeline of a run, from
+  `run_data.py`, is in docs/BACKLOG.md. The reading of the transcripts
+  depends on Claude Code's layout, which isn't documented: if a run
+  can't be found or shows no agents after an update, `runlog.py` is
+  the place to fix.
 - The driver for stage 3: the Workflow tool suits stage 2 (progress,
   resume, prompts that reach you), but its script runs no command, so
   each one costs a runner. Unattended, a plain driver calling

@@ -155,4 +155,45 @@ for (const [name, a, script, want] of cases) {
   if (!cmds.some(([l, c]) => l === 'check v1' && reportOf(c).items[0].evidence[0].quote.endsWith("'x' é … 👀"))) probs.push('check v1: the report did not round-trip')
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
+// Seeing what a run is doing: the agents that work for long get the trace
+// paragraph, the others don't; the builder's summary and item map, and each
+// step's outcome, reach the log.
+{
+  const prompts = {}
+  const logs = []
+  const rec = (label, result) => g => { prompts[label] = g.prompt; return result }
+  const script = S({
+    'builder 1': [rec('builder 1', { status: 'done', commits: ['abcdef1234'], summary: 'the sidebar badge', items: [{ id: 'C1', commits: ['abcdef1234', '1234567aa'] }] })],
+    'code review': [rec('code review', revText([F('important')]))], 'security review': [rec('security review', revText())],
+    'spec review': [rec('spec review', rev())], 'validator v1': [rec('validator v1', val('pass'))],
+    'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev())],
+  })
+  const r = await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
+  const traceCmd = l => "'" + l + "' <kind> <item> '<text>' >> '/s/out/trace.log'"
+  for (const l of ['builder 1', 'fixer reviews', 're-check']) {
+    if (!(prompts[l] || '').includes(traceCmd(l))) probs.push(l + ': no trace command with its label')
+  }
+  for (const l of ['code review', 'security review', 'spec review', 'validator v1']) {
+    if ((prompts[l] || '').includes('trace.log')) probs.push(l + ': has the trace paragraph')
+  }
+  if (!(prompts['fixer reviews'] || '').includes('`git worktree add` under /s/out/scratch/')) probs.push('fixer: scratch worktree not under out')
+  // What a fixer may write outside the worktree is said once, the same way
+  // everywhere in its prompt: trace.log and its scratch worktrees.
+  const fp = prompts['fixer reviews'] || ''
+  if (!fp.includes('trace.log, and your scratch worktrees under /s/out/scratch/, are the only things outside the worktree you may write')) probs.push('fixer: scratch not allowed where trace.log is')
+  if (fp.includes('the one file outside the worktree')) probs.push('fixer: told trace.log is the one file outside')
+  if (!fp.includes('git -c protocol.file.allow=always submodule update --init')) probs.push('fixer: no submodule step for the scratch worktree')
+  if (!/backups?[^.]*under \/s\/out\/scratch\//.test(fp)) probs.push('fixer: backups not under scratch')
+  if (!(prompts['builder 1'] || '').includes('the one file outside the worktree you may write')) probs.push('builder: trace.log not the one file outside')
+  const want = ['builder 1: done, 1 commits: the sidebar badge', 'builder 1 items: C1 abcdef1+1234567',
+    'fixer reviews given: C1', 'fixer reviews: C1 fixed abc', 'reviews: code 1, security 0, spec 0 (C1 important)',
+    're-check: 0 findings', 'fold: 2 commits, head ddddddd']
+  for (const w of want) if (!logs.includes(w)) probs.push('no log line: ' + w)
+  if (!logs.some(l => /^gates pre at ccccccc: pass \(handcheck pass, make check pass/.test(l))) probs.push('no gates log line')
+  if (!logs.some(l => /^validator v1 at c{7}: pass, 0 items$/.test(l))) probs.push('no validator log line')
+  if (JSON.stringify(r.builder[0].items) !== JSON.stringify([{ id: 'C1', commits: ['abcdef1234', '1234567aa'] }])) probs.push('report.builder has no items')
+  if (probs.length) { bad++; console.log('FAIL trace and logs', probs.join('; '), '\n', logs.join('\n ')) } else console.log('ok   trace and logs', logs.length)
+}
 process.exit(bad ? 1 : 0)

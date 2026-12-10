@@ -937,6 +937,24 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     each slice) say when the chain stops for the user, each changed
     line approved by the user.
 
+### An animated timeline of a slice-build run
+
+- **What:** `run_data.py` (docs/CHAIN.md, "Seeing and auditing a run")
+  gives each agent of a run its start and end, model, tokens and trace
+  lines, but reading a run still means reading tables. Asked for on
+  2026-12-09, with the traceability PR.
+- **Proposal:** a page that plays a run on the "Inside the workflow"
+  state diagram, sped up: each state lit while its agents run (the
+  three reviews at once), the script's log lines as the transitions
+  between states (they have no times of their own: placed between the
+  agents before and after), trace lines as captions inside a state, and
+  tokens and minutes per state on the side. Built from `run_data.py`'s
+  JSON, checked on trial 1c.
+- **Why later:** the retro already has the cost and time tables; the
+  animation is easier to follow, not new information.
+- **Done when:** a run's JSON opens as an animation that matches its
+  retro's timeline, with a test on a fixture run.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
