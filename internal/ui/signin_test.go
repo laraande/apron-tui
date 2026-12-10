@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -333,16 +335,181 @@ func TestSignInOnlyOnSignedOutHeading(t *testing.T) {
 // docs/DESIGN.md §9.1: who signed in is server text, drawn through
 // sanitize (M2.3d1's review).
 func TestSignInSanitizesUser(t *testing.T) {
-	m := shellWith(Options{}, 72, 18, nil)
-	withAccounts(m, SignInOutcome{User: &proto.User{UserID: "ev\x1b[2Jil", Name: proto.Some("Eve\x1b]0;pwned\x07\u202e")},
+	signIn := func(out SignInOutcome) *Shell {
+		m := shellWith(Options{}, 72, 18, nil)
+		withAccounts(m, out)
+		keys(m, typed("chat.example")...)
+		finish(t, m, keys(m, "enter"))
+		return m
+	}
+	plain := signIn(SignInOutcome{User: &proto.User{UserID: "evil", Name: proto.Some("Eve")}, Notes: []string{"note"}})
+	m := signIn(SignInOutcome{User: &proto.User{UserID: "ev\x1b[2Jil", Name: proto.Some("Eve\x1b]0;pwned\x07\u202e")},
 		Notes: []string{"note\x1b[31m"}})
-	keys(m, typed("chat.example")...)
-	finish(t, m, keys(m, "enter"))
 	if got := m.notice.text.String(); strings.ContainsAny(got, "\x1b\x07\u202e") {
 		t.Errorf("notice %q", got)
 	}
-	if strings.ContainsAny(screen(m), "\x07\u202e") || strings.Contains(ansi.Strip(screen(m)), "\x1b") {
-		t.Error("the screen holds control characters")
+	controlFree(t, "signed in", screen(m), styles(screen(plain)))
+}
+
+// hostile is server text (or a paste) that tries to reach the terminal:
+// CSI, OSC, DCS, an SGR the view never draws, 8-bit CSI as a character
+// and as a lone byte, C0, DEL, C1, and bidi overrides and isolates.
+const hostile = "\x1b[2J\x1b]0;pwned\x07\x1bP+q\x1b\\" + hostileSGR + "\u009b6n\x9b6n\x08\x7f\u0085\u202e\u2066"
+
+// hostileSGR is styling the view never uses itself, so it is the server's
+// if it reaches the screen.
+const hostileSGR = "\x1b[1;38;5;199m"
+
+// viewSGR matches an SGR sequence.
+var viewSGR = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
+
+// styles returns the SGR sequences in the rendered view s: rendered from
+// plain text, they are the ones the view draws its own styles with.
+func styles(s string) map[string]bool {
+	set := map[string]bool{}
+	for _, sgr := range viewSGR.FindAllString(s, -1) {
+		set[sgr] = true
+	}
+	return set
+}
+
+// controlFree fails when the rendered view s holds an SGR sequence that
+// is not one of own (the view's styles), an ESC, a C0 control other than
+// newline, DEL, a C1 control, a bidi control, or invalid UTF-8: what
+// sanitize removes from a line (docs/DESIGN.md §9.1). A tab fails too:
+// sanitize keeps it only in a block, which the sign-in never draws.
+// It checks the raw view, before any ansi.Strip, which would hide a
+// hostile sequence among the view's own.
+func controlFree(t *testing.T, where, s string, own map[string]bool) {
+	t.Helper()
+	if strings.Contains(s, hostileSGR) {
+		t.Errorf("%s: the server's SGR reached the screen", where)
+	}
+	for _, sgr := range viewSGR.FindAllString(s, -1) {
+		if !own[sgr] {
+			t.Errorf("%s: %q on screen, which the view does not draw", where, sgr)
+			return
+		}
+	}
+	rest := []rune(viewSGR.ReplaceAllString(s, ""))
+	if !utf8.ValidString(s) {
+		t.Errorf("%s: invalid UTF-8 on screen", where)
+	}
+	for i, r := range rest {
+		bidi := (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) ||
+			r == 0x200e || r == 0x200f || r == 0x061c
+		if r != '\n' && (r < 0x20 || (r >= 0x7f && r <= 0x9f) || bidi) {
+			t.Errorf("%s: %U on screen, at %q", where, r, string(rest[max(0, i-20):min(len(rest), i+20)]))
+			return
+		}
+	}
+}
+
+// C19 (M2.3d2's validator trial): the reason, the notices and who signed
+// in reach the screen only through sanitize, from the welcome screen and
+// from a signed-out heading, and so does an address typed or pasted in
+// the field, and a listed server's address in the status bar's N79
+// question. Each case runs once with plain text, for the view's own
+// styles and the text it must show, and once with hostile text.
+func TestSignInSanitizesServerText(t *testing.T) {
+	failed := func(h string) SignInOutcome {
+		return SignInOutcome{Reason: "WHY" + h + "/W", Notes: []string{"NOTE" + h + "/N"}}
+	}
+	eve := func(h string) SignInOutcome {
+		return SignInOutcome{User: &proto.User{UserID: "eve" + h + "/e", Name: proto.Some("EVE" + h + "/E")},
+			Notes: []string{"NOTE" + h + "/N"}}
+	}
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T, h string) *Shell
+		want []string // visible on screen, so the path was drawn; each ends past where hostile goes
+	}{
+		{"welcome fails", func(t *testing.T, h string) *Shell {
+			m := shellWith(Options{}, 72, 18, nil)
+			withAccounts(m, failed(h))
+			keys(m, typed("chat.example")...)
+			finish(t, m, keys(m, "enter"))
+			return m
+		}, []string{"WHY", "/W", "NOTE", "/N"}},
+		{"welcome signs in", func(t *testing.T, h string) *Shell {
+			// The notes wait for a room (the status bar counts them);
+			// "heading signs in" draws them.
+			m := shellWith(Options{}, 72, 18, nil)
+			withAccounts(m, eve(h))
+			keys(m, typed("chat.example")...)
+			finish(t, m, keys(m, "enter"))
+			return m
+		}, []string{"signed in as EVE", "/E (@eve", "/e)"}},
+		{"heading fails", func(t *testing.T, h string) *Shell {
+			m, _ := signedOutShell(t, failed(h))
+			finish(t, m, keys(m, "enter"))
+			return m
+		}, []string{"WHY", "/W", "NOTE", "/N"}},
+		{"heading signs in", func(t *testing.T, h string) *Shell {
+			m, _ := signedOutShell(t, eve(h))
+			finish(t, m, keys(m, "enter"))
+			return m
+		}, []string{"signed in as EVE", "/E (@eve", "/e)", "NOTE", "/N"}},
+		{"signs in without a name", func(t *testing.T, h string) *Shell {
+			// Who signed in is then the user ID.
+			m, _ := signedOutShell(t, SignInOutcome{User: &proto.User{UserID: "eve" + h + "END"}})
+			finish(t, m, keys(m, "enter"))
+			return m
+		}, []string{"signed in as eve", "END"}},
+		{"pasted address", func(t *testing.T, h string) *Shell {
+			// With hostile, the field is not an address; that line's
+			// style is one the plain screen draws too.
+			m := shellWith(Options{}, 72, 18, nil)
+			feed(m, tea.PasteMsg{Content: "chat" + h + ".example"})
+			return m
+		}, []string{"Address › chat", ".example"}},
+		{"typed address", func(t *testing.T, h string) *Shell {
+			m := shellWith(Options{}, 72, 18, nil)
+			feed(m, tea.KeyPressMsg{Code: 'x', Text: "chat" + h + "END"})
+			return m
+		}, []string{"Address › chat", "END"}},
+		{"typed address asks", func(t *testing.T, h string) *Shell {
+			// Normalize escapes a bidi control, and refuses the rest of
+			// hostile; the field shows what was typed, sanitized.
+			bidi := ""
+			if h != "" {
+				bidi = "\u202e\u2066"
+			}
+			m := shellWith(Options{}, 120, 18, nil)
+			withAccounts(m, SignInOutcome{Cancelled: true})
+			feed(m, tea.PasteMsg{Content: "ws://chat.example/" + bidi + "ab"})
+			keys(m, "enter")
+			if !m.asking() {
+				t.Fatal("did not ask")
+			}
+			return m
+		}, []string{"Address › ws://chat.example/ab", "insecure connection to ws://chat.example/"}},
+		{"listed address asks", func(t *testing.T, h string) *Shell {
+			// An address from servers.toml reaches the question as it is.
+			m := shellWith(Options{}, 160, 18, []Server{{Address: "ws://chat.example/" + h + "END", Ask: true}})
+			withAccounts(m, SignInOutcome{})
+			m.nextAsk()
+			if !m.asking() {
+				t.Fatal("did not ask")
+			}
+			return m
+		}, []string{"insecure connection to ws://chat.example/", "END: connect?"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plain := screen(tc.run(t, ""))
+			for _, w := range tc.want {
+				if !strings.Contains(ansi.Strip(plain), w) {
+					t.Errorf("%q not on screen:\n%s", w, ansi.Strip(plain))
+				}
+			}
+			s := screen(tc.run(t, hostile))
+			controlFree(t, tc.name, s, styles(plain))
+			for _, w := range tc.want {
+				if !strings.Contains(ansi.Strip(s), w) {
+					t.Errorf("hostile: %q not on screen:\n%s", w, ansi.Strip(s))
+				}
+			}
+		})
 	}
 }
 
