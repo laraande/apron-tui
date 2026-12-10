@@ -16,6 +16,12 @@ The prompt is a JSON object, written by
 
 - `brief`: the brief, `docs/briefs/<row-id>.md`. Read its Scope,
   Decisions and Stop and ask for context; its checklist is in `checklist`.
+  A fix brief (`docs/briefs/fix-<slug>.md`, `kind` `fix` in `checklist`)
+  has Symptom, Reproducing test and Intended behavior instead, and no
+  PLAN row. That its reproducing test fails at the brief commit was
+  proved by the run before the build (`fix_lane.py red`): for that
+  item's `test` evidence, find the test in the diff, at least as strict
+  as the brief describes.
 - `checklist`: the brief as JSON (`check_brief.py --json`). `items` has
   each item's `id`, `item`, `source`, `evidence` text and `kinds`.
 - `mockup`: an absolute path (a copy as agreed, at `brief_commit`), or

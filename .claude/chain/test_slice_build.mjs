@@ -208,7 +208,7 @@ for (const [name, a, script, want] of cases) {
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
   const fc = (cmds.find(([l]) => l === 'fold') || [])[1] || ''
   const want = "for s in abc1234 def5678; do git merge-base --is-ancestor " + B + ' "$s" 2>/dev/null && git merge-base --is-ancestor "$s" HEAD && ' +
-    'case "$(git log -1 --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
+    'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
   const at = fc.indexOf(want)
   if (at < 0) probs.push('fold: no check of the fixed SHAs: ' + fc)
   else if (at > fc.indexOf('git rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
@@ -314,6 +314,95 @@ for (const [name, a, script, want] of cases) {
   if (JSON.stringify(r.validation[1].changed) !== '["C12"]') probs.push('the retry\'s changed items: ' + JSON.stringify(r.validation[1].changed))
   if (!logs.includes('validator v1 retry changed: C12')) probs.push('no log line of what the retry changed')
   if (probs.length) { bad++; console.log('FAIL validator retry', probs.join('; ')) } else console.log('ok   validator retry')
+}
+// A fix (kind fix): its id and brief, a Sonnet builder and fixer, the red
+// test at the preflight, the test moved at the fold, and the new pin after it.
+{
+  const P2 = 'e'.repeat(40)
+  const fixBase = Object.assign({}, base, { row: 'fix-state-close-write', brief: '/w/wt/docs/briefs/fix-state-close-write.md', kind: 'fix' })
+  const redPre = ok(preText + 'RED TestUIReportsLostStateOnExit: fails at abcdef1\nRED=ok\n')
+  const fixFold = ok('PIN=' + P2 + '\nabc fix(x): y\n---\n' + input(H2))
+  const F_ = o => Object.assign(S({ preflight: [redPre], fold: [fixFold] }), o)
+  const go = async (a, script, logs = []) => Script(Object.assign({}, fixBase, a, { script }), () => { throw new Error('agent() called') },
+    async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
+  const probs = []
+  const cmds = {}
+  const prompts = {}
+  const rec = (label, result, into) => g => { into[label] = g.command || g.prompt; return typeof result === 'function' ? result(g) : result }
+  const logs = []
+  const script = F_({ 'builder 1': [rec('builder 1', { status: 'done', commits: ['a'], summary: 's', items: [] }, prompts)],
+    'code review': [rec('code review', revText([F('important')]), prompts)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev()] })
+  script.preflight = script.preflight.map(r => rec('preflight', r, cmds))
+  script.fold = script.fold.map(r => rec('fold', r, cmds))
+  const r = await go({}, script, logs)
+  if (r.status !== 'green') probs.push('fix: ' + r.status + ' ' + r.reason)
+  if (r.kind !== 'fix' || r.models.builder !== 'sonnet' || r.models.fixer !== 'sonnet') probs.push('fix models: ' + JSON.stringify([r.kind, r.models]))
+  if (r.briefCommit !== P2) probs.push('the new pin is not in the report: ' + r.briefCommit)
+  if (!(cmds.preflight || '').endsWith('&& echo "PINNED=ok" && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red"')) probs.push('preflight: no red check after the pin')
+  const fc = cmds.fold || ''
+  const mv = fc.indexOf("/.claude/chain/fix_lane.py' move --worktree '/w/wt' --base " + B + " --brief-commit 'abcdef1' --brief 'docs/briefs/fix-state-close-write.md') || exit 5; echo \"PIN=$P\"; ")
+  if (mv < 0 || mv < fc.indexOf('git rebase --autosquash')) probs.push('fold: no test move after the autosquash: ' + fc)
+  if (!fc.includes(' --brief-commit "$P" ')) probs.push('fold: prepare not at the new pin')
+  if (!logs.includes('fold: the reproducing test moved into the fix commit; brief commit abcdef1 is now eeeeeee')) probs.push('no move log line')
+  if (!logs.some(l => /kind fix \(builder sonnet, fixer sonnet\)$/.test(l))) probs.push('no kind log line')
+  if (!logs.includes('red at the brief commit: TestUIReportsLostStateOnExit: fails at abcdef1')) probs.push('no red log line')
+  if (r.commits !== 'abc fix(x): y') probs.push('the PIN line in the commits: ' + JSON.stringify(r.commits))
+  const bp = prompts['builder 1'] || ''
+  if (!bp.startsWith('apron-tui fix fix-state-close-write.')) probs.push('fix context: ' + bp.slice(0, 40))
+  if (!bp.includes('There is no PLAN row: never change docs/PLAN.md') || bp.includes('PLAN row (')) probs.push('fix builder: PLAN row')
+  if (!bp.includes('Your first commit is the fix that makes it pass')) probs.push('fix builder: no red-test rule')
+  if (!(prompts['code review'] || '').includes('the fix brief /w/wt/docs/briefs/fix-state-close-write.md (Symptom and Intended behavior)')) probs.push('fix review: what it is for')
+  // Stops: no RED line, no PIN line, the move refused; ids and kinds checked.
+  const want = async (name, a, s, stage, reason) => {
+    const x = await go(a, s)
+    if (x.status !== 'stopped' || x.stage !== stage || !reason.test(x.reason || '')) probs.push(name + ': ' + x.status + ' ' + x.stage + ' ' + x.reason)
+  }
+  await want('no RED line', {}, F_({ preflight: [pre] }), 'Preflight', /no OUT, BASE, TOOLS, BRANCH, PINNED or RED line/)
+  await want('red refused', {}, F_({ preflight: [{ exit_code: 1, stdout: '', stderr: 'fix_lane.py red: not red at the brief commit: TestA' }] }), 'Preflight', /not red/)
+  await want('no PIN line', { from: 'gates' }, F_({ fold: [fold] }), 'Fold', /no PIN line/)
+  await want('move refused', { from: 'gates' }, F_({ fold: [{ exit_code: 5, stdout: '', stderr: 'fix_lane.py move: no commit after the brief commit' }] }), 'Fold', /test move or prepare failed: .*no commit after/)
+  await want('fix kind, slice id', { row: 'M2.3e', brief: '/w/wt/docs/briefs/M2.3e.md' }, F_({}), 'args', /a fix id like/)
+  await want('slice kind, fix id', { kind: 'slice' }, F_({}), 'args', /a slice row id/)
+  await want('unknown kind', { kind: 'backlog' }, F_({}), 'args', /kind: 'slice' or 'fix'/)
+  await want('fix id with a capital', { row: 'fix-A', brief: '/w/wt/docs/briefs/fix-A.md' }, F_({}), 'args', /a fix id/)
+  // Review findings: a resume after the fold, a failed fold after the move,
+  // a fixup of the brief commit, the PIN line after other output.
+  {
+    const x = await go({ from: 'gates' }, F_({ preflight: [ok(preText + 'RED=moved\n')] }))
+    if (x.status !== 'green') probs.push('resume with the test moved: ' + x.status + ' ' + x.reason)
+    const pc = {}
+    const s = F_({ preflight: [rec('preflight', redPre, pc)] })
+    await go({ from: 'gates' }, s)
+    if (!/ --scratch "\$O\/scratch\/red" --moved-ok yes$/.test(pc.preflight || '')) probs.push('from gates: red without --moved-ok')
+  }
+  await want('moved, but from the build', {}, F_({ preflight: [ok(preText + 'RED=moved\n')] }), 'Preflight', /PINNED or RED line/)
+  {
+    const x = await go({ from: 'gates' }, F_({ fold: [{ exit_code: 2, stdout: 'PIN=' + P2 + '\nabc fix(x): y\n---\n', stderr: 'prepare: a brief problem' }] }))
+    if (x.status !== 'stopped' || x.briefCommit !== P2 || !x.reason.includes('the brief commit is now ' + P2)) probs.push('failed fold after the move: ' + x.briefCommit + ' ' + x.reason)
+  }
+  {
+    const x = await go({ from: 'gates' }, F_({ fold: [ok('Current branch fix/x is up to date.\nPIN=' + P2 + '\nabc fix(x): y\n---\n' + input(H2))] }))
+    if (x.status !== 'green' || x.briefCommit !== P2 || /PIN=/.test(x.commits)) probs.push('PIN after other output: ' + x.status + ' ' + x.reason + ' ' + x.commits)
+  }
+  {
+    const fp = {}
+    const s = F_({ 'code review': [revText([F('important')])], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] }, fp)], 're-check': [rev()] })
+    s.fold = s.fold.map(x => rec('fold', x, fp))
+    await go({ from: 'gates' }, s)
+    if (!(fp['fixer reviews'] || '').includes('never make a fixup of it, even for the reproducing test')) probs.push('fix fixer: may fixup the brief commit')
+    if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF "fixup! $bs"; then')) probs.push('fold: no brief-fixup check')
+    else if ((fp.fold || '').indexOf('grep -qxF "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
+  }
+  // A slice keeps Opus, its PLAN row, and no red check or move.
+  const sc = {}
+  const s2 = S({ 'builder 1': [rec('builder 1', { status: 'done', commits: ['a'] }, sc)] })
+  s2.preflight = s2.preflight.map(x => rec('preflight', x, sc))
+  s2.fold = s2.fold.map(x => rec('fold', x, sc))
+  const rs = await Script(Object.assign({}, base, { script: s2 }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  if (rs.status !== 'green' || rs.kind !== 'slice' || rs.models.builder !== 'opus' || rs.models.fixer !== 'opus') probs.push('slice: ' + JSON.stringify([rs.status, rs.kind, rs.models]))
+  if (/fix_lane|fixup! \$bs/.test(sc.preflight + sc.fold)) probs.push('slice: runs fix_lane.py or the brief-fixup check')
+  if (!(sc['builder 1'] || '').includes('PLAN row (M2.3e in docs/PLAN.md)')) probs.push('slice builder: no PLAN row')
+  if (probs.length) { bad++; console.log('FAIL fix kind', probs.join('; ')) } else console.log('ok   fix kind')
 }
 { // The skill listing's invoke text comes from meta.whenToUse: it must say args is an object.
   const m = new Function(src.replace(/^[\s\S]*?(const meta = \{[\s\S]*?\n\})[\s\S]*$/, '$1') + '\nreturn meta')()

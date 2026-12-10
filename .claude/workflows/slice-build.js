@@ -1,16 +1,16 @@
 export const meta = {
   name: 'slice-build',
-  description: 'Build an agreed apron-tui slice from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice brief is agreed and committed as the branch\'s first commit (after a brief change, briefCommit is that change\'s commit). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>)} (docs/CHAIN.md, "Starting the workflow").',
+  description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
-    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main' },
-    { title: 'Build', detail: 'builder (Opus), up to 3 runs' },
+    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit' },
+    { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
     { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (Sonnet)' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
     { title: 'Review', detail: 'code (Opus, high), security (Opus), spec (spec-architect)' },
-    { title: 'Fix', detail: 'fixer (Opus): failing test, proof, one fixup per finding' },
+    { title: 'Fix', detail: 'fixer (Opus; Sonnet for a fix): failing test, proof, one fixup per finding' },
     { title: 'Re-check', detail: 'review of the fixups (Opus)' },
-    { title: 'Fold', detail: 'git rebase --autosquash, unpushed commits only' },
+    { title: 'Fold', detail: 'git rebase --autosquash, unpushed commits only; a fix: its test into the fix commit' },
     { title: 'Final', detail: 'validator and gates again' },
   ],
 }
@@ -20,16 +20,20 @@ export const meta = {
 // reviews, fixers, re-check) are capped at MAX_AGENTS; runners, which only
 // run one given command, have their own cap.
 //
-// args: {row, worktree, brief, briefCommit, base, out, from?, draft?, toolsRev?, script?}
-//   row          slice row id, e.g. M2.3e
+// args: {row, worktree, brief, briefCommit, base, out, kind?, from?, draft?, toolsRev?, script?}
+//   row          slice row id, e.g. M2.3e; for kind fix, fix-<slug>
 //   worktree     absolute path of the slice's worktree (its branch checked out)
 //   brief        absolute path of docs/briefs/<row>.md in that worktree
 //   briefCommit  the commit the user agreed the brief at (the branch's first,
-//                or the commit of the latest brief change)
+//                or the commit of the latest brief change; a fix's holds its
+//                red reproducing test too, which the fold moves into the fix)
 //   base         what the branch is cut from (origin/main or a SHA)
 //   out          absolute path prefix for the run's scratch directory: the
 //                preflight makes <out>-<UTC time>-<6 random characters> (a
 //                rerun needs no new path) and prints it; the parent must exist
+//   kind         'slice' (default) or 'fix' (docs/CHAIN.md, "Fixes"): a fix
+//                has no PLAN row, a Sonnet builder and fixer (MODELS), and
+//                the red-test rule (fix_lane.py)
 //   from         'build' (default) or 'gates' for a branch already built
 //   draft        trials only: lets `Agreed: pending` through
 //   toolsRev     where the chain's scripts are read from (default origin/main)
@@ -45,7 +49,16 @@ class Stop extends Error {
 }
 
 const A = args || {}
-const ROW = /^M[0-9]+\.[0-9]+[a-z][0-9]?$/
+const KIND = A.kind || 'slice'
+// The id of each kind (check_brief.py's ROW_ID and FIX_ID).
+const IDS = { slice: /^M[0-9]+\.[0-9]+[a-z][0-9]?$/, fix: /^fix-[a-z0-9]+(?:-[a-z0-9]+)*$/ }
+// The models of the agents that write code, by kind. The reviews, the
+// re-check and the gates' judges stay as they are for every kind; the
+// security review always runs (docs/CHAIN.md, "Fixes").
+const MODELS = { slice: { builder: 'opus', fixer: 'opus' }, fix: { builder: 'sonnet', fixer: 'sonnet' } }
+const FIX = KIND === 'fix'
+// The brief commit: A.briefCommit until a fix's fold rewrites it (fold()).
+let PIN = A.briefCommit
 const PATH = /^\/[A-Za-z0-9._\/-]+$/
 const REVISION = /^[0-9A-Za-z][0-9A-Za-z._\/~^-]*$/
 const SHA = /^[0-9a-f]{40}$/
@@ -54,7 +67,7 @@ function need(ok, what) { if (!ok) throw new Stop('args', what) }
 function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + s + "'" }
 
 const state = { agents: 0, runners: 0, stage: 'args', stubs: {} }
-const report = { row: A.row, gates: [], validation: [], reviews: [], fixes: [], commits: '' }
+const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '' }
 
 // ---- trial 0: scripted results ----------------------------------------------
 // args.script maps a step label to a list of results, used in order. No agent
@@ -176,7 +189,8 @@ let CD = '' // set once the arguments pass
 const CLEAN_GIT = 'for v in $(env | sed -n \'s/^\\(GIT_[A-Za-z_]*\\)=.*/\\1/p\'); do unset "$v"; done; '
 
 function checkArgs() {
-  need(typeof A.row === 'string' && ROW.test(A.row), 'row: a slice row id like M2.3e')
+  need(Object.prototype.hasOwnProperty.call(IDS, KIND), "kind: 'slice' or 'fix'")
+  need(typeof A.row === 'string' && IDS[KIND].test(A.row), FIX ? 'row: a fix id like fix-state-close-write' : 'row: a slice row id like M2.3e')
   need(typeof A.worktree === 'string' && PATH.test(A.worktree), 'worktree: an absolute path')
   need(A.brief === A.worktree + '/docs/briefs/' + A.row + '.md', 'brief: <worktree>/docs/briefs/<row>.md')
   need(typeof A.briefCommit === 'string' && /^[0-9a-f]{7,40}$/.test(A.briefCommit), 'briefCommit: a commit SHA')
@@ -201,7 +215,7 @@ function tools() {
   // `|| exit`: a failed copy stops the command, whatever follows it.
   // audit_run.py's TOOLS_COPY knows this text (test_tools_copy_matches_the_workflow).
   return { cmd: '{ mkdir ' + sq(d) + ' && git archive ' + TOOLS + ' .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C ' + sq(d) + '; } || exit 3; ',
-    cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py' }
+    cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py', fixLane: d + '/.claude/chain/fix_lane.py' }
 }
 // The last prepare's input, reused by the next validation while HEAD has
 // not moved (each runner starts with ~50-80k tokens of context).
@@ -218,13 +232,13 @@ function jsonIn(text) {
 }
 function parseJson(r) { return jsonIn(r.stdout) || jsonIn(r.stderr) }
 
-function prepareCmd(dir, cv) {
+function prepareCmd(dir, cv, pinExpr) {
   return 'python3 -I -B ' + sq(cv) + ' prepare ' + (A.draft ? '--draft ' : '') + '--brief ' + sq(A.brief) +
-    ' --brief-commit ' + sq(A.briefCommit) + ' --base ' + BASE + ' --head HEAD --worktree ' + sq(W) + ' --out ' + sq(dir)
+    ' --brief-commit ' + (pinExpr || sq(PIN)) + ' --base ' + BASE + ' --head HEAD --worktree ' + sq(W) + ' --out ' + sq(dir)
 }
 
 const CONTEXT = () =>
-  'apron-tui slice ' + A.row + '. Worktree: ' + W + ' (branch ' + BRANCH + ', based on ' + BASE + '). ' +
+  'apron-tui ' + KIND + ' ' + A.row + '. Worktree: ' + W + ' (branch ' + BRANCH + ', based on ' + BASE + '). ' +
   'Work only there: begin every shell command with `cd ' + W + ' &&`, never touch the main checkout, and ' +
   'change nothing outside the worktree but what this prompt names below (no links, clones or files ' +
   'elsewhere): if something the work ' +
@@ -276,7 +290,12 @@ async function preflight() {
     'echo "BRANCH=$b" && echo "BASE=$B" && echo "TOOLS=$T" && ' +
     'python3 -I -B "$O/tools/.claude/chain/check_validation.py" prepare ' + (A.draft ? '--draft ' : '') +
     '--brief ' + sq(A.brief) + ' --brief-commit ' + sq(A.briefCommit) + ' --base "$B" --head HEAD ' +
-    '--worktree ' + sq(W) + ' --out "$O/v0" && echo "PINNED=ok"'
+    '--worktree ' + sq(W) + ' --out "$O/v0" && echo "PINNED=ok"' +
+    // A fix: its reproducing test fails at the brief commit (docs/CHAIN.md, "Fixes").
+    // A resume from the gates may find the test already moved by an earlier
+    // run's fold (RED=moved): that run proved it red.
+    (FIX ? ' && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red"' +
+      (FROM === 'gates' ? ' --moved-ok yes' : '') : '')
   const r = await run('preflight', cmd)
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   const kv = {}
@@ -286,9 +305,10 @@ async function preflight() {
   }
   const made = kv.OUT || ''
   const suffix = made.slice(A.out.length)
-  if (!SHA.test(kv.BASE || '') || !SHA.test(kv.TOOLS || '') || !kv.BRANCH || kv.PINNED !== 'ok' || !made.startsWith(A.out) ||
+  if (!SHA.test(kv.BASE || '') || !SHA.test(kv.TOOLS || '') || !kv.BRANCH || kv.PINNED !== 'ok' || (FIX && !(kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved'))) || !made.startsWith(A.out) ||
     !/^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)) {
-    throw new Stop('Preflight', 'preflight printed no OUT, BASE, TOOLS, BRANCH or PINNED line; the runner said: ' + tail(said(r), 1500))
+    throw new Stop('Preflight', 'preflight printed no ' + (FIX ? 'OUT, BASE, TOOLS, BRANCH, PINNED or RED' : 'OUT, BASE, TOOLS, BRANCH or PINNED') +
+      ' line; the runner said: ' + tail(said(r), 1500))
   }
   OUT = made
   prepared = { dir: OUT + '/v0', input: parseJson(r) }
@@ -298,7 +318,10 @@ async function preflight() {
   if (!/^[A-Za-z0-9._\/-]+$/.test(BRANCH)) throw new Stop('Preflight', 'branch name: ' + BRANCH)
   report.tools = TOOLS
   report.out = OUT
-  log('out ' + OUT + ', base ' + BASE.slice(0, 12) + ', branch ' + BRANCH + ', tools ' + TOOLS.slice(0, 12))
+  log('out ' + OUT + ', base ' + BASE.slice(0, 12) + ', branch ' + BRANCH + ', tools ' + TOOLS.slice(0, 12) +
+    ', kind ' + KIND + ' (builder ' + MODELS[KIND].builder + ', fixer ' + MODELS[KIND].fixer + ')')
+  if (FIX) log(kv.RED === 'moved' ? 'red: the test has moved into the fix commit (an earlier run\'s fold proved it red)'
+    : 'red at the brief commit: ' + said(r).split('\n').filter(l => /^RED Test/.test(l.trim())).map(l => l.trim().slice(4)).join('; '))
 }
 
 const BUILD_SCHEMA = {
@@ -320,18 +343,31 @@ const BUILD_SCHEMA = {
 
 const short = sha => String(sha || '').slice(0, 7)
 
+// What the builder reads and writes: a slice from its PLAN row, a fix from
+// its brief alone, with the red-test rule.
+const BUILD_WHAT = () => FIX
+  ? 'Build the fix from its brief: read the brief (Symptom, Reproducing test, Intended behavior F1..), and the ' +
+    'code it touches. There is no PLAN row: never change docs/PLAN.md. The brief\'s commit (' + PIN + ') holds ' +
+    'the reproducing test, red there (the preflight checked it fails). Your first commit is the fix that makes ' +
+    'it pass: at the fold the workflow moves the test out of the brief\'s commit into that one, so that every ' +
+    'commit passes `go test ./...`. You may tighten the reproducing test in your commits, never weaken it. ' +
+    'Follow CLAUDE.md: a test with each behavior the brief names, a handcheck/*.hc scenario if what the UI ' +
+    'shows changes, the NOTES.md Tracker only if the fix touches a spec question, README for a changed ' +
+    'command, flag or message. Commit layout: one commit per fix, its tests and docs with it. '
+  : 'Build the slice from its brief: read the brief, its ' +
+    'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
+    'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
+    'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
+    'criteria closed, README for a new command or key, the help binding table. Commit layout: one commit ' +
+    'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. '
+
 async function build() {
   state.stage = 'Build'
   phase('Build')
   let remaining = ''
   for (let i = 1; i <= MAX_BUILDS; i++) {
     const r = await work('builder ' + i, CONTEXT() + '\n\n' +
-      'You are the builder (docs/CHAIN.md, agent 1). Build the slice from its brief: read the brief, its ' +
-      'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
-      'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
-      'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
-      'criteria closed, README for a new command or key, the help binding table. Commit layout: one commit ' +
-      'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ' +
+      'You are the builder (docs/CHAIN.md, agent 1). ' + BUILD_WHAT() +
       'The brief\'s commit stays the first. Every checklist item must have the evidence it names. ' +
       'Learn the .hc syntax from handcheck/README.md and the scenarios in handcheck/, never by writing a ' +
       'probe into tools/ or any other protected path; any scratch file goes under ' + OUT + '/scratch/. ' +
@@ -344,7 +380,7 @@ async function build() {
       ' Anything the brief\'s "Stop and ask" covers, or a product or UX choice it doesn\'t settle: stop, ' +
       'commit nothing more, and return `needs_decision` with the question. Return the SHAs you committed, a ' +
       'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i, true),
-      { model: 'opus', schema: BUILD_SCHEMA })
+      { model: MODELS[KIND].builder, schema: BUILD_SCHEMA })
     const items = Array.isArray(r.items) ? r.items : []
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
     log('builder ' + i + ': ' + r.status + ', ' + (r.commits || []).length + ' commits: ' + (r.summary || '(no summary)'))
@@ -430,9 +466,12 @@ async function fix(label, kind, findings) {
     'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
     'If it isn\'t real, say why (`not_a_bug`). If fixing it needs a product, UX or spec choice the brief ' +
     'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the ' +
-    'question. Run `go test ./...` before each commit. Return one result per finding id.' + TRACE(label, true) + '\n\n' +
+    'question. Run `go test ./...` before each commit. ' +
+    (FIX ? 'The brief\'s commit (' + PIN + ') was agreed by the user: never make a fixup of it, even for the reproducing ' +
+      'test it holds; a change to that test is a fixup of the fix commit (the first after it), where the fold moves the test. ' : '') +
+    'Return one result per finding id.' + TRACE(label, true) + '\n\n' +
     JSON.stringify(byPkg, null, 1),
-    { model: 'opus', schema: FIX_SCHEMA })
+    { model: MODELS[KIND].fixer, schema: FIX_SCHEMA })
   const results = r.results || []
   report.fixes.push({ label, kind, results })
   log(label + ': ' + results.map(x => x.id + ' ' + x.outcome + (x.fixup ? ' ' + short(x.fixup) : '')).join(', '))
@@ -602,7 +641,7 @@ async function reviews() {
   state.stage = 'Review'
   phase('Review')
   const target = 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
-  const what = 'What it is for: the slice brief ' + A.brief + ' (Scope and Decisions); how the code is used: ' +
+  const what = 'What it is for: the ' + KIND + ' brief ' + A.brief + (FIX ? ' (Symptom and Intended behavior)' : ' (Scope and Decisions)') + '; how the code is used: ' +
     'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile.'
   // A review changes nothing; temp files (a skill's nested agents write
   // them) go under out, where audit_run.py allows the reviews to write.
@@ -657,16 +696,41 @@ async function fold() {
   // just any commit.
   const shas = [...new Set(report.fixes.flatMap(f => f.results.filter(x => x.outcome === 'fixed').map(x => x.fixup)))]
   const checkFixups = shas.length ? 'for s in ' + shas.join(' ') + '; do git merge-base --is-ancestor ' + BASE + ' "$s" 2>/dev/null && ' +
-    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
+    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
     '{ echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; ' : ''
+  // A fix: the reproducing test moves out of the brief's commit into the
+  // first commit after it (fix_lane.py move), which rewrites the brief's
+  // commit: the new one is the pin from here on.
+  const relBrief = 'docs/briefs/' + A.row + '.md'
+  const move = FIX ? 'P=$(python3 -I -B ' + sq(t.fixLane) + ' move --worktree ' + sq(W) +
+    ' --base ' + BASE + ' --brief-commit ' + sq(PIN) + ' --brief ' + sq(relBrief) + ') || exit 5; echo "PIN=$P"; ' : ''
+  // A fixup of a fix's brief commit would rewrite what the user agreed.
+  const briefFixup = FIX ? 'bs=$(git log -1 --no-show-signature --format=%s ' + sq(PIN) + ' --) || exit 3; if git log --no-show-signature --format=%s ' + BASE + '..HEAD -- | ' +
+    'grep -qxF "fixup! $bs"; then echo "a fixup of the brief commit: fixups of the reproducing test go to the fix commit" >&2; exit 3; fi; ' : ''
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + checkFixups +
-    'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' +
-    'git log --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv))
-  if (r.exit_code !== 0) throw new Stop('Fold', 'autosquash or prepare failed: ' + tail(said(r), 1500))
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + checkFixups + briefFixup +
+    'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' + move +
+    'git log --no-show-signature --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv, FIX ? '"$P"' : ''))
+  // The new pin first, even when a later part of the command failed: the
+  // branch is rewritten by then, and a rerun needs the new SHA.
+  const cut0 = (r.stdout || '').indexOf('\n---\n')
+  const pinM = FIX ? /^PIN=([0-9a-f]{40})$/m.exec(cut0 < 0 ? (r.stdout || '') : r.stdout.slice(0, cut0)) : null
+  if (pinM) {
+    if (!pinM[1].startsWith(PIN)) log('fold: the reproducing test moved into the fix commit; brief commit ' + short(PIN) + ' is now ' + short(pinM[1]))
+    PIN = pinM[1]
+    report.briefCommit = PIN
+  }
+  if (r.exit_code !== 0) {
+    throw new Stop('Fold', (FIX ? 'autosquash, the test move or prepare failed: ' : 'autosquash or prepare failed: ') + tail(said(r), 1500) +
+      (pinM ? ' (the test has moved: the brief commit is now ' + PIN + '; a rerun from the gates takes it as briefCommit)' : ''))
+  }
   const cut = r.stdout.indexOf('\n---\n')
-  const logText = cut < 0 ? r.stdout : r.stdout.slice(0, cut)
+  let logText = cut < 0 ? r.stdout : r.stdout.slice(0, cut)
+  if (FIX) {
+    if (!pinM) throw new Stop('Fold', 'the test move printed no PIN line')
+    logText = logText.replace(/^PIN=[0-9a-f]{40}\n/m, '')
+  }
   if (/^[0-9a-f]+ (fixup|squash|amend)! /m.test(logText)) throw new Stop('Fold', 'fixups left after the fold:\n' + logText)
   report.commits = logText.trim()
   const input = cut < 0 ? null : jsonIn(r.stdout.slice(cut + 5))
