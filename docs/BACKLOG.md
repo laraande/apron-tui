@@ -325,6 +325,24 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   shows the difference on its report, and approving it updates the
   baseline.
 
+### A `shell` step in hand-check scenarios
+
+- **What:** a check that needs the state changed while the UI runs
+  (make the state directory read-only after the UI is up, then quit)
+  can't be a scenario: the runner has no step for it, and a folder made
+  read-only before the start gives "unsafe path" instead. The fix lane's
+  trial (PR #155, item C6) needed a scratch scenario that left the UI
+  running, a second pane for the command, and `echo $?` there.
+- **Proposal:** a `shell CMD` step in `.hc` scenarios that runs CMD in
+  the run's folder (`chmod 500 {state}/...`), with only the run folder's
+  placeholders, and a way to check the UI's exit code after `quit`.
+- **Why later:** it changes the runner's safety model (a scenario runs
+  commands, confined to the run folder), so it gets its own PR and
+  security review; from the fix lane's retro (proposal 7, 2026-12-10).
+- **Done when:** a scenario changes a file mode mid-run and checks the
+  exit code, and a `shell` step that reaches outside the run folder is
+  refused.
+
 ### tmux as a tested terminal
 
 - **What:** apron-tui is designed to work inside tmux (DESIGN §8.2 `Esc`
@@ -1031,8 +1049,16 @@ The rules for how one version reads another's files are in docs/DESIGN.md
      the validator's `plan` evidence work without a PLAN row. A light
      mode with a lower agent cap. Publishing without the PLAN row
      commit. The "Bugs" section. briefCommit pinning stays as it is.
-- **Why later:** step 1 needs a real bug or item to try it on, and the
-  workflow has had few slice runs so far.
+- **Status (2026-12-10):** step 1 done: fix-state-close-write, PR #155,
+  with its retro. Step 2, the fix part, done in the `chore/fix-lane`
+  PR (docs/CHAIN.md, "Fixes"): `kind: 'fix'`, the fix-brief format
+  and skill, the red-test rule (the test committed red with the brief,
+  proved red at the preflight, moved into the fix at the fold), and a
+  Sonnet builder and fixer. Left: `kind: 'backlog'` (with its first
+  trial), a light mode with a lower agent cap, the "Bugs" section, the
+  launcher and publishing without a PLAN row.
+- **Why later:** the rest needs a BACKLOG item to try it on, and the
+  fix lane's first workflow run.
 - **Done when:** a bug fix and a BACKLOG item have each gone through
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
