@@ -55,7 +55,7 @@ func TestCodeLines(t *testing.T) {
 	if got := codeLines([]byte(src)); got != 4 { // package, /* block, comment */, func
 		t.Errorf("codeLines = %d, want 4", got)
 	}
-	if got := codeLines([]byte("a b\fc\n")); got != 1 { // only "\n" ends a line
+	if got := codeLines([]byte("a\u2028b\fc\n")); got != 1 { // only "\n" ends a line
 		t.Errorf("codeLines with U+2028 and form feed = %d, want 1", got)
 	}
 }

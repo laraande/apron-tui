@@ -53,7 +53,7 @@ TRACE_TEXT = 200
 
 # C0 and C1 controls (tab and newline included: one field, one line), DEL,
 # and the bidi controls (CLAUDE.md Security rules), the Arabic letter mark too.
-_UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u061c‎‏‪-‮⁦-⁩]")
+_UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def clean(s, limit=None):

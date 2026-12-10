@@ -139,10 +139,10 @@ class ProposalsTest(unittest.TestCase):
         self.assertTrue(out.startswith("0 retros"), out)
 
     def test_printed_text_is_cleaned(self):
-        self.write(GOOD.replace("Retry a failed check", "Retry \x1b]52;c;eA==\x07 ‮"))
+        self.write(GOOD.replace("Retry a failed check", "Retry \x1b]52;c;eA==\x07 \u202e"))
         _, out = self.run_("open", "--ledger", self.ledger)
         self.assertNotIn("\x1b", out)
-        self.assertNotIn("‮", out)
+        self.assertNotIn("\u202e", out)
 
 
 if __name__ == "__main__":
