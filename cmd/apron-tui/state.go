@@ -20,6 +20,7 @@ import (
 // code review).
 type uiState struct {
 	mu       sync.Mutex
+	addr     string // the server's address, for the line on a failed Close
 	pos      *persist.Positions
 	lockPath string
 	lock     *persist.FileLock // nil: nothing is saved
@@ -41,7 +42,7 @@ func openState(sd, addr string) (st *uiState, note string) {
 	if err != nil {
 		return nil, "the state of this server cannot be saved: " + err.Error()
 	}
-	st = &uiState{lockPath: persist.StateLock(dir), now: time.Now, write: persist.WritePrivate}
+	st = &uiState{addr: addr, lockPath: persist.StateLock(dir), now: time.Now, write: persist.WritePrivate}
 	lock, ok, err := persist.TryLock(st.lockPath)
 	if err != nil {
 		return nil, "the state of this server cannot be saved: " + err.Error()
@@ -202,16 +203,20 @@ func (s *uiState) release() {
 }
 
 // Close writes what changed and lets the lock go (docs/DESIGN.md §6.2: on
-// exit), after a write in progress.
-func (s *uiState) Close() {
+// exit), after a write in progress. It returns the final write's error: nil
+// when nothing changed, when this process saves nothing (no lock), and
+// when the lock went (a logout), none of which is a failure.
+func (s *uiState) Close() error {
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
 	s.writing.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var err error
 	if path, b, ok := s.take(); ok {
-		_ = s.write(path, b) // closing: nothing left to report a failure to
+		err = s.write(path, b)
 	}
 	s.release()
+	return err
 }

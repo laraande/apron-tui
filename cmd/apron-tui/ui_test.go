@@ -272,3 +272,52 @@ func TestUIPrefs(t *testing.T) {
 		t.Errorf("path %q, want %q", r.opts.Prefs.Path, want)
 	}
 }
+
+// A final state write that fails on exit is reported on stderr, once the
+// UI has given the terminal back: the latest room and read positions are
+// lost, and the user is told so (found by the #153 code review).
+func TestUIReportsLostStateOnExit(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to a read-only directory")
+	}
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n", "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	dir := persist.ServerDir(sd, "wss://a.example/")
+	env.run = func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, _ ui.Options) error {
+		if len(s) != 1 || s[0].State == nil {
+			t.Fatalf("servers %+v", s)
+		}
+		restoreMode(t, dir, 0o700)
+		mustChmod(t, dir, 0o500) // state.json cannot be written from now on
+		s[0].State.SetRead("ada", "g", 120)
+		return nil
+	}
+	code, stderr := uiTest(t, env)
+	if code != 0 || !strings.Contains(stderr, "the latest room and read positions were not saved") || !strings.Contains(stderr, "a.example") || strings.Count(stderr, "\n") != 1 {
+		t.Errorf("code %d, stderr %q: want one line that the state was not saved", code, stderr)
+	}
+}
+
+// The address and the error in that line are sanitized: control bytes of
+// an error do not reach stderr (security rules).
+func TestUILostStateLineIsSanitized(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n", "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	env.run = func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, _ ui.Options) error {
+		st := s[0].State.(*uiState)
+		st.write = func(string, []byte) error { return errors.New("disk \x1b[31mred\x07 \u202eflip") }
+		st.SetRead("ada", "g", 120)
+		return nil
+	}
+	code, stderr := uiTest(t, env)
+	if code != 0 || !strings.Contains(stderr, "the latest room and read positions were not saved") || strings.Count(stderr, "\n") != 1 {
+		t.Fatalf("code %d, stderr %q", code, stderr)
+	}
+	for _, r := range stderr {
+		if r == '\x1b' || r == '\x07' || r == '\u202e' {
+			t.Errorf("raw control %q in %q", r, stderr)
+		}
+	}
+}

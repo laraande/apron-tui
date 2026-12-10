@@ -35,7 +35,7 @@ func uiSignInAccounts(t *testing.T, ascii bool) (*uiAccounts, *uiRun, string) {
 		}}
 	t.Cleanup(func() {
 		for _, st := range a.order {
-			st.Close()
+			_ = st.Close()
 		}
 	})
 	return a, &r, sd
