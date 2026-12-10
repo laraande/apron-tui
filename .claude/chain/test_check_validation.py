@@ -445,6 +445,8 @@ class PrepareTest(unittest.TestCase):
             self.assertEqual(json.load(f), inp)
         with open(inp["diff"]) as f:
             self.assertIn("keep.json", f.read())
+        # What the reviews must match: --no-renames, so the move is two files.
+        self.assertRegex(inp["shortstat"], r"^3 files changed, \d+ insertions?\(\+\), 1 deletion\(-\)$")
 
     def test_the_mockup_is_read_at_the_pin(self):
         # Rebuild: a, the mockup, the brief naming it, then a change to the mockup.
@@ -699,6 +701,17 @@ class PrepareTest(unittest.TestCase):
         sh(self.wt, "git", "switch", "-q", "main")
         with self.assertRaisesRegex(cv.UsageError, "not an ancestor of head"):
             self.prepare(pin=side)
+
+    def test_pin_says_base_moved_in_plain_words(self):
+        # main moved after the branch was cut: base and the brief commit
+        # have diverged (wf_06fc09b9-684).
+        sh(self.wt, "git", "switch", "-q", "-c", "later-main", "HEAD~2")
+        self.commit("other.txt", "merged meanwhile\n")
+        moved = subprocess.run(["git", "-C", self.wt, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        sh(self.wt, "git", "switch", "-q", "main")
+        with self.assertRaisesRegex(cv.UsageError, "^base moved: %s is not an ancestor of the brief commit .*: rebase the "
+                                    "branch onto the base \\(origin/main\\) .*; or the brief commit is another branch's$" % moved[:12]):
+            self.prepare(base=moved)
 
     def test_pin_brief_must_be_in_the_worktree(self):
         with self.assertRaisesRegex(cv.UsageError, "in the worktree"):
