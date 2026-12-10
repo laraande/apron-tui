@@ -1,42 +1,42 @@
 {
  "date": "2026-12-10",
- "commit": "891e47c0acb5b1ae1711fdf5d8dae04ce593c195",
+ "commit": "c7f32ce6d92b3058df3360a27535999cf90b0b6f",
  "lines": {
-  "ci": 882,
-  "docs": 16185,
+  "ci": 911,
+  "docs": 16818,
   "integration": 427,
-  "production": 26741,
+  "production": 27405,
   "testdata": 7967,
   "testinfra": 1224,
-  "tests": 38338,
-  "tooling": 12801,
+  "tests": 40079,
+  "tooling": 12853,
   "website": 15858
  },
  "packages": [
   {
    "path": "internal/ui",
    "code": 10229,
-   "tests": 11758
+   "tests": 11761
   },
   {
    "path": "internal/client",
-   "code": 4853,
-   "tests": 9794
+   "code": 5499,
+   "tests": 11263
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4015,
-   "tests": 6736
+   "code": 4030,
+   "tests": 6898
   },
   {
    "path": "internal/store",
    "code": 1769,
-   "tests": 2617
+   "tests": 2618
   },
   {
    "path": "internal/auth",
    "code": 1145,
-   "tests": 1684
+   "tests": 1716
   },
   {
    "path": "internal/render",
@@ -46,7 +46,7 @@
   {
    "path": "internal/proto",
    "code": 805,
-   "tests": 1690
+   "tests": 1696
   },
   {
    "path": "internal/sanitize",
@@ -55,18 +55,18 @@
   },
   {
    "path": "cmd/apron-conform-adapter",
-   "code": 544,
+   "code": 545,
    "tests": 497
   },
   {
    "path": "internal/config",
    "code": 517,
-   "tests": 840
+   "tests": 880
   },
   {
    "path": "internal/persist",
    "code": 441,
-   "tests": 566
+   "tests": 592
   },
   {
    "path": "internal/debuglog",
@@ -76,12 +76,17 @@
   {
    "path": "internal/out",
    "code": 103,
-   "tests": 74
+   "tests": 76
   },
   {
    "path": "internal/notify",
    "code": 46,
    "tests": 87
+  },
+  {
+   "path": "lint",
+   "code": 2,
+   "tests": 0
   }
  ],
  "clones": [
@@ -94,8 +99,8 @@
    "internal/ui/switcher.go:180,185"
   ]
  ],
- "funcs": 1435,
- "avg_cyclo": 5.42,
+ "funcs": 1469,
+ "avg_cyclo": 5.43,
  "hot": [
   {
    "score": 103,
@@ -167,11 +172,11 @@
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1568
+   "lines": 1596
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1396
+   "lines": 1440
   },
   {
    "file": "internal/ui/view.go",
