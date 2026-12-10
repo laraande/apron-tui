@@ -17,9 +17,14 @@ import (
 // handler: ui.RunShell runs Bubble Tea without its own
 // (tea.WithoutSignalHandler), which would quit the UI on a SIGINT in the
 // moment tea.Exec gives the terminal back (TestRunShellLeavesSignalsToCaller).
+//
+// A signal after the one that ended the program kills the process, in
+// case shutdown stalls, except while something holds the router: then it
+// is dropped (hold).
 type interruptRouter struct {
-	mu sync.Mutex
-	to func() // the sign-in's cancel; nil: none runs
+	mu    sync.Mutex
+	to    func() // the sign-in's cancel; nil: none runs
+	holds int    // holds not released
 }
 
 // interrupts is the process's router (main).
@@ -37,33 +42,59 @@ func (r *interruptRouter) divert(cancel func()) (undo func()) {
 	}
 }
 
+// hold drops the signals that come after the one that ended the program,
+// until release is called, instead of letting them kill the process: the
+// UI restores the terminal before it exits (Bubble Tea's own handler did
+// the same), and a guest's token is stored whole (B7, N55; both found by
+// the M2.3d2 code review).
+func (r *interruptRouter) hold() (release func()) {
+	r.mu.Lock()
+	r.holds++
+	r.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			r.mu.Lock()
+			r.holds--
+			r.mu.Unlock()
+		})
+	}
+}
+
 // route reads sigs until done is closed: a SIGINT while one is diverted
-// goes there; any other signal calls end and returns.
-func (r *interruptRouter) route(sigs <-chan os.Signal, done <-chan struct{}, end func()) {
+// goes there; the first other signal calls end; a signal after that is
+// dropped while the router is held, and otherwise goes to kill, which
+// returns it its usual action.
+func (r *interruptRouter) route(sigs <-chan os.Signal, done <-chan struct{}, end func(), kill func(os.Signal)) {
+	ended := false
 	for {
 		select {
 		case <-done:
 			return
 		case s := <-sigs:
-			if s == os.Interrupt {
-				r.mu.Lock()
-				to := r.to
-				r.mu.Unlock()
-				if to != nil {
-					to()
-					continue
-				}
+			r.mu.Lock()
+			to, held := r.to, r.holds > 0
+			r.mu.Unlock()
+			switch {
+			case s == os.Interrupt && to != nil:
+				to()
+			case !ended:
+				ended = true
+				end()
+			case held:
+				// The terminal or a token is not safe yet.
+			default:
+				kill(s)
+				return
 			}
-			end()
-			return
 		}
 	}
 }
 
 // notifyContext is signal.NotifyContext for SIGINT and SIGTERM, with
-// SIGINT routed by r. After the signal that ends ctx, the signals are
-// no longer caught: a second one kills the process as usual, in case
-// shutdown stalls. stop ends ctx and the routing.
+// SIGINT routed by r. After the signal that ends ctx, the next one kills
+// the process as usual, in case shutdown stalls, unless r is held. stop
+// ends ctx and the routing.
 func notifyContext(parent context.Context, r *interruptRouter) (ctx context.Context, stop func()) {
 	ctx, cancel := context.WithCancel(parent)
 	sigs := make(chan os.Signal, 1)
@@ -77,7 +108,14 @@ func notifyContext(parent context.Context, r *interruptRouter) (ctx context.Cont
 			cancel()
 		})
 	}
-	go r.route(sigs, done, stop)
-	context.AfterFunc(ctx, stop)
+	kill := func(s os.Signal) {
+		// Not caught any more: sent again, it takes its usual action.
+		signal.Stop(sigs)
+		if p, err := os.FindProcess(os.Getpid()); err == nil {
+			_ = p.Signal(s)
+		}
+	}
+	go r.route(sigs, done, cancel, kill)
+	context.AfterFunc(parent, stop)
 	return ctx, stop
 }
