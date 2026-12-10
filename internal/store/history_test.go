@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -460,7 +461,7 @@ func TestN24_ForwardLastPagePastBeforeAccepted(t *testing.T) {
 
 func TestBadRequestBound(t *testing.T) {
 	res := page("", "", false)
-	if _, err := ValidatePage(&res, proto.History{After: "x"}); err != ErrBadRequest {
+	if _, err := ValidatePage(&res, proto.History{After: "x"}); !errors.Is(err, ErrBadRequest) {
 		t.Errorf("err = %v", err)
 	}
 }

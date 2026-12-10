@@ -180,7 +180,8 @@ func byLogID(recs []jsontext.Value) []jsontext.Value {
 		var h struct {
 			LogID string `json:"log_id"`
 		}
-		proto.Unmarshal(raw, &h)
+		// Best effort: a body of the wrong shape leaves LogID empty.
+		_ = proto.Unmarshal(raw, &h)
 		lg, _ := proto.ParseLogID(h.LogID)
 		ks[i] = keyed{lg, raw}
 	}
