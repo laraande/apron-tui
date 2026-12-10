@@ -660,6 +660,7 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 		// is cleared and recovers again.
 		l.store.RaiseFloor(room, pg.Bound)
 		l.store.MarkDiscarded(room)
+		l.st.noteCleared(room, "overtaken")
 		l.floors()
 		return
 	}

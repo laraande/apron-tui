@@ -493,10 +493,11 @@ func (l *loop) trackListed(joined map[string]bool) {
 	}
 	for id := range l.st.listedRooms {
 		if !joined[id] {
-			l.st.leftRead(id)
+			l.st.leftRead(id, "not-listed") // §4.2.1
 		}
 	}
 	for _, id := range sortedKeys(joined) {
+		l.st.noteListed(id)
 		if l.st.readsListed && !l.isThread(id) {
 			// N96: joined since the last listing, as while disconnected.
 			l.st.joinedRead(id)
@@ -676,6 +677,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	if ok && f > tip.Hi+1 {
 		l.store.Trim(room, f)
 		l.store.MarkDiscarded(room)
+		l.st.noteCleared(room, "floor-past-checkpoint")
 		ok = false
 	}
 	switch {
@@ -900,6 +902,7 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 			l.store.RaiseFloor(r.room, p.Bound)
 			l.store.Trim(r.room, p.Bound)
 			l.store.MarkDiscarded(r.room)
+			l.st.noteCleared(r.room, "overtaken")
 			l.fromNothing(t, r)
 			return
 		}
@@ -1051,7 +1054,9 @@ func (l *loop) knownOf(user string) map[string]proto.LogID {
 func (l *loop) forget(room string) {
 	// A room left or reset is opened again by watching it (N91).
 	delete(l.st.opened, room)
-	l.st.forgetRead(room)
+	// A room left already forgot its R (leftRead); one a full listing
+	// no longer names gets here first (§4.2.1).
+	l.st.forgetRead(room, "not-listed")
 	if l.st.known != nil {
 		delete(l.knownOf(l.st.userID), room)
 	}
@@ -1204,6 +1209,7 @@ func (l *loop) floors() {
 			if tip, ok := l.tip(id); ok && ri.Floor > tip.Hi+1 {
 				l.store.Trim(id, ri.Floor)
 				l.store.MarkDiscarded(id)
+				l.st.noteCleared(id, "floor-past-checkpoint")
 				l.enqueue(id)
 				continue
 			}
@@ -1367,7 +1373,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		tracked := l.tracked(id) != nil
 		// R goes with the room, tracked or not (found by the code
 		// review): a later join counts all it holds.
-		l.st.leftRead(id)
+		l.st.leftRead(id, "left") // §4.2.3
 		l.untrack(id, false)
 		l.store.ResetRoom(id)
 		delete(l.heads, id)
@@ -1375,10 +1381,18 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 			l.forget(id)
 		}
 	}
+	for _, id := range roomIDs(u.Updated) {
+		// A thread made while running comes as updated (§4.2.3): its
+		// title, parent and head, as a listing logs them.
+		if !slices.Contains(left, id) {
+			l.st.noteListed(id)
+		}
+	}
 	if l.listed {
 		for _, id := range roomIDs(u.Joined) {
 			// N39: a room in both joined and left is left.
 			if !slices.Contains(left, id) {
+				l.st.noteListed(id)
 				if l.st.readsListed && !l.isThread(id) {
 					// N96: all it holds is unread. A thread is read as
 					// before: it recovers when you open it.

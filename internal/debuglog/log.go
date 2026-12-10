@@ -25,6 +25,15 @@ const MaxSize = 10 << 20
 // FileName is the log's name in a server's state directory.
 const FileName = "debug.log"
 
+// ReadsFileName is the read-state log's name, next to the debug log, and
+// ReadsMaxSize its rotation size: always on, it records why each room's
+// read cursor and "new messages" divider are where they are, with ids and
+// reasons only (README, "Files"; docs/DESIGN.md §9.6).
+const (
+	ReadsFileName = "reads.log"
+	ReadsMaxSize  = 1 << 20
+)
+
 // Log is an open debug log. It is safe for concurrent use.
 type Log struct {
 	mu   sync.Mutex
@@ -69,11 +78,17 @@ func runID() string {
 // each rotates on its own. The first line names the server. A running
 // command re-creates a log that was removed.
 func OpenServer(stateDir, addr string) (*Log, error) {
+	return OpenServerFile(stateDir, addr, FileName, MaxSize)
+}
+
+// OpenServerFile is OpenServer for another log of the server's: name in
+// the same directory, rotated at max (ReadsFileName, ReadsMaxSize).
+func OpenServerFile(stateDir, addr, name string, max int64) (*Log, error) {
 	dir, err := persist.EnsureLogDir(stateDir, addr)
 	if err != nil {
 		return nil, err
 	}
-	l, err := Open(dir)
+	l, err := openIn(dir, name, max)
 	if err != nil {
 		return nil, err
 	}
@@ -93,11 +108,13 @@ func OpenServer(stateDir, addr string) (*Log, error) {
 
 // Open opens (or creates) FileName in dir, which is created with mode 0700
 // when it is missing. Both are checked as docs/DESIGN.md §9.6 says.
-func Open(dir string) (*Log, error) {
+func Open(dir string) (*Log, error) { return openIn(dir, FileName, MaxSize) }
+
+func openIn(dir, name string, max int64) (*Log, error) {
 	if err := persist.EnsureDir(dir); err != nil {
 		return nil, err
 	}
-	l := &Log{path: filepath.Join(dir, FileName), max: MaxSize, now: time.Now, run: runID()}
+	l := &Log{path: filepath.Join(dir, name), max: max, now: time.Now, run: runID()}
 	l.ensure = func() error { return persist.EnsureDir(dir) }
 	if err := l.open(); err != nil {
 		return nil, err
@@ -189,7 +206,13 @@ func (l *Log) Handler() slog.Handler {
 // Logger returns a logger over Handler. Commands use it rather than import
 // log/slog, which the cmd output check bans (its default logger writes to
 // stderr).
-func (l *Log) Logger() *slog.Logger { return slog.New(l.Handler()) }
+// A nil Log gives a nil logger, which callers take as none.
+func (l *Log) Logger() *slog.Logger {
+	if l == nil {
+		return nil
+	}
+	return slog.New(l.Handler())
+}
 
 type lineWriter struct{ l *Log }
 

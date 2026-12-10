@@ -1114,6 +1114,7 @@ Locations, honoring `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`:
   servers/<key>/tail-<name>.json 0600 checkpoints of a named `tail --resume`
   servers/<key>/tail-<name>.lock      advisory lock: one writer of tail-<name>.json
   logs/<key>/debug.log, .1     0600   only with --debug; one per server, rotated (D§9.6)
+  logs/<key>/reads.log, .1     0600   always, in the UI: the read-state log; 1 MiB, rotated (D§9.6)
 ```
 
 `<key>` is the first 16 hex digits of SHA-256 of the normalized server address
@@ -3802,6 +3803,24 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   print a capability URL. One helper in `livetext` unwraps `*url.Error` and
   replaces the URL with its origin. Every error from `livetext` passes through
   it before it is shown, printed, or logged.
+- **The read-state log** (`logs/<key>/reads.log`, D§6.2) is always on in
+  the UI. It is written by the same code as `debug.log` (the `opened`
+  header, `run` on every line, redaction and ASCII escaping, the same
+  rotation, at 1 MiB), and records why each room's read cursor `R` and its
+  divider are where they are (D§4.5): the saved cursors loaded, each
+  connection going Live, each listed or updated room (title, head,
+  parent), each `R` set (`first-recovery`, `failed-recovery`,
+  `direct-start`, `thread-opened`, `was-direct`, `joined`,
+  `account-change`; `failed` when its recovery failed), moved by a read,
+  or forgotten (`left`, `not-listed`, `restarted-log`, `account-change`),
+  each room whose history was discarded (`room-cleared`:
+  `floor-past-checkpoint` or `overtaken`; `R` stays), each message a
+  direct room counts (`edit` when its snapshot is a later one than its
+  creation, `moved` when it was moved in), each ring, each divider placed,
+  and each cursor saved to `state.json`. Ids, counts and reasons only: no
+  message text or tokens, and no user names beyond what a room's title
+  holds. A log that cannot be opened is skipped, as a debug log is; a
+  write error is dropped.
 - **`--debug`** writes frames to the server's `debug.log`
   (`logs/<key>/debug.log`, D§6.2: the same key as `servers/<key>/`, in its
   own tree, so `logout` leaves it and it is never taken for a stored

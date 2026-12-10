@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"log/slog"
 	"os/exec"
 	"slices"
 	"strings"
@@ -39,6 +40,10 @@ type Server struct {
 	Problem string
 	// State is the server's saved state (state.json); nil saves nothing.
 	State State
+	// ReadLog is the server's read-state log (reads.log): where the
+	// divider goes, and what is saved, with ids only (state.go); nil for
+	// none.
+	ReadLog *slog.Logger
 	// Note, when not empty, is said once in a notice: as why nothing is
 	// saved.
 	Note string
@@ -177,6 +182,7 @@ type server struct {
 	// noSave says the identity is a guest that is new on each connection,
 	// whose state could never be used (state.go).
 	saved       State
+	rlog        *slog.Logger // Server.ReadLog
 	savedRead   map[string]store.LogID
 	noSave      bool
 	restoreRead bool // the last run's room was read (state.go)

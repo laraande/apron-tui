@@ -187,7 +187,9 @@ func (m *Shell) readCurrent() {
 	if !was && m.pv.opened && r.read.unread > 0 {
 		// Where the last run read to stays marked (found by the code and
 		// spec reviews: the first key in the restored room moved it).
-		p.setDiv(m.divFor(m.cur, r))
+		div := m.divFor(m.cur, r)
+		m.noteDivider("back-in-view", r, div)
+		p.setDiv(div)
 	}
 	// N97: read only once the newest message is drawn, and up to it.
 	items := m.items()
@@ -218,6 +220,14 @@ func (m *Shell) readCurrent() {
 		}
 		r.read.edited = 0
 	}
+}
+
+// noteDivider logs where the current room's divider goes, and from what:
+// this run's R and the last run's saved cursor (divFor).
+func (m *Shell) noteDivider(why string, r *room, div store.LogID) {
+	s := &m.servers[m.cur.srv]
+	s.note("divider", "room", m.cur.id, "why", why, "div", div, "r", r.read.r,
+		"saved", s.savedRead[m.cur.id], "unread", r.read.unread, "edited", r.read.edited)
 }
 
 // read tells the current room's session that it is read up to id, and
@@ -320,6 +330,7 @@ func (m *Shell) open(w, n int) {
 	// After a restart, the divider goes where the last run read to, though
 	// what the room held at start counts as read (state.go; N96).
 	div := m.divFor(m.cur, r)
+	m.noteDivider("opened", r, div)
 	p.setDiv(div)
 	items := m.items()
 	k := p.divK
