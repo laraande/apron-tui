@@ -208,14 +208,15 @@ class Refusals(Base):
 
     def test_protected_paths(self):
         for path in ("Makefile", ".claude/settings.json", "go.mod", "go.sum", ".github/workflows/ci.yml", "CLAUDE.md", "internal/ui/CLAUDE.md",
-                     "handcheck/handcheck.conf", "tools/pages-index/main.go", ".mcp.json", "protocol"):
+                     "handcheck/handcheck.conf", "tools/pages-index/main.go", ".mcp.json", "protocol",
+                     "docs/chain/proposals.md"):
             text = GOOD.replace("- `internal/ui`: the history and the popup.", "- `internal/ui`: the history; and `%s`." % path)
             self.assertProblem(text, "names a protected path")
         text = GOOD.replace("| C3 | The PLAN row is done | row | plan |", "| C3 | The PLAN row is done, `go.mod` too | row | plan |")
         self.assertProblem(text, "names a protected path")
         # A mention in prose, a slice's own scenario, the spec, nested tools/ and test names are fine.
         text = GOOD.replace("- `internal/ui`: the history and the popup.",
-                            "- `internal/ui`; `handcheck/m2.9e.hc`; `protocol/PROTOCOL.md`; `internal/x/tools/a.go`; `MakefileX`; TestGoMod.\n"
+                            "- `internal/ui`; `handcheck/m2.9e.hc`; `protocol/PROTOCOL.md`; `internal/x/tools/a.go`; `MakefileX`; `docs/CHAIN.md`; TestGoMod.\n"
                             "- No new module (go.mod unchanged); the hc rule (CLAUDE.md, Testing standard).")
         self.assertEqual(self.problems(text), [])
 

@@ -64,7 +64,7 @@ ANY_DECISION = re.compile(r"\bB[0-9]+\b")
 # A mention in prose is not a file to change, and passes.
 PROTECTED = re.compile(
     r"^(?:(?:.*/)?CLAUDE(?:\.local)?\.md|\.claude(?:/.*)?|\.mcp\.json|(?:GNU)?Makefile|tools(?:/.*)?"
-    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|go\.work(?:\.sum)?|vendor(?:/.*)?|protocol/?)$"
+    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|go\.work(?:\.sum)?|vendor(?:/.*)?|docs/chain(?:/.*)?|protocol/?)$"
 )
 
 # A best-effort scan for the common leaks, not a guarantee: a host written

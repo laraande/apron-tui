@@ -20,7 +20,7 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
     protected path (docs/CHAIN.md, Safety: CLAUDE.md anywhere,
     CLAUDE.local.md, .claude/, .mcp.json, Makefile, GNUmakefile, tools/,
     handcheck/handcheck.conf, .github/, go.mod, go.sum, go.work,
-    go.work.sum, vendor/, protocol).
+    go.work.sum, vendor/, docs/chain/, protocol).
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -60,9 +60,10 @@ MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 # change them. CLAUDE.md counts anywhere; the protocol submodule pointer
 # shows as the path "protocol". make reads GNUmakefile before Makefile, and
 # Go builds vendor/ and a go.work's modules without go.sum's check.
+# docs/chain/ holds the proposals ledger, whose rows only the user declines.
 PROTECTED_FILES = {"CLAUDE.local.md", ".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
                    "go.mod", "go.sum", "go.work", "go.work.sum", "protocol"}
-PROTECTED_DIRS = (".claude/", "tools/", ".github/", "vendor/")
+PROTECTED_DIRS = (".claude/", "tools/", ".github/", "vendor/", "docs/chain/")
 # git options that take a value as the next word, before the subcommand
 GIT_GLOBAL_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 # git push options that take a value as the next word
