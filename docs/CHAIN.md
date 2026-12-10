@@ -454,7 +454,9 @@ The brief is pinned in every stage (security review of the validator, L3):
   in stage 2 you start the workflow, so approving those arguments is
   agreeing that brief. `check_validation.py prepare` (in the preflight
   and at every validation) refuses the run if that commit is not on the
-  branch after `base`, if another brief changes before it, if anything
+  branch after `base`, if another brief changes before it, if a commit
+  from the brief's first through it changes anything but the brief
+  (commits before the brief's first, a draft mockup PR's, may), if anything
   under `docs/briefs/` changes after it or is uncommitted, and it reads
   the brief, the PLAN row it is checked against and the mockup at that
   commit. So
