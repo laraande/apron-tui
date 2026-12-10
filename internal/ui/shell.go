@@ -137,6 +137,7 @@ type server struct {
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
+	noted       string // the last Server.Note shown, so it is shown once
 	askInsecure bool   // waits for the N79 question (Server.Ask; signin.go)
 	insecureYes bool   // N79: said yes to this run; not asked again
 	// guest: the account is a guest without a token, new on every

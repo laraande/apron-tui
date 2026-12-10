@@ -809,3 +809,73 @@ func TestN79_UIQuestionCtrlCQuitsWhileSettling(t *testing.T) {
 		t.Error("Ctrl+C in the first 500 ms does not quit")
 	}
 }
+
+// The note that says why a server's state is not saved (Server.Note)
+// reaches the user however the server connects in the run: after a yes
+// to the N79 question, after a sign-in from its signed-out row, and once
+// only after a sign-in from the welcome screen (found by the M2.3d2 code
+// review).
+func TestSignInConnectKeepsStateNote(t *testing.T) {
+	const note = "another apron-tui runs for this server; this one saves no state"
+	withNote := func(fa *fakeAccounts) {
+		fa.server = func(addr string) Server {
+			return Server{Address: addr, Session: &client.Session{}, Note: note}
+		}
+	}
+	count := func(m *Shell) int {
+		n := 0
+		for _, p := range m.panes {
+			for _, o := range p.own {
+				if o.text == note {
+					n++
+				}
+			}
+		}
+		for _, p := range m.pending {
+			if p.text == note {
+				n++
+			}
+		}
+		return n
+	}
+	t.Run("N79 yes", func(t *testing.T) {
+		m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+		withNote(withAccounts(m, SignInOutcome{}))
+		m.Init()
+		keys(settled(m), "y")
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	t.Run("signed-out row", func(t *testing.T) {
+		m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+		withNote(fa)
+		finish(t, m, keys(m, "enter"))
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	t.Run("welcome", func(t *testing.T) {
+		m := shellWith(Options{}, 72, 18, nil)
+		withNote(withAccounts(m, SignInOutcome{User: ada()}))
+		keys(m, typed("chat.example")...)
+		finish(t, m, keys(m, "enter"))
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	// A state that cannot be opened is not cached (uiAccounts.open), so
+	// each sign-in brings the note again: it is shown once (found by the
+	// d2 fix PR's code review).
+	t.Run("signed in again", func(t *testing.T) {
+		m, _ := outShell(Options{}, 100, 20)
+		for range 2 {
+			m.servers[0].session = nil
+			m.connect(0, Server{Address: m.servers[0].addr, Note: note})
+			m.placePending()
+		}
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+}

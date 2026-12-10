@@ -174,7 +174,8 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	i := d.i
 	if i < 0 {
 		m.welcome, m.addr, m.welcomeSays = false, nil, nil
-		i = m.addServer(Server{Address: d.addr, State: srv.State, Note: srv.Note})
+		// srv.Note is pended by connect, as for any server.
+		i = m.addServer(Server{Address: d.addr, State: srv.State})
 		m.servers[i].insecureYes = d.insecure
 	}
 	cmd := m.connect(i, srv)
@@ -211,13 +212,23 @@ func (m *Shell) addServer(s Server) int {
 		signedOut: s.Session == nil && s.Problem == "" && !s.Ask, problem: s.Problem, saved: s.State,
 		askInsecure: s.Ask})
 	i := len(m.servers) - 1
-	if s.Note != "" {
-		m.pend(pendNote{srv: i, text: s.Note})
-	}
+	m.noteState(i, s.Note)
 	if s.Ask {
 		m.asks = append(m.asks, i)
 	}
 	return i
+}
+
+// noteState says note, why server i's state is not saved, unless it
+// said the same before: a state that cannot be opened is not cached, so
+// each sign-in brings the note again (found by the d2 fix PR's code
+// review).
+func (m *Shell) noteState(i int, note string) {
+	if note == "" || note == m.servers[i].noted {
+		return
+	}
+	m.servers[i].noted = note
+	m.pend(pendNote{srv: i, text: note})
 }
 
 // connect puts srv's session in place for server i, which has none
@@ -229,6 +240,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	if srv.Session == nil && srv.Problem != "" {
 		m.pend(pendNote{srv: i, anyRoom: true, text: s.name().String() + " is not connected: " + srv.Problem})
 	}
+	// Why its state is not saved (openState), as addServer says it for a
+	// server listed at the start (found by the M2.3d2 code review).
+	m.noteState(i, srv.Note)
 	if srv.Session == nil && old != nil {
 		// No session to take the outbox over: keep the one that ended
 		// signed out, so its rows stay where R and x act on them.
