@@ -74,6 +74,44 @@ func TestUISignInRuns(t *testing.T) {
 	}
 }
 
+// V-UX-11: started from the UI, login asks its scheme question on the
+// plain terminal, under the header, and takes the answer typed there
+// (found by the validator).
+func TestUISignInAsksScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	a, _, sd := uiSignInAccounts(t, false)
+	ft := newFakeTerm(true)
+	t.Cleanup(func() { ft.w.Close() })
+	a.term = ft
+	c := a.accounts().SignIn(srv.URL, false)
+	var term syncBuf
+	c.SetStdout(&term)
+	done := make(chan error, 1)
+	go func() { done <- c.Run() }()
+	conn := srv.Accept()
+	conn.SendServer(guestServer)
+	waitFor(t, &term, "Sign in with: [p] passkey  [g] guest\r\n")
+	waitFor(t, &term, "Enter = passkey > ")
+	if !strings.HasPrefix(term.String(), "Signing in to "+srv.URL+" · Ctrl+C cancels\n") {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	ft.typeKeys(t, "g")
+	f, p := expectAuth(t, conn)
+	if p.Scheme != "guest" {
+		t.Errorf("auth %s", f.Params)
+	}
+	conn.Reply(f.ID, `{"you":{"user_id":"g1","name":"Guest"}}`)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if o := c.Outcome(); o.User == nil || o.User.UserID != "g1" || o.Cancelled {
+		t.Errorf("outcome %+v", o)
+	}
+	if _, ok := storedAccount(t, sd, srv.URL); !ok {
+		t.Error("nothing stored")
+	}
+}
+
 // The sign-in uses the UI's directories and variables, not the
 // process's.
 func TestUILoginEnvUsesUIEnv(t *testing.T) {
@@ -149,6 +187,28 @@ func TestUISignInOutcomes(t *testing.T) {
 	c.Run()
 	if o := c.Outcome(); o.User != nil || !o.Cancelled {
 		t.Errorf("cancelled: %+v", o)
+	}
+}
+
+// S-M11: the address in the header is drawn through sanitize, and so is
+// what login prints after it and the reason it gives the UI (found by the
+// validator).
+func TestUISignInSanitizesAddress(t *testing.T) {
+	a, _, _ := uiSignInAccounts(t, false)
+	c := a.accounts().SignIn("wss://127.0.0.1:1/\x1b[2J\x1b]0;pwned\x07\u202e\u009b", false)
+	var term bytes.Buffer
+	c.SetStdout(&term)
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(term.String(), "Signing in to wss://127.0.0.1:1/") {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	o := c.Outcome()
+	for what, s := range map[string]string{"terminal": term.String(), "reason": o.Reason, "notes": strings.Join(o.Notes, "\n")} {
+		if strings.ContainsAny(s, "\x1b\x07\u202e\u009b") {
+			t.Errorf("%s holds control characters: %q", what, s)
+		}
 	}
 }
 

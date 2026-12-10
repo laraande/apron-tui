@@ -120,6 +120,44 @@ func TestSignInFromWelcome(t *testing.T) {
 	}
 }
 
+// B5, N55: with a room in view, each of login's notices becomes one of
+// the client's notices in that room, under the apron-tui header, whether
+// the sign-in signed in or failed; none is left held.
+func TestSignInNoticesInRoomInView(t *testing.T) {
+	notes := []string{"This token is the only way back.", "servers.toml was not updated"}
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+	}{
+		{"signed in", SignInOutcome{User: ada(), Notes: notes}},
+		{"failed", SignInOutcome{Reason: "connection refused", Notes: notes}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := signedOutShell(t, tc.out)
+			finish(t, m, keys(m, "enter"))
+			if m.cur != (roomRef{0, "general"}) {
+				t.Fatalf("room in view %+v", m.cur)
+			}
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			if !slices.Equal(got, notes) {
+				t.Errorf("own notices in #general %q, want %q", got, notes)
+			}
+			if len(m.pending) != 0 {
+				t.Errorf("still held %+v", m.pending)
+			}
+			sc := plainScreen(m)
+			if !strings.Contains(sc, ownName) || !strings.Contains(sc, notes[0]) {
+				t.Errorf("screen:\n%s", sc)
+			}
+		})
+	}
+}
+
 // docs/DESIGN.md §7.1: a sign-in that fails keeps the typed address and
 // says why under the field, with its notes; a cancel says so there.
 func TestSignInWelcomeFails(t *testing.T) {
@@ -657,3 +695,4 @@ func TestSignInGolden(t *testing.T) {
 		})
 	}
 }
+

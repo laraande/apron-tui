@@ -20,6 +20,9 @@ type uiAccounts struct {
 	ascii bool // the header's separator
 	// login is login's environment on the terminal w.
 	login func(w io.Writer) loginEnv
+	// term is the terminal login reads; nil: the UI's stdin. Tests set
+	// it to answer login's questions.
+	term terminal
 	// states are the servers' saved states opened in this run, by
 	// address: one each, closed when the UI ends (uiWith).
 	states map[string]*uiState
@@ -107,7 +110,10 @@ func (c *uiSignIn) Run() error {
 	}
 	p.Printf("Signing in to %s%sCtrl+C cancels", sanitize.Line(c.addr), sanitize.Line(sep))
 	env := c.a.login(w)
-	env.term = stdTerminal{c.a.env.stdin}
+	env.term = c.a.term
+	if env.term == nil {
+		env.term = stdTerminal{c.a.env.stdin}
+	}
 	getenv := env.getenv
 	env.getenv = func(k string) string {
 		if k == "APRON_TOKEN" {
