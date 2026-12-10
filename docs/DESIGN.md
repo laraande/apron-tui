@@ -1685,6 +1685,49 @@ address = "wss://chat.example/ws"
   question ignores keys for its first 500 ms, also when it opens right
   after the answer to the one before, so a key typed before it showed
   does not answer it (B8; the user, 2026-12-09).
+- **Adding a server from the UI** (slice M2.3f, brief
+  `docs/briefs/M2.3f.md`; no mockup): the welcome screen shows only
+  while no server is listed, so the input takes `/add-server
+  <address>`, a command the client runs
+  itself (D§8.7, N116) and never sends. The address is read as the
+  welcome screen reads it (`auth.Normalize`); no address, or more than
+  one word, says `/add-server needs an address, for example /add-server
+  chat.example`, and one that does not normalize `not an address:
+  <reason>`, both warnings. A new address runs the sign-in above, after
+  the N79 question (`…: sign in? y/N`) for a `ws://` address of another
+  machine (a no is not remembered: a later `/add-server` asks again),
+  with an origin of its own: the outcome, a failure, a cancel and a no
+  go in the status bar, never under the welcome screen's field,
+  and `login`'s notices are `apron-tui` notices in the room in view (or
+  held for one), also when it did not sign in. On success the server
+  goes last in the sidebar, its session starts, and the view moves to
+  its first room when its first room list after the sign-in arrives,
+  once, unless the user moved first (to another room, or into the
+  sidebar cursor or the switcher), changed the draft of the room in view
+  (a key that types, deletes or recalls, a paste, or a send: from then
+  on the view never moves by itself, so a line being typed can't go to
+  the new server; B13), or the session ended. A list with no
+  room, or a connection that goes live without a list (N62; so a server
+  without `rooms`) ends the wait: later rooms never move the view. A
+  `server` frame without `rooms` does not: one may come before the
+  sign-in, with `rooms` only in the frame after it (§3.1).
+  Under an overlay, a popup or a question the move waits until the
+  input or selection mode is on top again (slice M2.3f, B11). An address
+  already listed is that server's, never a second row: signed out, or
+  with a stored account that cannot start (`not connected: <reason>`)
+  → its sign-in runs (as Enter on its row: as another user, the old
+  user's queued messages are dropped, with a notice); not connected by
+  an N79 no, or with its start-up question still queued → that question
+  (`…: connect? y/N`) now, a yes connecting it with its stored account
+  (with none left, its sign-in runs); connecting, live, waiting to
+  retry, or closed for good → `<server> is already listed`, and the
+  view moves to its first room. The line stays in the input after a
+  failure, a no, a cancel and a warning; on success (signed in, a yes,
+  or `already listed`) it leaves the input and is saved in the room's
+  input history as typed. Signed in, but the server cannot start
+  (`not connected: <reason>`, such as a state that cannot be read) is a
+  failure: the reason goes in the status bar, the line stays, and the
+  server is listed, so the line run again signs in to it.
 - `apron-tui login` also still works on its own, outside the UI.
 
 ### 7.2 Choosing a scheme
@@ -2284,6 +2327,7 @@ A test walks the binding table and fails if an action has only extras.
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
+| Add a server | `/add-server <address>`: sign in to a server while the UI runs (D§7.1) | - |
 | Redraw | `Ctrl+L` | - |
 | Quit | `Ctrl+C` (asks when the outbox is not empty), `/quit` | - |
 
@@ -2303,7 +2347,8 @@ A test walks the binding table and fails if an action has only extras.
   draft through the outbox (§5.4) with `format: "markdown"` and, until
   M3's completion, no `mentions`; line breaks at its end are dropped, and
   a draft of spaces and line breaks sends nothing. A line that starts
-  with one `/` is a command: until M3 only `/set return cr|lf` runs, and
+  with one `/` is a command: until M3 only `/set return cr|lf` and
+  `/add-server <address>` (D§7.1, slice M2.3f) run, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
@@ -2313,7 +2358,8 @@ A test walks the binding table and fails if an action has only extras.
   config restores the Slack habit: `Up` opens my last message for editing.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
-  outbox (`//topic` as `//topic`), and `/set return cr|lf` when it ran.
+  outbox (`//topic` as `//topic`), `/set return cr|lf` when it ran, and
+  `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A line Enter refused (a command not sent, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
   stays. One history per room, keyed by the server's normalized address
@@ -2737,9 +2783,19 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
 | `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/read [all]`, `/set return cr\|lf` | Local | - | - |
+| `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)`. Without: the local help overlay. | - | - |
+
+**Commands from a server.** The tables above are for what the user
+types. A command that comes from a server, as a button of an `actions`
+embed (C.3), never runs a client-side command (such as `/add-server`,
+`/set return` or `/upload`): it goes to the server as a `command`
+request, where it reaches the server's own command of that name. One
+that matches a spec request (`/join`, `/leave`, ...) still goes as that
+request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
+this is the rule they follow (slice M2.3f, NOTES N116).
 
 **Sending a file** (`/upload`). The file must be on the machine that runs
 apron-tui: under rex the phone or the Mac is often another machine, so a

@@ -92,6 +92,12 @@ func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		m.lastEnter, m.justCR = m.clock(), true
 		return m.answer(false)
 	case "ctrl+j":
+		if m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow {
+			// The \n of the \r\n that opened the question (a line such as
+			// /add-server run by Return): the same press, as in
+			// keyNewline, not an answer (found by the M2.3f code review).
+			return nil
+		}
 		if !m.enhanced && m.returnLF() {
 			return m.answer(false) // Return, where it sends \n
 		}

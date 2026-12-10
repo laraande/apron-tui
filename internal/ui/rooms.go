@@ -482,6 +482,7 @@ func (m *Shell) goTo(ref roomRef) {
 	if ref == m.cur {
 		return
 	}
+	m.following = false // B8: the view is the user's (signin.go)
 	if m.roomOf(m.cur) != nil {
 		m.recent = slices.DeleteFunc(m.recent, func(r roomRef) bool { return r == m.cur || r == ref })
 		m.recent = slices.Insert(m.recent, 0, m.cur)

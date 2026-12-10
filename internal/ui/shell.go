@@ -389,6 +389,17 @@ type Shell struct {
 	asks       []int
 	start      func(i int, s *client.Session)
 	execSignIn func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
+	// following: the view moves to the first room of server follow,
+	// added by /add-server, when its first room list comes, unless the
+	// user moves first (slice M2.3f, B8, B11; signin.go). followDue: that
+	// list came with a room, and the move waits for the input or
+	// selection mode to be on top.
+	follow    int
+	following bool
+	followDue bool
+	// insecureYes: the new addresses /add-server had a yes to the N79
+	// question for, this run, by normalized address (B4; signin.go).
+	insecureYes map[string]bool
 }
 
 // NewShell returns the shell for servers; with none, it opens on the
@@ -430,8 +441,11 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	input := m.attend(msg)
 	var cmd tea.Cmd
 	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) {
+		was := m.draft
 		cmd = m.update(msg)
+		m.editEndsFollow(msg, was)
 	}
+	m.followAdded()
 	m.settleRooms()
 	if m.swapDraft() {
 		// The sidebar's window follows the new room's input height.
@@ -642,6 +656,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.OutboxChanged:
 		return m.outboxEvent(msg.i, ev)
 	}
+	m.followEvent(msg.i, msg.ev)
 	return nil
 }
 
@@ -712,6 +727,20 @@ func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 // handles a: exactly the rows marked works (TestHelpListsWorkingBindings).
 func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch a {
+	case actSwitcher, actNextRoom, actPrevRoom, actRoomByNumber, actRooms,
+		actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
+		// The user moves, or goes to choose a room: a server /add-server
+		// added no longer takes the view (B8). A key that moves nothing
+		// (a number with no row, a heading, the room in view) does not.
+		cur, cursor, head, top := m.cur, m.cursor, m.cursorHead, m.top()
+		defer func() {
+			moved := top == modeRooms && (m.cursor != cursor || m.cursorHead != head)
+			if moved || m.cur != cur || m.top() != top {
+				m.following = false
+			}
+		}()
+	}
+	switch a {
 	case actQuit:
 		// With posts in the outbox it asks first (outbox.go).
 		return m.quit(), true
@@ -729,8 +758,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.lineDown()
 	case actDeleteLine:
 		m.deleteLine()
-	case actSetReturn:
-		// A command (/set return), run from the input (input.go).
+	case actSetReturn, actAddServer:
+		// A command (/set return, /add-server), run from the input
+		// (input.go).
 	case actRedraw:
 		return tea.ClearScreen, true
 	case actHelp:

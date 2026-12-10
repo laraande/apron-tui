@@ -1,0 +1,13 @@
+[2m↑ 4 more[m                [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mHome Lab[m                [2m│[m                                                                           
+[2mhome.example[m            [2m│[m                                                                           
+[7m8 [m[7m#rm-1a07d4[m[7m           [m [2m│[m                                                                           
+[2m↓ 4 more[m                [2m│[m                                                                           
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m INSERT [m Home Lab is already listed                                        [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,10

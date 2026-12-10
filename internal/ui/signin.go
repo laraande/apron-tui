@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -30,7 +32,7 @@ import (
 // N79: a ws:// address of another machine asks first, in the status bar:
 // before a sign-in to it, and at the start for each such server listed
 // with an account, one at a time, on every run. A no leaves it `not
-// connected` for this run.
+// connected` for this run; /add-server asks again (slice M2.3f, B3, B10).
 
 // Accounts signs in and connects servers for the shell; cmd/apron-tui
 // gives it, as it gives the sessions. (A pointer keeps Options
@@ -71,15 +73,30 @@ type SignInOutcome struct {
 	Notes []string
 }
 
-// signInDone: the sign-in to addr for server i (-1: from the welcome
-// screen) ended; err is the terminal's, from tea.Exec.
+// signInDone: the sign-in to addr for server i (-1: a new address) ended;
+// err is the terminal's, from tea.Exec. add is the /add-server line it
+// ran for (slice M2.3f); nil: the welcome screen (i -1) or a signed-out
+// row.
 type signInDone struct {
 	i        int
 	addr     string
 	insecure bool
+	add      *addLine
 	out      SignInOutcome
 	err      error
 }
+
+// addLine is the /add-server line a sign-in or question runs for (slice
+// M2.3f): as typed, and the room whose draft it is. Its outcome goes in
+// the status bar, never under the welcome screen's field.
+type addLine struct {
+	text string
+	at   roomRef
+}
+
+// fromWelcome reports whether a sign-in to server i (-1: a new address)
+// is the welcome screen's.
+func fromWelcome(i int, add *addLine) bool { return i < 0 && add == nil }
 
 // insecureNo is why a server the user said no to is not connected (N79).
 // A no is not remembered, unlike a yes: the next Enter or sign-in asks
@@ -89,16 +106,21 @@ const insecureNo = "insecure connection (ws:// to another machine)"
 
 // signIn runs the sign-in to addr for server i (-1: from the welcome
 // screen), asking first about a ws:// address of another machine (N79).
-func (m *Shell) signIn(i int, addr string) tea.Cmd {
+func (m *Shell) signIn(i int, addr string) tea.Cmd { return m.signInFor(i, addr, nil) }
+
+// signInFor runs the sign-in to addr for server i (-1: a new address), for
+// the /add-server line add (nil: the welcome screen or a signed-out row).
+func (m *Shell) signInFor(i int, addr string, add *addLine) tea.Cmd {
 	if m.signing {
 		return nil
 	}
 	if !auth.IsInsecure(addr) {
-		return m.runSignIn(i, addr, false)
+		return m.runSignIn(i, addr, false, add)
 	}
-	if i >= 0 && m.servers[i].insecureYes {
-		// N79: a yes holds for the run.
-		return m.runSignIn(i, addr, true)
+	if (i >= 0 && m.servers[i].insecureYes) || (i < 0 && add != nil && m.insecureYes[addr]) {
+		// N79: a yes holds for the run (B4: also for a new address whose
+		// sign-in failed or was cancelled).
+		return m.runSignIn(i, addr, true, add)
 	}
 	a := sanitize.Line(addr).String()
 	m.ask(&confirmState{
@@ -108,11 +130,16 @@ func (m *Shell) signIn(i int, addr string) tea.Cmd {
 		yes: func() tea.Cmd {
 			if i >= 0 {
 				m.servers[i].insecureYes = true
+			} else if add != nil {
+				if m.insecureYes == nil {
+					m.insecureYes = map[string]bool{}
+				}
+				m.insecureYes[addr] = true
 			}
-			return m.runSignIn(i, addr, true)
+			return m.runSignIn(i, addr, true, add)
 		},
 		no: func() tea.Cmd {
-			if i < 0 {
+			if fromWelcome(i, add) {
 				m.welcomeSays = []string{"not connected: " + insecureNo}
 				return nil
 			}
@@ -123,11 +150,11 @@ func (m *Shell) signIn(i int, addr string) tea.Cmd {
 }
 
 // runSignIn gives the terminal to the sign-in.
-func (m *Shell) runSignIn(i int, addr string, insecure bool) tea.Cmd {
+func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.Cmd {
 	a := m.opts.Accounts
 	if a == nil || a.SignIn == nil || a.Connect == nil {
 		why := "signing in from here is not available: run apron-tui login " + addr
-		if i < 0 {
+		if fromWelcome(i, add) {
 			m.welcomeSays = []string{why} // the welcome screen has no notices
 			return nil
 		}
@@ -141,7 +168,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool) tea.Cmd {
 		run = tea.Exec
 	}
 	return run(c, func(err error) tea.Msg {
-		return signInDone{i: i, addr: addr, insecure: insecure, out: c.Outcome(), err: err}
+		return signInDone{i: i, addr: addr, insecure: insecure, add: add, out: c.Outcome(), err: err}
 	})
 }
 
@@ -161,11 +188,13 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 				says[0] = "the sign-in failed"
 			}
 		}
-		if d.i < 0 {
+		if fromWelcome(d.i, d.add) {
 			// Under the welcome screen's field, the address kept.
 			m.welcomeSays = append(says, o.Notes...)
 			return nil
 		}
+		// A listed server's notes, or (B7) an address not listed, which
+		// has no rooms of its own: in the room in view, or held for one.
 		for _, n := range o.Notes {
 			m.pend(pendNote{srv: d.i, anyRoom: true, text: n})
 		}
@@ -177,10 +206,18 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	srv := m.opts.Accounts.Connect(d.addr, d.insecure)
 	i := d.i
 	if i < 0 {
-		m.welcome, m.addr, m.welcomeSays = false, nil, nil
-		// srv.Note is pended by connect, as for any server.
+		if d.add == nil {
+			m.welcome, m.addr, m.welcomeSays = false, nil, nil
+		}
+		// Last in the sidebar (B8). srv.Note is pended by connect, as for
+		// any server.
 		i = m.addServer(Server{Address: d.addr, State: srv.State})
 		m.servers[i].insecureYes = d.insecure
+		if d.add != nil {
+			// B8: the view moves to its first room when it comes, unless
+			// the user moves first (followAdded).
+			m.follow, m.following, m.followDue = i, true, false
+		}
 	}
 	notes := o.Notes
 	if dropped := m.dropOtherUsers(i, srv, o); dropped != "" {
@@ -189,6 +226,20 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	cmd := m.connect(i, srv)
 	for _, n := range notes {
 		m.pend(pendNote{srv: i, anyRoom: true, text: n})
+	}
+	if d.add != nil && srv.Session == nil && srv.Problem != "" {
+		// B5, B6: signed in, but the server cannot start (the pane says
+		// why, connect): a failure, as askConnect's yes that cannot
+		// connect: the reason in the status bar and the line kept. Run
+		// again, the line signs in to the listed server (B10). Found by
+		// the M2.3f pr-ready code review.
+		if m.follow == i {
+			m.following = false
+		}
+		return tea.Batch(cmd, m.sayErr(srv.Problem))
+	}
+	if d.add != nil {
+		m.addDone(d.add, i, o)
 	}
 	text := "signed in as " + sanitize.Name(nameOf(*o.User), o.User.UserID).String() +
 		" (@" + sanitize.Ident(o.User.UserID).String() + ")"
@@ -336,6 +387,13 @@ func (m *Shell) nextAsk() {
 	}
 	i := m.asks[0]
 	m.asks = m.asks[1:]
+	m.askConnect(i, nil)
+}
+
+// askConnect asks the N79 question for listed server i, which has an
+// account: a yes connects it with that account, no sign-in. add is the
+// /add-server line that asks it again (B3, B10); nil: the start's.
+func (m *Shell) askConnect(i int, add *addLine) {
 	addr := m.servers[i].addr
 	a := sanitize.Line(addr).String()
 	m.ask(&confirmState{
@@ -343,16 +401,47 @@ func (m *Shell) nextAsk() {
 		short:    "insecure connection: connect? y/N",
 		settle:   true,
 		yes: func() tea.Cmd {
-			m.servers[i].insecureYes = true
-			if a := m.opts.Accounts; a != nil && a.Connect != nil {
-				return m.connect(i, a.Connect(addr, true))
+			a := m.opts.Accounts
+			if a == nil || a.Connect == nil {
+				// B5: nothing connected, the line kept; B6: the
+				// /add-server line says why, as runSignIn does (found by
+				// the M2.3f code and spec reviews).
+				if add != nil {
+					return m.sayErr("signing in from here is not available: run apron-tui login " + addr)
+				}
+				return nil
 			}
-			return nil
+			srv := a.Connect(addr, true)
+			m.servers[i].insecureYes = true
+			cmd := m.connect(i, srv)
+			if add == nil {
+				return cmd
+			}
+			if srv.Session == nil && srv.Problem == "" {
+				// No stored account any more: the server is signed out,
+				// so its sign-in runs, as B3 says for a signed-out server,
+				// with this yes (found by the M2.3f code review).
+				return tea.Batch(cmd, m.runSignIn(i, addr, true, add))
+			}
+			if srv.Session == nil {
+				// B5, B6: not connected (the pane says why, connect): a
+				// failure, the reason in the status bar and the line kept.
+				return tea.Batch(cmd, m.sayErr(srv.Problem))
+			}
+			m.addDone(add, -1, SignInOutcome{}) // B5: a yes that connects is a success
+			return cmd
 		},
 		no: func() tea.Cmd {
 			s := &m.servers[i]
-			s.askInsecure, s.problem = false, insecureNo
-			m.pend(pendNote{srv: i, anyRoom: true, text: s.name().String() + " is not connected: " + insecureNo})
+			if s.askInsecure {
+				// The start's question, answered now.
+				s.askInsecure, s.problem = false, insecureNo
+				m.pend(pendNote{srv: i, anyRoom: true, text: s.name().String() + " is not connected: " + insecureNo})
+			}
+			if add != nil {
+				// B3: as it was, the line kept (B5).
+				return m.say("not connected: "+insecureNo, stFaint)
+			}
 			return nil
 		},
 	})
@@ -363,6 +452,161 @@ func (m *Shell) nextAsk() {
 // sidebar and the pane offer Enter (docs/DESIGN.md §7.1).
 func (m *Shell) enterSignsIn(i int) bool {
 	return m.top() == modeInput && len(m.draft) == 0 && m.signInTarget() == i
+}
+
+// addUsage is what /add-server without one address says (B2).
+const addUsage = "/add-server needs an address, for example /add-server chat.example"
+
+// addServerLine runs /add-server <address>, typed as text and split into
+// f (slice M2.3f, B1–B3, B10). It is never sent to a server (B9, N116).
+func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
+	if len(f) != 2 || strings.Contains(text, "\n") {
+		// One address on the command's own line: a line break is not a
+		// space between words (B2).
+		return m.say(addUsage, stWarn)
+	}
+	// As the welcome screen reads it (B2).
+	addr, err := auth.Normalize(strings.TrimSpace(f[1]))
+	if err != nil {
+		return m.say("not an address: "+err.Error(), stWarn)
+	}
+	add := &addLine{text: text, at: m.draftAt}
+	i := slices.IndexFunc(m.servers, func(s server) bool { return s.addr == addr })
+	if i < 0 {
+		// B4: a ws:// address of another machine asks first (signInFor).
+		return m.signInFor(-1, addr, add)
+	}
+	s := &m.servers[i]
+	switch {
+	case s.signedOut:
+		// B3: signed out, as Enter on its row; the new session takes
+		// over the old one's outbox (connect).
+		return m.signInFor(i, s.addr, add)
+	case s.session != nil:
+		// B3, B10: connecting, live, waiting to retry, or closed for
+		// good before its first sign-in.
+	case s.problem == insecureNo || s.askInsecure:
+		// B3: an N79 no of this run, asked again; B10: its start-up
+		// question, still in the queue, asked now and taken out of it.
+		m.asks = slices.DeleteFunc(m.asks, func(j int) bool { return j == i })
+		m.askConnect(i, add)
+		return nil
+	default:
+		// B10: a stored account that cannot start (not connected: the
+		// reason): its sign-in runs.
+		return m.signInFor(i, s.addr, add)
+	}
+	m.addDone(add, -1, SignInOutcome{})
+	if r, ok := m.firstRoom(i); ok {
+		m.goTo(r)
+	}
+	return m.say(s.name().String()+" is already listed", stPlain)
+}
+
+// addDone is an /add-server line that succeeded (B5): it leaves the
+// input of the room it was typed in, and is saved in that room's input
+// history as typed. A sign-in to server i with outcome o (i -1 for none)
+// that ends it, typed on i's own rows, saves it for o's user: the
+// session's SignedIn, which names that user, comes later. A guest
+// without a stored token is named only by that SignedIn (N118), so the
+// line is not saved for the user before it.
+func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
+	is := func(d []rune) bool { return strings.TrimRight(string(d), "\n") == a.text }
+	if m.draftAt == a.at {
+		if is(m.draft) {
+			m.draft, m.back, m.inTop = nil, 0, 0
+		}
+	} else if d, ok := m.drafts[a.at]; ok && is(d.text) {
+		delete(m.drafts, a.at)
+	}
+	k, ok := m.histKeyOf(a.at)
+	if i >= 0 && a.at.srv == i && o.User != nil {
+		user := o.User.UserID
+		if o.Guest {
+			user = ""
+		}
+		if user != m.servers[i].youID {
+			k, ok = m.histKeyAs(a.at, user)
+		}
+	}
+	if ok {
+		m.history.add(k, a.text, m.historyLimit())
+	}
+}
+
+// followEvent notes, for the server /add-server added, whether its first
+// room list after the sign-in came with a room (B8, B11): the move is
+// then due (followAdded). A list with no room, or the connection going
+// live without a list (N62) ends the wait: rooms that come later do not
+// take the view. A server frame without rooms does not end it: one may
+// come before the sign-in, and rooms only in the frame after it (§3.1);
+// a server with no rooms at all goes live without a list.
+func (m *Shell) followEvent(i int, ev client.Event) {
+	if !m.following || m.followDue || i != m.follow {
+		return
+	}
+	switch ev := ev.(type) {
+	case client.RoomsListed:
+		if ev.Partial {
+			return // N6: rooms learned without rooms, not a list
+		}
+		_, m.followDue = m.firstRoom(i)
+		m.following = m.followDue
+	case client.StateChanged:
+		if ev.State == client.Live && !m.servers[i].listed {
+			m.following = false
+		}
+	}
+}
+
+// editEndsFollow ends the wait for the first room of the server
+// /add-server added when msg, a key or a paste, changed the draft of the
+// room in view (was: the draft before it): typed or deleted text, a
+// recalled line, or a send, which empties it. From then on the view never
+// moves by itself, so a line being typed can't go to the new server.
+// B13 (brief M2.3f). The /add-server line leaving the input on success
+// (B5, addDone) comes with the sign-in's outcome, not a key, so it does
+// not count. The draft is never changed in place (insert): a changed one
+// is another array or length.
+func (m *Shell) editEndsFollow(msg tea.Msg, was []rune) {
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg:
+		if first(was) != first(m.draft) || len(was) != len(m.draft) {
+			m.following = false
+		}
+	}
+}
+
+// followAdded moves the view to the first room of the server /add-server
+// added, once its first room list came with a room, when the input or
+// selection mode is on top: under an overlay, a popup or a question it
+// waits (B8, B11). The user moving first ends it (goTo, and the keys that
+// move: do), as does its session ending, or a change to the draft
+// (editEndsFollow, B13).
+func (m *Shell) followAdded() {
+	if !m.following {
+		return
+	}
+	if s := m.servers[m.follow]; s.session == nil || s.signedOut || s.state == client.Closed {
+		// Not connected, or its session ended before the move: a later
+		// sign-in from its row does not take the view (B8 is for this
+		// /add-server's session only).
+		m.following = false
+		return
+	}
+	if !m.followDue {
+		return
+	}
+	if top := m.top(); (top != modeInput && top != modeSelection) || m.menu != nil {
+		return // B11: after the overlay, popup or question
+	}
+	m.following = false
+	if r, ok := m.firstRoom(m.follow); ok {
+		m.goTo(r)
+		// Made current on its own, also when the key that closed an
+		// overlay let it happen: not read until input (decision 4B).
+		m.chosen = false
+	}
 }
 
 // signInTarget is the server Enter in the input signs in to: with no room
