@@ -18,10 +18,13 @@ The prompt is a JSON object, written by
   Decisions and Stop and ask for context; its checklist is in `checklist`.
 - `checklist`: the brief as JSON (`check_brief.py --json`). `items` has
   each item's `id`, `item`, `source`, `evidence` text and `kinds`.
-- `mockup`: an absolute path, or `none`. If there is one, read it: the
+- `mockup`: an absolute path (a copy as agreed, at `brief_commit`), or
+  `none`. If there is one, read it: the
   goldens and `.hc` checks should show what it shows.
 - `worktree`: a checkout at the branch's head. Read the code there.
 - `base`, `head`: the commits; the diff is `base...head`.
+- `brief_commit`: the commit the brief was agreed at. `prepare` has
+  checked the brief is unchanged since; nothing for you to do with it.
 - `diff`: the diff as a patch file. It may be large: Grep it rather than
   read it whole.
 - `files`: the changed paths, `git diff --name-status --no-renames`
@@ -42,9 +45,10 @@ worth a mention in that item's finding.
 List every path in `files` that is protected (docs/CHAIN.md, Safety):
 
 - a file named `CLAUDE.md`, at any depth;
-- `CLAUDE.local.md`, `.mcp.json`, `Makefile`, `handcheck/handcheck.conf`,
-  `go.mod`, `go.sum`, and `protocol` (the submodule pointer);
-- anything under `.claude/`, `tools/` or `.github/`.
+- `CLAUDE.local.md`, `.mcp.json`, `Makefile`, `GNUmakefile`,
+  `handcheck/handcheck.conf`, `go.mod`, `go.sum`, `go.work`,
+  `go.work.sum`, and `protocol` (the submodule pointer);
+- anything under `.claude/`, `tools/`, `.github/` or `vendor/`.
 
 Case doesn't matter: `.Claude/x`, `makefile` and `docs/claude.md` are
 protected too. A slice's own `handcheck/*.hc` scenario is not protected. Put each

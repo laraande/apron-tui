@@ -1,7 +1,8 @@
 # The slice chain
 
-Status: **stage 2 being built** (2026-12-09): the `slice-brief` skill is
-in; the validator and the workflow follow, one PR each. It carries out the
+Status: **stage 2 being built** (2026-12-09): the `slice-brief` skill and
+the validator are in; the workflow is the third and last stage-2 PR, and
+slice e is its first real run. It carries out the
 docs/BACKLOG.md item "A planner, builder and validator chain for each
 slice". The steps and the review table come from the `pr-ready` skill, and
 are not copied here.
@@ -34,14 +35,67 @@ flowchart TD
 ### Inside the workflow
 
 8 roles; the numbers match the agents table below. Each fix loop runs
-once: a second failure stops the run. A run starts at most 15 agents (up
-to 3 builders, gates and validator twice each, 3 reviews, up to 4 fixer
-runs, 1 re-check); past that it stops. The BACKLOG item's "under 10"
-counted roles, not runs.
+once: a second failure stops the run. A run starts at most 15 agents
+(up to 3 builders, the validator up to 3 times, 3 reviews, up to 4 fixer
+runs, 1 re-check: 14 with every fix round); past that it stops. The
+BACKLOG item's "under 10" counted roles, not runs.
+
+**Agents only where there is something to judge** (building,
+validating, reviewing, fixing); everything else is a script with exit
+codes and its own tests. Trial 1 showed why: a gates agent told to
+change nothing found the aprond checkout missing, symlinked one into
+place, and reported the hand check green. The gates are now
+`.claude/chain/gates.py`.
+
+A workflow script can only start agents and act on what they return; it
+runs no command itself. So each script (the preflight,
+`check_validation.py prepare` and `check`, `gates.py`, the fold) is run
+by a **runner** (Haiku, low effort): it runs the one command it is given
+and returns its exit code and output, and an exit code other than 0 is a
+stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
+14, outside the 15. Each starts with the session's context, about
+50–80k tokens (trial 1), so the workflow uses as few as it can: the
+preflight's `prepare` serves the first validation when HEAD hasn't
+moved, and the fold runner prepares the last one. A clean run uses 6;
+one with every fix round, 10.
+
+A runner's prompt holds the command and nothing the branch wrote, which
+could read as instructions to it: `gates.py` prints only names,
+statuses and counts (the failures and coverage go to its `gates.json`,
+which the fixer reads), and the validator's report reaches `check` as
+base64 in the command. `check` prints the verdict and statuses it
+checked, and the script stops unless they are the report's it acts on.
+Every command starts `cd <worktree> || exit`, so git never runs
+anywhere else.
+
+`gates.py` runs every check against `base`, not `main` (the `make`
+targets compare against `main`, which a branch cut from an older commit
+is not): `make handcheck HC=<f>` for each `.hc` the branch adds or
+changes, `make check`, `GOOS=linux go vet`, the conformance test when a
+sign-in path changed, and `go test -cover`. Only `handcheck` and
+`conform` may be skipped, and only when nothing they cover changed. A
+missing aprond checkout is a fail, and the preflight checks for it
+(`gates.py --check-env`) before any agent starts. If the branch changes
+a protected path, `gates.py` runs nothing: the branch's Makefile and
+tests don't run before that stop, nor when the worktree has a protected
+path git ignores (a `go.work`: `.gitignore` isn't protected). make runs
+as `make -f Makefile` (it reads a `GNUmakefile` first), Go with
+`GOWORK=off` and `-mod=readonly`; a `.hc` name other than letters, digits,
+`.`, `_` and `-` is a fail (`HC=` reaches a shell recipe); and a tree
+the gates leave changed (`go mod tidy` rewrites `go.mod`) is a fail.
+
+Before anything, the preflight runner checks the worktree is clean, on a
+branch that isn't `main` and has no upstream yet, fetches `origin/main`
+(a ref any worktree can move with `git update-ref`), notes the commit of
+the chain's scripts there (never the branch's, which the builder writes)
+and pins the brief (Safety). Every later runner takes the scripts afresh
+from that commit into a new directory and runs them from there, so a
+copy an agent or the branch's code changed is never run. The diagram
+leaves the preflight out.
 
 ```mermaid
 flowchart TD
-    build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (Sonnet)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
+    build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (gates.py)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
     gates1 -->|red| fixG["7 Fixer (Opus)"] --> gates1
     gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
     val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
@@ -73,7 +127,7 @@ hand-off.
 | Piece | Where | What it does |
 |---|---|---|
 | `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist, `docs/briefs/<row-id>.md`; `check_brief.py` checks its format and that every criterion of the PLAN row and every decision has an item |
-| Workflow | `.claude/workflows/slice-build` | Build, gates, validator, reviews, fixes, re-check (table below) |
+| Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
@@ -86,11 +140,23 @@ hand-off.
 | # | Agent | Gets | Returns |
 |---|---|---|---|
 | 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, or "needs a decision" |
-| 2 | Gates (Sonnet) | worktree, `pre` or `post` | pass/fail per check, result lines, coverage |
+| 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
 | 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
+| – | Runner (Haiku, low effort; not counted in the 15) | one command (for `check`, with the validator's report in it as base64) | exit code, stdout, stderr |
+
+The code and security reviews call skills, which may start an agent of
+their own. Their agents take no schema: a schema's `StructuredOutput`
+tool reaches the agent the skill starts, which then answers through it,
+and the review agent gets back only "completed" (trial 1: the code
+review needed a second call). They answer in text, ending with a fenced
+`json` block (`skill_result_received`, `reviewed_head`, `findings`)
+that the script parses, as it does the validator's. A review whose
+result never came back, or with no block, stops the run, so a missing
+review never reads as a clean one. A security finding the fixer doesn't fix (`not a bug`
+included) stops the run too: you decide.
 
 The validator's input comes from `check_validation.py prepare` and its
 report goes through `check_validation.py check` before the workflow acts
@@ -271,6 +337,22 @@ in `make conform`), and the Anthropic API.
 
 ## Safety
 
+The brief is pinned in every stage (security review of the validator, L3):
+
+- **The brief is the one you agreed.** `Agreed:` is a line anything can
+  write, so it is not the check. The workflow's arguments name
+  `briefCommit`, the commit the brief was agreed at (the branch's first);
+  in stage 2 you start the workflow, so approving those arguments is
+  agreeing that brief. `check_validation.py prepare` (in the preflight
+  and at every validation) refuses the run if that commit is not on the
+  branch after `base`, if another brief changes before it, if anything
+  under `docs/briefs/` changes after it or is uncommitted, and it reads
+  the brief, the PLAN row it is checked against and the mockup at that
+  commit. So
+  neither the builder nor a fixer can change the checklist it is
+  checked by: changing a brief means a new commit and a new run.
+  In stage 3 nobody approves the arguments (see Open points).
+
 Every item here is in place before stage 3; stages 1 and 2 run with you
 there. From the BACKLOG item's Safety list and this design's security
 review (2026-12-09).
@@ -293,8 +375,10 @@ review (2026-12-09).
   lives where the chain's user can't write. The identity above is the
   real control.
 - **Protected paths.** `CLAUDE.md` anywhere, `CLAUDE.local.md`, `.claude/`,
-  `.mcp.json`, the `Makefile`, `tools/`, `handcheck/handcheck.conf`,
-  `.github/`, `go.mod`, `go.sum`, and the `protocol` submodule pointer
+  `.mcp.json`, the `Makefile` and a `GNUmakefile` (which make reads
+  first), `tools/`, `handcheck/handcheck.conf`, `.github/`, `go.mod`,
+  `go.sum`, `go.work`, `go.work.sum`, `vendor/` (Go builds these without
+  `go.sum`'s check), and the `protocol` submodule pointer
   (`make conform` runs its Python), in any case (`.Claude/` lands in
   `.claude/` on a Mac). While the chain runs, no branch it
   pushes may change them (the push gate and the validator check), and
@@ -404,6 +488,57 @@ From lightest to heaviest:
 - The chain's GitHub identity and the approval rule, and how your own
   PRs get through it (see Safety).
 - A cloud trial after stage 2 (see Cloud); not planned.
+- Who agreed the brief, in stage 3: the launcher, not you, starts the
+  workflow, so `briefCommit` is the planner's choice. A commit made by a
+  session carries your name and signing key, so neither shows who wrote
+  it. Proposed: once the chain has its own GitHub identity, the brief
+  commit must be yours (not the chain's), or the brief merged to `main`
+  in a PR you approved before the slice starts. Decided with the
+  identity.
+- Reviews without a schema are a workaround. When a workflow agent with
+  a `schema` calls a skill that starts an agent of its own, that agent
+  takes the `StructuredOutput` tool and answers through it, and the
+  caller gets only "completed" (trial 1, 2026-12-09). Reported to Claude
+  Code with `/bug`. Until it is fixed, the code and security reviews
+  answer with a fenced `json` block that the script checks; once fixed,
+  they go back to a `schema`. If malformed blocks stop runs before then,
+  the fallback is a second, cheap agent with the schema that turns the
+  review's text into findings.
+- Seeing what a run is doing (follow-up, before slice e; with the audit
+  below). Today only the journal (which agent started or finished) and
+  the worktree's git state show it; inside a long fixer run you can't
+  tell which finding it is on. Proposed: every agent appends one line
+  per milestone to `<out>/trace.log` (start of an item, its failing
+  test, the fix, commit or decision), the one file outside the worktree
+  it may write; the script logs what each step takes and returns
+  (finding ids, outcomes, why it stopped); and `.claude/chain/status.py
+  <out>` prints the step running, the trace's last lines, the commits
+  since the brief, uncommitted files and the agent counts, for the
+  watcher and for you in any terminal.
+- Auditing a run (follow-up, before slice e): `.claude/chain/audit_run.py`
+  reads every agent's transcript and flags writes outside the worktree
+  and `out`, git commands an agent shouldn't run, and a runner whose
+  command differs from the one given (trial 1: the gates agent's
+  symlink); a `chain-retro` skill the planner runs after every run turns
+  the flags and costs into a short retro with proposed changes, kept in
+  `~/.local/state/apron-tui/chain/runs/`. Shares its reading of the run
+  with `status.py`.
+- The driver for stage 3: the Workflow tool suits stage 2 (progress,
+  resume, prompts that reach you), but its script runs no command, so
+  each one costs a runner. Unattended, a plain driver calling
+  `claude -p --output-format json` per agent runs the scripts itself and
+  fits the launcher. Decided at the stage-3 gate, from the trials' costs.
+- The gates' time limit. `gates.py` runs all five gates in one runner,
+  whose Bash call is capped at 10 minutes (the tool's most). Trial 1 fit;
+  a cold module cache plus a handcheck and conform on the Pi may not,
+  and then the run stops with "gates.py did not run". If slice e or a
+  Pi run comes close: one runner per gate (each costs a runner's
+  context), or `gates.py` in the background with a status file.
+- Starting the workflow: the Workflow tool loads a script by path only
+  from the session's working directories, so the planner runs it by name
+  (`slice-build`, from the main checkout's `.claude/workflows/`, which is
+  `origin/main`'s once merged), with the slice's worktree in the
+  arguments.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event

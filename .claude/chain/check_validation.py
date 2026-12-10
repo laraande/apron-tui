@@ -2,8 +2,17 @@
 """Prepare the validator's input, and check its report (docs/CHAIN.md, agent 3).
 
 Usage:
-  check_validation.py prepare [--draft] --brief B --base REV --head REV --worktree DIR --out DIR
+  check_validation.py prepare [--draft] --brief B --brief-commit REV --base REV --head REV --worktree DIR --out DIR
   check_validation.py check --input DIR/input.json REPORT
+
+prepare first pins the brief (docs/CHAIN.md, Safety): B is
+docs/briefs/<row-id>.md in the worktree; --brief-commit is the commit you
+agreed it at, named in the workflow's arguments you approved. That commit
+is on the branch (base is an ancestor of it, and it of head); between base
+and it no brief but B changes; after it no file under docs/briefs/
+changes, and B in the worktree is as committed. The brief, the PLAN row
+it is checked against, and the brief's mockup are read at that commit, so
+a builder can't edit the checklist it is checked by, or the mockup.
 
 prepare writes, in --out: checklist.json (check_brief.py --json; --draft
 lets `Agreed: pending` through, for a trial), diff.patch (git diff
@@ -25,8 +34,10 @@ design evidence is changed in the diff; the protected paths, computed
 again with the push gate's rule; and the verdict. It cannot judge whether a test really pins the behavior:
 the reviews and the user do.
 
-Exit status 0 with no output when the report passes; 1 with one problem
-per line on stderr; 2 on a usage error. Standard library only.
+Exit status 0 when the report passes, printing what it checked
+({"verdict": ..., "items": [[id, status], ...]}) for the workflow to
+compare with the report it acts on; 1 with one problem per line on
+stderr; 2 on a usage error. Standard library only.
 """
 
 import importlib.util
@@ -85,28 +96,91 @@ def git(worktree, *args):
         raise UsageError("git %s: output that is not UTF-8 (a path?): %s" % (args[0], e))
 
 
-def prepare(brief, base, head, worktree, out, draft=False):
+BRIEF_PATH = re.compile(r"^docs/briefs/[^/]+\.md$")
+
+
+def is_ancestor(worktree, a, b):
+    r = subprocess.run(["git", "-C", worktree, "merge-base", "--is-ancestor", a, b], capture_output=True)
+    if r.returncode not in (0, 1):
+        raise UsageError("git merge-base: %s" % r.stderr.decode("utf-8", "replace").strip())
+    return r.returncode == 0
+
+
+def briefs_changed(worktree, a, b):
+    """The paths under docs/briefs/ (in any case) changed between a and b."""
+    fields = git(worktree, "diff", "-z", "--name-only", "--no-renames", a, b).split("\0")
+    return sorted(p for p in fields if p.lower().startswith("docs/briefs/"))
+
+
+def pin(worktree, rel, base, brief_commit, head):
+    """Refuse a brief that isn't the one agreed at brief_commit (all SHAs)."""
+    if brief_commit == base or not is_ancestor(worktree, base, brief_commit):
+        raise UsageError("--brief-commit %s is not a commit of the branch after base" % brief_commit[:12])
+    if not is_ancestor(worktree, brief_commit, head):
+        raise UsageError("--brief-commit %s is not an ancestor of head" % brief_commit[:12])
+    try:
+        git(worktree, "cat-file", "-e", "%s:%s" % (brief_commit, rel))
+    except subprocess.CalledProcessError:
+        raise UsageError("%s is not in --brief-commit %s" % (rel, brief_commit[:12]))
+    other = [p for p in briefs_changed(worktree, base, brief_commit) if p != rel]
+    if other:
+        raise UsageError("the branch changes another brief before --brief-commit: %s" % ", ".join(other))
+    after = briefs_changed(worktree, brief_commit, head)
+    if after:
+        raise UsageError("a brief changed after --brief-commit %s: %s" % (brief_commit[:12], ", ".join(after)))
+    if git(worktree, "status", "--porcelain", "--untracked-files=all", "--", "docs/briefs").strip():
+        raise UsageError("the worktree has uncommitted changes under docs/briefs/")
+
+
+def prepare(brief, base, head, worktree, out, brief_commit, draft=False):
     """Write the validator's input files in out; return the input object."""
-    for rev in (base, head):
+    for rev in (base, head, brief_commit):
         if not REV.match(rev):
             raise UsageError("not a revision: %r" % rev)
-    brief = os.path.abspath(brief)
-    worktree = os.path.abspath(worktree)
-    # Open question for the workflow (docs/CHAIN.md): the brief comes
-    # from where the caller says; nothing here compares it with base.
-    plan = os.path.join(os.path.dirname(os.path.dirname(brief)), "PLAN.md")
-    problems, b = check_brief.check(brief, plan, draft)
-    if problems:
-        raise UsageError("\n".join("%s: %s" % (brief, p) for p in problems))
-    b.pop("body", None)
-    b.pop("table_header", None)
+    brief = os.path.realpath(brief)
+    worktree = os.path.realpath(worktree)
+    rel = os.path.relpath(brief, worktree).replace(os.sep, "/")
+    if not BRIEF_PATH.match(rel):
+        raise UsageError("the brief %s is not docs/briefs/<row-id>.md in the worktree" % brief)
     head_sha = git(worktree, "rev-parse", "--verify", head + "^{commit}").strip()
     at = git(worktree, "rev-parse", "HEAD").strip()
     if at != head_sha:
         raise UsageError("the worktree is at %s, not at %s (%s)" % (at[:12], head, head_sha[:12]))
     base_sha = git(worktree, "rev-parse", "--verify", base + "^{commit}").strip()
+    pin_sha = git(worktree, "rev-parse", "--verify", brief_commit + "^{commit}").strip()
+    pin(worktree, rel, base_sha, pin_sha, head_sha)
     os.makedirs(out, exist_ok=True)
     out = os.path.abspath(out)
+    # The brief and PLAN as agreed: check_brief reads them at the pin.
+    pinned = os.path.join(out, "pinned")
+    os.makedirs(os.path.join(pinned, "docs", "briefs"), exist_ok=True)
+    pinned_brief = os.path.join(pinned, rel)
+    pinned_plan = os.path.join(pinned, "docs", "PLAN.md")
+    for path, name in ((pinned_brief, rel), (pinned_plan, "docs/PLAN.md")):
+        try:
+            text = git(worktree, "show", "%s:%s" % (pin_sha, name))
+        except subprocess.CalledProcessError:
+            raise UsageError("%s is not in --brief-commit %s" % (name, pin_sha[:12]))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    # The mockup as agreed too: docs/mockups/ isn't protected, and the
+    # validator compares the goldens with it. check_brief looks for it next
+    # to the pinned brief's docs/.
+    mockup = mockup_value(pinned_brief)
+    if mockup != "none" and MOCKUP_PATH.match(mockup):
+        try:
+            text = git(worktree, "show", "%s:%s" % (pin_sha, mockup))
+        except subprocess.CalledProcessError:
+            text = None  # check_brief reports it missing
+        if text is not None:
+            os.makedirs(os.path.dirname(os.path.join(pinned, mockup)), exist_ok=True)
+            with open(os.path.join(pinned, mockup), "w", encoding="utf-8") as f:
+                f.write(text)
+    problems, b = check_brief.check(pinned_brief, pinned_plan, draft)
+    if problems:
+        raise UsageError("\n".join("%s: %s" % (rel, p.replace(pinned_brief, rel).replace(pinned_plan, "docs/PLAN.md at --brief-commit")) for p in problems))
+    b.pop("body", None)
+    b.pop("table_header", None)
     paths = {k: os.path.join(out, f) for k, f in
              (("checklist", "checklist.json"), ("diff", "diff.patch"), ("files", "files.txt"))}
     with open(paths["checklist"], "w", encoding="utf-8") as f:
@@ -124,10 +198,10 @@ def prepare(brief, base, head, worktree, out, draft=False):
         lines.append("%s\t%s\n" % (status, path))
     with open(paths["files"], "w", encoding="utf-8") as f:
         f.write("".join(lines))
-    mockup = mockup_path(worktree, b["fields"].get("Mockup", "none"))
+    mockup = mockup_path(pinned, mockup)
     inp = {
         "brief": brief, "checklist": paths["checklist"], "mockup": mockup,
-        "worktree": worktree, "base": base_sha, "head": head_sha,
+        "worktree": worktree, "base": base_sha, "head": head_sha, "brief_commit": pin_sha,
         "diff": paths["diff"], "files": paths["files"],
     }
     with open(os.path.join(out, "input.json"), "w", encoding="utf-8") as f:
@@ -136,8 +210,20 @@ def prepare(brief, base, head, worktree, out, draft=False):
     return inp
 
 
+MOCKUP_PATH = re.compile(r"^docs/mockups/m[0-9][\w.-]*\.html$")  # check_brief's rule
+
+
+def mockup_value(brief_path):
+    """The brief's Mockup path as check_brief reads it (the header field,
+    its first word, no backticks), or none."""
+    with open(brief_path, encoding="utf-8") as f:
+        value = check_brief.parse(f.read())["fields"].get("Mockup") or "none"
+    return value.split()[0].strip("`") if value.split() else "none"
+
+
 def mockup_path(worktree, value):
-    """The brief's Mockup as an absolute path in the worktree, or none."""
+    """The brief's Mockup as an absolute path under worktree (the pinned
+    copy), or none."""
     if value == "none":
         return value
     parts = value.split("/")
@@ -145,7 +231,7 @@ def mockup_path(worktree, value):
         raise UsageError("Mockup %r is not a file under docs/mockups/" % value)
     path = os.path.join(worktree, value)
     if not os.path.isfile(path):
-        raise UsageError("Mockup %r: no such file in the worktree" % value)
+        raise UsageError("Mockup %r: not in --brief-commit" % value)
     return path
 
 
@@ -363,10 +449,11 @@ def main(argv):
             else:
                 rest.append(a)
         if cmd == "prepare":
-            need = ("brief", "base", "head", "worktree", "out")
+            need = ("brief", "brief-commit", "base", "head", "worktree", "out")
             if rest or set(opts) != set(need):
                 raise UsageError(USAGE)
-            inp = prepare(opts["brief"], opts["base"], opts["head"], opts["worktree"], opts["out"], draft)
+            inp = prepare(opts["brief"], opts["base"], opts["head"], opts["worktree"], opts["out"],
+                          opts["brief-commit"], draft)
             json.dump(inp, sys.stdout, indent=2)
             print()
             return 0
@@ -385,7 +472,13 @@ def main(argv):
             problems = check(inp, report)
             for p in problems:
                 print("%s: %s" % (rest[0], p), file=sys.stderr)
-            return 1 if problems else 0
+            if problems:
+                return 1
+            # What was checked, for the workflow to compare with the report it acts on.
+            json.dump({"verdict": report.get("verdict"),
+                       "items": [[x.get("id"), x.get("status")] for x in report.get("items", [])]}, sys.stdout)
+            print()
+            return 0
         raise UsageError(USAGE)
     except UsageError as e:
         print(e, file=sys.stderr)

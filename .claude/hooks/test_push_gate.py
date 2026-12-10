@@ -365,11 +365,16 @@ class IsProtectedTest(unittest.TestCase):
     def test_any_case(self):
         for p in (".Claude/agents/x.md", ".GITHUB/workflows/ci.yml", "Tools/x.go", "MAKEFILE",
                   "makefile", "docs/claude.md", "Claude.md", "Go.Mod", "Handcheck/HANDCHECK.conf",
-                  "Protocol", ".MCP.json", "claude.local.md"):
+                  "Protocol", ".MCP.json", "claude.local.md",
+                  # make reads GNUmakefile before Makefile; Go builds vendor/
+                  # and a go.work without go.sum's check.
+                  "GNUmakefile", "gnumakefile", "go.work", "Go.Work.Sum", "vendor/modules.txt",
+                  "Vendor/x/y.go"):
             self.assertTrue(self.gate.is_protected(p), p)
 
     def test_not_protected(self):
-        for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go"):
+        for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go",
+                  "internal/vendorx/a.go", "docs/vendor/x.md"):
             self.assertFalse(self.gate.is_protected(p), p)
 
 

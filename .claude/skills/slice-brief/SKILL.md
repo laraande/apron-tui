@@ -159,5 +159,9 @@ Rules for the parts:
   without `--draft`: it refuses `pending`, as the workflow does.
 - Commit it on the slice's branch as the first commit,
   `docs: brief for M2.3e`. It goes in the slice's PR.
-- The workflow takes the brief's path; `check_brief.py --json` gives it
-  the checklist as data.
+- The workflow takes the brief's path and that commit's SHA
+  (`briefCommit`), which the user sees in the arguments they approve; it
+  stops if the brief changes after that commit (docs/CHAIN.md, Safety).
+  To change the brief later, commit the change, get the user's OK, and
+  start a new run with the new commit. `check_brief.py --json` gives the
+  workflow the checklist as data.

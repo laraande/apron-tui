@@ -32,11 +32,13 @@ check:
 	go run $(GOVULNCHECK) ./...
 	$(MAKE) --no-print-directory hooktest
 
-# The tests of the Claude Code hooks and skill scripts (python3, standard library only).
+# The tests of the Claude Code hooks and skill scripts (python3, standard library only),
+# and of the slice-build workflow's paths (node, no packages).
 hooktest:
 	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/chain -p 'test_*.py'
+	node .claude/chain/test_slice_build.mjs
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \
