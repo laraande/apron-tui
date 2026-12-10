@@ -20,6 +20,9 @@ type uiAccounts struct {
 	ascii bool // the header's separator
 	// login is login's environment on the terminal w.
 	login func(w io.Writer) loginEnv
+	// term is the terminal login reads; nil: the UI's stdin. Tests set
+	// it to answer login's questions.
+	term terminal
 	// states are the servers' saved states opened in this run, by
 	// address: one each, closed when the UI ends (uiWith).
 	states map[string]*uiState
@@ -28,7 +31,7 @@ type uiAccounts struct {
 
 func (a *uiAccounts) accounts() *ui.Accounts {
 	return &ui.Accounts{
-		SignIn:  func(addr string, insecure bool) ui.SignIn { return &uiSignIn{a: a, addr: addr, insecure: insecure} },
+		SignIn:  a.signIn,
 		Connect: a.connect,
 	}
 }
@@ -65,6 +68,15 @@ func (a *uiAccounts) connect(addr string, insecure bool) ui.Server {
 	return srv
 }
 
+// signIn is a sign-in to addr from the UI (ui.Accounts.SignIn). A SIGINT
+// cancels it from now on: tea.Exec releases the terminal, which a Ctrl+C
+// then turns into a SIGINT, before it calls Run (found by the M2.3d2 code
+// review). Outcome ends that, also for a sign-in that never ran.
+func (a *uiAccounts) signIn(addr string, insecure bool) ui.SignIn {
+	ctx, cancel := context.WithCancel(a.ctx)
+	return &uiSignIn{a: a, addr: addr, insecure: insecure, ctx: ctx, cancel: cancel, undo: interrupts.divert(cancel)}
+}
+
 // uiSignIn is one sign-in from the UI, run by tea.Exec once the UI has
 // released the terminal.
 type uiSignIn struct {
@@ -73,8 +85,11 @@ type uiSignIn struct {
 	insecure bool // the user said yes to the N79 question
 	w        io.Writer
 	out      signInOutcome
-	// undo ends Run's SIGINT diversion; Outcome calls it.
-	undo func()
+	// ctx is the sign-in's; a SIGINT cancels it, until Outcome calls
+	// undo.
+	ctx    context.Context
+	cancel context.CancelFunc
+	undo   func()
 }
 
 // SetStdin is the terminal's input, which login reads itself from the
@@ -88,14 +103,16 @@ func (c *uiSignIn) SetStdout(w io.Writer) { c.w = w }
 func (c *uiSignIn) SetStderr(io.Writer) {}
 
 // Run runs login's sign-in to the address under a one-line header. A
-// SIGINT meanwhile cancels the sign-in only (signals.go), and does
-// nothing from its end until the UI takes the outcome: tea.Exec gives
+// SIGINT meanwhile, or since the sign-in was made, cancels the sign-in
+// only (signals.go), and does nothing from its end until the UI takes the
+// outcome: tea.Exec gives
 // the terminal back to the UI in between, and a Ctrl+C typed then must
-// not quit the UI (V-UX-1).
+// not quit the UI (V-UX-1). That holds because the router is the only
+// SIGINT handler: ui.RunShell turns Bubble Tea's off, which would
+// otherwise quit on a SIGINT once tea.Exec's RestoreTerminal stops
+// ignoring signals (TestRunShellLeavesSignalsToCaller).
 func (c *uiSignIn) Run() error {
-	ctx, cancel := context.WithCancel(c.a.ctx)
-	defer cancel()
-	c.undo = interrupts.divert(cancel)
+	ctx := c.ctx
 	w := c.w
 	if w == nil {
 		w = io.Discard // tea.Exec always sets it
@@ -107,7 +124,11 @@ func (c *uiSignIn) Run() error {
 	}
 	p.Printf("Signing in to %s%sCtrl+C cancels", sanitize.Line(c.addr), sanitize.Line(sep))
 	env := c.a.login(w)
-	env.term = stdTerminal{c.a.env.stdin}
+	env.term = c.a.term
+	env.sessionGuest = true // B12, N118
+	if env.term == nil {
+		env.term = stdTerminal{c.a.env.stdin}
+	}
 	getenv := env.getenv
 	env.getenv = func(k string) string {
 		if k == "APRON_TOKEN" {
@@ -133,9 +154,11 @@ func (c *uiSignIn) Outcome() ui.SignInOutcome {
 	if c.undo != nil {
 		c.undo()
 		c.undo = nil
+		c.cancel()
 	}
 	o := ui.SignInOutcome{Cancelled: c.out.cancelled, Reason: c.out.reason.String()}
-	if c.out.code == 0 && c.out.user.UserID != "" {
+	// B12: a guest the session makes has no user_id yet.
+	if c.out.code == 0 && (c.out.user.UserID != "" || c.out.guest) {
 		u := c.out.user
 		o.User, o.Guest = &u, c.out.guest
 	}

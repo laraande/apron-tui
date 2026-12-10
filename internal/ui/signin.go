@@ -23,7 +23,8 @@ import (
 //
 // A successful sign-in starts a new session for the server (adding it, or
 // in place of a signed-out one, whose outbox it takes over: its failed
-// posts stay failed until R). The sign-in's own connection is a Bare
+// posts stay failed until R; as another user, B10, the old user's queued
+// messages are dropped instead, and a notice says how many). The sign-in's own connection is a Bare
 // one, never adopted (S-L3, N53).
 //
 // N79: a ws:// address of another machine asks first, in the status bar:
@@ -63,7 +64,7 @@ type SignInOutcome struct {
 	// cancelled.
 	Reason string
 	// Guest: User is a guest without a token, whom the session that
-	// follows cannot be (N118).
+	// follows makes (N118, B12): User then has no user_id.
 	Guest bool
 	// Notes are what the user must not miss beside the outcome, such as
 	// a token that is the only way back into the account (§3.2.1, N55).
@@ -81,7 +82,10 @@ type signInDone struct {
 }
 
 // insecureNo is why a server the user said no to is not connected (N79).
-const insecureNo = "insecure connection (ws:// to another machine), not allowed in this run"
+// A no is not remembered, unlike a yes: the next Enter or sign-in asks
+// again, so it says nothing about the rest of the run (S4, decided
+// 2026-12-09).
+const insecureNo = "insecure connection (ws:// to another machine)"
 
 // signIn runs the sign-in to addr for server i (-1: from the welcome
 // screen), asking first about a ws:// address of another machine (N79).
@@ -100,6 +104,7 @@ func (m *Shell) signIn(i int, addr string) tea.Cmd {
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": sign in? y/N",
 		short:    "insecure connection: sign in? y/N",
+		settle:   true,
 		yes: func() tea.Cmd {
 			if i >= 0 {
 				m.servers[i].insecureYes = true
@@ -173,27 +178,82 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	i := d.i
 	if i < 0 {
 		m.welcome, m.addr, m.welcomeSays = false, nil, nil
-		i = m.addServer(Server{Address: d.addr, State: srv.State, Note: srv.Note})
+		// srv.Note is pended by connect, as for any server.
+		i = m.addServer(Server{Address: d.addr, State: srv.State})
 		m.servers[i].insecureYes = d.insecure
 	}
+	notes := o.Notes
+	if dropped := m.dropOtherUsers(i, srv, o); dropped != "" {
+		notes = append([]string{dropped}, notes...)
+	}
 	cmd := m.connect(i, srv)
-	for _, n := range o.Notes {
+	for _, n := range notes {
 		m.pend(pendNote{srv: i, anyRoom: true, text: n})
 	}
 	text := "signed in as " + sanitize.Name(nameOf(*o.User), o.User.UserID).String() +
 		" (@" + sanitize.Ident(o.User.UserID).String() + ")"
 	if o.Guest {
-		// N118: the session signs in as another new guest; its SignedIn
-		// names that one.
+		// N118, B12: no token was stored, so the session's guest is the
+		// account: the sign-in made none, or the server gave its guest
+		// no token (a guest with a token is stored as a token account,
+		// and named above). The session's SignedIn names it.
 		text = "signed in as a guest"
 	}
-	if n := len(o.Notes); n > 0 {
+	if n := len(notes); n > 0 {
 		text += m.glyphs().sep + strconv.Itoa(n) + " notice"
 		if n > 1 {
 			text += "s"
 		}
 	}
 	return tea.Batch(cmd, m.say(text, stPlain))
+}
+
+// dropOtherUsers is B10 (slice M2.3d2): a sign-in to server i, which
+// ended signed out, as another user than before (a guest always is one)
+// drops the old user's queued messages: the new session does not take
+// the old one's outbox over. What the UI holds of the old user goes
+// too. It returns the notice that says how many, "" for none. A session that cannot start keeps the old one, and its
+// rows (connect).
+func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
+	s := &m.servers[i]
+	if srv.Session == nil || s.session == nil || s.youID == "" || (!o.Guest && o.User.UserID == s.youID) {
+		return ""
+	}
+	n, was, maybe := len(s.outbox), s.youID, 0
+	for _, e := range s.outbox {
+		if e.MayBePosted {
+			maybe++
+		}
+	}
+	s.session, s.outbox = nil, nil
+	// DESIGN §5.7 (N84), as a reconnect as another user does: the new
+	// session's first SignedIn names no previous user (it adopted
+	// nothing), so the old user's panes, sent rows, and rooms' ready and
+	// read state go now (found by the M2.3d2 spec review).
+	m.dropPanes(i)
+	s.forgetRecovered()
+	// N4: a post written with no usable answer may have been sent; the
+	// notice says so, as its row did (found by the d2 fix PR's spec
+	// review).
+	var text string
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		text = "1 queued message of @" + sanitize.Ident(was).String() + " was dropped: signed in as another user"
+		if maybe > 0 {
+			text += "; it may have been sent"
+		}
+		return text
+	}
+	text = strconv.Itoa(n) + " queued messages of @" + sanitize.Ident(was).String() + " were dropped: signed in as another user"
+	switch {
+	case maybe == n:
+		text += "; they may have been sent"
+	case maybe > 0:
+		text += "; " + strconv.Itoa(maybe) + " of them may have been sent"
+	}
+	return text
 }
 
 // nameOf is u's display name, "" for none.
@@ -208,13 +268,23 @@ func (m *Shell) addServer(s Server) int {
 		signedOut: s.Session == nil && s.Problem == "" && !s.Ask, problem: s.Problem, saved: s.State,
 		askInsecure: s.Ask})
 	i := len(m.servers) - 1
-	if s.Note != "" {
-		m.pend(pendNote{srv: i, text: s.Note})
-	}
+	m.noteState(i, s.Note)
 	if s.Ask {
 		m.asks = append(m.asks, i)
 	}
 	return i
+}
+
+// noteState says note, why server i's state is not saved, unless it
+// said the same before: a state that cannot be opened is not cached, so
+// each sign-in brings the note again (found by the d2 fix PR's code
+// review).
+func (m *Shell) noteState(i int, note string) {
+	if note == "" || note == m.servers[i].noted {
+		return
+	}
+	m.servers[i].noted = note
+	m.pend(pendNote{srv: i, text: note})
 }
 
 // connect puts srv's session in place for server i, which has none
@@ -226,6 +296,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	if srv.Session == nil && srv.Problem != "" {
 		m.pend(pendNote{srv: i, anyRoom: true, text: s.name().String() + " is not connected: " + srv.Problem})
 	}
+	// Why its state is not saved (openState), as addServer says it for a
+	// server listed at the start (found by the M2.3d2 code review).
+	m.noteState(i, srv.Note)
 	if srv.Session == nil && old != nil {
 		// No session to take the outbox over: keep the one that ended
 		// signed out, so its rows stay where R and x act on them.
@@ -268,6 +341,7 @@ func (m *Shell) nextAsk() {
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": connect? y/N",
 		short:    "insecure connection: connect? y/N",
+		settle:   true,
 		yes: func() tea.Cmd {
 			m.servers[i].insecureYes = true
 			if a := m.opts.Accounts; a != nil && a.Connect != nil {
@@ -282,6 +356,13 @@ func (m *Shell) nextAsk() {
 			return nil
 		},
 	})
+}
+
+// enterSignsIn reports whether Enter signs in to server i now from the
+// input: it is open and empty, and i is signInTarget. Only then do the
+// sidebar and the pane offer Enter (docs/DESIGN.md §7.1).
+func (m *Shell) enterSignsIn(i int) bool {
+	return m.top() == modeInput && len(m.draft) == 0 && m.signInTarget() == i
 }
 
 // signInTarget is the server Enter in the input signs in to: with no room

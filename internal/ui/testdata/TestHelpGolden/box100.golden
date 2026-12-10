@@ -2,7 +2,7 @@
 [2mchat.example[m        ┌──────────────────────────────────────────────────────────┐                    
                     │ [1mHelp[m                                              [2m↓ more[m │                    
 [1mhome.example:8443/ws[m│                                                          │                    
-[2msigned out · Enter[m  │ [1mAnywhere[m                                                 │                    
+[2msigned out[m          │ [1mAnywhere[m                                                 │                    
                     │   [1mCtrl+K[m                        Room switcher            │                    
                     │   [1mCtrl+N[m                        Next room                │                    
                     │   [1mCtrl+P[m                        Previous room            │                    

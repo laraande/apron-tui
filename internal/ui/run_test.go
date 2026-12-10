@@ -4,8 +4,10 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -39,6 +41,53 @@ func TestRunShellContextEnds(t *testing.T) {
 	time.AfterFunc(100*time.Millisecond, cancel)
 	if err := runShell(t, ctx, r); err != nil {
 		t.Errorf("RunShell after the context ended = %v, want nil", err)
+	}
+}
+
+// SIGINT and SIGTERM are the caller's (main's router, which sends a SIGINT
+// during a sign-in to the sign-in's cancel): Bubble Tea's own handler is
+// off, so no signal quits the UI behind the router's back, also not in the
+// moment tea.Exec hands the terminal back after a sign-in, when Bubble
+// Tea no longer ignores signals but the terminal is not yet raw
+// (docs/DESIGN.md §7.1, V-UX-1; found by the M2.3d2 code and spec
+// reviews).
+func TestRunShellLeavesSignalsToCaller(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	// The caller's handler: without one, the signal ends the test binary.
+	sigs := make(chan os.Signal, 4)
+	signal.Notify(sigs, os.Interrupt)
+	defer signal.Stop(sigs)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- RunShell(ctx, r, io.Discard, nil, Options{}) }()
+	time.Sleep(200 * time.Millisecond) // Bubble Tea's handlers are set up
+	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sigs:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the caller never got the SIGINT")
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("a SIGINT ended the UI (%v)", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("RunShell = %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("RunShell did not return")
 	}
 }
 

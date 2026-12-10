@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"runtime"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -203,5 +204,51 @@ func TestAdoptOtherUser(t *testing.T) {
 		}
 		h2.cancel()
 		<-h2.done
+	})
+}
+
+// A session counts as ended (Adopt) once it says it is signed out: the
+// UI starts the sign-in from that event, and a new session that cannot
+// adopt the old one loses its outbox (found by the M2.3d2 code review).
+// Run waits in each emit (no buffer), and the test adopts as soon as it
+// has the event, before Run can go on: with one P, Run, made runnable by
+// the receive, does not run until the test goroutine blocks.
+func TestAdoptAtSignedOutEvent(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		cfg := Config{Address: srv.URL, Agent: "apron-tui/test", DialContext: srv.Dial}
+		s, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.events = make(chan Event)
+		done := make(chan error, 1)
+		go func() { done <- s.Run(t.Context()) }()
+		go func() {
+			c := srv.Accept()
+			c.SendServer(guestServer)
+			c.ReplyError(c.Expect("auth").ID, proto.CodeDenied, "signed out")
+		}()
+		for {
+			synctest.Wait() // Run waits to emit the next event
+			e, ok := <-s.events
+			if !ok {
+				t.Fatal("events closed before SignedOut")
+			}
+			if sc, ok := e.(StateChanged); ok && sc.State == SignedOut {
+				n, err := New(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := n.Adopt(s); err != nil {
+					t.Errorf("Adopt at the SignedOut event: %v", err)
+				}
+				break
+			}
+		}
+		for range s.events {
+		}
+		<-done
 	})
 }

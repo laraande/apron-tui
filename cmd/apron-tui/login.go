@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/term"
@@ -90,6 +91,10 @@ type loginEnv struct {
 	// silent reports a connection that heard nothing for too long
 	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
 	silent func(*client.Bare) bool
+	// sessionGuest: the sign-in runs from inside the UI, whose session
+	// signs in after it. A guest that cannot get a token is then left
+	// to the session to make (B12, N118).
+	sessionGuest bool
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
@@ -342,7 +347,11 @@ func (s *pageSignIn) cancelled() signInOutcome {
 func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
 	store, e := s.store, s.e
 	you := res.you
-	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
+	if res.later {
+		e.Printf("The guest is made when apron-tui connects.")
+	} else {
+		e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
+	}
 	if res.added {
 		return finishAdd(ctx, s, cfgDir, res)
 	}
@@ -356,13 +365,27 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 	// S-M5: another user's account is replaced when the user says so, or
 	// with --replace; without a terminal nobody is asked.
 	var ask func(string, string) bool
+	var asking atomic.Bool // the replace question is open
 	switch {
 	case s.flags.replace:
 		ask = func(string, string) bool { return true }
 	case s.raw:
-		ask = func(stored, newUser string) bool { return s.askReplace(ctx, stored, newUser) }
+		ask = func(stored, newUser string) bool {
+			asking.Store(true)
+			yes := s.askReplace(ctx, stored, newUser)
+			if ctx.Err() == nil {
+				// A Ctrl+C that ended the question leaves asking set, so
+				// the saving line, which may run after this, stays quiet
+				// (found by the d2 fix PR's re-check).
+				asking.Store(false)
+			}
+			// B6: the last question has ended (found by the M2.3d2
+			// code review).
+			s.stopKeys()
+			return yes
+		}
 	}
-	if ask == nil || !s.mayAskReplace(acct.UserID) {
+	if s.flags.replace || ask == nil || !s.mayAskReplace(acct.UserID) {
 		// No question is left: the reader stops now, so a key typed while
 		// the account is stored is left for the UI (M2.3d1's review). An
 		// account that turns into another user's meanwhile (a login run
@@ -370,15 +393,61 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// no.
 		s.stopKeys()
 	}
-	err := saveAccount(ctx, store, s.addr, acct, ask)
+	// B7 (slice M2.3d2): a guest's token, or a new one a token sign-in's
+	// result carries (an invite redeemed; S2, decided 2026-12-09), may be
+	// the only way back into the account (N55), so a Ctrl+C or SIGINT
+	// while it is stored does not drop it: a line says so, the store
+	// finishes (the lock's wait is at most auth.LockWait), and the account
+	// is kept. The question before replacing another user's account still
+	// reads ctx. Other sign-ins cancel as before: nothing is lost. A
+	// stored token the server rotates is saved under the lock of the auth
+	// itself (directAuth), so it never waits here.
+	saveCtx, stopSaying, release := ctx, func() bool { return true }, func() {}
+	said := make(chan struct{}) // closed when the saving line is done
+	keep := lost
+	if keep {
+		// A second Ctrl+C, a SIGINT once the reader has stopped, must
+		// not kill the process before the store ends either (found by
+		// the M2.3d2 code review). In the UI's sign-in it cancels
+		// again, as it is diverted.
+		release = interrupts.hold()
+		saveCtx = context.WithoutCancel(ctx)
+		stopSaying = context.AfterFunc(ctx, func() {
+			defer close(said)
+			if asking.Load() {
+				// The question ends as a no: nothing is stored, and the
+				// sign-in is cancelled (below).
+				return
+			}
+			if res.m == methodGuest {
+				e.Printf("The guest's token is being saved: it is the only way back into this account. Wait...")
+				return
+			}
+			e.Printf("The new token is being saved: it is the only way back into this account. Wait...")
+		})
+	}
+	err := saveAccount(saveCtx, store, s.addr, acct, ask)
+	if !stopSaying() {
+		// The line has started: it ends before anything after it is
+		// written, and before the UI has the terminal back (found by the
+		// d2 fix PR's code review).
+		<-said
+	}
+	release()
 	s.stopKeys()
 	var oe *auth.OtherUserError
 	switch {
-	case err != nil && ctx.Err() != nil:
+	case err != nil && ctx.Err() != nil && !keep:
 		// A signal during the question or the wait for the lock.
 		return s.cancelled()
 	case errors.As(err, &oe):
 		o := s.fail("not stored: the stored account of this server is @%s's. --replace replaces it.", sanitize.Ident(oe.Stored))
+		s.warnLost(lost, you.UserID)
+		return o
+	case errors.Is(err, errNotReplaced) && ctx.Err() != nil:
+		// A signal during the question: cancelled, with nothing stored
+		// (found by the d2 fix PR's code review).
+		o := s.cancelled()
 		s.warnLost(lost, you.UserID)
 		return o
 	case errors.Is(err, errNotReplaced):
@@ -386,7 +455,11 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		s.warnLost(lost, you.UserID)
 		return o
 	case err != nil:
-		return s.fail("the account could not be stored: %s", sanitize.Line(err.Error()))
+		o := s.fail("the account could not be stored: %s", sanitize.Line(err.Error()))
+		// N55: the line before may have said it was being saved (found
+		// by the d2 fix PR's spec review).
+		s.warnLost(lost, you.UserID)
+		return o
 	}
 	if acct.Scheme == "guest" {
 		// P-M5, D1: a guest without a token has no way back.

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -143,5 +144,176 @@ func TestLoginOutcomeReason(t *testing.T) {
 	if code := r.wait(t); code != 2 || r.outcome.reason.String() == "" ||
 		!strings.Contains(r.stderr.String(), "login: "+r.outcome.reason.String()) {
 		t.Errorf("exit %d, reason %q:\n%s", code, r.outcome.reason, r.stderr.String())
+	}
+}
+
+// B7 (slice M2.3d2): a Ctrl+C or SIGINT while a new token is stored (here:
+// the token lock is held by another process) does not drop it: a guest's
+// token, or one a token sign-in's result carries, may be the only way back
+// (N55), so a line says it is being saved, the store finishes, and the
+// account is kept. A sign-in with no new token loses nothing and still
+// cancels, as a passkey sign-in does (TestLoginCancelledWhileSaving).
+func TestLoginInterruptKeepsNewToken(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		server string
+		result string
+		say    string // the wait line; "": cancelled, nothing stored
+		token  string
+	}{
+		{"guest token", []string{"--guest"}, `{"apron":10,"auth":["webauthn","token","guest"]}`, `{"you":{"user_id":"g1"},"token":"st_G1"}`,
+			"The guest's token is being saved: it is the only way back into this account. Wait...", "st_G1"},
+		{"guest without token", []string{"--guest"}, guestServer, `{"you":{"user_id":"g2"}}`, "", ""},
+		// S2 (decided 2026-12-09): a token sign-in whose result carries a
+		// new token (an invite redeemed) is kept the same way.
+		{"new token", []string{"--token", "inv_X"}, passkeyServer, `{"you":{"user_id":"bea"},"token":"st_BEA"}`,
+			"The new token is being saved: it is the only way back into this account. Wait...", "st_BEA"},
+		{"token without new token", []string{"--token", "st_BEA"}, passkeyServer, `{"you":{"user_id":"bea"}}`, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd := filepath.Join(t.TempDir(), "state")
+			h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := startLogin(t, loginOpts{stateDir: sd}, append(tc.args, srv.URL)...)
+			c := srv.Accept()
+			c.SendServer(tc.server)
+			f, _ := expectAuth(t, c)
+			c.Reply(f.ID, tc.result)
+			waitFor(t, r.stderr, "Signed in as")
+			time.Sleep(100 * time.Millisecond)
+			r.cancel()
+			if tc.say != "" {
+				waitFor(t, r.stderr, tc.say)
+			} else {
+				time.Sleep(100 * time.Millisecond)
+			}
+			h.Unlock()
+			code := r.wait(t)
+			a, ok := storedAccount(t, sd, srv.URL)
+			if tc.say == "" {
+				if code != 1 || !r.outcome.cancelled || ok {
+					t.Errorf("exit %d, stored %v:\n%s", code, ok, r.stderr.String())
+				}
+				return
+			}
+			if code != 0 || r.outcome.cancelled || !ok || a.Token != tc.token {
+				t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, r.stderr.String())
+			}
+		})
+	}
+}
+
+// waitKeysStopped waits until r's terminal reader has stopped (raw mode
+// ended) while h, the store's lock, holds the account back; it fails t
+// otherwise.
+func waitKeysStopped(t *testing.T, r *loginRun, h *auth.Held) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for r.term.raw.Load() {
+		if time.Now().After(deadline) {
+			h.Unlock()
+			t.Fatal("still reading the terminal while the account waits to be stored")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// B6 with another user's account stored: with --replace no question is
+// asked, so the reader stops before the store; when the replace question
+// is asked, it stops once it is answered, not after the store (found by
+// the M2.3d2 code review).
+func TestSignInStopsKeysAfterReplace(t *testing.T) {
+	bob := auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"}
+	t.Run("--replace", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, bob)
+		r := startLogin(t, loginOpts{stateDir: sd}, "--guest", "--replace", srv.URL)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		f, _ := expectAuth(t, c)
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
+		waitKeysStopped(t, r, h)
+		h.Unlock()
+		if code := r.wait(t); code != 0 {
+			t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+		}
+	})
+	t.Run("answered", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, bob)
+		r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
+		waitFor(t, r.stderr, "Replace it with @g1? [y/N] ")
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.term.typeKeys(t, "y")
+		waitKeysStopped(t, r, h)
+		h.Unlock()
+		if code := r.wait(t); code != 0 {
+			t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+		}
+	})
+}
+
+// N55: a token that may be the only way back and still fails to store
+// (here the lock cannot be taken: its file is a directory) says it was
+// not stored, as the other failures to store do (found by the d2 fix
+// PR's spec review).
+func TestN55_StoreFailureWarnsLost(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd := filepath.Join(t.TempDir(), "state")
+	dir, err := persist.EnsureServerDir(sd, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, auth.LockFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","token","guest"]}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"g1"},"token":"st_G1"}`)
+	code := r.wait(t)
+	out := r.stderr.String()
+	if code != 1 || !strings.Contains(out, "could not be stored") || !strings.Contains(out, "the token of @g1 was not stored") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+// N55: a Ctrl+C during the question before replacing another user's
+// account cancels the sign-in, also when its token is kept through a
+// Ctrl+C in the store (B7): nothing was stored, so it says the token was
+// not (found by the d2 fix PR's code review).
+func TestN55_CancelAtReplaceQuestionWarnsLost(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+	c := srv.Accept()
+	c.SendServer(`{"apron":10,"auth":["webauthn","token","guest"]}`)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"g5"},"token":"st_G5"}`)
+	waitFor(t, r.stderr, "Replace it with @g5? [y/N] ")
+	r.cancel()
+	code := r.wait(t)
+	o := r.stderr.String()
+	if code != 1 || !r.outcome.cancelled || !strings.Contains(o, "the token of @g5 was not stored") || strings.Contains(o, "was kept") || strings.Contains(o, "being saved") {
+		t.Errorf("exit %d, cancelled %v:\n%s", code, r.outcome.cancelled, o)
+	}
+	if a, ok := storedAccount(t, sd, srv.URL); !ok || a.UserID != "ada" {
+		t.Errorf("stored %+v %v, want ada's", a, ok)
 	}
 }

@@ -74,6 +74,46 @@ func TestUISignInRuns(t *testing.T) {
 	}
 }
 
+// V-UX-11: started from the UI, login asks its scheme question on the
+// plain terminal, under the header, and takes the answer typed there
+// (found by the validator).
+func TestUISignInAsksScheme(t *testing.T) {
+	srv := fakeserver.Start(t)
+	a, _, sd := uiSignInAccounts(t, false)
+	ft := newFakeTerm(true)
+	t.Cleanup(func() { ft.w.Close() })
+	a.term = ft
+	c := a.accounts().SignIn(srv.URL, false)
+	var term syncBuf
+	c.SetStdout(&term)
+	done := make(chan error, 1)
+	go func() { done <- c.Run() }()
+	conn := srv.Accept()
+	// A server that offers token sign-in: a guest made by the sign-in
+	// gets a token (N118, B12).
+	conn.SendServer(`{"apron":10,"auth":["webauthn","guest","token"]}`)
+	waitFor(t, &term, "Sign in with: [p] passkey  [g] guest  [t] token\r\n")
+	waitFor(t, &term, "Enter = passkey > ")
+	if !strings.HasPrefix(term.String(), "Signing in to "+srv.URL+" · Ctrl+C cancels\n") {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	ft.typeKeys(t, "g")
+	f, p := expectAuth(t, conn)
+	if p.Scheme != "guest" {
+		t.Errorf("auth %s", f.Params)
+	}
+	conn.Reply(f.ID, `{"you":{"user_id":"g1","name":"Guest"},"token":"st_G1"}`)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if o := c.Outcome(); o.User == nil || o.User.UserID != "g1" || o.Cancelled {
+		t.Errorf("outcome %+v", o)
+	}
+	if _, ok := storedAccount(t, sd, srv.URL); !ok {
+		t.Error("nothing stored")
+	}
+}
+
 // The sign-in uses the UI's directories and variables, not the
 // process's.
 func TestUILoginEnvUsesUIEnv(t *testing.T) {
@@ -152,6 +192,28 @@ func TestUISignInOutcomes(t *testing.T) {
 	}
 }
 
+// S-M11: the address in the header is drawn through sanitize, and so is
+// what login prints after it and the reason it gives the UI (found by the
+// validator).
+func TestUISignInSanitizesAddress(t *testing.T) {
+	a, _, _ := uiSignInAccounts(t, false)
+	c := a.accounts().SignIn("wss://127.0.0.1:1/\x1b[2J\x1b]0;pwned\x07\u202e\u009b", false)
+	var term bytes.Buffer
+	c.SetStdout(&term)
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(term.String(), "Signing in to wss://127.0.0.1:1/") {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	o := c.Outcome()
+	for what, s := range map[string]string{"terminal": term.String(), "reason": o.Reason, "notes": strings.Join(o.Notes, "\n")} {
+		if strings.ContainsAny(s, "\x1b\x07\u202e\u009b") {
+			t.Errorf("%s holds control characters: %q", what, s)
+		}
+	}
+}
+
 // N79: the yes the UI got is passed on: login does not ask again, and
 // the session it connects is insecure; without it, the server waits for
 // the question.
@@ -170,9 +232,9 @@ func TestN79_UIConnectAfterYes(t *testing.T) {
 	if again := a.connect(lan, true); again.State != srv.State {
 		t.Error("a second state opened for the server")
 	}
-	c := &uiSignIn{a: a, addr: lan, insecure: true}
+	a.ctx = cancelledCtx()
+	c := a.signIn(lan, true)
 	c.SetStdout(io.Discard)
-	a.ctx, c.a.ctx = cancelledCtx(), cancelledCtx()
 	c.Run()
 	if o := c.Outcome(); !o.Cancelled {
 		t.Errorf("insecure sign-in: %+v (asked again?)", o)
@@ -206,5 +268,106 @@ func TestN53_UISignInNeverAdopts(t *testing.T) {
 	conn.ExpectClosed()
 	if s := a.connect(srv.URL, false); s.Session == nil || len(r.cfgs) != 1 || r.cfgs[0].Credentials == nil {
 		t.Errorf("connect: %+v, configs %+v", s, r.cfgs)
+	}
+}
+
+// B12, N118 (slice M2.3d2): a guest sign-in from the UI to a server that
+// cannot give a guest a token (it offers no token sign-in) makes no guest
+// of its own: it sends no auth, and stores the guest scheme, so that the
+// session's guest is the account and none is left unused. The UI says
+// "signed in as a guest". With token sign-in offered, the sign-in makes
+// the guest and stores its token, which the session then signs in with
+// (TestN53_UISignInNeverAdopts).
+func TestN118_UIGuestIsTheSessions(t *testing.T) {
+	for _, other := range []bool{false, true} {
+		t.Run(map[bool]string{false: "none stored", true: "another user stored"}[other], func(t *testing.T) {
+			testUIGuestIsTheSessions(t, other)
+		})
+	}
+}
+
+// testUIGuestIsTheSessions is TestN118_UIGuestIsTheSessions; other: the
+// stored account is another user's, and the replace question names the
+// guest to be made.
+func testUIGuestIsTheSessions(t *testing.T, other bool) {
+	srv := fakeserver.Start(t)
+	a, _, sd := uiSignInAccounts(t, false)
+	if other {
+		storeAccount2(t, sd, srv.URL, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+	}
+	ft := newFakeTerm(true)
+	t.Cleanup(func() { ft.w.Close() })
+	a.term = ft
+	c := a.accounts().SignIn(srv.URL, false)
+	var term syncBuf
+	c.SetStdout(&term)
+	done := make(chan error, 1)
+	go func() { done <- c.Run() }()
+	conn := srv.Accept()
+	conn.SendServer(guestServer)
+	waitFor(t, &term, "Enter = passkey > ")
+	ft.typeKeys(t, "g")
+	if other {
+		waitFor(t, &term, "Replace it with a new guest? [y/N] ")
+		ft.typeKeys(t, "y")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	conn.ExpectClosed()
+	if f, ok := conn.TryTake("auth", ""); ok {
+		t.Fatalf("the sign-in made a guest of its own: %s", f.Params)
+	}
+	o := c.Outcome()
+	if o.User == nil || !o.Guest || o.Cancelled || o.Reason != "" {
+		t.Fatalf("outcome %+v:\n%s", o, term.String())
+	}
+	if acct, ok := storedAccount(t, sd, srv.URL); !ok || acct.Scheme != "guest" || acct.Token != "" {
+		t.Errorf("stored %+v %v", acct, ok)
+	}
+	if !strings.Contains(term.String(), "Stored as a guest for "+srv.URL) {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	// The session signs in from the stored guest scheme.
+	if s := a.connect(srv.URL, false); s.Session == nil || s.Problem != "" {
+		t.Errorf("connect: %+v", s)
+	}
+}
+
+// A SIGINT goes to the sign-in from the moment the UI makes it, before
+// Run: tea.Exec has given the terminal back by then, and a Ctrl+C typed
+// before Run starts must cancel the sign-in, not quit the UI (V-UX-1;
+// found by the M2.3d2 code review). One that never runs still ends it at
+// Outcome.
+func TestUISignInDivertsFromItsStart(t *testing.T) {
+	a, _, _ := uiSignInAccounts(t, true)
+	diverted := func() bool {
+		interrupts.mu.Lock()
+		defer interrupts.mu.Unlock()
+		return interrupts.to != nil
+	}
+	c := a.accounts().SignIn("wss://127.0.0.1:1/", false)
+	if !diverted() {
+		t.Error("not diverted before Run")
+	}
+	c.Outcome()
+	if diverted() {
+		t.Error("still diverted after Outcome")
+	}
+	// A SIGINT before Run cancels the sign-in Run then runs.
+	c = a.accounts().SignIn("wss://127.0.0.1:1/", false)
+	interrupts.mu.Lock()
+	to := interrupts.to
+	interrupts.mu.Unlock()
+	if to == nil {
+		t.Fatal("not diverted before Run")
+	}
+	to()
+	c.SetStdout(io.Discard)
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if o := c.Outcome(); !o.Cancelled {
+		t.Errorf("outcome %+v, want cancelled", o)
 	}
 }

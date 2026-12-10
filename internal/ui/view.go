@@ -546,7 +546,7 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			// the input, Enter sends the draft.
 			t := "signed out"
 			hints := []string{"Enter to sign in", "Enter"}
-			if !(head && m.cursor.srv == i) && m.signInTarget() != i {
+			if !(head && m.cursor.srv == i) && !m.enterSignsIn(i) {
 				hints = nil
 			}
 			for _, h := range hints {
@@ -591,7 +591,7 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 		if s.titled() {
 			room = append(room, false)
 		}
-		if s.problem != "" || (s.lastErr != "" && &m.servers[i] != m.current()) || s.signedOut {
+		if s.problem != "" || (s.lastErr != "" && &m.servers[i] != m.current()) || s.askInsecure || s.signedOut {
 			room = append(room, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {

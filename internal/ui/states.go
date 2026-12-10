@@ -437,14 +437,13 @@ func (m *Shell) noRoomLines(w, n int) []line {
 		out[i] = line{}.fit(w)
 	}
 	var text []line
-	target := m.signInTarget()
 	for i, s := range m.servers {
 		why := s.problem
 		head := s.name().String() + " is not connected"
 		switch {
 		case s.signedOut:
 			head, why = s.name().String()+" is signed out", ""
-			if i == target {
+			if m.enterSignsIn(i) {
 				why = "Enter to sign in"
 			}
 		case why == "":

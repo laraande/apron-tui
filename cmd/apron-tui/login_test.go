@@ -81,6 +81,8 @@ type loginOpts struct {
 	cfgDir   string
 	goos     string
 	silent   bool // every connection counts as silent
+	// ctx is the run's parent context; nil: the test's.
+	ctx context.Context
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -118,7 +120,11 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	if opts.silent {
 		env.silent = func(*client.Bare) bool { return true }
 	}
-	ctx, cancel := context.WithCancel(t.Context())
+	parent := opts.ctx
+	if parent == nil {
+		parent = t.Context()
+	}
+	ctx, cancel := context.WithCancel(parent)
 	r.cancel = cancel
 	go func() {
 		r.outcome = loginOutcome(ctx, env, args, out.New(r.stdout), out.New(r.stderr))

@@ -100,6 +100,12 @@ type Options struct {
 	// rooms (config.toml's input_history_mib; history.go, slice M2.3e):
 	// 0 the default, 5 MiB; below 0 the history is off.
 	InputHistory int
+	// Restored, when not nil, is called once the program has given the
+	// terminal back, before RunShell waits for the sessions to stop: the
+	// caller then lets a further signal kill a stalled shutdown (cmd/apron-tui
+	// signals.go; found by the d2 fix PR's code review). A pointer keeps
+	// Options comparable.
+	Restored *func()
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -137,6 +143,7 @@ type server struct {
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
+	noted       string // the last Server.Note shown, so it is shown once
 	askInsecure bool   // waits for the N79 question (Server.Ask; signin.go)
 	insecureYes bool   // N79: said yes to this run; not asked again
 	// guest: the account is a guest without a token, new on every
@@ -478,8 +485,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case signInDone:
 		return m.signedIn(msg)
 	case tea.PasteMsg:
-		if m.welcome {
-			// The first line only: an address has none after it.
+		if m.welcome && m.top() != modeConfirm {
+			// The first line only: an address has none after it. While the
+			// N79 question is open the paste is left out (below), as typed
+			// keys are (welcomeKey): the address on screen stays the one a
+			// yes signs in to.
 			line, _, _ := strings.Cut(strings.ReplaceAll(msg.Content, "\r", "\n"), "\n")
 			m.addr = append(m.addr, []rune(strings.TrimSpace(line))...)
 			m.addr = m.addr[:min(len(m.addr), maxAddress)]

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -120,6 +121,44 @@ func TestSignInFromWelcome(t *testing.T) {
 	}
 }
 
+// B5, N55: with a room in view, each of login's notices becomes one of
+// the client's notices in that room, under the apron-tui header, whether
+// the sign-in signed in or failed; none is left held.
+func TestSignInNoticesInRoomInView(t *testing.T) {
+	notes := []string{"This token is the only way back.", "servers.toml was not updated"}
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+	}{
+		{"signed in", SignInOutcome{User: ada(), Notes: notes}},
+		{"failed", SignInOutcome{Reason: "connection refused", Notes: notes}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := signedOutShell(t, tc.out)
+			finish(t, m, keys(m, "enter"))
+			if m.cur != (roomRef{0, "general"}) {
+				t.Fatalf("room in view %+v", m.cur)
+			}
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			if !slices.Equal(got, notes) {
+				t.Errorf("own notices in #general %q, want %q", got, notes)
+			}
+			if len(m.pending) != 0 {
+				t.Errorf("still held %+v", m.pending)
+			}
+			sc := plainScreen(m)
+			if !strings.Contains(sc, ownName) || !strings.Contains(sc, notes[0]) {
+				t.Errorf("screen:\n%s", sc)
+			}
+		})
+	}
+}
+
 // docs/DESIGN.md §7.1: a sign-in that fails keeps the typed address and
 // says why under the field, with its notes; a cancel says so there.
 func TestSignInWelcomeFails(t *testing.T) {
@@ -213,6 +252,126 @@ func TestSignInReplacesSignedOutSession(t *testing.T) {
 	}
 	if strings.Contains(m.notice.text.String(), "could not be kept") {
 		t.Errorf("notice %q", m.notice.text)
+	}
+}
+
+// B10 (slice M2.3d2): a sign-in from a signed-out row as another user
+// than before drops the old user's queued messages, and a notice says how
+// many; as the same user, they are kept (TestSignInReplacesSignedOutSession).
+func TestSignInOtherUserDropsQueued(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+		drop bool
+	}{
+		{"other user", SignInOutcome{User: ada()}, true},
+		{"guest", SignInOutcome{User: &proto.User{UserID: "g1"}, Guest: true}, true},
+		{"same user", SignInOutcome{User: &proto.User{UserID: "bob"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, tc.out)
+			s := &m.servers[1]
+			s.youID = "bob"
+			var ks []uint64
+			for _, text := range []string{"one", "two"} {
+				k, err := s.session.Send(client.Post{RoomID: "general", Text: text})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ks = append(ks, k)
+			}
+			s.outbox = []client.OutboxEntry{denied(post(ks[0], "one", client.Failed)), post(ks[1], "two", client.Queued)}
+			var made *client.Session
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				made = n
+				return Server{Address: addr, Session: n}
+			}
+			finish(t, m, keys(m, "enter"))
+			if s.session != made {
+				t.Fatal("the session was not replaced")
+			}
+			const note = "2 queued messages of @bob were dropped: signed in as another user"
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			for _, n := range m.pending {
+				got = append(got, n.text)
+			}
+			if !tc.drop {
+				if len(s.outbox) != 2 || slices.Contains(got, note) {
+					t.Errorf("outbox %+v, notices %q", s.outbox, got)
+				}
+				if _, ok := made.DiscardSend(ks[0]); !ok {
+					t.Error("the new session did not take the outbox over")
+				}
+				return
+			}
+			if len(s.outbox) != 0 || !slices.Contains(got, note) {
+				t.Errorf("outbox %+v, notices %q", s.outbox, got)
+			}
+			if !strings.HasSuffix(m.notice.text.String(), " · 1 notice") {
+				t.Errorf("status %q", m.notice.text)
+			}
+			// The new session has none of them.
+			for _, k := range ks {
+				if _, ok := made.DiscardSend(k); ok {
+					t.Errorf("the new session took post %d over", k)
+				}
+			}
+		})
+	}
+}
+
+// B10: the notice of the dropped messages says how many of them may
+// have been sent already (N4: written, with no usable answer), as the
+// outbox rows do (found by the d2 fix PR's spec review).
+func TestSignInOtherUserDropNoticeMayHaveBeenSent(t *testing.T) {
+	maybe := func(e client.OutboxEntry) client.OutboxEntry { e.MayBePosted = true; return e }
+	for _, tc := range []struct {
+		name   string
+		outbox []client.OutboxEntry
+		note   string
+	}{
+		{"one", []client.OutboxEntry{maybe(post(1, "one", client.Failed))},
+			"1 queued message of @bob was dropped: signed in as another user; it may have been sent"},
+		{"some", []client.OutboxEntry{maybe(post(1, "one", client.Failed)), post(2, "two", client.Queued)},
+			"2 queued messages of @bob were dropped: signed in as another user; 1 of them may have been sent"},
+		{"all", []client.OutboxEntry{maybe(post(1, "one", client.Failed)), maybe(post(2, "two", client.Failed))},
+			"2 queued messages of @bob were dropped: signed in as another user; they may have been sent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+			s := &m.servers[1]
+			s.youID = "bob"
+			s.outbox = tc.outbox
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return Server{Address: addr, Session: n}
+			}
+			finish(t, m, keys(m, "enter"))
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			for _, n := range m.pending {
+				got = append(got, n.text)
+			}
+			if !slices.Contains(got, tc.note) {
+				t.Errorf("notices %q, want %q", got, tc.note)
+			}
+		})
 	}
 }
 
@@ -319,6 +478,27 @@ func TestSignInHintOnlyWhereEnterWorks(t *testing.T) {
 	m.stack = m.stack[:1] // back to the input
 	if s := plainScreen(m); strings.Contains(s, "signed out · Enter") || !strings.Contains(s, "signed out") {
 		t.Errorf("in the input:\n%s", s)
+	}
+}
+
+// With no room at all, the sidebar offers Enter only while Enter in the
+// input signs in: the input is open and empty. With a draft, or in
+// selection mode, Enter does something else; the pane says the same
+// (found by the M2.3d2 code review).
+func TestSignInHintNoRoomOnlyWhereEnterWorks(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "wss://a.example/", Session: &client.Session{}}, {Address: "wss://b.example/"}})
+	withAccounts(m, SignInOutcome{Cancelled: true})
+	if s := plainScreen(m); !strings.Contains(s, "signed out · Enter") {
+		t.Fatalf("empty input:\n%s", s)
+	}
+	keys(m, typed("hello")...)
+	if s := plainScreen(m); strings.Contains(s, "Enter") || !strings.Contains(s, "signed out") {
+		t.Errorf("with a draft:\n%s", s)
+	}
+	m.draft = nil
+	keys(m, "esc") // selection mode: Enter there does not sign in
+	if s := plainScreen(m); strings.Contains(s, "signed out · Enter") || strings.Contains(s, "Enter to sign in") {
+		t.Errorf("in selection mode:\n%s", s)
 	}
 }
 
@@ -513,6 +693,15 @@ func TestSignInSanitizesServerText(t *testing.T) {
 	}
 }
 
+// settled lets m's open question take keys now: its first 500 ms are
+// over (B8).
+func settled(m *Shell) *Shell {
+	if m.confirm != nil {
+		m.confirm.opened = time.Time{}
+	}
+	return m
+}
+
 // N79: before a sign-in to a ws:// address of another machine typed on
 // the welcome screen, the status bar asks; a yes signs in with insecure,
 // a no says why under the field.
@@ -527,12 +716,12 @@ func TestN79_UIAsksBeforeSignIn(t *testing.T) {
 	if bar := ansi.Strip(m.status(72).styled(false, true)); !strings.Contains(bar, "insecure connection to ws://chat.example/ws") {
 		t.Errorf("bar %q", bar)
 	}
-	keys(m, "n")
+	keys(settled(m), "n")
 	if len(fa.runs) != 0 || len(m.welcomeSays) != 1 || !strings.Contains(m.welcomeSays[0], "not connected") {
 		t.Errorf("no: runs %d, says %q", len(fa.runs), m.welcomeSays)
 	}
 	keys(m, "enter")
-	finish(t, m, keys(m, "y"))
+	finish(t, m, keys(settled(m), "y"))
 	if len(fa.runs) != 1 || !fa.runs[0].insecure {
 		t.Errorf("yes: %+v", fa.runs)
 	}
@@ -543,6 +732,30 @@ func TestN79_UIAsksBeforeSignIn(t *testing.T) {
 	finish(t, m, keys(m, "enter"))
 	if len(fa.runs) != 1 || fa.runs[0].insecure {
 		t.Errorf("loopback: %+v", fa.runs)
+	}
+}
+
+// N79: a paste on the welcome screen while the question is open is left
+// out, as the status bar says: the address on screen stays the one a yes
+// signs in to (found by the M2.3d2 code and spec reviews).
+func TestN79_UIPasteWhileAskingLeavesAddress(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://a.lan/ws")...)
+	keys(m, "enter")
+	if !m.asking() {
+		t.Fatal("no question")
+	}
+	feed(m, tea.PasteMsg{Content: "x"})
+	if got := string(m.addr); got != "ws://a.lan/ws" {
+		t.Errorf("address %q after a paste while asking", got)
+	}
+	if m.notice == nil || !strings.Contains(m.notice.text.String(), "left out") {
+		t.Errorf("notice %v", m.notice)
+	}
+	finish(t, m, keys(settled(m), "y"))
+	if len(fa.runs) != 1 || fa.runs[0].addr != "ws://a.lan/ws" {
+		t.Errorf("sign-ins %+v", fa.runs)
 	}
 }
 
@@ -561,14 +774,14 @@ func TestN79_UIAsksAtStart(t *testing.T) {
 	if s := plainScreen(m); !strings.Contains(s, "not connected") {
 		t.Errorf("sidebar while asking:\n%s", s)
 	}
-	keys(m, "n")
+	keys(settled(m), "n")
 	if m.servers[0].problem != insecureNo || m.servers[0].askInsecure {
 		t.Errorf("no: %+v", m.servers[0])
 	}
 	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
 		t.Fatalf("second question: %q", bar())
 	}
-	keys(m, "y")
+	keys(settled(m), "y")
 	if m.asking() || !slices.Equal(fa.connects, []string{"ws://c.example/+insecure"}) || !slices.Equal(fa.started, []int{2}) {
 		t.Errorf("yes: asking %v, connects %q, started %v", m.asking(), fa.connects, fa.started)
 	}
@@ -584,7 +797,7 @@ func TestN79_UIYesHoldsForRun(t *testing.T) {
 	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
 	fa := withAccounts(m, SignInOutcome{Cancelled: true})
 	m.Init()
-	keys(m, "y")
+	keys(settled(m), "y")
 	m.servers[0].session, m.servers[0].signedOut = ended(t, "wss://a.example/"), true
 	m.welcome = false
 	cmd := m.signIn(0, "ws://a.example/")
@@ -594,6 +807,40 @@ func TestN79_UIYesHoldsForRun(t *testing.T) {
 	finish(t, m, cmd)
 	if len(fa.runs) != 1 || !fa.runs[0].insecure {
 		t.Errorf("sign-ins %+v", fa.runs)
+	}
+}
+
+// N79: a no is not remembered: the question is asked again at the next
+// Enter or sign-in, so what a no says makes no claim about the rest of the
+// run (S4, decided 2026-12-09).
+func TestN79_UINoAsksAgain(t *testing.T) {
+	const why = "insecure connection (ws:// to another machine)"
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter")
+	keys(settled(m), "n")
+	if !slices.Equal(m.welcomeSays, []string{"not connected: " + why}) {
+		t.Errorf("welcome no says %q", m.welcomeSays)
+	}
+	keys(m, "enter")
+	if !m.asking() || len(fa.runs) != 0 {
+		t.Errorf("Enter after a no: asking %v, runs %d", m.asking(), len(fa.runs))
+	}
+
+	m = shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+	withAccounts(m, SignInOutcome{Cancelled: true})
+	m.Init()
+	keys(settled(m), "n")
+	if m.servers[0].problem != why {
+		t.Errorf("start no: problem %q", m.servers[0].problem)
+	}
+	if s := plainScreen(m); strings.Contains(s, "in this run") {
+		t.Errorf("screen after a no:\n%s", s)
+	}
+	m.signIn(0, "ws://a.example/")
+	if !m.asking() {
+		t.Error("a sign-in after a no did not ask")
 	}
 }
 
@@ -654,6 +901,176 @@ func TestSignInGolden(t *testing.T) {
 			}
 			checkGrid(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// B8 (slice M2.3d2): the N79 question ignores keys for its first 500 ms,
+// so a key typed before it showed does not answer it; also the next
+// question, opened right after an answer.
+func TestN79_UIQuestionIgnoresEarlyKeys(t *testing.T) {
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true},
+		{Address: "ws://c.example/", Ask: true}})
+	m.now = func() time.Time { return at }
+	fa := withAccounts(m, SignInOutcome{})
+	m.Init()
+	bar := func() string { return ansi.Strip(m.status(100).styled(false, true)) }
+	keys(m, "y")
+	at = at.Add(499 * time.Millisecond)
+	keys(m, "n")
+	if !m.asking() || !strings.Contains(bar(), "ws://a.example/") || len(fa.connects) != 0 {
+		t.Fatalf("answered in the first 500 ms: %q, connects %q", bar(), fa.connects)
+	}
+	at = at.Add(time.Millisecond)
+	keys(m, "y")
+	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
+		t.Fatalf("second question: %q", bar())
+	}
+	keys(m, "n")
+	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
+		t.Fatalf("the next question answered at once: %q", bar())
+	}
+	at = at.Add(500 * time.Millisecond)
+	keys(m, "n")
+	if m.asking() || !slices.Equal(fa.connects, []string{"ws://a.example/+insecure"}) || m.servers[1].problem != insecureNo {
+		t.Errorf("answers: asking %v, connects %q, %+v", m.asking(), fa.connects, m.servers[1])
+	}
+	// Before a sign-in, too.
+	m = shellWith(Options{}, 72, 18, nil)
+	m.now = func() time.Time { return at }
+	fa = withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter", "y")
+	if !m.asking() || len(fa.runs) != 0 {
+		t.Fatalf("sign-in question answered at once: asking %v, runs %d", m.asking(), len(fa.runs))
+	}
+}
+
+// Ctrl+C is not an answer: it quits at once, also in the question's first
+// 500 ms (B8, DESIGN §8.2; found by the M2.3d2 code and spec reviews).
+func TestN79_UIQuestionCtrlCQuitsWhileSettling(t *testing.T) {
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+	m.now = func() time.Time { return at }
+	withAccounts(m, SignInOutcome{})
+	m.Init()
+	if !m.asking() {
+		t.Fatal("no question at start")
+	}
+	// confirmKey's own command: Update's batch also holds a cursor tick.
+	if !quits(m.confirmKey(key("ctrl+c"), "ctrl+c")) {
+		t.Error("Ctrl+C in the first 500 ms does not quit")
+	}
+}
+
+// The note that says why a server's state is not saved (Server.Note)
+// reaches the user however the server connects in the run: after a yes
+// to the N79 question, after a sign-in from its signed-out row, and once
+// only after a sign-in from the welcome screen (found by the M2.3d2 code
+// review).
+func TestSignInConnectKeepsStateNote(t *testing.T) {
+	const note = "another apron-tui runs for this server; this one saves no state"
+	withNote := func(fa *fakeAccounts) {
+		fa.server = func(addr string) Server {
+			return Server{Address: addr, Session: &client.Session{}, Note: note}
+		}
+	}
+	count := func(m *Shell) int {
+		n := 0
+		for _, p := range m.panes {
+			for _, o := range p.own {
+				if o.text == note {
+					n++
+				}
+			}
+		}
+		for _, p := range m.pending {
+			if p.text == note {
+				n++
+			}
+		}
+		return n
+	}
+	t.Run("N79 yes", func(t *testing.T) {
+		m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+		withNote(withAccounts(m, SignInOutcome{}))
+		m.Init()
+		keys(settled(m), "y")
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	t.Run("signed-out row", func(t *testing.T) {
+		m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+		withNote(fa)
+		finish(t, m, keys(m, "enter"))
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	t.Run("welcome", func(t *testing.T) {
+		m := shellWith(Options{}, 72, 18, nil)
+		withNote(withAccounts(m, SignInOutcome{User: ada()}))
+		keys(m, typed("chat.example")...)
+		finish(t, m, keys(m, "enter"))
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+	// A state that cannot be opened is not cached (uiAccounts.open), so
+	// each sign-in brings the note again: it is shown once (found by the
+	// d2 fix PR's code review).
+	t.Run("signed in again", func(t *testing.T) {
+		m, _ := outShell(Options{}, 100, 20)
+		for range 2 {
+			m.servers[0].session = nil
+			m.connect(0, Server{Address: m.servers[0].addr, Note: note})
+			m.placePending()
+		}
+		if n := count(m); n != 1 {
+			t.Errorf("the note is shown %d times, want 1", n)
+		}
+	})
+}
+
+// B10 with DESIGN §5.7 (N84): a sign-in from a signed-out row as another
+// user also drops what the UI holds of the old one, as a reconnect as
+// another user does: its panes (sent rows included) and its rooms' ready
+// and read state. The new session's first SignedIn names no previous
+// user, so this cannot wait for it (found by the M2.3d2 spec review).
+func TestSignInOtherUserDropsPanes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+		drop bool
+	}{
+		{"other user", SignInOutcome{User: ada()}, true},
+		{"guest", SignInOutcome{User: &proto.User{UserID: "g1"}, Guest: true}, true},
+		{"same user", SignInOutcome{User: &proto.User{UserID: "bob"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, tc.out)
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return Server{Address: addr, Session: n}
+			}
+			s := &m.servers[1]
+			s.youID = "bob"
+			ref := roomRef{1, "bobs"}
+			s.addRoom(newRoom(client.Room{ID: ref.id, Title: "bob's room"}))
+			p := m.paneOf(ref)
+			p.sent = append(p.sent, sentNote{})
+			r := s.rooms[ref.id]
+			r.ready, r.read.known = true, true
+			finish(t, m, keys(m, "enter"))
+			_, kept := m.panes[ref]
+			if kept == tc.drop || r.ready == tc.drop || r.read.known == tc.drop {
+				t.Errorf("pane kept %v, ready %v, read known %v; want dropped %v", kept, r.ready, r.read.known, tc.drop)
+			}
 		})
 	}
 }

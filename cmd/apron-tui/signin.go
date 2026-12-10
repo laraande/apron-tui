@@ -61,6 +61,8 @@ type signInResult struct {
 	pg     page   // the page sign-in that signed in (methodPage)
 	given  string // the token signed in with (methodToken)
 	added  bool   // a passkey was added to the stored account
+	// later: a guest the session makes (B12, N118); nobody signed in.
+	later bool
 }
 
 // page is the scheme and action of a sign-in through a page.
@@ -200,6 +202,14 @@ func (s *pageSignIn) run(ctx context.Context) (res signInResult, err error) {
 		// Without a terminal and --replace, a guest could not replace
 		// the stored account: refuse before one is made.
 		return signInResult{}, errors.New("the stored account of this server is @" + sanitize.Ident(s.stored.UserID).String() + "'s. Without a terminal a new guest cannot replace it; --replace replaces it.")
+	}
+	if m == methodGuest && s.env.sessionGuest && !offers(s.server, "token") {
+		// B12, N118: a server that offers no token sign-in cannot give
+		// a guest a way back (N47), so a guest made here would be left
+		// unused when the UI's session signs in as another. The guest
+		// scheme is stored instead, and the session's guest is the
+		// account.
+		return signInResult{server: s.server, m: methodGuest, later: true}, nil
 	}
 	if m != methodPage {
 		return s.direct(ctx, b, m, token)
@@ -891,7 +901,11 @@ func (s *pageSignIn) askReplace(ctx context.Context, stored, newUser string) boo
 	// The question is a plain line, which may wrap; the prompt that is
 	// redrawn stays under 40 columns (docs/DESIGN.md §7.1).
 	s.e.Printf("The stored account of this server is @%s's.", sanitize.Ident(stored))
-	s.e.Prompt(sanitize.Line("Replace it with @" + shortIdent(newUser, 14) + "? [y/N] "))
+	with := "@" + shortIdent(newUser, 14)
+	if newUser == "" {
+		with = "a new guest" // B12: the session makes it
+	}
+	s.e.Prompt(sanitize.Line("Replace it with " + with + "? [y/N] "))
 	var b []byte
 	ok := false
 	select {

@@ -121,7 +121,7 @@ type Session struct {
 	log    *slog.Logger
 	events chan Event
 	ran    atomic.Bool
-	ended  atomic.Bool // Run returned (Adopt)
+	ended  atomic.Bool // Run returned, or emitted its last StateChanged (Adopt)
 	// adopted is the identity of the session Adopt took the outbox of:
 	// the first sign-in compares with it, as a reconnect would.
 	adopted string
@@ -421,6 +421,10 @@ func (s *Session) Run(ctx context.Context) error {
 			return err
 		}
 		if ee.State == SignedOut || (ee.Permanent && !st.signedIn) {
+			// Ended before it says so: the UI may Adopt this session as
+			// soon as it has the event (found by the M2.3d2 code
+			// review). Nothing below touches the outbox or st.
+			s.ended.Store(true)
 			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, RetryAfter: ee.RetryAfter, Err: ee.Err})
 			return ee
 		}
