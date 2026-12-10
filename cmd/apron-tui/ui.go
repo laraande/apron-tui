@@ -113,7 +113,15 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		}
 	}
 	opts.Accounts = acc.accounts()
-	if err := env.run(ctx, env.stdin, stdout, servers, opts); err != nil {
+	// A signal after the one that ends the UI is dropped until the UI has
+	// restored the terminal, as Bubble Tea's own handler did (it is off:
+	// signals.go; found by the M2.3d2 code review). Then, while the
+	// sessions stop, the next one kills a stalled shutdown again.
+	release := interrupts.hold()
+	opts.Restored = &release
+	err = env.run(ctx, env.stdin, stdout, servers, opts)
+	release()
+	if err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1
 	}

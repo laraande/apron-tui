@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,9 @@ import (
 	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+	"github.com/laraande/apron-tui/internal/ui"
 )
 
 // childEnv marks the test binary run by inChild.
@@ -78,5 +81,63 @@ func TestLoginSecondSIGINTKeepsGuestToken(t *testing.T) {
 	a, ok := storedAccount(t, sd, srv.URL)
 	if code != 0 || !ok || a.Token != "st_G1" {
 		t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, r.stderr.String())
+	}
+}
+
+// A second SIGTERM or SIGINT while the UI shuts down after the first is
+// dropped, as Bubble Tea's own handler did: it does not kill the process
+// before the terminal is restored (found by the M2.3d2 code review).
+func TestUISecondSignalWhileShuttingDown(t *testing.T) {
+	if !inChild(t, "TestUISecondSignalWhileShuttingDown") {
+		return
+	}
+	ctx, stop := notifyContext(context.Background(), interrupts)
+	defer stop()
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", nil, &r, nil)
+	restored := false
+	env.run = func(ctx context.Context, _ *os.File, _ io.Writer, _ []ui.Server, _ ui.Options) error {
+		<-ctx.Done()
+		// Shutting down: the terminal is not restored yet.
+		raise(t, syscall.SIGTERM)
+		raise(t, syscall.SIGINT)
+		time.Sleep(200 * time.Millisecond)
+		restored = true
+		return nil
+	}
+	done := make(chan int, 1)
+	go func() { done <- uiWith(ctx, env, out.New(io.Discard), out.New(io.Discard), io.Discard) }()
+	time.Sleep(100 * time.Millisecond)
+	raise(t, syscall.SIGTERM)
+	select {
+	case code := <-done:
+		if code != 0 || !restored {
+			t.Errorf("exit %d, restored %v", code, restored)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the UI did not end")
+	}
+}
+
+// The hold on the router ends once the UI has restored the terminal, not
+// when every session has stopped: a stalled shutdown can still be killed
+// by the next signal (found by the d2 fix PR's code review).
+func TestUIReleasesHoldWhenTerminalRestored(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", nil, &r, nil)
+	held := -1
+	env.run = func(_ context.Context, _ *os.File, _ io.Writer, _ []ui.Server, o ui.Options) error {
+		if o.Restored == nil {
+			t.Error("no Restored callback")
+			return nil
+		}
+		(*o.Restored)()
+		interrupts.mu.Lock()
+		held = interrupts.holds
+		interrupts.mu.Unlock()
+		return nil
+	}
+	if code := uiWith(t.Context(), env, out.New(io.Discard), out.New(io.Discard), io.Discard); code != 0 || held != 0 {
+		t.Errorf("exit %d, holds after the terminal is restored: %d", code, held)
 	}
 }

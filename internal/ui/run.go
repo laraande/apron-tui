@@ -52,12 +52,15 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	m.start = run
 	_, err := p.Run()
 	cancel()
-	wg.Wait()
 	if m.record.answer == statusYes {
 		// A done record outlives the program: it goes on every exit, a
 		// quit, a signal, or an error (docs/DESIGN.md §8.11).
 		_, _ = io.WriteString(out, ClearStatus)
 	}
+	if o.Restored != nil {
+		(*o.Restored)()
+	}
+	wg.Wait()
 	switch {
 	case err == nil:
 	case errors.Is(err, tea.ErrProgramPanic):

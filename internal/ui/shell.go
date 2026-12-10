@@ -100,6 +100,12 @@ type Options struct {
 	// rooms (config.toml's input_history_mib; history.go, slice M2.3e):
 	// 0 the default, 5 MiB; below 0 the history is off.
 	InputHistory int
+	// Restored, when not nil, is called once the program has given the
+	// terminal back, before RunShell waits for the sessions to stop: the
+	// caller then lets a further signal kill a stalled shutdown (cmd/apron-tui
+	// signals.go; found by the d2 fix PR's code review). A pointer keeps
+	// Options comparable.
+	Restored *func()
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).

@@ -94,7 +94,10 @@ func TestUINoServers(t *testing.T) {
 	if r.opts.Accounts == nil || r.opts.Accounts.SignIn == nil || r.opts.Accounts.Connect == nil {
 		t.Errorf("no sign-in from the UI: %+v", r.opts.Accounts)
 	}
-	if r.opts.Prefs, r.opts.Accounts = nil, nil; r.opts != (ui.Options{Status: true}) {
+	if r.opts.Restored == nil {
+		t.Error("no Restored callback")
+	}
+	if r.opts.Prefs, r.opts.Accounts, r.opts.Restored = nil, nil, nil; r.opts != (ui.Options{Status: true}) {
 		t.Errorf("opts %+v", r.opts)
 	}
 }
@@ -193,7 +196,7 @@ func TestUIOptions(t *testing.T) {
 		if r.opts.Prefs == nil {
 			t.Errorf("%q: no Prefs", tc.settings)
 		}
-		r.opts.Prefs, r.opts.Accounts = nil, nil // TestUIPrefs, TestUINoServers
+		r.opts.Prefs, r.opts.Accounts, r.opts.Restored = nil, nil, nil // TestUIPrefs, TestUINoServers, TestUIReleasesHoldWhenTerminalRestored
 		if code != 0 || r.opts != tc.want {
 			t.Errorf("%q %v: code %d, opts %+v, want %+v, stderr %q", tc.settings, tc.env, code, r.opts, tc.want, stderr)
 		}
