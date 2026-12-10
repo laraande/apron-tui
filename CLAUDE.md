@@ -110,7 +110,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   the expected result, and what to do on a failure: `docs/CONFORMANCE.md`.
 - A PR that adds or changes a command, flag, or file location updates
   `README.md` (the user guide) in the same PR.
-- Go: `go.mod` requires the current stable release (now `go 1.27.4`). When a
+- Go: `go.mod` requires the current stable release (now `go 1.27.5`). When a
   new Go patch or minor release ships, bump it in its own PR (`go mod edit
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
 - CI (`.github/workflows/ci.yml`) must be green: tests on Linux amd64 and
