@@ -169,7 +169,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}
-	if msg.Text != "" && msg.Mod&^tea.ModShift == 0 {
+	if msg.Text != "" && msg.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) == 0 {
 		m.addQuery(msg.Text)
 	}
 	return nil
