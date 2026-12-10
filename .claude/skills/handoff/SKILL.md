@@ -34,8 +34,11 @@ doesn't apply then: the branch, its worktree and any draft PR stay.
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names:
    - the task, with its PLAN row or BACKLOG item;
-   - the branch and worktree to use (new ones start from an up-to-date
-     `origin/main`);
+   - the branch and worktree to use: new ones start from an up-to-date
+     `origin/main`, with no upstream (`git worktree add --no-track -b
+     <branch> ../apron-tui-<topic> origin/main`, then `git -c
+     protocol.file.allow=always submodule update --init` in it), since
+     slice-build's preflight stops on a branch that has an upstream;
    - what to read first (files and § numbers);
    - decisions already made, and the ones still open;
    - the first step (for a sliced increment: propose or confirm the slice

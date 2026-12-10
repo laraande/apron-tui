@@ -40,6 +40,13 @@ what a command is called. Ask them together, with a recommendation each
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
 
+Before you write a doubt about the current code into Stop and ask (does
+this function exist, does that test already cover it, what does this key
+do now), check the code: grep for it, read the function and its test. A
+doubt the code answers goes into Code or Decisions as a fact, not into
+Stop and ask: a builder stopped on it wastes a run (M2.3e's run 3 stopped
+on one the code already answered).
+
 ## 3. Write `docs/briefs/<row-id>.md`
 
 The row id is the PLAN slice with its increment: `M2.3e`, `M2.3d2`. The
@@ -79,7 +86,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with its PR and the criteria closed | row | plan |
+| C4 | The PLAN row is `in review`, with the criteria closed | row | plan |
 
 ## Stop and ask
 
@@ -134,9 +141,10 @@ Rules for the parts:
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
     nothing); otherwise the kind alone.
-  - Always: a `plan` item (the slice's PLAN row: `in review`, its PR
-    and the criteria closed; it becomes done after the merge, in a later
-    PR); an `hc` item when the
+  - Always: a `plan` item (the slice's PLAN row: `in review` and the
+    criteria closed, never the PR: slice-build runs before the PR exists,
+    and pr-ready adds its number; the row becomes done after the merge,
+    in a later PR); an `hc` item when the
     slice changes what the UI shows (CLAUDE.md, Testing standard); a
     `by-hand` item when the row asks for a check by hand; a hostile-data
     item ([S-M11]) for every new path server bytes take to the screen;
@@ -160,8 +168,26 @@ Rules for the parts:
 - Commit it on the slice's branch as the first commit,
   `docs: brief for M2.3e`. It goes in the slice's PR.
 - The workflow takes the brief's path and that commit's SHA
-  (`briefCommit`), which the user sees in the arguments they approve; it
-  stops if the brief changes after that commit (docs/CHAIN.md, Safety).
-  To change the brief later, commit the change, get the user's OK, and
-  start a new run with the new commit. `check_brief.py --json` gives the
-  workflow the checklist as data.
+  (`briefCommit`), which the user sees in the arguments they approve (the
+  args object, docs/CHAIN.md, "Starting the workflow"); it stops if the
+  brief changes after that commit (docs/CHAIN.md, Safety).
+  `check_brief.py --json` gives the workflow the checklist as data.
+- To change the brief later (a "needs decision" stop), get the user's OK
+  on the change and commit it on its own, right after the last commit
+  that changed the brief, with the branch's later commits replayed onto
+  it. On top of them, the fold's autosquash would give it a new SHA and
+  the run would stop. In the slice's worktree, with a clean tree:
+
+  ```sh
+  branch=$(git branch --show-current)
+  last=$(git log -1 --format=%H <base>..HEAD -- docs/briefs/<row-id>.md)
+  git switch --detach "$last"
+  # edit docs/briefs/<row-id>.md, run check_brief.py on it
+  git add docs/briefs/<row-id>.md && git commit -m "docs: brief for <row-id>, <what changed>"
+  pin=$(git rev-parse HEAD)
+  git rebase --onto "$pin" "$last" "$branch"
+  ```
+
+  The new `briefCommit` is `$pin`, not the branch's first. Show the new
+  arguments with that SHA and wait for the user's explicit go before the
+  next run.

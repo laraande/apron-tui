@@ -1,7 +1,7 @@
 export const meta = {
   name: 'slice-build',
   description: 'Build an agreed apron-tui slice from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice brief is agreed and committed as the branch\'s first commit.',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice brief is agreed and committed as the branch\'s first commit (after a brief change, briefCommit is that change\'s commit). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>)} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main' },
     { title: 'Build', detail: 'builder (Opus), up to 3 runs' },
@@ -24,7 +24,8 @@ export const meta = {
 //   row          slice row id, e.g. M2.3e
 //   worktree     absolute path of the slice's worktree (its branch checked out)
 //   brief        absolute path of docs/briefs/<row>.md in that worktree
-//   briefCommit  the commit the user agreed the brief at (the branch's first)
+//   briefCommit  the commit the user agreed the brief at (the branch's first,
+//                or the commit of the latest brief change)
 //   base         what the branch is cut from (origin/main or a SHA)
 //   out          absolute path prefix for the run's scratch directory: the
 //                preflight makes <out>-<UTC time>-<6 random characters> (a
