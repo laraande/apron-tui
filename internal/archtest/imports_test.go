@@ -174,3 +174,34 @@ func TestToolsStandalone(t *testing.T) {
 		t.Error("no package under tools/: has the directory moved? Update this test and DESIGN §2")
 	}
 }
+
+// internal/testutil (docs/DESIGN.md §2) is for tests: only a _test.go file
+// or another testutil package imports one. hostile imports only the
+// standard library, so the tests of any package, sanitize's too, can use
+// it without a cycle.
+func TestTestutilOnlyInTests(t *testing.T) {
+	testutil := module + "/internal/testutil/"
+	hostile := testutil + "hostile"
+	found := false
+	for _, p := range listPackages(t) {
+		if p.ImportPath == hostile {
+			found = true
+			for _, imp := range p.Imports {
+				if !isStandard(imp) {
+					t.Errorf("%s imports %s; it may import only the standard library", p.ImportPath, imp)
+				}
+			}
+		}
+		if strings.HasPrefix(p.ImportPath, testutil) {
+			continue
+		}
+		for _, imp := range p.Imports {
+			if strings.HasPrefix(imp, testutil) {
+				t.Errorf("%s imports %s outside its tests", p.ImportPath, imp)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("%s not found; the package list is wrong", hostile)
+	}
+}

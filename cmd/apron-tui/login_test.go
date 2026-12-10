@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
 // fakeTerm is a terminal whose keys the test types.
@@ -909,10 +911,15 @@ func TestLoginStartsBrowser(t *testing.T) {
 	}
 }
 
+// ownPrompt matches a prompt as out.Prompt writes it.
+var ownPrompt = regexp.MustCompile(`\r([^\r\n\x1b]*)\x1b\[K`)
+
 // V-S-5: a hostile server's title, welcome, error messages, and identity
 // reach the output only sanitized; the only escape sequences are our own.
 func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
-	const evil = `\u001b]0;pwned\u0007\u001b[2J\u009b31m\u202e\u2066`
+	// Each payload ends in a marker, so no hostile byte stands just before
+	// a line end or a prompt's erase, which the check below rewrites.
+	evil := hostile.JSON(hostile.All) + "~"
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
 	c := srv.Accept()
@@ -921,7 +928,7 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 	f, _ := expectAuth(t, c)
 	c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`&x=%24(id)%60id%60"}}`)
 	q := r.link(t, 1)
-	r.term.typeKeys(t, "?code=C&error=E"+url.QueryEscape("\x1b]0;x\x07\u202e")+"&state="+q.Get("state")+"\r")
+	r.term.typeKeys(t, "?code=C&error=E"+url.QueryEscape(hostile.All+"~")+"&state="+q.Get("state")+"\r")
 	r.wait(t)
 
 	srv2 := fakeserver.Start(t)
@@ -944,22 +951,25 @@ func TestLoginHostileServerPrintsNoEscapes(t *testing.T) {
 
 	for i, run := range []*loginRun{r, r2, r3} {
 		all := run.stdout.String() + run.stderr.String()
-		for _, ours := range []string{"\x1b[?2004h", "\x1b[?2004l", "\x1b[K"} {
+		// Ours: a prompt (out.Prompt: CR, the line, erase to its end),
+		// bracketed paste on and off, and CR LF ending a line on the raw
+		// terminal.
+		all = ownPrompt.ReplaceAllString(all, "$1")
+		for _, ours := range []string{"\x1b[?2004h", "\x1b[?2004l"} {
 			all = strings.ReplaceAll(all, ours, "")
 		}
-		if strings.ContainsAny(all, "\x1b\x07\u009b\u202e\u2066") {
-			t.Errorf("run %d: escape or bidi control in output:\n%q", i+1, all)
-		}
+		all = strings.ReplaceAll(all, "\r\n", "\n")
+		hostile.Check(t, fmt.Sprintf("run %d", i+1), all, nil)
 	}
-	for _, sub := range []string{"Sign in to T (", "the sign-in failed: E"} {
+	for _, sub := range []string{"Sign in to T~ (", "the sign-in failed: E\uFFFD~"} {
 		if !strings.Contains(r.stderr.String(), sub) {
 			t.Errorf("output lacks %q:\n%s", sub, r.stderr.String())
 		}
 	}
-	if !strings.Contains(r2.stderr.String(), "the server refused the sign-in: D") {
+	if !strings.Contains(r2.stderr.String(), "the server refused the sign-in: D~") {
 		t.Errorf("output:\n%s", r2.stderr.String())
 	}
-	if !strings.Contains(r3.stderr.String(), "Signed in as N (@u") {
+	if !strings.Contains(r3.stderr.String(), "Signed in as N~ (@u~") {
 		t.Errorf("output:\n%s", r3.stderr.String())
 	}
 }
