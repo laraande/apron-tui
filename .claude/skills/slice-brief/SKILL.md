@@ -37,6 +37,22 @@ what a command is called. Ask them together, with a recommendation each
 (`AskUserQuestion`, or one message with the options). Internal choices
 (names of types and functions, test layout) stay the builder's.
 
+For a choice that depends on a state, or that starts an effect that
+lasts (waits for something, follows, retries, holds until ...), settle
+all of it at the check-in, not with an "any other state" catch-all and a
+Stop-and-ask on it:
+
+- every state the code has for that thing: read the type and its fields
+  (`client.State`, a `server`'s fields in `internal/ui/shell.go`), and
+  give each its outcome;
+- for each deferred effect, what ends it (the event it waits for,
+  sign-out, close, typing, a time limit) and what happens if it comes
+  due while help, a popup or a status-bar question is on top.
+
+Two of M2.3f's runs stopped on these (a new server's other states; then
+when following its first room ends, and what it does under an overlay);
+both questions could have been asked at the brief.
+
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
 
