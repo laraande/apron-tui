@@ -177,7 +177,8 @@ func summarize(v jsontext.Value) jsontext.Value {
 	if _, err := dec.ReadToken(); err != nil {
 		return size(len(v))
 	}
-	enc.WriteToken(jsontext.BeginObject)
+	// Writes into an in-memory encoder cannot fail on a value the decoder read.
+	_ = enc.WriteToken(jsontext.BeginObject)
 	for dec.PeekKind() != '}' {
 		tok, err := dec.ReadToken()
 		if err != nil {
@@ -188,10 +189,10 @@ func summarize(v jsontext.Value) jsontext.Value {
 		if err != nil {
 			return size(len(v))
 		}
-		enc.WriteToken(jsontext.String(name))
-		enc.WriteValue(size(len(val)))
+		_ = enc.WriteToken(jsontext.String(name))
+		_ = enc.WriteValue(size(len(val)))
 	}
-	enc.WriteToken(jsontext.EndObject)
+	_ = enc.WriteToken(jsontext.EndObject)
 	return jsontext.Value(bytes.TrimRight(out.Bytes(), "\n"))
 }
 
