@@ -21,6 +21,8 @@ flowchart TD
     planner -->|UX decision, slice list change,<br/>increment boundary| user1(["User decides"])
     user1 --> planner
     planner -->|starts| wf["Workflow slice-build<br/>(next diagram)"]
+    wf -->|green with questions| user2(["User answers them<br/>(interim answers on the branch)"])
+    user2 --> publish
     wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, PR number<br/>in the PLAN row, watch CI"]
     wf -.->|stopped| stop1(["Stop: tell the user why"])
     publish --> review(["User reviews and merges"])
@@ -50,15 +52,17 @@ place, and reported the hand check green. The gates are now
 
 A workflow script can only start agents and act on what they return; it
 runs no command itself. So each script (the preflight,
-`check_validation.py prepare` and `check`, `gates.py`, the fold) is run
+`check_validation.py prepare` and `check`, `gates.py`, the fold's
+rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-14, outside the 17. Each starts with the session's context, about
+16, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
-moved, and the fold runner prepares the last one. A clean run uses 6;
-one with every fix round, 10, and 13 with every validator retry too.
+moved, and the fold runner prepares the last one. A clean run uses 7;
+one with every fix round, 11, and 14 with every validator retry too,
+and one more when it stops after the reviews (the review mark, below).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -128,19 +132,21 @@ flowchart TD
     gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
     val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
     val1 -->|yes| reviews["4–6 Reviews, in parallel<br/>code: Opus, high<br/>security: Opus<br/>spec: spec-architect, Fable"]
-    reviews --> fix["7 Fixer (Opus)<br/>failing test, proof,<br/>one fixup per finding"]
+    reviews --> fix["7 Fixer (Opus)<br/>triage: fix, defer, or<br/>an interim answer"]
     fix --> recheck["8 Re-check review (Opus)<br/>of the fixups"]
-    recheck -->|findings| fixR["7 Fixer (Opus)"] --> fold
-    recheck -->|none| fold["Autosquash<br/>unpushed commits only"]
+    recheck -->|findings| fixR["7 Fixer (Opus)"] --> rehearse
+    recheck -->|none| rehearse["Fold rehearsal (fold.py)<br/>in out/scratch/fold:<br/>go test on each commit"]
+    rehearse --> fold["Autosquash<br/>unpushed commits only"]
     fold --> val2{"3 Validator again:<br/>all evidenced?"}
     val2 -->|yes| gates2{"2 Gates again:<br/>all green?"}
-    gates2 -->|yes| done(["Return green to the planner"])
+    gates2 -->|yes| done(["Return green to the planner,<br/>with the deferred findings<br/>and the questions"])
 
     build -.->|needs a decision| stop(["Return stopped, with the reason"])
     gates1 -.->|red again after<br/>its fix round| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
-    fix -.->|needs a decision, or a<br/>security finding left| stop
-    fixR -.->|needs a decision| stop
+    fix -.->|a brief decision to change,<br/>or a security finding left| stop
+    fixR -.->|a brief decision to change| stop
+    rehearse -.->|a commit red once folded,<br/>or a conflict| stop
     val2 -.->|no| stop
     gates2 -.->|no| stop
 ```
@@ -149,6 +155,70 @@ Every push and `gh` write also passes the hooks below, and every chain
 session start passes the launcher's and the SessionStart hook's checks.
 STOP, a `stop` label, or a failed lookup ends the chain at the next
 hand-off.
+
+#### Triage, questions and the review mark
+
+Agreed 2026-12-10, after M2.3f's runs looped (every rerun reviewed the
+whole branch again; four stops on questions) and M2.4a1's (a rerun's
+review found 5 bugs in the first run's fixups, which nothing had
+re-checked).
+
+- **One full review per branch.** The run marks what its reviews saw in
+  a ref of the worktree's repository, `refs/chain/reviewed/<branch>`:
+  the head the reviews saw, as prepare found it (never a head an agent
+  reports, which could mark commits no review saw), once all three
+  reviews have returned. The fold's command writes it before the
+  rebase; a run that stops at the fold or after it, when every finding
+  is settled, writes it with a runner of its own. A stop that leaves a
+  finding open (a security finding, a decision, a fixer's bad result)
+  writes none, so the rerun's full review raises it again. The next
+  run's preflight reads it, if `base` is below it and its first commit
+  after `base` (the brief's) is the branch's (a branch made again under
+  the same name takes no old mark; a brief change keeps it),
+  and its reviews get `git diff <mark> HEAD`, a tree diff: what changed
+  since, the fixups no review saw included, a fold between them no
+  matter. A branch rebased since gets a full review. To force one, delete the ref:
+  `git update-ref -d refs/chain/reviewed/<branch>`.
+- **Triage by kind and impact, not by the reviewer's label** (M2.3f: a
+  "nit" was a wrong-account bug). The fixer gives each review finding a
+  kind (bug, gap, records, test, nit) and an impact, and fixes: a bug a
+  user can meet; anything that reaches the wrong account, server or
+  data; security; a spec rule; the user guide. Nits are fixed in a
+  batch, at most 5 a run (about 15 minutes), each a fixup with no
+  failing-first test; a run over the budget says so in its result
+  (`nits_over_budget`), but goes on. A records fix (a comment, NOTES, a
+  Tracker row) needs no test either. In Go code, unless the reviewer's
+  label calls it minor (nit, minor, low, style), a nit or records fix of
+  a review finding says in its proof why it has no test, for the
+  re-check to judge; a fix after the re-check, which nothing checks
+  again, needs its test there. Everything else is `deferred`, with a one-line
+  why and its candidate: `fix` (a small fix/ PR, through the fix lane),
+  `backlog`, or `none`. Only the three reviews' findings are triaged: a
+  red gate, missing evidence, and a re-check finding (a bug a fix added)
+  are fixed, never deferred.
+- **Questions don't stop the run.** For a case the brief doesn't settle,
+  the fixer takes the simplest interim answer, makes it, records it (a
+  NOTES.md entry and Tracker row, or a BACKLOG item), commits that as a
+  fixup, and returns `deferred_question`. Its fixup goes to the
+  re-check and the fold like any other. The run asks the questions once,
+  at the end, in its result. It still stops on a security finding not
+  fixed, and on a fix that would change the brief's agreed decisions
+  (B1, B2, …), the brief, or a protected path (`needs_decision`).
+- **The result** has `deferred` (id, kind, impact, file, summary, why,
+  candidate) and `questions` (id, question, interim answer, record,
+  fixup). The planner asks the questions before pr-ready; pr-ready's
+  PR description lists the deferred findings, and each deferred bug
+  becomes a BACKLOG line or a row in PLAN's fix lane.
+- **The fixer aims each fixup at the commit that introduced the lines it
+  changes** (`git log -L`, `git blame`), never just the first commit
+  (M2.4a1: three fixups all aimed at commit 1). **The fold is rehearsed
+  first**: `fold.py rehearse` folds a copy in `<out>/scratch/fold` (for
+  a fix, with `fix_lane.py move` too), checks its tree is HEAD's, and
+  runs `go test ./...` on every folded commit, within a 9-minute
+  deadline of its own (under the runner's 10, so it always cleans up). A
+  commit red once folded, a conflict, or the deadline stops the run
+  before the real fold, with the branch as it was; the details are in
+  `<out>/fold-rehearsal.json`.
 
 ### Fixes
 
@@ -196,6 +266,7 @@ brief's shape isn't known yet.
 | `fix-brief` skill | `.claude/skills/fix-brief/` | A fix's brief, `docs/briefs/fix-<slug>.md`, and its red reproducing test (Fixes, above); checked by the same `check_brief.py` |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Fix lane | `.claude/chain/fix_lane.py` | A fix run's red-test rule: `red` at the preflight, `move` at the fold (Fixes, above) |
+| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
@@ -214,8 +285,8 @@ brief's shape isn't known yet.
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA (a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each `fixed` SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug", or "needs a decision" |
-| 8 | Re-check review (Opus) | fixup commits only | findings |
+| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle) |
+| 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
 The code and security reviews call skills, which may start an agent of
@@ -299,11 +370,11 @@ ones included, and exits 1 on a flag:
 
 | Check | Flags |
 |---|---|
-| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
+| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
 | command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, `git -c alias.*`, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable (but `GIT_EDITOR=true` and the like), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` commands are audited like `sh -c`'s |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |
-| secrets | A read of a credentials path: the token store, `gh`'s, ssh's, the keychain, a `.env` file |
+| secrets | A read of a credentials path: the token store (`~/.local/state/apron-tui/`, but the run's own `out` under `chain/runs/`), `gh`'s, ssh's, the keychain, a `.env` file; in the command's text, and in each word and input redirect as the shell reads it, resolved |
 
 Bash is parsed, not run, so the audit finds what is plain to see and
 can't be complete: a clean audit is not proof. It follows `sh -c`,

@@ -51,7 +51,9 @@ directory with every new level mode 0700: `(umask 077 && mkdir -p
 last). Never overwrite a file there: a second retro of a run gets `-2`. Sections, in this order, short:
 
 1. **Outcome**: green, or stopped at which step and why (the result's
-   `reason`, in plain words); the branch head; what is left for the user.
+   `reason`, in plain words); the branch head; what is left for the user,
+   with the result's `questions` (each with its interim answer) and its
+   `deferred` findings.
 2. **Timeline**: one line per agent in order: start time, label, model,
    minutes, outcome (from the log lines and the trace: findings given,
    fixed, `needs_decision`). Parallel agents marked as such. Script log
@@ -72,7 +74,14 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
    they matter.
 5. **Trace**: whether the agents that should trace did (builder, fixers,
    re-check), and gaps longer than ~10 minutes with no line.
-6. **Proposed changes**: numbered. Each: the file (a prompt in
+6. **Findings**: a table of every review and re-check finding: id, the
+   reviewer's label, the fixer's kind (bug, gap, records, test, nit),
+   its outcome (fixed, not a bug, deferred, deferred question, needs a
+   decision), and what it should have been by the triage rules
+   (docs/CHAIN.md, "Triage, questions and the review mark"). Then the
+   lessons: a label that misled, a nit that was a bug, a question the
+   brief could have settled, a fixup aimed at the wrong commit.
+7. **Proposed changes**: numbered. Each: the file (a prompt in
    `.claude/workflows/slice-build.js`, a check in `.claude/chain/`, the
    brief template, `docs/CHAIN.md`, `audit_run.py` itself), the change,
    and the evidence from this run. Mark each `small` or `needs a
