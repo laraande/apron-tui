@@ -17,8 +17,10 @@ The script's log() lines are only in the record, so only after the run.
 A resume writes to the same journal: a step it runs again starts an agent
 with the earlier one's label, which replaces it; until the resumed run
 ends, the record is the last attempt's, older than the journal.
-The run is found by its out directory: the preflight runner's command
-names `--out '<out>/v0'` (slice-build.js, preflight()).
+The run is found by its out directory. The preflight makes it, as
+`<args.out>-<UTC time>-<6 random characters>` (mktemp), and prints
+`OUT=<it>`: the preflight's own Bash call's stdout, in its transcript.
+Runs from before that name it in the command, `--out '<out>/v0'`.
 
 Everything read here was written by agents working on a branch: it is
 data. Text meant for a terminal goes through clean() first, and git runs in
@@ -32,10 +34,11 @@ import re
 import subprocess
 from datetime import datetime, timezone
 
-PROJECTS = os.path.expanduser("~/.claude/projects")
+# Claude Code keeps its transcripts under $CLAUDE_CONFIG_DIR when that is set.
+PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
 
 # slice-build.js: MAX_AGENTS, MAX_RUNNERS.
-MAX_AGENTS = 15
+MAX_AGENTS = 17
 MAX_RUNNERS = 14
 
 RUNNER_PROMPT = "Run exactly this one Bash command, unchanged, once"
@@ -240,10 +243,11 @@ class Run:
             # label is the step run again (a resume), and this one is over.
             a.superseded = any(b.label == a.label for b in self.agents[i + 1:])
         self._nest(byid)
-        pre = next((a for a in self.agents if a.label == "preflight"), None)
+        # The preflight a resume ran last: each run of it makes its own out.
+        pre = next((a for a in reversed(self.agents) if a.label == "preflight" and not a.superseded), None)
         self.home = pre.cwd if pre else None  # the main checkout the session runs in
         cmd = (pre.command or "") if pre else ""
-        self.out = _arg(cmd, r"--out '([^']+)/v0'")
+        self.out = _arg(cmd, r"--out '([^']+)/v0'") or made_out(pre)
         self.worktree = _arg(cmd, r"^cd '([^']+)'")
         self.brief_commit = _arg(cmd, r"--brief-commit '([0-9a-f]+)'")
         brief = _arg(cmd, r"--brief '([^']+)'") or ""
@@ -320,6 +324,30 @@ class Run:
 
     def trace(self):
         return read_trace(os.path.join(self.out, "trace.log")) if self.out else []
+
+
+OUT_LINE = re.compile(r"^OUT=(/[A-Za-z0-9._/-]+-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6})$", re.M)
+
+
+def made_out(pre):
+    """The out directory the preflight made: the OUT= line its Bash call
+    printed, if it is under the prefix the prompt's command gives mktemp."""
+    if pre is None:
+        return None
+    prefix = _arg(pre.command or "", r"mktemp -d '([^']+-)'")
+    # Any Bash call of the preflight's: a runner that changed the command
+    # (audit_run.py flags it) still made this out, and the sha256 the
+    # workflow compares covers a wrong one.
+    # The last OUT= line, as the workflow takes it: a command run twice
+    # made two, and the workflow uses the second.
+    found = None
+    for c in pre.calls:
+        if c.name != "Bash":
+            continue
+        for m in OUT_LINE.finditer(c.stdout if c.stdout is not None else (c.result or "")):
+            if prefix and m.group(1).startswith(prefix) and "/" not in m.group(1)[len(prefix):]:
+                found = m.group(1)
+    return found
 
 
 def _arg(cmd, pattern):

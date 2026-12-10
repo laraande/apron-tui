@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import os
@@ -19,6 +20,7 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check_validation as cv  # noqa: E402
+import test_runlog  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 AGENT = os.path.join(REPO, ".claude", "agents", "validator.md")
@@ -120,8 +122,79 @@ class CheckTest(unittest.TestCase):
             f.write("```json\n%s\n```\n" % json.dumps(self.report))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cv.main(["check_validation.py", "check", "--input", inp, rep]), 0)
+        with open(rep) as f:
+            text = f.read()
         self.assertEqual(json.loads(out.getvalue()), {
-            "verdict": self.report["verdict"], "items": [[x["id"], x["status"]] for x in self.report["items"]]})
+            "verdict": self.report["verdict"], "items": [[x["id"], x["status"]] for x in self.report["items"]],
+            "sha256": cv.sha256(text), "report_sha256": cv.sha256(json.dumps(self.report) + "\n")})
+
+    def test_block_is_the_last_fence_that_starts_a_line(self):
+        # The workflow compares a sha256 of the block it parsed with this one
+        # (slice-build.js, lastBlock): a fence in mid-line is not a block.
+        rep = json.dumps(REPORT)
+        text = "Report:\n```json\n%s\n```\nNote: the brief says ```json\n{\"x\": 1}\n```\n" % rep
+        self.assertEqual(cv.block(text), rep + "\n")
+        self.assertEqual(cv.block(rep), rep)
+
+    def test_check_exits_2_on_what_is_not_the_reports_fault(self):
+        # Exit 1 sends the report back to the validator: only for its problems.
+        inp, made = self.journal([("validator v1", "notes \ud800\n```json\n{}\n```\n")])
+        self.assertEqual(self.main_journal(inp, made, "validator v1")[0], 2)
+        with open(inp, "w") as f:
+            f.write("not json")
+        rep = os.path.join(self.tmp.name, "r.txt")
+        with open(rep, "w") as f:
+            f.write(json.dumps(self.report))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cv.main(["check_validation.py", "check", "--input", inp, rep]), 2)
+
+    def journal(self, answers, made="/s/out-20261210T034400Z-Ab3x9Z"):
+        """A run whose journal holds these (label, answer) results."""
+        projects = os.path.join(self.tmp.name, "projects")
+        f = test_runlog.Fake(projects, out="/s/out", wt=self.wt)
+        f.made_preflight("/s/out", made)
+        for label, answer in answers:
+            f.agent(label, "Validate", "{}", result=answer)
+        inp = os.path.join(self.tmp.name, "input.json")
+        with open(inp, "w") as fh:
+            json.dump(self.inp, fh)
+        old = cv.runlog.PROJECTS
+        cv.runlog.PROJECTS = projects
+        self.addCleanup(setattr, cv.runlog, "PROJECTS", old)
+        return inp, made
+
+    def main_journal(self, inp, made, label):
+        save = os.path.join(self.tmp.name, "saved.txt")
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+            code = cv.main(["check_validation.py", "check", "--input", inp, "--run-out", made, "--label", label, "--save", save])
+        return code, out.getvalue(), err.getvalue(), save
+
+    def test_check_reads_the_answer_from_the_journal(self):
+        # M2.3e runs 7-9: a runner retyping the answer changed it. check
+        # reads it from the run's journal, saves it, and prints its sha256.
+        answer = "All found. 👀\n```json\n%s\n```\n" % json.dumps(self.report, ensure_ascii=False)
+        inp, made = self.journal([("validator v1", "an earlier answer"), ("validator v1", answer)])
+        code, out, err, save = self.main_journal(inp, made, "validator v1")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["sha256"], hashlib.sha256(answer.encode("utf-8")).hexdigest())
+        with open(save, encoding="utf-8") as f:
+            self.assertEqual(f.read(), answer)
+
+    def test_check_without_the_answer_exits_2(self):
+        inp, made = self.journal([("validator v1", "x")])
+        for out_, label in ((made, "validator v1 retry"), ("/s/out-20261210T034400Z-zzzzzz", "validator v1")):
+            with self.subTest(label=label, out=out_):
+                code, _, err, _ = self.main_journal(inp, out_, label)
+                self.assertEqual(code, 2)
+                self.assertIn("check_validation: ", err)
+
+    def test_check_refuses_an_answer_that_is_not_text(self):
+        inp, made = self.journal([("validator v1", {"verdict": "pass"})])
+        self.assertEqual(self.main_journal(inp, made, "validator v1")[0], 2)
+
+    def test_sha256_is_of_the_utf8_bytes(self):
+        self.assertEqual(cv.sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        self.assertEqual(cv.sha256("é"), hashlib.sha256("é".encode("utf-8")).hexdigest())
 
     def test_extracts_the_last_json_block(self):
         text = "Notes.\n```json\n{\"x\": 1}\n```\nmore\n```json\n%s\n```\n" % json.dumps(REPORT)

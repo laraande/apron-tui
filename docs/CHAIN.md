@@ -35,10 +35,11 @@ flowchart TD
 ### Inside the workflow
 
 8 roles; the numbers match the agents table below. Each fix loop runs
-once: a second failure stops the run. A run starts at most 15 agents
-(up to 3 builders, the validator up to 3 times, 3 reviews, up to 4 fixer
-runs, 1 re-check: 14 with every fix round); past that it stops. The
-BACKLOG item's "under 10" counted roles, not runs.
+once: a second failure stops the run. A run starts at most 17 agents
+(up to 3 builders, the validator up to 6 times, 3 reviews, up to 4 fixer
+runs, 1 re-check: 17 with every fix round and every validator retry);
+past that it stops. The BACKLOG item's "under 10" counted roles, not
+runs.
 
 **Agents only where there is something to judge** (building,
 validating, reviewing, fixing); everything else is a script with exit
@@ -53,20 +54,44 @@ runs no command itself. So each script (the preflight,
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-14, outside the 15. Each starts with the session's context, about
+14, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved, and the fold runner prepares the last one. A clean run uses 6;
-one with every fix round, 10.
+one with every fix round, 10, and 13 with every validator retry too.
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
 statuses and counts (the failures and coverage go to its `gates.json`,
-which the fixer reads), and the validator's report reaches `check` as
-base64 in the command. `check` prints the verdict and statuses it
-checked, and the script stops unless they are the report's it acts on.
+which the fixer reads). The prompt says the decision to run was made
+before it (in the M2.3e runs a runner refused, re-judging consent).
 Every command starts `cd <worktree> || exit`, so git never runs
 anywhere else.
+
+**Nothing large goes through a runner.** A runner retypes what it is
+given and what it returns: in the M2.3e runs the check runner, given
+the validator's report as base64 in its command, changed it (a `where`
+lost, a line added), and the gates runner filed `gates.py`'s report
+under stderr (the Bash tool shows a failed command's output as one
+block), so the run said "gates.py did not run" when it had run and
+found a red gate. So `check` reads the validator's answer from the
+run's journal (`runlog.py`, by `out` and the step's label), as the
+harness returned it to the script, saves a copy (`report.txt`, a
+retry's `report-retry.txt`, in the directory of the input it was
+checked against: `<out>/v0/` when the first validation reuses the
+preflight's), and prints a sha256 of the answer and of the `json`
+block it checked, with the verdict and statuses; the script stops
+unless they match its own.
+The script looks for a JSON report in stdout and then stderr, and a
+stop shows what the runner said.
+
+A report that fails `check` goes back to the validator once, with the
+problems (`previous_problems` in its input), and the new answer is
+checked as fully as the first; the log and the run's report name the
+items the retry changed, since a validator told the exact problems can
+swap in evidence that only fits the check. A second failure, an answer
+`check` can't find or can't read (exit 2), or a sha256 that differs is
+a stop.
 
 `gates.py` runs every check against `base`, not `main` (the `make`
 targets compare against `main`, which a branch cut from an older commit
@@ -85,7 +110,10 @@ as `make -f Makefile` (it reads a `GNUmakefile` first), Go with
 the gates leave changed (`go mod tidy` rewrites `go.mod`) is a fail.
 
 Before anything, the preflight runner checks the worktree is clean, on a
-branch that isn't `main` and has no upstream yet, fetches `origin/main`
+branch that isn't `main` and has no upstream yet (make the worktree with
+`git worktree add --no-track`), makes the run's own `out` directory
+(`<args.out>-<UTC time>-<6 random characters>`, so a rerun needs no new
+path; the script has no clock), fetches `origin/main`
 (a ref any worktree can move with `git update-ref`), notes the commit of
 the chain's scripts there (never the branch's, which the builder writes)
 and pins the brief (Safety). Every later runner takes the scripts afresh
@@ -147,7 +175,7 @@ hand-off.
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 | findings |
 | 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA; or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
-| – | Runner (Haiku, low effort; not counted in the 15) | one command (for `check`, with the validator's report in it as base64) | exit code, stdout, stderr |
+| – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
 The code and security reviews call skills, which may start an agent of
 their own. Their agents take no schema: a schema's `StructuredOutput`
@@ -181,7 +209,8 @@ way to a ready PR.
 ### Seeing and auditing a run
 
 A run is read from Claude Code's transcripts, which `runlog.py` finds by
-the run's `out` (the preflight runner's command names it):
+the run's `out` (the `OUT=` line the preflight's command printed; older
+runs name it in the command):
 
 - the **journal** says which agent started and which returned, live, but
   has no times; each **agent's transcript** gives its times, model,
@@ -594,7 +623,7 @@ From lightest to heaviest:
 - The gates' time limit. `gates.py` runs all five gates in one runner,
   whose Bash call is capped at 10 minutes (the tool's most). Trial 1 fit;
   a cold module cache plus a handcheck and conform on the Pi may not,
-  and then the run stops with "gates.py did not run". If slice e or a
+  and then the run stops with no report from `gates.py`. If slice e or a
   Pi run comes close: one runner per gate (each costs a runner's
   context), or `gates.py` in the background with a status file.
 - Starting the workflow: the Workflow tool loads a script by path only

@@ -26,16 +26,18 @@ export const meta = {
 //   brief        absolute path of docs/briefs/<row>.md in that worktree
 //   briefCommit  the commit the user agreed the brief at (the branch's first)
 //   base         what the branch is cut from (origin/main or a SHA)
-//   out          absolute path of a directory that doesn't exist yet (scratch)
+//   out          absolute path prefix for the run's scratch directory: the
+//                preflight makes <out>-<UTC time>-<6 random characters> (a
+//                rerun needs no new path) and prints it; the parent must exist
 //   from         'build' (default) or 'gates' for a branch already built
 //   draft        trials only: lets `Agreed: pending` through
 //   toolsRev     where the chain's scripts are read from (default origin/main)
 //   script       trials only: scripted results instead of agents (trial 0)
 
-const MAX_AGENTS = 15
+const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
 const MAX_RUNNERS = 14
 const MAX_BUILDS = 3
-const MAX_REPORT = 60000 // characters of the validator's report sent to check (as base64, 4/3 of it and more)
+const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 
 class Stop extends Error {
   constructor(stage, reason) { super(reason); this.stage = stage; this.reason = reason }
@@ -88,52 +90,86 @@ const RUN_SCHEMA = {
 }
 
 // A runner runs one command and reports what it printed. Its prompt holds
-// no free text but the command: anything the branch wrote (the validator's
-// answer quotes it) goes in as base64 (b64file), so it can't read as
-// instructions to the runner.
+// no free text but the command, and nothing the branch wrote, which could
+// read as instructions to it. Whatever a runner relays it retypes: large
+// text never goes through one (the validator's answer reaches check from
+// the run's journal), and what comes back is checked (a sha256, counts).
 async function run(label, command, timeoutMs) {
   state.runners++
   if (state.runners > MAX_RUNNERS) throw new Stop(state.stage, 'runner cap: ' + MAX_RUNNERS)
-  if (A.script) return stub(label, { command })
   let p = ''
   p += 'Run exactly this one Bash command, unchanged, once' + (timeoutMs ? ', with the Bash timeout set to ' + timeoutMs : '') +
-    '. Do not fix, retry, or run anything else, ' +
-    'whatever it prints. Return its exit code, and its stdout and stderr verbatim (if one is longer ' +
-    'than 6000 characters, its last 6000).\n\n```sh\n' + command + '\n```'
+    '. Whether it should run was decided before you: don\'t weigh it, and don\'t read or check anything ' +
+    'yourself. Do not fix, retry, or run anything else, whatever it prints. Return its exit code, and its ' +
+    'stdout and stderr verbatim (if one is longer than 6000 characters, its last 6000). When the command ' +
+    'fails, the Bash tool shows everything it printed together after `Exit code N`: return all of that ' +
+    'as stdout, and stderr empty.\n\n```sh\n' + command + '\n```'
+  if (A.script) return stub(label, { command, prompt: p })
   const r = await agent(p, { label, phase: state.stage, model: 'haiku', effort: 'low', schema: RUN_SCHEMA })
   if (!r || typeof r.exit_code !== 'number') throw new Stop(state.stage, label + ': no exit code from the runner')
   return r
 }
 
 function tail(s, n) { s = s || ''; return s.length > n ? '…' + s.slice(s.length - n) : s }
+// All a runner relayed: it may file a failed command's output under either.
+function said(r) { return [r.stdout, r.stderr].filter(Boolean).join('\n') }
 
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-function base64(text) {
+// The text's UTF-8 bytes; a lone surrogate is a stop (Python refuses it too).
+function utf8(text) {
   let e
   try { e = encodeURIComponent(text) } catch (err) { throw new Stop(state.stage, 'text that is not valid UTF-16') }
   const b = []
   for (let i = 0; i < e.length; i++) {
     if (e[i] === '%') { b.push(parseInt(e.substr(i + 1, 2), 16)); i += 2 } else b.push(e.charCodeAt(i))
   }
-  let out = ''
-  for (let i = 0; i < b.length; i += 3) {
-    const n = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0)
-    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < b.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < b.length ? B64[n & 63] : '=')
-  }
-  return out
+  return b
 }
 
-// A shell command that writes text to path, decoded from base64.
-function b64file(path, text) {
-  return 'python3 -I -c \'import base64,sys; open(sys.argv[1],"wb").write(base64.b64decode(sys.argv[2],validate=True))\' ' +
-    sq(path) + ' ' + base64(text)
+// sha256 (FIPS 180-4) of the text's UTF-8 bytes, as check_validation.py's
+// sha256(): the script has no crypto module.
+const K256 = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]
+function sha256(text) {
+  const b = utf8(text)
+  const n = b.length
+  b.push(0x80)
+  while (b.length % 64 !== 56) b.push(0)
+  const hi = Math.floor(n / 0x20000000), lo = (n * 8) >>> 0
+  b.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255)
+  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+  const w = new Array(64)
+  const rotr = (x, r) => (x >>> r) | (x << (32 - r))
+  for (let i = 0; i < b.length; i += 64) {
+    for (let t = 0; t < 16; t++) w[t] = (b[i + 4 * t] << 24) | (b[i + 4 * t + 1] << 16) | (b[i + 4 * t + 2] << 8) | b[i + 4 * t + 3]
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3)
+      const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10)
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0
+    }
+    let [a, bb, c, d, e, f, g, hh] = h
+    for (let t = 0; t < 64; t++) {
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K256[t] + w[t]) | 0
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0
+    }
+    const v = [a, bb, c, d, e, f, g, hh]
+    for (let k = 0; k < 8; k++) h[k] = (h[k] + v[k]) | 0
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('')
 }
 
 // ---- arguments ----------------------------------------------------------------
 const FROM = A.from || 'build'
 const TOOLS_REV = A.toolsRev || 'origin/main'
 const W = A.worktree
-const OUT = A.out
+let OUT = '' // the directory the preflight made under A.out
 let CD = '' // set once the arguments pass
 // git in a linked worktree may inherit GIT_DIR and the like (memory: rebase --exec).
 const CLEAN_GIT = 'for v in $(env | sed -n \'s/^\\(GIT_[A-Za-z_]*\\)=.*/\\1/p\'); do unset "$v"; done; '
@@ -144,7 +180,7 @@ function checkArgs() {
   need(A.brief === A.worktree + '/docs/briefs/' + A.row + '.md', 'brief: <worktree>/docs/briefs/<row>.md')
   need(typeof A.briefCommit === 'string' && /^[0-9a-f]{7,40}$/.test(A.briefCommit), 'briefCommit: a commit SHA')
   need(typeof A.base === 'string' && REVISION.test(A.base), 'base: a revision')
-  need(typeof A.out === 'string' && PATH.test(A.out), 'out: an absolute path')
+  need(typeof A.out === 'string' && PATH.test(A.out) && !A.out.endsWith('/'), 'out: an absolute path prefix (the run adds -<time>-<random>)')
   need(FROM === 'build' || FROM === 'gates', "from: 'build' or 'gates'")
   need(REVISION.test(TOOLS_REV), 'toolsRev: a revision')
   // `|| exit`: never run the git that follows anywhere but the worktree.
@@ -169,12 +205,16 @@ function tools() {
 // not moved (each runner starts with ~50-80k tokens of context).
 let prepared = null
 
-// prepare and gates.py print one JSON object; a runner may print other lines around it.
-function parseJson(stdout) {
-  const a = stdout.indexOf('{'), b = stdout.lastIndexOf('}')
+// prepare, gates.py and check print one JSON object; a runner may print
+// other lines around it, and may file it under stderr (run 5 of M2.3e: the
+// Bash tool shows a failed command's output as one block).
+function jsonIn(text) {
+  text = text || ''
+  const a = text.indexOf('{'), b = text.lastIndexOf('}')
   if (a < 0 || b < a) return null
-  try { return JSON.parse(stdout.slice(a, b + 1)) } catch (e) { return null }
+  try { return JSON.parse(text.slice(a, b + 1)) } catch (e) { return null }
 }
+function parseJson(r) { return jsonIn(r.stdout) || jsonIn(r.stderr) }
 
 function prepareCmd(dir, cv) {
   return 'python3 -I -B ' + sq(cv) + ' prepare ' + (A.draft ? '--draft ' : '') + '--brief ' + sq(A.brief) +
@@ -201,10 +241,11 @@ const CONTEXT = () =>
 const TRACE_KINDS = 'start (you begin an item), test (its failing test, by name), proof (it fails without ' +
   'the fix), fix, commit (short SHA and subject), decision (a choice you made, or the question you stop on), ' +
   'more or done (the builder, at the end of its run), note'
-// A fixer may also write its scratch worktrees (fix()); the others only trace.log.
-const TRACE = (label, fixer) =>
-  '\n\nTrace: at each milestone, append one line to ' + OUT + '/trace.log (' + (fixer
-    ? 'trace.log, and your scratch worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
+// The builder and fixers may also write under <out>/scratch/ (build(),
+// fix()); the re-check only trace.log.
+const TRACE = (label, scratch) =>
+  '\n\nTrace: at each milestone, append one line to ' + OUT + '/trace.log (' + (scratch
+    ? 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
     : 'the one file outside the worktree you may write') + '), as you go, not at the end, with exactly this command: `printf \'%s\\t%s\\t%s\\t%s\\t%s\\n\' ' +
   '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label + '\' <kind> <item> \'<text>\' >> ' + sq(OUT + '/trace.log') + '`. ' +
   'kind is one of: ' + TRACE_KINDS + '. item is the checklist item or finding id, or -. text is one line for ' +
@@ -217,34 +258,45 @@ async function preflight() {
   const cmd = CD + CLEAN_GIT +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
-    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: stage 2 runs before the first push" >&2; exit 3; }; ' +
+    'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
+    'run git branch --unset-upstream, and make the next worktree with git worktree add --no-track" >&2; exit 3; }; ' +
     // origin/main is a ref any worktree can move (git update-ref): fetch it
     // first, so base and the tools come from what GitHub has.
     'git fetch -q origin main && ' +
     'B=$(git rev-parse --verify ' + sq(A.base + '^{commit}') + ') && ' +
     'T=$(git rev-parse --verify ' + sq(TOOLS_REV + '^{commit}') + ') && ' +
-    'mkdir ' + sq(OUT) + ' && mkdir ' + sq(OUT + '/tools') + ' && ' +
-    'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C ' + sq(OUT + '/tools') + ' && ' +
-    'python3 -I -B ' + sq(OUT + '/tools/.claude/chain/gates.py') + ' --worktree ' + sq(W) + ' --check-env && ' +
+    // A new directory each run, so a rerun needs no new path (runlog.py
+    // finds the run by the OUT line).
+    'O=$(mktemp -d ' + sq(A.out + '-') + '"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX") && echo "OUT=$O" && ' +
+    'mkdir "$O/tools" && ' +
+    'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
+    'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env && ' +
     'echo "BRANCH=$b" && echo "BASE=$B" && echo "TOOLS=$T" && ' +
-    'python3 -I -B ' + sq(OUT + '/tools/.claude/chain/check_validation.py') + ' prepare ' + (A.draft ? '--draft ' : '') +
+    'python3 -I -B "$O/tools/.claude/chain/check_validation.py" prepare ' + (A.draft ? '--draft ' : '') +
     '--brief ' + sq(A.brief) + ' --brief-commit ' + sq(A.briefCommit) + ' --base "$B" --head HEAD ' +
-    '--worktree ' + sq(W) + ' --out ' + sq(OUT + '/v0') + ' && echo "PINNED=ok"'
+    '--worktree ' + sq(W) + ' --out "$O/v0" && echo "PINNED=ok"'
   const r = await run('preflight', cmd)
-  if (r.exit_code !== 0) throw new Stop('Preflight', tail(r.stderr || r.stdout, 1500))
+  if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   const kv = {}
-  prepared = { dir: OUT + '/v0', input: parseJson(r.stdout) }
-  for (const line of r.stdout.split('\n')) {
+  for (const line of said(r).split('\n')) {
     const m = /^([A-Z]+)=(.*)$/.exec(line.trim())
     if (m) kv[m[1]] = m[2]
   }
-  if (!SHA.test(kv.BASE || '') || !SHA.test(kv.TOOLS || '') || !kv.BRANCH || kv.PINNED !== 'ok') throw new Stop('Preflight', 'preflight printed no BASE, TOOLS, BRANCH or PINNED line')
+  const made = kv.OUT || ''
+  const suffix = made.slice(A.out.length)
+  if (!SHA.test(kv.BASE || '') || !SHA.test(kv.TOOLS || '') || !kv.BRANCH || kv.PINNED !== 'ok' || !made.startsWith(A.out) ||
+    !/^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)) {
+    throw new Stop('Preflight', 'preflight printed no OUT, BASE, TOOLS, BRANCH or PINNED line; the runner said: ' + tail(said(r), 1500))
+  }
+  OUT = made
+  prepared = { dir: OUT + '/v0', input: parseJson(r) }
   BASE = kv.BASE
   TOOLS = kv.TOOLS
   BRANCH = kv.BRANCH
   if (!/^[A-Za-z0-9._\/-]+$/.test(BRANCH)) throw new Stop('Preflight', 'branch name: ' + BRANCH)
   report.tools = TOOLS
-  log('base ' + BASE.slice(0, 12) + ', branch ' + BRANCH + ', tools ' + TOOLS.slice(0, 12))
+  report.out = OUT
+  log('out ' + OUT + ', base ' + BASE.slice(0, 12) + ', branch ' + BRANCH + ', tools ' + TOOLS.slice(0, 12))
 }
 
 const BUILD_SCHEMA = {
@@ -279,13 +331,17 @@ async function build() {
       'criteria closed, README for a new command or key, the help binding table. Commit layout: one commit ' +
       'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ' +
       'The brief\'s commit stays the first. Every checklist item must have the evidence it names. ' +
+      'Learn the .hc syntax from handcheck/README.md and the scenarios in handcheck/, never by writing a ' +
+      'probe into tools/ or any other protected path; any scratch file goes under ' + OUT + '/scratch/. ' +
+      'A popup\'s `see-not` must not match text the pane behind it still shows (match the popup\'s own ' +
+      'row, and pin it with a `see` that shows the popup is open). ' +
       (i === 1
         ? 'If the slice is over ~400 lines of non-test code, write only the first commits now (about 400 ' +
           'lines), and return `more` with what is left.'
         : 'Earlier runs wrote part of it; what is left: ' + remaining) +
       ' Anything the brief\'s "Stop and ask" covers, or a product or UX choice it doesn\'t settle: stop, ' +
       'commit nothing more, and return `needs_decision` with the question. Return the SHAs you committed, a ' +
-      'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i),
+      'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i, true),
       { model: 'opus', schema: BUILD_SCHEMA })
     const items = Array.isArray(r.items) ? r.items : []
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
@@ -309,8 +365,9 @@ async function gates(when, label) {
   const t = tools()
   const r = await run(label, CD + CLEAN_GIT + t.cmd + 'python3 -I -B ' + sq(t.gates) + ' --worktree ' + sq(W) +
     ' --base ' + BASE + ' --out ' + sq(OUT + '/' + label.replace(/ /g, '-')), 600000)
-  const g = parseJson(r.stdout)
-  if (r.exit_code === 2 || !g) throw new Stop(state.stage, label + ': gates.py did not run: ' + tail(r.stderr || r.stdout, 1500))
+  const g = parseJson(r)
+  if (r.exit_code === 2) throw new Stop(state.stage, label + ': gates.py did not run (exit 2): ' + tail(said(r), 1500))
+  if (!g) throw new Stop(state.stage, label + ': exit ' + r.exit_code + ', but the runner relayed no JSON report from gates.py: ' + tail(said(r), 1500))
   // gates.py prints no output of the branch's commands (the runner relays
   // it); the failures and coverage are in g.report for the fixer and you.
   report.gates.push({ when, label, verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
@@ -390,8 +447,22 @@ async function fix(label, kind, findings) {
   return results
 }
 
-// The validator's report is the last ```json block of its answer (validator.md).
+// The validator's report is the last ```json block of its answer
+// (validator.md); a review's findings too. lastBlock returns the block's
+// text, which check_validation.py's block() must find the same (compared
+// by sha256): a fence starts a line, as there.
+function lastBlock(text) {
+  const re = /^```json[ \t]*\n([\s\S]*?)^```[ \t]*$/gm
+  let m, last = null
+  while ((m = re.exec(text)) !== null) last = m[1]
+  return last === null ? text : last
+}
 function lastJson(text) {
+  try { return JSON.parse(lastBlock(text)) } catch (e) { return null }
+}
+// A review's findings block: no script checks it, so any fence will do,
+// indented or mid-line, as before.
+function looseJson(text) {
   const re = /```json\s*\n([\s\S]*?)\n```/g
   let m, last = null
   while ((m = re.exec(text)) !== null) last = m[1]
@@ -410,43 +481,70 @@ async function validate(tag, head) {
     dir = OUT + '/' + tag
     const t = tools()
     const prep = await run('prepare ' + tag, CD + CLEAN_GIT + t.cmd + prepareCmd(dir, t.cv))
-    if (prep.exit_code !== 0) throw new Stop(state.stage, 'prepare: ' + tail(prep.stderr, 1500))
-    input = parseJson(prep.stdout)
+    if (prep.exit_code !== 0) throw new Stop(state.stage, 'prepare: ' + tail(said(prep), 1500))
+    input = parseJson(prep)
   }
   if (!input) throw new Stop(state.stage, 'prepare printed no JSON')
   if (input.base !== BASE || !SHA.test(input.head || '') || input.worktree === undefined) throw new Stop(state.stage, 'prepare: unexpected input')
   prepared = null // one validation per input
-  const text = await work('validator ' + tag, JSON.stringify(input, null, 2), { agentType: 'validator' })
-  if (typeof text !== 'string') throw new Stop(state.stage, 'validator: no answer')
-  const rep = lastJson(text)
-  if (!rep || typeof rep !== 'object') throw new Stop(state.stage, 'the validator\'s report does not parse')
-  // check reads the report the script acts on (as base64, never as text in
-  // the runner's prompt), against an input prepared afresh in the same
-  // command, and prints its verdict and statuses back to compare.
-  const t = tools()
-  const chkDir = dir + '/check'
-  const b64 = '```json\n' + JSON.stringify(rep, null, 1) + '\n```\n'
-  // One argument may be at most 128 KiB on Linux; a runner copying more is error-prone anyway.
-  if (b64.length > MAX_REPORT) throw new Stop(state.stage, 'the validator\'s report is over ' + MAX_REPORT + ' characters: check it by hand')
-  const chk = await run('check ' + tag, CD + CLEAN_GIT + t.cmd + prepareCmd(chkDir, t.cv) + ' >/dev/null && ' +
-    b64file(dir + '/report.txt', b64) + ' && ' +
-    'python3 -I -B ' + sq(t.cv) + ' check --input ' + sq(chkDir + '/input.json') + ' ' + sq(dir + '/report.txt'))
-  // Statuses only: the evidence stays in <out>/<tag>/report.txt for the planner to read.
-  report.validation.push({ tag, head: input.head, check_exit: chk.exit_code, verdict: rep && rep.verdict,
-    report: dir + '/report.txt', protected: rep && rep.protected,
-    items: rep && (rep.items || []).map(x => ({ id: x.id, status: x.status, missing_kinds: x.missing_kinds, finding: x.finding })) })
-  // A report that fails the check is a stop, never a retry: retrying only
-  // helps a report that fails the check get through.
-  if (chk.exit_code !== 0) throw new Stop(state.stage, 'the validator\'s report fails check_validation.py: ' + tail(chk.stderr, 1500))
-  const seen = parseJson(chk.stdout)
-  const want = { verdict: rep.verdict, items: (rep.items || []).map(x => [x && x.id, x && x.status]) }
-  if (!seen || JSON.stringify({ verdict: seen.verdict, items: seen.items }) !== JSON.stringify(want)) {
-    throw new Stop(state.stage, 'check_validation.py checked another report than the validator\'s')
+  let problems = null
+  let first = null // the answer that failed the check, to show what the retry changed
+  for (const attempt of ['', ' retry']) {
+    const label = 'validator ' + tag + attempt
+    // A retry gets the same input and the problems check found in the
+    // answer before (validator.md, "Input").
+    const prompt = problems === null ? input : Object.assign({}, input, { previous_problems: problems })
+    const text = await work(label, JSON.stringify(prompt, null, 2), { agentType: 'validator' })
+    if (typeof text !== 'string') throw new Stop(state.stage, 'validator: no answer')
+    const rep = lastJson(text)
+    if (!rep || typeof rep !== 'object') throw new Stop(state.stage, 'the validator\'s report does not parse')
+    // check reads the answer from the run's journal, never from a command
+    // (a runner retyping it changed it, M2.3e runs 7-9), against an input
+    // prepared afresh in the same command, and prints a sha256 of what it
+    // read and the verdict and statuses it checked, to compare with this.
+    const t = tools()
+    const n = attempt ? '-retry' : ''
+    const chkDir = dir + '/check' + n
+    const saved = dir + '/report' + n + '.txt'
+    const chk = await run('check ' + tag + attempt, CD + CLEAN_GIT + t.cmd + prepareCmd(chkDir, t.cv) + ' >/dev/null && ' +
+      'python3 -I -B ' + sq(t.cv) + ' check --input ' + sq(chkDir + '/input.json') + ' --run-out ' + sq(OUT) +
+      ' --label ' + sq(label) + ' --save ' + sq(saved))
+    // Statuses only: the evidence stays in <out>/<tag>/report*.txt for the planner to read.
+    report.validation.push({ tag: tag + attempt, head: input.head, check_exit: chk.exit_code, verdict: rep.verdict,
+      report: saved, protected: rep.protected,
+      items: (rep.items || []).map(x => ({ id: x && x.id, status: x && x.status, missing_kinds: x && x.missing_kinds, finding: x && x.finding })) })
+    if (chk.exit_code === 1 && !attempt) {
+      // The report fails the check: back to the validator once, with the
+      // problems; the new answer is checked as fully as the first.
+      // The first problems, one item each line: the retry is told to look at the items they name.
+      problems = said(chk).replace(/^(Error: )?Exit code 1\n/, '').slice(0, MAX_PROBLEMS)
+      first = rep
+      log('check ' + tag + ': the report fails check_validation.py; the validator once more: ' + tail(problems, 300))
+      continue
+    }
+    if (chk.exit_code !== 0) throw new Stop(state.stage, 'the validator\'s report fails check_validation.py (exit ' + chk.exit_code + '): ' + tail(said(chk), 1500))
+    const seen = parseJson(chk)
+    const want = { verdict: rep.verdict, items: (rep.items || []).map(x => [x && x.id, x && x.status]), sha256: sha256(text),
+      report_sha256: sha256(lastBlock(text)) }
+    if (!seen || JSON.stringify({ verdict: seen.verdict, items: seen.items, sha256: seen.sha256, report_sha256: seen.report_sha256 }) !== JSON.stringify(want)) {
+      const differ = seen ? ['verdict', 'items', 'sha256', 'report_sha256'].filter(k => JSON.stringify(seen[k]) !== JSON.stringify(want[k])) : ['all']
+      throw new Stop(state.stage, 'check_validation.py checked another answer than the validator\'s (' + differ.join(', ') + ' differ' +
+        (differ.includes('report_sha256') ? ': another json block' : '') + ')')
+    }
+    if (first) {
+      // What the retry changed, item by item, for the planner: a retry told
+      // the exact problems can swap in evidence that only fits the check.
+      const before = {}
+      for (const x of first.items || []) if (x && x.id) before[x.id] = JSON.stringify(x)
+      const changed = (rep.items || []).filter(x => x && before[x.id] !== JSON.stringify(x)).map(x => x.id)
+      report.validation[report.validation.length - 1].changed = changed
+      log('validator ' + tag + ' retry changed: ' + (changed.join(', ') || 'no item'))
+    }
+    const miss = (rep.items || []).filter(x => x && x.status === 'missing').map(x => x.id)
+    log('validator ' + tag + attempt + ' at ' + short(input.head) + ': ' + rep.verdict + ', ' + (rep.items || []).length + ' items' + (miss.length ? ', missing ' + miss.join(', ') : ''))
+    if (rep.verdict === 'stop') throw new Stop(state.stage, 'protected paths changed: ' + (rep.protected || []).join(', '))
+    return rep
   }
-  const miss = (rep.items || []).filter(x => x && x.status === 'missing').map(x => x.id)
-  log('validator ' + tag + ' at ' + short(input.head) + ': ' + rep.verdict + ', ' + (rep.items || []).length + ' items' + (miss.length ? ', missing ' + miss.join(', ') : ''))
-  if (rep.verdict === 'stop') throw new Stop(state.stage, 'protected paths changed: ' + (rep.protected || []).join(', '))
-  return rep
 }
 
 const FINDINGS_SCHEMA = {
@@ -485,7 +583,7 @@ const REVIEW_JSON =
   'it>", "file": "<path>", "line": <n>, "summary": "<the defect>", "detail": "<the failure scenario>"}]}.'
 
 function reviewJson(source, text) {
-  const r = typeof text === 'string' ? lastJson(text) : null
+  const r = typeof text === 'string' ? looseJson(text) : null
   if (!r || typeof r !== 'object' || !Array.isArray(r.findings)) throw new Stop('Review', source + ' review: no findings block in its answer')
   for (const f of r.findings) {
     if (!f || typeof f.summary !== 'string' || typeof f.file !== 'string') throw new Stop('Review', source + ' review: a finding without file and summary')
@@ -548,12 +646,12 @@ async function fold() {
     'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' +
     'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' +
     'git log --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv))
-  if (r.exit_code !== 0) throw new Stop('Fold', 'autosquash or prepare failed: ' + tail(r.stderr, 1500))
+  if (r.exit_code !== 0) throw new Stop('Fold', 'autosquash or prepare failed: ' + tail(said(r), 1500))
   const cut = r.stdout.indexOf('\n---\n')
   const logText = cut < 0 ? r.stdout : r.stdout.slice(0, cut)
   if (/^[0-9a-f]+ (fixup|squash|amend)! /m.test(logText)) throw new Stop('Fold', 'fixups left after the fold:\n' + logText)
   report.commits = logText.trim()
-  const input = cut < 0 ? null : parseJson(r.stdout.slice(cut + 5))
+  const input = cut < 0 ? null : jsonIn(r.stdout.slice(cut + 5))
   if (!input) throw new Stop('Fold', 'no prepare output after the fold')
   prepared = { dir: OUT + '/v2', input }
   log('fold: ' + report.commits.split('\n').length + ' commits, head ' + short(input.head))
@@ -575,7 +673,9 @@ try {
     state.stage = 'Fix'
     await fix('fixer gates', 'gates', (g.r.checks || []).filter(c => g.failed.includes(c.name)).map((c, i) => ({
       id: 'G' + (i + 1), source: 'gates', file: '', summary: c.name + ': ' + c.result,
-      detail: 'the failure is in ' + g.r.report + ' (its "failure"), the full output in the gates-*.log files next to it' })))
+      detail: 'the failure is in ' + g.r.report + ' (its "failure"), the full output in the gates-*.log files next to it' +
+        (c.name === 'handcheck' ? '. A failing hand check may be the scenario\'s fault, not the code\'s (a popup\'s see-not ' +
+          'matching the pane behind it): then fix the .hc (handcheck/README.md), and say so in proof' : '') })))
     state.stage = 'Gates'
     g = await gates('pre', 'gates pre again')
     if (g.failed.length) throw new Stop('Gates', 'red again after its fix round: ' + g.failed.join(', '))
