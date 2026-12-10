@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 142,
+  "head": "1a8bf50c82b8c41499ffc2ea9430e4cbe18f6690",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7f8ec2284d59d79af2258bd68440ba93298baa61",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-09T21:20:40-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3e.hc",
+      "sha256": "82891455b19ae3022efdf3edb8f1007a69d172657073c5d6b1e4bd6a457c025c",
+      "checks": [
+        {
+          "label": "with nothing sent, Ctrl+R says so, and Esc closes it",
+          "result": "pass"
+        },
+        {
+          "label": "what was sent is listed newest first, a text of more lines with ↵ +1 line",
+          "result": "pass"
+        },
+        {
+          "label": "typing searches, case ignored, and shows the line that matched after …",
+          "result": "pass"
+        },
+        {
+          "label": "no match says so",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the text in the input, replacing nothing, and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "with a draft, the box says Enter replaces it, and Esc keeps the draft",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+R in the popup moves to the next older match; Enter replaces the draft",
+          "result": "pass"
+        },
+        {
+          "label": "another room has its own history",
+          "result": "pass"
+        }
+      ],
+      "passed": 8,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=142",
+  "published_by": "laraande"
+}
