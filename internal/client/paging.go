@@ -49,6 +49,11 @@ type PageLoad struct {
 	Reason  string
 	Message string
 	RetryIn time.Duration
+	// RetryAt is when the wait of RetryIn ends; zero once it is over. Until
+	// then an ask of the room's rows is held and sent when it ends (B2,
+	// N65). Between connections nothing zeroes it: a RetryAt in the past is
+	// a wait that is over.
+	RetryAt time.Time
 }
 
 // pageLoad is one room's page load, asked or running.
@@ -66,6 +71,9 @@ type pageLoad struct {
 	lastID  string // the id a retry_after answered: sent again (§1.2)
 	timer   *time.Timer
 	waiting bool // a short retry_after wait runs (B2)
+	// sends counts the writes of the request: a timeout names the one it
+	// guards, since a retry_after sends again with the same id (§1.2).
+	sends int
 }
 
 // held reports a load that waits to be sent (B3).
@@ -75,8 +83,15 @@ type (
 	pageTimeoutMsg struct {
 		p  *pageLoad
 		id string
+		n  int // the send it guards (pageLoad.sends); 0 for none
 	}
 	pageWaitMsg struct{ p *pageLoad }
+	// pageUntilMsg: the wait of a load that failed on retry_after is over
+	// (B2, N65).
+	pageUntilMsg struct {
+		room string
+		at   time.Time
+	}
 )
 
 // LoadOlder loads one page older than the room's segment that starts at
@@ -149,9 +164,14 @@ func (s *Session) askLoad(room string, pick func([]store.Segment) (int, bool), o
 			return
 		}
 		// A newer ask replaces the held one (B3): it holds no request.
-		t.load, t.loadFail = p, nil
-		if l != nil && t.phase == PhaseLive {
-			l.sendLoad(t, p)
+		// During the wait of a load that failed on retry_after, it is held
+		// until the wait ends, and the failure stays in the view (B2, N65).
+		t.load = p
+		if !st.loadWaiting(t, time.Now()) {
+			t.loadFail = nil
+		}
+		if l != nil {
+			l.nextLoad(room)
 		}
 	}:
 	default:
@@ -215,9 +235,9 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 		return
 	}
 	p.seg, p.row = q.seg, q.row
-	lim := PageLimit
-	if t.loadLimit > 0 {
-		lim = t.loadLimit
+	lim := l.st.loadLimit(p.room)
+	if lim <= MinPageLimit {
+		l.aloneLoad = p // N13: mayPage let it go alone
 	}
 	if p.older {
 		p.req = proto.History{RoomID: p.room, Before: (p.seg - 1).String(), Limit: lim}
@@ -229,6 +249,16 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 	l.writeLoad(p)
 }
 
+// loadLimit is the limit of the room's next page load (B7): PageLimit
+// until a close on an oversized frame halves it, then the halved limit
+// until the process ends (N13).
+func (st *sessionState) loadLimit(room string) int {
+	if n := st.loadLimits[room]; n > 0 {
+		return n
+	}
+	return PageLimit
+}
+
 // writeLoad writes p.req, with the id a retry_after answered (§1.2).
 func (l *loop) writeLoad(p *pageLoad) {
 	id := p.lastID
@@ -238,13 +268,14 @@ func (l *loop) writeLoad(p *pageLoad) {
 		return // the connection is going: its end holds the load (B3)
 	}
 	p.reqID = call.ID
+	p.sends++
 	if l.pageReq == nil {
 		l.pageReq = map[string]*pageLoad{}
 	}
 	l.pageReq[call.ID] = p
 	h := handler{ch: l.msgs, done: l.ctx.Done()}
-	id = call.ID
-	p.timer = time.AfterFunc(ReadTimeout, func() { h.post(pageTimeoutMsg{p, id}) })
+	id, n := call.ID, p.sends
+	p.timer = time.AfterFunc(ReadTimeout, func() { h.post(pageTimeoutMsg{p, id, n}) })
 }
 
 // stopLoad forgets the load's request in flight, its timer, and its wait.
@@ -253,16 +284,24 @@ func (l *loop) stopLoad(p *pageLoad) {
 		p.timer.Stop()
 		p.timer = nil
 	}
-	if p.reqID != "" && l != nil {
-		delete(l.pageReq, p.reqID)
-		l.conn.Forget(p.reqID)
+	if l != nil {
+		if p.reqID != "" {
+			delete(l.pageReq, p.reqID)
+			l.conn.Forget(p.reqID)
+		}
+		if l.aloneLoad == p {
+			l.aloneLoad = nil // a short retry_after wait sets it again
+		}
 	}
 	p.reqID, p.waiting, p.lastID = "", false, ""
 }
 
 // dropLoad drops the room's load, held or running, its failure, and its
 // fill: the room was left or reset, history went, or the account changed
-// (B3).
+// (B3). What its loads learned goes too, the retry_after replies in a row
+// and the too-large mark (B2, B7): they were of the log or the account it
+// had (found by the code review). The halved limit stays: it lasts for the
+// room until the process ends (B7, N13).
 func (st *sessionState) dropLoad(l *loop, t *track) {
 	if t.load != nil {
 		if l != nil {
@@ -272,30 +311,243 @@ func (st *sessionState) dropLoad(l *loop, t *track) {
 		}
 	}
 	t.load, t.fill, t.loadFail = nil, 0, nil
+	t.loadWaits, t.loadTooLarge = 0, false
+	t.loadUntil = time.Time{} // B2: B3's drops apply to the wait's held ask
+	if t.untilTimer != nil {
+		t.untilTimer.Stop()
+		t.untilTimer = nil
+	}
+}
+
+// loadWaiting reports whether the wait of a load of t that failed on
+// retry_after runs at now (B2, N65). A wait that is over is forgotten,
+// and the failure's RetryAt zeroed: the view shows the wait over.
+func (st *sessionState) loadWaiting(t *track, now time.Time) bool {
+	if t.loadUntil.IsZero() {
+		return false
+	}
+	if now.Before(t.loadUntil) {
+		return true
+	}
+	t.loadUntil = time.Time{}
+	if t.untilTimer != nil {
+		t.untilTimer.Stop()
+		t.untilTimer = nil
+	}
+	if t.loadFail != nil {
+		f := *t.loadFail // the view may hold the old one
+		f.RetryAt = time.Time{}
+		t.loadFail = &f
+	}
+	return false
+}
+
+// armUntil ends the room's retry_after wait on this loop: nextLoad then
+// sends what was asked meanwhile (B2, N65). A connection that ends drops
+// the timer's message; the next one arms it again (nextLoad).
+func (l *loop) armUntil(room string, t *track) {
+	if t.untilTimer != nil {
+		t.untilTimer.Stop()
+	}
+	h := handler{ch: l.msgs, done: l.ctx.Done()}
+	m := pageUntilMsg{room, t.loadUntil}
+	t.untilTimer = time.AfterFunc(time.Until(t.loadUntil), func() { h.post(m) })
+}
+
+// loadUntilOver: the room's retry_after wait is over (B2, N65).
+func (l *loop) loadUntilOver(m pageUntilMsg) {
+	t := l.st.tracks[m.room]
+	if t == nil || !t.loadUntil.Equal(m.at) {
+		return // dropped, or another wait
+	}
+	t.untilTimer = nil
+	l.st.loadWaiting(t, m.at)
+	l.nextLoad(m.room)
 }
 
 // nextLoad runs when the room is live and its last load ended: the held
-// load is sent (B3).
+// load is sent (B3); with none, the next page of step 7 (B4). Either
+// waits while mayPage says no; sendHeld sends it later.
 func (l *loop) nextLoad(room string) {
 	t := l.st.tracks[room]
 	if t == nil || t.phase != PhaseLive {
 		return
 	}
-	if t.load != nil && t.load.held() {
-		l.sendLoad(t, t.load)
+	if t.load != nil && !t.load.held() {
+		return
+	}
+	if l.st.loadWaiting(t, time.Now()) {
+		// B2, N65: the held ask, or step 7, goes when the server's wait
+		// ends.
+		l.armUntil(room, t)
+		return
+	}
+	if t.load != nil {
+		if !t.load.auto {
+			// The ask held through a wait goes now: as an ask outside a wait
+			// does (askLoad), it tries the row again, and its failure goes
+			// (B1; found by the code and spec reviews).
+			t.loadFail = nil
+		}
+		if _, ok := l.st.again(t.load); ok {
+			if l.mayPage(t, t.load) {
+				l.sendLoad(t, t.load)
+			}
+			return
+		}
+		// Its segment or row went (B3): step 7 runs as with none (found
+		// by the code review).
+		t.load = nil
+	}
+	l.fillStep(room, t)
+}
+
+// mayPage reports whether page load p of t may be sent now. N13: while a
+// recovery or a page load at MinPageLimit runs alone, no other is: every
+// request pending at a close on an oversized frame is a suspect, and the
+// lone one must be named (docs/DESIGN.md §6.5; found by the code and spec
+// reviews). A load at MinPageLimit itself waits until nothing else is
+// pending (B7, as a recovery at it does).
+func (l *loop) mayPage(t *track, p *pageLoad) bool {
+	if l.alone != nil || l.aloneLoad != nil && l.aloneLoad != p {
+		return false
+	}
+	if l.aloneLoad != p && l.st.loadLimit(p.room) <= MinPageLimit {
+		return l.running == 0 && len(l.byReq) == 0 && !l.paging()
+	}
+	if p.auto {
+		// Step 7 is part of Recover, which runs for at most Slots rooms
+		// at a time (docs/DESIGN.md §6.4): a page of it takes a slot,
+		// after the rooms that wait to recover (found by the code and
+		// spec reviews).
+		return len(l.queue) == 0 && l.running+l.filling() < Slots
+	}
+	return true
+}
+
+// filling counts the pages of step 7 in flight or in a short retry_after
+// wait: each takes one of the Slots (mayPage, pump).
+func (l *loop) filling() int {
+	n := 0
+	for _, t := range l.st.tracks {
+		if t.load != nil && t.load.auto && !t.load.held() {
+			n++
+		}
+	}
+	return n
+}
+
+// paging reports a page load in flight or in a short retry_after wait: a
+// recovery that must run alone waits for it (pump).
+func (l *loop) paging() bool {
+	if len(l.pageReq) > 0 {
+		return true
+	}
+	for _, t := range l.st.tracks {
+		if t.load != nil && t.load.waiting {
+			return true
+		}
+	}
+	return false
+}
+
+// sendHeld sends what mayPage held back: each live room's held load, or
+// the next page of its step 7, in room_id order. pump runs it once the
+// recoveries it can start are started.
+func (l *loop) sendHeld() {
+	for _, id := range sortedKeys(l.st.tracks) {
+		if t := l.st.tracks[id]; t.load != nil && t.load.held() || t.load == nil && t.fill > 0 {
+			l.nextLoad(id)
+		}
 	}
 }
 
-// loadTimeout: no reply within ReadTimeout fails the load (B1).
+// startFill sets up step 7 after recovery r completed, "fill for unread
+// counts" (docs/DESIGN.md §6.4 step 7, §4.5; B4): the tip pages older
+// until it reaches the target or F, so that the unread count is exact.
+// Its pages count against the cap of the recovery, with its forward pages:
+// fewer than cap pages in all. Without a cap (tail) or a target, it does
+// not run.
+func (l *loop) startFill(t *track, r *recovery) {
+	t.fill, t.fillTo = 0, 0
+	target, ok := l.fillTarget(r.room)
+	if !ok || r.cap <= r.pages || t.loadTooLarge {
+		return
+	}
+	t.fill, t.fillTo = r.cap-r.pages, target
+}
+
+// fillTarget is where step 7 pages back to (B4): R + 1 for a room whose
+// read cursor is known; 1 for a room joined while running, whose every
+// message counts (N96); else C0 + 1 of a saved checkpoint
+// (Config.Positions). With none of these, what the room holds after its
+// first recovery is read (N96), and nothing needs filling.
+func (l *loop) fillTarget(room string) (store.LogID, bool) {
+	if rs := l.st.reads[room]; rs != nil && !rs.direct {
+		return rs.r + 1, true
+	}
+	if l.st.joined[room] {
+		return 1, true
+	}
+	if c0 := l.s.cfg.Positions[l.st.userID][room]; c0 > 0 {
+		return c0 + 1, true
+	}
+	return 0, false
+}
+
+// fillStep sends the next page of step 7: LoadOlder of the tip while its
+// lo is above max(target, F) and the store can hold more (CanLoadOlder).
+// It ends the fill otherwise, and when a segment lies below the tip: step
+// 7 never pages into a gap a capped recovery left, and the count stays a
+// lower bound until the user loads it (B4, decision 3, V-P-5).
+func (l *loop) fillStep(room string, t *track) {
+	if t.fill <= 0 {
+		return
+	}
+	segs := l.store.Segments(room)
+	ri, _ := l.store.Room(room)
+	if len(segs) != 1 || segs[0].Lo <= max(t.fillTo, ri.Floor) {
+		t.fill = 0
+		return
+	}
+	p, ok := l.st.loadAt(room, 0, true)
+	if !ok {
+		t.fill = 0
+		return
+	}
+	p.auto = true
+	if !l.mayPage(t, p) {
+		return // sendHeld sends it
+	}
+	t.fill--
+	t.load = p
+	l.sendLoad(t, p)
+}
+
+// loadTimeout: no reply within ReadTimeout fails the load (B1), or holds
+// it while its room recovers, as a reply then would (B3). A timeout
+// of an earlier send, posted as its reply came, names the same id after a
+// retry_after, but not the same send (found by the spec review).
 func (l *loop) loadTimeout(m pageTimeoutMsg) {
-	if m.p.reqID != m.id {
+	if m.p.reqID != m.id || m.n != m.p.sends {
 		return
 	}
 	t := l.st.tracks[m.p.room]
 	l.stopLoad(m.p)
-	if t != nil && t.load == m.p {
-		l.failLoad(t, m.p, PageLoad{Reason: "no reply to a history request"})
+	if t == nil || t.load != m.p {
+		return
 	}
+	if t.phase != PhaseLive {
+		// A recovery started while the load ran: as for a reply then
+		// (loadReply), the load is held, or dropped for a page of step 7
+		// (B3, docs/DESIGN.md §6.5; found by the spec review).
+		if m.p.auto {
+			t.load = nil
+		}
+		l.pump()
+		return
+	}
+	l.failLoad(t, m.p, PageLoad{Reason: "no reply to a history request"})
 }
 
 // loadWait ends a short retry_after wait: the same request goes again,
@@ -307,13 +559,28 @@ func (l *loop) loadWait(m pageWaitMsg) {
 		return
 	}
 	p.timer, p.waiting = nil, false
-	if t.phase != PhaseLive {
-		p.lastID = "" // held: sent anew once live (B3)
+	if t.phase != PhaseLive || !l.mayPage(t, p) {
+		p.lastID = "" // held: sent anew once live (B3), or by sendHeld
+		if p.auto && t.phase != PhaseLive {
+			// A recovery started during the wait: a page of step 7 goes,
+			// the recovery running its own, as in loadReply (docs/DESIGN.md
+			// §6.5; found by the code review).
+			t.load = nil
+		}
+		if l.aloneLoad == p {
+			l.aloneLoad = nil
+		}
+		// Held, it no longer takes a slot (filling): what waits for one
+		// goes on (found by the code review).
+		l.pump()
 		return
 	}
 	if _, ok := l.st.again(p); !ok {
+		if l.aloneLoad == p {
+			l.aloneLoad = nil
+		}
 		t.load = nil
-		l.nextLoad(p.room)
+		l.pump()
 		return
 	}
 	l.writeLoad(p)
@@ -325,6 +592,18 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 	l.stopLoad(p)
 	t := l.st.tracks[p.room]
 	if t == nil || t.load != p {
+		return
+	}
+	if t.phase != PhaseLive {
+		// A recovery started while the load ran (a frame reported a head
+		// past C): loads run only while the room is live (docs/DESIGN.md
+		// §6.4, B3). The reply is not applied; the load is held, to be
+		// sent again once the room is live, and a page of step 7 goes, the
+		// recovery running its own (found by the code review).
+		if p.auto {
+			t.load = nil
+		}
+		l.pump()
 		return
 	}
 	if err != nil {
@@ -351,15 +630,21 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.failLoad(t, p, PageLoad{Reason: verr.Error()})
 		return
 	}
-	t.load, t.loadWaits, t.loadLimit = nil, 0, 0
+	// B7, N13: the halved limit stays for the room until the process ends.
+	t.load, t.loadWaits, t.loadTooLarge = nil, 0, false
+	if t.loadFail != nil && t.loadFail.Row == p.row {
+		// B1: the row loaded, a page of step 7 too: its failure is over
+		// (found by the code and spec reviews).
+		t.loadFail = nil
+	}
 	if _, ok := l.st.again(p); !ok {
 		// Its segment changed meanwhile (a recovery's trim or reset): the
 		// page would cover what it does not continue.
-		l.nextLoad(p.room)
+		l.pump()
 		return
 	}
 	l.applyLoad(p, &hr, pg)
-	l.nextLoad(p.room)
+	l.pump()
 }
 
 // applyLoad applies a valid page of p and records its coverage
@@ -420,6 +705,9 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 	}
 	h := handler{ch: l.msgs, done: l.ctx.Done()}
 	p.waiting, p.lastID = true, reqID
+	if p.req.Limit <= MinPageLimit {
+		l.aloneLoad = p // N13: it still runs alone through the wait
+	}
 	p.timer = time.AfterFunc(d, func() { h.post(pageWaitMsg{p}) })
 }
 
@@ -429,14 +717,29 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 func (l *loop) failLoad(t *track, p *pageLoad, f PageLoad) {
 	l.stopLoad(p)
 	t.load = nil
-	l.s.log.Info("page load failed", "room_id", p.room, "reason", f.Reason)
-	if p.auto {
-		t.fill = 0
-		return
+	if f.RetryIn == 0 {
+		// B2: a reply that is not a retry_after (an error, an invalid
+		// page), or none, ends the retry_after replies in a row; a long
+		// wait is one of them (found by the code review).
+		t.loadWaits = 0
 	}
-	f.Row, f.Older, f.Failed = p.row, p.older, true
-	t.loadFail = &f
-	l.nextLoad(p.room)
+	l.s.log.Info("page load failed", "room_id", p.room, "reason", f.Reason)
+	if f.RetryIn > 0 {
+		// B2, N65: the room remembers when the server's wait ends; an ask
+		// before then is held and sent when it ends.
+		t.loadUntil = time.Now().Add(f.RetryIn)
+		f.RetryAt = t.loadUntil
+		l.armUntil(p.room, t)
+	}
+	if p.auto {
+		// Its slot is free: what waits for one goes on (found by the code
+		// review).
+		t.fill = 0
+	} else {
+		f.Row, f.Older, f.Failed = p.row, p.older, true
+		t.loadFail = &f
+	}
+	l.pump()
 }
 
 // holdLoads runs when a connection ends: each load in flight or waiting is
@@ -457,11 +760,15 @@ func (l *loop) holdLoads(tooBig bool, pending int) {
 				// One record is larger than the client accepts: held, it
 				// would close every connection.
 				l.s.log.Info("history record too large", "room_id", id, "limit", p.req.Limit)
+				t.loadTooLarge = true // N13: step 7 does not ask for it again
 				l.failLoad(t, p, PageLoad{Reason: TooLargeReason})
 				continue
 			}
-			t.loadLimit = max(p.req.Limit/2, MinPageLimit)
-			l.s.log.Info("page load limit halved", "room_id", id, "limit", t.loadLimit)
+			if l.st.loadLimits == nil {
+				l.st.loadLimits = map[string]int{}
+			}
+			l.st.loadLimits[id] = max(p.req.Limit/2, MinPageLimit)
+			l.s.log.Info("page load limit halved", "room_id", id, "limit", l.st.loadLimits[id])
 		}
 		if p.auto {
 			t.load, t.fill = nil, 0
@@ -471,24 +778,36 @@ func (l *loop) holdLoads(tooBig bool, pending int) {
 }
 
 // loadView is the room's PageLoad for its RoomView, when its row is among
-// rows: a load whose row went shows nothing.
+// rows: a load whose row went shows nothing. During the wait of a load
+// that failed on retry_after, the failure shows, with when the wait ends,
+// rather than the ask held until then (B2, N65). It only reads: ending the
+// wait here would forget it before its timer's message is handled, and
+// the ask held until then would never be sent (found by the code review).
 func (st *sessionState) loadView(room string, rows []ViewRow) *PageLoad {
 	t := st.tracks[room]
 	if t == nil {
 		return nil
 	}
-	var v PageLoad
+	waiting := !t.loadUntil.IsZero() && time.Now().Before(t.loadUntil)
+	var vs []PageLoad
+	if t.loadFail != nil && waiting {
+		vs = append(vs, *t.loadFail)
+	}
 	switch {
 	case t.load != nil:
-		v = PageLoad{Row: t.load.row, Older: t.load.older}
+		vs = append(vs, PageLoad{Row: t.load.row, Older: t.load.older})
 	case t.loadFail != nil:
-		v = *t.loadFail
-	default:
-		return nil
+		f := *t.loadFail
+		if !waiting {
+			f.RetryAt = time.Time{} // the wait is over
+		}
+		vs = append(vs, f)
 	}
-	for _, r := range rows {
-		if v.Row == 0 && r.Kind == store.RowOlder || v.Row != 0 && r.Kind == store.RowGap && r.From == v.Row {
-			return &v
+	for _, v := range vs {
+		for _, r := range rows {
+			if v.Row == 0 && r.Kind == store.RowOlder || v.Row != 0 && r.Kind == store.RowGap && r.From == v.Row {
+				return &v
+			}
 		}
 	}
 	return nil

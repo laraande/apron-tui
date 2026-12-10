@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
@@ -157,15 +158,25 @@ func uiServer(env uiEnv, store *auth.Store, addr string, insecure bool) ui.Serve
 	}
 	// Rooms and their recovery are shown from M2.2c on; the session
 	// recovers them already, newest page first.
+	var sess atomic.Pointer[client.Session]
 	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr), Insecure: insecure,
 		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest,
-		// Five pages for a room not in view (docs/DESIGN.md §6.4); no
-		// room is in view before M2.2c.
-		PageCap: func(string) int { return 5 }})
+		PageCap: func(room string) int { return pageCap(sess.Load(), room) }})
+	sess.Store(srv.Session)
 	if err != nil {
 		srv.Problem = err.Error()
 	}
 	return srv
+}
+
+// pageCap is the cap of a recovery of room that starts now (docs/DESIGN.md
+// §6.4, decision 3; B5 of slice M2.4a1): 20 pages for the room in view,
+// 5 for any other. Step 7's pages count against it too.
+func pageCap(s *client.Session, room string) int {
+	if s != nil && room != "" && s.Watched() == room {
+		return 20
+	}
+	return 5
 }
 
 // uiOptions are the UI's Options from config.toml's settings in cfg and

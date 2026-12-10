@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -407,6 +408,161 @@ func TestN65_PageLoadRetryAfter(t *testing.T) {
 	})
 }
 
+// C21, B2, N65: after a load failed on a long retry_after, or on the
+// fourth in a row, the room remembers when the wait ends. An ask before
+// then is held, a newer one replaces it, and it is sent when the wait
+// ends, not before; a disconnect meanwhile keeps it held, and B3's drops
+// apply. Until then the RoomView keeps the failure, with when the wait
+// ends (RetryAt), zero once it is over.
+func TestN65_PageLoadHeldUntilWaitEnds(t *testing.T) {
+	retry := func(c *fakeserver.Conn, id string, sec int) {
+		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":%d}}}`, id, sec))
+	}
+	// failLong fails a LoadOlder of the room on a 12 s wait, and returns
+	// when the wait ends.
+	failLong := func(t *testing.T, h *harness, c *fakeserver.Conn) time.Time {
+		t.Helper()
+		h.s.LoadOlder("a", 801)
+		first := c.Take("history", `{"room_id":"a","before":"800"}`)
+		retry(c, first.ID, 12)
+		synctest.Wait()
+		end := time.Now().Add(12 * time.Second)
+		v := lastView(t, h, "a")
+		if f := v.Load; f == nil || !f.Failed || f.RetryIn != 12*time.Second || !f.RetryAt.Equal(end) {
+			t.Fatalf("load %+v, want failed until %v", f, end)
+		}
+		return end
+	}
+	t.Run("held", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			time.Sleep(2 * time.Second)
+			h.s.LoadOlder("a", 801)
+			noRequest(t, c, "history")
+			// The failure stays in the view, with when the wait ends.
+			if f := lastView(t, h, "a").Load; f == nil || !f.Failed || f.Row != 501 || !f.RetryAt.Equal(end) {
+				t.Errorf("load during the wait %+v", f)
+			}
+			h.s.LoadGap("a", 501, FromAbove) // replaces the held one
+			time.Sleep(time.Until(end) - time.Millisecond)
+			noRequest(t, c, "history")
+			time.Sleep(time.Millisecond)
+			hr := c.Take("history", `{"room_id":"a","after":"501","before":"800"}`)
+			noRequest(t, c, "history")
+			if v := lastView(t, h, "a"); v.Load == nil || v.Load.Failed || v.Load.Older {
+				t.Errorf("load sent %+v", v.Load)
+			}
+			c.Reply(hr.ID, page("501", "800", false, "1000", "1"))
+			wantSegs(t, h, "a", "[1 1000]")
+		})
+	})
+	// The held ask, sent when the wait ends, loads a page and its row
+	// stays: the failure goes with it (found by the code and spec
+	// reviews).
+	t.Run("row stays", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			h.s.LoadOlder("a", 801)
+			time.Sleep(time.Until(end))
+			hr := c.Take("history", `{"room_id":"a","before":"800"}`)
+			c.Reply(hr.ID, page("601", "800", true, "1000", "1"))
+			wantSegs(t, h, "a", "[1 500] [601 1000]")
+			if v := lastView(t, h, "a"); v.Load != nil {
+				t.Errorf("load after the page %+v", v.Load)
+			}
+		})
+	})
+	// A view built after the wait's timer fired, before its message is
+	// handled, does not end the wait: the held ask is still sent (found by
+	// the code review).
+	t.Run("view at the end", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			h.s.LoadOlder("a", 801)
+			time.Sleep(time.Until(end) - time.Millisecond)
+			noRequest(t, c, "history")
+			onLoop(h, func(l *loop) {
+				time.Sleep(2 * time.Millisecond) // the timer fires; its message waits
+				l.st.loadView("a", nil)
+			})
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+	t.Run("no ask", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			time.Sleep(time.Until(end) + time.Second)
+			noRequest(t, c, "history")
+			// The end of the wait sends a view by itself, its RetryAt zero.
+			sent := false
+			for len(h.events) > 0 {
+				if v, ok := (<-h.events).(RoomView); ok && v.Load != nil && v.Load.Failed && v.Load.RetryAt.IsZero() {
+					sent = true
+				}
+			}
+			if !sent {
+				t.Error("no RoomView at the end of the wait")
+			}
+			// The failure stays until the row is asked again; the wait is over.
+			if f := lastView(t, h, "a").Load; f == nil || !f.Failed || !f.RetryAt.IsZero() || f.RetryIn != 12*time.Second {
+				t.Errorf("load after the wait %+v", f)
+			}
+			h.s.LoadOlder("a", 801)
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+	t.Run("fourth", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			h.s.LoadOlder("a", 801)
+			hr := c.Take("history", `{"room_id":"a","before":"800"}`)
+			for range MaxWaits {
+				retry(c, hr.ID, 2)
+				time.Sleep(2 * time.Second)
+				hr = c.Take("history", `{"room_id":"a","before":"800"}`)
+			}
+			retry(c, hr.ID, 2)
+			synctest.Wait()
+			h.s.LoadOlder("a", 801)
+			time.Sleep(time.Second)
+			noRequest(t, c, "history")
+			time.Sleep(time.Second)
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+	t.Run("disconnect", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			h.s.LoadOlder("a", 801)
+			c.Close()
+			synctest.Wait()
+			c = srv.Accept()
+			connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+			if time.Until(end) <= 0 {
+				t.Fatal("the reconnect outlasted the wait")
+			}
+			noRequest(t, c, "history")
+			time.Sleep(time.Until(end))
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+	t.Run("dropped", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := gapRoom(t, nil)
+			end := failLong(t, h, c)
+			h.s.LoadOlder("a", 801)
+			c.Notify("room_update", `{"left":[{"room_id":"a"}]}`)
+			time.Sleep(time.Until(end) + time.Second)
+			noRequest(t, c, "history")
+		})
+	})
+}
+
 // C10, B3: a load asked while the room is not live is held, one per room,
 // and sent once the room is live again, if its row is still there; a
 // newer ask replaces it; leaving the room, a reset, history going away,
@@ -460,8 +616,8 @@ func TestPageLoadWaitsForLive(t *testing.T) {
 			first := c.Take("history", `{"room_id":"a","before":"800"}`)
 			c = reconnect(t, srv, c, nil)
 			again := c.Take("history", `{"room_id":"a","before":"800"}`)
-			if again.ID == first.ID {
-				t.Errorf("a new connection reuses the id %s", first.ID)
+			if string(again.Params) != string(first.Params) {
+				t.Errorf("sent again %s, first %s", again.Raw, first.Raw)
 			}
 			c.Reply(again.ID, page("601", "800", true, "1000", "1"))
 			wantSegs(t, h, "a", "[1 500] [601 1000]")
@@ -543,6 +699,28 @@ func TestPageLoadWaitsForLive(t *testing.T) {
 	}
 }
 
+// N65 (interim): a page load in flight when the connection ends is held
+// and sent on the next connection with the same params under a new id,
+// though §1.2 says a retry SHOULD keep its id also across reconnects (B3).
+func TestN65_HeldPageLoadTakesNewID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := gapRoom(t, nil)
+		h.s.LoadOlder("a", 801)
+		first := c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Close()
+		synctest.Wait()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		again := c.Take("history", `{"room_id":"a","before":"800"}`)
+		if again.ID == first.ID {
+			t.Errorf("a new connection reuses the id %s", first.ID)
+		}
+		if string(again.Params) != string(first.Params) {
+			t.Errorf("sent again %s, first %s", again.Raw, first.Raw)
+		}
+	})
+}
+
 // C13, B6: one page per call, and an ask while a load of the room is in
 // flight sends nothing.
 func TestOneLoadPerRoom(t *testing.T) {
@@ -556,15 +734,16 @@ func TestOneLoadPerRoom(t *testing.T) {
 		noRequest(t, c, "history")
 		c.Reply(hr.ID, page("501", "600", true, "1000", "1"))
 		noRequest(t, c, "history") // one page: the UI asks for the next
-		synctest.Wait() // the reply first: an ask while it is in flight does nothing (B6)
+		// The reply first: an ask while it is in flight does nothing (B6).
+		synctest.Wait()
 		h.s.LoadGap("a", 601, FromBelow)
 		c.Take("history", `{"room_id":"a","before":"800"}`)
 	})
 }
 
 // C14, B7, N13: a close on a frame above the read limit while a load is
-// pending halves the room's load limit and holds the load, which goes
-// again once the room is live; at MinPageLimit, alone, the load fails with
+// pending halves the room's load limit for the rest of the process and
+// holds the load, which goes again once the room is live; at MinPageLimit, alone, the load fails with
 // TooLargeReason and is not sent again on its own.
 func TestN13_PageLoadHalves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -593,8 +772,9 @@ func TestN13_PageLoadHalves(t *testing.T) {
 		if p := phaseOf(h, "a"); p != PhaseLive {
 			t.Errorf("phase %v", p)
 		}
-		// Asked again, at the least limit; a page that applies goes back
-		// to PageLimit.
+		// Asked again, at the least limit. The limit stays halved for the
+		// room until the process ends: a page that applies, or a
+		// reconnect, does not take it back to PageLimit.
 		h.s.LoadOlder("a", 801)
 		hr := c.Take("history", `{"room_id":"a","before":"800"}`)
 		if limitOf(t, hr) != MinPageLimit {
@@ -603,8 +783,18 @@ func TestN13_PageLoadHalves(t *testing.T) {
 		c.Reply(hr.ID, page("791", "800", true, "1000", "1"))
 		synctest.Wait() // the reply first: an ask while it is in flight does nothing (B6)
 		h.s.LoadOlder("a", 791)
-		if hr := c.Take("history", `{"room_id":"a","before":"790"}`); limitOf(t, hr) != PageLimit {
+		hr = c.Take("history", `{"room_id":"a","before":"790"}`)
+		if limitOf(t, hr) != MinPageLimit {
 			t.Errorf("limit after a page %d", limitOf(t, hr))
+		}
+		c.Reply(hr.ID, page("781", "790", true, "1000", "1"))
+		synctest.Wait()
+		c.Close()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+		h.s.LoadOlder("a", 781)
+		if hr := c.Take("history", `{"room_id":"a","before":"780"}`); limitOf(t, hr) != MinPageLimit {
+			t.Errorf("limit after a reconnect %d", limitOf(t, hr))
 		}
 	})
 }
@@ -682,4 +872,200 @@ func TestLoadNotAvailable(t *testing.T) {
 			})
 		})
 	}
+}
+
+// B3, docs/DESIGN.md §6.4: a page load runs only while its room is live
+// (found by the code review). A reply that arrives while the room
+// recovers is not applied, and the load is sent again once the room is
+// live; a recovery that starts again at once sends nothing between.
+func TestPageLoadWaitsForRecovery(t *testing.T) {
+	// gapRoom with step 7 off after it: the cap is 0 for later runs.
+	quiet := func(t *testing.T) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+		var capv atomic.Int32
+		capv.Store(2)
+		srv, h, c := gapRoom(t, func(cfg *Config) { cfg.PageCap = func(string) int { return int(capv.Load()) } })
+		capv.Store(0)
+		return srv, h, c
+	}
+	t.Run("reply while recovering", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := quiet(t)
+			h.s.LoadGap("a", 501, FromBelow)
+			lr := c.Take("history", `{"room_id":"a","before":"800"}`)
+			c.Notify("room_update", `{"updated":[`+roomRec("a", "1100", "1")+`]}`)
+			hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
+			c.Reply(lr.ID, page("601", "800", true, "1100", "1", m("700", "700", "a")))
+			wantSegs(t, h, "a", "[1 500] [801 1000]")
+			c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
+			lr = c.Take("history", `{"room_id":"a","before":"800"}`)
+			c.Reply(lr.ID, page("601", "800", true, "1100", "1", m("700", "700", "a")))
+			wantSegs(t, h, "a", "[1 500] [601 1100]")
+			noRequest(t, c, "history")
+		})
+	})
+	// No reply in 30 s while the room recovers: the load is held as for a
+	// reply, not failed (found by the spec review).
+	t.Run("timeout while recovering", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := quiet(t)
+			h.s.LoadGap("a", 501, FromBelow)
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+			time.Sleep(time.Second)
+			c.Notify("room_update", `{"updated":[`+roomRec("a", "1100", "1")+`]}`)
+			hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
+			time.Sleep(ReadTimeout - time.Second) // the load's timeout, not the recovery's
+			synctest.Wait()
+			c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
+			lr := c.Take("history", `{"room_id":"a","before":"800"}`)
+			if v := lastView(t, h, "a"); v.Load == nil || v.Load.Failed {
+				t.Errorf("load %+v", v.Load)
+			}
+			c.Reply(lr.ID, page("601", "800", true, "1100", "1"))
+			wantSegs(t, h, "a", "[1 500] [601 1100]")
+		})
+	})
+	t.Run("recovers again", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv, h, c := quiet(t)
+			c.Close()
+			synctest.Wait()
+			h.s.LoadGap("a", 501, FromBelow) // held
+			c = srv.Accept()
+			connect(t, c, listing(roomRec("a", "1100", "1")), nil)
+			hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
+			// A head past C during the recovery: it runs again at once.
+			c.Notify("room_update", `{"updated":[`+roomRec("a", "1200", "1")+`]}`)
+			synctest.Wait()
+			c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
+			hr = c.Take("history", `{"room_id":"a","after":"1101","before":"1200"}`)
+			noRequest(t, c, "history")
+			c.Reply(hr.ID, page("1101", "1200", false, "1200", "1"))
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+}
+
+// B2, N65 (found by the code review): a reply that is not a retry_after,
+// here an error, ends the retry_after replies in a row; the next load
+// waits again before the fourth fails it.
+func TestN65_PageLoadErrorEndsRow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, nil)
+		retry := func(id string) {
+			c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":1}}}`, id))
+		}
+		h.s.LoadOlder("a", 801)
+		hr := c.Take("history", `{"room_id":"a","before":"800"}`)
+		for range MaxWaits {
+			retry(hr.ID)
+			time.Sleep(time.Second)
+			hr = c.Take("history", `{"room_id":"a","before":"800"}`)
+		}
+		c.ReplyError(hr.ID, -32603, "db down")
+		synctest.Wait()
+		h.s.LoadOlder("a", 801)
+		hr = c.Take("history", `{"room_id":"a","before":"800"}`)
+		retry(hr.ID)
+		time.Sleep(time.Second)
+		c.Take("history", `{"room_id":"a","before":"800"}`)
+	})
+}
+
+// B1, B2 (found by the spec review): the timeout of an earlier send, posted
+// as its reply came, does not fail the load sent again with the same id
+// after a retry_after (§1.2).
+func TestPageLoadStaleTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, nil)
+		h.s.LoadOlder("a", 801)
+		first := c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":1}}}`, first.ID))
+		time.Sleep(time.Second)
+		again := c.Take("history", `{"room_id":"a","before":"800"}`)
+		if again.ID != first.ID {
+			t.Fatalf("id %s, first %s", again.ID, first.ID)
+		}
+		// The first send's timeout, stale: it names the same id.
+		onLoop(h, func(l *loop) {
+			l.loadTimeout(pageTimeoutMsg{p: h.s.st.tracks["a"].load, id: first.ID})
+		})
+		c.Reply(again.ID, page("601", "800", true, "1000", "1"))
+		wantSegs(t, h, "a", "[1 500] [601 1000]")
+	})
+}
+
+// twoRooms is rooms a and z live, each with the newest page [801, 1000]
+// and no cap; on the next connection z's recovery asks at MinPageLimit.
+func twoRooms(t *testing.T) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+	t.Helper()
+	srv := fakeserver.StartMem(t)
+	h := start(t, srv, nil)
+	c := srv.Accept()
+	connect(t, c, listing(roomRec("a", "1000", "1"), roomRec("z", "1000", "1")), nil)
+	for range 2 {
+		hr := c.Take("history", `{"before":"1000"}`)
+		c.Reply(hr.ID, page("801", "1000", true, "1000", "1"))
+	}
+	wantSegs(t, h, "z", "[801 1000]")
+	onLoop(h, func(*loop) { h.s.st.tracks["z"].limit = MinPageLimit })
+	return srv, h, c
+}
+
+// N13, docs/DESIGN.md §6.5 (found by the code and spec reviews): while a
+// recovery at MinPageLimit runs alone, no page load is sent, so that a
+// close on an oversized frame names it; a load asked meanwhile goes once
+// it completes. A load in flight when it would start runs first.
+func TestN13_PageLoadWaitsForAlone(t *testing.T) {
+	t.Run("asked", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv, h, c := twoRooms(t)
+			c.Close()
+			c = srv.Accept()
+			connect(t, c, listing(roomRec("a", "1100", "1"), roomRec("z", "1100", "1")), nil)
+			hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1100"}`)
+			noRequest(t, c, "history") // z waits for a
+			c.Reply(hr.ID, page("1001", "1100", false, "1100", "1"))
+			hz := c.Take("history", `{"room_id":"z","after":"1001","before":"1100","limit":10}`)
+			h.s.LoadOlder("a", 0)
+			noRequest(t, c, "history") // z runs alone
+			c.Reply(hz.ID, page("1001", "1100", false, "1100", "1"))
+			c.Take("history", `{"room_id":"a","before":"800"}`)
+		})
+	})
+	t.Run("in flight", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			_, h, c := twoRooms(t)
+			h.s.LoadOlder("a", 0)
+			lr := c.Take("history", `{"room_id":"a","before":"800"}`)
+			c.Notify("room_update", `{"updated":[`+roomRec("z", "1100", "1")+`]}`)
+			noRequest(t, c, "history") // z waits for the load
+			c.Reply(lr.ID, page("601", "800", true, "1000", "1"))
+			c.Take("history", `{"room_id":"z","after":"1001","before":"1100","limit":10}`)
+		})
+	})
+}
+
+// N13, B7 (found by the code and spec reviews): a page load at
+// MinPageLimit runs alone, as a recovery at it does: it waits for the
+// requests pending, and recoveries and other loads wait for it, so that a
+// close on an oversized frame names it.
+func TestN13_PageLoadRunsAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := twoRooms(t)
+		onLoop(h, func(*loop) {
+			h.s.st.tracks["z"].limit = 0
+			h.s.st.loadLimits = map[string]int{"a": MinPageLimit}
+		})
+		h.s.LoadOlder("z", 0)
+		zr := c.Take("history", `{"room_id":"z","before":"800"}`)
+		h.s.LoadOlder("a", 0)
+		noRequest(t, c, "history") // a waits for z's load
+		c.Reply(zr.ID, page("601", "800", true, "1000", "1"))
+		ar := c.Take("history", `{"room_id":"a","before":"800","limit":10}`)
+		// While it runs, z's recovery and its next load wait.
+		c.Notify("room_update", `{"updated":[`+roomRec("z", "1100", "1")+`]}`)
+		noRequest(t, c, "history")
+		c.Reply(ar.ID, page("791", "800", true, "1000", "1"))
+		c.Take("history", `{"room_id":"z","after":"1001","before":"1100"}`)
+	})
 }

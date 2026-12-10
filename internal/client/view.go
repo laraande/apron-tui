@@ -81,6 +81,11 @@ func (s *Session) poke() {
 	}
 }
 
+// Watched is the room the UI watches (Watch), "" for none. A Config.PageCap
+// may ask it: the room in view recovers with a larger cap (docs/DESIGN.md
+// §6.4, decision 3).
+func (s *Session) Watched() string { return s.watched() }
+
 func (s *Session) watched() string {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
@@ -275,6 +280,10 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 		str(p.Reason)
 		str(p.Message)
 		n(uint64(p.RetryIn))
+		flag(p.RetryAt.IsZero())
+		if !p.RetryAt.IsZero() {
+			n(uint64(p.RetryAt.UnixNano()))
+		}
 	}
 	return h.Sum64()
 }

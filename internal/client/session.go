@@ -247,6 +247,11 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
+	// loadLimits holds each room's page-load limit, halved by a close on
+	// an oversized frame while one of its loads was pending (B7, N13). It
+	// stays until the process ends: across reconnects, a reset of the
+	// room, leaving it and another account.
+	loadLimits map[string]int
 	// known is the latest position of each room, by user_id: the saved
 	// C0 of Config.Positions, then each C reported in this process. A
 	// sign-in seeds the user's untracked rooms from it (G7), so an
@@ -362,8 +367,11 @@ type loop struct {
 	queue   []string             // rooms waiting for a slot, in order
 	running int                  // slots in use
 	// alone: the recovery at MinPageLimit that runs by itself (N13).
-	alone   *recovery
-	pumping bool // pump runs
+	alone *recovery
+	// aloneLoad: the page load at MinPageLimit that runs by itself (N13,
+	// B7), in flight or in a short retry_after wait.
+	aloneLoad *pageLoad
+	pumping   bool // pump runs
 	// heads is the latest_log_id of each room in this connection's room
 	// record frames: the H of its recoveries.
 	heads map[string]store.LogID
@@ -758,6 +766,8 @@ func (l *loop) handle(m any) error {
 		l.loadTimeout(m)
 	case pageWaitMsg:
 		l.loadWait(m)
+	case pageUntilMsg:
+		l.loadUntilOver(m)
 	case outboxDueMsg:
 		l.outboxDue(m) // outboxStep follows
 	case viewDueMsg:

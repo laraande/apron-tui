@@ -121,6 +121,11 @@ func TestUIServers(t *testing.T) {
 		c.OpenThreads || c.Credentials == nil || c.Credentials.Address() != "wss://a.example/" {
 		t.Errorf("config %+v", c)
 	}
+	// B5 (decision 3): 20 pages for the room in view, 5 for any other.
+	r.servers[0].Session.Watch("r")
+	if c.PageCap("r") != 20 || c.PageCap("o") != 5 {
+		t.Errorf("caps: in view %d, other %d", c.PageCap("r"), c.PageCap("o"))
+	}
 }
 
 // N79: one server that cannot connect does not stop the UI. A ws://
