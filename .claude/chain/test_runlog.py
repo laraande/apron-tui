@@ -317,7 +317,7 @@ class RunlogTest(Base):
     def test_read_trace_cleans_and_keeps_bad_lines(self):
         p = os.path.join(self.out, "trace.log")
         with open(p, "w") as f:
-            f.write("2026-12-09T10:00:00Z\tfixer reviews\tstart\tS2\tB7 \x1b[31mred‮\n")
+            f.write("2026-12-09T10:00:00Z\tfixer reviews\tstart\tS2\tB7 \x1b[31mred\u202e\n")
             f.write("not a trace line\x07\n\n")
             f.write("2026-12-09T10:01:00Z\tbuilder 1\tcommit\tC1\t" + "x" * 300 + "\n")
             f.write("2026-12-09T10:02:00Z\tbuilder 1\tbogus\tC1\tt\n")
@@ -860,7 +860,7 @@ class AuditTest(Base):
         self.assertEqual([x for x in got if x["label"] == "fixer reviews"], [])
 
     def test_clean_strips_the_arabic_letter_mark(self):
-        self.assertEqual(runlog.clean("a؜b"), "a?b")
+        self.assertEqual(runlog.clean("a\u061cb"), "a?b")
 
     def test_substitutions_run_where_their_command_runs(self):
         w = self.wt

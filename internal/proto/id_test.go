@@ -60,7 +60,7 @@ func TestValidOpaqueID(t *testing.T) {
 			t.Errorf("ValidOpaqueID(%q) = false", s)
 		}
 	}
-	for _, s := range []string{"", " ", "a b", "a\tb", "a\nb", "a\x1bb", "a\x7fb", "a\u0085b", "a b", "a b", "\xff"} {
+	for _, s := range []string{"", " ", "a b", "a\tb", "a\nb", "a\x1bb", "a\x7fb", "a\u0085b", "a\u00a0b", "a\u2028b", "\xff"} {
 		if ValidOpaqueID(s) {
 			t.Errorf("ValidOpaqueID(%q) = true", s)
 		}
