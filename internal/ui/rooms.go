@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -333,12 +334,21 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		if ev.Previous != "" && ev.Previous != ev.You.UserID {
 			s.forgetRecovered()
 		}
+		if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {
+			// B15: a guest without a token is new at each connection; the
+			// input history follows the person at this terminal.
+			m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
+		}
 		s.you(ev.You)
 		s.noSave = ev.NewIdentity && !ev.TokenIssued
 		m.loadState(i, ev.Previous, false)
 	case client.IdentityChanged:
 		if !ev.SameAccount {
 			s.forgetRecovered()
+		} else {
+			// N70 (B15): the same account under a new user_id keeps its
+			// input history, as its read positions (state.go).
+			m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
 		}
 		s.you(ev.You)
 		m.loadState(i, ev.Previous, ev.SameAccount)
@@ -358,6 +368,11 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		case client.Listing:
 		case client.SignedOut:
 			s.listed = false
+			if errors.Is(ev.Err, client.ErrAccountRemoved) {
+				// N94: the server removed the account and forgot its
+				// records (§3.3.3); its input history here goes too.
+				m.history.drop(s.addr, s.youID)
+			}
 			if len(s.rooms) > 0 {
 				s.rooms = nil
 				return true

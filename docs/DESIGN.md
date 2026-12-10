@@ -2277,6 +2277,33 @@ A test walks the binding table and fails if an action has only extras.
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
   config restores the Slack habit: `Up` opens my last message for editing.
+- **Input history** (slice M2.3e, its brief's decisions; no mockup). What
+  Enter accepted in this run is saved, as typed: a post handed to the
+  outbox (`//topic` as `//topic`), and `/set return cr|lf` when it ran.
+  A line Enter refused (a command not sent, too long, no room, not
+  signed in) is not; a post that later fails, or is discarded with `x`,
+  stays. One history per room, keyed by the server's normalized address
+  (as the token store keys it), the account's `user_id` on it and the
+  room id; a post without a room (the placeholder pane of a server
+  without `rooms`) under that server and account's room-less key. Another
+  account on the same server sees none of it. The history follows the
+  account's `user_id` when it changes for the same person at this
+  terminal: the same account under a new `user_id` (§3.3.3 `old`, N70),
+  and a guest without a token, new at each connection (D§5.7). Its
+  entries move to the new `user_id`, merged per room, newest first, a
+  text in both listed once. A sign-in as another account still sees
+  none of the first's. On a server without `rooms`, the room-less
+  entries move, when it first learns rooms (from a message, or several
+  at once from the history probe), to the room the view moves to as the
+  placeholder pane goes, the first in the sidebar, where those posts
+  went (N6). When the server removes the account (§3.3.3), its history on
+  that server goes (N94). A text sent again in a
+  room moves to the top, listed once. A post accepted before the
+  account's `user_id` is known (a server without `rooms`, between its
+  server frame and the run's first sign-in) is not saved. In memory only
+  (§4.6), lost on quit. The total across rooms is at most 5 MiB of the
+  saved text's bytes: past it the oldest entry goes, from whichever room
+  holds it, and an entry larger than the whole limit is not saved.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
 - **`?` is an ordinary character in the input.** It opens help only in

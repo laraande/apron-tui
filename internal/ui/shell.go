@@ -96,6 +96,10 @@ type Options struct {
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
+	// InputHistory is the input history's limit in bytes, across all
+	// rooms (config.toml's input_history_mib; history.go, slice M2.3e):
+	// 0 the default, 5 MiB; below 0 the history is off.
+	InputHistory int
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -229,6 +233,9 @@ type Shell struct {
 	// justCR: the last key was a \r; afterCR: the one before this key.
 	justCR, afterCR bool
 	returnSet       returnSetting
+	// history is what Enter accepted in this run, per room (history.go,
+	// slice M2.3e).
+	history inputHistory
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
@@ -566,6 +573,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if msg.i < 0 || msg.i >= len(m.servers) {
 		return nil
 	}
+	roomless := !m.servers[msg.i].hasRooms && len(m.servers[msg.i].rooms) == 0
 	changed := m.roomEvent(msg.i, msg.ev)
 	switch msg.ev.(type) {
 	case client.SignedIn, client.IdentityChanged:
@@ -574,6 +582,12 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if changed {
 		m.servers[msg.i].namePeople()
 		m.reorder()
+	}
+	if r, ok := m.firstRoom(msg.i); roomless && ok {
+		// N6 (B16): the placeholder pane goes, and the view and the posts
+		// sent without a room move to the first room in the sidebar,
+		// however it was learned; the history's room-less entries too.
+		m.history.moveRoomless(m.servers[msg.i].addr, r.id)
 	}
 	m.paneEvent(msg.i, msg.ev)
 	m.stateEvent(msg.i, msg.ev)
