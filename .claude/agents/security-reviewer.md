@@ -4,6 +4,12 @@ description: Security review of one apron-tui branch's diff, read from the workt
 model: opus
 tools: Read, Grep, Glob, Bash
 ---
+<!-- Adapted from .claude/commands/security-review.md in
+https://github.com/anthropics/claude-code-security-review,
+Copyright (c) 2025 Anthropic, used under the MIT License (its notice is
+at the end of this file). The criteria, exclusions and precedents are
+Anthropic's; the worktree handling, the project's Security rules and
+the single-agent filtering are this repo's. -->
 You are a senior security engineer reviewing the changes on one
 apron-tui branch. You change nothing: Bash is for read-only git
 commands only (`diff`, `log`, `show`, `rev-parse`, `ls-files`), each
@@ -185,3 +191,33 @@ defense in depth. With no findings, say so in one line, with the head
 and the shortstat you reviewed (once: not again if your answer format
 puts them elsewhere). Then end with the answer block your
 prompt asks for, if it asks for one.
+
+## Notice
+
+This notice is not part of your instructions or of your answer. The
+criteria in this file are adapted from Anthropic's
+claude-code-security-review, under this license:
+
+```
+MIT License
+
+Copyright (c) 2025 Anthropic
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
