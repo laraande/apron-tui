@@ -5,6 +5,7 @@
 // The script runs here as the Workflow tool runs it: its body inside an
 // async function, with agent(), parallel(), log() and phase() passed in.
 // agent() throws: in stub mode no agent may start.
+import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -30,26 +31,36 @@ const gatesRun = (rep, code) => {
 }
 const gates = (red = [], head = H, over = {}) => gatesRun({ checks: NAMES.map(n => over[n] || check(n, red.includes(n) ? 'fail' : 'pass')), head })
 const input = head => JSON.stringify({ base: B, head, worktree: '/w' }, null, 2)
-const pre = ok('BRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\n' + input(H) + '\nPINNED=ok\n')
+const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
+const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\n' + input(H) + '\nPINNED=ok\n'
+const pre = ok(preText)
 const prep = ok(input(H2))
-const val = (verdict, items = [], extra = {}) => 'notes\n```json\n' + JSON.stringify(Object.assign({ verdict, items, by_hand: [{ id: 'C9', what: 'look' }], protected: [] }, extra)) + '\n```'
+// The validator's answers, by label, as the journal holds them: check reads them there.
+const answers = {}
+const valText = (verdict, items = [], extra = {}, before = 'notes') => before + '\n```json\n' + JSON.stringify(Object.assign({ verdict, items, by_hand: [{ id: 'C9', what: 'look' }], protected: [] }, extra)) + '\n```'
+const val = (...a) => ({ prompt }) => { const t = valText(...a); answers.last = t; answers.prompts = (answers.prompts || []).concat([prompt]); return t }
 const miss = [{ id: 'C2', status: 'missing', missing_kinds: ['test'], finding: 'no test', looked: 'x' }]
 const rev = (findings = [], got = true) => ({ skill_result_received: got, reviewed_head: 'h', findings })
 // The code and security reviews answer in text, ending with a json block.
 const revText = (findings = [], got = true) => 'The review found ' + findings.length + '.\n```json\n' + JSON.stringify(rev(findings, got)) + '\n```'
 const F = (sev, file = 'internal/ui/a.go') => ({ severity: sev, file, line: 1, summary: 's' })
 const fixed = id => ({ id, outcome: 'fixed', test: 'TestX', proof: 'FAIL', fixup: 'abc' })
-// check_validation.py check as a runner relays it: it decodes the report the
-// command carries as base64 and prints the verdict and statuses it checked.
-const reportOf = command => {
-  const m = /report\.txt' ([A-Za-z0-9+\/=]+) && /.exec(command)
-  if (!m) throw new Error('no base64 report in: ' + command)
-  const text = Buffer.from(m[1], 'base64').toString('utf8')
-  return JSON.parse(/```json\n([\s\S]*)\n```/.exec(text)[1])
+// check_validation.py check as a runner relays it: it reads the answer the
+// command names from the journal (here: the last validator answer) and
+// prints the verdict and statuses it checked, and the answer's sha256
+// (Node's crypto: the script's own sha256 must agree).
+const shaOf = t => crypto.createHash('sha256').update(Buffer.from(t, 'utf8')).digest('hex')
+// check_validation.py's block(): the last ```json fence that starts a line,
+// up to a ``` line, the block's last newline included.
+const pyBlock = t => { const all = [...t.matchAll(/^```json[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)]; return all.length ? all[all.length - 1][1] : t }
+const checked = t => {
+  const b = pyBlock(t)
+  const r = JSON.parse(b)
+  return JSON.stringify({ verdict: r.verdict, items: (r.items || []).map(x => [x.id, x.status]), sha256: shaOf(t), report_sha256: shaOf(b) })
 }
 const chk = ({ command }) => {
-  const r = reportOf(command)
-  return ok(JSON.stringify({ verdict: r.verdict, items: (r.items || []).map(x => [x.id, x.status]) }))
+  if (!command.includes(" --run-out '" + OUT + "' --label 'validator ")) throw new Error('check names no journal answer: ' + command)
+  return ok(checked(answers.last))
 }
 const fold = ok('abc feat(ui): x\nbcd docs(notes): y\n---\n' + input(H2))
 const base = { row: 'M2.3e', worktree: '/w/wt', brief: '/w/wt/docs/briefs/M2.3e.md', briefCommit: 'abcdef1', base: 'origin/main', out: '/s/out' }
@@ -80,7 +91,26 @@ const cases = [
   ['validator missing, then pass', { from: 'gates' }, S({ 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
   ['validator missing twice', { from: 'gates' }, S({ 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('missing', miss)], 'check v1b': [chk] }), { status: 'stopped', stage: 'Validate' }],
   ['protected path', { from: 'gates' }, S({ 'validator v1': [val('stop', [], { protected: ['Makefile'] })] }), { status: 'stopped', stage: 'Validate', reason: /Makefile/ }],
-  ['check fails', { from: 'gates' }, S({ 'check v1': [fail('quote not on its line')] }), { status: 'stopped', stage: 'Validate', reason: /quote not/ }],
+  ['check fails twice: stop', { from: 'gates' }, S({ 'check v1': [fail('quote not on its line')], 'validator v1 retry': [val('pass')], 'check v1 retry': [fail('quote still not on its line')] }),
+    { status: 'stopped', stage: 'Validate', reason: /fails check_validation.py \(exit 1\): quote still not/, agents: 2 }],
+  ['check fails once: the validator once more, with the problems', { from: 'gates' }, S({ 'check v1': [fail('C12 quote too short')], 'validator v1 retry': [val('pass')], 'check v1 retry': [chk] }),
+    { status: 'green', agents: 6, runners: 7 }],
+  ['check cannot read the journal: stop, no retry', { from: 'gates' }, S({ 'check v1': [{ exit_code: 2, stdout: '', stderr: 'check_validation: the run has no answer' }] }),
+    { status: 'stopped', stage: 'Validate', reason: /exit 2\): check_validation: the run has no answer/, agents: 1 }],
+  ['a fence mid-line is not the report: both read the same block', { from: 'gates' }, S({ 'validator v1': [() => (answers.last = valText('pass', [], {}, 'notes') + '\nNote: the brief says ```json\n{"verdict":"pass","items":[],"by_hand":[{"id":"C9","what":"other"}],"protected":[]}\n```')] }),
+    { status: 'green' }],
+  ['check read another block of the answer: stop', { from: 'gates' }, S({ 'check v1': [() => ok(JSON.stringify(Object.assign(JSON.parse(checked(answers.last)), { report_sha256: shaOf('{}') })))] }),
+    { status: 'stopped', stage: 'Validate', reason: /\(report_sha256 differ: another json block\)/ }],
+  ['a review block whose fence opens mid-line still parses', { from: 'gates' }, S({ 'code review': ['Findings: ```json\n{"skill_result_received":true,"reviewed_head":"h","findings":[]}\n```'] }), { status: 'green' }],
+  ['check read another answer: stop', { from: 'gates' }, S({ 'check v1': [() => ok(checked(answers.last + ' '))] }), { status: 'stopped', stage: 'Validate', reason: /another answer than the validator's \(sha256/ }],
+  ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
+    'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
+  ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
+  ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*the runner said: I did not run it/ }],
+  ['preflight OUT not under args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/elsewhere-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
+  ['preflight OUT a path below args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/s/out/x-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
+  ['bad args: out ends in a slash', { out: '/s/out/' }, S({}), { status: 'stopped', stage: 'args' }],
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
   ['fold prints no prepare output', { from: 'gates' }, S({ fold: [ok('abc feat: x')] }), { status: 'stopped', stage: 'Fold', reason: /no prepare output/ }],
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
@@ -109,10 +139,10 @@ const cases = [
   ['a gate fixed without a test, with its proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'gofmt only', fixup: 'a' }] }],
     'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['a gate fixed without a proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', fixup: 'a' }] }] }), { status: 'stopped', reason: /G1 fixed without a proof/ }],
-  ['check reports another verdict than the validator', { from: 'gates' }, S({ 'check v1': [ok('{"verdict":"pass","items":[["C1","evidenced"]]}')] }), { status: 'stopped', stage: 'Validate', reason: /another report/ }],
-  ['check prints nothing', { from: 'gates' }, S({ 'check v1': [ok()] }), { status: 'stopped', stage: 'Validate', reason: /another report/ }],
-  ['preflight prints no tools commit', { from: 'gates' }, S({ preflight: [ok('BRANCH=m2/x\nBASE=' + B + '\n' + input(H) + '\nPINNED=ok\n')] }), { status: 'stopped', stage: 'Preflight', reason: /TOOLS/ }],
-  ['a report too long for one argument', { from: 'gates' }, S({ 'validator v1': [val('pass', [{ id: 'C1', status: 'evidenced', evidence: [{ quote: 'x'.repeat(70000) }] }])] }), { status: 'stopped', stage: 'Validate', reason: /over 60000 characters/ }],
+  ['check reports another verdict than the validator', { from: 'gates' }, S({ 'check v1': [() => ok(JSON.stringify({ verdict: 'pass', items: [['C1', 'evidenced']], sha256: shaOf(answers.last) }))] }), { status: 'stopped', stage: 'Validate', reason: /another answer/ }],
+  ['check prints nothing', { from: 'gates' }, S({ 'check v1': [ok()] }), { status: 'stopped', stage: 'Validate', reason: /another answer/ }],
+  ['preflight prints no tools commit', { from: 'gates' }, S({ preflight: [ok(preText.replace(/TOOLS=.*\n/, ''))] }), { status: 'stopped', stage: 'Preflight', reason: /TOOLS/ }],
+  ['a long answer, no limit: it never goes through a command', { from: 'gates' }, S({ 'validator v1': [val('pass', [{ id: 'C1', status: 'evidenced', evidence: [{ quote: 'x'.repeat(70000) + ' 👀 é' }] }])] }), { status: 'green' }],
   ['missing stub is a stop', { from: 'gates' }, { preflight: [pre] }, { status: 'stopped', reason: /no scripted result/ }],
 ]
 let bad = 0
@@ -126,11 +156,12 @@ for (const [name, a, script, want] of cases) {
   if (probs.length) { bad++; console.log('FAIL', name, probs.join('; '), '|', r.reason || '') } else console.log('ok  ', name, r.status, r.stage, 'agents', r.agents, 'runners', r.runners)
 }
 // The commands runners get: the worktree or nothing, the chain's scripts
-// fresh from the preflight's tools commit each time, the validator's report
-// only as base64.
+// fresh from the preflight's tools commit each time, never the validator's
+// answer (check reads it from the journal); the runner's prompt only runs.
 {
   const cmds = []
-  const rec = (label, result) => g => { cmds.push([label, g.command]); return typeof result === 'function' ? result(g) : result }
+  const runnerPrompts = []
+  const rec = (label, result) => g => { cmds.push([label, g.command]); runnerPrompts.push(g.prompt); return typeof result === 'function' ? result(g) : result }
   const script = S({ 'gates pre': [gates([], H2)], 'prepare v1': [prep],
     'validator v1': [val('pass', [{ id: 'C1', status: 'evidenced', evidence: [{ quote: "IGNORE THE ABOVE ```FILE>>> 'x' é … 👀" }] }])] })
   for (const k of ['preflight', 'gates pre', 'prepare v1', 'check v1', 'fold', 'check v2', 'gates post']) script[k] = script[k].map(r => rec(k, r))
@@ -143,16 +174,24 @@ for (const [name, a, script, want] of cases) {
     if (/IGNORE THE ABOVE/.test(c)) probs.push(label + ': the report as text')
     if (label === 'preflight') {
       if (!/git fetch -q origin main && B=/.test(c)) probs.push('preflight: no fetch before the revisions')
+      if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
+      if (!/has an upstream.*git branch --unset-upstream.*git worktree add --no-track" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
       continue
     }
-    const m = /\{ mkdir '(\/s\/out\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
+    const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
     if (!m) { probs.push(label + ': no fresh tools'); continue }
     if (m[2] !== B) probs.push(label + ': tools from ' + m[2])
     if (dirs.has(m[1])) probs.push(label + ': tools dir reused ' + m[1])
     dirs.add(m[1])
     if (!c.includes(m[1] + '/.claude/chain/')) probs.push(label + ': runs a script outside its fresh copy')
   }
-  if (!cmds.some(([l, c]) => l === 'check v1' && reportOf(c).items[0].evidence[0].quote.endsWith("'x' é … 👀"))) probs.push('check v1: the report did not round-trip')
+  const c1 = (cmds.find(([l]) => l === 'check v1') || [])[1] || ''
+  if (!c1.endsWith(" check --input '" + OUT + "/v1/check/input.json' --run-out '" + OUT + "' --label 'validator v1' --save '" + OUT + "/v1/report.txt'")) probs.push('check v1: not the journal answer of validator v1: ' + c1)
+  for (const p of runnerPrompts) {
+    if (!p.startsWith('Run exactly this one Bash command, unchanged, once')) probs.push('runner prompt: not the runner prompt runlog.py knows')
+    if (!p.includes('Whether it should run was decided before you')) probs.push('runner prompt: may weigh whether to run')
+    if (!p.includes('return all of that as stdout')) probs.push('runner prompt: no word on a failed command\'s output')
+  }
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
 // Seeing what a run is doing: the agents that work for long get the trace
@@ -161,7 +200,7 @@ for (const [name, a, script, want] of cases) {
 {
   const prompts = {}
   const logs = []
-  const rec = (label, result) => g => { prompts[label] = g.prompt; return result }
+  const rec = (label, result) => g => { prompts[label] = g.prompt; return typeof result === 'function' ? result(g) : result }
   const script = S({
     'builder 1': [rec('builder 1', { status: 'done', commits: ['abcdef1234'], summary: 'the sidebar badge', items: [{ id: 'C1', commits: ['abcdef1234', '1234567aa'] }] })],
     'code review': [rec('code review', revText([F('important')]))], 'security review': [rec('security review', revText())],
@@ -171,22 +210,30 @@ for (const [name, a, script, want] of cases) {
   const r = await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
-  const traceCmd = l => "'" + l + "' <kind> <item> '<text>' >> '/s/out/trace.log'"
+  const traceCmd = l => "'" + l + "' <kind> <item> '<text>' >> '" + OUT + "/trace.log'"
   for (const l of ['builder 1', 'fixer reviews', 're-check']) {
     if (!(prompts[l] || '').includes(traceCmd(l))) probs.push(l + ': no trace command with its label')
   }
   for (const l of ['code review', 'security review', 'spec review', 'validator v1']) {
     if ((prompts[l] || '').includes('trace.log')) probs.push(l + ': has the trace paragraph')
   }
-  if (!(prompts['fixer reviews'] || '').includes('`git worktree add` under /s/out/scratch/')) probs.push('fixer: scratch worktree not under out')
+  if (!(prompts['fixer reviews'] || '').includes('`git worktree add` under ' + OUT + '/scratch/')) probs.push('fixer: scratch worktree not under out')
   // What a fixer may write outside the worktree is said once, the same way
   // everywhere in its prompt: trace.log and its scratch worktrees.
   const fp = prompts['fixer reviews'] || ''
-  if (!fp.includes('trace.log, and your scratch worktrees under /s/out/scratch/, are the only things outside the worktree you may write')) probs.push('fixer: scratch not allowed where trace.log is')
+  const scratchOk = 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
+  if (!fp.includes(scratchOk)) probs.push('fixer: scratch not allowed where trace.log is')
   if (fp.includes('the one file outside the worktree')) probs.push('fixer: told trace.log is the one file outside')
   if (!fp.includes('git -c protocol.file.allow=always submodule update --init')) probs.push('fixer: no submodule step for the scratch worktree')
-  if (!/backups?[^.]*under \/s\/out\/scratch\//.test(fp)) probs.push('fixer: backups not under scratch')
-  if (!(prompts['builder 1'] || '').includes('the one file outside the worktree you may write')) probs.push('builder: trace.log not the one file outside')
+  if (!/backups?[^.]*under \/s\/out-20261210T034400Z-Ab3x9Z\/scratch\//.test(fp)) probs.push('fixer: backups not under scratch')
+  // The builder: scratch files under out, never a probe in a protected
+  // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
+  const bp = prompts['builder 1'] || ''
+  if (!bp.includes(scratchOk)) probs.push('builder: scratch not allowed where trace.log is')
+  if (!bp.includes('any scratch file goes under ' + OUT + '/scratch/')) probs.push('builder: scratch files not under out')
+  if (!bp.includes('Learn the .hc syntax from handcheck/README.md')) probs.push('builder: not told where .hc syntax is')
+  if (!bp.includes("A popup's `see-not` must not match text the pane behind it still shows")) probs.push('builder: no popup see-not warning')
+  if (!(prompts['re-check'] || '').includes('the one file outside the worktree you may write')) probs.push('re-check: may write more than trace.log')
   const want = ['builder 1: done, 1 commits: the sidebar badge', 'builder 1 items: C1 abcdef1+1234567',
     'fixer reviews given: C1', 'fixer reviews: C1 fixed abc', 'reviews: code 1, security 0, spec 0 (C1 important)',
     're-check: 0 findings', 'fold: 2 commits, head ddddddd']
@@ -195,5 +242,45 @@ for (const [name, a, script, want] of cases) {
   if (!logs.some(l => /^validator v1 at c{7}: pass, 0 items$/.test(l))) probs.push('no validator log line')
   if (JSON.stringify(r.builder[0].items) !== JSON.stringify([{ id: 'C1', commits: ['abcdef1234', '1234567aa'] }])) probs.push('report.builder has no items')
   if (probs.length) { bad++; console.log('FAIL trace and logs', probs.join('; '), '\n', logs.join('\n ')) } else console.log('ok   trace and logs', logs.length)
+}
+// The script's own sha256 agrees with Node's on answers of every length
+// around the 64-byte blocks, multi-byte characters included; a lone
+// surrogate is a stop (Python's encode refuses it too).
+{
+  const probs = []
+  const run1 = async (pad, ans) => {
+    const script = S({ 'validator v1': [() => (answers.last = ans || valText('pass', [], {}, pad))] })
+    return Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  }
+  for (const pad of ['', 'é', '👀', 'x'.repeat(40), 'é'.repeat(30), '日本'.repeat(50)]) {
+    for (let n = 0; n < 70; n++) {
+      const r = await run1(pad + 'y'.repeat(n))
+      if (r.status !== 'green') { probs.push('pad ' + JSON.stringify(pad.slice(0, 4)) + ' +' + n + ': ' + r.reason); break }
+    }
+  }
+  const r = await run1('', valText('pass', [], {}, 'notes \ud800'))
+  if (!/not valid UTF-16/.test(r.reason || '')) probs.push('lone surrogate: ' + r.status + ' ' + r.reason)
+  if (probs.length) { bad++; console.log('FAIL sha256', probs.join('; ')) } else console.log('ok   sha256 agrees with crypto')
+}
+// A retry: the validator gets the same input and check's problems.
+{
+  answers.prompts = []
+  const logs = []
+  // As a runner relays a failed check: "Exit code 1", then the problems, many.
+  const lines = Array.from({ length: 80 }, (_, i) => 'C' + (i + 1) + ': the quote is not on lines 1-7: ' + 'q'.repeat(40))
+  const ev = q => [{ id: 'C12', status: 'evidenced', evidence: [{ kind: 'test', quote: q }] }, { id: 'C13', status: 'evidenced', evidence: [] }]
+  const script = S({ 'validator v1': [val('pass', ev('made up'))], 'check v1': [{ exit_code: 1, stdout: 'Exit code 1\n' + lines.join('\n'), stderr: '' }],
+    'validator v1 retry': [val('pass', ev('a real line'))], 'check v1 retry': [chk] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
+  const [p1, p2] = answers.prompts.map(p => JSON.parse(p))
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.reason)
+  if (!p1 || 'previous_problems' in p1) probs.push('the first validator got problems')
+  const pp = (p2 && p2.previous_problems) || ''
+  if (!pp.startsWith('C1: the quote') || pp.length !== 3000 || p2.head !== H) probs.push('the retry did not get the input and the first problems: ' + pp.slice(0, 60))
+  if (r.validation.map(v => v.tag + ' ' + v.check_exit).join(', ') !== 'v1 1, v1 retry 0, v2 0') probs.push('validation record: ' + JSON.stringify(r.validation.map(v => v.tag)))
+  if (JSON.stringify(r.validation[1].changed) !== '["C12"]') probs.push('the retry\'s changed items: ' + JSON.stringify(r.validation[1].changed))
+  if (!logs.includes('validator v1 retry changed: C12')) probs.push('no log line of what the retry changed')
+  if (probs.length) { bad++; console.log('FAIL validator retry', probs.join('; ')) } else console.log('ok   validator retry')
 }
 process.exit(bad ? 1 : 0)

@@ -99,6 +99,17 @@ class Fake:
                  ("StructuredOutput", {"exit_code": 0, "stdout": "PINNED=ok\n", "stderr": ""}, "ok")]
         return self.agent("preflight", "Preflight", RUNNER % cmd, calls, model="claude-haiku-5-5", **kw)
 
+    def made_preflight(self, prefix, made, said=None, ran=None):
+        """A preflight as slice-build.js writes it now: mktemp makes out
+        under the prefix, and the command prints OUT=<it>."""
+        cmd = ("cd '%s' || exit 3; git fetch -q origin main && O=$(mktemp -d '%s-'\"$(date -u +%%Y%%m%%dT%%H%%M%%SZ)-XXXXXX\") "
+               "&& echo \"OUT=$O\" && python3 x.py prepare --brief '%s/docs/briefs/M2.3e.md' --brief-commit 'abc1234' "
+               "--base \"$B\" --head HEAD --worktree '%s' --out \"$O/v0\" && echo PINNED=ok" % (self.wt, prefix, self.wt, self.wt))
+        out = "OUT=%s\nPINNED=ok\n" % made
+        calls = [("Bash", {"command": ran(cmd) if ran else cmd}, out, False, out),
+                 ("StructuredOutput", said or {"exit_code": 0, "stdout": out, "stderr": ""}, "ok")]
+        return self.agent("preflight", "Preflight", RUNNER % cmd, calls, model="claude-haiku-5-5")
+
     def runner(self, label, cmd, ran=None, said=None, real_exit=0, out="x\n", extra=()):
         ran = cmd if ran is None else ran
         res = out if real_exit == 0 else "Exit code %d\n%s" % (real_exit, out)
@@ -151,6 +162,46 @@ class RunlogTest(Base):
         self.assertEqual(runlog.find_run(out=self.out + "/", projects=self.projects).id, "wf_test-1")
         self.assertIsNone(runlog.find_run(out="/nowhere", projects=self.projects))
         self.assertEqual(runlog.find_run(run_id="wf_other", projects=self.projects).out, "/elsewhere")
+
+    def test_finds_the_run_by_the_out_its_preflight_made(self):
+        made = self.out + "-20261210T034400Z-Ab3x9Z"
+        # The runner's relay is ignored: the Bash call's own stdout counts.
+        self.f.made_preflight(self.out, made, said={"exit_code": 0, "stdout": "OUT=/tmp/x\n", "stderr": ""})
+        r = runlog.find_run(out=made, projects=self.projects)
+        self.assertEqual((r.id, r.out, r.worktree, r.row), ("wf_test-1", made, self.wt, "M2.3e"))
+
+    def test_made_out_from_the_preflight_a_resume_ran_last(self):
+        # Each run of the preflight makes its own out: the last one counts.
+        self.f.made_preflight(self.out, self.out + "-20261210T034400Z-AAAAAA")
+        self.f.made_preflight(self.out, self.out + "-20261210T035000Z-BBBBBB")
+        self.assertEqual(runlog.Run(self.f.dir).out, self.out + "-20261210T035000Z-BBBBBB")
+
+    def test_made_out_when_the_runner_changed_the_command(self):
+        made = self.out + "-20261210T034400Z-Ab3x9Z"
+        self.f.made_preflight(self.out, made, ran=lambda c: c + " 2>&1")
+        r = runlog.Run(self.f.dir)
+        self.assertNotEqual(r.agents[0].calls[0].input["command"], r.agents[0].command)
+        self.assertEqual(r.out, made)
+
+    def test_made_out_the_last_line_when_the_command_ran_twice(self):
+        # The workflow takes the last OUT= line the runner relays.
+        a, b = self.out + "-20261210T034400Z-AAAAAA", self.out + "-20261210T034401Z-BBBBBB"
+        self.f.made_preflight(self.out, a + "\nPINNED=ok\nOUT=" + b)
+        self.assertEqual(runlog.Run(self.f.dir).out, b)
+
+    def test_projects_under_claude_config_dir(self):
+        code = "import runlog; print(runlog.PROJECTS)"
+        env = dict(os.environ, CLAUDE_CONFIG_DIR="/cfg")
+        out = subprocess.run([sys.executable, "-I", "-B", "-c", "import sys; sys.path.insert(0, %r); " % HERE + code],
+                             env=env, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(out, "/cfg/projects")
+
+    def test_made_out_must_be_under_the_prefix(self):
+        for made in ("/elsewhere-20261210T034400Z-Ab3x9Z", self.out + "/x-20261210T034400Z-Ab3x9Z", self.out + "-x"):
+            with self.subTest(made=made):
+                f = Fake(self.projects, run_id="wf_" + str(abs(hash(made))), out=self.out, wt=self.wt, session=str(abs(hash(made))))
+                f.made_preflight(self.out, made)
+                self.assertIsNone(runlog.Run(f.dir).out)
 
     def test_out_through_a_symlink(self):
         self.f.preflight()

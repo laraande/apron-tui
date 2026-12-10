@@ -3,7 +3,7 @@
 
 Usage:
   check_validation.py prepare [--draft] --brief B --brief-commit REV --base REV --head REV --worktree DIR --out DIR
-  check_validation.py check --input DIR/input.json REPORT
+  check_validation.py check --input DIR/input.json (REPORT | --run-out OUT --label LABEL --save FILE)
 
 prepare first pins the brief (docs/CHAIN.md, Safety): B is
 docs/briefs/<row-id>.md in the worktree; --brief-commit is the commit you
@@ -22,8 +22,13 @@ tab or newline is refused) and input.json, the validator's prompt, which it
 also prints. The worktree must be at --head: the validator reads the code
 there.
 
-check reads the validator's answer (REPORT: its whole text, of which the
-last ```json block is the report, or the JSON alone) and checks what a
+check reads the validator's answer, of which the last ```json block is the
+report (or the whole text, the JSON alone). The workflow names the answer
+by its run and step (--run-out, --label): check reads it from the run's
+journal (runlog.py), as the harness returned it to the script, and saves
+a copy at --save; no agent ever retypes it (in the M2.3e runs a runner
+retyping it as base64 changed it). By hand, REPORT is a file holding the
+answer. check then checks what a
 script can: the shape; base, head, brief and agreed against the input;
 every checklist item once, in order; the status of each item against its
 evidence kinds; the by-hand list; that every quote is on its line (or
@@ -35,11 +40,15 @@ again with the push gate's rule; and the verdict. It cannot judge whether a test
 the reviews and the user do.
 
 Exit status 0 when the report passes, printing what it checked
-({"verdict": ..., "items": [[id, status], ...]}) for the workflow to
-compare with the report it acts on; 1 with one problem per line on
-stderr; 2 on a usage error. Standard library only.
+({"verdict": ..., "items": [[id, status], ...], "sha256": <of the answer's
+UTF-8 bytes>, "report_sha256": <of the json block it checked>}) for the
+workflow to compare with the answer and block it acts on; 1 with one
+problem per line on stderr, and only for problems in the report; 2 on a
+usage error, an input that isn't JSON, an answer that isn't text, or
+when the journal has no such answer. Standard library only.
 """
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -60,6 +69,7 @@ def _load(name, path):
 
 check_brief = _load("check_brief", os.path.join(CLAUDE, "skills", "slice-brief", "check_brief.py"))
 push_gate = _load("push_gate", os.path.join(CLAUDE, "hooks", "push-gate.py"))
+runlog = _load("runlog", os.path.join(HERE, "runlog.py"))
 
 STATUSES = ("evidenced", "missing", "by-hand")
 VERDICTS = ("pass", "missing", "stop")
@@ -254,10 +264,34 @@ def named(evidence_text, kind):
     return None
 
 
+def journal_answer(out, label):
+    """The answer the step `label` of the run with this out directory
+    returned to the script, from the run's journal; LookupError if none."""
+    run = runlog.find_run(out=out, projects=runlog.PROJECTS)
+    if run is None:
+        raise LookupError("no slice-build run with out %s" % out)
+    done = [a for a in run.agents if a.label == label and a.done and not a.superseded]
+    if not done:
+        raise LookupError("the run %s has no answer from %r" % (run.id, label))
+    if not isinstance(done[-1].result, str):
+        raise LookupError("the answer from %r is not text" % label)
+    return done[-1].result
+
+
+def sha256(text):
+    """What the workflow compares: sha256 of the text's UTF-8 bytes."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def block(text):
+    """The report's text: the last ```json block of the answer, or the text itself."""
+    blocks = re.findall(r"^```json[ \t]*\n(.*?)^```[ \t]*$", text, re.S | re.M)
+    return blocks[-1] if blocks else text
+
+
 def extract(text):
     """The report: the last ```json block of the answer, or the text itself."""
-    blocks = re.findall(r"^```json[ \t]*\n(.*?)^```[ \t]*$", text, re.S | re.M)
-    return json.loads(blocks[-1] if blocks else text)
+    return json.loads(block(text))
 
 
 def changed(files_text):
@@ -458,25 +492,45 @@ def main(argv):
             print()
             return 0
         if cmd == "check":
-            if draft or set(opts) != {"input"} or len(rest) != 1:
+            journal = {"input", "run-out", "label", "save"}
+            if draft or not ((set(opts) == {"input"} and len(rest) == 1) or (set(opts) == journal and not rest)):
                 raise UsageError(USAGE)
-            with open(opts["input"], encoding="utf-8") as f:
-                inp = json.load(f)
-            with open(rest[0], encoding="utf-8") as f:
-                text = f.read()
+            try:
+                with open(opts["input"], encoding="utf-8") as f:
+                    inp = json.load(f)
+            except ValueError as e:
+                raise UsageError("--input: %s" % e)
+            if rest:
+                name = rest[0]
+                with open(name, encoding="utf-8") as f:
+                    text = f.read()
+            else:
+                try:
+                    text = journal_answer(opts["run-out"], opts["label"])
+                except LookupError as e:
+                    print("check_validation: %s" % e, file=sys.stderr)
+                    return 2
+                name = opts["save"]
+                try:
+                    with open(name, "w", encoding="utf-8") as f:
+                        f.write(text)
+                except UnicodeError as e:
+                    print("check_validation: the answer is not valid UTF-8 text: %s" % e, file=sys.stderr)
+                    return 2
             try:
                 report = extract(text)
             except ValueError as e:
-                print("%s: no JSON report: %s" % (rest[0], e), file=sys.stderr)
+                print("%s: no JSON report: %s" % (name, e), file=sys.stderr)
                 return 1
             problems = check(inp, report)
             for p in problems:
-                print("%s: %s" % (rest[0], p), file=sys.stderr)
+                print("%s: %s" % (name, p), file=sys.stderr)
             if problems:
                 return 1
-            # What was checked, for the workflow to compare with the report it acts on.
+            # What was checked, for the workflow to compare with the answer it acts on.
             json.dump({"verdict": report.get("verdict"),
-                       "items": [[x.get("id"), x.get("status")] for x in report.get("items", [])]}, sys.stdout)
+                       "items": [[x.get("id"), x.get("status")] for x in report.get("items", [])],
+                       "sha256": sha256(text), "report_sha256": sha256(block(text))}, sys.stdout)
             print()
             return 0
         raise UsageError(USAGE)
