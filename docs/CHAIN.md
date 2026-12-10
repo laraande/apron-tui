@@ -21,7 +21,7 @@ flowchart TD
     planner -->|UX decision, slice list change,<br/>increment boundary| user1(["User decides"])
     user1 --> planner
     planner -->|starts| wf["Workflow slice-build<br/>(next diagram)"]
-    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, watch CI"]
+    wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, PR number<br/>in the PLAN row, watch CI"]
     wf -.->|stopped| stop1(["Stop: tell the user why"])
     publish --> review(["User reviews and merges"])
     review --> watch["Merge watch<br/>gh event listen + 10 min poll"]
@@ -204,7 +204,9 @@ test really pins its item is left to the reviews. A brief still `Agreed: pending
 
 The workflow never pushes. The planner session publishes once the
 workflow returns green, so `mark-ready.sh` and the PR gate stay the only
-way to a ready PR.
+way to a ready PR. It publishes as pr-ready's step 5 says, which includes
+putting the PR number in the slice's PLAN row once the PR exists (the
+workflow can't: the PR doesn't exist while it runs).
 
 ### Seeing and auditing a run
 

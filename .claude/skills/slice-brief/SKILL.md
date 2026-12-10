@@ -79,7 +79,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with its PR and the criteria closed | row | plan |
+| C4 | The PLAN row is `in review`, with the criteria closed | row | plan |
 
 ## Stop and ask
 
@@ -134,9 +134,10 @@ Rules for the parts:
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
     nothing); otherwise the kind alone.
-  - Always: a `plan` item (the slice's PLAN row: `in review`, its PR
-    and the criteria closed; it becomes done after the merge, in a later
-    PR); an `hc` item when the
+  - Always: a `plan` item (the slice's PLAN row: `in review` and the
+    criteria closed, never the PR: slice-build runs before the PR exists,
+    and pr-ready adds its number; the row becomes done after the merge,
+    in a later PR); an `hc` item when the
     slice changes what the UI shows (CLAUDE.md, Testing standard); a
     `by-hand` item when the row asks for a check by hand; a hostile-data
     item ([S-M11]) for every new path server bytes take to the screen;

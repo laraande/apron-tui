@@ -126,6 +126,11 @@ While they run, draft the PR description (step 5).
 - Push with `git push -u origin <branch>`, then `gh pr create` (or
   `gh pr ready` for a PR opened earlier as a draft mockup). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
+- A slice PR: put the PR number in the slice's PLAN row (it is
+  `in review` already; slice-build can't write a number that doesn't
+  exist yet) in a commit `docs(plan): <row> PR #<n>`, and push it. As a
+  change after the reviews, it gets a short review of its own, a line in
+  Reviews, and `make check` again (CLAUDE.md, "Git workflow").
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do
   the browser check: open the preview in Chrome, check the console for

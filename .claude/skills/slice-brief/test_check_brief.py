@@ -106,6 +106,28 @@ class Base(unittest.TestCase):
         self.assertTrue(any(fragment in p for p in got), "no problem with %r in %r" % (fragment, got))
 
 
+class PlanItemTexts(unittest.TestCase):
+    """slice-build runs before the PR exists, so neither the template's plan
+    item nor the validator's `plan` evidence may ask for it (pr-ready adds
+    the number after `gh pr create`)."""
+
+    def test_template_plan_item_asks_for_no_pr(self):
+        with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
+            rows = [l for l in f if l.startswith("| C") and l.rstrip().endswith("| plan |")]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertIn("`in review`", rows[0])
+        self.assertNotRegex(rows[0], r"\bPR\b")
+
+    def test_validator_plan_evidence_asks_for_no_pr(self):
+        with open(os.path.join(REPO, ".claude", "agents", "validator.md"), encoding="utf-8") as f:
+            rows = [l for l in f if l.startswith("| `plan` |")]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertIn("`in review`", rows[0])
+        # PR may appear only where the row says it comes later.
+        rest = rows[0].replace("in a later PR", "").replace("Not the PR number: the PR doesn't exist yet", "")
+        self.assertNotRegex(rest, r"\bPR\b")
+
+
 class GoodBrief(Base):
     def test_passes(self):
         self.assertEqual(self.problems(GOOD), [])
