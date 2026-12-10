@@ -161,7 +161,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends |
+| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
@@ -215,6 +215,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
+| N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1639,9 +1640,10 @@ for up to an hour (the clamp, Design §5.5).
   timer: the next ask of the row loads again. The room remembers when the
   wait ends: an ask of the room before then is held, as B3 holds one, and
   sent when the wait ends, not before; a newer ask replaces it, B3's drops
-  apply, and a disconnect keeps it held. Until then the room's view keeps
-  the failure, with when the wait ends (`RetryAt`, zero once it is over)
-  (the user's addition to B2, 2026-12-10). Any other reply (an error,
+  apply, and a disconnect keeps it held. Until then, with no ask held, the
+  room's view keeps the failure, with when the wait ends (`RetryAt`, zero
+  once it is over) (the user's addition to B2, 2026-12-10; a held ask
+  shows instead since M2.4a2, below). Any other reply (an error,
   an invalid page) or no reply ends the row; a long wait counts in it
   (review fix). A load held over a disconnect or a recovery (B3) is a new
   operation, sent under a new `id`, not a retry of the old request (spec
@@ -1655,7 +1657,15 @@ for up to an hour (the clamp, Design §5.5).
   `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
   `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`,
   `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`,
-  `TestN65_PageLoadHeldUntilWaitEnds`.
+  `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad`.
+- M2.4a2 (the user's decision B8, 2026-12-10): during the wait after a
+  page load of the room failed on `retry_after`, the user's or step 7's,
+  an ask held until the wait ends shows in the room's view as that load,
+  not failed, with when it is sent (`RetryAt`), in preference to the
+  earlier failure; the gap or older row reads `loading … in 12s (the
+  server asked to wait)`. With no ask held, the failure shows with its
+  wait (`try again in 12s`). How the client holds and sends the ask is
+  unchanged.
 
 ### N66. Live delivery of a move (§4.3.1, §3.5.3)
 
@@ -3095,6 +3105,24 @@ identity"), and the first one is left on the server unused.
   `internal/ui/signin.go` (`signedIn`, `addDone`); `TestN118_UIGuestNotNamed`,
   `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`,
   `TestN118_AddServerGuestLineNotSaved`.
+
+### N119. What a `retry_after` wait covers (§1.1, §1.2)
+
+§1.1 lets a server answer a request with `retry_after`, and the client
+waits before it tries again. It does not say what the wait covers: that
+request only, every request of its method, or everything from the user
+(a rate limit is usually per user).
+
+- Question (upstream): after `retry_after` on one request, may the
+  client send other requests, of the same method or another, before the
+  wait ends?
+- Interim (M2.4a2; the user, 2026-12-10): the wait holds the room's own
+  page loads only (N65). A page of another room is asked for at once, so
+  a user who switches rooms during a wait and scrolls up sends another
+  `history` request. If a server limits per user, that request gets its
+  own `retry_after`, which the client honors in that room.
+- Code and tests: `internal/client/paging.go` (`loadWaiting`, `track.loadUntil`);
+  `TestN119_WaitHoldsItsRoomOnly`.
 
 ## Closed
 
