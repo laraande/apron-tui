@@ -197,7 +197,7 @@ func TestKeysScreenFits(t *testing.T) {
 }
 
 // TestKeysCtrlCQuits runs the model in a Bubble Tea program: Ctrl+C ends it
-// and the final model has the events.
+// and the final model has the keys in the order they were pressed.
 func TestKeysCtrlCQuits(t *testing.T) {
 	tm := teatest.NewTestModel(t, NewKeysModel(time.Now), teatest.WithInitialTermSize(80, 24))
 	tm.Send(press('a', "a"))
@@ -206,8 +206,47 @@ func TestKeysCtrlCQuits(t *testing.T) {
 	if !ok {
 		t.Fatal("final model is not *KeysModel")
 	}
-	if got := fm.log[len(fm.log)-1].what; got != "key ctrl+c" {
-		t.Errorf("last event %q, want key ctrl+c", got)
+	a, c := loggedAt(fm.log, `text "a"`), loggedAt(fm.log, "key ctrl+c")
+	if a < 0 || c < 0 || a > c {
+		t.Errorf("want text \"a\" logged, then key ctrl+c: %v", fm.log)
+	}
+}
+
+// loggedAt: the index of the first event in log that reads what, or -1.
+// Ctrl+C need not be the last event: tea.Quit's QuitMsg comes from a
+// command that runs asynchronously, so a message the program received
+// before that QuitMsg (the initial window size, the keyboard enhancements
+// reply) may be handled, and logged, after Ctrl+C.
+func loggedAt(log []keyEvent, what string) int {
+	for i, e := range log {
+		if e.what == what {
+			return i
+		}
+	}
+	return -1
+}
+
+// TestKeysCtrlCThenLateMessage: a deterministic stand-in for the teatest
+// race above, driving the model without a program. A message handled after
+// Ctrl+C leaves Ctrl+C in the log and the quit command in place.
+func TestKeysCtrlCThenLateMessage(t *testing.T) {
+	m := NewKeysModel(newClock().now)
+	m.Update(press('a', "a"))
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if cmd == nil {
+		t.Fatal("no command on ctrl+c")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Error("ctrl+c does not quit")
+	}
+	m.Update(tea.KeyboardEnhancementsMsg{})
+	// The setup check: this order is the one that broke the old "Ctrl+C is
+	// the last event" assertion, so the scenario must end with the late event.
+	if got := m.log[len(m.log)-1].what; got == "key ctrl+c" {
+		t.Fatalf("setup: the late message did not end the log: %v", m.log)
+	}
+	if loggedAt(m.log, "key ctrl+c") < 0 {
+		t.Errorf("no key ctrl+c in the log: %v", m.log)
 	}
 }
 
