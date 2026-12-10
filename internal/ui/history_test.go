@@ -439,3 +439,199 @@ func TestHistoryLimitReload(t *testing.T) {
 		t.Errorf("off: %v", m.history.rooms)
 	}
 }
+
+// B10: Alt+Up replaces the draft with the next older entry, Alt+Down
+// with the next newer, and past the newest the draft held before the
+// first step comes back, its cursor too.
+func TestHistoryWalk(t *testing.T) {
+	m, s := histShell(Options{})
+	for _, x := range []string{"one", "two", "three"} {
+		sendText(m, x)
+	}
+	keys(m, typed("my draft")...)
+	keys(m, "left")
+	for _, st := range []struct{ key, draft string }{
+		{"alt+up", "three"}, {"alt+up", "two"}, {"alt+up", "one"}, {"alt+up", "one"},
+		{"alt+down", "two"}, {"alt+down", "three"}, {"alt+down", "my draft"},
+	} {
+		keys(m, st.key)
+		if string(m.draft) != st.draft || m.top() != modeInput {
+			t.Fatalf("%s: draft %q, stack %s; want %q", st.key, string(m.draft), badges(m), st.draft)
+		}
+		if st.draft != "my draft" && m.pos() != len(st.draft) {
+			t.Errorf("%s: cursor at %d", st.key, m.pos())
+		}
+	}
+	if m.pos() != 7 {
+		t.Errorf("the held draft's cursor at %d, want 7", m.pos())
+	}
+	// Past the end of the walk, Alt+Down is Esc, then Down (B13).
+	keys(m, "alt+down")
+	if string(m.draft) != "my draft" || m.top() != modeSelection {
+		t.Errorf("after the walk: draft %q, stack %s", string(m.draft), badges(m))
+	}
+	keys(m, "i")
+	// From an empty draft, and back to it; nothing is sent.
+	keys(m, "ctrl+u", "alt+up", "alt+down")
+	if len(m.draft) != 0 || len(s.posts) != 3 {
+		t.Errorf("empty draft back %q, sent %q", string(m.draft), s.texts())
+	}
+	// Moving the cursor does not end the walk.
+	keys(m, "alt+up", "alt+up", "left", "alt+up")
+	if string(m.draft) != "one" {
+		t.Errorf("after left: %q", string(m.draft))
+	}
+	// No history: Esc, then the key (B13); the draft stays.
+	m, _ = histShell(Options{})
+	keys(m, typed("x")...)
+	keys(m, "alt+up", "alt+down")
+	if string(m.draft) != "x" {
+		t.Errorf("no history: %q", string(m.draft))
+	}
+}
+
+// B11: editing a recalled entry ends the walk, the edited text the draft
+// and the entry unchanged; the next Alt+Up starts from the newest, and
+// Alt+Down past it brings the edited text back. Switching rooms ends the
+// walk, and the room left keeps the recalled text as its draft.
+func TestHistoryWalkEnds(t *testing.T) {
+	m, _ := histShell(Options{})
+	for _, x := range []string{"one", "two", "three"} {
+		sendText(m, x)
+	}
+	keys(m, "alt+up", "alt+up")
+	keys(m, typed("!")...)
+	if string(m.draft) != "two!" || !slices.Equal(m.historyHere(), []string{"three", "two", "one"}) {
+		t.Fatalf("edited: draft %q, history %q", string(m.draft), m.historyHere())
+	}
+	keys(m, "alt+up")
+	if string(m.draft) != "three" {
+		t.Errorf("after the edit, Alt+Up: %q", string(m.draft))
+	}
+	keys(m, "alt+down")
+	if string(m.draft) != "two!" {
+		t.Errorf("back past the newest: %q", string(m.draft))
+	}
+	// Backspace edits too: Alt+Down is then outside a walk, so Esc, then
+	// Down (B13).
+	keys(m, "alt+up", "backspace", "alt+down")
+	if string(m.draft) != "thre" || m.top() != modeSelection {
+		t.Errorf("after backspace, Alt+Down: %q, stack %s", string(m.draft), badges(m))
+	}
+	keys(m, "i")
+
+	// Switching rooms: the room left keeps the recalled text.
+	keys(m, "ctrl+u")
+	keys(m, "alt+up", "alt+up")
+	keys(m, "ctrl+n")
+	if m.cur.id == "general" {
+		t.Fatalf("still in general")
+	}
+	sendText(m, "elsewhere")
+	keys(m, "ctrl+p")
+	if m.cur.id != "general" || string(m.draft) != "two" {
+		t.Fatalf("back in %v: draft %q", m.cur, string(m.draft))
+	}
+	keys(m, "alt+down")
+	if string(m.draft) != "two" || m.top() != modeSelection {
+		t.Errorf("the walk went on after the switch: %q, stack %s", string(m.draft), badges(m))
+	}
+	keys(m, "i", "alt+up")
+	if string(m.draft) != "three" {
+		t.Errorf("a new walk: %q", string(m.draft))
+	}
+}
+
+// B10, B13: a change to the history under a walk ends it. Emptied (the
+// limit reloaded to 0), the next Alt+Up is Esc, then Up; merged with
+// another user_id's (N70), the next Alt+Up starts again from the newest
+// instead of stepping into the other list.
+func TestHistoryWalkEndsWhenHistoryChanges(t *testing.T) {
+	m, _ := histShell(Options{})
+	for _, x := range []string{"one", "two", "three"} {
+		sendText(m, x)
+	}
+	keys(m, "alt+up")
+	m.applyOptions(Options{InputHistory: -1, Prefs: m.opts.Prefs})
+	keys(m, "alt+up")
+	if m.top() != modeSelection || string(m.draft) != "three" {
+		t.Errorf("emptied: stack %s, draft %q", badges(m), string(m.draft))
+	}
+
+	m, _ = histShell(Options{})
+	for _, x := range []string{"one", "two", "three"} {
+		sendText(m, x)
+	}
+	keys(m, "alt+up", "alt+up")
+	m.history.add(histKey{"wss://chat.example/", "lars2", "general"}, "newest", m.historyLimit())
+	feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "lars2"}, Previous: "lars", SameAccount: true}})
+	keys(m, "alt+up")
+	if string(m.draft) != "newest" {
+		t.Errorf("merged: draft %q, want the newest", string(m.draft))
+	}
+	keys(m, "alt+up")
+	if string(m.draft) != "three" {
+		t.Errorf("merged, a step: draft %q", string(m.draft))
+	}
+}
+
+// Decision 1: Up in an empty input still enters selection mode, and
+// Alt+Up with an empty history leaves it be; Alt+Up in selection mode
+// does nothing.
+func TestHistoryUpStillSelects(t *testing.T) {
+	m, _ := histShell(Options{})
+	sendText(m, "sent")
+	keys(m, "up")
+	if m.top() != modeSelection {
+		t.Fatalf("up: %s", badges(m))
+	}
+	keys(m, "alt+up", "alt+down")
+	if m.top() != modeSelection || len(m.draft) != 0 {
+		t.Errorf("alt+up in selection: %s, draft %q", badges(m), string(m.draft))
+	}
+}
+
+// B13: Esc then Up typed quickly through a multiplexer arrives as
+// Alt+Up, as a real Alt+Up does. With nothing to step to (no history, or
+// Alt+Down outside a walk), the key is Esc then the key, as an unbound
+// Alt key is (V-UX-8).
+func TestHistoryAltWithNothingIsEscThenKey(t *testing.T) {
+	shell := func(sent ...string) *Shell {
+		m, _ := paneShellRooms()
+		feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "lars"}}})
+		for _, s := range sent {
+			m.remember(s)
+		}
+		return m
+	}
+	for _, tc := range []struct {
+		name string
+		sent []string
+		alt  string
+		then []string
+	}{
+		{"alt+up, empty history", nil, "alt+up", []string{"esc", "up"}},
+		{"alt+down, empty history", nil, "alt+down", []string{"esc", "down"}},
+		{"alt+down outside a walk", []string{"sent"}, "alt+down", []string{"esc", "down"}},
+	} {
+		want, got := shell(tc.sent...), shell(tc.sent...)
+		keys(want, tc.then...)
+		keys(got, tc.alt)
+		if badges(got) != badges(want) || got.pv.sel != want.pv.sel || string(got.draft) != string(want.draft) {
+			t.Errorf("%s: stack %s, sel %v, draft %q; want %s, %v, %q", tc.name,
+				badges(got), got.pv.sel, string(got.draft), badges(want), want.pv.sel, string(want.draft))
+		}
+		if badges(got) == "INSERT" {
+			t.Errorf("%s: still in the input", tc.name)
+		}
+	}
+	// History off (input_history_mib = 0, B14): Alt+Up is Esc, Up too.
+	m, _ := paneShellRooms()
+	m.opts.InputHistory = -1
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "lars"}}})
+	keys(m, typed("x")...)
+	keys(m, "enter", "alt+up")
+	if badges(m) != "INSERT>SELECT" {
+		t.Errorf("history off: stack %s", badges(m))
+	}
+}

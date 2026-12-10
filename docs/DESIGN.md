@@ -2328,6 +2328,21 @@ A test walks the binding table and fails if an action has only extras.
   draft the box's last line says `Enter replaces your draft`. The status
   bar's hint is `Enter use · Esc close`. The box covers the pane, so the
   room under it is not read, as under the switcher.
+  `Alt+Up`/`Alt+Down`, where the terminal reports them, step through the
+  current room's history in the input, as `Up`/`Down` in readline:
+  `Alt+Up` replaces the draft with the next older entry, `Alt+Down` with
+  the next newer, the cursor at its end, and past the newest the draft
+  held before the first step comes back. Any key that changes the draft
+  ends the walk: the edited text is the draft, the entry is unchanged,
+  and the next `Alt+Up` starts again from the newest. Switching rooms
+  ends it too, the room left keeping the recalled text as its draft.
+  Where `Alt+Up` does not arrive as one key, `Alt+<key>` as `Esc`, then
+  the key, stays. `Esc` then `Up` typed quickly through a multiplexer
+  can arrive as `Alt+Up` (the terminal input decodes both alike), and walks
+  the history when there is one. When there is nothing to step to (no
+  history in the room, the history off, or `Alt+Down` outside a walk),
+  the key is `Esc`, then the key, as for any `Alt` key without a
+  binding (D§8.2).
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
 - **`?` is an ordinary character in the input.** It opens help only in

@@ -218,3 +218,56 @@ func (m *Shell) historyHere() []string {
 	}
 	return m.history.list(k)
 }
+
+// histWalk is a walk through the current room's history with Alt+Up and
+// Alt+Down (B10): the room, the entry shown (0 the newest), the draft
+// held before the first step and its cursor, and the draft as the last
+// step left it.
+type histWalk struct {
+	on     bool
+	room   roomRef
+	at     int
+	held   []rune
+	back   int
+	recall []rune
+	gen    uint64 // the history's change count when it began
+}
+
+// walking reports whether a walk is on: begun in the current room, its
+// recalled text unchanged (B11: any key that changes the draft, or a
+// switch of rooms, ends it; the draft is never changed in place, so a
+// changed one is another array or length), and the history unchanged
+// under it (a lowered limit, or a merge of another user_id's, would
+// leave its place pointing into another list).
+func (m *Shell) walking() bool {
+	w := &m.walk
+	return w.on && w.room == m.cur && w.gen == m.history.gen &&
+		first(w.recall) == first(m.draft) && len(w.recall) == len(m.draft)
+}
+
+// walkHistory is Alt+Up (older, step 1) and Alt+Down (newer, -1), as Up
+// and Down in readline: the draft becomes the entry, the cursor at its
+// end; past the newest the draft held before the first step comes back.
+// The entries are never changed. It reports false, changing nothing,
+// when there is nothing to step to: no history, or Alt+Down outside a
+// walk (B13: the key is then Esc, then the key).
+func (m *Shell) walkHistory(step int) bool {
+	list := m.historyHere()
+	w := &m.walk
+	if !m.walking() {
+		if step < 0 || len(list) == 0 {
+			m.walk = histWalk{}
+			return false
+		}
+		*w = histWalk{on: true, room: m.cur, at: -1, held: m.draft, back: m.back, gen: m.history.gen}
+	}
+	w.at = min(w.at+step, len(list)-1)
+	if w.at < 0 {
+		m.draft, m.back, m.inTop = w.held, w.back, 0
+		m.walk = histWalk{}
+		return true
+	}
+	m.useHistory(list[w.at])
+	w.recall = m.draft
+	return true
+}

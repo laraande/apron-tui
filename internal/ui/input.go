@@ -403,6 +403,9 @@ func (m *Shell) swapDraft() bool {
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
+	// A switch ends the input history's walk; the room left keeps the
+	// recalled text as its draft (history.go, B11).
+	m.walk = histWalk{}
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
 	m.draft, m.back, m.inTop, m.draftAt = d.text, d.back, 0, m.cur

@@ -245,6 +245,8 @@ type Shell struct {
 	// row with the ▶.
 	histQuery []rune
 	histSel   int
+	// walk is the Alt+Up and Alt+Down walk through it (history.go).
+	walk histWalk
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
@@ -665,16 +667,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 && m.top() == modeInput && msg.Mod&tea.ModAlt != 0 {
-		// Esc then a key, typed quickly through a multiplexer, arrives as
-		// Alt+key: one without a binding is Esc, then the key
-		// (docs/DESIGN.md §8.2, V-UX-8).
-		m.escape()
-		plain := msg
-		plain.Mod &^= tea.ModAlt
-		if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
-			plain.Text = string(plain.Code)
-		}
-		return m.key(plain)
+		// One without a binding (V-UX-8).
+		return m.escThenKey(msg)
 	}
 	if a == 0 {
 		// A key without a binding types its text in the input.
@@ -689,6 +683,19 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	cmd, _ := m.do(a, k, msg)
 	return cmd
+}
+
+// escThenKey is Alt+key in the input as Esc, then the key: Esc then a
+// key, typed quickly through a multiplexer, arrives as Alt+key
+// (docs/DESIGN.md §8.2, V-UX-8).
+func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
+	m.escape()
+	plain := msg
+	plain.Mod &^= tea.ModAlt
+	if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
+		plain.Text = string(plain.Code)
+	}
+	return m.key(plain)
 }
 
 // do runs action a, pressed as key k, and reports whether the shell
@@ -811,8 +818,15 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actDeleteBack:
 		m.deleteBack()
 	case actHistory:
-		if k == "ctrl+r" {
+		switch k {
+		case "ctrl+r":
 			m.openHistory()
+		case "alt+up", "alt+down":
+			// With nothing to step to, Esc then the key (B13: the two
+			// arrive alike through a multiplexer).
+			if !m.walkHistory(map[string]int{"alt+up": 1, "alt+down": -1}[k]) {
+				return m.escThenKey(msg), true
+			}
 		}
 	default:
 		// Every other action arrives with its slice (docs/PLAN.md).
