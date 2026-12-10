@@ -129,6 +129,18 @@ type track struct {
 	// not requested again on its own, across reconnects; Retry clears it
 	// (N13, P-m8).
 	tooLarge bool
+
+	// The room's page load (paging.go): asked, held or in flight (B3, B6);
+	// the last one that failed, for the RoomView (B1); the retry_after
+	// replies in a row to its loads (B2); and its limit, halved by a close
+	// on an oversized frame (B7), 0 for PageLimit.
+	load      *pageLoad
+	loadFail  *PageLoad
+	loadWaits int
+	loadLimit int
+	// fill is how many more pages step 7 loads (B4); 0 when it does not
+	// run.
+	fill int
 }
 
 // recovery is one room's Recover on one connection.
@@ -233,9 +245,12 @@ func (l *loop) beginBuffering() {
 // buffers go, and every tracked room is pending (docs/DESIGN.md §6.5
 // "Disconnect during recovery"). C is unchanged.
 func (l *loop) endConnection() {
-	if errors.Is(l.cause, websocket.ErrMessageTooBig) {
+	tooBig := errors.Is(l.cause, websocket.ErrMessageTooBig)
+	// Every request pending at the close is a suspect, page loads too.
+	pending := len(l.byReq) + len(l.pageReq)
+	if tooBig {
 		for _, id := range sortedKeys(l.byReq) {
-			l.halve(l.byReq[id], len(l.byReq))
+			l.halve(l.byReq[id], pending)
 		}
 	}
 	for id, t := range l.st.tracks {
@@ -257,6 +272,7 @@ func (l *loop) endConnection() {
 	}
 	l.queue, l.running = nil, 0
 	clear(l.byReq)
+	l.holdLoads(tooBig, pending)
 }
 
 // evict enforces the store's limits after each frame (docs/DESIGN.md
@@ -441,6 +457,7 @@ func (l *loop) untrack(room string, apply bool) {
 	if t.delay != nil {
 		t.delay.Stop()
 	}
+	l.st.dropLoad(l, t) // B3
 	delete(l.st.tracks, room)
 	l.queue = slices.DeleteFunc(l.queue, func(id string) bool { return id == room })
 	l.store.SetTracked(room, false)
@@ -627,6 +644,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	if ok && framed && t.minH == 0 && r.h < tip.Hi {
 		l.store.ResetRoom(room)
 		l.st.restartRead(room) // another log: R was the old one's
+		l.st.dropLoad(l, t)    // B3: its rows went
 		t.tipped = false
 		ok = false
 		l.emit(RoomRestarted{RoomID: room})
@@ -956,6 +974,7 @@ func (l *loop) complete(t *track, r *recovery) {
 		l.emit(RoomRecovery{RoomID: room, Phase: PhaseLive})
 	}
 	l.emit(RoomRecovered{RoomID: room})
+	l.nextLoad(room) // B3: a load asked meanwhile
 	// A frame during the recovery reported a head past C: the records
 	// between were not delivered live. Recover again.
 	if tip, ok := l.tip(room); ok && l.heads[room] > tip.Hi {

@@ -1498,6 +1498,18 @@ The forward rule must never be applied to it.
 | Disconnect during recovery | Discard the buffer. `C` is where the pages applied so far took it (I2d); the room is `pending`. The next connection starts again from `C + 1`. |
 | The connection closes on a frame above the read limit while a `history` request is pending (N13) | As a disconnect. Every room with a request pending at the close asks with half its last `limit`, down to 10, until one of its recoveries completes. A room at 10 recovers alone: it waits for the running rooms, and the others wait for it. If it still fails at 10 with its request the only one pending, one record is larger than the client accepts: the room becomes `failed` with `a history record is too large for this client`, reported at once, buffers nothing, and is not requested again on its own, across reconnects too, until the retry key (P-m8). |
 
+**Page loads** (`LoadOlder`, `LoadNewer`, `LoadGap`, and the pages of
+step 7) are not part of a recovery: the room is `live` and stays so
+whatever their outcome. The client loads one page per call and at most
+one per room at a time; an ask while one runs does nothing.
+
+| Outcome of a page load | Action |
+|---|---|
+| Any error but `retry_after`, an invalid page, or no reply in 30 s | The room stays `live`; nothing shown changes, `C` does not change, and the gap or older row stays. The room's view carries the failure on that row, with the server's `message`. Not retried on a timer: the next load of that row tries again. A page of step 7 that fails ends step 7 and is only logged. |
+| `retry_after` | N65. A wait up to 5 s sends the same request again, with the same `id` (§1.2). A longer wait, or the fourth `retry_after` in a row for the room's loads, fails the load as above, with the wait. |
+| Asked while the room is not `live` (`pending`, `recovering`, `failed`, or no connection) | Held, one per room, and sent once the room is `live` again, if the segment it loads from and its gap or older row are still there. A newer ask replaces it. Leaving the room, a reset of the room (step 1), `history` going away, and a change of account drop it. A load in flight when the connection ends is held the same way; a page of step 7 is dropped, the next recovery running its own. |
+| The connection closes on a frame above the read limit while a page load is pending (N13) | The room's limit for page loads halves, down to 10, until a page applies, and the load is held as above. At 10, with its request the only one pending, the load fails with `a history record is too large for this client`, and is not sent again until it is asked. |
+
 ### 6.6 Why nothing is lost or duplicated
 
 | Case | Why it is safe |
