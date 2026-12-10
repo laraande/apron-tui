@@ -90,6 +90,10 @@ type loginEnv struct {
 	// silent reports a connection that heard nothing for too long
 	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
 	silent func(*client.Bare) bool
+	// sessionGuest: the sign-in runs from inside the UI, whose session
+	// signs in after it. A guest that cannot get a token is then left
+	// to the session to make (B12, N118).
+	sessionGuest bool
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
@@ -342,7 +346,11 @@ func (s *pageSignIn) cancelled() signInOutcome {
 func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
 	store, e := s.store, s.e
 	you := res.you
-	e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
+	if res.later {
+		e.Printf("The guest is made when apron-tui connects.")
+	} else {
+		e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
+	}
 	if res.added {
 		return finishAdd(ctx, s, cfgDir, res)
 	}

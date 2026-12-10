@@ -111,6 +111,7 @@ func (c *uiSignIn) Run() error {
 	p.Printf("Signing in to %s%sCtrl+C cancels", sanitize.Line(c.addr), sanitize.Line(sep))
 	env := c.a.login(w)
 	env.term = c.a.term
+	env.sessionGuest = true // B12, N118
 	if env.term == nil {
 		env.term = stdTerminal{c.a.env.stdin}
 	}
@@ -141,7 +142,8 @@ func (c *uiSignIn) Outcome() ui.SignInOutcome {
 		c.undo = nil
 	}
 	o := ui.SignInOutcome{Cancelled: c.out.cancelled, Reason: c.out.reason.String()}
-	if c.out.code == 0 && c.out.user.UserID != "" {
+	// B12: a guest the session makes has no user_id yet.
+	if c.out.code == 0 && (c.out.user.UserID != "" || c.out.guest) {
 		u := c.out.user
 		o.User, o.Guest = &u, c.out.guest
 	}

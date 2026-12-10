@@ -63,7 +63,7 @@ type SignInOutcome struct {
 	// cancelled.
 	Reason string
 	// Guest: User is a guest without a token, whom the session that
-	// follows cannot be (N118).
+	// follows makes (N118, B12): User then has no user_id.
 	Guest bool
 	// Notes are what the user must not miss beside the outcome, such as
 	// a token that is the only way back into the account (§3.2.1, N55).
@@ -183,8 +183,10 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 	text := "signed in as " + sanitize.Name(nameOf(*o.User), o.User.UserID).String() +
 		" (@" + sanitize.Ident(o.User.UserID).String() + ")"
 	if o.Guest {
-		// N118: the session signs in as another new guest; its SignedIn
-		// names that one.
+		// N118, B12: no token was stored, so the session's guest is the
+		// account: the sign-in made none, or the server gave its guest
+		// no token (a guest with a token is stored as a token account,
+		// and named above). The session's SignedIn names it.
 		text = "signed in as a guest"
 	}
 	if n := len(o.Notes); n > 0 {

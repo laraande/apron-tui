@@ -89,8 +89,10 @@ func TestUISignInAsksScheme(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- c.Run() }()
 	conn := srv.Accept()
-	conn.SendServer(guestServer)
-	waitFor(t, &term, "Sign in with: [p] passkey  [g] guest\r\n")
+	// A server that offers token sign-in: a guest made by the sign-in
+	// gets a token (N118, B12).
+	conn.SendServer(`{"apron":10,"auth":["webauthn","guest","token"]}`)
+	waitFor(t, &term, "Sign in with: [p] passkey  [g] guest  [t] token\r\n")
 	waitFor(t, &term, "Enter = passkey > ")
 	if !strings.HasPrefix(term.String(), "Signing in to "+srv.URL+" · Ctrl+C cancels\n") {
 		t.Errorf("terminal:\n%s", term.String())
@@ -100,7 +102,7 @@ func TestUISignInAsksScheme(t *testing.T) {
 	if p.Scheme != "guest" {
 		t.Errorf("auth %s", f.Params)
 	}
-	conn.Reply(f.ID, `{"you":{"user_id":"g1","name":"Guest"}}`)
+	conn.Reply(f.ID, `{"you":{"user_id":"g1","name":"Guest"},"token":"st_G1"}`)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -266,5 +268,68 @@ func TestN53_UISignInNeverAdopts(t *testing.T) {
 	conn.ExpectClosed()
 	if s := a.connect(srv.URL, false); s.Session == nil || len(r.cfgs) != 1 || r.cfgs[0].Credentials == nil {
 		t.Errorf("connect: %+v, configs %+v", s, r.cfgs)
+	}
+}
+
+// B12, N118 (slice M2.3d2): a guest sign-in from the UI to a server that
+// cannot give a guest a token (it offers no token sign-in) makes no guest
+// of its own: it sends no auth, and stores the guest scheme, so that the
+// session's guest is the account and none is left unused. The UI says
+// "signed in as a guest". With token sign-in offered, the sign-in makes
+// the guest and stores its token, which the session then signs in with
+// (TestN53_UISignInNeverAdopts).
+func TestN118_UIGuestIsTheSessions(t *testing.T) {
+	for _, other := range []bool{false, true} {
+		t.Run(map[bool]string{false: "none stored", true: "another user stored"}[other], func(t *testing.T) {
+			testUIGuestIsTheSessions(t, other)
+		})
+	}
+}
+
+// testUIGuestIsTheSessions is TestN118_UIGuestIsTheSessions; other: the
+// stored account is another user's, and the replace question names the
+// guest to be made.
+func testUIGuestIsTheSessions(t *testing.T, other bool) {
+	srv := fakeserver.Start(t)
+	a, _, sd := uiSignInAccounts(t, false)
+	if other {
+		storeAccount2(t, sd, srv.URL, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
+	}
+	ft := newFakeTerm(true)
+	t.Cleanup(func() { ft.w.Close() })
+	a.term = ft
+	c := a.accounts().SignIn(srv.URL, false)
+	var term syncBuf
+	c.SetStdout(&term)
+	done := make(chan error, 1)
+	go func() { done <- c.Run() }()
+	conn := srv.Accept()
+	conn.SendServer(guestServer)
+	waitFor(t, &term, "Enter = passkey > ")
+	ft.typeKeys(t, "g")
+	if other {
+		waitFor(t, &term, "Replace it with a new guest? [y/N] ")
+		ft.typeKeys(t, "y")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	conn.ExpectClosed()
+	if f, ok := conn.TryTake("auth", ""); ok {
+		t.Fatalf("the sign-in made a guest of its own: %s", f.Params)
+	}
+	o := c.Outcome()
+	if o.User == nil || !o.Guest || o.Cancelled || o.Reason != "" {
+		t.Fatalf("outcome %+v:\n%s", o, term.String())
+	}
+	if acct, ok := storedAccount(t, sd, srv.URL); !ok || acct.Scheme != "guest" || acct.Token != "" {
+		t.Errorf("stored %+v %v", acct, ok)
+	}
+	if !strings.Contains(term.String(), "Stored as a guest for "+srv.URL) {
+		t.Errorf("terminal:\n%s", term.String())
+	}
+	// The session signs in from the stored guest scheme.
+	if s := a.connect(srv.URL, false); s.Session == nil || s.Problem != "" {
+		t.Errorf("connect: %+v", s)
 	}
 }
