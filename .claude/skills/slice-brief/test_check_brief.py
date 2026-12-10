@@ -329,5 +329,138 @@ class PlanRows(unittest.TestCase):
         self.assertEqual(ids, ["V-UX-1", "UX-11", "UX-N-c", "P-m8", "N79", "D1", "I2c", "decision 4", "item 13"])
 
 
+FIX = """# fix-state-close-write: a lost final state write says nothing
+
+Agreed: 2026-12-10
+Kind: fix
+
+## Symptom
+
+On exit `uiState.Close` drops the final write's error.
+
+## Reproducing test
+
+`TestUIReportsLostStateOnExit` (`cmd/apron-tui/ui_test.go`) fails at the
+brief commit:
+
+```
+ui_test.go:298: code 0, stderr "": want one line; `TestNotThis` in a fence
+```
+
+## Intended behavior
+
+- **F1** `uiState.Close` returns the final write's error.
+- **F2** The UI prints one stderr line per server whose Close failed.
+
+## Code
+
+- `cmd/apron-tui/state.go`, `cmd/apron-tui/ui.go`.
+
+## Checklist
+
+| # | Item | Source | Evidence |
+|---|---|---|---|
+| C1 | `TestUIReportsLostStateOnExit` fails at the brief commit and passes at HEAD | Reproducing test | test |
+| C2 | Close returns the write's error | F1 | test TestCloseError |
+| C3 | One line per failed server, by hand after the UI is up | F2 | test TestUIReportsLostStateOnExit; by-hand |
+
+## Out of scope
+
+- `tail`'s position file.
+
+## Stop and ask
+
+- Any change outside the Code list.
+"""
+
+
+class FixBrief(Base):
+    NAME = "fix-state-close-write.md"
+
+    def fix_problems(self, text, name=NAME):
+        return self.problems(text, name)
+
+    def assertFixProblem(self, text, fragment, name=NAME):
+        self.assertProblem(text, fragment, name=name)
+
+    def test_passes_without_plan_or_mockup(self):
+        self.assertEqual(self.fix_problems(FIX), [])
+        # No PLAN row is read: a missing PLAN.md is no problem.
+        os.remove(self.plan)
+        self.assertEqual(self.fix_problems(FIX), [])
+
+    def test_json(self):
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), "--json", self.write(FIX, self.NAME)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        b = json.loads(r.stdout)
+        self.assertEqual((b["row"], b["kind"]), ("fix-state-close-write", "fix"))
+        self.assertEqual(b["behaviors"], ["F1", "F2"])
+        # Only backticked names in the section, never one in a fence.
+        self.assertEqual(b["tests"], ["TestUIReportsLostStateOnExit"])
+        self.assertNotIn("plan_criteria", b)
+
+    def test_slice_briefs_say_their_kind(self):
+        _, b = check_brief.check(self.write(GOOD), self.plan)
+        self.assertEqual((b["kind"], b["tests"], b["behaviors"]), ("slice", [], []))
+
+    def test_file_name(self):
+        for bad in ("fix-.md", "fix-Upper.md", "fix-a--b.md", "fix_a.md", "bug-a.md"):
+            self.assertFixProblem(FIX, "fix-<slug>.md for a fix", name=bad)
+
+    def test_title(self):
+        self.assertFixProblem(FIX.replace("# fix-state-close-write: ", "# "), "'# fix-state-close-write: <what the fix is>'")
+
+    def test_header_fields(self):
+        self.assertFixProblem(FIX.replace("Kind: fix\n", ""), "missing the header line 'Kind")
+        self.assertFixProblem(FIX.replace("Kind: fix", "Kind: backlog"), "Kind: must be 'fix'")
+        # No Mockup: a fix brief has none.
+        self.assertFixProblem(FIX.replace("Kind: fix\n", "Kind: fix\nMockup: none\n"), "unknown header line 'Mockup:'")
+        self.assertFixProblem(FIX.replace("Kind: fix\n", "Kind: fix\nprose\n"), "text before the first section")
+
+    def test_slice_brief_refuses_kind(self):
+        self.assertProblem(GOOD.replace("Mockup: none\n", "Mockup: none\nKind: fix\n"), "unknown header line 'Kind:'")
+
+    def test_sections_in_order(self):
+        self.assertFixProblem(FIX.replace("## Symptom", "## Scope"), "## Symptom, ## Reproducing test, ## Intended behavior")
+        text = FIX.replace("## Out of scope\n\n- `tail`'s position file.\n\n", "")
+        self.assertFixProblem(text, "the sections must be, in order")
+
+    def test_behavior_needs_an_item(self):
+        self.assertFixProblem(FIX.replace("| F2 |", "| C1 |"), "intended behavior F2 is the Source of no checklist item")
+
+    def test_behavior_written_another_way(self):
+        for bad in ("* **F1** `uiState", "- F1 `uiState", "1. **F1** `uiState"):
+            self.assertFixProblem(FIX.replace("- **F1** `uiState", bad), "an intended behavior must be written")
+
+    def test_reproducing_test_named(self):
+        text = FIX.replace("`TestUIReportsLostStateOnExit` (`cmd", "The UI test (`cmd")
+        self.assertFixProblem(text, "names no test as `TestX`")
+
+    def test_reproducing_test_item(self):
+        self.assertFixProblem(FIX.replace("| Reproducing test | test |", "| Reproducing test | notes |"), "no item with Source 'Reproducing test'")
+        self.assertFixProblem(FIX.replace("| Reproducing test | test |", "| F1 | test |"), "no item with Source 'Reproducing test'")
+
+    def test_no_plan_item_needed_and_shared_checks(self):
+        self.assertNotIn("plan", FIX)
+        self.assertFixProblem(FIX.replace("| test TestCloseError |", "| screenshot |"), "unknown evidence kind")
+        self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`go.mod`"), "names a protected path")
+        self.assertFixProblem(FIX + "\nghp_0123456789abcdefghij\n", "a GitHub token")
+        self.assertFixProblem(FIX.replace("`cmd/apron-tui/state.go`", "`internal/ui/model.go`"), "no item has 'hc' evidence")
+
+    def test_the_fix_brief_skill_template_passes(self):
+        with open(os.path.join(REPO, ".claude", "skills", "fix-brief", "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        start = skill.index("````markdown\n") + len("````markdown\n")
+        template = skill[start: skill.index("\n````\n", start) + 1]
+        self.assertEqual(self.fix_problems(template), [])
+
+    def test_pending_only_as_a_draft(self):
+        text = FIX.replace("Agreed: 2026-12-10", "Agreed: pending")
+        self.assertFixProblem(text, "the user has not agreed the brief yet")
+        problems, _ = check_brief.check(self.write(text, self.NAME), self.plan, draft=True)
+        self.assertEqual(problems, [])
+
+
 if __name__ == "__main__":
     unittest.main()
