@@ -57,6 +57,9 @@ class PushGateTest(unittest.TestCase):
             ("m2/gomod", "go.mod"),
             ("m2/gosum", "go.sum"),
             ("m2/proto", "protocol"),
+            # git quotes a path with a non-ASCII byte unless -z.
+            ("m2/quoted", ".github/workflows/\u00e9.yml"),
+            ("m2/quoted2", "dir \u00e9/CLAUDE.md"),
         ):
             sh(r, "git", "switch", "-q", "-c", branch, "main")
             os.makedirs(os.path.dirname(os.path.join(r, path)), exist_ok=True)
@@ -268,7 +271,7 @@ class PushGateTest(unittest.TestCase):
         self.assertRefused(self.bash("git push", branch="m2/bad2", chain=True), "m2/bad2 (CLAUDE.md)")
         self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok")
         self.assertAllowed(self.bash("git push origin m2/hc", chain=True), "m2/hc (a scenario)")
-        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto", "m2/moved"):
+        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto", "m2/moved", "m2/quoted", "m2/quoted2"):
             self.assertRefused(self.bash("git push -u origin " + b, chain=True), b)
         self.assertAllowed(self.bash("git push -u origin m2/bad"), "m2/bad outside the chain")
 
@@ -340,6 +343,28 @@ class PushGateTest(unittest.TestCase):
         self.assertEqual(bad.returncode, 2)
         ok = subprocess.run([HOOK], input="not json", capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0)
+
+
+class IsProtectedTest(unittest.TestCase):
+    """The rule ignores case: a Mac checkout puts .Claude/x in .claude/."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.py")
+        spec = importlib.util.spec_from_file_location("push_gate", path)
+        cls.gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.gate)
+
+    def test_any_case(self):
+        for p in (".Claude/agents/x.md", ".GITHUB/workflows/ci.yml", "Tools/x.go", "MAKEFILE",
+                  "makefile", "docs/claude.md", "Claude.md", "Go.Mod", "Handcheck/HANDCHECK.conf",
+                  "Protocol", ".MCP.json", "claude.local.md"):
+            self.assertTrue(self.gate.is_protected(p), p)
+
+    def test_not_protected(self):
+        for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go"):
+            self.assertFalse(self.gate.is_protected(p), p)
 
 
 if __name__ == "__main__":

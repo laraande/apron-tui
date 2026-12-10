@@ -295,7 +295,8 @@ review (2026-12-09).
 - **Protected paths.** `CLAUDE.md` anywhere, `CLAUDE.local.md`, `.claude/`,
   `.mcp.json`, the `Makefile`, `tools/`, `handcheck/handcheck.conf`,
   `.github/`, `go.mod`, `go.sum`, and the `protocol` submodule pointer
-  (`make conform` runs its Python). While the chain runs, no branch it
+  (`make conform` runs its Python), in any case (`.Claude/` lands in
+  `.claude/` on a Mac). While the chain runs, no branch it
   pushes may change them (the push gate and the validator check), and
   anything merged since the last run that changes them stops the chain
   (the launcher checks), Dependabot's bumps included. A slice's own

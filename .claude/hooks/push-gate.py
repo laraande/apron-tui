@@ -257,18 +257,26 @@ def current_branch(d):
 
 def touches_protected(d, src):
     """The protected paths that src changes against origin/main. Without
-    renames, a file moved out of a protected folder shows its old path."""
+    renames, a file moved out of a protected folder shows its old path;
+    with -z, git does not quote a path with a non-ASCII byte."""
     try:
-        names = pr_gate.git(d, "diff", "--name-only", "--no-renames", "origin/main..." + src)
+        names = pr_gate.git(d, "diff", "-z", "--name-only", "--no-renames", "origin/main..." + src)
     except Exception as e:
         block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
-    return [n for n in names.splitlines() if is_protected(n)]
+    return [n for n in names.split("\0") if n and is_protected(n)]
 
 
 def is_protected(path):
     """Whether a repository path is protected (also used by the validator's
-    .claude/chain/check_validation.py)."""
-    return os.path.basename(path) == "CLAUDE.md" or path in PROTECTED_FILES or path.startswith(PROTECTED_DIRS)
+    .claude/chain/check_validation.py). Case is ignored: a Mac checkout
+    puts .Claude/x in .claude/, and Claude Code reads claude.md."""
+    p = path.casefold()
+    return (os.path.basename(p) == "claude.md" or p in _PROTECTED_FILES_CF
+            or p.startswith(_PROTECTED_DIRS_CF))
+
+
+_PROTECTED_FILES_CF = {f.casefold() for f in PROTECTED_FILES}
+_PROTECTED_DIRS_CF = tuple(d.casefold() for d in PROTECTED_DIRS)
 
 
 def short_flags(a):
