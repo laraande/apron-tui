@@ -30,7 +30,9 @@ const (
 
 // PageLoad is the watched room's page load in its RoomView: one in flight
 // (or waiting for the room to be live, B3), or the last one, which failed
-// (B1). The UI words it (slice M2.4a2).
+// (B1). The UI words it (slice M2.4a2). An ask held during the server's
+// wait after a load of the room failed on retry_after is a load, not
+// Failed, whose RetryAt is when it is sent (M2.4a2 B8).
 type PageLoad struct {
 	// Row is the row the load is for: a gap row's From, or 0 for the
 	// older row.
@@ -51,8 +53,9 @@ type PageLoad struct {
 	RetryIn time.Duration
 	// RetryAt is when the wait of RetryIn ends; zero once it is over. Until
 	// then an ask of the room's rows is held and sent when it ends (B2,
-	// N65). Between connections nothing zeroes it: a RetryAt in the past is
-	// a wait that is over.
+	// N65): on a load that is not Failed, that ask (M2.4a2 B8). Between
+	// connections nothing zeroes it: a RetryAt in the past is a wait that
+	// is over.
 	RetryAt time.Time
 }
 
@@ -165,7 +168,8 @@ func (s *Session) askLoad(room string, pick func([]store.Segment) (int, bool), o
 		}
 		// A newer ask replaces the held one (B3): it holds no request.
 		// During the wait of a load that failed on retry_after, it is held
-		// until the wait ends, and the failure stays in the view (B2, N65).
+		// until the wait ends, and the view shows it, with RetryAt, in
+		// place of the failure (B2, N65; M2.4a2 B8).
 		t.load = p
 		if !st.loadWaiting(t, time.Now()) {
 			t.loadFail = nil
@@ -322,6 +326,8 @@ func (st *sessionState) dropLoad(l *loop, t *track) {
 // loadWaiting reports whether the wait of a load of t that failed on
 // retry_after runs at now (B2, N65). A wait that is over is forgotten,
 // and the failure's RetryAt zeroed: the view shows the wait over.
+// N119: the wait is the room's alone; another room's page is asked for at
+// once.
 func (st *sessionState) loadWaiting(t *track, now time.Time) bool {
 	if t.loadUntil.IsZero() {
 		return false
@@ -780,10 +786,13 @@ func (l *loop) holdLoads(tooBig bool, pending int) {
 
 // loadView is the room's PageLoad for its RoomView, when its row is among
 // rows: a load whose row went shows nothing. During the wait of a load
-// that failed on retry_after, the failure shows, with when the wait ends,
-// rather than the ask held until then (B2, N65). It only reads: ending the
-// wait here would forget it before its timer's message is handled, and
-// the ask held until then would never be sent (found by the code review).
+// that failed on retry_after, the user's or step 7's, an ask held until
+// the wait ends shows as that load with RetryAt, not Failed, rather than
+// an earlier failure (slice M2.4a2 B8, C4/P2); with none held, the
+// failure shows, with when the wait ends (B2, N65). It only reads: ending
+// the wait here would forget it before its timer's message is handled,
+// and the ask held until then would never be sent (found by the code
+// review).
 func (st *sessionState) loadView(room string, rows []ViewRow) *PageLoad {
 	t := st.tracks[room]
 	if t == nil {
@@ -791,13 +800,14 @@ func (st *sessionState) loadView(room string, rows []ViewRow) *PageLoad {
 	}
 	waiting := !t.loadUntil.IsZero() && time.Now().Before(t.loadUntil)
 	var vs []PageLoad
-	if t.loadFail != nil && waiting {
-		vs = append(vs, *t.loadFail)
+	if t.load != nil {
+		v := PageLoad{Row: t.load.row, Older: t.load.older}
+		if waiting && t.load.held() {
+			v.RetryAt = t.loadUntil // B8: sent when the server's wait ends
+		}
+		vs = append(vs, v)
 	}
-	switch {
-	case t.load != nil:
-		vs = append(vs, PageLoad{Row: t.load.row, Older: t.load.older})
-	case t.loadFail != nil:
+	if t.loadFail != nil {
 		f := *t.loadFail
 		if !waiting {
 			f.RetryAt = time.Time{} // the wait is over
