@@ -546,7 +546,7 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			// the input, Enter sends the draft.
 			t := "signed out"
 			hints := []string{"Enter to sign in", "Enter"}
-			if !(head && m.cursor.srv == i) && m.signInTarget() != i {
+			if !(head && m.cursor.srv == i) && !m.enterSignsIn(i) {
 				hints = nil
 			}
 			for _, h := range hints {

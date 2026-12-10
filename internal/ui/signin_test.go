@@ -360,6 +360,27 @@ func TestSignInHintOnlyWhereEnterWorks(t *testing.T) {
 	}
 }
 
+// With no room at all, the sidebar offers Enter only while Enter in the
+// input signs in: the input is open and empty. With a draft, or in
+// selection mode, Enter does something else; the pane says the same
+// (found by the M2.3d2 code review).
+func TestSignInHintNoRoomOnlyWhereEnterWorks(t *testing.T) {
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "wss://a.example/", Session: &client.Session{}}, {Address: "wss://b.example/"}})
+	withAccounts(m, SignInOutcome{Cancelled: true})
+	if s := plainScreen(m); !strings.Contains(s, "signed out · Enter") {
+		t.Fatalf("empty input:\n%s", s)
+	}
+	keys(m, typed("hello")...)
+	if s := plainScreen(m); strings.Contains(s, "Enter") || !strings.Contains(s, "signed out") {
+		t.Errorf("with a draft:\n%s", s)
+	}
+	m.draft = nil
+	keys(m, "esc") // selection mode: Enter there does not sign in
+	if s := plainScreen(m); strings.Contains(s, "signed out · Enter") || strings.Contains(s, "Enter to sign in") {
+		t.Errorf("in selection mode:\n%s", s)
+	}
+}
+
 // Enter on a heading that is not signed out still says what s does.
 func TestSignInOnlyOnSignedOutHeading(t *testing.T) {
 	m, fa := signedOutShell(t, SignInOutcome{})

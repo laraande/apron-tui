@@ -284,6 +284,13 @@ func (m *Shell) nextAsk() {
 	})
 }
 
+// enterSignsIn reports whether Enter signs in to server i now from the
+// input: it is open and empty, and i is signInTarget. Only then do the
+// sidebar and the pane offer Enter (docs/DESIGN.md §7.1).
+func (m *Shell) enterSignsIn(i int) bool {
+	return m.top() == modeInput && len(m.draft) == 0 && m.signInTarget() == i
+}
+
 // signInTarget is the server Enter in the input signs in to: with no room
 // at all, the first that is signed out; -1 for none.
 func (m *Shell) signInTarget() int {
