@@ -150,7 +150,13 @@ func start(t *testing.T) *harness {
 	hs.c = NewConn(hs.p, hs.h, log)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { hs.done <- hs.c.Run(ctx) }()
-	t.Cleanup(func() { cancel(); hs.c.Close(); <-hs.done })
+	t.Cleanup(func() {
+		cancel()
+		_ = hs.c.Close()
+		if err := <-hs.done; err != nil { // how Run ends varies: EOF, cancel
+			t.Logf("Run ended: %v", err)
+		}
+	})
 	return hs
 }
 
@@ -545,7 +551,7 @@ func TestReplyHandlerOrder(t *testing.T) {
 	c := NewConn(p, h, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go c.Run(ctx)
+	go func() { _ = c.Run(ctx) }()
 	defer c.Close()
 	if _, err := c.Start(ctx5(t), "a1", MethodAuth, Auth{Scheme: "guest"}); err != nil {
 		t.Fatal(err)
