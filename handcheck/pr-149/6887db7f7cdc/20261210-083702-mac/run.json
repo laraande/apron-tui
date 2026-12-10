@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 149,
+  "head": "6887db7f7cdc92f40fc5f70fb23b48d6d82b334d",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "e2f330faff543daaee3b789daac1cf878c328cee",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-10T08:37:02-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3f.hc",
+      "sha256": "9ab2073b01ec20c8b8b8d671e8c73a05cfcb74aa7964bcd43ef8ff80469fee8f",
+      "checks": [
+        {
+          "label": "no address says how to write one, and the line stays",
+          "result": "pass"
+        },
+        {
+          "label": "a new address runs the sign-in on the plain terminal, under its header",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+C cancels the sign-in only: the UI comes back, the line kept",
+          "result": "pass"
+        },
+        {
+          "label": "a refused address says why in the status bar, and keeps the line",
+          "result": "pass"
+        },
+        {
+          "label": "an insecure address asks first in the status bar",
+          "result": "pass"
+        },
+        {
+          "label": "no says why in the status bar, and keeps the line",
+          "result": "pass"
+        },
+        {
+          "label": "a no is not remembered: the line run again asks again",
+          "result": "pass"
+        },
+        {
+          "label": "the help lists /add-server",
+          "result": "pass"
+        }
+      ],
+      "passed": 8,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=149",
+  "published_by": "laraande"
+}

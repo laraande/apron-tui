@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-i1AT7cJE9Lek1TNMsy3GS+wZp+ctdaE6KEyw0zRkv5Q='; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handcheck: handcheck/m2.3f.hc</title>
+<style>
+:root{--vt-palette-0:#000;--vt-palette-1:#c91b00;--vt-palette-2:#00c200;--vt-palette-3:#c7c400;--vt-palette-4:#2a5bd7;--vt-palette-5:#c930c7;--vt-palette-6:#00c5c7;--vt-palette-7:#c7c7c7;--vt-palette-8:#686868;--vt-palette-9:#ff6e67;--vt-palette-10:#5ffa68;--vt-palette-11:#fffc67;--vt-palette-12:#6871ff;--vt-palette-13:#ff77ff;--vt-palette-14:#60fdff;--vt-palette-15:#fff}
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#222;max-width:1500px}
+h1{font-size:20px}h2{font-size:17px;margin-top:28px}
+.pass{color:#1a7f37}.fail{color:#cf222e}.notrun{color:#777}
+.step{margin:10px 0 4px;font-family:ui-monospace,monospace;font-size:13px}
+.err{white-space:pre-wrap;color:#cf222e;font-family:ui-monospace,monospace;font-size:13px}
+pre.screen{background:#1e1e1e;color:#ddd;padding:8px 10px;border-radius:6px;overflow-x:auto;font:13px/1.25 ui-monospace,Menlo,monospace;margin:4px 0 12px;max-width:1100px}
+details pre{background:#f6f8fa;padding:8px;overflow-x:auto;font-size:12px}
+.meta{color:#555;font-size:13px}
+.crumbs{font-size:14px;color:#555;margin:0 0 14px}.crumbs .sep{margin:0 8px}.crumbs [aria-current]{color:#222;font-weight:600}
+.pub{background:#fff8f2;border:1px solid #f3c9a8;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+label.jump{text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px;color:#222}
+.rec{position:relative;margin:12px 0 24px}
+.rec>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.rec .g{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:1000px){.rec .g{grid-template-columns:1fr}}
+.fr{display:none}
+.frnav,.play{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.frnav label,.frnav .off,.play button{font:13px ui-monospace,monospace;min-height:34px;min-width:44px;padding:0 12px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;display:inline-flex;align-items:center;cursor:pointer;user-select:none}
+.frnav .off{opacity:.4;cursor:default}
+.play .pp{min-width:104px;border-color:#ff4f00}.play .pp[aria-pressed=true]{background:#ff4f00;color:#fff}
+.play .sp{display:inline-flex}.play .sp button{border-radius:0}.play .sp button:first-child{border-radius:8px 0 0 8px}.play .sp button:last-child{border-radius:0 8px 8px 0}.play .sp button+button{border-left:0}
+.play .sp button[aria-pressed=true]{background:#222;color:#fff}
+.frhead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:14px}
+.num{font:13px ui-monospace,monospace;color:#555}
+.frhead code{font-weight:bold}
+.frcheck{font-size:13px;color:#555;margin:0 0 6px}
+.jm,.fm{font-size:12px;font-weight:bold;color:#fff;background:#ff4f00;border-radius:99px;padding:1px 8px}.fm{background:#cf222e}
+.gap{font-size:13px;color:#555;border-left:3px solid #ccc;padding:2px 8px;margin:0 0 6px}
+.screens{display:flex;flex-wrap:wrap;gap:10px;cursor:pointer;border:2px solid transparent;border-radius:10px;padding:2px;overflow-x:auto}
+.fr.judged .screens{border-color:#ff4f00}.fr.failed .screens{border-color:#cf222e}
+.rec:has(>input:focus-visible) .screens{outline:2px dashed #ff4f00;outline-offset:3px}
+.scr{background:#1e1e1e;color:#ddd;border-radius:7px;padding:6px 10px 8px;border:1px solid transparent}
+.scr.act{border-color:#777}
+.scr pre{margin:0;font:12px/1.25 ui-monospace,Menlo,monospace;white-space:pre}
+.scr .pl{display:block;font:11px ui-monospace,monospace;color:#8b8f96;margin-bottom:3px}
+.side{border:1px solid #ccc;border-radius:10px;max-height:600px;overflow-y:auto}
+.side .h{font-size:14px;font-weight:500;padding:8px 12px;border-bottom:1px solid #ccc;position:sticky;top:0;background:#fff}
+ol.steps{list-style:none;margin:0;padding:4px 0}
+ol.steps li.ck{font-size:13px;font-weight:500;padding:8px 12px 2px}
+ol.steps li.cap{font-size:12px;color:#555;padding:2px 12px 2px 22px}
+ol.steps label{display:block;padding:3px 12px 3px 20px;font:12px ui-monospace,monospace;cursor:pointer}
+ol.steps label:hover{background:#f3f3f3}
+ol.steps .m{color:#ff4f00}ol.steps .x{color:#cf222e}
+.sub{color:#777;font-family:system-ui,sans-serif;font-size:11px}
+</style><style>#f1:checked~.g .f1{display:block}#f1:checked~.g .s0{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f2:checked~.g .f2{display:block}#f2:checked~.g .s1{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f3:checked~.g .f3{display:block}#f3:checked~.g .s2{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f4:checked~.g .f4{display:block}#f4:checked~.g .s3{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f5:checked~.g .f5{display:block}#f5:checked~.g .s4{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f6:checked~.g .f6{display:block}#f6:checked~.g .s5{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f7:checked~.g .f7{display:block}#f7:checked~.g .s6{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f8:checked~.g .f8{display:block}#f8:checked~.g .s7{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f9:checked~.g .f9{display:block}#f9:checked~.g .s8{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f10:checked~.g .f10{display:block}#f10:checked~.g .s9{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f11:checked~.g .f11{display:block}#f11:checked~.g .s10{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f12:checked~.g .f12{display:block}#f12:checked~.g .s11{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f13:checked~.g .f13{display:block}#f13:checked~.g .s12{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f14:checked~.g .f14{display:block}#f14:checked~.g .s13{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f15:checked~.g .f15{display:block}#f15:checked~.g .s14{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f16:checked~.g .f16{display:block}#f16:checked~.g .s15{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f17:checked~.g .f17{display:block}#f17:checked~.g .s16{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f18:checked~.g .f18{display:block}#f18:checked~.g .s17{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f19:checked~.g .f19{display:block}#f19:checked~.g .s18{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f20:checked~.g .f20{display:block}#f20:checked~.g .s19{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f21:checked~.g .f21{display:block}#f21:checked~.g .s20{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f22:checked~.g .f22{display:block}#f22:checked~.g .s21{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f23:checked~.g .f23{display:block}#f23:checked~.g .s22{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f24:checked~.g .f24{display:block}#f24:checked~.g .s23{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f25:checked~.g .f25{display:block}#f25:checked~.g .s24{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f26:checked~.g .f26{display:block}#f26:checked~.g .s25{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f27:checked~.g .f27{display:block}#f27:checked~.g .s26{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f28:checked~.g .f28{display:block}#f28:checked~.g .s27{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f29:checked~.g .f29{display:block}#f29:checked~.g .s28{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f30:checked~.g .f30{display:block}#f30:checked~.g .s29{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f31:checked~.g .f31{display:block}#f31:checked~.g .s30{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f32:checked~.g .f32{display:block}#f32:checked~.g .s31{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f33:checked~.g .f33{display:block}#f33:checked~.g .s32{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f34:checked~.g .f34{display:block}#f34:checked~.g .s33{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f35:checked~.g .f35{display:block}#f35:checked~.g .s34{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f36:checked~.g .f36{display:block}#f36:checked~.g .s35{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f37:checked~.g .f37{display:block}#f37:checked~.g .s36{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f38:checked~.g .f38{display:block}#f38:checked~.g .s37{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f39:checked~.g .f39{display:block}#f39:checked~.g .s38{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f40:checked~.g .f40{display:block}#f40:checked~.g .s39{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}#f41:checked~.g .f41{display:block}#f41:checked~.g .s40{background:#fff1e8;box-shadow:inset 3px 0 0 #ff4f00}</style></head><body>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../../../">Hand checks</a><span class="sep" aria-hidden="true">›</span><a href="../../">#149</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">run at 6887db7f7cdc</span></nav>
+<h1>handcheck/m2.3f.hc</h1>
+<div class="pub">Published hand check of <b>pull request #149</b> at <code>6887db7f7cdc</code> · runner <b>mac</b> (<code>tools/handcheck</code> at <code>e2f330faff54</code>, on main) · aprond <code>3b08304</code><br>
+<span id="handcheck-published-by">Published by <b>@laraande</b> · </span>Redacted: 1 sign-in code or token, 1 path<br>
+<a href="run.json">run.json</a> · <a href="log.txt">server log (log.txt)</a> · <a href="../../">all runs of #149</a><br>
+Again: <code>make handcheck PR=149</code> <span class="meta">(it builds the pull request's head, which may have moved since 6887db7f7cdc)</span></div>
+<p class="meta">Started 2026-12-10 08:37:02 PST · client from pull request 149 at 6887db7f7cdc · server 3b08304<br>
+8 passed, 0 failed, 0 not run. Each check shows its steps and the screen each step was judged on.</p>
+<h2>Recording</h2>
+<p class="meta">41 frames over 7.0 s. Click a frame or a step, then ← → step through it; ▶ plays it. ◆ marks a frame a check was judged on.</p>
+<section class="rec" aria-label="the run's recording">
+<input type="radio" name="frames" id="f1" checked aria-label="frame 1: start">
+<input type="radio" name="frames" id="f2" aria-label="frame 2: see &#34;#General&#34;">
+<input type="radio" name="frames" id="f3" aria-label="frame 3: type /add-server">
+<input type="radio" name="frames" id="f4" aria-label="frame 4: key enter">
+<input type="radio" name="frames" id="f5" aria-label="frame 5: see &#34;/add-server needs an address, for example /add-server chat.example&#34;">
+<input type="radio" name="frames" id="f6" aria-label="frame 6: see &#34;› /add-server&#34;">
+<input type="radio" name="frames" id="f7" aria-label="frame 7: key ctrl&#43;u">
+<input type="radio" name="frames" id="f8" aria-label="frame 8: type &#34;/add-server 192.0.2.1&#34;">
+<input type="radio" name="frames" id="f9" aria-label="frame 9: key enter">
+<input type="radio" name="frames" id="f10" aria-label="frame 10: see &#34;Signing in to wss://192.0.2.1/ · Ctrl&#43;C cancels&#34;">
+<input type="radio" name="frames" id="f11" aria-label="frame 11: see-not INSERT">
+<input type="radio" name="frames" id="f12" aria-label="frame 12: key ctrl&#43;c">
+<input type="radio" name="frames" id="f13" aria-label="frame 13: see &#34;› /add-server 192.0.2.1&#34; above &#34;sign-in cancelled&#34;">
+<input type="radio" name="frames" id="f14" aria-label="frame 14: see INSERT">
+<input type="radio" name="frames" id="f15" aria-label="frame 15: see &#34;#General&#34;">
+<input type="radio" name="frames" id="f16" aria-label="frame 16: key ctrl&#43;u">
+<input type="radio" name="frames" id="f17" aria-label="frame 17: type &#34;/add-server ws://localhost:1/ws&#34;">
+<input type="radio" name="frames" id="f18" aria-label="frame 18: key enter">
+<input type="radio" name="frames" id="f19" aria-label="frame 19: see &#34;› /add-server ws://localhost:1/ws&#34; above &#34;connection refused&#34;">
+<input type="radio" name="frames" id="f20" aria-label="frame 20: key ctrl&#43;u">
+<input type="radio" name="frames" id="f21" aria-label="frame 21: type &#34;/add-server ws://192.0.2.1/ws&#34;">
+<input type="radio" name="frames" id="f22" aria-label="frame 22: key enter">
+<input type="radio" name="frames" id="f23" aria-label="frame 23: see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34;">
+<input type="radio" name="frames" id="f24" aria-label="frame 24: see-not &#34;not connected: insecure&#34;">
+<input type="radio" name="frames" id="f25" aria-label="frame 25: key n">
+<input type="radio" name="frames" id="f26" aria-label="frame 26: see &#34;not connected: insecure connection&#34;">
+<input type="radio" name="frames" id="f27" aria-label="frame 27: see-not &#34;in this run&#34;">
+<input type="radio" name="frames" id="f28" aria-label="frame 28: see &#34;› /add-server ws://192.0.2.1/ws&#34;">
+<input type="radio" name="frames" id="f29" aria-label="frame 29: see-not &#34;sign in? y/N&#34;">
+<input type="radio" name="frames" id="f30" aria-label="frame 30: key enter">
+<input type="radio" name="frames" id="f31" aria-label="frame 31: see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34;">
+<input type="radio" name="frames" id="f32" aria-label="frame 32: see-not &#34;Signing in to&#34;">
+<input type="radio" name="frames" id="f33" aria-label="frame 33: key n">
+<input type="radio" name="frames" id="f34" aria-label="frame 34: see &#34;not connected: insecure connection&#34;">
+<input type="radio" name="frames" id="f35" aria-label="frame 35: key f1">
+<input type="radio" name="frames" id="f36" aria-label="frame 36: see HELP">
+<input type="radio" name="frames" id="f37" aria-label="frame 37: type /add-s">
+<input type="radio" name="frames" id="f38" aria-label="frame 38: see &#34;filter: add-s&#34;">
+<input type="radio" name="frames" id="f39" aria-label="frame 39: see &#34;Sign in to the server at &lt;address&gt;&#34;">
+<input type="radio" name="frames" id="f40" aria-label="frame 40: key esc esc">
+<input type="radio" name="frames" id="f41" aria-label="frame 41: see INSERT">
+<div class="g"><div class="view">
+<div class="fr f1">
+<div class="frnav"><span class="off">⏮ first</span><span class="off">‹ prev</span><label for="f2">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 1 of 41</span><span class="num">&#43;0.3 s</span><span><code>start</code> <span class="num">m2.3f.hc:18</span></span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f1" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f2 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f1">‹ prev</label><label for="f3">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 2 of 41</span><span class="num">&#43;0.4 s</span><span><code>see &#34;#General&#34;</code> <span class="num">m2.3f.hc:19</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f2" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f3">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f2">‹ prev</label><label for="f4">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 3 of 41</span><span class="num">&#43;0.4 s</span><span><code>type /add-server</code> <span class="num">m2.3f.hc:20</span></span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f3" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f4">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f3">‹ prev</label><label for="f5">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 4 of 41</span><span class="num">&#43;0.4 s</span><span><code>key enter</code> <span class="num">m2.3f.hc:21</span></span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f4" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">/add-server needs an address, for example /add-server chat.example</span>
+</pre></div></label>
+</div>
+<div class="fr f5 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f4">‹ prev</label><label for="f6">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 5 of 41</span><span class="num">&#43;0.5 s</span><span><code>see &#34;/add-server needs an address, for example /add-server chat.example&#34;</code> <span class="num">m2.3f.hc:22</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f5" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">/add-server needs an address, for example /add-server chat.example</span>
+</pre></div></label>
+</div>
+<div class="fr f6 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f5">‹ prev</label><label for="f7">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 6 of 41</span><span class="num">&#43;0.5 s</span><span><code>see &#34;› /add-server&#34;</code> <span class="num">m2.3f.hc:23</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no address says how to write one, and the line stays</div>
+
+
+<label for="f6" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">/add-server needs an address, for example /add-server chat.example</span>
+</pre></div></label>
+</div>
+<div class="fr f7">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f6">‹ prev</label><label for="f8">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 7 of 41</span><span class="num">&#43;0.5 s</span><span><code>key ctrl&#43;u</code> <span class="num">m2.3f.hc:26</span></span></div>
+<div class="frcheck">a new address runs the sign-in on the plain terminal, under its header</div>
+
+
+<label for="f7" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f8">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f7">‹ prev</label><label for="f9">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 8 of 41</span><span class="num">&#43;0.6 s</span><span><code>type &#34;/add-server 192.0.2.1&#34;</code> <span class="num">m2.3f.hc:27</span></span></div>
+<div class="frcheck">a new address runs the sign-in on the plain terminal, under its header</div>
+
+
+<label for="f8" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f9">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f8">‹ prev</label><label for="f10">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 9 of 41</span><span class="num">&#43;0.6 s</span><span><code>key enter</code> <span class="num">m2.3f.hc:28</span></span></div>
+<div class="frcheck">a new address runs the sign-in on the plain terminal, under its header</div>
+
+
+<label for="f9" class="screens"><div class="scr"><span class="pl">pane 1</span><pre>Signing in to wss://192.0.2.1/ · Ctrl+C cancels
+</pre></div></label>
+</div>
+<div class="fr f10 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f9">‹ prev</label><label for="f11">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 10 of 41</span><span class="num">&#43;0.6 s</span><span><code>see &#34;Signing in to wss://192.0.2.1/ · Ctrl&#43;C cancels&#34;</code> <span class="num">m2.3f.hc:29</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a new address runs the sign-in on the plain terminal, under its header</div>
+
+
+<label for="f10" class="screens"><div class="scr"><span class="pl">pane 1</span><pre>Signing in to wss://192.0.2.1/ · Ctrl+C cancels
+</pre></div></label>
+</div>
+<div class="fr f11 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f10">‹ prev</label><label for="f12">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 11 of 41</span><span class="num">&#43;1.6 s</span><span><code>see-not INSERT</code> <span class="num">m2.3f.hc:30</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a new address runs the sign-in on the plain terminal, under its header</div>
+
+
+<label for="f11" class="screens"><div class="scr"><span class="pl">pane 1</span><pre>Signing in to wss://192.0.2.1/ · Ctrl+C cancels
+</pre></div></label>
+</div>
+<div class="fr f12">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f11">‹ prev</label><label for="f13">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 12 of 41</span><span class="num">&#43;1.7 s</span><span><code>key ctrl&#43;c</code> <span class="num">m2.3f.hc:33</span></span></div>
+<div class="frcheck">Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept</div>
+
+
+<label for="f12" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f13 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f12">‹ prev</label><label for="f14">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 13 of 41</span><span class="num">&#43;1.7 s</span><span><code>see &#34;› /add-server 192.0.2.1&#34; above &#34;sign-in cancelled&#34;</code> <span class="num">m2.3f.hc:34</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept</div>
+
+
+<label for="f13" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f14 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f13">‹ prev</label><label for="f15">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 14 of 41</span><span class="num">&#43;1.7 s</span><span><code>see INSERT</code> <span class="num">m2.3f.hc:35</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept</div>
+
+
+<label for="f14" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f15 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f14">‹ prev</label><label for="f16">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 15 of 41</span><span class="num">&#43;1.8 s</span><span><code>see &#34;#General&#34;</code> <span class="num">m2.3f.hc:36</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept</div>
+
+
+<label for="f15" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f16">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f15">‹ prev</label><label for="f17">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 16 of 41</span><span class="num">&#43;1.8 s</span><span><code>key ctrl&#43;u</code> <span class="num">m2.3f.hc:39</span></span></div>
+<div class="frcheck">a refused address says why in the status bar, and keeps the line</div>
+
+
+<label for="f16" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f17">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f16">‹ prev</label><label for="f18">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 17 of 41</span><span class="num">&#43;1.8 s</span><span><code>type &#34;/add-server ws://localhost:1/ws&#34;</code> <span class="num">m2.3f.hc:40</span></span></div>
+<div class="frcheck">a refused address says why in the status bar, and keeps the line</div>
+
+
+<label for="f17" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://localhost:1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f18">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f17">‹ prev</label><label for="f19">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 18 of 41</span><span class="num">&#43;1.9 s</span><span><code>key enter</code> <span class="num">m2.3f.hc:41</span></span></div>
+<div class="frcheck">a refused address says why in the status bar, and keeps the line</div>
+
+
+<label for="f18" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://localhost:1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">! ws://localhost:1/ws: connection refused                         </span><span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f19 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f18">‹ prev</label><label for="f20">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 19 of 41</span><span class="num">&#43;1.9 s</span><span><code>see &#34;› /add-server ws://localhost:1/ws&#34; above &#34;connection refused&#34;</code> <span class="num">m2.3f.hc:42</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a refused address says why in the status bar, and keeps the line</div>
+
+
+<label for="f19" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://localhost:1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">! ws://localhost:1/ws: connection refused                         </span><span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f20">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f19">‹ prev</label><label for="f21">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 20 of 41</span><span class="num">&#43;1.9 s</span><span><code>key ctrl&#43;u</code> <span class="num">m2.3f.hc:45</span></span></div>
+<div class="frcheck">an insecure address asks first in the status bar</div>
+
+
+<label for="f20" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f21">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f20">‹ prev</label><label for="f22">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 21 of 41</span><span class="num">&#43;2.0 s</span><span><code>type &#34;/add-server ws://192.0.2.1/ws&#34;</code> <span class="num">m2.3f.hc:46</span></span></div>
+<div class="frcheck">an insecure address asks first in the status bar</div>
+
+
+<label for="f21" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f22">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f21">‹ prev</label><label for="f23">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 22 of 41</span><span class="num">&#43;2.0 s</span><span><code>key enter</code> <span class="num">m2.3f.hc:47</span></span></div>
+<div class="frcheck">an insecure address asks first in the status bar</div>
+
+
+<label for="f22" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f23 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f22">‹ prev</label><label for="f24">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 23 of 41</span><span class="num">&#43;2.0 s</span><span><code>see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34;</code> <span class="num">m2.3f.hc:48</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">an insecure address asks first in the status bar</div>
+
+
+<label for="f23" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f24 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f23">‹ prev</label><label for="f25">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 24 of 41</span><span class="num">&#43;3.1 s</span><span><code>see-not &#34;not connected: insecure&#34;</code> <span class="num">m2.3f.hc:53</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f24" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f25">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f24">‹ prev</label><label for="f26">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 25 of 41</span><span class="num">&#43;3.1 s</span><span><code>key n</code> <span class="num">m2.3f.hc:54</span></span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f25" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f26 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f25">‹ prev</label><label for="f27">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 26 of 41</span><span class="num">&#43;3.1 s</span><span><code>see &#34;not connected: insecure connection&#34;</code> <span class="num">m2.3f.hc:55</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f26" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f27 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f26">‹ prev</label><label for="f28">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 27 of 41</span><span class="num">&#43;4.3 s</span><span><code>see-not &#34;in this run&#34;</code> <span class="num">m2.3f.hc:56</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f27" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f28 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f27">‹ prev</label><label for="f29">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 28 of 41</span><span class="num">&#43;4.4 s</span><span><code>see &#34;› /add-server ws://192.0.2.1/ws&#34;</code> <span class="num">m2.3f.hc:57</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f28" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f29 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f28">‹ prev</label><label for="f30">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 29 of 41</span><span class="num">&#43;5.5 s</span><span><code>see-not &#34;sign in? y/N&#34;</code> <span class="num">m2.3f.hc:58</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">no says why in the status bar, and keeps the line</div>
+
+
+<label for="f29" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f30">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f29">‹ prev</label><label for="f31">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 30 of 41</span><span class="num">&#43;5.6 s</span><span><code>key enter</code> <span class="num">m2.3f.hc:61</span></span></div>
+<div class="frcheck">a no is not remembered: the line run again asks again</div>
+
+
+<label for="f30" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f31 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f30">‹ prev</label><label for="f32">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 31 of 41</span><span class="num">&#43;5.6 s</span><span><code>see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34;</code> <span class="num">m2.3f.hc:62</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a no is not remembered: the line run again asks again</div>
+
+
+<label for="f31" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f32 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f31">‹ prev</label><label for="f33">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 32 of 41</span><span class="num">&#43;6.8 s</span><span><code>see-not &#34;Signing in to&#34;</code> <span class="num">m2.3f.hc:63</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a no is not remembered: the line run again asks again</div>
+
+
+<label for="f32" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre></div></label>
+</div>
+<div class="fr f33">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f32">‹ prev</label><label for="f34">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 33 of 41</span><span class="num">&#43;6.8 s</span><span><code>key n</code> <span class="num">m2.3f.hc:64</span></span></div>
+<div class="frcheck">a no is not remembered: the line run again asks again</div>
+
+
+<label for="f33" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f34 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f33">‹ prev</label><label for="f35">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 34 of 41</span><span class="num">&#43;6.8 s</span><span><code>see &#34;not connected: insecure connection&#34;</code> <span class="num">m2.3f.hc:65</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">a no is not remembered: the line run again asks again</div>
+
+
+<label for="f34" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f35">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f34">‹ prev</label><label for="f36">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 35 of 41</span><span class="num">&#43;6.9 s</span><span><code>key f1</code> <span class="num">m2.3f.hc:68</span></span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f35" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K                        </span>Room switcher            │
+                    │   <span style="font-weight: bold">Ctrl+N                        </span>Next room                │
+                    │   <span style="font-weight: bold">Ctrl+P                        </span>Previous room            │
+                    │   <span style="font-weight: bold">Ctrl+T                        </span>Reconnect now            │
+                    │   <span style="font-weight: bold">Ctrl+L                        </span>Redraw the screen        │
+                    │   <span style="font-weight: bold">Ctrl+C                        </span>Quit                     │
+                    │   <span style="opacity: 0.5">Alt+1-9                       </span>Room by number           │
+                    │   <span style="opacity: 0.5">Shift+↑                       </span>Older message            │
+                    │   <span style="opacity: 0.5">Shift+↓                       </span>Newer message            │
+                    │   <span style="opacity: 0.5">PgDn                          </span>Page down                │
+                    │   <span style="opacity: 0.5">PgUp                          </span>Page up                  │
+                    │   <span style="opacity: 0.5">F1                            </span>This help                │
+                    │   <span style="opacity: 0.5">F2                            </span>Preferences              │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Enter                         </span>Send                     │
+                    │   <span style="font-weight: bold">Ctrl+J</span><span style="opacity: 0.5">, Alt+Enter, Shift+Enter</span>  New line               │
+                    │   <span style="font-weight: bold">Esc                           </span>Selection mode           │
+                    │   <span style="font-weight: bold">↑                             </span>Selection mode, input e… │
+                    │   <span style="font-weight: bold">Ctrl+R</span><span style="opacity: 0.5">, Alt+↑, Alt+↓</span>          Input history            │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>             Delete backward          │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f36 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f35">‹ prev</label><label for="f37">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 36 of 41</span><span class="num">&#43;6.9 s</span><span><code>see HELP</code> <span class="num">m2.3f.hc:69</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f36" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K                        </span>Room switcher            │
+                    │   <span style="font-weight: bold">Ctrl+N                        </span>Next room                │
+                    │   <span style="font-weight: bold">Ctrl+P                        </span>Previous room            │
+                    │   <span style="font-weight: bold">Ctrl+T                        </span>Reconnect now            │
+                    │   <span style="font-weight: bold">Ctrl+L                        </span>Redraw the screen        │
+                    │   <span style="font-weight: bold">Ctrl+C                        </span>Quit                     │
+                    │   <span style="opacity: 0.5">Alt+1-9                       </span>Room by number           │
+                    │   <span style="opacity: 0.5">Shift+↑                       </span>Older message            │
+                    │   <span style="opacity: 0.5">Shift+↓                       </span>Newer message            │
+                    │   <span style="opacity: 0.5">PgDn                          </span>Page down                │
+                    │   <span style="opacity: 0.5">PgUp                          </span>Page up                  │
+                    │   <span style="opacity: 0.5">F1                            </span>This help                │
+                    │   <span style="opacity: 0.5">F2                            </span>Preferences              │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Enter                         </span>Send                     │
+                    │   <span style="font-weight: bold">Ctrl+J</span><span style="opacity: 0.5">, Alt+Enter, Shift+Enter</span>  New line               │
+                    │   <span style="font-weight: bold">Esc                           </span>Selection mode           │
+                    │   <span style="font-weight: bold">↑                             </span>Selection mode, input e… │
+                    │   <span style="font-weight: bold">Ctrl+R</span><span style="opacity: 0.5">, Alt+↑, Alt+↓</span>          Input history            │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>             Delete backward          │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre></div></label>
+</div>
+<div class="fr f37">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f36">‹ prev</label><label for="f38">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 37 of 41</span><span class="num">&#43;6.9 s</span><span><code>type /add-s</code> <span class="num">m2.3f.hc:70</span></span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f37" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                         </span>            │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Commands                                                 </span>│
+                    │   <span style="font-weight: bold">/add-server</span>  Sign in to the server at &lt;address&gt;        │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">add-s                                            </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f38 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f37">‹ prev</label><label for="f39">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 38 of 41</span><span class="num">&#43;7.0 s</span><span><code>see &#34;filter: add-s&#34;</code> <span class="num">m2.3f.hc:71</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f38" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                         </span>            │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Commands                                                 </span>│
+                    │   <span style="font-weight: bold">/add-server</span>  Sign in to the server at &lt;address&gt;        │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">add-s                                            </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f39 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f38">‹ prev</label><label for="f40">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 39 of 41</span><span class="num">&#43;7.0 s</span><span><code>see &#34;Sign in to the server at &lt;address&gt;&#34;</code> <span class="num">m2.3f.hc:72</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f39" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                         </span>            │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Commands                                                 </span>│
+                    │   <span style="font-weight: bold">/add-server</span>  Sign in to the server at &lt;address&gt;        │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">add-s                                            </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre></div></label>
+</div>
+<div class="fr f40">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f39">‹ prev</label><label for="f41">next ›</label><label for="f41">last ⏭</label></div>
+<div class="frhead"><span class="num">frame 40 of 41</span><span class="num">&#43;7.0 s</span><span><code>key esc esc</code> <span class="num">m2.3f.hc:73</span></span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f40" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+<div class="fr f41 judged">
+<div class="frnav"><label for="f1">⏮ first</label><label for="f40">‹ prev</label><span class="off">next ›</span><span class="off">last ⏭</span></div>
+<div class="frhead"><span class="num">frame 41 of 41</span><span class="num">&#43;7.0 s</span><span><code>see INSERT</code> <span class="num">m2.3f.hc:74</span></span><span class="jm">◆ judged</span></div>
+<div class="frcheck">the help lists /add-server</div>
+
+
+<label for="f41" class="screens"><div class="scr"><span class="pl">pane 1</span><pre><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre></div></label>
+</div>
+</div>
+<div class="side"><div class="h">Steps</div><ol class="steps">
+<li class="ck"><span class="pass">✓</span> no address says how to write one, and the line stays</li>
+<li><label for="f1" class="s0">start <span class="sub">:18</span></label></li>
+<li><label for="f2" class="s1">see &#34;#General&#34; <span class="m">◆</span> <span class="sub">:19</span></label></li>
+<li><label for="f3" class="s2">type /add-server <span class="sub">:20</span></label></li>
+<li><label for="f4" class="s3">key enter <span class="sub">:21</span></label></li>
+<li><label for="f5" class="s4">see &#34;/add-server needs an address, for example /add-server chat.example&#34; <span class="m">◆</span> <span class="sub">:22</span></label></li>
+<li><label for="f6" class="s5">see &#34;› /add-server&#34; <span class="m">◆</span> <span class="sub">:23</span></label></li>
+<li class="ck"><span class="pass">✓</span> a new address runs the sign-in on the plain terminal, under its header</li>
+<li><label for="f7" class="s6">key ctrl&#43;u <span class="sub">:26</span></label></li>
+<li><label for="f8" class="s7">type &#34;/add-server 192.0.2.1&#34; <span class="sub">:27</span></label></li>
+<li><label for="f9" class="s8">key enter <span class="sub">:28</span></label></li>
+<li><label for="f10" class="s9">see &#34;Signing in to wss://192.0.2.1/ · Ctrl&#43;C cancels&#34; <span class="m">◆</span> <span class="sub">:29</span></label></li>
+<li><label for="f11" class="s10">see-not INSERT <span class="m">◆</span> <span class="sub">:30</span></label></li>
+<li class="ck"><span class="pass">✓</span> Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept</li>
+<li><label for="f12" class="s11">key ctrl&#43;c <span class="sub">:33</span></label></li>
+<li><label for="f13" class="s12">see &#34;› /add-server 192.0.2.1&#34; above &#34;sign-in cancelled&#34; <span class="m">◆</span> <span class="sub">:34</span></label></li>
+<li><label for="f14" class="s13">see INSERT <span class="m">◆</span> <span class="sub">:35</span></label></li>
+<li><label for="f15" class="s14">see &#34;#General&#34; <span class="m">◆</span> <span class="sub">:36</span></label></li>
+<li class="ck"><span class="pass">✓</span> a refused address says why in the status bar, and keeps the line</li>
+<li><label for="f16" class="s15">key ctrl&#43;u <span class="sub">:39</span></label></li>
+<li><label for="f17" class="s16">type &#34;/add-server ws://localhost:1/ws&#34; <span class="sub">:40</span></label></li>
+<li><label for="f18" class="s17">key enter <span class="sub">:41</span></label></li>
+<li><label for="f19" class="s18">see &#34;› /add-server ws://localhost:1/ws&#34; above &#34;connection refused&#34; <span class="m">◆</span> <span class="sub">:42</span></label></li>
+<li class="ck"><span class="pass">✓</span> an insecure address asks first in the status bar</li>
+<li><label for="f20" class="s19">key ctrl&#43;u <span class="sub">:45</span></label></li>
+<li><label for="f21" class="s20">type &#34;/add-server ws://192.0.2.1/ws&#34; <span class="sub">:46</span></label></li>
+<li><label for="f22" class="s21">key enter <span class="sub">:47</span></label></li>
+<li><label for="f23" class="s22">see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34; <span class="m">◆</span> <span class="sub">:48</span></label></li>
+<li class="ck"><span class="pass">✓</span> no says why in the status bar, and keeps the line</li>
+<li><label for="f24" class="s23">see-not &#34;not connected: insecure&#34; <span class="m">◆</span> <span class="sub">:53</span></label></li>
+<li><label for="f25" class="s24">key n <span class="sub">:54</span></label></li>
+<li><label for="f26" class="s25">see &#34;not connected: insecure connection&#34; <span class="m">◆</span> <span class="sub">:55</span></label></li>
+<li><label for="f27" class="s26">see-not &#34;in this run&#34; <span class="m">◆</span> <span class="sub">:56</span></label></li>
+<li><label for="f28" class="s27">see &#34;› /add-server ws://192.0.2.1/ws&#34; <span class="m">◆</span> <span class="sub">:57</span></label></li>
+<li><label for="f29" class="s28">see-not &#34;sign in? y/N&#34; <span class="m">◆</span> <span class="sub">:58</span></label></li>
+<li class="ck"><span class="pass">✓</span> a no is not remembered: the line run again asks again</li>
+<li><label for="f30" class="s29">key enter <span class="sub">:61</span></label></li>
+<li><label for="f31" class="s30">see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34; <span class="m">◆</span> <span class="sub">:62</span></label></li>
+<li><label for="f32" class="s31">see-not &#34;Signing in to&#34; <span class="m">◆</span> <span class="sub">:63</span></label></li>
+<li><label for="f33" class="s32">key n <span class="sub">:64</span></label></li>
+<li><label for="f34" class="s33">see &#34;not connected: insecure connection&#34; <span class="m">◆</span> <span class="sub">:65</span></label></li>
+<li class="ck"><span class="pass">✓</span> the help lists /add-server</li>
+<li><label for="f35" class="s34">key f1 <span class="sub">:68</span></label></li>
+<li><label for="f36" class="s35">see HELP <span class="m">◆</span> <span class="sub">:69</span></label></li>
+<li><label for="f37" class="s36">type /add-s <span class="sub">:70</span></label></li>
+<li><label for="f38" class="s37">see &#34;filter: add-s&#34; <span class="m">◆</span> <span class="sub">:71</span></label></li>
+<li><label for="f39" class="s38">see &#34;Sign in to the server at &lt;address&gt;&#34; <span class="m">◆</span> <span class="sub">:72</span></label></li>
+<li><label for="f40" class="s39">key esc esc <span class="sub">:73</span></label></li>
+<li><label for="f41" class="s40">see INSERT <span class="m">◆</span> <span class="sub">:74</span></label></li>
+</ol></div></div>
+</section>
+<h2 class="pass">✓ setup</h2>
+<div class="step">me email me@hc.test <span class="meta">(handcheck/m2.3f.hc:15)</span></div>
+
+
+<h2 class="pass">✓ no address says how to write one, and the line stays <label for="f1" class="jump">in the recording</label></h2>
+<div class="step">start <span class="meta">(handcheck/m2.3f.hc:18)</span></div>
+
+
+<div class="step">see &#34;#General&#34; <span class="meta">(handcheck/m2.3f.hc:19)</span> <label for="f2" class="jump">frame 2</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">type /add-server <span class="meta">(handcheck/m2.3f.hc:20)</span></div>
+
+
+<div class="step">key enter <span class="meta">(handcheck/m2.3f.hc:21)</span></div>
+
+
+<div class="step">see &#34;/add-server needs an address, for example /add-server chat.example&#34; <span class="meta">(handcheck/m2.3f.hc:22)</span> <label for="f5" class="jump">frame 5</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">/add-server needs an address, for example /add-server chat.example</span>
+</pre>
+<div class="step">see &#34;› /add-server&#34; <span class="meta">(handcheck/m2.3f.hc:23)</span> <label for="f6" class="jump">frame 6</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">/add-server needs an address, for example /add-server chat.example</span>
+</pre>
+<h2 class="pass">✓ a new address runs the sign-in on the plain terminal, under its header <label for="f7" class="jump">in the recording</label></h2>
+<div class="step">key ctrl&#43;u <span class="meta">(handcheck/m2.3f.hc:26)</span></div>
+
+
+<div class="step">type &#34;/add-server 192.0.2.1&#34; <span class="meta">(handcheck/m2.3f.hc:27)</span></div>
+
+
+<div class="step">key enter <span class="meta">(handcheck/m2.3f.hc:28)</span></div>
+
+
+<div class="step">see &#34;Signing in to wss://192.0.2.1/ · Ctrl&#43;C cancels&#34; <span class="meta">(handcheck/m2.3f.hc:29)</span> <label for="f10" class="jump">frame 10</label></div>
+
+<pre class="screen">Signing in to wss://192.0.2.1/ · Ctrl+C cancels
+</pre>
+<div class="step">see-not INSERT <span class="meta">(handcheck/m2.3f.hc:30)</span> <label for="f11" class="jump">frame 11</label></div>
+
+<pre class="screen">Signing in to wss://192.0.2.1/ · Ctrl+C cancels
+</pre>
+<h2 class="pass">✓ Ctrl&#43;C cancels the sign-in only: the UI comes back, the line kept <label for="f12" class="jump">in the recording</label></h2>
+<div class="step">key ctrl&#43;c <span class="meta">(handcheck/m2.3f.hc:33)</span></div>
+
+
+<div class="step">see &#34;› /add-server 192.0.2.1&#34; above &#34;sign-in cancelled&#34; <span class="meta">(handcheck/m2.3f.hc:34)</span> <label for="f13" class="jump">frame 13</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see INSERT <span class="meta">(handcheck/m2.3f.hc:35)</span> <label for="f14" class="jump">frame 14</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see &#34;#General&#34; <span class="meta">(handcheck/m2.3f.hc:36)</span> <label for="f15" class="jump">frame 15</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server 192.0.2.1
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">sign-in cancelled                                                 Esc select · Ctrl+K rooms</span>
+</pre>
+<h2 class="pass">✓ a refused address says why in the status bar, and keeps the line <label for="f16" class="jump">in the recording</label></h2>
+<div class="step">key ctrl&#43;u <span class="meta">(handcheck/m2.3f.hc:39)</span></div>
+
+
+<div class="step">type &#34;/add-server ws://localhost:1/ws&#34; <span class="meta">(handcheck/m2.3f.hc:40)</span></div>
+
+
+<div class="step">key enter <span class="meta">(handcheck/m2.3f.hc:41)</span></div>
+
+
+<div class="step">see &#34;› /add-server ws://localhost:1/ws&#34; above &#34;connection refused&#34; <span class="meta">(handcheck/m2.3f.hc:42)</span> <label for="f19" class="jump">frame 19</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://localhost:1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3)">! ws://localhost:1/ws: connection refused                         </span><span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<h2 class="pass">✓ an insecure address asks first in the status bar <label for="f20" class="jump">in the recording</label></h2>
+<div class="step">key ctrl&#43;u <span class="meta">(handcheck/m2.3f.hc:45)</span></div>
+
+
+<div class="step">type &#34;/add-server ws://192.0.2.1/ws&#34; <span class="meta">(handcheck/m2.3f.hc:46)</span></div>
+
+
+<div class="step">key enter <span class="meta">(handcheck/m2.3f.hc:47)</span></div>
+
+
+<div class="step">see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34; <span class="meta">(handcheck/m2.3f.hc:48)</span> <label for="f23" class="jump">frame 23</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre>
+<h2 class="pass">✓ no says why in the status bar, and keeps the line <label for="f24" class="jump">in the recording</label></h2>
+<div class="step">see-not &#34;not connected: insecure&#34; <span class="meta">(handcheck/m2.3f.hc:53)</span> <label for="f24" class="jump">frame 24</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre>
+<div class="step">key n <span class="meta">(handcheck/m2.3f.hc:54)</span></div>
+
+
+<div class="step">see &#34;not connected: insecure connection&#34; <span class="meta">(handcheck/m2.3f.hc:55)</span> <label for="f26" class="jump">frame 26</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see-not &#34;in this run&#34; <span class="meta">(handcheck/m2.3f.hc:56)</span> <label for="f27" class="jump">frame 27</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see &#34;› /add-server ws://192.0.2.1/ws&#34; <span class="meta">(handcheck/m2.3f.hc:57)</span> <label for="f28" class="jump">frame 28</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<div class="step">see-not &#34;sign in? y/N&#34; <span class="meta">(handcheck/m2.3f.hc:58)</span> <label for="f29" class="jump">frame 29</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<h2 class="pass">✓ a no is not remembered: the line run again asks again <label for="f30" class="jump">in the recording</label></h2>
+<div class="step">key enter <span class="meta">(handcheck/m2.3f.hc:61)</span></div>
+
+
+<div class="step">see &#34;insecure connection to ws://192.0.2.1/ws: sign in? y/N&#34; <span class="meta">(handcheck/m2.3f.hc:62)</span> <label for="f31" class="jump">frame 31</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre>
+<div class="step">see-not &#34;Signing in to&#34; <span class="meta">(handcheck/m2.3f.hc:63)</span> <label for="f32" class="jump">frame 32</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="color: var(--vt-palette-3);font-weight: bold">insecure connection to ws://192.0.2.1/ws: sign in? y/N                         </span><span style="opacity: 0.5">y yes · n no</span>
+</pre>
+<div class="step">key n <span class="meta">(handcheck/m2.3f.hc:64)</span></div>
+
+
+<div class="step">see &#34;not connected: insecure connection&#34; <span class="meta">(handcheck/m2.3f.hc:65)</span> <label for="f34" class="jump">frame 34</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> <span style="opacity: 0.5">not connected: insecure connection (ws:// to another machine)</span>     <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+<h2 class="pass">✓ the help lists /add-server <label for="f35" class="jump">in the recording</label></h2>
+<div class="step">key f1 <span class="meta">(handcheck/m2.3f.hc:68)</span></div>
+
+
+<div class="step">see HELP <span class="meta">(handcheck/m2.3f.hc:69)</span> <label for="f36" class="jump">frame 36</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>     ┌──────────────────────────────────────────────────────────┐
+<span style="background-color: #ddd;color: #1e1e1e">1 #General          </span>│ <span style="font-weight: bold">Help                                              </span><span style="opacity: 0.5">↓ more</span> │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Anywhere                                                 </span>│
+                    │   <span style="font-weight: bold">Ctrl+K                        </span>Room switcher            │
+                    │   <span style="font-weight: bold">Ctrl+N                        </span>Next room                │
+                    │   <span style="font-weight: bold">Ctrl+P                        </span>Previous room            │
+                    │   <span style="font-weight: bold">Ctrl+T                        </span>Reconnect now            │
+                    │   <span style="font-weight: bold">Ctrl+L                        </span>Redraw the screen        │
+                    │   <span style="font-weight: bold">Ctrl+C                        </span>Quit                     │
+                    │   <span style="opacity: 0.5">Alt+1-9                       </span>Room by number           │
+                    │   <span style="opacity: 0.5">Shift+↑                       </span>Older message            │
+                    │   <span style="opacity: 0.5">Shift+↓                       </span>Newer message            │
+                    │   <span style="opacity: 0.5">PgDn                          </span>Page down                │
+                    │   <span style="opacity: 0.5">PgUp                          </span>Page up                  │
+                    │   <span style="opacity: 0.5">F1                            </span>This help                │
+                    │   <span style="opacity: 0.5">F2                            </span>Preferences              │
+                    │                                                          │
+                    │ <span style="font-weight: bold">While typing                                             </span>│
+                    │   <span style="font-weight: bold">Enter                         </span>Send                     │
+                    │   <span style="font-weight: bold">Ctrl+J</span><span style="opacity: 0.5">, Alt+Enter, Shift+Enter</span>  New line               │
+                    │   <span style="font-weight: bold">Esc                           </span>Selection mode           │
+                    │   <span style="font-weight: bold">↑                             </span>Selection mode, input e… │
+                    │   <span style="font-weight: bold">Ctrl+R</span><span style="opacity: 0.5">, Alt+↑, Alt+↓</span>          Input history            │
+                    │   <span style="font-weight: bold">Backspace</span><span style="opacity: 0.5">, </span><span style="font-weight: bold">Ctrl+H</span>             Delete backward          │
+                    │ <span style="opacity: 0.5">/ filter · j/k scroll · Esc or q close                   </span>│<span style="opacity: 0.5">s ···</span>
+<span style="opacity: 0.5">────────────────────</span>└──────────────────────────────────────────────────────────┘<span style="opacity: 0.5">────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                                   <span style="opacity: 0.5">Esc close</span>
+</pre>
+<div class="step">type /add-s <span class="meta">(handcheck/m2.3f.hc:70)</span></div>
+
+
+<div class="step">see &#34;filter: add-s&#34; <span class="meta">(handcheck/m2.3f.hc:71)</span> <label for="f38" class="jump">frame 38</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                         </span>            │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Commands                                                 </span>│
+                    │   <span style="font-weight: bold">/add-server</span>  Sign in to the server at &lt;address&gt;        │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">add-s                                            </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre>
+<div class="step">see &#34;Sign in to the server at &lt;address&gt;&#34; <span class="meta">(handcheck/m2.3f.hc:72)</span> <label for="f39" class="jump">frame 39</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                    ┌──────────────────────────────────────────────────────────┐
+                    │ <span style="font-weight: bold">Help                                         </span>            │
+                    │                                                          │
+                    │ <span style="font-weight: bold">Commands                                                 </span>│
+                    │   <span style="font-weight: bold">/add-server</span>  Sign in to the server at &lt;address&gt;        │
+                    │ <span style="opacity: 0.5">filter: </span><span style="font-weight: bold">add-s                                            </span>│
+                    └──────────────────────────────────────────────────────────┘
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="opacity: 0.5">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-5);font-weight: bold"> HELP </span> live<span style="opacity: 0.5"> · </span>Hand check                                                      <span style="opacity: 0.5">Enter keep · Esc clear</span>
+</pre>
+<div class="step">key esc esc <span class="meta">(handcheck/m2.3f.hc:73)</span></div>
+
+
+<div class="step">see INSERT <span class="meta">(handcheck/m2.3f.hc:74)</span> <label for="f41" class="jump">frame 41</label></div>
+
+<pre class="screen"><span style="font-weight: bold">Hand check              </span><span style="opacity: 0.5">│</span>
+<span style="opacity: 0.5">127.0.0.1:49760</span>         <span style="opacity: 0.5">│</span>
+<span style="background-color: #ddd;color: #1e1e1e">1 #General             </span> <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│</span>
+                        <span style="opacity: 0.5">│               ··· start of the history the server keeps ···</span>
+<span style="opacity: 0.5">────────────────────────┴───────────────────────────────────────────────────────────────────────────</span>
+<span style="font-weight: bold">› </span>/add-server ws://192.0.2.1/ws
+<span style="color: var(--vt-palette-0);background-color: var(--vt-palette-4);font-weight: bold"> INSERT </span> live<span style="opacity: 0.5"> · </span>Hand check                                                 <span style="opacity: 0.5">Esc select · Ctrl+K rooms</span>
+</pre>
+
+
+<script>(()=>{for(const rec of document.querySelectorAll(".rec")){
+const rs=[...rec.querySelectorAll(":scope>input[type=radio]")];if(rs.length<2)continue;
+const bar=document.createElement("div");bar.className="play";
+const pp=document.createElement("button");pp.type="button";pp.className="pp";
+const sp=document.createElement("span");sp.className="sp";sp.setAttribute("role","group");sp.setAttribute("aria-label","speed");
+for(const[l,f]of[["0.5×",2],["1×",1],["2×",.5]]){const b=document.createElement("button");b.type="button";b.textContent=l;b.dataset.f=f;b.setAttribute("aria-pressed",f===1);sp.append(b)}
+bar.append(pp,sp);rec.insertBefore(bar,rec.querySelector(".g"));
+let timer=null,ms=1000;
+const cur=()=>rs.findIndex(r=>r.checked);
+const go=i=>{rs[i].checked=true};
+const show=()=>{pp.textContent=timer?"⏸ pause":"▶ play";pp.setAttribute("aria-pressed",!!timer)};
+const stop=()=>{clearInterval(timer);timer=null;show()};
+const tick=()=>{const i=cur();if(i>=rs.length-1)stop();else go(i+1)};
+const start=()=>{if(cur()>=rs.length-1)go(0);timer=setInterval(tick,ms);show()};
+pp.addEventListener("click",()=>timer?stop():start());
+sp.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ms=1000*b.dataset.f;for(const x of sp.children)x.setAttribute("aria-pressed",x===b);if(timer){clearInterval(timer);timer=setInterval(tick,ms)}});
+document.addEventListener("click",e=>{const l=e.target.closest("label[for]");const r=l&&document.getElementById(l.htmlFor);if(!r||!rs.includes(r))return;stop();setTimeout(()=>r.focus({preventScroll:true}))});
+rs.forEach(r=>r.addEventListener("keydown",e=>{
+if(e.key==="Home"||e.key==="End"){stop();const t=rs[e.key==="Home"?0:rs.length-1];t.checked=true;t.focus();e.preventDefault()}
+else if(e.key===" "){pp.click();e.preventDefault()}
+else if(e.key.startsWith("Arrow")&&timer)stop()}));
+show()}})();</script>
+</body></html>
