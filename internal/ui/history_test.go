@@ -399,3 +399,43 @@ func TestN94_RemovedAccountHistoryDropped(t *testing.T) {
 		t.Errorf("signed out: %v", m.history.rooms)
 	}
 }
+
+// B4: the Preferences' r applies a new input_history_mib at once, a
+// lower limit dropping the oldest entries; the change is marked.
+func TestHistoryLimitReload(t *testing.T) {
+	two := 2
+	next := func() PrefsReload {
+		o := edited()
+		o.InputHistory = 6
+		cp := *o.Prefs
+		cp.InputHistoryMiB = &two // what the file says; 6 bytes stands in
+		o.Prefs = &cp
+		return PrefsReload{Opts: o}
+	}
+	o := reloadable(next)
+	m := prefsShell(o, 100, 30)
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "lars"}}})
+	m.goTo(roomRef{0, "general"})
+	m.remember("aaaa")
+	m.remember("bb")
+	m.remember("cc")
+	if m.history.bytes != 8 {
+		t.Fatalf("bytes %d", m.history.bytes)
+	}
+	run(m, keys(m, "f2", "r"))
+	if m.historyLimit() != 6 || m.history.bytes != 4 || !slices.Equal(m.historyHere(), []string{"cc", "bb"}) {
+		t.Errorf("limit %d, bytes %d, history %q", m.historyLimit(), m.history.bytes, m.historyHere())
+	}
+	if !slices.Contains(m.prefsApplied, "input_history_mib") {
+		t.Errorf("marked %q", m.prefsApplied)
+	}
+	if s := prose(m); !strings.Contains(s, "input_history_mib 2 config.toml") {
+		t.Errorf("the row:\n%s", s)
+	}
+	// 0 turns it off: everything goes, and nothing is saved.
+	m.applyOptions(Options{InputHistory: -1, Prefs: m.opts.Prefs})
+	m.remember("dd")
+	if len(m.history.rooms) != 0 || m.history.bytes != 0 {
+		t.Errorf("off: %v", m.history.rooms)
+	}
+}

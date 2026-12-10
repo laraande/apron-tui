@@ -202,3 +202,21 @@ func TestSettingsNotifyDefault(t *testing.T) {
 		t.Errorf("unset: %+v\nnotify = %s: %+v", a, value, b)
 	}
 }
+
+// input_history_mib (slice M2.3e) as the UI's Options: unset is the
+// UI's default (0), 0 turns the history off (below 0), n is n MiB; the
+// Preferences get the value as the file set it.
+func TestUIOptionsInputHistory(t *testing.T) {
+	env := uiEnv{getenv: func(string) string { return "" }}
+	dir := t.TempDir()
+	if o := uiOptions(env, dir, config.Config{}); o.InputHistory != 0 || o.Prefs.InputHistoryMiB != nil {
+		t.Errorf("unset: %d", o.InputHistory)
+	}
+	for _, tc := range []struct{ mib, want int }{{0, -1}, {1, 1 << 20}, {64, 64 << 20}} {
+		n := tc.mib
+		o := uiOptions(env, dir, config.Config{InputHistoryMiB: &n})
+		if o.InputHistory != tc.want || o.Prefs.InputHistoryMiB == nil || *o.Prefs.InputHistoryMiB != n {
+			t.Errorf("%d MiB: %d, want %d", n, o.InputHistory, tc.want)
+		}
+	}
+}

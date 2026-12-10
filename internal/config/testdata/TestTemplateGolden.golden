@@ -1,0 +1,52 @@
+# apron-tui settings.
+#
+# Every setting below is commented out, so it has its default.
+# To change one, remove the "# " before it and edit the value.
+# In apron-tui, F2 shows each setting in effect; e there edits
+# this file, and r applies it.
+#
+# Each setting, explained:
+# https://github.com/laraande/apron-tui#settings
+#
+# apron-tui 1.2.3 created this file and never changes it. A
+# later build may know more settings; F2 in it lists them all.
+
+# --- Notifications ---
+
+# How you are told: "status", a mark on the terminal's tab
+# (where the terminal keeps one, such as Rex); "bell". [] for
+# none.
+# notify = ["status"]
+
+# What for, one or more of: "mentions", "replies" (to you),
+# "private" (rooms), "joined" (every room you joined).
+# notify_about = ["mentions", "replies", "private"]
+
+# --- Away and idle ---
+
+# After focus has been away this long, the status bar says away.
+# A time such as "30s", at most "24h".
+# away_after = "10s"
+
+# Without a key for this long, the room on screen is no longer
+# marked read. A time such as "5m", at most "24h".
+# idle_after = "5m"
+
+# --- Typing ---
+
+# What Return does: "cr" sends, and Ctrl+J makes a new line.
+# "lf" is for a terminal that sends Ctrl+J's byte for Return
+# (some phone keyboards): it sends too. /set return lf changes
+# it until apron-tui quits.
+# return_key = "cr"
+
+# How much the input history (Ctrl+R) keeps of what you sent, in
+# MiB across all rooms, in memory only: a whole number from 0 to
+# 64. 0 keeps none.
+# input_history_mib = 5
+
+# --- Display ---
+
+# true: ASCII glyphs; false: line glyphs. Unset: from the locale
+# (ASCII when it is not UTF-8).
+# ascii = true

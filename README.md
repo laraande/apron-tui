@@ -660,6 +660,10 @@ idle_after = "15m"
   byte for Return, as some phone keyboards do: there `Ctrl+J` sends too.
   When Return makes a new line instead of sending, the status bar says so,
   and `/set return lf` changes it until apron-tui quits.
+- `input_history_mib`: how much the input history keeps of what you
+  sent (`Ctrl+R` searches it), in MiB across all rooms: a whole number
+  from 0 to 64. The default is `5`; `0` keeps none. It is in memory only
+  and lost on quit; past the limit the oldest entries go.
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.

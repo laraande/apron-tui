@@ -90,6 +90,11 @@ type Config struct {
 	// terminal without keyboard enhancements; "" when the file does not
 	// set it.
 	ReturnKey string
+	// InputHistoryMiB is config.toml's `input_history_mib` (docs/DESIGN.md
+	// §8.3, slice M2.3e): the input history's limit in MiB across all
+	// rooms, 0 to MaxInputHistoryMiB, 0 turning it off; nil when the file
+	// does not set it, which is DefaultInputHistoryMiB.
+	InputHistoryMiB *int
 	// Notify is config.toml's `notify` (docs/DESIGN.md §8.11): the
 	// outputs of what is for you, of "status", "bell", "osc9", and
 	// "osc777"; nil when the file does not set it, which is ["status"].
@@ -128,6 +133,13 @@ var NotifyOutputs = []string{"status", "bell", "osc9", "osc777"}
 // MaxAttendTime bounds away_after and idle_after: a day. A longer time
 // would mark rooms read for a terminal nobody has looked at in days.
 const MaxAttendTime = 24 * time.Hour
+
+// DefaultInputHistoryMiB and MaxInputHistoryMiB are input_history_mib's
+// default and its most (slice M2.3e).
+const (
+	DefaultInputHistoryMiB = 5
+	MaxInputHistoryMiB     = 64
+)
 
 type serversFile struct {
 	Version int      `toml:"version,omitzero"` // 0: none, which is version 1
@@ -201,6 +213,16 @@ func LoadSettings(dir string) (Config, error) {
 			return c, fmt.Errorf(`%s: return_key must be "cr" or "lf"`, filepath.Join(dir, ConfigFile))
 		}
 		c.ReturnKey = k
+	}
+	if v, ok := settings["input_history_mib"]; ok {
+		// A whole number: TOML's integers decode as int64, so 5.0 and "5"
+		// are bad values, as a bad away_after is.
+		n, isInt := v.(int64)
+		if !isInt || n < 0 || n > MaxInputHistoryMiB {
+			return c, fmt.Errorf("%s: input_history_mib must be a whole number of MiB from 0 to %d; 0 turns the input history off", filepath.Join(dir, ConfigFile), MaxInputHistoryMiB)
+		}
+		mib := int(n)
+		c.InputHistoryMiB = &mib
 	}
 	if v, ok := settings["notify"]; ok {
 		n, err := outputs(v)

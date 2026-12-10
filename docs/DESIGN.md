@@ -2301,8 +2301,11 @@ A test walks the binding table and fails if an action has only extras.
   room moves to the top, listed once. A post accepted before the
   account's `user_id` is known (a server without `rooms`, between its
   server frame and the run's first sign-in) is not saved. In memory only
-  (§4.6), lost on quit. The total across rooms is at most 5 MiB of the
-  saved text's bytes: past it the oldest entry goes, from whichever room
+  (§4.6), lost on quit. The total across rooms is at most
+  `input_history_mib` (D§8.14) in MiB of the saved text's bytes: a whole
+  number from 0 to 64, default 5, `0` turning the history off, any other
+  value keeping `config.toml` from loading, as a bad `away_after` does.
+  Past it the oldest entry goes, from whichever room
   holds it, and an entry larger than the whole limit is not saved.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
@@ -3115,8 +3118,10 @@ it (D§7.1).
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
-  record, `away_after`, `idle_after`, `ascii`, and colour, in sections.
-  Name, value and source on one row, the source at the right
+  record, `away_after`, `idle_after`, `return_key` and `input_history_mib`
+  (Typing; slices M2.3a and M2.3e), `ascii`, and colour, in sections.
+  Name, value and source on one row (a name longer than its column,
+  `input_history_mib`, followed by one space), the source at the right
   (`config.toml` in bold, `default`, `locale`, `NO_COLOR`), or before what
   it does where it does not fit; what it does and the values it takes
   below, dim. A value set to its default in the file still says
@@ -3138,12 +3143,14 @@ it (D§7.1).
 - **Reload, `r`** (slice h2, decision 1A): reads `config.toml` again,
   off the update loop, with the checks of a start (the parse, the
   values, the ownership of V-S-7; not `servers.toml`, read at the start
-  only), and applies all of it or nothing. All five settings apply at
+  only), and applies all of it or nothing. Every setting applies at
   once: `notify` (the bell from the next message; `status` taken out
   clears the record, as on exit, and put back asks the terminal again),
   `notify_about` (the record counts again), `away_after` and
   `idle_after` (measured again from the last input or focus change; as
-  `r` and the editor's return are input, a new time starts from them), and `ascii`
+  `r` and the editor's return are input, a new time starts from them),
+  `return_key` (winning over `/set return`), `input_history_mib` (a
+  lower limit drops the oldest entries at once, D§8.3), and `ascii`
   (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
   need a restart; the overlay says so. The overlay stays open and marks
   each setting that changed with a green `✓` (`*` in ASCII), with `✓
