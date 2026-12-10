@@ -105,7 +105,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset` | open, interim |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent` | open, interim; a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R`, the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08 |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly` | open, interim |
@@ -158,7 +158,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
-| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut` | open, interim |
+| N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
 | N65 | `retry_after` on `history` during a recovery | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID` | open, interim |
@@ -212,9 +212,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_OnlySetReturnIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
-| N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
+| N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -1555,8 +1555,10 @@ new identity each time).
 - Interim (docs/DESIGN.md §5.5): `denied` in reply to the listing after
   sign-in signs out, with no reconnect. `unsupported` goes live without a
   listing, as a server without `rooms` (§6.7). Other errors reconnect with
-  backoff; a `retry_after` there is the least wait.
-- Test: `TestN62_RoomListDeniedSignsOut`.
+  backoff; a `retry_after` there is the least wait. Going live without a
+  listing also ends `/add-server`'s wait for the new server's first room
+  (M2.3f): rooms that come later do not take the view.
+- Tests: `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`.
 
 ### N63. Where `tail` starts a room without a saved position (§4.3.5 step 3)
 
@@ -2947,26 +2949,40 @@ bullet: "Clients MAY handle a command themselves when it matches a
 request, such as `/nick` as `me` or `/join` as `room_join`. They send the
 other commands as `command`." A client also has settings of its own to
 change from the composer (`/set return lf`, design §8.3, for a phone
-user who cannot edit a file mid-session). `/set return` matches no
-request, so running it locally departs from that bullet, and a server's
-own `/set return cr|lf` can never be reached from this client.
+user who cannot edit a file mid-session), and an action of its own
+(`/add-server`, design §7.1, from M2.3f). Neither matches a request, so
+running them locally departs from that bullet, and a server's own `/set
+return cr|lf` or `/add-server` can never be reached from this client.
 
 - Question (upstream, clarification needed): may a client keep command
   names for its own settings, and how does a user then reach a server
   command of the same name?
-- Interim (M2.3a): exactly `/set return cr` and `/set return lf` run
-  locally. Until M3's commands, any other line that starts with one `/`
+- Interim (M2.3a; widened in M2.3f, 2026-12-09): exactly `/set return
+  cr`, `/set return lf` and `/add-server <address>` (the sign-in to a
+  server from inside the UI, design §7.1) run locally. `/add-server` is
+  never sent as a `command`, now or after M3, so a server's own
+  `/add-server` cannot be reached from the input, as for `/upload`
+  (design §8.7); `//add-server` sends a message. Until M3's commands, any
+  other line that starts with one `/`
   is not sent (the status bar says so, and the draft stays); from M3 it
   goes to the server as a `command` where `server.capabilities` has
   `command`, other `/set` lines included, and is never sent as a message
   where it does not (§4's fallback, design §8.3). A `\n` on a one-line
-  command runs it as Enter does (design §8.3).
+  command runs it as Enter does (design §8.3). This is for lines the
+  user types: a command that comes from a server, as a button of an
+  `actions` embed (C.3), never runs a client-side command (`/add-server`,
+  `/set return`, `/upload`). It goes to the server as a `command`
+  request, where it reaches the server's own command of that name, or as
+  the spec request it matches (`/join`, `/leave`, ...), as C.3 says
+  (design §8.7; M2.3f, 2026-12-10). No code handles `actions` embeds
+  yet (M3/M4), so nothing pins this until then.
 - Observed: aprond (`3b08304`) accepts a `message` whose text starts with
   `/` (the client turns `//shrug` into `/shrug`) as a message, not a
   command, and a message with a line break as one message with `\n`
   (`handcheck/m2.3a.hc`), 2026-12-08.
-- Code and tests: `internal/ui/input.go` (`command`);
-  `TestN116_OnlySetReturnIsLocal`.
+- Code and tests: `internal/ui/input.go` (`command`),
+  `internal/ui/signin.go` (`addServerLine`);
+  `TestN116_SetReturnAndAddServerAreLocal`, `TestAddServerNeverSent`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 
@@ -3006,7 +3022,10 @@ identity"), and the first one is left on the server unused.
   made no guest, or the server gave its guest none), the status bar says
   `signed in as a guest`, with no user_id, and the session's own sign-in
   then names the guest; a guest with a token is stored as a token
-  account, and the bar names it. login's guest notice (each later run signs in as a new guest) is
+  account, and the bar names it. An `/add-server` line (M2.3f) that signs
+  in as such a guest on its server's own row is not saved in the input
+  history: the guest is named only by the session's sign-in, later, and
+  the old user's history is not the guest's. login's guest notice (each later run signs in as a new guest) is
   shown as before. The stand-alone `apron-tui login --guest` is
   unchanged: it has no session to make the guest. It rests on §3.2
   ("guest: no credentials. The server assigns the identity"; a scheme
@@ -3018,8 +3037,9 @@ identity"), and the first one is left on the server unused.
   session's (found by the M2.3d2 spec review).
 - Code and tests: `cmd/apron-tui/signin.go` (`run`, `loginEnv.sessionGuest`),
   `cmd/apron-tui/login.go` (`signInOutcome.guest`),
-  `internal/ui/signin.go` (`signedIn`); `TestN118_UIGuestNotNamed`,
-  `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`.
+  `internal/ui/signin.go` (`signedIn`, `addDone`); `TestN118_UIGuestNotNamed`,
+  `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`,
+  `TestN118_AddServerGuestLineNotSaved`.
 
 ## Closed
 
