@@ -18,10 +18,13 @@ The prompt is a JSON object, written by
   Decisions and Stop and ask for context; its checklist is in `checklist`.
 - `checklist`: the brief as JSON (`check_brief.py --json`). `items` has
   each item's `id`, `item`, `source`, `evidence` text and `kinds`.
-- `mockup`: an absolute path, or `none`. If there is one, read it: the
+- `mockup`: an absolute path (a copy as agreed, at `brief_commit`), or
+  `none`. If there is one, read it: the
   goldens and `.hc` checks should show what it shows.
 - `worktree`: a checkout at the branch's head. Read the code there.
 - `base`, `head`: the commits; the diff is `base...head`.
+- `brief_commit`: the commit the brief was agreed at. `prepare` has
+  checked the brief is unchanged since; nothing for you to do with it.
 - `diff`: the diff as a patch file. It may be large: Grep it rather than
   read it whole.
 - `files`: the changed paths, `git diff --name-status --no-renames`

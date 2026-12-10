@@ -301,30 +301,55 @@ class CheckTest(unittest.TestCase):
 
 
 class PrepareTest(unittest.TestCase):
+    # Commits: a (base: PLAN.md, .claude/keep.json), the brief, b (a move).
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.wt = os.path.join(self.tmp.name, "wt")
         os.makedirs(os.path.join(self.wt, ".claude"))
+        os.makedirs(os.path.join(self.wt, "docs", "briefs"))
         sh(self.tmp.name, "git", "init", "-q", "-b", "main", self.wt)
         for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
             sh(self.wt, "git", "config", k, v)
         with open(os.path.join(self.wt, ".claude", "keep.json"), "w") as f:
             f.write("{}\n")
+        with open(os.path.join(REPO, "docs", "PLAN.md")) as f:
+            self.write("docs/PLAN.md", f.read())
         sh(self.wt, "git", "add", ".")
         sh(self.wt, "git", "commit", "-q", "-m", "a")
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            self.write("docs/briefs/M2.3d2.md", f.read())
+        sh(self.wt, "git", "add", ".")
+        sh(self.wt, "git", "commit", "-q", "-m", "brief")
         sh(self.wt, "git", "mv", ".claude/keep.json", "keep.json")
         sh(self.wt, "git", "commit", "-q", "-m", "b")
-        self.brief = os.path.join(REPO, "docs", "briefs", "M2.3d2.md")
+        self.brief = os.path.join(self.wt, "docs", "briefs", "M2.3d2.md")
+
+    def write(self, rel, text):
+        path = os.path.join(self.wt, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def commit(self, rel, text):
+        self.write(rel, text)
+        sh(self.wt, "git", "add", ".")
+        sh(self.wt, "git", "commit", "-q", "-m", rel)
+
+    def prepare(self, base="HEAD~2", head="HEAD", pin="HEAD~1", brief=None, draft=True):
+        return cv.prepare(brief or self.brief, base, head, self.wt, os.path.join(self.tmp.name, "out"), pin,
+                          draft=draft)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def test_writes_the_input(self):
         out = os.path.join(self.tmp.name, "out")
-        inp = cv.prepare(self.brief, "HEAD~1", "HEAD", self.wt, out, draft=True)
+        inp = self.prepare()
         self.assertEqual(inp["mockup"], "none")
         with open(inp["files"]) as f:
-            self.assertEqual(f.read(), "D\t.claude/keep.json\nA\tkeep.json\n")
+            self.assertEqual(f.read(), "D\t.claude/keep.json\nA\tdocs/briefs/M2.3d2.md\nA\tkeep.json\n")
+        self.assertEqual(inp["brief_commit"], subprocess.run(
+            ["git", "-C", self.wt, "rev-parse", "HEAD~1"], capture_output=True, text=True).stdout.strip())
         with open(inp["checklist"]) as f:
             self.assertEqual(json.load(f)["row"], "M2.3d2")
         with open(os.path.join(out, "input.json")) as f:
@@ -332,15 +357,28 @@ class PrepareTest(unittest.TestCase):
         with open(inp["diff"]) as f:
             self.assertIn("keep.json", f.read())
 
+    def test_the_mockup_is_read_at_the_pin(self):
+        # Rebuild: a, the mockup, the brief naming it, then a change to the mockup.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.commit("docs/mockups/m2.3x.html", "<p>agreed</p>\n")
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            text = f.read().replace("Mockup: none", "Mockup: `docs/mockups/m2.3x.html`", 1)
+        self.commit("docs/briefs/M2.3d2.md", text)
+        self.commit("docs/mockups/m2.3x.html", "<p>changed to match the build</p>\n")
+        inp = self.prepare(base="HEAD~3")
+        self.assertTrue(inp["mockup"].startswith(os.path.join(self.tmp.name, "out", "pinned")), inp["mockup"])
+        with open(inp["mockup"]) as f:
+            self.assertEqual(f.read(), "<p>agreed</p>\n")
+
     def test_paths_are_not_quoted(self):
         os.makedirs(os.path.join(self.wt, ".github", "workflows"))
         with open(os.path.join(self.wt, ".github", "workflows", "\u00e9.yml"), "w") as f:
             f.write("x\n")
         sh(self.wt, "git", "add", ".")
         sh(self.wt, "git", "commit", "-q", "-m", "c")
-        inp = cv.prepare(self.brief, "HEAD~1", "HEAD", self.wt, os.path.join(self.tmp.name, "out"), draft=True)
+        inp = self.prepare(base="HEAD~3", pin="HEAD~2")
         with open(inp["files"], encoding="utf-8") as f:
-            self.assertEqual(f.read(), "A\t.github/workflows/\u00e9.yml\n")
+            self.assertIn("A\t.github/workflows/\u00e9.yml\n", f.read())
 
     def test_refuses_a_path_with_a_newline(self):
         with open(os.path.join(self.wt, "a\nb"), "w") as f:
@@ -348,7 +386,7 @@ class PrepareTest(unittest.TestCase):
         sh(self.wt, "git", "add", ".")
         sh(self.wt, "git", "commit", "-q", "-m", "c")
         with self.assertRaisesRegex(cv.UsageError, "tab or newline"):
-            cv.prepare(self.brief, "HEAD~1", "HEAD", self.wt, os.path.join(self.tmp.name, "out"), draft=True)
+            self.prepare(base="HEAD~3", pin="HEAD~2")
 
     def test_refuses_a_path_not_utf8(self):
         # Through the index: a Mac filesystem refuses the name.
@@ -358,7 +396,7 @@ class PrepareTest(unittest.TestCase):
                         b"100644," + blob + b",bad\xff.go"], check=True, capture_output=True)
         sh(self.wt, "git", "commit", "-q", "-m", "c")
         with self.assertRaises(cv.UsageError):
-            cv.prepare(self.brief, "HEAD~1", "HEAD", self.wt, os.path.join(self.tmp.name, "out"), draft=True)
+            self.prepare(base="HEAD~3", pin="HEAD~2")
 
     def test_mockup_path(self):
         os.makedirs(os.path.join(self.wt, "docs", "mockups"))
@@ -377,15 +415,79 @@ class PrepareTest(unittest.TestCase):
             if "Agreed: pending" not in f.read():
                 self.skipTest("the trial brief is agreed now")
         with self.assertRaises(cv.UsageError):
-            cv.prepare(self.brief, "HEAD~1", "HEAD", self.wt, os.path.join(self.tmp.name, "out"))
+            self.prepare(draft=False)
 
     def test_refuses_a_worktree_not_at_head(self):
         with self.assertRaisesRegex(cv.UsageError, "not at HEAD~1"):
-            cv.prepare(self.brief, "HEAD~1", "HEAD~1", self.wt, os.path.join(self.tmp.name, "out"), draft=True)
+            self.prepare(head="HEAD~1")
 
     def test_refuses_an_option_for_a_revision(self):
         with self.assertRaisesRegex(cv.UsageError, "not a revision"):
-            cv.prepare(self.brief, "--output=/tmp/x", "HEAD", self.wt, os.path.join(self.tmp.name, "out"), draft=True)
+            self.prepare(base="--output=/tmp/x")
+        with self.assertRaisesRegex(cv.UsageError, "not a revision"):
+            self.prepare(pin="--output=/tmp/x")
+
+    def test_pin_refuses_a_brief_changed_after_it(self):
+        with open(self.brief) as f:
+            text = f.read()
+        self.commit("docs/briefs/M2.3d2.md", text.replace("| C1 |", "| C1 |", 1) + "\n")
+        with self.assertRaisesRegex(cv.UsageError, "a brief changed after --brief-commit"):
+            self.prepare(base="HEAD~3", pin="HEAD~2")
+
+    def test_pin_refuses_another_brief_after_it(self):
+        self.commit("docs/Briefs/M1.1a.md", "x\n")
+        with self.assertRaisesRegex(cv.UsageError, "a brief changed after"):
+            self.prepare(base="HEAD~3", pin="HEAD~2")
+
+    def test_pin_refuses_another_brief_before_it(self):
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.commit("docs/briefs/M1.1a.md", "x\n")
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            self.commit("docs/briefs/M2.3d2.md", f.read())
+        with self.assertRaisesRegex(cv.UsageError, "another brief before"):
+            self.prepare(base="HEAD~2", head="HEAD", pin="HEAD")
+
+    def test_pin_refuses_an_uncommitted_brief_edit(self):
+        self.write("docs/briefs/M2.3d2.md", "edited\n")
+        with self.assertRaisesRegex(cv.UsageError, "uncommitted changes under docs/briefs"):
+            self.prepare()
+        sh(self.wt, "git", "checkout", "--", "docs/briefs/M2.3d2.md")
+        self.write("docs/briefs/M9.9z.md", "new\n")
+        with self.assertRaisesRegex(cv.UsageError, "uncommitted changes under docs/briefs"):
+            self.prepare()
+
+    def test_pin_must_be_on_the_branch(self):
+        for base, pin, why in (("HEAD~2", "HEAD~2", "not a commit of the branch after base"),
+                               ("HEAD~1", "HEAD~2", "not a commit of the branch after base")):
+            with self.assertRaisesRegex(cv.UsageError, why, msg=(base, pin)):
+                self.prepare(base=base, pin=pin)
+        sh(self.wt, "git", "switch", "-q", "-c", "side", "HEAD~1")
+        self.commit("side.txt", "x\n")
+        side = subprocess.run(["git", "-C", self.wt, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        sh(self.wt, "git", "switch", "-q", "main")
+        with self.assertRaisesRegex(cv.UsageError, "not an ancestor of head"):
+            self.prepare(pin=side)
+
+    def test_pin_brief_must_be_in_the_worktree(self):
+        with self.assertRaisesRegex(cv.UsageError, "in the worktree"):
+            self.prepare(brief=os.path.join(REPO, "docs", "briefs", "M2.3d2.md"))
+        with self.assertRaisesRegex(cv.UsageError, "in the worktree"):
+            self.prepare(brief=os.path.join(self.wt, "docs", "PLAN.md"))
+
+    def test_pin_checks_the_brief_against_plan_at_the_pin(self):
+        # A builder that drops the row's criteria from PLAN after the pin
+        # doesn't change what the brief is checked against.
+        with open(os.path.join(self.wt, "docs", "PLAN.md")) as f:
+            plan = f.read()
+        self.commit("docs/PLAN.md", plan.replace("| **d** sign-in |", "| **x** sign-in |"))
+        self.prepare(base="HEAD~3", pin="HEAD~2")
+        # And a brief agreed against a PLAN without its row is refused.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~3")
+        self.commit("docs/PLAN.md", plan.replace("| **d** sign-in |", "| **x** sign-in |"))
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            self.commit("docs/briefs/M2.3d2.md", f.read())
+        with self.assertRaisesRegex(cv.UsageError, r"no row for M2\.3d2 in docs/PLAN\.md at --brief-commit"):
+            self.prepare(base="HEAD~2", head="HEAD", pin="HEAD")
 
     def test_usage(self):
         r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_validation.py")],
