@@ -207,6 +207,67 @@ func TestLoginInterruptKeepsNewToken(t *testing.T) {
 	}
 }
 
+// waitKeysStopped waits until r's terminal reader has stopped (raw mode
+// ended) while h, the store's lock, holds the account back; it fails t
+// otherwise.
+func waitKeysStopped(t *testing.T, r *loginRun, h *auth.Held) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for r.term.raw.Load() {
+		if time.Now().After(deadline) {
+			h.Unlock()
+			t.Fatal("still reading the terminal while the account waits to be stored")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// B6 with another user's account stored: with --replace no question is
+// asked, so the reader stops before the store; when the replace question
+// is asked, it stops once it is answered, not after the store (found by
+// the M2.3d2 code review).
+func TestSignInStopsKeysAfterReplace(t *testing.T) {
+	bob := auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"}
+	t.Run("--replace", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, bob)
+		r := startLogin(t, loginOpts{stateDir: sd}, "--guest", "--replace", srv.URL)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		f, _ := expectAuth(t, c)
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
+		waitKeysStopped(t, r, h)
+		h.Unlock()
+		if code := r.wait(t); code != 0 {
+			t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+		}
+	})
+	t.Run("answered", func(t *testing.T) {
+		srv := fakeserver.Start(t)
+		sd, _ := storeAccount(t, srv.URL, bob)
+		r := startLogin(t, loginOpts{stateDir: sd}, "--guest", srv.URL)
+		c := srv.Accept()
+		c.SendServer(guestServer)
+		f, _ := expectAuth(t, c)
+		c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
+		waitFor(t, r.stderr, "Replace it with @g1? [y/N] ")
+		h, err := auth.NewStore(sd).Lock(t.Context(), srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.term.typeKeys(t, "y")
+		waitKeysStopped(t, r, h)
+		h.Unlock()
+		if code := r.wait(t); code != 0 {
+			t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+		}
+	})
+}
+
 // N55: a token that may be the only way back and still fails to store
 // (here the lock cannot be taken: its file is a directory) says it was
 // not stored, as the other failures to store do (found by the d2 fix

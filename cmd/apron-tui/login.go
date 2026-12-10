@@ -379,10 +379,13 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 				// (found by the d2 fix PR's re-check).
 				asking.Store(false)
 			}
+			// B6: the last question has ended (found by the M2.3d2
+			// code review).
+			s.stopKeys()
 			return yes
 		}
 	}
-	if ask == nil || !s.mayAskReplace(acct.UserID) {
+	if s.flags.replace || ask == nil || !s.mayAskReplace(acct.UserID) {
 		// No question is left: the reader stops now, so a key typed while
 		// the account is stored is left for the UI (M2.3d1's review). An
 		// account that turns into another user's meanwhile (a login run
