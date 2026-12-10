@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"log/slog"
 	"strings"
 	"sync"
@@ -223,5 +224,39 @@ func TestReadLogReasons(t *testing.T) {
 		if find(lines, w.msg, w.want) == nil {
 			t.Errorf("no %s line with %v in %v", w.msg, w.want, lines)
 		}
+	}
+}
+
+// A ring's triggers are logged by name (found by the spec review: the
+// bit mask needed bell.go to read).
+func TestReadLogWhyNames(t *testing.T) {
+	for w, want := range map[NotifyWhy]string{
+		0: "", WhyMention: "mention", WhyMention | WhyJoined: "mention,joined",
+		WhyReply | WhyPrivate: "reply,private", WhyMention | 1<<6: "mention,64",
+	} {
+		if got := whyNames(w); got != want {
+			t.Errorf("whyNames(%d) = %q, want %q", w, got, want)
+		}
+	}
+}
+
+// A count again at another user_id logs one recounted line per room, not
+// each counted message again (found by the spec review: on an account
+// change the 1 MiB log would fill with lines it holds already).
+func TestReadLogRecountOneLine(t *testing.T) {
+	var buf lockedBuf
+	st := &sessionState{store: store.New(store.Config{}), rlog: slog.New(slog.NewJSONHandler(&buf, nil))}
+	st.store.ApplyMessage(jsontext.Value(from("10", "d", "bob")))
+	rs := &readState{direct: true, counted: map[store.LogID]forYou{}}
+	st.recount("d", rs, true)
+	st.recount("d", rs, false)
+	n := 0
+	for _, l := range buf.lines(t) {
+		if l["msg"] == "counted" {
+			n++
+		}
+	}
+	if n != 1 || rs.count != 1 {
+		t.Errorf("counted lines %d, count %d; want 1 and 1", n, rs.count)
 	}
 }

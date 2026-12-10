@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"log/slog"
+	"strconv"
+	"strings"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -20,6 +22,25 @@ func (st *sessionState) note(msg string, args ...any) {
 		return
 	}
 	st.rlog.Log(context.Background(), slog.LevelInfo, msg, args...)
+}
+
+// whyNames is a ring's triggers by name, for the log: "mention,joined";
+// a bit without a name here is given as its number.
+func whyNames(w NotifyWhy) string {
+	var names []string
+	for _, n := range []struct {
+		bit  NotifyWhy
+		name string
+	}{{WhyMention, "mention"}, {WhyReply, "reply"}, {WhyPrivate, "private"}, {WhyJoined, "joined"}} {
+		if w&n.bit != 0 {
+			names = append(names, n.name)
+			w &^= n.bit
+		}
+	}
+	if w != 0 {
+		names = append(names, strconv.Itoa(int(w)))
+	}
+	return strings.Join(names, ",")
 }
 
 // noteListed logs a room as a listing or a room_update names it: its

@@ -142,20 +142,24 @@ func (st *sessionState) newRead(room string, r store.LogID, direct bool, why str
 	}
 	rs := &readState{r: r, direct: direct}
 	st.reads[room] = rs
-	st.recount(room, rs)
+	st.recount(room, rs, true)
 	st.note("r-set", append([]any{"room", room, "r", r, "why", why, "direct", direct, "count", rs.count, "mentions", rs.mentions}, more...)...)
 	return rs
 }
 
 // recount counts the room's unread messages at its R again, walking the
 // whole room: when R starts, or your user_id changed.
-func (st *sessionState) recount(room string, rs *readState) {
+//
+// logEach: log each message a direct room counts (noteCounted); off for a
+// count again at another user_id, which logs one recounted line instead,
+// so as not to fill the log with lines it holds already.
+func (st *sessionState) recount(room string, rs *readState, logEach bool) {
 	// Edited mentions are the previous user_id's (found by the code
 	// review).
 	clear(rs.edited)
 	rs.counted, rs.count, rs.mentions, rs.replies = map[store.LogID]forYou{}, 0, 0, 0
 	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
-		if rs.direct {
+		if rs.direct && logEach {
 			// A direct room holds only what came live (N96): each
 			// message it counts is logged, an edit marked as one.
 			st.noteCounted(room, id, rs.r)
@@ -420,7 +424,8 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		// Another user_id: what is yours changed.
 		st.readsYou = st.userID
 		for room, rs := range st.reads {
-			st.recount(room, rs)
+			st.recount(room, rs, false)
+			st.note("recounted", "room", room, "r", rs.r, "direct", rs.direct, "count", rs.count, "mentions", rs.mentions)
 		}
 	}
 	// The R of a tracked room is set from its phase, not from an event:

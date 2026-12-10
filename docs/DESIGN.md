@@ -3816,7 +3816,9 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   each room whose history was discarded (`room-cleared`:
   `floor-past-checkpoint` or `overtaken`; `R` stays), each message a
   direct room counts (`edit` when its snapshot is a later one than its
-  creation, `moved` when it was moved in), each ring, each divider placed,
+  creation, `moved` when it was moved in), each count again at another
+  user_id (`recounted`, one line a room), each ring (its triggers by
+  name), each divider placed,
   and each cursor saved to `state.json`. Ids, counts and reasons only: no
   message text or tokens, and no user names beyond what a room's title
   holds. A log that cannot be opened is skipped, as a debug log is; a
