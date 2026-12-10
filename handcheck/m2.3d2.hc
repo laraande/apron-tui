@@ -21,6 +21,9 @@ check "an insecure address says so, and Enter asks first in the status bar"
   see   "insecure connection to ws://192.0.2.1/ws: sign in? y/N"
 
 check "no leaves the address in the field and says why"
+  # The question ignores keys for its first 500 ms (B8): see-not waits a
+  # second before the answer.
+  see-not "not connected: insecure"
   key   n
   see   "not connected: insecure connection"
   see   "Address › ws://192.0.2.1/ws"
@@ -29,6 +32,7 @@ check "no leaves the address in the field and says why"
 check "yes runs the sign-in on the plain terminal, under its header"
   key   enter
   see   "sign in? y/N"
+  see-not "Signing in to"
   key   y
   see   "Signing in to ws://192.0.2.1/ws · Ctrl+C cancels"
   see-not "No servers yet"

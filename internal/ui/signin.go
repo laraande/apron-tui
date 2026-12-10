@@ -100,6 +100,7 @@ func (m *Shell) signIn(i int, addr string) tea.Cmd {
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": sign in? y/N",
 		short:    "insecure connection: sign in? y/N",
+		settle:   true,
 		yes: func() tea.Cmd {
 			if i >= 0 {
 				m.servers[i].insecureYes = true
@@ -270,6 +271,7 @@ func (m *Shell) nextAsk() {
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": connect? y/N",
 		short:    "insecure connection: connect? y/N",
+		settle:   true,
 		yes: func() tea.Cmd {
 			m.servers[i].insecureYes = true
 			if a := m.opts.Accounts; a != nil && a.Connect != nil {

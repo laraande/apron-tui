@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -572,6 +573,15 @@ func TestSignInSanitizesServerText(t *testing.T) {
 	}
 }
 
+// settled lets m's open question take keys now: its first 500 ms are
+// over (B8).
+func settled(m *Shell) *Shell {
+	if m.confirm != nil {
+		m.confirm.opened = time.Time{}
+	}
+	return m
+}
+
 // N79: before a sign-in to a ws:// address of another machine typed on
 // the welcome screen, the status bar asks; a yes signs in with insecure,
 // a no says why under the field.
@@ -586,12 +596,12 @@ func TestN79_UIAsksBeforeSignIn(t *testing.T) {
 	if bar := ansi.Strip(m.status(72).styled(false, true)); !strings.Contains(bar, "insecure connection to ws://chat.example/ws") {
 		t.Errorf("bar %q", bar)
 	}
-	keys(m, "n")
+	keys(settled(m), "n")
 	if len(fa.runs) != 0 || len(m.welcomeSays) != 1 || !strings.Contains(m.welcomeSays[0], "not connected") {
 		t.Errorf("no: runs %d, says %q", len(fa.runs), m.welcomeSays)
 	}
 	keys(m, "enter")
-	finish(t, m, keys(m, "y"))
+	finish(t, m, keys(settled(m), "y"))
 	if len(fa.runs) != 1 || !fa.runs[0].insecure {
 		t.Errorf("yes: %+v", fa.runs)
 	}
@@ -623,7 +633,7 @@ func TestN79_UIPasteWhileAskingLeavesAddress(t *testing.T) {
 	if m.notice == nil || !strings.Contains(m.notice.text.String(), "left out") {
 		t.Errorf("notice %v", m.notice)
 	}
-	finish(t, m, keys(m, "y"))
+	finish(t, m, keys(settled(m), "y"))
 	if len(fa.runs) != 1 || fa.runs[0].addr != "ws://a.lan/ws" {
 		t.Errorf("sign-ins %+v", fa.runs)
 	}
@@ -644,14 +654,14 @@ func TestN79_UIAsksAtStart(t *testing.T) {
 	if s := plainScreen(m); !strings.Contains(s, "not connected") {
 		t.Errorf("sidebar while asking:\n%s", s)
 	}
-	keys(m, "n")
+	keys(settled(m), "n")
 	if m.servers[0].problem != insecureNo || m.servers[0].askInsecure {
 		t.Errorf("no: %+v", m.servers[0])
 	}
 	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
 		t.Fatalf("second question: %q", bar())
 	}
-	keys(m, "y")
+	keys(settled(m), "y")
 	if m.asking() || !slices.Equal(fa.connects, []string{"ws://c.example/+insecure"}) || !slices.Equal(fa.started, []int{2}) {
 		t.Errorf("yes: asking %v, connects %q, started %v", m.asking(), fa.connects, fa.started)
 	}
@@ -667,7 +677,7 @@ func TestN79_UIYesHoldsForRun(t *testing.T) {
 	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
 	fa := withAccounts(m, SignInOutcome{Cancelled: true})
 	m.Init()
-	keys(m, "y")
+	keys(settled(m), "y")
 	m.servers[0].session, m.servers[0].signedOut = ended(t, "wss://a.example/"), true
 	m.welcome = false
 	cmd := m.signIn(0, "ws://a.example/")
@@ -741,3 +751,61 @@ func TestSignInGolden(t *testing.T) {
 	}
 }
 
+// B8 (slice M2.3d2): the N79 question ignores keys for its first 500 ms,
+// so a key typed before it showed does not answer it; also the next
+// question, opened right after an answer.
+func TestN79_UIQuestionIgnoresEarlyKeys(t *testing.T) {
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true},
+		{Address: "ws://c.example/", Ask: true}})
+	m.now = func() time.Time { return at }
+	fa := withAccounts(m, SignInOutcome{})
+	m.Init()
+	bar := func() string { return ansi.Strip(m.status(100).styled(false, true)) }
+	keys(m, "y")
+	at = at.Add(499 * time.Millisecond)
+	keys(m, "n")
+	if !m.asking() || !strings.Contains(bar(), "ws://a.example/") || len(fa.connects) != 0 {
+		t.Fatalf("answered in the first 500 ms: %q, connects %q", bar(), fa.connects)
+	}
+	at = at.Add(time.Millisecond)
+	keys(m, "y")
+	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
+		t.Fatalf("second question: %q", bar())
+	}
+	keys(m, "n")
+	if !m.asking() || !strings.Contains(bar(), "ws://c.example/") {
+		t.Fatalf("the next question answered at once: %q", bar())
+	}
+	at = at.Add(500 * time.Millisecond)
+	keys(m, "n")
+	if m.asking() || !slices.Equal(fa.connects, []string{"ws://a.example/+insecure"}) || m.servers[1].problem != insecureNo {
+		t.Errorf("answers: asking %v, connects %q, %+v", m.asking(), fa.connects, m.servers[1])
+	}
+	// Before a sign-in, too.
+	m = shellWith(Options{}, 72, 18, nil)
+	m.now = func() time.Time { return at }
+	fa = withAccounts(m, SignInOutcome{Cancelled: true})
+	keys(m, typed("ws://chat.example/ws")...)
+	keys(m, "enter", "y")
+	if !m.asking() || len(fa.runs) != 0 {
+		t.Fatalf("sign-in question answered at once: asking %v, runs %d", m.asking(), len(fa.runs))
+	}
+}
+
+// Ctrl+C is not an answer: it quits at once, also in the question's first
+// 500 ms (B8, DESIGN §8.2; found by the M2.3d2 code and spec reviews).
+func TestN79_UIQuestionCtrlCQuitsWhileSettling(t *testing.T) {
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	m := shellWith(Options{}, 100, 20, []Server{{Address: "ws://a.example/", Ask: true}})
+	m.now = func() time.Time { return at }
+	withAccounts(m, SignInOutcome{})
+	m.Init()
+	if !m.asking() {
+		t.Fatal("no question at start")
+	}
+	// confirmKey's own command: Update's batch also holds a cursor tick.
+	if !quits(m.confirmKey(key("ctrl+c"), "ctrl+c")) {
+		t.Error("Ctrl+C in the first 500 ms does not quit")
+	}
+}

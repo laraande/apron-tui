@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -39,7 +40,14 @@ type confirmState struct {
 	// in it, made once for the draft named by shownFor.
 	shown    []rune
 	shownFor inputKey
+	// settle: the question ignores keys for settleTime after opened, so
+	// that a key typed before it showed does not answer it (B8, N79).
+	settle bool
+	opened time.Time
 }
+
+// settleTime is how long a settling question ignores keys (B8, N79).
+const settleTime = 500 * time.Millisecond
 
 // paste handles a paste into the input (UX-9): it inserts the text,
 // whatever it ends with, and never sends; more than pasteAsk lines ask
@@ -62,6 +70,7 @@ func (m *Shell) paste(s string) tea.Cmd {
 
 // ask opens confirm mode with question c.
 func (m *Shell) ask(c *confirmState) {
+	c.opened = m.clock()
 	m.confirm = c
 	m.push(modeConfirm)
 }
@@ -71,6 +80,9 @@ func (m *Shell) ask(c *confirmState) {
 // Ctrl+C quits, as everywhere (docs/DESIGN.md §8.2).
 // Other keys do nothing, so that typing does not answer it.
 func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	if c := m.confirm; c != nil && c.settle && k != "ctrl+c" && m.clock().Sub(c.opened) < settleTime {
+		return nil // B8: too early to be an answer to it; Ctrl+C is none
+	}
 	switch k {
 	case "y", "Y":
 		return m.answer(true)
