@@ -82,7 +82,8 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - name: hook tests
         # The tests of the Claude Code hooks and skill scripts in .claude/
-        # (python3 is on the runner).
+        # and the slice-build workflow's path tests (python3 and node are on
+        # the runner).
         run: make hooktest
 
   vulncheck:

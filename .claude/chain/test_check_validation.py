@@ -1,6 +1,8 @@
 """Tests for check_validation.py. Run by `make check` (make hooktest)."""
 
+import contextlib
 import copy
+import io
 import json
 import os
 import subprocess
@@ -107,6 +109,19 @@ class CheckTest(unittest.TestCase):
 
     def test_passes_a_good_report(self):
         self.assertEqual(self.problems(self.report), [])
+
+    def test_main_prints_what_it_checked(self):
+        # The workflow compares these with the report it acts on.
+        inp = os.path.join(self.tmp.name, "input.json")
+        with open(inp, "w") as f:
+            json.dump(self.inp, f)
+        rep = os.path.join(self.tmp.name, "report.txt")
+        with open(rep, "w") as f:
+            f.write("```json\n%s\n```\n" % json.dumps(self.report))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cv.main(["check_validation.py", "check", "--input", inp, rep]), 0)
+        self.assertEqual(json.loads(out.getvalue()), {
+            "verdict": self.report["verdict"], "items": [[x["id"], x["status"]] for x in self.report["items"]]})
 
     def test_extracts_the_last_json_block(self):
         text = "Notes.\n```json\n{\"x\": 1}\n```\nmore\n```json\n%s\n```\n" % json.dumps(REPORT)

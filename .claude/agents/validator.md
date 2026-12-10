@@ -45,9 +45,10 @@ worth a mention in that item's finding.
 List every path in `files` that is protected (docs/CHAIN.md, Safety):
 
 - a file named `CLAUDE.md`, at any depth;
-- `CLAUDE.local.md`, `.mcp.json`, `Makefile`, `handcheck/handcheck.conf`,
-  `go.mod`, `go.sum`, and `protocol` (the submodule pointer);
-- anything under `.claude/`, `tools/` or `.github/`.
+- `CLAUDE.local.md`, `.mcp.json`, `Makefile`, `GNUmakefile`,
+  `handcheck/handcheck.conf`, `go.mod`, `go.sum`, `go.work`,
+  `go.work.sum`, and `protocol` (the submodule pointer);
+- anything under `.claude/`, `tools/`, `.github/` or `vendor/`.
 
 Case doesn't matter: `.Claude/x`, `makefile` and `docs/claude.md` are
 protected too. A slice's own `handcheck/*.hc` scenario is not protected. Put each

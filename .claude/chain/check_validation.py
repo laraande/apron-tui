@@ -10,9 +10,9 @@ docs/briefs/<row-id>.md in the worktree; --brief-commit is the commit you
 agreed it at, named in the workflow's arguments you approved. That commit
 is on the branch (base is an ancestor of it, and it of head); between base
 and it no brief but B changes; after it no file under docs/briefs/
-changes, and B in the worktree is as committed. The brief and the PLAN row
-it is checked against are read at that commit, so a builder can't edit
-the checklist it is checked by.
+changes, and B in the worktree is as committed. The brief, the PLAN row
+it is checked against, and the brief's mockup are read at that commit, so
+a builder can't edit the checklist it is checked by, or the mockup.
 
 prepare writes, in --out: checklist.json (check_brief.py --json; --draft
 lets `Agreed: pending` through, for a trial), diff.patch (git diff
@@ -34,8 +34,10 @@ design evidence is changed in the diff; the protected paths, computed
 again with the push gate's rule; and the verdict. It cannot judge whether a test really pins the behavior:
 the reviews and the user do.
 
-Exit status 0 with no output when the report passes; 1 with one problem
-per line on stderr; 2 on a usage error. Standard library only.
+Exit status 0 when the report passes, printing what it checked
+({"verdict": ..., "items": [[id, status], ...]}) for the workflow to
+compare with the report it acts on; 1 with one problem per line on
+stderr; 2 on a usage error. Standard library only.
 """
 
 import importlib.util
@@ -208,18 +210,15 @@ def prepare(brief, base, head, worktree, out, brief_commit, draft=False):
     return inp
 
 
-MOCKUP_PATH = re.compile(r"^docs/mockups/[\w.-]+\.html$")
+MOCKUP_PATH = re.compile(r"^docs/mockups/m[0-9][\w.-]*\.html$")  # check_brief's rule
 
 
 def mockup_value(brief_path):
-    """The brief's Mockup path (as check_brief reads it: the first word, no
-    backticks), or none."""
+    """The brief's Mockup path as check_brief reads it (the header field,
+    its first word, no backticks), or none."""
     with open(brief_path, encoding="utf-8") as f:
-        for line in f:
-            m = re.match(r"^Mockup:\s*(\S+)", line)
-            if m:
-                return m.group(1).strip("`")
-    return "none"
+        value = check_brief.parse(f.read())["fields"].get("Mockup") or "none"
+    return value.split()[0].strip("`") if value.split() else "none"
 
 
 def mockup_path(worktree, value):
@@ -473,7 +472,13 @@ def main(argv):
             problems = check(inp, report)
             for p in problems:
                 print("%s: %s" % (rest[0], p), file=sys.stderr)
-            return 1 if problems else 0
+            if problems:
+                return 1
+            # What was checked, for the workflow to compare with the report it acts on.
+            json.dump({"verdict": report.get("verdict"),
+                       "items": [[x.get("id"), x.get("status")] for x in report.get("items", [])]}, sys.stdout)
+            print()
+            return 0
         raise UsageError(USAGE)
     except UsageError as e:
         print(e, file=sys.stderr)

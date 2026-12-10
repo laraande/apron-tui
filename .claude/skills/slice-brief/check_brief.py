@@ -48,8 +48,8 @@ ANY_DECISION = re.compile(r"\bB[0-9]+\b")
 # in backticks (`go.mod`, `.claude/settings.json`, `internal/x/CLAUDE.md`).
 # A mention in prose is not a file to change, and passes.
 PROTECTED = re.compile(
-    r"^(?:(?:.*/)?CLAUDE(?:\.local)?\.md|\.claude(?:/.*)?|\.mcp\.json|Makefile|tools(?:/.*)?"
-    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|protocol/?)$"
+    r"^(?:(?:.*/)?CLAUDE(?:\.local)?\.md|\.claude(?:/.*)?|\.mcp\.json|(?:GNU)?Makefile|tools(?:/.*)?"
+    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|go\.work(?:\.sum)?|vendor(?:/.*)?|protocol/?)$"
 )
 
 # A best-effort scan for the common leaks, not a guarantee: a host written
