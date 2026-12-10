@@ -163,7 +163,12 @@ Rules for the parts:
     in a later PR); an `hc` item when the
     slice changes what the UI shows (CLAUDE.md, Testing standard); a
     `by-hand` item when the row asks for a check by hand; a hostile-data
-    item ([S-M11]) for every new path server bytes take to the screen;
+    item ([S-M11]) for every new path server bytes take to the screen,
+    whose test sends a payload of `internal/testutil/hostile` (`All`,
+    or `JSON(All)` in a frame) and checks the output with
+    `hostile.Check`, never hostile text of its own, and asserts a
+    marker after the payload is drawn (a paste into a one-line field
+    removes the payload's CR, or the paste ends there);
     the help item (`TestHelpListsWorkingBindings`) for every new key,
     and for a key that does something new where it already worked.
 - **Nothing private**: no tokens, credentials, claude.ai links, session
