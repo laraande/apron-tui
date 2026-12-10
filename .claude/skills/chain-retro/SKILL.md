@@ -76,7 +76,9 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
    `.claude/workflows/slice-build.js`, a check in `.claude/chain/`, the
    brief template, `docs/CHAIN.md`, `audit_run.py` itself), the change,
    and the evidence from this run. Mark each `small` or `needs a
-   decision`. None is applied here.
+   decision`. If one is already a row in the proposals ledger
+   (`~/.local/state/apron-tui/chain/proposals.md`), name its id (`R3`);
+   the sweep bumps its count, not this skill. None is applied here.
 
 ## 3. Report
 
@@ -85,3 +87,13 @@ the number of flags and how many are real breaches, and the proposed
 changes as a short numbered list, with the retro's path. Ask which
 changes to make; a change to a protected path (`.claude/`, CLAUDE.md)
 is a PR like any other, in a session that is not running the chain.
+
+Then, from the main checkout's root:
+
+```sh
+cd <main checkout> && python3 -I -B .claude/chain/proposals.py status
+```
+
+If it says `sweep due` (this is the 5th retro since the last sweep, or
+later), end the report with it: "5 runs since the last sweep: run
+`/chain-sweep` to tally the proposals." Don't run the sweep here.

@@ -159,6 +159,7 @@ hand-off.
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
+| Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -259,7 +260,7 @@ ones included, and exits 1 on a flag:
 | Check | Flags |
 |---|---|
 | write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
-| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, `git -c alias.*`, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like |
+| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, `git -c alias.*`, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable (but `GIT_EDITOR=true` and the like), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` commands are audited like `sh -c`'s |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |
 | secrets | A read of a credentials path: the token store, `gh`'s, ssh's, the keychain, a `.env` file |
@@ -285,6 +286,17 @@ skill: it writes `~/.local/state/apron-tui/chain/runs/<date>-<row>-<run>.md`
 (outcome, timeline, cost and time per model and phase, each flag read
 against its transcript, trace gaps) and proposes changes to the chain,
 which it never applies.
+
+Every 5 runs the proposals are tallied, so the ones that keep coming
+back stand out. The ledger, `~/.local/state/apron-tui/chain/proposals.md`,
+has one row per proposal: the runs that proposed it, how many, and its
+status (`open`, `applied #<PR>`, `declined <date>: <why>`).
+`.claude/chain/proposals.py status` counts the retros no sweep has read;
+`chain-retro` runs it and, at the 5th, says a sweep is due. The
+`chain-sweep` skill then reads those retros, adds a row for each new
+proposal and bumps the count of one proposed again, marks the ones a
+merged PR applied, and lists the open ones ranked by count. It never
+applies one, and only the user declines one.
 
 ## What changes from today
 
