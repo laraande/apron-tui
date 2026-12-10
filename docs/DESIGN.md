@@ -131,6 +131,15 @@ Rules that tests enforce (an import-graph test in `internal/`):
 - A package under `internal/testutil/` is imported only from `_test.go`
   files (or another testutil package). `hostile` imports only the
   standard library, so any package's tests can use it, `sanitize`'s too.
+- No source, script, workflow, doc, template or mockup file git tracks
+  (`.go`, `.py`, `.md`, `.sh`, `.js`, `.mjs`, `.yml`, `.yaml`, `Makefile`,
+  `.tmpl`, `.hc`, `.html`, `.json`; outside `protocol/`) holds a raw control or bidi
+  character: C0 but tab and newline, DEL, C1, the bidi controls of
+  §9.1 step 4, a BOM, U+2028 or U+2029, or invalid UTF-8, in code,
+  comments and identifiers alike (staticcheck ST1018 checks Go string
+  literals only). Such a character is written as an escape. Golden
+  files hold real escape sequences on purpose and are not checked;
+  zero-width characters are allowed (emoji need ZWJ).
 - `ui` never touches a `proto.Conn`. It talks to `client` through commands and
   events (D§3).
 - Only `sanitize` can construct `sanitize.Safe`, the type that `render` and the
