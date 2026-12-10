@@ -734,11 +734,21 @@ class PrepareTest(unittest.TestCase):
         self.assertIn("prepare", r.stderr)
 
 
+class RedTestPathTest(unittest.TestCase):
+    def test_red_test_path(self):
+        for p in ("pkg/a_test.go", "internal/ui/testdata/x.golden", "internal/x/tools/a_test.go"):
+            self.assertTrue(cv.red_test_path(p), p)
+        # Never in a protected path, in any case (the push gate's list).
+        for p in ("pkg/a.go", "tools/handcheck/x_test.go", "Tools/x_test.go", ".Claude/chain/x_test.go",
+                  "Docs/Chain/testdata/x", "protocol/x_test.go", "Vendor/a/a_test.go"):
+            self.assertFalse(cv.red_test_path(p), p)
+
+
 class AgentTest(unittest.TestCase):
     def test_agent_names_every_protected_path(self):
         with open(AGENT) as f:
             text = f.read()
-        names = sorted(cv.push_gate.PROTECTED_FILES) + list(cv.push_gate.PROTECTED_DIRS) + ["CLAUDE.md"]
+        names = sorted(cv.push_gate.PROTECTED_FILES) + list(cv.push_gate.PROTECTED_DIRS) + ["CLAUDE.md", "CLAUDE.local.md"]
         for n in names:
             self.assertIn("`%s`" % n, text, "validator.md does not name the protected path %s" % n)
 

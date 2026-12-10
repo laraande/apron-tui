@@ -220,6 +220,15 @@ class Refusals(Base):
                             "- No new module (go.mod unchanged); the hc rule (CLAUDE.md, Testing standard).")
         self.assertEqual(self.problems(text), [])
 
+    def test_protected_paths_in_any_case(self):
+        # The push gate's list (is_protected), so case is ignored: a Mac
+        # checkout puts .Claude/x in .claude/, and Claude Code reads claude.md.
+        # A folder named alone counts, and so does GNUmakefile.
+        for path in (".Claude/x", "makefile", "Docs/Chain/x.md", "Internal/ui/claude.md", "GO.MOD", ".GitHub/workflows/ci.yml",
+                     "GNUmakefile", "internal/x/CLAUDE.local.md", "tools", ".claude", "Protocol/", "docs/chain"):
+            text = GOOD.replace("- `internal/ui`: the history and the popup.", "- `internal/ui`: the history; and `%s`." % path)
+            self.assertProblem(text, "names a protected path")
+
     def test_headings_in_a_code_block(self):
         for fence in ("```", "~~~"):
             text = GOOD.replace("Ctrl+R searches what was sent in this run (DESIGN §8.3).", "Ctrl+R searches.\n\n%smarkdown\n## Not a section\n%s" % (fence, fence))

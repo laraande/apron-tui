@@ -29,6 +29,7 @@ user has not agreed is never built from. Standard library only.
 """
 
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -59,13 +60,21 @@ CRITERION = re.compile(
 )
 DECISION = re.compile(r"^- \*\*(B[0-9]+)\*\* ")
 ANY_DECISION = re.compile(r"\bB[0-9]+\b")
-# The protected paths of docs/CHAIN.md, Safety, as a file the brief names
-# in backticks (`go.mod`, `.claude/settings.json`, `internal/x/CLAUDE.md`).
-# A mention in prose is not a file to change, and passes.
-PROTECTED = re.compile(
-    r"^(?:(?:.*/)?CLAUDE(?:\.local)?\.md|\.claude(?:/.*)?|\.mcp\.json|(?:GNU)?Makefile|tools(?:/.*)?"
-    r"|handcheck/handcheck\.conf|\.github(?:/.*)?|go\.mod|go\.sum|go\.work(?:\.sum)?|vendor(?:/.*)?|docs/chain(?:/.*)?|protocol/?)$"
-)
+
+
+def _load_push_gate():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", "push-gate.py")
+    spec = importlib.util.spec_from_file_location("push_gate", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# The protected paths of docs/CHAIN.md, Safety: the push gate's list, in
+# any case, as a file or folder the brief names in backticks (`go.mod`,
+# `.claude/settings.json`, `internal/x/CLAUDE.md`, `tools`). A mention in
+# prose is not a file to change, and passes.
+is_protected = _load_push_gate().is_protected
 
 # A best-effort scan for the common leaks, not a guarantee: a host written
 # without a scheme, or a token in an unknown format, passes. The author and
@@ -367,7 +376,7 @@ def check(path, plan_path, draft=False):
     if items and re.search(r"internal/(?:ui|render)\b", code) and "hc" not in all_kinds:
         problems.append("the Code section names internal/ui or internal/render, but no item has 'hc' evidence (a handcheck/*.hc check)")
     build = code + "\n" + "\n".join(b["body"].get("Checklist", []))
-    hits = sorted({t.strip() for t in re.findall(r"`([^`\n]+)`", build) if PROTECTED.match(t.strip())})
+    hits = sorted({t.strip() for t in re.findall(r"`([^`\n]+)`", build) if is_protected(t.strip())})
     if hits:
         problems.append("the Code section or the Checklist names a protected path (%s); a slice never changes one (docs/CHAIN.md, Safety): put the need in Stop and ask" % ", ".join(hits))
 

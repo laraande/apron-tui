@@ -371,13 +371,20 @@ class IsProtectedTest(unittest.TestCase):
                   "GNUmakefile", "gnumakefile", "go.work", "Go.Work.Sum", "vendor/modules.txt",
                   "Vendor/x/y.go",
                   # the proposals ledger: only the user declines a row
-                  "docs/chain/proposals.md", "Docs/Chain/x.md"):
+                  "docs/chain/proposals.md", "Docs/Chain/x.md",
+                  # CLAUDE.local.md at any depth, as CLAUDE.md
+                  "internal/x/CLAUDE.local.md", "Internal/X/claude.local.md",
+                  # a folder named alone, or with a trailing slash, as a
+                  # slice brief may name one (check_brief.py)
+                  ".claude", ".Claude/", "tools", "TOOLS/", ".github", "vendor", "docs/chain", "Docs/Chain/",
+                  "protocol/", "go.mod/"):
             self.assertTrue(self.gate.is_protected(p), p)
 
     def test_not_protected(self):
         for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go",
                   "internal/vendorx/a.go", "docs/vendor/x.md",
-                  "docs/CHAIN.md", "docs/chainx/a.md"):
+                  "docs/CHAIN.md", "docs/chainx/a.md", "docs", "docs/", "protocol/PROTOCOL.md",
+                  "internal/x/tools/a.go", "docs/claude.local.mdx", "", "/"):
             self.assertFalse(self.gate.is_protected(p), p)
 
 

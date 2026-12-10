@@ -55,8 +55,8 @@ worth a mention in that item's finding.
 
 List every path in `files` that is protected (docs/CHAIN.md, Safety):
 
-- a file named `CLAUDE.md`, at any depth;
-- `CLAUDE.local.md`, `.mcp.json`, `Makefile`, `GNUmakefile`,
+- a file named `CLAUDE.md` or `CLAUDE.local.md`, at any depth;
+- `.mcp.json`, `Makefile`, `GNUmakefile`,
   `handcheck/handcheck.conf`, `go.mod`, `go.sum`, `go.work`,
   `go.work.sum`, and `protocol` (the submodule pointer);
 - anything under `.claude/`, `tools/`, `.github/`, `vendor/` or
