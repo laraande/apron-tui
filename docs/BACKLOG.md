@@ -145,6 +145,24 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** say what was printed when it isn't a commit id, with a test.
   Tooling hand PR.
 
+### An edit of an older message in an unopened thread marks it unread
+
+- **What goes wrong:** a later snapshot (an edit, a move, a server
+  update) of a message from before the start, arriving live in a thread
+  you haven't opened, counts as unread: the thread gets the unread mark,
+  and opening it puts "new messages" above messages already seen
+  (internal/client/unread.go: a direct room counts by `message_id` from
+  `R` 0).
+- **Where seen:** reproduced 2026-12-10 against aprond v11, in the
+  read-state log's hand check (#162: `counted … "edit":true "r":0`), and
+  earlier by hand. NOTES N96, "Known bug".
+- **Severity:** medium: misleading unread marks and dividers; nothing
+  is lost.
+- **Fix:** fix lane. The brief and the red test
+  (`TestN96_DirectRoomEditOfOlderMessageIsRead`) wait uncommitted on
+  `fix/thread-edit-unread`, until a few days of `reads.log` show whether
+  this explains the unpredictable divider.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
