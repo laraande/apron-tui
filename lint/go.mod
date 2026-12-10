@@ -1,6 +1,6 @@
 module github.com/laraande/apron-tui/lint
 
-go 1.27.4
+go 1.27.5
 
 require github.com/golangci/golangci-lint/v2 v2.16.0
 
