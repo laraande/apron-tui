@@ -199,6 +199,7 @@ let toolsN = 0
 function tools() {
   const d = OUT + '/tools-' + (++toolsN)
   // `|| exit`: a failed copy stops the command, whatever follows it.
+  // audit_run.py's TOOLS_COPY knows this text (test_tools_copy_matches_the_workflow).
   return { cmd: '{ mkdir ' + sq(d) + ' && git archive ' + TOOLS + ' .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C ' + sq(d) + '; } || exit 3; ',
     cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py' }
 }

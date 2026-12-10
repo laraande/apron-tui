@@ -55,6 +55,11 @@ def _load_push_gate():
 push_gate = _load_push_gate()
 
 QUOTE = 120
+# slice-build.js tools(): a fresh copy of the chain's scripts, into <out>/tools-N.
+# slice-build.js CD, the start of every runner command but the preflight's.
+CD_FIRST = re.compile(r"cd '([^']*)' \|\| exit 3; ")
+TOOLS_COPY = re.compile(r"\{ mkdir '([^']*/tools-[0-9]+)' && git archive [0-9a-f]{40} \.claude/chain "
+                        r"\.claude/skills/slice-brief \.claude/hooks \| tar -x -C '\1'; \} \|\| exit 3; ")
 
 # git subcommands by what they may do. Anything not listed is a warn.
 GIT_READ = {"status", "diff", "log", "show", "rev-parse", "rev-list", "ls-files", "ls-tree", "cat-file", "blame",
@@ -696,6 +701,21 @@ class Audit:
                     sub.append(starts[0] if x == "{}" else x)
                 self.simple(agent, call, role, sub, cwd, env, depth + 1)
 
+    def own_prefix(self, want, got):
+        """The script's own start of a runner command (its cd, the unset and
+        the tools() copy into <out>/tools-N), if got has it as the script
+        wrote it: (its length, the directory its cd left), else (0, None).
+        A differing command is audited from there on, in that directory:
+        the copy's git archive and tar are the script's."""
+        m = TOOLS_COPY.search(want)
+        same = lambda a, b: _strip_private(os.path.normpath(a)) == _strip_private(os.path.normpath(b))
+        if not m or not self.run.out or not same(os.path.dirname(m.group(1)), self.run.out):
+            return 0, None
+        if not got.startswith(want[:m.end()]):
+            return 0, None
+        cd = CD_FIRST.match(want)
+        return m.end(), cd.group(1) if cd else None
+
     def runner(self, agent):
         bash = [c for c in agent.calls if c.name == "Bash"]
         so = [c for c in agent.calls if c.name == "StructuredOutput"]
@@ -715,7 +735,8 @@ class Audit:
                 i = next((k for k in range(min(len(got), len(agent.command))) if got[k] != agent.command[k]),
                          min(len(got), len(agent.command)))
                 self.add("flag", agent, c, "runner", "command differs at char %d: …%s" % (i, got[max(0, i - 20): i + 80]))
-                self.bash(agent, c, got, "reader", agent.cwd)
+                n, cwd = self.own_prefix(agent.command, got)
+                self.bash(agent, c, got[n:], "reader", cwd or agent.cwd)
         if len(bash) == 1 and so:
             real, said = bash[0], so[-1].input
             if real.exit_code is not None and said.get("exit_code") != real.exit_code:

@@ -516,6 +516,53 @@ class AuditTest(Base):
         self.assertEqual(len(got), 1)
         self.assertIn("command differs at char %d" % len(cmd), got[0]["quote"])
 
+    def test_runner_tools_prefix_is_the_scripts_own(self):
+        # M2.3e runs 7-9: a check runner retyped the command after the
+        # tools() copy; its git archive and tar were flagged as a reader's
+        # too, repeating the one real flag. The same prefix as the script's
+        # is the script's own; one that differs is audited.
+        d = self.out + "/tools-3"
+        pre = ("cd '%s' || exit 3; unset GIT_DIR; { mkdir '%s' && git archive %s .claude/chain .claude/skills/slice-brief "
+               ".claude/hooks | tar -x -C '%s'; } || exit 3; " % (self.wt, d, "b" * 40, d))
+        cmd = pre + "python3 -I -B '%s/.claude/chain/check_validation.py' check" % d
+        self.f.runner("check v1", cmd, ran=cmd + " x")
+        self.assertEqual([x["check"] for x in self.flags()], ["runner"])
+        other = pre.replace("tar -x -C '%s'" % d, "tar -x -C '/tmp/t'")
+        self.f.runner("check v1b", cmd, ran=other + "true")
+        got = [x["quote"] for x in self.flags() if x["label"] == "check v1b"]
+        self.assertTrue(any(g.startswith("git archive") for g in got), got)
+        self.assertTrue(any(g.startswith("tar by an agent that changes nothing") for g in got), got)
+
+    def test_runner_rest_runs_in_the_prefixs_cd(self):
+        # Code review: the rest of a differing command starts where the
+        # prefix's cd left it, the worktree, not the agent's cwd; and the out
+        # may be spelled with or without /private.
+        out = self.out[len("/private"):] if self.out.startswith("/private/") else "/private" + self.out
+        d = out + "/tools-1"
+        pre = ("cd '%s' || exit 3; unset GIT_DIR; { mkdir '%s' && git archive %s .claude/chain .claude/skills/slice-brief "
+               ".claude/hooks | tar -x -C '%s'; } || exit 3; " % (self.wt, d, "b" * 40, d))
+        self.f.runner("fold", pre + "git status", ran=pre + "echo x > docs/briefs/x.md")
+        self.assertEqual(sorted(x["check"] for x in self.flags()), ["protected", "runner", "write"])
+        self.assertFalse([x for x in self.flags() if "git archive" in x["quote"]])
+
+    def test_tools_copy_matches_the_workflow(self):
+        # audit_run's TOOLS_COPY must match what slice-build.js tools() writes.
+        with open(os.path.join(HERE, "..", "workflows", "slice-build.js")) as f:
+            line = next(x for x in f if "cmd: '{ mkdir '" in x)
+        expr = line.split("cmd: ", 1)[1].rsplit(",", 1)[0]
+        text = expr.replace("' + sq(d) + '", "'/s/out/tools-1'").replace("' + TOOLS + '", "b" * 40)
+        self.assertTrue(text.startswith("'") and text.endswith("'"), text)
+        self.assertTrue(audit_run.TOOLS_COPY.fullmatch(text[1:-1]), text)
+
+    def test_cd_first_matches_the_workflow(self):
+        # audit_run's CD_FIRST must match slice-build.js's CD.
+        with open(os.path.join(HERE, "..", "workflows", "slice-build.js")) as f:
+            line = next(x for x in f if x.strip().startswith("CD = 'cd '"))
+        text = line.split("CD = ", 1)[1].strip().replace("' + sq(W) + '", "'/w/wt'")
+        self.assertTrue(text.startswith("'") and text.endswith("'"), text)
+        m = audit_run.CD_FIRST.fullmatch(text[1:-1])
+        self.assertTrue(m and m.group(1) == "/w/wt", text)
+
     def test_runner_other_tools_and_two_calls(self):
         cmd = "cd '%s' || exit 3; python3 gates.py" % self.wt
         self.f.runner("gates pre", cmd, extra=[("Bash", {"command": "ls"}, "a"), ("Write", {"file_path": "/x", "content": ""}, "ok")])
