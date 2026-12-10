@@ -59,13 +59,13 @@ func wsDial(raw string, timeout time.Duration) (*wsConn, error) {
 	req := "GET " + path + " HTTP/1.1\r\nHost: " + u.Host +
 		"\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + key +
 		"\r\nSec-WebSocket-Version: 13\r\n\r\n"
-	c.SetDeadline(time.Now().Add(timeout))
+	_ = c.SetDeadline(time.Now().Add(timeout)) // a failure surfaces in the next read or write
 	if _, err := io.WriteString(c, req); err != nil {
 		c.Close()
 		return nil, err
 	}
 	r := bufio.NewReader(c)
-	resp, err := http.ReadResponse(r, &http.Request{Method: "GET"})
+	resp, err := http.ReadResponse(r, &http.Request{Method: http.MethodGet})
 	if err != nil {
 		c.Close()
 		return nil, err
@@ -79,7 +79,7 @@ func wsDial(raw string, timeout time.Duration) (*wsConn, error) {
 		c.Close()
 		return nil, fmt.Errorf("%s: wrong Sec-WebSocket-Accept", raw)
 	}
-	c.SetDeadline(time.Time{})
+	_ = c.SetDeadline(time.Time{}) // a failure surfaces in the next read or write
 	return &wsConn{c: c, r: r}, nil
 }
 
@@ -116,7 +116,7 @@ func (w *wsConn) writeFrame(op byte, payload []byte) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	// A peer that stops reading must not block every later write.
-	w.c.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	_ = w.c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	masked := make([]byte, n)
 	for i, b := range payload {
 		masked[i] = b ^ mask[i%4]
@@ -132,7 +132,7 @@ var errClosed = errors.New("websocket closed")
 // Read returns the next text message. It answers pings, skips pongs, and
 // joins fragments.
 func (w *wsConn) Read(deadline time.Time) ([]byte, error) {
-	w.c.SetReadDeadline(deadline)
+	_ = w.c.SetReadDeadline(deadline) // a failure surfaces in the read below
 	var msg []byte
 	for {
 		fin, op, payload, err := w.readFrame()
@@ -209,6 +209,6 @@ func (w *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
 
 // Close sends a close frame and closes the connection.
 func (w *wsConn) Close() error {
-	w.writeFrame(0x8, []byte{0x03, 0xe8})
+	_ = w.writeFrame(0x8, []byte{0x03, 0xe8}) // best effort: the close below follows regardless
 	return w.c.Close()
 }

@@ -41,7 +41,7 @@ var postComment = func(n, body string) (string, error) {
 	cmd.Env = cleanGitEnv(os.Environ())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("gh pr comment: %v: %s", err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("gh pr comment: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	// gh prints the comment's URL (and, in some versions, hints).
 	for _, l := range strings.Split(string(out), "\n") {
@@ -113,7 +113,7 @@ func offerComment(mode, n, site string, reps []*report, broken []scenarioErr, st
 	}
 	if err := checkPublic(runText); err != nil {
 		if mode == "yes" {
-			return fmt.Errorf("%w: %v", errNotPosted, err)
+			return fmt.Errorf("%w: %w", errNotPosted, err)
 		}
 		return err
 	}
@@ -130,7 +130,7 @@ func offerComment(mode, n, site string, reps []*report, broken []scenarioErr, st
 	url, edited, err := postRun(n, body, reportEntry(reps, broken), site)
 	if err != nil {
 		if mode == "yes" {
-			return fmt.Errorf("%w: %v", errNotPosted, err)
+			return fmt.Errorf("%w: %w", errNotPosted, err)
 		}
 		return err
 	}

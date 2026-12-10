@@ -139,7 +139,7 @@ var repoInfo = func(slug string) (fork, public bool, err error) {
 	cmd.Env = cleanGitEnv(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
-		return false, false, fmt.Errorf("gh repo view %s: %v", slug, err)
+		return false, false, fmt.Errorf("gh repo view %s: %w", slug, err)
 	}
 	var v struct {
 		IsFork     bool   `json:"isFork"`
@@ -326,7 +326,7 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 	}
 	runnerCommit, err := git(o.runner, "rev-parse", "--verify", "HEAD")
 	if err != nil || !hex40.MatchString(runnerCommit) {
-		return nil, fmt.Errorf("the runner's commit: %v", err)
+		return nil, fmt.Errorf("the runner's commit: %w", err)
 	}
 	if st, err := git(o.runner, "status", "--porcelain", "--", "tools/handcheck", "handcheck/handcheck.conf", "Makefile", "go.mod", "go.sum"); err != nil || st != "" {
 		why("the runner checkout has changes in tools/handcheck, handcheck.conf, the Makefile, go.mod or go.sum: commit them, or run from a clean checkout of main")
@@ -385,7 +385,7 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 		Started: first.start.Format(time.RFC3339),
 		Again:   "make handcheck PR=" + o.pr,
 	}
-	fmt.Sscanf(o.pr, "%d", &rec.PullRequest)
+	_, _ = fmt.Sscanf(o.pr, "%d", &rec.PullRequest) // a non-numeric PR leaves 0
 	url := ""
 	if slug != "" {
 		url = pagesURL(repoURL, rec.PullRequest, head[:12]+"/"+first.start.Format("20060102-150405")+"-"+name)

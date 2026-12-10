@@ -23,7 +23,7 @@ func TestRedrawKeepsOnlyTextStyles(t *testing.T) {
 func TestWriteReportKeepsTheNewest(t *testing.T) {
 	dir := t.TempDir()
 	for i := range keepReports + 3 {
-		os.MkdirAll(filepath.Join(dir, fmt.Sprintf("2000010%d-000000-old%02d", 1, i)), 0o700)
+		mustMkdirAll(t, filepath.Join(dir, fmt.Sprintf("2000010%d-000000-old%02d", 1, i)), 0o700)
 	}
 	rep := report{Scenario: "handcheck/m.hc", Checks: []checkReport{
 		{Label: "setup", Status: "pass"},
@@ -76,9 +76,9 @@ func TestRecordShowsJudgedScreens(t *testing.T) {
 
 func TestWriteReportTwiceInOneSecondAndLeavesOtherFolders(t *testing.T) {
 	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, "0-keep"), 0o700)
+	mustMkdirAll(t, filepath.Join(dir, "0-keep"), 0o700)
 	for i := range keepReports {
-		os.MkdirAll(filepath.Join(dir, fmt.Sprintf("20000101-0000%02d-old", i)), 0o700)
+		mustMkdirAll(t, filepath.Join(dir, fmt.Sprintf("20000101-0000%02d-old", i)), 0o700)
 	}
 	rep := report{Scenario: "m.hc", Checks: []checkReport{{Label: "setup", Status: "pass"}}}
 	p1, err := writeReport(dir, rep)

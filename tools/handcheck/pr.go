@@ -25,7 +25,8 @@ func git(dir string, args ...string) (string, error) {
 	out, err := cmd.Output()
 	if err != nil {
 		msg := err.Error()
-		if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
 			msg = strings.TrimSpace(string(ee.Stderr))
 		}
 		return "", fmt.Errorf("git %s: %s", strings.Join(args[:min(2, len(args))], " "), msg)
@@ -122,9 +123,9 @@ func prScenarios(checkout, head, baseRef, folder, dir string) ([]string, error) 
 	uerr := untar(tarball, dir)
 	// Read what untar left (all of it, when it refused an entry): git
 	// blocks on a full pipe, and Wait would wait for it forever.
-	io.Copy(io.Discard, tarball)
+	_, _ = io.Copy(io.Discard, tarball) // only drains the pipe; untar's error is reported
 	if err := cmd.Wait(); err != nil && uerr == nil {
-		return nil, fmt.Errorf("git archive %s: %v", head, err)
+		return nil, fmt.Errorf("git archive %s: %w", head, err)
 	}
 	if uerr != nil {
 		return nil, uerr

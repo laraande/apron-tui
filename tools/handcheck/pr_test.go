@@ -198,6 +198,7 @@ func TestRunnerHint(t *testing.T) {
 		t.Error("the hint hides the error")
 	}
 	// No hint: the runner unchanged, or another error.
+	//nolint:errorlint // the same error, not one wrapped with a hint
 	if runnerHint(parse, "80", "/c", false) != parse || runnerHint(errFailed, "80", "/c", true) != errFailed {
 		t.Error("hinted where it doesn't apply")
 	}
@@ -259,7 +260,7 @@ func TestWithPRRunner(t *testing.T) {
 		}
 		var out strings.Builder
 		err := run([]string{"with-pr-runner", "7", "-pr", "7", "-comment", "no"}, strings.NewReader(""), &out)
-		if err != childErr {
+		if err != childErr { //nolint:errorlint // passed through as it is, not wrapped
 			t.Errorf("err %v, want %v", err, childErr)
 		}
 		if gotDir != wt || strings.Join(gotArgs, " ") != "-pr 7 -comment no" {
@@ -273,7 +274,7 @@ func TestWithPRRunner(t *testing.T) {
 		}
 	}
 	// Something in the way: refused, and left alone.
-	os.MkdirAll(wt, 0o755)
+	mustMkdirAll(t, wt, 0o755)
 	err := run([]string{"with-pr-runner", "7", "-pr", "7"}, strings.NewReader(""), io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "in the way") {
 		t.Errorf("err %v", err)
@@ -308,12 +309,14 @@ func TestWithPRRunnerSurvivesCtrlC(t *testing.T) {
 	t.Cleanup(func() { runChild = orig })
 	runChild = func(string, []string, io.Reader, io.Writer) error {
 		// As Ctrl-C at the terminal: the runner gets it too, and stops.
-		syscall.Kill(os.Getpid(), syscall.SIGINT)
+		if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+			t.Fatal(err)
+		}
 		time.Sleep(200 * time.Millisecond)
 		return errors.New("signal: interrupt")
 	}
 	var out strings.Builder
-	run([]string{"with-pr-runner", "7", "-pr", "7"}, strings.NewReader(""), &out)
+	_ = run([]string{"with-pr-runner", "7", "-pr", "7"}, strings.NewReader(""), &out) // the interrupt makes it fail; only the cleanup is checked
 	if _, err := os.Stat(prWorktree(clone, "7")); !os.IsNotExist(err) {
 		t.Errorf("the worktree survived Ctrl-C:\n%s", out.String())
 	}
@@ -323,7 +326,7 @@ func TestChildErr(t *testing.T) {
 	exit := func(code int) error {
 		return exec.Command("sh", "-c", "exit "+strconv.Itoa(code)).Run()
 	}
-	if childErr(nil) != nil || childErr(exit(1)) != errFailed {
+	if childErr(nil) != nil || childErr(exit(1)) != errFailed { //nolint:errorlint // errFailed itself, not wrapped
 		t.Error("pass or a failed check mapped wrong")
 	}
 	if err := childErr(exit(2)); err == nil || errors.Is(err, errFailed) {
