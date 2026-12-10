@@ -40,7 +40,9 @@ func TestPrinterRaw(t *testing.T) {
 	p := New(&b)
 	p.SetRaw(true)
 	p.Printf("a %s", sanitize.Line("b"))
-	io.WriteString(p.Writer(), "c\nd\n")
+	if _, err := io.WriteString(p.Writer(), "c\nd\n"); err != nil {
+		t.Fatal(err)
+	}
 	p.SetRaw(false)
 	p.Printf("e")
 	if got := b.String(); got != "a b\r\nc\r\nd\r\ne\n" {
