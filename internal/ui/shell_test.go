@@ -36,6 +36,10 @@ func key(name string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyBackspace}
 	case "space":
 		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	case "alt+up":
+		return tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModAlt}
+	case "alt+down":
+		return tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModAlt}
 	}
 	if c, ok := strings.CutPrefix(name, "ctrl+"); ok {
 		return tea.KeyPressMsg{Code: rune(c[0]), Mod: tea.ModCtrl}
@@ -48,7 +52,7 @@ func key(name string) tea.KeyPressMsg {
 }
 
 func TestKeyHelper(t *testing.T) {
-	for _, n := range []string{"esc", "up", "down", "pgup", "pgdown", "enter", "backspace", "space", "ctrl+k", "ctrl+c", "alt+1", "i", "G", "?", "left", "right", "h", "l"} {
+	for _, n := range []string{"esc", "up", "down", "pgup", "pgdown", "enter", "backspace", "space", "ctrl+k", "ctrl+c", "alt+1", "alt+up", "alt+down", "i", "G", "?", "left", "right", "h", "l"} {
 		if got := key(n).String(); got != n {
 			t.Errorf("key(%q).String() = %q", n, got)
 		}

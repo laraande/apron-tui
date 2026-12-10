@@ -193,7 +193,9 @@ var bindings = []row{
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).
 	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}},
-	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}},
+	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
+	// Alt+Down step through it in the input.
+	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
 	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}},
 	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
 	// The input's editing keys (slice M2.3a, the mockup's smaller

@@ -2178,6 +2178,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
+| Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
@@ -2277,6 +2278,71 @@ A test walks the binding table and fails if an action has only extras.
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
   config restores the Slack habit: `Up` opens my last message for editing.
+- **Input history** (slice M2.3e, its brief's decisions; no mockup). What
+  Enter accepted in this run is saved, as typed: a post handed to the
+  outbox (`//topic` as `//topic`), and `/set return cr|lf` when it ran.
+  A line Enter refused (a command not sent, too long, no room, not
+  signed in) is not; a post that later fails, or is discarded with `x`,
+  stays. One history per room, keyed by the server's normalized address
+  (as the token store keys it), the account's `user_id` on it and the
+  room id; a post without a room (the placeholder pane of a server
+  without `rooms`) under that server and account's room-less key. Another
+  account on the same server sees none of it. The history follows the
+  account's `user_id` when it changes for the same person at this
+  terminal: the same account under a new `user_id` (§3.3.3 `old`, N70),
+  and a guest without a token, new at each connection (D§5.7). Its
+  entries move to the new `user_id`, merged per room, newest first, a
+  text in both listed once. A sign-in as another account still sees
+  none of the first's. On a server without `rooms`, the room-less
+  entries move, when it first learns rooms (from a message, or several
+  at once from the history probe), to the room the view moves to as the
+  placeholder pane goes, the first in the sidebar, where those posts
+  went (N6). When the server removes the account (§3.3.3), its history on
+  that server goes (N94). A text sent again in a
+  room moves to the top, listed once. A post accepted before the
+  account's `user_id` is known (a server without `rooms`, between its
+  server frame and the run's first sign-in) is not saved. In memory only
+  (§4.6), lost on quit. The total across rooms is at most
+  `input_history_mib` (D§8.14) in MiB of the saved text's bytes: a whole
+  number from 0 to 64, default 5, `0` turning the history off, any other
+  value keeping `config.toml` from loading, as a bad `away_after` does.
+  Past it the oldest entry goes, from whichever room
+  holds it, and an entry larger than the whole limit is not saved.
+  `Ctrl+R` in the input opens a search popup over the current room's
+  history, as a shell's: the mode `HISTORY`, in the switcher's box (near
+  the top, at most 60 columns with borders, 10 rows; under 60 columns the
+  whole screen above the status bar), the query line first, titled
+  `history`. The query matches a substring, case ignored, marked as the
+  switcher marks a match; rows are newest first, an empty query listing
+  every text. A row shows the line of the text that holds the match
+  (the first line for an empty query), after `… ` when it is not the
+  first, and ends with `↵ +2 lines` (`+1 line`; no arrow in ASCII) when
+  the text has more lines; a row too long is cut as the switcher's.
+  With no history in the room the box says `nothing sent yet` (with the
+  history off, `input history is off (input_history_mib = 0)`); with no
+  match, `no match`. `Up`/`Down` and `Ctrl+P`/`Ctrl+N` move the `▶`,
+  `Ctrl+R` moves to the next older match, typing and `Backspace` edit
+  the query, `Enter` puts the chosen text in the input in place of the
+  draft, the cursor at its end, and never sends; `Esc` closes and leaves
+  the draft as it was; `Ctrl+C` quits as anywhere. With text in the
+  draft the box's last line says `Enter replaces your draft`. The status
+  bar's hint is `Enter use · Esc close`. The box covers the pane, so the
+  room under it is not read, as under the switcher.
+  `Alt+Up`/`Alt+Down`, where the terminal reports them, step through the
+  current room's history in the input, as `Up`/`Down` in readline:
+  `Alt+Up` replaces the draft with the next older entry, `Alt+Down` with
+  the next newer, the cursor at its end, and past the newest the draft
+  held before the first step comes back. Any key that changes the draft
+  ends the walk: the edited text is the draft, the entry is unchanged,
+  and the next `Alt+Up` starts again from the newest. Switching rooms
+  ends it too, the room left keeping the recalled text as its draft.
+  Where `Alt+Up` does not arrive as one key, `Alt+<key>` as `Esc`, then
+  the key, stays. `Esc` then `Up` typed quickly through a multiplexer
+  can arrive as `Alt+Up` (the terminal input decodes both alike), and walks
+  the history when there is one. When there is nothing to step to (no
+  history in the room, the history off, or `Alt+Down` outside a walk),
+  the key is `Esc`, then the key, as for any `Alt` key without a
+  binding (D§8.2).
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
   `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13).
 - **`?` is an ordinary character in the input.** It opens help only in
@@ -3088,8 +3154,10 @@ it (D§7.1).
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
-  record, `away_after`, `idle_after`, `ascii`, and colour, in sections.
-  Name, value and source on one row, the source at the right
+  record, `away_after`, `idle_after`, `return_key` and `input_history_mib`
+  (Typing; slices M2.3a and M2.3e), `ascii`, and colour, in sections.
+  Name, value and source on one row (a name longer than its column,
+  `input_history_mib`, followed by one space), the source at the right
   (`config.toml` in bold, `default`, `locale`, `NO_COLOR`), or before what
   it does where it does not fit; what it does and the values it takes
   below, dim. A value set to its default in the file still says
@@ -3111,12 +3179,14 @@ it (D§7.1).
 - **Reload, `r`** (slice h2, decision 1A): reads `config.toml` again,
   off the update loop, with the checks of a start (the parse, the
   values, the ownership of V-S-7; not `servers.toml`, read at the start
-  only), and applies all of it or nothing. All five settings apply at
+  only), and applies all of it or nothing. Every setting applies at
   once: `notify` (the bell from the next message; `status` taken out
   clears the record, as on exit, and put back asks the terminal again),
   `notify_about` (the record counts again), `away_after` and
   `idle_after` (measured again from the last input or focus change; as
-  `r` and the editor's return are input, a new time starts from them), and `ascii`
+  `r` and the editor's return are input, a new time starts from them),
+  `return_key` (winning over `/set return`), `input_history_mib` (a
+  lower limit drops the oldest entries at once, D§8.3), and `ascii`
   (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`
   need a restart; the overlay says so. The overlay stays open and marks
   each setting that changed with a green `✓` (`*` in ASCII), with `✓

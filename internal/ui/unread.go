@@ -109,7 +109,7 @@ func (m *Shell) attended() bool {
 func (m *Shell) inView() bool {
 	return m.roomOf(m.cur) != nil && m.chosen && m.attended() &&
 		!slices.Contains(m.stack, modeSwitch) && !slices.Contains(m.stack, modeHelp) &&
-		!slices.Contains(m.stack, modePrefs)
+		!slices.Contains(m.stack, modePrefs) && !slices.Contains(m.stack, modeHistory)
 }
 
 // away is what the status bar says while the terminal is not attended

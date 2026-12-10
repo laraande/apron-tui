@@ -241,6 +241,20 @@ func TestSwitcherPaste(t *testing.T) {
 	}
 }
 
+// Typing edits the switcher's query with Caps Lock or Num Lock on, as in
+// the input (keys.go).
+func TestSwitcherQueryWithLocks(t *testing.T) {
+	servers, ev := roomServers()
+	m := shellWith(Options{}, 100, 26, servers, ev...)
+	keys(m, "ctrl+k")
+	feed(m, tea.KeyPressMsg{Code: 'O', Text: "O", Mod: tea.ModCapsLock},
+		tea.KeyPressMsg{Code: 'p', Text: "p", Mod: tea.ModNumLock},
+		tea.KeyPressMsg{Code: 'S', Text: "S", Mod: tea.ModCapsLock | tea.ModShift})
+	if string(m.query) != "OpS" {
+		t.Errorf("query %q, want %q", string(m.query), "OpS")
+	}
+}
+
 // The session's room events: a full listing replaces the rooms and keeps
 // the … of none that recovered; a partial one adds; a room_update joins,
 // updates and leaves; a room learned from a message only without a full

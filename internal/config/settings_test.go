@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/exp/golden"
 )
 
 // The starter file sets nothing (slice M2.2h6, decision 1A): it loads as
@@ -45,7 +47,7 @@ func TestTemplateEachLineLoads(t *testing.T) {
 			}
 			set := map[string]bool{"notify": c.Notify != nil, "notify_about": c.NotifyAbout != nil,
 				"away_after": c.AwayAfter != 0, "idle_after": c.IdleAfter != 0, "ascii": c.ASCII != nil,
-				"return_key": c.ReturnKey != ""}
+				"return_key": c.ReturnKey != "", "input_history_mib": c.InputHistoryMiB != nil}
 			if _, ok := set[s.Key]; !ok {
 				t.Fatalf("%s is not checked here: add it to set", s.Key)
 			}
@@ -212,4 +214,11 @@ func TestCreateUnsafeDir(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dir, ConfigFile)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("written: %v", err)
 	}
+}
+
+// The starter config.toml as written (slice M2.2h6), pinned whole so
+// that a change to the settings table shows in review (input_history_mib
+// in Typing, slice M2.3e).
+func TestTemplateGolden(t *testing.T) {
+	golden.RequireEqual(t, Template("1.2.3"))
 }

@@ -27,7 +27,7 @@ import (
 
 const (
 	prefsBoxMax = 76 // the box is at most this wide, borders included
-	prefsName   = 15 // the name column, with its gap
+	prefsName   = 15 // the name column, with its gap; a longer name has one space
 	prefsIndent = 4  // what a setting does, under it
 )
 
@@ -44,6 +44,7 @@ type Prefs struct {
 	ASCII                *bool
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
+	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
 	// Unknown is the keys of config.toml this build does not know
 	// (config.Config.Unknown): ignored, and named (slice M2.2h2).
 	Unknown []string
@@ -327,10 +328,14 @@ func (m *Shell) prefsRows(w int) []line {
 	// row, the source at the right, or before what it does where it does
 	// not fit; what it does below, dim.
 	setting := func(name string, value line, source, does string) {
-		lead := line{glyph("  "+fmt.Sprintf("%-*s", prefsName, name), stPlain)}
+		col := fmt.Sprintf("%-*s", prefsName, name)
+		if len(name) >= prefsName {
+			col = name + " " // input_history_mib (slice M2.3e)
+		}
+		lead := line{glyph("  "+col, stPlain)}
 		if slices.Contains(m.prefsApplied, name) {
 			// Changed by the last reload (decision 3A).
-			lead = line{glyph(m.glyphs().applied, stApplied), glyph(fmt.Sprintf("%-*s", prefsName, name), stApplied)}
+			lead = line{glyph(m.glyphs().applied, stApplied), glyph(col, stApplied)}
 		}
 		valW := max(w-lead.width(), 1)
 		// A value wider than its column wraps at its spaces, under itself.
@@ -414,6 +419,12 @@ func (m *Shell) prefsRows(w int) []line {
 				from = "/set, until quit"
 			}
 			setting(s.Key, plain(m.returnKeyName()), from, s.Does)
+		case "input_history_mib":
+			mib := config.DefaultInputHistoryMiB
+			if p.InputHistoryMiB != nil {
+				mib = *p.InputHistoryMiB
+			}
+			setting(s.Key, plain(fmt.Sprint(mib)), src(p.InputHistoryMiB != nil, "default"), s.Does)
 		default:
 			// A key added to the table and not drawn here: shown, so the
 			// overlay never leaves one out (TestPrefsListsEverySetting).

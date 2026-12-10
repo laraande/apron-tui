@@ -141,7 +141,7 @@ func TestHelpFilter(t *testing.T) {
 	}{
 		{"", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Send", "New line", "Selection mode", "Selection mode, input empty",
-			"Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
+			"Input history", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Edit config.toml, then apply it",
@@ -152,7 +152,7 @@ func TestHelpFilter(t *testing.T) {
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "New line", "Delete backward", "Delete the line"}},
+		{"ctrl+", []string{"Room switcher", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line"}},
 		{"room", []string{"Room switcher", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
 			"Room by number", "Last room", "Mute or unmute this room"}},
 		{"status", []string{"Your status, on a server's heading"}},

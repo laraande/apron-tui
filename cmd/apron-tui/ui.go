@@ -184,6 +184,13 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 	if len(later) > 0 {
 		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
 	}
+	// input_history_mib (slice M2.3e): unset is the UI's default, 0 off.
+	if n := cfg.InputHistoryMiB; n != nil {
+		opts.InputHistory = *n << 20
+		if *n == 0 {
+			opts.InputHistory = -1
+		}
+	}
 	opts.Prefs = uiPrefs(env, dir, cfg)
 	return opts
 }
@@ -213,6 +220,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII,
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
+		InputHistoryMiB: cfg.InputHistoryMiB,
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
 			pc := ui.PrefsChange{Changed: ch.Changed, At: ch.At, Settings: ch.Settings}

@@ -708,3 +708,47 @@ func TestLoadReturnKey(t *testing.T) {
 		}
 	}
 }
+
+// config.toml's input_history_mib (docs/DESIGN.md §8.3; slice M2.3e,
+// B4 and B5): a whole number from 0 to 64, 0 turning the history off;
+// unset is nil, the default 5; anything else keeps the file from
+// loading, with an error that names the file and the key.
+func TestLoadInputHistoryMiB(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want int // -1: unset
+		err  bool
+	}{
+		{"", -1, false},
+		{"input_history_mib = 5\n", 5, false},
+		{"input_history_mib = 0\n", 0, false},
+		{"input_history_mib = 64\n", 64, false},
+		{"input_history_mib = 65\n", 0, true},
+		{"input_history_mib = -1\n", 0, true},
+		{"input_history_mib = 2.5\n", 0, true},
+		{"input_history_mib = 5.0\n", 0, true},
+		{"input_history_mib = \"5\"\n", 0, true},
+		{"input_history_mib = true\n", 0, true},
+		{"input_history_mib = 99999999999999\n", 0, true},
+	} {
+		d := cfgDir(t)
+		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
+		c, err := Load(d)
+		if tc.err {
+			if err == nil || !strings.Contains(err.Error(), ConfigFile) || !strings.Contains(err.Error(), "input_history_mib must be a whole number of MiB from 0 to 64") {
+				t.Errorf("%q: err %v, want one naming %s and input_history_mib", tc.body, err, ConfigFile)
+			}
+			continue
+		}
+		got := -1
+		if c.InputHistoryMiB != nil {
+			got = *c.InputHistoryMiB
+		}
+		if err != nil || got != tc.want || slices.Contains(c.Unknown, "input_history_mib") {
+			t.Errorf("%q: InputHistoryMiB %d, unknown %v, err %v; want %d", tc.body, got, c.Unknown, err, tc.want)
+		}
+	}
+	if DefaultInputHistoryMiB != 5 || MaxInputHistoryMiB != 64 {
+		t.Errorf("default %d, max %d", DefaultInputHistoryMiB, MaxInputHistoryMiB)
+	}
+}

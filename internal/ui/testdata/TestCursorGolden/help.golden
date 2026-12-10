@@ -10,11 +10,12 @@
                     │   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line               │                    
 [1mHome Lab[m            │   [1mEsc[m                           Selection mode           │                    
 [2mhome.example[m        │   [1m↑[m                             Selection mode, input e… │                    
-[2m8 [m#rm-1a07d4        │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete backward          │                    
-[2m9 [m#rm-4f2a91        │   [1m←[m                             Cursor left              │                    
-[2m  [m#rm-8c11e0        │   [1m→[m                             Cursor right             │                    
-[2m  [m#rm-c07e3b        │   [1m↑[m                             Line above, in a draft   │                    
-[2m  [m#rm-f3d2a6        │   [1m↓[m                             Line below, in a draft   │                    
+[2m8 [m#rm-1a07d4        │   [1mCtrl+R[m[2m, [m[2mAlt+↑[m[2m, [m[2mAlt+↓[m          Input history            │                    
+[2m9 [m#rm-4f2a91        │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete backward          │                    
+[2m  [m#rm-8c11e0        │   [1m←[m                             Cursor left              │                    
+[2m  [m#rm-c07e3b        │   [1m→[m                             Cursor right             │                    
+[2m  [m#rm-f3d2a6        │   [1m↑[m                             Line above, in a draft   │                    
+                    │   [1m↓[m                             Line below, in a draft   │                    
                     │   [1mCtrl+U[m                        Delete the line          │                    
                     │                                                          │                    
                     │ [1mSelection mode (Esc)[m                                     │                    
@@ -37,7 +38,6 @@
                     │   [1m1-9[m                           Room by number           │                    
                     │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
                     │   [1mk[m[2m, [m[1m↑[m                          Row above                │                    
-                    │   [1mj[m[2m, [m[1m↓[m                          Row below                │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  
