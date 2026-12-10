@@ -12,6 +12,6 @@ func harden() {
 	var r syscall.Rlimit
 	if syscall.Getrlimit(syscall.RLIMIT_CORE, &r) == nil {
 		r.Cur = 0
-		syscall.Setrlimit(syscall.RLIMIT_CORE, &r)
+		_ = syscall.Setrlimit(syscall.RLIMIT_CORE, &r) // best effort hardening
 	}
 }

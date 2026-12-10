@@ -211,7 +211,7 @@ func (s *uiState) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if path, b, ok := s.take(); ok {
-		s.write(path, b)
+		_ = s.write(path, b) // closing: nothing left to report a failure to
 	}
 	s.release()
 }

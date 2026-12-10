@@ -26,8 +26,10 @@ func pipeTerm(t *testing.T) (stdTerminal, *os.File) {
 // readNext reads what is in r now, with a time limit.
 func readNext(t *testing.T, r *os.File) string {
 	t.Helper()
-	r.SetReadDeadline(time.Now().Add(2 * time.Second))
-	defer r.SetReadDeadline(time.Time{})
+	if err := r.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.SetReadDeadline(time.Time{}) }() // reset; the pipe may be closed by now
 	buf := make([]byte, 64)
 	n, err := r.Read(buf)
 	if err != nil {
@@ -44,7 +46,7 @@ func TestKeyReaderStopLeavesLaterInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Write([]byte("a"))
+	mustWrite(t, w, "a")
 	select {
 	case b := <-k.keys:
 		if string(b) != "a" {
@@ -58,7 +60,7 @@ func TestKeyReaderStopLeavesLaterInput(t *testing.T) {
 	if _, ok := <-k.keys; ok {
 		t.Fatal("keys not closed after stop")
 	}
-	w.Write([]byte("b"))
+	mustWrite(t, w, "b")
 	if got := readNext(t, term.f); got != "b" {
 		t.Errorf("the next reader got %q, want b", got)
 	}
@@ -73,7 +75,7 @@ func TestKeyReaderStopWithKeysNotTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 40 {
-		w.Write([]byte("x"))
+		mustWrite(t, w, "x")
 		time.Sleep(time.Millisecond)
 	}
 	done := make(chan struct{})
@@ -95,7 +97,7 @@ func TestSignInStopEndsReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop()
-	w.Write([]byte("next"))
+	mustWrite(t, w, "next")
 	if got := readNext(t, term.f); got != "next" {
 		t.Errorf("the next reader got %q", got)
 	}
@@ -116,7 +118,7 @@ func TestAskYesCancelledLeavesLaterInput(t *testing.T) {
 	if err := <-got; err == nil {
 		t.Fatal("no error after cancel")
 	}
-	w.Write([]byte("y\n"))
+	mustWrite(t, w, "y\n")
 	if s := readNext(t, term.f); s != "y\n" {
 		t.Errorf("the next reader got %q", s)
 	}

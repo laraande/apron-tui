@@ -234,8 +234,8 @@ func TestTailNoStoredAccount(t *testing.T) {
 func TestTailAddressFromServersTOML(t *testing.T) {
 	srv := fakeserver.Start(t)
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
-	os.WriteFile(filepath.Join(dir, "servers.toml"), []byte("[[server]]\naddress = \""+srv.URL+"\"\n"), 0o600)
+	mustMkdir(t, dir, 0o700)
+	mustWriteFile(t, filepath.Join(dir, "servers.toml"), []byte("[[server]]\naddress = \""+srv.URL+"\"\n"), 0o600)
 	r := startTail(t, dir, "--guest", "#general")
 	c := srv.Accept()
 	c.SendServer(`{"apron":11,"auth":["token"]}`)
@@ -248,10 +248,10 @@ func TestTailAddressFromServersTOML(t *testing.T) {
 // also when the address is on the command line.
 func TestTailRefusesUnsafeConfig(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(dir, 0o700)
+	mustMkdir(t, dir, 0o700)
 	p := filepath.Join(dir, "config.toml")
-	os.WriteFile(p, nil, 0o600)
-	os.Chmod(p, 0o666)
+	mustWriteFile(t, p, nil, 0o600)
+	mustChmod(t, p, 0o666)
 	r := startTail(t, dir, "--guest", "wss://chat.example/")
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), p) {
 		t.Errorf("exit %d: %s", code, r.stderr.String())

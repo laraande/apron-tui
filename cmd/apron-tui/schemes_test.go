@@ -826,7 +826,9 @@ func TestLoginStoredTokenChangedMeanwhile(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				h.Save(*tt.now)
+				if err := h.Save(*tt.now); err != nil {
+					t.Error(err) // not Fatal: the lock is still held
+				}
 				h.Unlock()
 			}
 			c.SendServer(passkeyServer)

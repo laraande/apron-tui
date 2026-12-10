@@ -72,7 +72,7 @@ func (t stdTerminal) MakeRaw() (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	return func() { term.Restore(int(t.f.Fd()), st) }, nil
+	return func() { _ = term.Restore(int(t.f.Fd()), st) }, nil // restoring on exit: nothing to do if it fails
 }
 
 // loginEnv is what login needs from outside, so tests can replace it.
@@ -151,7 +151,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 	tokenStdin := fs.Bool("token-stdin", false, "read the token to sign in with from stdin; on a terminal, it is asked for and not shown")
 	fs.BoolVar(&f.register, "register", false, "make a new account with a passkey, or add a passkey to the stored account")
 	fs.Usage = func() {
-		io.WriteString(fs.Output(), loginUsage)
+		_, _ = io.WriteString(fs.Output(), loginUsage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	pos, err := parseInterleaved(fs, args)
@@ -623,7 +623,7 @@ func startBrowser(url string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go cmd.Wait()
+	go func() { _ = cmd.Wait() }() // reap the browser opener; its exit status is not needed
 	return nil
 }
 

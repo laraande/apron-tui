@@ -95,7 +95,7 @@ func TestConfigArgs(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(home, ".config"), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(filepath.Join(home, ".config"), 0o700) })
+	restoreMode(t, filepath.Join(home, ".config"), 0o700)
 	code, _, stderr := configRun(t, home, "init")
 	if code != 1 || !strings.Contains(stderr, "~/.config/apron-tui") || !strings.Contains(stderr, "permission denied") {
 		t.Errorf("unwritable: code %d, stderr %q", code, stderr)

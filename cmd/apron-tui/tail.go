@@ -102,7 +102,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	var resume resumeFlag
 	fs.Var(&resume, "resume", "start each room where the last --resume run stopped, and save where this one stops; --resume=name keeps separate positions under name (default: default)")
 	fs.Usage = func() {
-		io.WriteString(fs.Output(), tailUsage)
+		_, _ = io.WriteString(fs.Output(), tailUsage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	pos, err := parseInterleaved(fs, args)
@@ -710,9 +710,9 @@ func validToken(t string) bool {
 
 // readTerminalToken prompts on stderr and reads one line without echo.
 func readTerminalToken(f *os.File, e *out.Printer) (string, error) {
-	io.WriteString(e.Writer(), "token (not shown): ")
+	_, _ = io.WriteString(e.Writer(), "token (not shown): ") // prompt text: nothing to do if it fails
 	b, err := term.ReadPassword(int(f.Fd()))
-	io.WriteString(e.Writer(), "\n")
+	_, _ = io.WriteString(e.Writer(), "\n") // prompt text: nothing to do if it fails
 	if err != nil {
 		return "", err
 	}
@@ -843,7 +843,7 @@ func text(m proto.Message) string {
 			Kind  string `json:"kind"`
 			Title string `json:"title"`
 		}
-		proto.Unmarshal(raw, &em)
+		_ = proto.Unmarshal(raw, &em) // a bad embed leaves the kind empty
 		kind := sanitize.Ident(em.Kind).String()
 		if kind == "" {
 			kind = "embed"

@@ -51,7 +51,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o, e := out.New(stdout), out.New(stderr)
 	fs := flag.NewFlagSet("apron-tui", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
-	fs.Usage = func() { io.WriteString(e.Writer(), usage) }
+	fs.Usage = func() { _, _ = io.WriteString(e.Writer(), usage) } // usage text: nothing to do if it fails
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
