@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
 // fakeSignIn is a sign-in that ends with out at once.
@@ -523,64 +522,15 @@ func TestSignInSanitizesUser(t *testing.T) {
 		return m
 	}
 	plain := signIn(SignInOutcome{User: &proto.User{UserID: "evil", Name: proto.Some("Eve")}, Notes: []string{"note"}})
-	m := signIn(SignInOutcome{User: &proto.User{UserID: "ev\x1b[2Jil", Name: proto.Some("Eve\x1b]0;pwned\x07\u202e")},
-		Notes: []string{"note\x1b[31m"}})
-	if got := m.notice.text.String(); strings.ContainsAny(got, "\x1b\x07\u202e") {
-		t.Errorf("notice %q", got)
-	}
-	controlFree(t, "signed in", screen(m), styles(screen(plain)))
-}
-
-// hostile is server text (or a paste) that tries to reach the terminal:
-// CSI, OSC, DCS, an SGR the view never draws, 8-bit CSI as a character
-// and as a lone byte, C0, DEL, C1, and bidi overrides and isolates.
-const hostile = "\x1b[2J\x1b]0;pwned\x07\x1bP+q\x1b\\" + hostileSGR + "\u009b6n\x9b6n\x08\x7f\u0085\u202e\u2066"
-
-// hostileSGR is styling the view never uses itself, so it is the server's
-// if it reaches the screen.
-const hostileSGR = "\x1b[1;38;5;199m"
-
-// viewSGR matches an SGR sequence.
-var viewSGR = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
-
-// styles returns the SGR sequences in the rendered view s: rendered from
-// plain text, they are the ones the view draws its own styles with.
-func styles(s string) map[string]bool {
-	set := map[string]bool{}
-	for _, sgr := range viewSGR.FindAllString(s, -1) {
-		set[sgr] = true
-	}
-	return set
-}
-
-// controlFree fails when the rendered view s holds an SGR sequence that
-// is not one of own (the view's styles), an ESC, a C0 control other than
-// newline, DEL, a C1 control, a bidi control, or invalid UTF-8: what
-// sanitize removes from a line (docs/DESIGN.md §9.1). A tab fails too:
-// sanitize keeps it only in a block, which the sign-in never draws.
-// It checks the raw view, before any ansi.Strip, which would hide a
-// hostile sequence among the view's own.
-func controlFree(t *testing.T, where, s string, own map[string]bool) {
-	t.Helper()
-	if strings.Contains(s, hostileSGR) {
-		t.Errorf("%s: the server's SGR reached the screen", where)
-	}
-	for _, sgr := range viewSGR.FindAllString(s, -1) {
-		if !own[sgr] {
-			t.Errorf("%s: %q on screen, which the view does not draw", where, sgr)
-			return
-		}
-	}
-	rest := []rune(viewSGR.ReplaceAllString(s, ""))
-	if !utf8.ValidString(s) {
-		t.Errorf("%s: invalid UTF-8 on screen", where)
-	}
-	for i, r := range rest {
-		bidi := (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) ||
-			r == 0x200e || r == 0x200f || r == 0x061c
-		if r != '\n' && (r < 0x20 || (r >= 0x7f && r <= 0x9f) || bidi) {
-			t.Errorf("%s: %U on screen, at %q", where, r, string(rest[max(0, i-20):min(len(rest), i+20)]))
-			return
+	// The note waits for a room (the notice counts it), so only the name
+	// and the user ID are drawn; each ends in a marker that must show.
+	m := signIn(SignInOutcome{User: &proto.User{UserID: "ev" + hostile.All + "IL", Name: proto.Some("Eve" + hostile.All + "END")},
+		Notes: []string{"note" + hostile.All}})
+	hostile.Check(t, "notice", m.notice.text.String(), nil)
+	hostile.Check(t, "signed in", screen(m), hostile.Styles(screen(plain)))
+	for _, w := range []string{"END (@ev", "IL)", "1 notice"} {
+		if !strings.Contains(m.notice.text.String(), w) || !strings.Contains(ansi.Strip(screen(m)), w) {
+			t.Errorf("%q not in the notice %q or on screen", w, m.notice.text.String())
 		}
 	}
 }
@@ -638,11 +588,13 @@ func TestSignInSanitizesServerText(t *testing.T) {
 		}, []string{"signed in as eve", "END"}},
 		{"pasted address", func(t *testing.T, h string) *Shell {
 			// With hostile, the field is not an address; that line's
-			// style is one the plain screen draws too.
+			// style is one the plain screen draws too. The field takes a
+			// paste's first line (docs/DESIGN.md §8.3), so hostile goes
+			// in without its CR.
 			m := shellWith(Options{}, 72, 18, nil)
-			feed(m, tea.PasteMsg{Content: "chat" + h + ".example"})
+			feed(m, tea.PasteMsg{Content: "chat" + strings.ReplaceAll(h, "\r", "") + "END"})
 			return m
-		}, []string{"Address › chat", ".example"}},
+		}, []string{"Address › chat", "END"}},
 		{"typed address", func(t *testing.T, h string) *Shell {
 			m := shellWith(Options{}, 72, 18, nil)
 			feed(m, tea.KeyPressMsg{Code: 'x', Text: "chat" + h + "END"})
@@ -682,8 +634,8 @@ func TestSignInSanitizesServerText(t *testing.T) {
 					t.Errorf("%q not on screen:\n%s", w, ansi.Strip(plain))
 				}
 			}
-			s := screen(tc.run(t, hostile))
-			controlFree(t, tc.name, s, styles(plain))
+			s := screen(tc.run(t, hostile.All))
+			hostile.Check(t, tc.name, s, hostile.Styles(plain))
 			for _, w := range tc.want {
 				if !strings.Contains(ansi.Strip(s), w) {
 					t.Errorf("hostile: %q not on screen:\n%s", w, ansi.Strip(s))

@@ -21,6 +21,7 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
+	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
 // syncBuf is a bytes.Buffer safe for the tail goroutine and the test.
@@ -191,7 +192,9 @@ func TestTailRoomFilterAndJSON(t *testing.T) {
 // labels, welcome, room titles, names, message text, and error messages
 // prints none of them.
 func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
-	const evil = `\u001b]0;pwned\u0007\u001b[2J\u009b31m\u202e\u2066`
+	// Each payload ends in a marker that must show, so the text after it
+	// was printed.
+	evil := hostile.JSON(hostile.All) + "~"
 	srv := fakeserver.Start(t)
 	r := startTail(t, "", "--guest", "--name", "x", srv.URL)
 	c := srv.Accept()
@@ -211,10 +214,8 @@ func TestTailHostileServerPrintsNoEscapes(t *testing.T) {
 		t.Errorf("exit %d after denied", code)
 	}
 	all := r.stdout.String() + r.stderr.String()
-	if strings.ContainsAny(all, "\x1b\x07\u009b\u202e\u2066") {
-		t.Errorf("escape or bidi control in output:\n%q", all)
-	}
-	for _, sub := range []string{"tail: T (", "Apron v12", "## <A> m", "<u> [k: t]", "signed in as G (@guest)", "tail: server: E", "signed out at 09:00:00: D"} {
+	hostile.Check(t, "tail", all, nil)
+	for _, sub := range []string{"tail: T~ (", "Apron v12", "##~ <A~> m", "~ [k~: t~]", "<u> [k~: t~]", "signed in as G~ (@guest~)", "tail: server: E~", "signed out at 09:00:00: D~"} {
 		if !strings.Contains(all, sub) {
 			t.Errorf("output lacks %q:\n%s", sub, all)
 		}
