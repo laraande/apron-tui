@@ -132,43 +132,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the opt-in test covers a new account, a sign-in, and both
   N59 addition paths, and CI runs it (or the PR says why not yet).
 
-### Shared hostile-text payloads and checker for tests
-
-- **What:** 27 test files in seven packages (mostly `internal/ui` and
-  `cmd/apron-tui`; also `internal/sanitize`, `auth`, `render`, `debuglog`
-  and `out`) each write their own hostile strings, each with its own
-  subset of ESC, CSI, OSC, C1 and bidi. The one reusable checker,
-  `controlFree` with the `hostile` payload in
-  `internal/ui/signin_test.go` (#137), is used only by the sign-in tests,
-  and being in a `_test.go` file, only `internal/ui` could use it. A
-  builder that writes a bidi character in a test may get the raw
-  character in the file instead of its `\u` escape (M2.3f's second
-  slice-build run, wf_077ac3cc-e6b; fixed only because staticcheck ST1018
-  failed the gates).
-- **Proposal:** a test-only package `internal/testutil/hostile`, beside
-  `fakeserver`:
-  - named payloads written once with escapes, together at least
-    everything today's `hostile` holds: `Bidi` (the set
-    `sanitize.isBidi` strips: U+202A–U+202E, U+2066–U+2069, U+200E,
-    U+200F, U+061C), `C0` (BS, BEL, CR, DEL, ...), `CSI`, `OSC` (titles,
-    OSC 52, OSC 8), other escapes (DCS, APC, PM, SOS, a bare ESC), `C1`
-    both as UTF-8 (`\u009b`) and as a raw byte (`\x9b`, invalid UTF-8),
-    and `All` combining them;
-  - `Check(t, where, out, allowedSGR)`: `controlFree` moved and exported,
-    failing on any control, C1 or bidi byte, invalid UTF-8, or an SGR the
-    plain render didn't have.
-
-  slice-brief's hostile-data item ([S-M11]) then names the package, so
-  the validator can look for its use. Existing tests move to it as
-  slices touch them, not in one rewrite.
-- **Why later:** any time, as a small test-only PR ("Other code" in
-  pr-ready's review table); slices adopt it after. The user agreed it on
-  2026-12-10, after the M2.3f run's fixer had to replace raw bidi bytes
-  with perl.
-- **Done when:** the package exists with its own tests; `internal/ui`'s
-  sign-in tests and the `tail`/`login` hostile-server tests use it;
-  slice-brief's hostile-data item names it.
-
 ### Hand-check reports on Pages, and an independent runner
 
 - **What:** a hand check (`make handcheck PR=<n>`) writes its report to
