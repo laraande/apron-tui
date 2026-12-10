@@ -1,17 +1,20 @@
 # Short names for the commands in CLAUDE.md. Each target is plain go and
 # git commands, so they still work without make.
 
-STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+# golangci-lint is pinned in lint/go.mod (Dependabot bumps it); it reads
+# .golangci.yml and runs staticcheck among its linters.
+GOLANGCI_LINT := go run -modfile=lint/go.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # A change to any of these needs the sign-in conformance run. The same list is
 # the paths filter of .github/workflows/conformance.yml and in docs/CONFORMANCE.md;
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check hooktest conform handcheck pi
+.PHONY: help check lint hooktest conform handcheck pi
 
 help:
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, staticcheck, govulncheck, hooktest"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest"
+	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
 	@echo "make handcheck            the hand-check scenarios this checkout adds or changes, as it is"
@@ -28,9 +31,16 @@ check:
 	git diff --exit-code go.mod go.sum
 	go vet ./...
 	go test -race ./...
-	go run $(STATICCHECK) ./...
+	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...
 	$(MAKE) --no-print-directory hooktest
+
+# lint/go.mod is tidy and on the Go version of go.mod (a Go bump changes both).
+lint:
+	go -C lint mod tidy -diff
+	@want=$$(sed -n 's/^go //p' go.mod); got=$$(sed -n 's/^go //p' lint/go.mod); \
+	if [ "$$want" != "$$got" ]; then echo "lint/go.mod says go $$got, go.mod go $$want: bump them together"; exit 1; fi
+	$(GOLANGCI_LINT) run ./...
 
 # The tests of the Claude Code hooks and skill scripts (python3, standard library only),
 # and of the slice-build workflow's paths (node, no packages).

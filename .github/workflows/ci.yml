@@ -69,8 +69,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          # The module cache also keeps golangci-lint's modules (lint/).
+          cache-dependency-path: |
+            go.sum
+            lint/go.sum
+      - name: golangci-lint
+        # The version in lint/go.mod (Dependabot bumps it) and the
+        # linters in .golangci.yml, staticcheck among them; the same
+        # command as `make check`.
+        run: make lint
       - name: go vet (darwin)
         # PRs and pushes run no macOS tests, so vet the darwin build
         # (harden_other.go and the other !linux files) here; it needs no

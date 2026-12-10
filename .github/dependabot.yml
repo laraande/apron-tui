@@ -3,7 +3,7 @@
 # security updates are on). Its pull requests run CI like any other and are
 # merged by hand (README, Development).
 #
-# Version updates come grouped, one pull request per ecosystem; security
+# Version updates come grouped, one pull request per entry below; security
 # updates are not grouped, so a fix is never held back by its group.
 # A version update waits 7 days after its release (cooldown; Dependabot's
 # default is 3): time for a hijacked release to be retracted or get an
@@ -36,6 +36,28 @@ updates:
       include: scope
     groups:
       go-modules:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  # golangci-lint, pinned in a module of its own (lint/go.mod, see
+  # lint/tools.go): its own pull request, apart from apron-tui's modules.
+  # Only its direct requirement, golangci-lint itself, gets version
+  # updates.
+  - package-ecosystem: gomod
+    directory: /lint
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    labels: [dependencies]
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      golangci-lint:
         applies-to: version-updates
         patterns: ["*"]
 

@@ -98,6 +98,7 @@ internal/ui/         Bubble Tea models only
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
 internal/testutil/hostile/      hostile server text (escapes, controls, bidi) and Check, for tests that draw server text
 tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md)
+lint/                a module of its own that pins golangci-lint (`make lint`, config in .golangci.yml); outside tools/, which is standard library only
 ```
 
 Dependency direction (an arrow means "imports"; nothing imports upward):
@@ -137,7 +138,7 @@ Rules that tests enforce (an import-graph test in `internal/`):
   character: C0 but tab and newline, DEL, C1, the bidi controls of
   §9.1 step 4, a BOM, U+2028 or U+2029, or invalid UTF-8, in code,
   comments and identifiers alike (staticcheck ST1018 checks Go string
-  literals only). Such a character is written as an escape. Golden
+  literals only, golangci-lint's bidichk only the bidi controls). Such a character is written as an escape. Golden
   files hold real escape sequences on purpose and are not checked;
   zero-width characters are allowed (emoji need ZWJ).
 - `ui` never touches a `proto.Conn`. It talks to `client` through commands and

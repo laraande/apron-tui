@@ -1,0 +1,67 @@
+# golangci-lint (https://golangci-lint.run): `make lint`, run by `make check`
+# and CI's lint job. The version is pinned in lint/go.mod, which Dependabot
+# bumps (README, Development). Each linter that is on is named here; a
+# finding is fixed, or turned off below with the reason.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # golangci-lint's standard set.
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # Bidi controls in Go source (Trojan Source). A second layer behind
+    # internal/archtest's raw-controls test, which also catches C0, C1, ESC,
+    # the BOM and the marks, in every source file and not only .go files.
+    - bidichk
+    # A //nolint names its linter and says why.
+    - nolintlint
+    # Typos only: no locale, so British and American spellings both pass.
+    - misspell
+    # http.StatusOK, http.MethodGet and the like, not their literals.
+    - usestdlibvars
+    # A value assigned and then overwritten before it is read.
+    - wastedassign
+    # Errors wrapped with %w and compared with errors.Is and errors.As.
+    - errorlint
+
+  settings:
+    staticcheck:
+      # The checks staticcheck runs on its own (its default), as before:
+      # golangci-lint's default would add the quick fixes (QF), which are
+      # editor suggestions, not findings.
+      checks:
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+        - -ST1023
+        - -QF*
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+  exclusions:
+    presets:
+      # Unchecked errors from Close, Flush, the Print functions, os.Remove
+      # and RemoveAll, and Setenv: by convention there is nothing to do
+      # with them (a failed write to stderr cannot be reported anywhere).
+      # Every other ignored error is written `_ =`, with a reason where it
+      # is not plain.
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  # Report every finding, not the first 50 per linter and 3 of a kind.
+  max-issues-per-linter: 0
+  max-same-issues: 0
