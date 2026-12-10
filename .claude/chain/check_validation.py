@@ -135,6 +135,24 @@ def pin(worktree, rel, base, brief_commit, head):
     other = [p for p in briefs_changed(worktree, base, brief_commit) if p != rel]
     if other:
         raise UsageError("the branch changes another brief before --brief-commit: %s" % ", ".join(other))
+    # The user agrees the brief by this SHA, and prepare() reads PLAN and the
+    # mockup at it too: from the brief's first commit through the pin, a
+    # commit changes the brief and nothing else. Commits before the first
+    # (a draft mockup PR's) were agreed on their own.
+    # The branch's own line (a merge's other side is not the branch's).
+    commits = [x.split() for x in git(worktree, "rev-list", "--first-parent", "--reverse", "--parents",
+                                      "%s..%s" % (base, brief_commit)).splitlines()]
+    seen = False
+    for c, *parents in commits:
+        if seen and len(parents) > 1:
+            raise UsageError("the merge %s comes between the brief's first commit and the pin: rebase "
+                             "the branch instead, with the brief first" % c[:12])
+        paths = [p for p in git(worktree, "diff-tree", "-z", "--root", "--no-commit-id", "--name-only", "-r",
+                                "--no-renames", "-m", c).split("\0") if p]
+        seen = seen or rel in paths
+        more = sorted(set(p for p in paths if p != rel))
+        if seen and more:
+            raise UsageError("brief commit %s changes more than the brief: %s" % (c[:12], ", ".join(more)))
     after = briefs_changed(worktree, brief_commit, head)
     if after:
         raise UsageError("a brief changed after --brief-commit %s: %s" % (brief_commit[:12], ", ".join(after)))

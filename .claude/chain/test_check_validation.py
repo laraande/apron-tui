@@ -525,10 +525,75 @@ class PrepareTest(unittest.TestCase):
     def test_pin_accepts_a_brief_change_commit(self):
         # After a needs-decision stop, the brief changes in a commit of its own
         # and that commit is the new briefCommit (docs/CHAIN.md, Safety).
+        # It goes right after the brief (slice-brief, step 4).
         with open(self.brief) as f:
             text = f.read()
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~1")
         self.commit("docs/briefs/M2.3d2.md", text + "\n")
-        self.prepare(base="HEAD~3", pin="HEAD")
+        self.prepare(base="HEAD~2", pin="HEAD")
+        # On top of a builder's commit it would vouch for that commit too.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~1")
+        self.commit("x.txt", "x\n")
+        self.commit("docs/briefs/M2.3d2.md", text + "\n")
+        with self.assertRaisesRegex(cv.UsageError, "commit .* changes more than the brief: x.txt"):
+            self.prepare(base="HEAD~3", pin="HEAD")
+
+    def test_pin_refuses_a_brief_commit_that_changes_more(self):
+        # The user agrees the brief by its commit's SHA, and prepare() also
+        # reads PLAN and the mockup at the pin: a commit from the brief's
+        # first through the pin that changes anything else slips it in.
+        with open(self.brief) as f:
+            text = f.read()
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~1")
+        self.write("docs/mockups/m2.3x.html", "<p>slipped in</p>\n")
+        self.commit("docs/briefs/M2.3d2.md", text + "\n")
+        with self.assertRaisesRegex(cv.UsageError, "changes more than the brief: docs/mockups/m2.3x.html$"):
+            self.prepare(base="HEAD~2", pin="HEAD")
+        # The first brief commit too.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.write("docs/PLAN.md", "changed\n")
+        self.commit("docs/briefs/M2.3d2.md", text)
+        with self.assertRaisesRegex(cv.UsageError, "changes more than the brief: docs/PLAN.md$"):
+            self.prepare(base="HEAD~1", pin="HEAD")
+
+    def test_pin_allows_a_merge_before_the_brief(self):
+        # A draft mockup PR that merged main in, then its brief: main's
+        # commits and the merge come before the brief's first commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        base = self.rev("HEAD")
+        self.commit("docs/mockups/m2.3x.html", "<p>agreed</p>\n")
+        sh(self.wt, "git", "switch", "-q", "-c", "side", base)
+        self.commit("m.txt", "m\n")
+        sh(self.wt, "git", "switch", "-q", "main")
+        sh(self.wt, "git", "merge", "-q", "--no-edit", "side")
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            self.commit("docs/briefs/M2.3d2.md", f.read())
+        self.prepare(base=base, pin="HEAD")
+
+    def test_pin_names_a_merge_after_the_brief(self):
+        # Code review: main merged in between the brief and its change. The
+        # merge brings other files; pin says it's a merge, and main's own
+        # commits (not on the first-parent line) aren't named as brief commits.
+        with open(self.brief) as f:
+            text = f.read()
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~1")
+        brief = self.rev("HEAD")
+        sh(self.wt, "git", "switch", "-q", "-c", "side", "HEAD~1")
+        self.commit("m.txt", "m\n")
+        sh(self.wt, "git", "switch", "-q", "main")
+        sh(self.wt, "git", "merge", "-q", "--no-edit", "side")
+        self.commit("docs/briefs/M2.3d2.md", text + "\n")
+        with self.assertRaisesRegex(cv.UsageError, "^the merge [0-9a-f]{12} comes between the brief's first commit and the pin"):
+            self.prepare(base=self.rev(brief + "~1"), pin="HEAD")
+
+    def test_pin_allows_commits_before_the_brief(self):
+        # A draft mockup PR gets its code later: its mockup commits come
+        # before the brief's first commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.commit("docs/mockups/m2.3x.html", "<p>agreed</p>\n")
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            self.commit("docs/briefs/M2.3d2.md", f.read())
+        self.prepare(base="HEAD~2", pin="HEAD")
 
     def rev(self, r):
         return subprocess.run(["git", "rev-parse", r], cwd=self.wt, check=True, capture_output=True, text=True).stdout.strip()

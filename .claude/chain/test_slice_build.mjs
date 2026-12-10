@@ -44,7 +44,7 @@ const rev = (findings = [], got = true) => ({ skill_result_received: got, review
 // The code and security reviews answer in text, ending with a json block.
 const revText = (findings = [], got = true) => 'The review found ' + findings.length + '.\n```json\n' + JSON.stringify(rev(findings, got)) + '\n```'
 const F = (sev, file = 'internal/ui/a.go') => ({ severity: sev, file, line: 1, summary: 's' })
-const fixed = id => ({ id, outcome: 'fixed', test: 'TestX', proof: 'FAIL', fixup: 'abc' })
+const fixed = id => ({ id, outcome: 'fixed', test: 'TestX', proof: 'FAIL', fixup: 'abc1234' })
 // check_validation.py check as a runner relays it: it reads the answer the
 // command names from the journal (here: the last validator answer) and
 // prints the verdict and statuses it checked, and the answer's sha256
@@ -104,7 +104,7 @@ const cases = [
   ['a review block whose fence opens mid-line still parses', { from: 'gates' }, S({ 'code review': ['Findings: ```json\n{"skill_result_received":true,"reviewed_head":"h","findings":[]}\n```'] }), { status: 'green' }],
   ['check read another answer: stop', { from: 'gates' }, S({ 'check v1': [() => ok(checked(answers.last + ' '))] }), { status: 'stopped', stage: 'Validate', reason: /another answer than the validator's \(sha256/ }],
   ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
-    'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
+    'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
   ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')] }),
     { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*the runner said: I did not run it/ }],
@@ -120,9 +120,9 @@ const cases = [
   ['security finding not fixed', { from: 'gates' }, S({ 'security review': [revText([F('high')])], 'fixer reviews': [{ results: [{ id: 'S1', outcome: 'not_a_bug', why: 'w' }] }] }), { status: 'stopped', stage: 'Fix', reason: /security/ }],
   ['fixer needs a decision', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', why: 'ux' }] }] }), { status: 'stopped', stage: 'Fix' }],
   ['fixer skips a finding', { from: 'gates' }, S({ 'code review': [revText([F('important'), F('nit')])], 'fixer reviews': [{ results: [fixed('C1')] }] }), { status: 'stopped', reason: /no result for finding C2/ }],
-  ['docs-only evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C27', status: 'missing', missing_kinds: ['design'], finding: 'no DESIGN text' }])], 'fixer evidence': [{ results: [{ id: 'C27', outcome: 'fixed', fixup: 'abc' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
-  ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
-  ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a' }] }] }), { status: 'stopped', reason: /without a test/ }],
+  ['docs-only evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C27', status: 'missing', missing_kinds: ['design'], finding: 'no DESIGN text' }])], 'fixer evidence': [{ results: [{ id: 'C27', outcome: 'fixed', fixup: 'abc1234' }] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk] }), { status: 'green' }],
+  ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
+  ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],
   ['fixups left after fold', { from: 'gates' }, S({ fold: [ok('abc fixup! feat: x\n---\n' + input(H2))] }), { status: 'stopped', stage: 'Fold' }],
   ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final' }],
   ['every fix round still fits under the cap', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
@@ -136,9 +136,9 @@ const cases = [
     'fixer reviews': [{ results: [fixed('P1'), { id: 'S1', outcome: 'not_a_bug', why: 'w' }] }] }), { status: 'stopped', stage: 'Fix', reason: /security findings not fixed: S1/ }],
   ['a result for the spec finding is not one for the security finding', { from: 'gates' }, S({ 'security review': [revText([F('high')])], 'spec review': [rev([F('should-fix')])],
     'fixer reviews': [{ results: [fixed('S1')] }] }), { status: 'stopped', reason: /no result for finding P1/ }],
-  ['a gate fixed without a test, with its proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'gofmt only', fixup: 'a' }] }],
+  ['a gate fixed without a test, with its proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'gofmt only', fixup: 'a123456' }] }],
     'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
-  ['a gate fixed without a proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', fixup: 'a' }] }] }), { status: 'stopped', reason: /G1 fixed without a proof/ }],
+  ['a gate fixed without a proof', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /G1 fixed without a proof/ }],
   ['check reports another verdict than the validator', { from: 'gates' }, S({ 'check v1': [() => ok(JSON.stringify({ verdict: 'pass', items: [['C1', 'evidenced']], sha256: shaOf(answers.last) }))] }), { status: 'stopped', stage: 'Validate', reason: /another answer/ }],
   ['check prints nothing', { from: 'gates' }, S({ 'check v1': [ok()] }), { status: 'stopped', stage: 'Validate', reason: /another answer/ }],
   ['preflight prints no tools commit', { from: 'gates' }, S({ preflight: [ok(preText.replace(/TOOLS=.*\n/, ''))] }), { status: 'stopped', stage: 'Preflight', reason: /TOOLS/ }],
@@ -194,6 +194,30 @@ for (const [name, a, script, want] of cases) {
   }
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
+// A fixed result's SHA is checked before the fold: hex only (it reaches a
+// command), and a `fixup! ` commit on the branch (security and code review:
+// a fixer may name an earlier fixup, never any commit).
+{
+  const cmds = []
+  const rec = (label, result) => g => { cmds.push([label, g.command]); return result }
+  const two = { id: 'C2', outcome: 'fixed', test: 'TestY', proof: 'FAIL', fixup: 'def5678' }
+  const script = S({ 'code review': [revText([F('important'), F('nit')])], 'fixer reviews': [{ results: [fixed('C1'), two] }], 're-check': [rev()] })
+  script.fold = script.fold.map(r => rec('fold', r))
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
+  const fc = (cmds.find(([l]) => l === 'fold') || [])[1] || ''
+  const want = "for s in abc1234 def5678; do git merge-base --is-ancestor " + B + ' "$s" 2>/dev/null && git merge-base --is-ancestor "$s" HEAD && ' +
+    'case "$(git log -1 --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
+  const at = fc.indexOf(want)
+  if (at < 0) probs.push('fold: no check of the fixed SHAs: ' + fc)
+  else if (at > fc.indexOf('git rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
+  const bad1 = await Script(Object.assign({}, base, { from: 'gates', script: S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [Object.assign(fixed('C1'), { fixup: 'abc1234; touch /tmp/x' })] }] }) }),
+  () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  if (bad1.status !== 'stopped' || !/C1 fixed with "abc1234; touch \/tmp\/x", not a commit SHA/.test(bad1.reason)) probs.push('a non-hex SHA: ' + bad1.status + ' ' + bad1.reason)
+  if (probs.length) { bad++; console.log('FAIL fixed SHAs checked', probs.join('; ')) } else console.log('ok   fixed SHAs checked')
+}
 // Seeing what a run is doing: the agents that work for long get the trace
 // paragraph, the others don't; the builder's summary and item map, and each
 // step's outcome, reach the log.
@@ -234,8 +258,16 @@ for (const [name, a, script, want] of cases) {
   if (!bp.includes('Learn the .hc syntax from handcheck/README.md')) probs.push('builder: not told where .hc syntax is')
   if (!bp.includes("A popup's `see-not` must not match text the pane behind it still shows")) probs.push('builder: no popup see-not warning')
   if (!(prompts['re-check'] || '').includes('the one file outside the worktree you may write')) probs.push('re-check: may write more than trace.log')
+  // 1c: a re-run fixer found its own fixups and called them not_a_bug.
+  if (!fp.includes('already fixed by a fixup on the branch')) probs.push('fixer: no rule for a finding an earlier fixup fixed')
+  if (!fp.includes('a fix already folded into a commit needs a new fixup')) probs.push('fixer: not told a fixed SHA is a fixup')
+  // 1c: a review's nested agent wrote a temp file to the session scratchpad.
+  for (const [l, d] of [['code review', 'code'], ['security review', 'security'], ['spec review', 'spec']]) {
+    const want = 'Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' + OUT + '/scratch/review/' + d + '/'
+    if (!(prompts[l] || '').includes(want)) probs.push(l + ': no temp place under out')
+  }
   const want = ['builder 1: done, 1 commits: the sidebar badge', 'builder 1 items: C1 abcdef1+1234567',
-    'fixer reviews given: C1', 'fixer reviews: C1 fixed abc', 'reviews: code 1, security 0, spec 0 (C1 important)',
+    'fixer reviews given: C1', 'fixer reviews: C1 fixed abc1234', 'reviews: code 1, security 0, spec 0 (C1 important)',
     're-check: 0 findings', 'fold: 2 commits, head ddddddd']
   for (const w of want) if (!logs.includes(w)) probs.push('no log line: ' + w)
   if (!logs.some(l => /^gates pre at ccccccc: pass \(handcheck pass, make check pass/.test(l))) probs.push('no gates log line')

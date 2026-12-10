@@ -199,6 +199,7 @@ let toolsN = 0
 function tools() {
   const d = OUT + '/tools-' + (++toolsN)
   // `|| exit`: a failed copy stops the command, whatever follows it.
+  // audit_run.py's TOOLS_COPY knows this text (test_tools_copy_matches_the_workflow).
   return { cmd: '{ mkdir ' + sq(d) + ' && git archive ' + TOOLS + ' .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C ' + sq(d) + '; } || exit 3; ',
     cv: d + '/.claude/chain/check_validation.py', gates: d + '/.claude/chain/gates.py' }
 }
@@ -424,6 +425,9 @@ async function fix(label, kind, findings) {
     '`git -c protocol.file.allow=always submodule update --init`; copy only the test in, run it, `git worktree remove ' +
     '--force`; any backup copy of a file also goes under ' + OUT + '/scratch/; never git stash). A gate failure ' +
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
+    'A finding already fixed by a fixup on the branch (an earlier run of this step, before a resume) is `fixed`: ' +
+    'give that fixup\'s SHA and its test, and run the proof again; make no second fixup. A `fixed` SHA is always ' +
+    'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
     'If it isn\'t real, say why (`not_a_bug`). If fixing it needs a product, UX or spec choice the brief ' +
     'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the ' +
     'question. Run `go test ./...` before each commit. Return one result per finding id.' + TRACE(label, true) + '\n\n' +
@@ -444,6 +448,8 @@ async function fix(label, kind, findings) {
     const need = f.docsOnly ? 'a fixup SHA' : f.source === 'gates' ? 'a proof and fixup SHA' : 'a test, proof and fixup SHA'
     const ok = x.fixup && (f.docsOnly || (x.proof && (f.source === 'gates' || x.test)))
     if (x.outcome === 'fixed' && !ok) throw new Stop(state.stage, label + ': ' + x.id + ' fixed without ' + need)
+    // The SHA reaches the fold's command, which checks it is a fixup on the branch.
+    if (x.outcome === 'fixed' && !/^[0-9a-f]{7,40}$/.test(x.fixup)) throw new Stop(state.stage, label + ': ' + x.id + ' fixed with ' + JSON.stringify(x.fixup) + ', not a commit SHA')
   }
   return results
 }
@@ -598,17 +604,21 @@ async function reviews() {
   const target = 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
   const what = 'What it is for: the slice brief ' + A.brief + ' (Scope and Decisions); how the code is used: ' +
     'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile.'
+  // A review changes nothing; temp files (a skill's nested agents write
+  // them) go under out, where audit_run.py allows the reviews to write.
+  const tmp = d => ' Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' +
+    OUT + '/scratch/review/' + d + '/; write nothing else, in the worktree or outside it.'
   const stops = []
   const keep = p => p.catch(e => { if (e instanceof Stop) stops.push(e); else throw e; return null })
   const [code, sec, spec] = await parallel([
     () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` on ' + target +
-      '. Ask it to give its findings as text in its final message. ' + what + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
+      '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('code', t))),
     () => keep(work('security review', CONTEXT() + '\n\n' + 'Invoke the `security-review` skill on ' + target +
       ', against the Security rules in CLAUDE.md. Run it from the worktree, and ask it to give its findings ' +
-      'as text in its final message. ' + what + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('security', t))),
+      'as text in its final message. ' + what + tmp('security') + REVIEW_JSON, { model: 'opus' }).then(t => reviewJson('security', t))),
     () => work('spec review', CONTEXT() + '\n\n' + 'Review ' + target + ' against protocol/PROTOCOL.md and the ' +
       'NOTES.md Tracker, as for an increment PR. ' + what + ' Return must-fix and should-fix findings with § ' +
-      'refs in detail. You are the review yourself: set skill_result_received to true.',
+      'refs in detail. You are the review yourself: set skill_result_received to true.' + tmp('spec'),
       { agentType: 'spec-architect', schema: FINDINGS_SCHEMA }),
   ])
   if (stops.length) throw stops[0]
@@ -642,9 +652,16 @@ async function fold() {
   state.stage = 'Fold'
   phase('Fold')
   const t = tools()
+  // Each SHA a fixer gave for `fixed` (hex, fix() checked) is a `fixup! `
+  // commit on the branch: a fixer may name an earlier run's fixup, never
+  // just any commit.
+  const shas = [...new Set(report.fixes.flatMap(f => f.results.filter(x => x.outcome === 'fixed').map(x => x.fixup)))]
+  const checkFixups = shas.length ? 'for s in ' + shas.join(' ') + '; do git merge-base --is-ancestor ' + BASE + ' "$s" 2>/dev/null && ' +
+    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
+    '{ echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; ' : ''
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' +
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + checkFixups +
     'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' +
     'git log --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv))
   if (r.exit_code !== 0) throw new Stop('Fold', 'autosquash or prepare failed: ' + tail(said(r), 1500))
