@@ -150,12 +150,52 @@ session start passes the launcher's and the SessionStart hook's checks.
 STOP, a `stop` label, or a failed lookup ends the chain at the next
 hand-off.
 
+### Fixes
+
+A bug found later, outside any slice, goes through the same workflow
+with `kind: 'fix'` (BACKLOG "Fixes and BACKLOG items through
+slice-build"; step-1 trial: PR #155). What differs from a slice:
+
+- **The brief**: `docs/briefs/fix-<slug>.md`, written with the
+  `fix-brief` skill: `Kind: fix`; Symptom, Reproducing test, Intended
+  behavior (F1..), Code, Checklist, Out of scope, Stop and ask. No PLAN
+  row and no mockup: `check_brief.py` checks it by its file name, and the
+  builder is told never to change docs/PLAN.md. `row` in the arguments
+  is `fix-<slug>`.
+- **The red-test rule**: the reproducing test is committed red with the
+  brief, in the brief's commit (`briefCommit`), which may hold the brief
+  and `*_test.go` and `testdata/` files and nothing else
+  (`check_validation.py`). The preflight proves the bug: `fix_lane.py red`
+  runs the brief's tests at that commit in a scratch worktree and stops
+  the run unless each fails (or its package doesn't build: a test of an
+  API the fix adds). The builder's first commit is the fix that makes the
+  test pass. At the fold, after the autosquash, `fix_lane.py move`
+  rewrites the commits up to the brief's without the test, keeping every
+  later commit's tree: the test lands in the fix's commit, every commit
+  passes `go test`, and HEAD's tree doesn't change. The rewritten brief
+  commit is the pin from then on (the run's result gives it as
+  `briefCommit`, and so does a stop after the move). A rerun after the
+  fold takes that SHA with `from: 'gates'`; its preflight then finds the
+  test moved (`RED=moved`) and goes on, since the first run proved it
+  red. A fixer never makes a fixup of the brief commit (the fold refuses
+  one): a change to the reproducing test is a fixup of the fix commit.
+- **Models**: the builder and the fixer are Sonnet (the trial's Sonnet
+  built a passing fix in one pass, and fixed both review findings); the
+  reviews, the re-check and the triage stay as for a slice, and the
+  security review always runs. The choice is per kind, in the
+  workflow's `MODELS`, with no argument to change it.
+
+BACKLOG items (`kind: 'backlog'`) come with their first trial: their
+brief's shape isn't known yet.
+
 ## Pieces
 
 | Piece | Where | What it does |
 |---|---|---|
 | `slice-brief` skill | `.claude/skills/slice-brief/` | The planner writes the brief and the acceptance checklist, `docs/briefs/<row-id>.md`; `check_brief.py` checks its format and that every criterion of the PLAN row and every decision has an item |
+| `fix-brief` skill | `.claude/skills/fix-brief/` | A fix's brief, `docs/briefs/fix-<slug>.md`, and its red reproducing test (Fixes, above); checked by the same `check_brief.py` |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
+| Fix lane | `.claude/chain/fix_lane.py` | A fix run's red-test rule: `red` at the preflight, `move` at the fold (Fixes, above) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
@@ -170,11 +210,11 @@ hand-off.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (Opus, `security-review`), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA (a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each `fixed` SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug", or "needs a decision" |
+| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: test name, fails-without-fix proof, fixup SHA (a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each `fixed` SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug", or "needs a decision" |
 | 8 | Re-check review (Opus) | fixup commits only | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
@@ -661,6 +701,9 @@ From lightest to heaviest:
     base: "origin/main",
     out: "<the session scratchpad>/slice-build-m2.3e" }
   ```
+
+  A fix adds `kind: "fix"`, with `row: "fix-<slug>"` and its brief
+  (Fixes, above).
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps

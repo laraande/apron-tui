@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -554,6 +555,42 @@ class PrepareTest(unittest.TestCase):
         self.write("docs/PLAN.md", "changed\n")
         self.commit("docs/briefs/M2.3d2.md", text)
         with self.assertRaisesRegex(cv.UsageError, "changes more than the brief: docs/PLAN.md$"):
+            self.prepare(base="HEAD~1", pin="HEAD")
+
+    FIX_BRIEF = ("# fix-a: a fix\n\nAgreed: 2026-12-10\nKind: fix\n\n## Symptom\n\nIt breaks.\n\n"
+                 "## Reproducing test\n\n`TestA` fails.\n\n## Intended behavior\n\n- **F1** It works.\n\n"
+                 "## Code\n\n- `x.go`\n\n## Checklist\n\n| # | Item | Source | Evidence |\n|---|---|---|---|\n"
+                 "| C1 | `TestA` fails at the brief commit, passes at HEAD | Reproducing test; F1 | test |\n\n"
+                 "## Out of scope\n\n- More.\n\n## Stop and ask\n\n- Anything else.\n")
+
+    def test_pin_lets_a_fix_brief_commit_carry_its_red_test(self):
+        # A fix's reproducing test is committed red with its brief.
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~2")
+        self.write("pkg/a_test.go", "package pkg\n")
+        self.write("pkg/testdata/case.txt", "x\n")
+        self.commit("docs/briefs/fix-a.md", self.FIX_BRIEF)
+        self.commit("pkg/a.go", "package pkg\n")
+        inp = self.prepare(base="HEAD~2", pin="HEAD~1", brief=os.path.join(self.wt, "docs/briefs/fix-a.md"), draft=False)
+        with open(inp["checklist"]) as f:
+            b = json.load(f)
+        self.assertEqual((b["kind"], b["tests"]), ("fix", ["TestA"]))
+
+    def test_pin_refuses_more_than_the_red_test_in_a_fix_brief_commit(self):
+        root = subprocess.run(["git", "-C", self.wt, "rev-parse", "HEAD~2"], capture_output=True, text=True, check=True).stdout.strip()
+        for extra in ("pkg/a.go", "tools/handcheck/x_test.go", ".claude/chain/x_test.go", "docs/PLAN.md"):
+            sh(self.wt, "git", "reset", "-q", "--hard", root)
+            self.write("pkg/a_test.go", "package pkg\n")
+            self.write(extra, "package x\n")
+            self.commit("docs/briefs/fix-a.md", self.FIX_BRIEF)
+            with self.assertRaisesRegex(cv.UsageError, "changes more than the brief and its reproducing test .*: %s$" % re.escape(extra)):
+                self.prepare(base="HEAD~1", pin="HEAD", brief=os.path.join(self.wt, "docs/briefs/fix-a.md"), draft=False)
+        # A slice brief's commit may carry no test.
+        sh(self.wt, "git", "reset", "-q", "--hard", root)
+        with open(os.path.join(REPO, "docs", "briefs", "M2.3d2.md")) as f:
+            text = f.read()
+        self.write("pkg/a_test.go", "package pkg\n")
+        self.commit("docs/briefs/M2.3d2.md", text)
+        with self.assertRaisesRegex(cv.UsageError, "changes more than the brief: pkg/a_test.go$"):
             self.prepare(base="HEAD~1", pin="HEAD")
 
     def test_pin_allows_a_merge_before_the_brief(self):

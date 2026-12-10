@@ -1,6 +1,6 @@
 ---
 name: slice-brief
-description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice-build workflow's builder works from and its validator checks the diff against. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling, docs or fix PRs, which have no PLAN slice row.
+description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice-build workflow's builder works from and its validator checks the diff against. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling or docs PRs, which have no PLAN slice row, nor for fixes (fix-brief).
 ---
 
 # slice-brief: the brief and its checklist

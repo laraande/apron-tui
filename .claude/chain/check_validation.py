@@ -10,7 +10,10 @@ docs/briefs/<row-id>.md in the worktree; --brief-commit is the commit you
 agreed it at, named in the workflow's arguments you approved. That commit
 is on the branch (base is an ancestor of it, and it of head); between base
 and it no brief but B changes; after it no file under docs/briefs/
-changes, and B in the worktree is as committed. The brief, the PLAN row
+changes, and B in the worktree is as committed. A fix brief's commits may
+also add its reproducing test (*_test.go files, testdata/), committed red
+with it; the fold moves the test into the fix's commit (fix_lane.py move).
+The brief, the PLAN row
 it is checked against, and the brief's mockup are read at that commit, so
 a builder can't edit the checklist it is checked by, or the mockup.
 
@@ -107,6 +110,14 @@ def git(worktree, *args):
 
 
 BRIEF_PATH = re.compile(r"^docs/briefs/[^/]+\.md$")
+# What a fix brief's commit may carry besides the brief: its reproducing
+# test, never a protected path (check_brief's list).
+RED_TEST = re.compile(r"^(?:[^/]+/)*(?:[^/]+_test\.go|testdata/.+)$")
+
+
+def red_test_path(p):
+    return RED_TEST.match(p) is not None and not check_brief.PROTECTED.match(p) and \
+        not any(check_brief.PROTECTED.match("/".join(p.split("/")[:i])) for i in range(1, p.count("/") + 1))
 
 
 def is_ancestor(worktree, a, b):
@@ -142,6 +153,7 @@ def pin(worktree, rel, base, brief_commit, head):
     # The branch's own line (a merge's other side is not the branch's).
     commits = [x.split() for x in git(worktree, "rev-list", "--first-parent", "--reverse", "--parents",
                                       "%s..%s" % (base, brief_commit)).splitlines()]
+    fix = check_brief.kind_of(rel.rsplit("/", 1)[-1]) == "fix"
     seen = False
     for c, *parents in commits:
         if seen and len(parents) > 1:
@@ -150,9 +162,10 @@ def pin(worktree, rel, base, brief_commit, head):
         paths = [p for p in git(worktree, "diff-tree", "-z", "--root", "--no-commit-id", "--name-only", "-r",
                                 "--no-renames", "-m", c).split("\0") if p]
         seen = seen or rel in paths
-        more = sorted(set(p for p in paths if p != rel))
+        more = sorted(set(p for p in paths if p != rel and not (fix and red_test_path(p))))
         if seen and more:
-            raise UsageError("brief commit %s changes more than the brief: %s" % (c[:12], ", ".join(more)))
+            raise UsageError("brief commit %s changes more than the brief%s: %s" % (
+                c[:12], " and its reproducing test (*_test.go, testdata/)" if fix else "", ", ".join(more)))
     after = briefs_changed(worktree, brief_commit, head)
     if after:
         raise UsageError("a brief changed after --brief-commit %s: %s" % (brief_commit[:12], ", ".join(after)))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check a slice brief (docs/briefs/<row-id>.md) before anything builds from it.
+"""Check a slice or fix brief (docs/briefs/<id>.md) before anything builds from it.
 
-Usage: check_brief.py [--draft] [--json] [--plan docs/PLAN.md] docs/briefs/<row-id>.md
+Usage: check_brief.py [--draft] [--json] [--plan docs/PLAN.md] docs/briefs/<id>.md
 
 The format is in .claude/skills/slice-brief/SKILL.md. This checks what a
 script can: the title and header lines, the sections in order, the
@@ -14,6 +14,13 @@ protected path in the code or checklist, and a best-effort scan for
 private data (tokens, session links, non-example addresses).
 It cannot judge whether an item says the right thing: the user does that
 when the planner shows the checklist.
+
+A fix brief (docs/briefs/fix-<slug>.md, `Kind: fix`; its format is in
+.claude/skills/fix-brief/SKILL.md) has no PLAN row, so no PLAN check, no
+`plan` item and no Mockup; instead each intended behavior (F<n>) is the
+Source of some item, the Reproducing test section names its test(s) as
+`TestX`, and an item with that Source has `test` evidence. The checklist,
+protected-path and private-data checks are the same.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -30,6 +37,14 @@ import sys
 ROW_ID = re.compile(r"^M([0-9]+\.[0-9]+)([a-z])([0-9]?)$")
 SECTIONS = ["Scope", "Decisions", "Out of scope", "Code", "Checklist", "Stop and ask"]
 HEADER_FIELDS = ["Agreed", "Mockup"]
+# A fix brief: docs/briefs/fix-<slug>.md (slice-build's id for kind fix).
+FIX_ID = re.compile(r"^fix-[a-z0-9]+(?:-[a-z0-9]+)*$")
+FIX_SECTIONS = ["Symptom", "Reproducing test", "Intended behavior", "Code", "Checklist", "Out of scope", "Stop and ask"]
+FIX_HEADER_FIELDS = ["Agreed", "Kind"]
+BEHAVIOR = re.compile(r"^- \*\*(F[0-9]+)\*\* ")
+ANY_BEHAVIOR = re.compile(r"\bF[0-9]+\b")
+# A Go test function named in backticks: `TestUIReportsLostStateOnExit`.
+TEST_NAME = re.compile(r"`(Test[A-Z0-9_]\w*)`")
 EVIDENCE = ["test", "golden", "hc", "notes", "plan", "readme", "design", "by-hand"]
 CHECKLIST_HEADER = ["#", "Item", "Source", "Evidence"]
 
@@ -156,7 +171,8 @@ def required_ids(criteria):
 def parse(text):
     """The brief's parts: title, header fields, sections, checklist, decisions."""
     lines = text.splitlines()
-    out = {"title": None, "fields": {}, "sections": [], "body": {}, "items": [], "decisions": [], "table_header": None}
+    out = {"title": None, "fields": {}, "sections": [], "body": {}, "items": [], "decisions": [], "behaviors": [],
+           "tests": [], "table_header": None}
     sec = None
     fence = False
     for i, line in enumerate(lines):
@@ -194,6 +210,16 @@ def parse(text):
                 out["decisions"].append(dm.group(1))
             elif re.match(r"^(?:[-*]|[0-9]+\.)\s", line) and ANY_DECISION.search(line):
                 out.setdefault("bad_decisions", []).append(i + 1)
+        if sec == "Intended behavior":
+            bm = BEHAVIOR.match(line)
+            if bm:
+                out["behaviors"].append(bm.group(1))
+            elif re.match(r"^(?:[-*]|[0-9]+\.)\s", line) and ANY_BEHAVIOR.search(line):
+                out.setdefault("bad_behaviors", []).append(i + 1)
+        if sec == "Reproducing test":
+            for t in TEST_NAME.findall(line):
+                if t not in out["tests"]:
+                    out["tests"].append(t)
         if sec == "Checklist":
             row = cells(line)
             if row is None or is_rule(row):
@@ -226,31 +252,52 @@ def evidence_kinds(cell):
     return kinds
 
 
+def kind_of(name):
+    """The brief's kind from its file name: slice, fix, or None."""
+    row_id = name[:-3] if name.endswith(".md") else name
+    if not name.endswith(".md"):
+        return None
+    if ROW_ID.match(row_id):
+        return "slice"
+    if FIX_ID.match(row_id):
+        return "fix"
+    return None
+
+
 def check(path, plan_path, draft=False):
     problems = []
     name = os.path.basename(path)
     row_id = name[:-3] if name.endswith(".md") else name
-    if not name.endswith(".md") or not ROW_ID.match(row_id):
-        return ["%s: the file name must be <row-id>.md, the row id like M2.3e or M2.3d2" % path], None
+    kind = kind_of(name)
+    if kind is None:
+        return ["%s: the file name must be <row-id>.md, the row id like M2.3e or M2.3d2, or fix-<slug>.md for a fix" % path], None
+    fix = kind == "fix"
     with open(path, encoding="utf-8") as f:
         text = f.read()
     b = parse(text)
     b["row"] = row_id
+    b["kind"] = kind
+    fields = FIX_HEADER_FIELDS if fix else HEADER_FIELDS
+    sections = FIX_SECTIONS if fix else SECTIONS
 
     if b["title"] is None or not b["title"].startswith(row_id + ": ") or len(b["title"]) <= len(row_id) + 2:
-        problems.append("the first line must be '# %s: <what the slice is>'" % row_id)
-    for k in HEADER_FIELDS:
+        problems.append("the first line must be '# %s: <what the %s is>'" % (row_id, "fix" if fix else "slice"))
+    for k in fields:
         if k not in b["fields"]:
             problems.append("missing the header line '%s: ...' before the first section" % k)
     for k in b["fields"]:
-        if k not in HEADER_FIELDS:
-            problems.append("unknown header line '%s:' (only %s; anything else goes in Scope)" % (k, ", ".join(HEADER_FIELDS)))
+        if k not in fields:
+            problems.append("unknown header line '%s:' (only %s; anything else goes in %s)" % (k, ", ".join(fields), "Symptom" if fix else "Scope"))
+    if fix and b["fields"].get("Kind", "fix") != "fix":
+        problems.append("Kind: must be 'fix' in docs/briefs/fix-<slug>.md")
     for k in b.pop("dup_fields", []):
         problems.append("the header line '%s:' is there more than once" % k)
     for n in b.pop("stray", []):
         problems.append("line %d: text before the first section that is not the title or a header line" % n)
     for n in b.pop("bad_decisions", []):
         problems.append("line %d: a decision must be written '- **B<n>** <what was decided> (<who>, <date>)'" % n)
+    for n in b.pop("bad_behaviors", []):
+        problems.append("line %d: an intended behavior must be written '- **F<n>** <what the code does>'" % n)
     agreed = b["fields"].get("Agreed")
     if agreed == "pending":
         if not draft:
@@ -267,8 +314,8 @@ def check(path, plan_path, draft=False):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
             if not os.path.exists(os.path.join(root, mp)):
                 problems.append("Mockup: %s does not exist" % mp)
-    if b["sections"] != SECTIONS:
-        problems.append("the sections must be, in order: %s (found: %s)" % (", ".join("## " + s for s in SECTIONS), ", ".join(b["sections"]) or "none"))
+    if b["sections"] != sections:
+        problems.append("the sections must be, in order: %s (found: %s)" % (", ".join("## " + s for s in sections), ", ".join(b["sections"]) or "none"))
 
     if b["table_header"] != CHECKLIST_HEADER:
         problems.append("the Checklist must be a table with the columns | # | Item | Source | Evidence |")
@@ -306,7 +353,15 @@ def check(path, plan_path, draft=False):
     for d in b["decisions"]:
         if not re.search(r"(?<![\w-])%s(?![\w-])" % d, sources):
             problems.append("decision %s is the Source of no checklist item" % d)
-    if items and "plan" not in all_kinds:
+    for d in b["behaviors"]:
+        if not re.search(r"(?<![\w-])%s(?![\w-])" % d, sources):
+            problems.append("intended behavior %s is the Source of no checklist item" % d)
+    if fix:
+        if not b["tests"]:
+            problems.append("the Reproducing test section names no test as `TestX`")
+        if items and not any("Reproducing test" in i["source"] and "test" in i["kinds"] for i in items):
+            problems.append("no item with Source 'Reproducing test' and 'test' evidence: the test fails at the brief commit and passes at HEAD")
+    elif items and "plan" not in all_kinds:
         problems.append("no 'plan' item: every slice updates its docs/PLAN.md row")
     code = "\n".join(b["body"].get("Code", []))
     if items and re.search(r"internal/(?:ui|render)\b", code) and "hc" not in all_kinds:
@@ -316,12 +371,13 @@ def check(path, plan_path, draft=False):
     if hits:
         problems.append("the Code section or the Checklist names a protected path (%s); a slice never changes one (docs/CHAIN.md, Safety): put the need in Stop and ask" % ", ".join(hits))
 
+    plan = None
     try:
-        with open(plan_path, encoding="utf-8") as f:
-            plan = f.read()
+        if not fix:  # a fix has no PLAN row
+            with open(plan_path, encoding="utf-8") as f:
+                plan = f.read()
     except OSError as e:
         problems.append("cannot read %s: %s" % (plan_path, e.strerror))
-        plan = None
     if plan is not None:
         crit = plan_criteria(plan, row_id)
         if crit is None:
