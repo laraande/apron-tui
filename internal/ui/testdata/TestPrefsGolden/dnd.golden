@@ -29,11 +29,11 @@
             │     [2mfor a terminal that sends Ctrl+J's byte for Return (some phone[m       │            
             │     [2mkeyboards): it sends too. /set return lf changes it until apron-tui[m  │            
             │     [2mquits.[m                                                               │            
+            │   input_history_mib 5                                            [2mdefault[m │            
+            │     [2mHow much the input history (Ctrl+R) keeps of what you sent, in MiB[m   │            
+            │     [2macross all rooms, in memory only: a whole number from 0 to 64. 0[m     │            
+            │     [2mkeeps none.[m                                                          │            
             │                                                                          │            
-            │ [1mDisplay[m                                                                  │            
-            │   ascii          false                                            [2mlocale[m │            
-            │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale[m       │            
-            │     [2m(ASCII when it is not UTF-8).[m                                        │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

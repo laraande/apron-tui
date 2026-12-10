@@ -48,11 +48,14 @@ type glyphs struct {
 	// The outbox's rows (slice M2.3b2): the gutter of a post that waits
 	// and of one that failed, and the dash of `rate limited — …`.
 	pend, fail, dash string
+	// A text of more lines in the input history (slice M2.3e): "↵ +2
+	// lines"; in ASCII "+2 lines".
+	ret string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — "}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — ", ret: "↵"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
 		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - "}
 )
@@ -344,6 +347,8 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		cur = m.overlayHelp(out, w, h)
 	case modeSwitch:
 		cur = m.overlaySwitch(out, w, h)
+	case modeHistory:
+		cur = m.overlayHistory(out, w, h)
 	case modePrefs:
 		m.overlayPrefs(out, w, h)
 		cur = nil
@@ -779,7 +784,8 @@ func (m *Shell) status(w int) line {
 		st = badgeSelect
 	case modeHelp:
 		st = badgeHelp
-	case modeSwitch:
+	case modeSwitch, modeHistory:
+		// The input history's popup is the switcher's box (slice M2.3e).
 		st = badgeSwitch
 	case modeRooms:
 		st = badgeRooms
@@ -821,6 +827,9 @@ func (m *Shell) status(w int) line {
 		switch {
 		case top == modeSwitch:
 			hint = "Enter go" + g.sep + "Esc close"
+		case top == modeHistory:
+			// B9, as the switcher's (slice M2.3e).
+			hint = "Enter use" + g.sep + "Esc close"
 		case top == modeSelection:
 			// The M2.2d mockup's hints, longest first.
 			// ← rooms came with the sidebar cursor (M2.2d4); under 60

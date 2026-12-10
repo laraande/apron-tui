@@ -169,7 +169,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}
-	if msg.Text != "" && msg.Mod&^tea.ModShift == 0 {
+	if msg.Text != "" && msg.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) == 0 {
 		m.addQuery(msg.Text)
 	}
 	return nil
@@ -194,14 +194,18 @@ type switchGeom struct {
 	col, row0         int // the content's first cell
 }
 
-func (m *Shell) switchGeom(w, h int) switchGeom {
+func (m *Shell) switchGeom(w, h int) switchGeom { return popupGeom(w, h, len(m.order), 0) }
+
+// popupGeom is the switcher's box for a list of n rows, and the input
+// history's (history_popup.go), which has extra rows after its list.
+func popupGeom(w, h, n, extra int) switchGeom {
 	avail := h - 1 // above the status bar
-	if w < narrowWidth || avail < 2+2+1+2 {
-		return switchGeom{inner: w - 2, list: avail - 2, col: 1}
+	if w < narrowWidth || avail < 2+2+1+2+extra {
+		return switchGeom{inner: w - 2, list: max(avail-2-extra, 0), col: 1}
 	}
 	bw := min(w-6, switchBoxMax)
-	list := min(switchRowsMax, avail-6, max(len(m.order), 1))
-	g := switchGeom{box: true, bw: bw, bh: list + 4, inner: bw - 4, list: list}
+	list := min(switchRowsMax, avail-6-extra, max(n, 1))
+	g := switchGeom{box: true, bw: bw, bh: list + 4 + extra, inner: bw - 4, list: list}
 	g.left = (w - bw) / 2
 	g.top = (avail - g.bh) / 3
 	g.col, g.row0 = g.left+2, g.top+1
@@ -311,7 +315,14 @@ func restyle(st style) style {
 // status bar), and returns the cursor's place: at the end of the query.
 func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
 	g := m.switchGeom(w, h)
-	blk := m.switchRows(g)
+	m.drawPopup(out, w, h, g, m.switchRows(g))
+	q := sanitize.Tail(string(m.query), g.inner-len("Go to ")-1)
+	return tea.NewCursor(g.col+len("Go to ")+q.Width(), g.row0)
+}
+
+// drawPopup draws blk in the switcher's box g, or over the whole screen
+// above the status bar.
+func (m *Shell) drawPopup(out []line, w, h int, g switchGeom, blk []line) {
 	gl := m.glyphs()
 	if !g.box {
 		for i := range h - 1 {
@@ -331,6 +342,4 @@ func (m *Shell) overlaySwitch(out []line, w, h int) *tea.Cursor {
 		}
 		over(g.top+g.bh-1, line{glyph(gl.bl+strings.Repeat(gl.hrule, g.bw-2)+gl.br, stPlain)})
 	}
-	q := sanitize.Tail(string(m.query), g.inner-len("Go to ")-1)
-	return tea.NewCursor(g.col+len("Go to ")+q.Width(), g.row0)
 }

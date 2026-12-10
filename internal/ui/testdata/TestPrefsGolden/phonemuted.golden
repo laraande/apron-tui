@@ -38,6 +38,11 @@
      [2mReturn (some phone keyboards): it[m      
      [2msends too. /set return lf changes it[m   
      [2muntil apron-tui quits.[m                 
+   input_history_mib 5              [2mdefault[m 
+     [2mHow much the input history (Ctrl+R)[m    
+     [2mkeeps of what you sent, in MiB across[m  
+     [2mall rooms, in memory only: a whole[m     
+     [2mnumber from 0 to 64. 0 keeps none.[m     
                                             
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
@@ -51,11 +56,6 @@
  [1mExample Chat[m[2m · on the server[m               
    status         [2mnot known[m                 
      [2mThe server did not say.[m                
-   notifications  [33mpaused[m until 18:00        
-     [2mUntil then, nothing rings, and nothing[m 
-     [2mshows on the tab.[m                      
-   muted rooms    #ops[2m until 17:30[m          
-                  #random                   
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor

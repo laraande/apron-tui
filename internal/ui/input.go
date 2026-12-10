@@ -306,6 +306,8 @@ func (m *Shell) sendDraft() tea.Cmd {
 	if isCommand(text) {
 		return m.command(text)
 	}
+	// The history saves it as typed: //x as //x (history.go, B1).
+	typed := text
 	text = strings.TrimPrefix(text, "/") // "//x" sends "/x"
 	i, room := m.cur.srv, m.cur.id
 	if m.roomOf(m.cur) == nil {
@@ -340,6 +342,9 @@ func (m *Shell) sendDraft() tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
+	// Accepted: saved in the room's history (history.go, B1), also if
+	// it fails later or is discarded.
+	m.remember(typed)
 	// Enter clears the input at once (docs/DESIGN.md §5.4).
 	m.draft, m.back, m.inTop = nil, 0, 0
 	return nil
@@ -354,6 +359,7 @@ func (m *Shell) command(text string) tea.Cmd {
 	name := f[0]
 	if name == "/set" {
 		if len(f) == 3 && f[1] == "return" && (f[2] == "cr" || f[2] == "lf") {
+			m.remember(text) // it ran: saved (history.go, B1)
 			return m.setReturn(f[2])
 		}
 		return m.say("/set return cr|lf is the one setting for now", stWarn)
@@ -397,6 +403,9 @@ func (m *Shell) swapDraft() bool {
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
+	// A switch ends the input history's walk; the room left keeps the
+	// recalled text as its draft (history.go, B11).
+	m.walk = histWalk{}
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
 	m.draft, m.back, m.inTop, m.draftAt = d.text, d.back, 0, m.cur

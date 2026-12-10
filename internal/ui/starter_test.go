@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -201,6 +202,12 @@ func TestSettingsTableDefaults(t *testing.T) {
 			continue
 		case "return_key":
 			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
+		case "input_history_mib":
+			// Options.InputHistory 0 (slice M2.3e).
+			want = fmt.Sprint(defaultHistory >> 20)
+			if want != fmt.Sprint(config.DefaultInputHistoryMiB) {
+				t.Errorf("the UI's default %s MiB, config's %d", want, config.DefaultInputHistoryMiB)
+			}
 		default:
 			t.Fatalf("%s: no default checked here", s.Key)
 		}

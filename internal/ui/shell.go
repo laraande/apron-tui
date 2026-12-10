@@ -96,6 +96,10 @@ type Options struct {
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
+	// InputHistory is the input history's limit in bytes, across all
+	// rooms (config.toml's input_history_mib; history.go, slice M2.3e):
+	// 0 the default, 5 MiB; below 0 the history is off.
+	InputHistory int
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -109,12 +113,13 @@ const (
 	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
 	modePrefs                 // PREFS: the Preferences overlay (prefs.go)
 	modeConfirm               // a question, y/N, over the mode below it (paste.go)
+	modeHistory               // HISTORY: the input history's popup (history_popup.go)
 )
 
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// view.go).
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", ""}[m]
+	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -229,6 +234,19 @@ type Shell struct {
 	// justCR: the last key was a \r; afterCR: the one before this key.
 	justCR, afterCR bool
 	returnSet       returnSetting
+	// history is what Enter accepted in this run, per room (history.go,
+	// slice M2.3e).
+	history inputHistory
+	// histCache is the popup's list for its room, query and history;
+	// histComputes counts how often it was worked out (history_popup.go).
+	histCache    histCache
+	histComputes int
+	// The input history's popup (history_popup.go): its query and the
+	// row with the ▶.
+	histQuery []rune
+	histSel   int
+	// walk is the Alt+Up and Alt+Down walk through it (history.go).
+	walk histWalk
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
@@ -473,6 +491,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		if m.top() == modeSwitch {
 			m.addQuery(msg.Content)
 		}
+		if m.top() == modeHistory {
+			m.addHistQuery(msg.Content)
+		}
 		if !m.welcome && m.top() == modeInput && m.menu == nil {
 			// A paste only inserts, bracketed or found by the burst rule
 			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
@@ -566,6 +587,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if msg.i < 0 || msg.i >= len(m.servers) {
 		return nil
 	}
+	roomless := !m.servers[msg.i].hasRooms && len(m.servers[msg.i].rooms) == 0
 	changed := m.roomEvent(msg.i, msg.ev)
 	switch msg.ev.(type) {
 	case client.SignedIn, client.IdentityChanged:
@@ -574,6 +596,12 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if changed {
 		m.servers[msg.i].namePeople()
 		m.reorder()
+	}
+	if r, ok := m.firstRoom(msg.i); roomless && ok {
+		// N6 (B16): the placeholder pane goes, and the view and the posts
+		// sent without a room move to the first room in the sidebar,
+		// however it was learned; the history's room-less entries too.
+		m.history.moveRoomless(m.servers[msg.i].addr, r.id)
 	}
 	m.paneEvent(msg.i, msg.ev)
 	m.stateEvent(msg.i, msg.ev)
@@ -632,21 +660,15 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.helpKey(msg, k)
 	case modeSwitch:
 		return m.switchKey(msg, k)
+	case modeHistory:
+		return m.historyKey(msg, k)
 	case modePrefs:
 		return m.prefsKey(msg, k)
 	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 && m.top() == modeInput && msg.Mod&tea.ModAlt != 0 {
-		// Esc then a key, typed quickly through a multiplexer, arrives as
-		// Alt+key: one without a binding is Esc, then the key
-		// (docs/DESIGN.md §8.2, V-UX-8).
-		m.escape()
-		plain := msg
-		plain.Mod &^= tea.ModAlt
-		if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
-			plain.Text = string(plain.Code)
-		}
-		return m.key(plain)
+		// One without a binding (V-UX-8).
+		return m.escThenKey(msg)
 	}
 	if a == 0 {
 		// A key without a binding types its text in the input.
@@ -661,6 +683,19 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	cmd, _ := m.do(a, k, msg)
 	return cmd
+}
+
+// escThenKey is Alt+key in the input as Esc, then the key: Esc then a
+// key, typed quickly through a multiplexer, arrives as Alt+key
+// (docs/DESIGN.md §8.2, V-UX-8).
+func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
+	m.escape()
+	plain := msg
+	plain.Mod &^= tea.ModAlt
+	if plain.Text == "" && plain.Mod == 0 && unicode.IsPrint(plain.Code) {
+		plain.Text = string(plain.Code)
+	}
+	return m.key(plain)
 }
 
 // do runs action a, pressed as key k, and reports whether the shell
@@ -782,6 +817,17 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 	case actDeleteBack:
 		m.deleteBack()
+	case actHistory:
+		switch k {
+		case "ctrl+r":
+			m.openHistory()
+		case "alt+up", "alt+down":
+			// With nothing to step to, Esc then the key (B13: the two
+			// arrive alike through a multiplexer).
+			if !m.walkHistory(map[string]int{"alt+up": 1, "alt+down": -1}[k]) {
+				return m.escThenKey(msg), true
+			}
+		}
 	default:
 		// Every other action arrives with its slice (docs/PLAN.md).
 		return nil, false
@@ -792,7 +838,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:
 //  1. close the topmost overlay, popup, or confirm: the help, whose
 //     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
-//     (agreed on the M2.2c mockup); confirm, as its no (slice M2.3c);
+//     (agreed on the M2.2c mockup); the input history's popup, the draft
+//     as it was (M2.3e); confirm, as its no (slice M2.3c);
 //     the view in M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
@@ -808,7 +855,7 @@ func (m *Shell) escape() {
 		} else {
 			m.pop()
 		}
-	case modeSwitch, modePrefs:
+	case modeSwitch, modePrefs, modeHistory:
 		m.pop()
 	case modeConfirm:
 		m.answer(false)

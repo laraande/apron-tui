@@ -218,7 +218,8 @@ func (m *Shell) editAgain() string {
 }
 
 // applyOptions puts in effect what config.toml sets in n: the glyphs, the
-// attended times, the outputs and what rings; the environment's
+// attended times, the outputs and what rings, return_key, and the input
+// history's limit; the environment's
 // (NO_COLOR) stays. The status record goes when notify leaves "status"
 // out, and the terminal is asked again when it is put back. The timers
 // and the counts follow on their own: the update that ends here sets the
@@ -229,6 +230,11 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	if n.InputHistory != was.InputHistory {
+		// A lower limit drops the oldest entries at once (history.go, B4).
+		m.opts.InputHistory = n.InputHistory
+		m.history.trim(m.historyLimit())
+	}
 	if n.ReturnLF != was.ReturnLF || prefReturn(n) != prefReturn(was) {
 		// The file changed return_key: it wins over /set return (input.go).
 		m.opts.ReturnLF, m.returnSet = n.ReturnLF, returnFromConfig
@@ -268,6 +274,12 @@ func prefsDiff(a, b *Prefs) []string {
 		}
 		return fmt.Sprint(*v)
 	}
+	mib := func(v *int) string {
+		if v == nil {
+			return "unset"
+		}
+		return fmt.Sprint(*v)
+	}
 	var out []string
 	for _, d := range []struct {
 		name string
@@ -279,6 +291,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
 		{"return_key", a.ReturnKey, b.ReturnKey},
+		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
 	} {
 		if d.x != d.y {
 			out = append(out, d.name)

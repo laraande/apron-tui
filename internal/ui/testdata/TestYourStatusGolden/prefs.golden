@@ -2,16 +2,16 @@
 [2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
 [7m1 [m[7m🔒 ada, bo[m│ [1mPreferences[m                                                      [2m↑ above[m │            
 [2m2 [m#design-re│                                                                          │            
-[2m3 [m#general  │   idle_after     5m                                              [2mdefault[m │            
-[2m4 [m#ops      │     [2mWithout a key for this long, the room on screen is no longer marked[m  │            
-[2m5 [m[2m ↳ [mdeploy │     [2mread. A time such as "5m", at most "24h".[m                            │            
-[2m6 [m[2m ↳ [mpager r│                                                                          │            
-[2m7 [m#random   │ [1mTyping[m                                                                   │            
-            │   return_key     cr                                              [2mdefault[m │            
-[1mHome Lab[m    │     [2mWhat Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is[m   │            
-[2m…me.example[m[2m [m│     [2mfor a terminal that sends Ctrl+J's byte for Return (some phone[m       │            
-[2m8 [m#rm-1a07d4│     [2mkeyboards): it sends too. /set return lf changes it until apron-tui[m  │            
-[2m9 [m#rm-4f2a91│     [2mquits.[m                                                               │            
+[2m3 [m#general  │ [1mTyping[m                                                                   │            
+[2m4 [m#ops      │   return_key     cr                                              [2mdefault[m │            
+[2m5 [m[2m ↳ [mdeploy │     [2mWhat Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is[m   │            
+[2m6 [m[2m ↳ [mpager r│     [2mfor a terminal that sends Ctrl+J's byte for Return (some phone[m       │            
+[2m7 [m#random   │     [2mkeyboards): it sends too. /set return lf changes it until apron-tui[m  │            
+            │     [2mquits.[m                                                               │            
+[1mHome Lab[m    │   input_history_mib 5                                            [2mdefault[m │            
+[2m…me.example[m[2m [m│     [2mHow much the input history (Ctrl+R) keeps of what you sent, in MiB[m   │            
+[2m8 [m#rm-1a07d4│     [2macross all rooms, in memory only: a whole number from 0 to 64. 0[m     │            
+[2m9 [m#rm-4f2a91│     [2mkeeps none.[m                                                          │            
 [2m  [m#rm-8c11e0│                                                                          │            
 [2m  [m#rm-c07e3b│ [1mDisplay[m                                                                  │            
 [2m  [m#rm-f3d2a6│   ascii          false                                            [2mlocale[m │            
