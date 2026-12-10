@@ -12,6 +12,12 @@ import subprocess
 import tempfile
 import unittest
 
+# git here runs on the tests' own scratch repositories. A GIT_DIR (and the
+# like) inherited from the caller, as `git rebase --exec` sets in a linked
+# worktree, would point every command at the caller's repository instead.
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.sh")
 
 
@@ -34,6 +40,9 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "switch", "-q", "-c", "main")
         with open(os.path.join(r, "README.md"), "w") as f:
             f.write("x\n")
+        os.makedirs(os.path.join(r, ".claude"))
+        with open(os.path.join(r, ".claude", "keep.json"), "w") as f:
+            f.write("{}\n")
         sh(r, "git", "add", ".")
         sh(r, "git", "commit", "-q", "-m", "init")
         sh(r, "git", "push", "-q", "origin", "main")
@@ -54,6 +63,9 @@ class PushGateTest(unittest.TestCase):
             ("m2/gomod", "go.mod"),
             ("m2/gosum", "go.sum"),
             ("m2/proto", "protocol"),
+            # git quotes a path with a non-ASCII byte unless -z.
+            ("m2/quoted", ".github/workflows/\u00e9.yml"),
+            ("m2/quoted2", "dir \u00e9/CLAUDE.md"),
         ):
             sh(r, "git", "switch", "-q", "-c", branch, "main")
             os.makedirs(os.path.dirname(os.path.join(r, path)), exist_ok=True)
@@ -61,6 +73,11 @@ class PushGateTest(unittest.TestCase):
                 f.write("y\n")
             sh(r, "git", "add", ".")
             sh(r, "git", "commit", "-q", "-m", branch)
+        # m2/moved renames a protected file out of its folder: a diff
+        # with rename detection names only the new path.
+        sh(r, "git", "switch", "-q", "-c", "m2/moved", "main")
+        sh(r, "git", "mv", ".claude/keep.json", "keep.json")
+        sh(r, "git", "commit", "-q", "-m", "m2/moved")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -260,7 +277,7 @@ class PushGateTest(unittest.TestCase):
         self.assertRefused(self.bash("git push", branch="m2/bad2", chain=True), "m2/bad2 (CLAUDE.md)")
         self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok")
         self.assertAllowed(self.bash("git push origin m2/hc", chain=True), "m2/hc (a scenario)")
-        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto"):
+        for b in ("m2/nested", "m2/local", "m2/mcp", "fix/make", "m2/tools", "m2/hcconf", "m2/ci", "m2/gomod", "m2/gosum", "m2/proto", "m2/moved", "m2/quoted", "m2/quoted2"):
             self.assertRefused(self.bash("git push -u origin " + b, chain=True), b)
         self.assertAllowed(self.bash("git push -u origin m2/bad"), "m2/bad outside the chain")
 
@@ -332,6 +349,28 @@ class PushGateTest(unittest.TestCase):
         self.assertEqual(bad.returncode, 2)
         ok = subprocess.run([HOOK], input="not json", capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0)
+
+
+class IsProtectedTest(unittest.TestCase):
+    """The rule ignores case: a Mac checkout puts .Claude/x in .claude/."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.py")
+        spec = importlib.util.spec_from_file_location("push_gate", path)
+        cls.gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.gate)
+
+    def test_any_case(self):
+        for p in (".Claude/agents/x.md", ".GITHUB/workflows/ci.yml", "Tools/x.go", "MAKEFILE",
+                  "makefile", "docs/claude.md", "Claude.md", "Go.Mod", "Handcheck/HANDCHECK.conf",
+                  "Protocol", ".MCP.json", "claude.local.md"):
+            self.assertTrue(self.gate.is_protected(p), p)
+
+    def test_not_protected(self):
+        for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go"):
+            self.assertFalse(self.gate.is_protected(p), p)
 
 
 if __name__ == "__main__":
