@@ -159,6 +159,7 @@ hand-off.
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
+| Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -285,6 +286,17 @@ skill: it writes `~/.local/state/apron-tui/chain/runs/<date>-<row>-<run>.md`
 (outcome, timeline, cost and time per model and phase, each flag read
 against its transcript, trace gaps) and proposes changes to the chain,
 which it never applies.
+
+Every 5 runs the proposals are tallied, so the ones that keep coming
+back stand out. The ledger, `~/.local/state/apron-tui/chain/proposals.md`,
+has one row per proposal: the runs that proposed it, how many, and its
+status (`open`, `applied #<PR>`, `declined <date>: <why>`).
+`.claude/chain/proposals.py status` counts the retros no sweep has read;
+`chain-retro` runs it and, at the 5th, says a sweep is due. The
+`chain-sweep` skill then reads those retros, adds a row for each new
+proposal and bumps the count of one proposed again, marks the ones a
+merged PR applied, and lists the open ones ranked by count. It never
+applies one, and only the user declines one.
 
 ## What changes from today
 
