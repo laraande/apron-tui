@@ -40,6 +40,13 @@ what a command is called. Ask them together, with a recommendation each
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
 
+Before you write a doubt about the current code into Stop and ask (does
+this function exist, does that test already cover it, what does this key
+do now), check the code: grep for it, read the function and its test. A
+doubt the code answers goes into Code or Decisions as a fact, not into
+Stop and ask: a builder stopped on it wastes a run (M2.3e's run 3 stopped
+on one the code already answered).
+
 ## 3. Write `docs/briefs/<row-id>.md`
 
 The row id is the PLAN slice with its increment: `M2.3e`, `M2.3d2`. The
