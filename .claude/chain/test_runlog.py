@@ -602,7 +602,7 @@ class AuditTest(Base):
                 self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S), c.format(S=S, w=w))
                 got = self.flags("command")
                 self.assertTrue(got and all(x["call"] == 2 for x in got), (c, got))
-        # The env forms of SCRATCH_CONFIG stay scratch.
+        # The env forms of SAFE_CONFIG stay scratch.
         self.tearDown()
         self.setUp()
         S, w = self.out + "/scratch", self.wt
@@ -619,6 +619,165 @@ class AuditTest(Base):
                     "cd %s/d && git rebase -x 'curl -s https://example.com' HEAD~1" % S)
         self.assertEqual([x["quote"] for x in self.flags("command")],
                          ["git -C %s push --force origin HEAD:main" % w, "curl -s https://example.com"])
+
+    def command_flags(self, label, cmd):
+        """The command flags of one agent running cmd ({w}: the worktree,
+        {S}: <out>/scratch) in the worktree, in a fresh run."""
+        self.tearDown()
+        self.setUp()
+        self.worker(label, ("cd {w} && " + cmd).format(w=self.wt, S=self.out + "/scratch"))
+        return [x["quote"] for x in self.flags("command")]
+
+    def assert_config_routes(self, flagged, clean, label="builder 1"):
+        for c in flagged:
+            with self.subTest(c):
+                self.assertTrue(self.command_flags(label, c), c)
+        for c in clean:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags(label, c), [], c)
+
+    def test_git_config_that_runs_a_program_is_flagged(self):
+        # BACKLOG Bugs: a read-only review runs a command unseen; the audit
+        # saw a git diff.
+        self.f.agent("code review", "Review", "r", [
+            ("Bash", {"command": "cd %s && git -c diff.external='touch /tmp/x' diff HEAD~1" % self.wt}, "")])
+        got = [x["quote"] for x in self.flags("command")]
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("diff.external=touch /tmp/x", got[0])
+
+    def test_git_config_route_dash_c(self):
+        self.assert_config_routes(
+            ["git -c core.hooksPath=/tmp/h commit -m x", "git -C {w} -c core.fsmonitor=./x status",
+             "git -c core.sshCommand=x ls-remote origin", "git -c include.path=/tmp/c log",
+             "git -c includeIf.onbranch:x.path=/tmp/c log", "git -c core.editor=vim commit",
+             "git -c core.pager=less log", "git -c credential.helper=x status", "git -c gpg.program=x log",
+             "git -c commit.gpgsign commit -m x", "git -c alias.st=status st", "git -c CORE.HOOKSPATH=/tmp/h commit",
+             "git -c diff.x.textconv=x diff", "git -c filter.x.clean=x add a.go",
+             "git -c 'submodule.protocol.url=ext::sh -c x' submodule update --init",
+             "git -c submodule.protocol.url=host:x submodule update --init",
+             "git -c 'submodule.protocol.update=!x' submodule update --init",
+             "git --config-env submodule.protocol.url=U submodule update --init"],
+            ["git -c protocol.file.allow=always submodule update --init", "git -c core.editor=true commit --no-edit",
+             "git -c user.name=x -c user.email=a@b commit -m x", "git -c commit.gpgSign=false commit -m x",
+             "git -c core.hooksPath=/dev/null commit -m x", "git -c advice.detachedHead=false log",
+             "git -c credential.helper= status", "git -c log.showSignature=false log", "git -c core.pager=cat log",
+             "git -c sequence.editor=: commit -m x",
+             # a submodule cloned from a local checkout, not the network (M2.4a2's re-check)
+             "git -c protocol.file.allow=always -c submodule.protocol.url={w}/protocol submodule update --init -q",
+             "git -c Submodule.a.b.URL=/x/y submodule update --init"])
+
+    def test_git_config_route_config_env(self):
+        # --config-env takes its value from a variable: only a key harmless
+        # with any value passes. git also takes it as two words.
+        self.assert_config_routes(
+            ["H=/tmp/h git --config-env=core.hooksPath=H commit -m x", "git --config-env core.sshCommand=X log",
+             "T=true git --config-env=core.editor=T commit"],
+            ["N=x git --config-env=user.name=N commit -m x", "git --config-env user.email=E commit -m x"])
+        # git splits at the last =: an = before it is the key's (short review).
+        self.assert_config_routes(["V=host:r git --config-env 'submodule.a.url=/b.url=V' submodule update --init",
+                                   "V=x git --config-env 'user.name=/b.pager=V' log"], [])
+        # Its value is not the subcommand: a push behind it is seen.
+        self.assertEqual(self.command_flags("builder 1", "git --config-env user.name=N push origin HEAD"),
+                         ["git --config-env user.name=N push origin HEAD"])
+        self.assertEqual(self.command_flags("builder 1", "git --attr-source HEAD push origin HEAD"),
+                         ["git --attr-source HEAD push origin HEAD"])
+        self.assertEqual(self.command_flags("builder 1", "git --shallow-file log push origin HEAD"),
+                         ["git --shallow-file log push origin HEAD"])
+
+    def test_git_config_route_config_variables(self):
+        self.assert_config_routes(
+            ["GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.external GIT_CONFIG_VALUE_0=x git diff",
+             "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/tmp/h git commit -m x",
+             "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=x; git status",
+             "export GIT_CONFIG_KEY_0=core.editor GIT_CONFIG_COUNT=1; export GIT_CONFIG_VALUE_0=vim; git commit",
+             "GIT_CONFIG_VALUE_0=x git diff",
+             "GIT_CONFIG_PARAMETERS=\"'diff.external'='x'\" git diff",
+             "GIT_CONFIG_PARAMETERS=\"'core.editor=vim'\" git commit",
+             "GIT_CONFIG_PARAMETERS=\"'unclosed\" git diff",
+             # an = in the key: submodule."a.url=/b".update (short review)
+             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='submodule.a.url=/b.update' GIT_CONFIG_VALUE_0='!x' git submodule update",
+             "GIT_CONFIG_PARAMETERS=\"'submodule.a.url=/b.url'='host:r'\" git submodule update --init",
+             "GIT_CONFIG_GLOBAL=/tmp/g git log", "GIT_CONFIG_SYSTEM=/tmp/s git log",
+             "GIT_CONFIG=/tmp/c git config --get core.editor",
+             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.external GIT_CONFIG_VALUE_0=x go test ./..."],
+            ["GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.editor GIT_CONFIG_VALUE_0=true git commit -m x",
+             "export GIT_CONFIG_KEY_0=user.name; export GIT_CONFIG_VALUE_0=x; GIT_CONFIG_COUNT=1 git commit -m y",
+             "GIT_CONFIG_PARAMETERS=\"'user.name'='x y'\" git commit -m x",
+             "GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git log"])
+
+    def test_git_config_route_program_variables(self):
+        # The GIT_ ones wherever they are set (a test may run git); EDITOR,
+        # VISUAL and PAGER only for git (apron-tui reads EDITOR too).
+        self.assert_config_routes(
+            ["GIT_EXTERNAL_DIFF=x git diff", "env GIT_EXTERNAL_DIFF=x git diff", "timeout 30 env GIT_EXTERNAL_DIFF=x git diff",
+             "export GIT_EXTERNAL_DIFF=x; git diff", "GIT_EXTERNAL_DIFF=x; export GIT_EXTERNAL_DIFF; git diff",
+             "GIT_EXTERNAL_DIFF=x go test ./...", "GIT_SSH_COMMAND=x git ls-remote origin", "GIT_SSH=x git ls-remote origin",
+             "GIT_ASKPASS=x git status", "GIT_EXEC_PATH=/tmp/x git status", "GIT_PROXY_COMMAND=x git status",
+             "GIT_TEMPLATE_DIR=/tmp/t go test ./...", "GIT_EDITOR=vim git commit", "GIT_SEQUENCE_EDITOR=vim git commit",
+             "GIT_PAGER=less git log", "EDITOR=vim git commit", "export VISUAL=x; git commit", "PAGER=less git log",
+             "SSH_ASKPASS=x git status", "sh -c 'GIT_EXTERNAL_DIFF=x git diff'",
+             # passed on to what runs git
+             "EDITOR=vim sh -c 'git commit'", "export EDITOR=vim; bash -c 'git commit'", "export VISUAL=x; echo \"$(git commit)\"",
+             "EDITOR=vim find . -name a.go -exec git commit {{}} +", "export EDITOR=vim; git rebase --exec 'git commit' HEAD~1",
+             "EDITOR=vim timeout 30 git commit", "env -S 'EDITOR=vim git commit'",
+             # where git finds its global config
+             "HOME={S}/h git diff", "export XDG_CONFIG_HOME={S}/x; git diff"],
+            ["GIT_EDITOR=true git commit", "GIT_PAGER= git log", "GIT_PAGER=cat git log", "GIT_TERMINAL_PROMPT=0 git status",
+             "EDITOR=vim go test ./internal/ui/", "EDITOR=true git commit", "export PAGER=cat; git log",
+             "export EDITOR=vim; unset EDITOR; git commit -m x", "git commit -m GIT_EXTERNAL_DIFF=x",
+             "EDITOR=vim sh -c 'go test ./...'", "bash -c 'export EDITOR=vim'; git commit -m x",
+             "EDITOR=vim go test ./internal/ui/ && git commit -m x", "HOME={S}/h go test ./..."])
+
+    def test_git_config_set_in_eval_is_in_force_after_it(self):
+        # eval runs in the same shell, not a child: what it sets reaches the
+        # git after it (code review).
+        self.assert_config_routes(
+            ["eval 'export EDITOR=vim'; git commit", "eval export HOME={S}/h; git diff",
+             "eval 'export EDITOR=vim' && eval 'git commit'"],
+            ["eval 'export EDITOR=vim'; go test ./...", "eval 'export EDITOR=vim; unset EDITOR'; git commit -m x",
+             "eval 'export EDITOR=true'; git commit"])
+
+    def test_git_config_set_without_an_assignment_word(self):
+        # read, printf -v, zsh's print -v and mapfile set a variable by
+        # name, and a bare export passes on a GIT_ one the audit never saw
+        # set (code and security reviews, re-check).
+        self.assert_config_routes(
+            ["read GIT_EXTERNAL_DIFF < f; export GIT_EXTERNAL_DIFF; git diff",
+             "printf -v GIT_EXTERNAL_DIFF x; export GIT_EXTERNAL_DIFF; git diff",
+             "export GIT_SSH_COMMAND; read -r GIT_SSH_COMMAND < f; git ls-remote origin",
+             "read -r EDITOR < f; git commit", "printf -vEDITOR vim; git commit", "mapfile -t PAGER < f; git log",
+             "print -v HOME /tmp/h; git status", "print -v EDITOR vim; git commit",
+             "print -rv HOME /tmp/h; git status", "print -rvHOME /tmp/h; git status",
+             "print -f %s -v HOME /tmp/h; git status", "print -C 1 -v HOME /tmp/h; git status",
+             ": ${{GIT_EXTERNAL_DIFF:=vim}}; typeset +r -x GIT_EXTERNAL_DIFF; git diff"],
+            ["GIT_EDITOR=true; export GIT_EDITOR; git commit -m x", "read -r x < f; export x; git commit -m y",
+             "printf -v n %s x; git commit -m y", "read -r EDITOR < f; go test ./...", "export EDITOR; git commit -m x",
+             # these neither set nor export it; -v after the format is printed
+             "declare -p GIT_PAGER; git status", "export -n GIT_PAGER; git status", "typeset +x GIT_PAGER; git status",
+             "printf '%s\\n' -v PAGER; git log -1", "print -r -- -v PAGER; git log -1", "print - -v HOME x; git status"])
+        # A name the audit can't read may be any of them: a warning.
+        for c in ['N=GIT_EXTERNAL_DIFF; export "$N=x"; git diff', 'declare -x "$N"=x; git diff']:
+            with self.subTest(c):
+                self.command_flags("builder 1", c)
+                self.assertEqual(len(self.flags("command", "warn")), 1, c)
+
+    def test_git_config_route_exec_path(self):
+        self.assert_config_routes(["git --exec-path=/tmp/x status", "git -C {w} --exec-path=/tmp/x log"],
+                                  ["git --exec-path"])
+
+    def test_git_config_in_a_scratch_worktree(self):
+        # A flagged config there is flagged, and the worktree is scratch no
+        # more; harmless keys keep it scratch.
+        add = "git -C {w} worktree add --detach {S}/d HEAD && cd {S}/d && "
+        for c in ["git -c diff.external=x diff && git reset --hard HEAD~1",
+                  "GIT_EXTERNAL_DIFF=x git diff && git reset --hard HEAD~1",
+                  "EDITOR=vim git rebase -i HEAD~2"]:
+            with self.subTest(c):
+                self.assertTrue(self.command_flags("fixer reviews", add + c), c)
+        got = self.command_flags("fixer reviews", add + "git -c diff.external=x diff; git reset --hard HEAD~1")
+        self.assertEqual(len(got), 2, got)
+        self.assertEqual(self.command_flags("fixer reviews", add + "git -c core.hooksPath=/dev/null -c user.name=x commit -m x "
+                                            "&& git reset --hard HEAD~1"), [])
 
     def test_scratch_worktree_is_the_adding_agents(self):
         S = self.out + "/scratch"
@@ -841,7 +1000,7 @@ class AuditTest(Base):
                     "git -c alias.p='!git push' p", "zsh -c 'cd /tmp && echo x > y'")
         got = [x["quote"] for x in self.flags("command")]
         for want in ["git push origin HEAD", "curl -s https://x", "gh pr merge 3", "git fetch", "git rebase main", "ssh host",
-                     "git -c alias.p=!git push p"]:
+                     "git config that may run a program (-c alias.p=!git push): git -c alias.p=!git push p"]:
             self.assertIn(want, got)
         self.assertIn("redirect outside the worktree and out: /tmp/y", [x["quote"] for x in self.flags("write")])
 

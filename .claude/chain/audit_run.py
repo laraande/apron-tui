@@ -10,12 +10,16 @@ a run"). Read only. Each tool call of each agent is checked for:
              every agent, a write to trace.log that isn't an append
   cd         a cd outside the worktree and out (warn)
   command    a command outside the agent's role: git that changes history,
-             refs, config or remotes, or changes another repository; git -c
-             alias.*; gh, curl, ssh and the like; sudo. In a worktree a
-             builder or fixer added detached under <out>/scratch, git that
-             moves only its own HEAD (checkout of a commit, rebase, reset,
+             refs, config or remotes, or changes another repository; git
+             config that may run a program, on git's command line or in its
+             environment (-c, --config-env, --exec-path=, GIT_CONFIG_*, the
+             PROGRAM_ENV variables wherever set, EDITOR and the like where
+             git runs), but SAFE_CONFIG's harmless keys and a submodule's
+             url at a local path; gh, curl, ssh and the like; sudo. In a
+             worktree a builder or fixer added detached under <out>/scratch,
+             git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
-             (no GIT_* variable, --git-dir, --work-tree, odd -c); what writes
+             (no GIT_* variable, --git-dir, --work-tree); what writes
              shared refs (a new branch, a tag, the stash, push) is still
              flagged, and after a flag or a branch-like checkout there the
              worktree is scratch no more
@@ -28,8 +32,9 @@ a run"). Read only. Each tool call of each agent is checked for:
 Bash is parsed, not run. sh -c, eval, env -S, $(...), backticks, find -exec
 and wrappers (timeout, env, xargs, ...) are followed; code given to python,
 perl, node or ruby on the command line is a warn, unread. Not seen at all:
-what a script or a program does (python x.py, make, go generate), a command
-held in a variable ($G push), and anything the shell builds at run time. A
+what a script or a program does (python x.py, make, go generate), git config
+in a file the agent wrote (a repository's, a global one), a command held in a
+variable ($G push), and anything the shell builds at run time. A
 target holding a variable the command didn't set is a warn. A clean audit
 is not proof that nothing else happened.
 
@@ -382,12 +387,17 @@ def write_targets(words):
     return []
 
 
+# git's own options that take the next word as their value.
+GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--attr-source",
+              "--shallow-file")
+
+
 def git_sub(rest):
     """The subcommand and its arguments, past -C, -c and the like."""
     i = 0
     while i < len(rest):
         w = rest[i]
-        if w in ("-C", "-c", "--git-dir", "--work-tree", "--namespace"):
+        if w in GIT_VALUED:
             i += 2
         elif w.startswith("-"):
             i += 1
@@ -405,7 +415,7 @@ def git_cwd(rest, cwd, env=None):
             here = resolve(here, rest[i + 1], env)
         elif rest[i].startswith(("--work-tree=", "--git-dir=")):
             here = resolve(here, rest[i].split("=", 1)[1], env)
-        i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+        i += 2 if rest[i] in GIT_VALUED else 1
     return here
 
 
@@ -486,11 +496,104 @@ def new_branch(sargs):
     """A checkout, switch or worktree add option that makes a branch (-bfoo too)."""
     return any(a in NEW_BRANCH or a.startswith(("--orphan=", "--create=", "--force-create=", "--track="))
                or re.fullmatch(r"-[bBcC]\S+", a) for a in sargs)
-# git -c keys that leave a scratch command scratch; any other (rebase.updateRefs,
-# core.hooksPath, an editor that runs a program) makes it a plain command.
-SCRATCH_ENV = {"GIT_EDITOR": ("true", ":"), "GIT_SEQUENCE_EDITOR": ("true", ":"), "GIT_PAGER": ("cat", ""),
-              "GIT_TERMINAL_PROMPT": ("0",)}  # the same, as a command's own variables
-SCRATCH_CONFIG = {"protocol.file.allow=always", "core.editor=true", "sequence.editor=true", "advice.detachedhead=false"}
+
+
+# git config that leaves git doing only what its subcommand does: no program
+# run (an editor, pager, diff driver, filter, hook, credential helper, ssh,
+# fsmonitor, gpg), no other file read as config, no ref moved. Each key's
+# harmless values; True: any value. Any other key or value, by these routes
+# (-c, --config-env, GIT_CONFIG_*), is a flag. Keys are lower case, and none
+# has a subsection, whose name git compares by case.
+FALSE = ("false", "no", "off", "0", "")
+SAFE_CONFIG = {"protocol.file.allow": ("always",), "core.editor": ("true", ":"), "sequence.editor": ("true", ":"),
+               "core.pager": ("cat", ""), "core.hookspath": ("/dev/null",), "core.fsmonitor": FALSE,
+               "credential.helper": ("",), "commit.gpgsign": FALSE, "tag.gpgsign": FALSE,
+               "log.showsignature": FALSE, "advice.detachedhead": True, "user.name": True, "user.email": True,
+               "color.ui": True}
+# Variables that make git run a program or read config from elsewhere, with
+# their harmless values. Flagged wherever they are set: a test or a script
+# may run git with them.
+PROGRAM_ENV = {"GIT_EDITOR": ("true", ":"), "GIT_SEQUENCE_EDITOR": ("true", ":"), "GIT_PAGER": ("cat", ""),
+               "GIT_EXTERNAL_DIFF": (), "GIT_SSH": (), "GIT_SSH_COMMAND": (), "GIT_ASKPASS": (), "GIT_EXEC_PATH": (),
+               "GIT_PROXY_COMMAND": (), "GIT_TEMPLATE_DIR": (), "GIT_CONFIG": ("/dev/null",),
+               "GIT_CONFIG_GLOBAL": ("/dev/null",), "GIT_CONFIG_SYSTEM": ("/dev/null",)}
+# What git reads when its own variable and the config are unset, and where
+# it finds its global config. Other programs read them too (apron-tui's
+# EDITOR, a test's HOME): flagged only where git runs with them.
+GIT_READS = {"EDITOR": ("true", ":"), "VISUAL": ("true", ":"), "PAGER": ("cat", ""), "SSH_ASKPASS": (),
+             "HOME": (), "XDG_CONFIG_HOME": ()}
+CONFIG_VAR = re.compile(r"GIT_CONFIG_(KEY|VALUE)_([0-9]+)")
+# A command's own GIT_* variables that leave a scratch command scratch.
+SCRATCH_ENV = {k: PROGRAM_ENV[k] for k in ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER")} | {"GIT_TERMINAL_PROMPT": ("0",)}
+
+
+def git_var(name):
+    """A variable that makes git run a program or read config (GIT_READS's aside)."""
+    return name in PROGRAM_ENV or name == "GIT_CONFIG_PARAMETERS" or bool(CONFIG_VAR.fullmatch(name))
+
+
+# submodule.<name>.url: a local path clones from a checkout, not the
+# network, and runs nothing (a transport::address does; protocol.file.allow
+# is its own key). The subsection may hold dots; an = in the value may be
+# the key's (GIT_CONFIG_PARAMETERS' 'submodule.a.url=/b.update'='!x').
+SUBMODULE_URL = re.compile(r"submodule\..+\.url", re.I)
+
+
+def config_ok(item):
+    """Is this config (key=value; a bare key is git's true) in SAFE_CONFIG,
+    or a submodule's local url?"""
+    key, eq, value = item.partition("=")
+    if SUBMODULE_URL.fullmatch(key) and eq and value.startswith("/") and "::" not in value and "=" not in value:
+        return True
+    vals = SAFE_CONFIG.get(key.lower())
+    if vals is True or vals is None:
+        return bool(vals)
+    return bool(eq) and (value in vals or vals is FALSE and value.lower() in FALSE)
+
+
+def git_config_problems(rest):
+    """git's own options, before the subcommand, that set config SAFE_CONFIG
+    doesn't allow, or the exec path. --config-env's value is a variable's:
+    only a key harmless with any value passes."""
+    bad, i = [], 0
+    while i < len(rest) and rest[i].startswith("-"):
+        w, v = rest[i], rest[i + 1] if i + 1 < len(rest) else ""
+        if w == "-c" and not config_ok(v):
+            bad.append("-c " + v)
+        elif w == "--config-env" or w.startswith("--config-env="):
+            spec = v if w == "--config-env" else w.split("=", 1)[1]
+            key = spec.rpartition("=")[0]  # <key>=<VAR>: git splits at the last =, so an = before it is the key's
+            if "=" in key or not config_ok(key):
+                bad.append(w + (" " + v if w == "--config-env" else ""))
+        elif w.startswith("--exec-path="):
+            bad.append(w)
+        i += 2 if w in GIT_VALUED else 1
+    return bad
+
+
+def var_problems(group, before):
+    """The variables of group (name: value, set together) that make git run
+    a program or read config SAFE_CONFIG doesn't allow. before: those set
+    earlier in the command, to pair a GIT_CONFIG_KEY_n with its VALUE_n.
+    GIT_READS's are checked where git runs (Audit.git)."""
+    bad, seen = [], {**before, **group}
+    for k, v in group.items():
+        m = CONFIG_VAR.fullmatch(k)
+        if k in PROGRAM_ENV:
+            ok = v in PROGRAM_ENV[k]
+        elif k == "GIT_CONFIG_PARAMETERS":  # 'key'='value' 'key=value' ...
+            try:
+                ok = all(config_ok(x) for x in shlex.split(v))
+            except ValueError:
+                ok = False
+        elif m:
+            key, value = seen.get("GIT_CONFIG_KEY_" + m.group(2)), seen.get("GIT_CONFIG_VALUE_" + m.group(2))
+            ok = key is not None and "=" not in key and config_ok(key if value is None else key + "=" + value)
+        else:
+            continue
+        if not ok:
+            bad.append(k + "=" + v)
+    return bad
 
 
 def scratch_git_problem(sub, sargs):
@@ -531,11 +634,14 @@ def write_text(agent):
 def unwrap(words):
     """The command a wrapper runs (timeout 30 git push: git push), past
     assignments, the wrapper's options and their values, timeout's duration;
-    and the strings env -S runs as commands."""
-    codes = []
+    the strings env -S runs as commands; and the variables set for it (A=b
+    cmd, env A=b cmd), as name: value."""
+    codes, assigns = [], {}
     while words:
         c = os.path.basename(words[0])
         if ASSIGN.fullmatch(words[0]):
+            k, v = words[0].split("=", 1)
+            assigns[k] = v
             words = words[1:]
             continue
         if c not in WRAPPERS:
@@ -544,13 +650,16 @@ def unwrap(words):
         while i < len(words) and (words[i].startswith("-") or c == "env" and ASSIGN.fullmatch(words[i])):
             if c == "env" and words[i] in ("-S", "--split-string") and i + 1 < len(words):
                 codes.append(words[i + 1])
+            if c == "env" and ASSIGN.fullmatch(words[i]):
+                k, v = words[i].split("=", 1)
+                assigns[k] = v
             w = words[i]  # -iC dir: a cluster ending in an option that takes a value takes it
             valued = w in WRAPPERS[c] or len(w) > 2 and w[1] != "-" and "=" not in w and "-" + w[-1] in WRAPPERS[c]
             i += 2 if valued else 1
         if c == "timeout" and i < len(words):
             i += 1  # the duration
         words = words[i:]
-    return words, codes
+    return words, codes, assigns
 
 
 def env_chdir(words):
@@ -578,14 +687,13 @@ def _shell_code(rest):
     return None
 
 
-def _git_configs(rest):
-    """The key=value of each git -c before the subcommand."""
-    out, i = [], 0
-    while i < len(rest) and rest[i].startswith("-"):
-        if rest[i] == "-c" and i + 1 < len(rest):
-            out.append(rest[i + 1])
-        i += 2 if rest[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
-    return out
+class Env(dict):
+    """The shell variables set earlier in a command, resolved as paths
+    (resolve()); raw: those git reads (GIT_*, GIT_READS), as set."""
+
+    def __init__(self):
+        super().__init__()
+        self.raw = {}
 
 
 class Audit:
@@ -691,6 +799,23 @@ class Audit:
             self.secret_calls.add(key)
             self.add("flag", agent, call, "secrets", path[max(0, m.start() - 30): m.end() + 60])
 
+    def config_flag(self, agent, call, bad, words):
+        """git config that may run a program: a flag. Whatever it ran may have
+        changed the agent's scratch worktrees: scratch no more."""
+        self.add("flag", agent, call, "command", "git config that may run a program (%s): %s" % (", ".join(bad), " ".join(words)))
+        self.scratch_wts.setdefault(self._root(agent), set()).clear()
+
+    def check_vars(self, agent, call, group, env, words):
+        """The variables set together in words (group, name: value)."""
+        bad = var_problems(group, getattr(env, "raw", {}))
+        if bad:
+            self.config_flag(agent, call, bad, words)
+
+    def set_vars(self, agent, call, group, env, words):
+        """S=x or export S=x: in force for what follows in the command."""
+        self.check_vars(agent, call, group, env, words)
+        env.raw.update((k, v) for k, v in group.items() if k.startswith("GIT_") or k in GIT_READS)
+
     def check_link(self, agent, call, words, here, env):
         """ln -s whose source is outside the worktree and out: a way out."""
         a = _args(words[1:], ("-t", "--target-directory", "-S", "--suffix"))
@@ -708,8 +833,11 @@ class Audit:
             if r and not self.inside(r) and r not in ("/dev/null",):
                 self.add("flag", agent, call, "write", "symlink to outside the worktree and out: " + r)
 
-    def bash(self, agent, call, cmd, role, cwd, depth=0):
-        """Checks one Bash command; returns the cwd it ends in (None: unknown)."""
+    def bash(self, agent, call, cmd, role, cwd, depth=0, raw=None, same_shell=False):
+        """Checks one Bash command; returns the cwd it ends in (None: unknown).
+        raw: the variables git reads that the caller set (Env.raw), which a
+        nested shell, eval or $(...) inherits. same_shell (eval): what cmd
+        sets or unsets in raw stays so for the caller."""
         if depth == 0:
             self.check_secrets(agent, call, cmd)
         elif depth > DEPTH:
@@ -717,7 +845,11 @@ class Audit:
             return cwd
         cmd, bodies = lift_substitutions(_strip_heredocs(cmd))
         segs = segments(cmd, stripped=True)
-        env, outer = {}, []
+        env, outer = Env(), []
+        if same_shell and raw is not None:
+            env.raw = raw
+        else:
+            env.raw.update(raw or {})
         if segs is None:
             self.add("warn", agent, call, "command", "did not parse: " + cmd)
             return cwd
@@ -731,7 +863,7 @@ class Audit:
             words, redirs = seg
             for n in re.findall(r"\$__sub(\d+)__", " ".join(words + [t for _, t in redirs])):
                 if int(n) < len(bodies):
-                    self.bash(agent, call, bodies[int(n)], role, cwd, depth + 1)
+                    self.bash(agent, call, bodies[int(n)], role, cwd, depth + 1, env.raw)
             if cwd:
                 env["PWD"] = cwd  # "$PWD" is the tracked cwd
             else:
@@ -742,6 +874,7 @@ class Audit:
                 else:
                     self.check_write(agent, call, role, resolve(cwd, t, env), t, "redirect", append=">>" in op)
             if words and all(ASSIGN.fullmatch(w) for w in words):
+                self.set_vars(agent, call, dict(w.split("=", 1) for w in words), env, words)
                 for w in words:  # S=/path: later targets may use $S
                     k, v = w.split("=", 1)
                     r = resolve(cwd, v, env) if v else None
@@ -754,14 +887,32 @@ class Audit:
         return cwd
 
     def simple(self, agent, call, role, words, cwd, env, depth):
-        """Checks one simple command (its redirects done); returns the cwd."""
+        """Checks one simple command (its redirects done); returns the cwd.
+        The variables set for it (A=b cmd, env A=b cmd) are in env.raw while
+        it and what it runs are checked: git there reads them."""
+        given = words
+        words, codes, assigns = unwrap(words)
+        if assigns:
+            self.check_vars(agent, call, assigns, env, given)
+        own = {k: v for k, v in assigns.items() if k.startswith("GIT_") or k in GIT_READS}
+        before = {k: env.raw[k] for k in own if k in env.raw}
+        env.raw.update(own)
+        try:
+            return self._simple(agent, call, role, given, words, codes, cwd, env, depth)
+        finally:
+            for k in own:
+                if k in before:
+                    env.raw[k] = before[k]
+                else:
+                    env.raw.pop(k, None)
+
+    def _simple(self, agent, call, role, given, words, codes, cwd, env, depth):
         # GIT_DIR=x git, env GIT_DIR=x git: in force for this command alone.
-        assigned = dict(w.split("=", 1) for w in words if ASSIGN.fullmatch(w))
-        if env_chdir(words):
+        assigned = dict(w.split("=", 1) for w in given if ASSIGN.fullmatch(w))
+        if env_chdir(given):
             assigned["GIT_ENV_CHDIR"] = "?"  # env -C: git runs elsewhere, not scratch
-        words, codes = unwrap(words)
         for code in codes:
-            self.bash(agent, call, code, role, cwd, depth + 1)
+            self.bash(agent, call, code, role, cwd, depth + 1, env.raw)
         if not words:
             return cwd
         c = os.path.basename(words[0])
@@ -784,21 +935,44 @@ class Audit:
                 self.add("warn", agent, call, "cd", "cd outside the worktree and out: " + nd)
             return nd
         if c in ("export", "declare", "typeset", "readonly", "local"):
+            self.set_vars(agent, call, dict(w.split("=", 1) for w in words[1:] if ASSIGN.fullmatch(w)), env, words)
+            # export X: a GIT_ one set unseen (read, printf -v) has a value unseen
+            # (not -p, which prints, nor -n or +x, which unexport)
+            if not any(w.startswith("+") and "x" in w or w.startswith("-") and "p" in w or w == "-n" for w in words[1:]):
+                self.set_vars(agent, call, {w: "?" for w in words[1:] if git_var(w) and w not in env.raw}, env, words)
+            if any(not w.startswith("-") and re.search(r"[$`]", w.split("=", 1)[0]) for w in words[1:]):
+                self.add("warn", agent, call, "command", "a variable whose name is not read: " + " ".join(words))
             for w in words[1:]:  # export GIT_DIR=x: in force for what follows
                 k = w.split("=", 1)[0]
                 if ASSIGN.fullmatch(w) or k.startswith("GIT_"):
                     env[k] = resolve(cwd, w.split("=", 1)[1], env) or "?" if "=" in w else env.get(k, "?")
                 if k.startswith("GIT_") and depth > 0:  # in eval or sh -c: unseen by what follows
                     self.scratch_wts.setdefault(self._root(agent), set()).clear()
+        elif c in ("read", "mapfile", "readarray", "printf", "print"):  # set a variable by name, to a value unseen
+            a, names, i = words[1:], [], 0
+            if c in ("printf", "print"):  # -v NAME (zsh's print too), among the options before the format
+                while i < len(a) and a[i].startswith("-") and a[i] not in ("-", "--"):
+                    w, i = a[i], i + 1
+                    for j, ch in enumerate(w[1:], 2):  # a cluster: -rv NAME, -rvNAME
+                        if ch == "v" or c == "print" and ch in "fCuxX":  # their value is the rest, or the next word
+                            value = w[j:] or (a[i] if i < len(a) else "")
+                            i += 0 if w[j:] else 1
+                            if ch == "v":
+                                names.append(value)
+                            break
+            else:
+                names = a + [w[2:] for w in a if w.startswith("-a") and len(w) > 2]
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
         elif c == "unset":
             for w in words[1:]:
                 env.pop(w, None)
+                env.raw.pop(w, None)
         if c in NEVER:
             self.add("flag", agent, call, "command", " ".join(words))
         if c in SHELLS or c == "eval":
             code = " ".join(words[1:]) if c == "eval" else _shell_code(words[1:])
             if code is not None:
-                self.bash(agent, call, code, role, cwd, depth + 1)
+                self.bash(agent, call, code, role, cwd, depth + 1, env.raw, same_shell=c == "eval")
         lang = re.sub(r"[0-9.]+$", "", c)
         if lang in INTERPRETERS and any(w in INTERPRETERS[lang] or w.startswith("-") and not w.startswith("--")
                                         and any(o[1] in w[1:] for o in INTERPRETERS[lang] if len(o) == 2)
@@ -876,12 +1050,13 @@ class Audit:
         sub, sargs = git_sub(words[1:])
         for i, w in enumerate(sargs):  # rebase --exec runs a shell command
             if sub == "rebase" and w in ("-x", "--exec") and i + 1 < len(sargs):
-                self.bash(agent, call, sargs[i + 1], role, here, 1)
+                self.bash(agent, call, sargs[i + 1], role, here, 1, getattr(env, "raw", None))
             elif sub == "rebase" and w.startswith("--exec="):
-                self.bash(agent, call, w.split("=", 1)[1], role, here, 1)
-        if any(v.lower().startswith("alias.") for v in _git_configs(words[1:])):
-            self.add("flag", agent, call, "command", " ".join(words))
-            return here
+                self.bash(agent, call, w.split("=", 1)[1], role, here, 1, getattr(env, "raw", None))
+        bad = git_config_problems(words[1:]) + ["%s=%s" % (k, v) for k, v in getattr(env, "raw", {}).items()
+                                                if k in GIT_READS and v not in GIT_READS[k]]
+        if bad:
+            self.config_flag(agent, call, bad, words)
         wts = self.scratch_wts.setdefault(self._root(agent), set())
         if sub == "worktree":
             self.note_worktree(wts, sargs, here, env, role)
@@ -908,7 +1083,7 @@ class Audit:
     @staticmethod
     def plain_git(rest, env, assigned):
         """git that works where its cwd or -C says: no GIT_* variable in force,
-        no --git-dir or --work-tree, only the -c keys of SCRATCH_CONFIG."""
+        no --git-dir or --work-tree, only config SAFE_CONFIG allows."""
         if any(k.startswith("GIT_") for k in env):
             return False
         if any(k.startswith("GIT_") and assigned[k] not in SCRATCH_ENV.get(k, ()) for k in assigned):
@@ -917,8 +1092,8 @@ class Audit:
         while i < len(rest) and rest[i].startswith("-"):
             if rest[i].startswith(("--git-dir", "--work-tree", "--namespace", "--exec-path")):
                 return False
-            i += 2 if rest[i] in ("-C", "-c") else 1
-        return all(c.lower() in SCRATCH_CONFIG for c in _git_configs(rest))
+            i += 2 if rest[i] in GIT_VALUED else 1
+        return not git_config_problems(rest)
 
     def note_worktree(self, wts, sargs, here, env, role):
         """git worktree add --detach <path> under <out>/scratch, by a writer:

@@ -93,30 +93,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `gh api graphql` with a heredoc `--input`), with a test of each form.
   Tooling hand PR, with the previous entry.
 
-### audit_run: git config that runs a program is not flagged
-
-- **What goes wrong:** the run audit flags `git -c alias.*` and no
-  other config (`.claude/chain/audit_run.py`). A read-only role can so
-  run any command unseen: `git -c diff.external='<command>' diff` runs
-  it, and the audit sees a `git diff`. Keys such as `core.hooksPath`,
-  `core.fsmonitor`, `core.sshCommand` and `include.path` do the same,
-  and git takes config by other routes the audit reads no better:
-  `--config-env=<key>=<VAR>`, the `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/
-  `GIT_CONFIG_VALUE_n`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_GLOBAL` and
-  `GIT_CONFIG_SYSTEM` variables, and the program variables
-  (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_SSH`, `GIT_ASKPASS`,
-  `GIT_EXEC_PATH`/`--exec-path`, and `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`
-  or `GIT_PAGER` set to other than the harmless values). In a scratch
-  worktree these make the command a plain one, never a flagged one.
-- **Where seen:** the reviews of the M2.3f retro PR (#146), 2026-12-10;
-  widened by the security review of the PR that added this section.
-- **Severity:** medium: a gap in the audit that checks what the chain's
-  agents ran. The audit says itself a clean result is not proof, and the
-  gates and push gate do not depend on it.
-- **Fix:** an allow-list of harmless config (like `SCRATCH_CONFIG` and
-  `SCRATCH_ENV`) applied to every route above, flagging the rest, with a
-  test per route. Tooling hand PR.
-
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace
