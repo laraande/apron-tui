@@ -57,8 +57,8 @@ and adds something the user can run or check.
 | **M1.3** | Passkey `login` (paste-first + loopback, `--register`), conformance adapter, `apron-tui keys` | **`login` on apron-go/10 with your passkey from the phone/Mac**, then `tail`; `keys` on phone and Mac | done |
 | **M2.1** | Headless reconnect with backoff + per-room recovery + persisted checkpoint (I2–I4, B1/B2); `tail --resume` | With a token: drop wifi / restart `tail --resume`; no lost or doubled messages | done |
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | done |
-| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | in progress |
-| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, `(edited)`, the reply quote, and the newer row, DESIGN §8.1), authors shown from the kept user object (spec 3.3.1, NOTES N86; the room view carries no users yet), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | next |
+| **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
+| **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86; the room view carries no users yet), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | in progress |
 | **M3.x** | After the M2 review (see Next). One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
 | **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send` | Stream a command into a room; post a message or a file from a script | next |
@@ -175,6 +175,64 @@ paste, confirm and sign-in (M2.3).
 **Changes:** the first proposal had five slices; the message pane was split
 into d (message rows) and e (state rows) on 2026-12-03. The removed-account row [N71, N74], which DESIGN and NOTES had given to M2.2d, moved with the state rows to M2.2e. Slice g (help) was added on 2026-12-03 and moved forward from M2.4, so that every key added from then on shows in the help; it is done before c, and has a letter of its own so the other letters stay. Slice d came to about 1,380 lines of non-test code and was split into d1, d2, and d3 on 2026-12-04 (one row, so its mockup stays linked).
 
+### M2.3: input, send, outbox, paste, sign-in
+
+Done 2026-12-10, when #149 (slice f) merged. The hand checks still owed
+from M2.3 are in Next.
+
+| PR | Slice | What landed | §12 criteria closed |
+|---|---|---|---|
+| #114 | (M2.3 fix) | The WebSocket pinger: stopping it never ends a ping write (before b1) | none |
+| #115 | M2.3b1 | The outbox for message posts in `internal/client` | [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12] client part (item 16) |
+| #116 | M2.3a | Input and send: a draft per room, the growing input, `/set return`, `Alt+<key>` | [UX-7] growing input; [UX-4] input golden; [V-UX-8]; [V-UX-3] typed line endings; [S-M11] input paths |
+| #117 | M2.3c | Paste, and the confirm mode | [UX-9]; [V-UX-3] bursts; [UX-4] confirm golden; [S-M11] paste path |
+| #118 | M2.3b2 | Outbox rows with `R`, `x`, `e`; `Ctrl+C` asks with unsent messages | item 16 rows; item 13 failed outbox; [V-UX-14] the question and `Up`; item 30 unknown code on a post |
+| #123 | M2.3q | Confirm questions in the status bar | none of its own ([UX-4] confirm golden updated) |
+| #126 | M2.3d1 | A sign-in the UI can run: the stopping key reader | [V-UX-1] cancel returns, the process lives |
+| #129 | M2.3d2 | Sign in from inside the UI, and N79 there | [UX-1] Enter runs the sign-in; [V-UX-1] draft and outbox kept; [V-UX-11]; [S-M11] address path; N79 in the UI |
+| #137 | (M2.3d2 follow-up) | Sign-in screens keep hostile server text off the screen | none |
+| #139 | (fix) | `Ctrl+C` is in the keys log, not always its last event | none |
+| #142 | M2.3e | Input history: the `Ctrl+R` popup, `Alt+Up`/`Alt+Down` | none of its own (UX-12, decision 1) |
+| #145 | (M2.3d2 follow-up) | The sign-in review decisions of 2026-12-09 | none |
+| #149 | M2.3f | `/add-server`: sign in to a new server while the UI runs | none of its own |
+
+The agreed slice list, kept as it stood when M2.3 was done:
+
+Agreed 2026-12-08, built in the order b1, a, c, b2, d, e; f agreed on
+2026-12-09, after d2, to come after e. Each slice is one PR, except
+b, which is two (b1 the outbox in `internal/client`, b2 its rows in the
+UI), in one row as M2.2d was. b1 comes first so that slice a
+sends through the outbox from the start, with no direct write to replace
+later (moved from a, c, b, d after the spec review of this list); b2
+comes after c, whose confirm it reuses. Slices a and b2 start with an
+interactive mockup; c, d and e decide at their start. Slice e (input
+history) was added after the code review of this list found it promised
+to M2.3 by DESIGN §8.3 and the binding tests, with no slice. Before b1: a fix
+of its own for the WebSocket pinger (`fix/wsping`: with the server's ping
+at 0, a later server frame cancels a ping being written; found in #109's
+review). Hand checks in every slice that draws: rex (macOS app) and
+Ghostty; a, b2, c, d and e also in LXTerminal on the Pi. Slice a checks
+typing on the phone keyboard; Terminal.app and the whole M2.3 UI on the
+phone are checked at the end of M2.3.
+
+Decided with the list: the draft is per room, in memory only (DESIGN
+§8.2, §4.6); `/set return cr|lf` is built in a, the one local command
+before M3's commands, because the line-ending hint names it and a phone
+user cannot edit a file mid-session; the pause, mute and status writes of
+M2.2h3 and h5 stay outside the outbox, as every `status` and `me
+{status}` write does (DESIGN §5.4 now says so); a `retry_after` reply to a
+post waits and resends, and the third in a row fails it (NOTES N113).
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M2.3a** input + send | Typing, and `Enter` to send: a draft per room; the input grows with its text to a third of the pane; Return and `Ctrl+J` as keys, `\r\n` one press; `return_key` and `/set return cr\|lf`; the `Return made a new line?` hint; the `^H` notice (DESIGN §8.3; moved to BACKLOG "Key profiles" on 2026-12-08, as bindings cannot be changed yet); `Alt+<key>` without a binding as `Esc`, then the key. The input's editing keys (DESIGN §8.3: `Left`, `Right`, `Ctrl+U` deleting the line while the input holds text). A line that starts with one `/` is not sent (commands are M3); `//` sends a message. A send goes through b1's outbox; until b2 draws its rows, a message shows when its broadcast arrives, `2 unsent` in the status bar counts what waits, and a failed send is a local notice that holds its text; `Ctrl+C` with unsent messages says so in the status bar and quits on a second `Ctrl+C` (b2 makes it the confirm question). A send carries no `mentions` until M3 | [UX-7] the growing input; [UX-4] input golden; [V-UX-8] `Alt+k`; [V-UX-3] typed line endings, and drafts and sent text hold `\n` only; [S-M11] the input paths; by hand: the phone keyboard | done; the mockup's 7 decisions agreed (`docs/mockups/m2.3a-input.html`); NOTES N116 | #116 |
+| **M2.3c** paste | Bracketed paste only inserts; without it, a burst is judged by where its line breaks are; more than 20 lines ask `paste as a code block? y/N` (DESIGN's `send as` changed by the mockup's decision 2A). Builds the confirm mode (DESIGN §8.2), which b reuses | [UX-9]; [V-UX-3] bursts (`hello\r`, `hello\n` with `lf`, `hello\r\n` once, `a\nb\n`); [UX-4] confirm golden; [S-M11] the paste path | done; the mockup's 3 decisions agreed (`docs/mockups/m2.3c-paste.html`); the burst found per read by an input tap (agreed 2026-12-08) | #117 |
+| **M2.3b** outbox | DESIGN §5.4 for `message` sends; other writes join it with the M3 and M4 slices that add them. **b1** `internal/client`, on a fake clock, before a: queued, sending, unconfirmed, failed; the 60 s rule; the same `id` across reconnects; one room's queue in order; the 256 KiB limit; `no reply` after 6 s, and the 30 s `no reply yet` state that holds the queue; a `retry_after` reply waits, then resends with the same `id` and params, the third in a row failing it (agreed in M2.1; NOTES N113); a post without `room_id` (the placeholder pane without `rooms`) in a queue of its own; the session fixtures' `send` cases, skipped until now (DESIGN §6.8). **b2** the UI, after c: pending and failed rows with `R`, `x` and `e` (`y` copy comes with M3's `y`, item 16 in M3.x); `Up` reaches pending rows first; `Ctrl+C` asks while the outbox is not empty | [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12] (item 16); failed outbox on an identity change (item 13); [V-UX-14] the question with unsent messages, and `Up` to pending rows (item 27); an unknown error code in reply to a post fails its row (item 30) | done: b1; b2 with the mockup's 5 decisions agreed (`docs/mockups/m2.3b2-outbox.html`), with its smaller choices; `Confirmed.Held` added to b1's outbox so that a post the store holds never flashes as sent | b1 #115, b2 #118 |
+| **M2.3q** questions in the status bar | A follow-up to b2 and c (agreed 2026-12-09, option A): a confirm question is in the status bar, in place of its left part, `quit and drop 2 unsent, 1 may still post? y/N` and `paste 21 lines as a code block? y/N`, with `y yes · n no` on the right; no row over the input, so the pane does not move. When the bar is narrow the keys go first, then the question's long part, then the badge | none of its own ([UX-4] confirm golden updated) | done | #123 |
+| **M2.3d** sign-in | Sign-in from inside the UI (DESIGN §7.1): `tea.Exec`, and a stdin reader that `login` stops and joins when the sign-in ends; Enter on the welcome screen or on a `signed out` row; cancelling keeps the draft and the outbox; the N79 question before an insecure connection, in the UI. The sign-in uses a `Bare` connection, never a `Session`'s [S-L3], which settles NOTES N53's "adopt the finish connection" as no (N53 updated when d2 lands). Split into **d1** (no UI: the reader that stops, and the sign-in as a function that returns who signed in, that it was cancelled, or why it failed) and **d2** (the UI). Decided at the start (2026-12-09): no mockup; d2 shows a one-line header (`Signing in to <addr> · Ctrl+C cancels`) over `login`'s text, and the UI comes back at once with the outcome: a `signed in` notice, the reason under the welcome screen's field (the typed address kept) or in the status bar, or `sign-in cancelled`; a successful sign-in starts a new session for the server while the UI runs (adding it, or replacing a signed-out one), and that server's failed sends stay failed until `R`; the N79 question is a status-bar question, asked before the sign-in for a `ws://` address of another machine typed on the welcome screen, and at start for each such server listed, one at a time, every run (a no leaves it `not connected`). d2 also carries what `login` prints beside the outcome into the UI (from d1's review): the "only way back" notice (§3.2.1, N55), the guest's, a token not stored, and the `servers.toml` warning, which the outcome does not hold yet (decided at d2's start, 2026-12-09: both, the status bar's `signed in` notice says how many there are and each is an `apron-tui` notice in the pane, in the room in view or held until a room comes; after a failure on the welcome screen, under the field after the reason); and it stops the reader when the last question ends, so a key typed while the account is stored reaches the UI | **d1**: the stopping reader of DESIGN §7.1, and the half of [V-UX-1] where cancelling returns from the sign-in and the process lives (`TestLoginCancelKeys`, `TestSignInStopEndsReader`, `TestKeyReaderFileAndDevNull`). **d2**: [UX-1] Enter runs the sign-in and keeps the draft; the rest of [V-UX-1] (draft and outbox kept); [V-UX-11]; [S-M11] the address path; N79 in the UI; by hand: sign in and cancel | done | d1 #126, d2 #129 |
+| **M2.3e** input history | `Ctrl+R` opens a search popup over the messages sent in this run, as a shell's (DESIGN §8.3, UX-12); `Alt+Up`/`Alt+Down` where they arrive; the history in memory only (DESIGN §4.6) | none of its own (DESIGN §8.3, UX-12, decision 1): the `Ctrl+R` popup and `Alt+Up`/`Alt+Down` walk of DESIGN §8.3's binding; UX-12; decision 1 (`Up` in an empty input stays selection mode, `TestHistoryUpStillSelects`); a new setting, `input_history_mib`; by hand: `Ctrl+R`, and whether `Alt+Up`/`Alt+Down` arrive, in rex (macOS app), Ghostty and LXTerminal on the Pi | done; brief `docs/briefs/M2.3e.md` (B1–B16), no mockup | #142 |
+| **M2.3f** add a server | Sign in to a new server while the UI runs (found after d2 and agreed by the user, 2026-12-09: the welcome screen, the only place to type an address, shows only while no server is listed). A client-side command takes the address and runs d2's sign-in with an origin of its own, not the welcome screen's (whose outcome, failure and N79 no go under its field): the N79 question first for a `ws://` address of another machine; on success the server joins the sidebar and its session starts; a failure, a no, or a cancel says why in the status bar, and the room's draft is as it was. An address already listed is that server's, not a second row (decided at the slice's start: sign in again if it is signed out, else say it is listed). The command's name is open: `/login` may clash with a server's command in the shared `/` namespace (NOTES N116), so `/signin` or `/add-server` may be safer; decided at the slice's start. N116's interim answer (only `/set return cr\|lf` run locally, `TestN116_OnlySetReturnIsLocal`) changes to name the new command, with its test and Tracker row. The command is listed in the help (`TestHelpListsWorkingBindings`) | none of its own (builds on d2's [UX-1], [V-UX-11], N79 in the UI) | done; brief `docs/briefs/M2.3f.md`, no mockup; the command is `/add-server <address>`; N116's interim answer names it (`TestN116_SetReturnAndAddServerAreLocal`); by hand: a real sign-in to a second server and to a listed signed-out one, in rex (macOS app) and Ghostty | #149 |
+
 ### Other work
 
 | PR | What landed |
@@ -205,48 +263,45 @@ into d (message rows) and e (state rows) on 2026-12-03. The removed-account row 
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 
-## Now: M2.3, input, send, outbox, paste, sign-in
+## Now: M2.4, paging, gaps, reconnect states, server panel, view, mouse
 
-Agreed 2026-12-08, built in the order b1, a, c, b2, d, e; f agreed on
-2026-12-09, after d2, to come after e. Each slice is one PR, except
-b, which is two (b1 the outbox in `internal/client`, b2 its rows in the
-UI), in one row as M2.2d was. b1 comes first so that slice a
-sends through the outbox from the start, with no direct write to replace
-later (moved from a, c, b, d after the spec review of this list); b2
-comes after c, whose confirm it reuses. Slices a and b2 start with an
-interactive mockup; c, d and e decide at their start. Slice e (input
-history) was added after the code review of this list found it promised
-to M2.3 by DESIGN §8.3 and the binding tests, with no slice. Before b1: a fix
-of its own for the WebSocket pinger (`fix/wsping`: with the server's ping
-at 0, a later server frame cancels a ping being written; found in #109's
-review). Hand checks in every slice that draws: rex (macOS app) and
-Ghostty; a, b2, c, d and e also in LXTerminal on the Pi. Slice a checks
-typing on the phone keyboard; Terminal.app and the whole M2.3 UI on the
-phone are checked at the end of M2.3.
+Agreed 2026-12-10, built in the order a1, a2, b, c, d, e, f, g, each
+slice one PR (a in two, a1 the paging in `internal/client` and a2 its
+rows in the UI, in one row as M2.3b was; e may split into e1, the log in
+`internal/client`, and e2, the overlay, decided at its start). Slices e
+and g start with an interactive mockup (e agreed 2026-12-04; g settles the
+taps DESIGN §8.1 leaves to the M2.4 mockup); a2 and d decide at their
+start, f follows the M2.2d mockup. Every key a slice adds is in the help
+(`TestHelpListsWorkingBindings`). Hand checks in every slice that draws:
+rex (macOS app) and Ghostty.
 
-Decided with the list: the draft is per room, in memory only (DESIGN
-§8.2, §4.6); `/set return cr|lf` is built in a, the one local command
-before M3's commands, because the line-ending hint names it and a phone
-user cannot edit a file mid-session; the pause, mute and status writes of
-M2.2h3 and h5 stay outside the outbox, as every `status` and `me
-{status}` write does (DESIGN §5.4 now says so); a `retry_after` reply to a
-post waits and resends, and the third in a row fails it (NOTES N113).
+Decided with the list: b builds `/read` and `/read all` as local
+commands, as `/add-server` was, and so do d `/reconnect` and g `/mouse`
+(DESIGN §8.7 lists them as local; N116 names each as it lands); the two DESIGN §4.4
+gaps deferred from M0.4 (a failed room whose server drops `history`
+loses its failure row; a room not tracked that kept segments gets no
+reconnect row) go to c, their fixes chosen at its start. Alongside
+M2.4, one `fix/` PR for #149's follow-ups: `<title> (<host>) is already
+listed` (spec 3.1); a N116 sentence that a link's `server=` must ask
+before it adds a server; the `Ctrl+J` guard in `confirmKey` and
+`TestAddServerCRLFDoesNotAnswer` dropped, with a `\r\n` case in
+`TestN79_AddServerQuestionsSettle`; a BACKLOG item for `/add-server`
+taking a pasted invite link.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** input + send | Typing, and `Enter` to send: a draft per room; the input grows with its text to a third of the pane; Return and `Ctrl+J` as keys, `\r\n` one press; `return_key` and `/set return cr\|lf`; the `Return made a new line?` hint; the `^H` notice (DESIGN §8.3; moved to BACKLOG "Key profiles" on 2026-12-08, as bindings cannot be changed yet); `Alt+<key>` without a binding as `Esc`, then the key. The input's editing keys (DESIGN §8.3: `Left`, `Right`, `Ctrl+U` deleting the line while the input holds text). A line that starts with one `/` is not sent (commands are M3); `//` sends a message. A send goes through b1's outbox; until b2 draws its rows, a message shows when its broadcast arrives, `2 unsent` in the status bar counts what waits, and a failed send is a local notice that holds its text; `Ctrl+C` with unsent messages says so in the status bar and quits on a second `Ctrl+C` (b2 makes it the confirm question). A send carries no `mentions` until M3 | [UX-7] the growing input; [UX-4] input golden; [V-UX-8] `Alt+k`; [V-UX-3] typed line endings, and drafts and sent text hold `\n` only; [S-M11] the input paths; by hand: the phone keyboard | done; the mockup's 7 decisions agreed (`docs/mockups/m2.3a-input.html`); NOTES N116 | #116 |
-| **c** paste | Bracketed paste only inserts; without it, a burst is judged by where its line breaks are; more than 20 lines ask `paste as a code block? y/N` (DESIGN's `send as` changed by the mockup's decision 2A). Builds the confirm mode (DESIGN §8.2), which b reuses | [UX-9]; [V-UX-3] bursts (`hello\r`, `hello\n` with `lf`, `hello\r\n` once, `a\nb\n`); [UX-4] confirm golden; [S-M11] the paste path | done; the mockup's 3 decisions agreed (`docs/mockups/m2.3c-paste.html`); the burst found per read by an input tap (agreed 2026-12-08) | #117 |
-| **b** outbox | DESIGN §5.4 for `message` sends; other writes join it with the M3 and M4 slices that add them. **b1** `internal/client`, on a fake clock, before a: queued, sending, unconfirmed, failed; the 60 s rule; the same `id` across reconnects; one room's queue in order; the 256 KiB limit; `no reply` after 6 s, and the 30 s `no reply yet` state that holds the queue; a `retry_after` reply waits, then resends with the same `id` and params, the third in a row failing it (agreed in M2.1; NOTES N113); a post without `room_id` (the placeholder pane without `rooms`) in a queue of its own; the session fixtures' `send` cases, skipped until now (DESIGN §6.8). **b2** the UI, after c: pending and failed rows with `R`, `x` and `e` (`y` copy comes with M3's `y`, item 16 in M3.x); `Up` reaches pending rows first; `Ctrl+C` asks while the outbox is not empty | [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12] (item 16); failed outbox on an identity change (item 13); [V-UX-14] the question with unsent messages, and `Up` to pending rows (item 27); an unknown error code in reply to a post fails its row (item 30) | done: b1; b2 with the mockup's 5 decisions agreed (`docs/mockups/m2.3b2-outbox.html`), with its smaller choices; `Confirmed.Held` added to b1's outbox so that a post the store holds never flashes as sent | b1 #115, b2 #118 |
-| **q** questions in the status bar | A follow-up to b2 and c (agreed 2026-12-09, option A): a confirm question is in the status bar, in place of its left part, `quit and drop 2 unsent, 1 may still post? y/N` and `paste 21 lines as a code block? y/N`, with `y yes · n no` on the right; no row over the input, so the pane does not move. When the bar is narrow the keys go first, then the question's long part, then the badge | none of its own ([UX-4] confirm golden updated) | done | #123 |
-| **d** sign-in | Sign-in from inside the UI (DESIGN §7.1): `tea.Exec`, and a stdin reader that `login` stops and joins when the sign-in ends; Enter on the welcome screen or on a `signed out` row; cancelling keeps the draft and the outbox; the N79 question before an insecure connection, in the UI. The sign-in uses a `Bare` connection, never a `Session`'s [S-L3], which settles NOTES N53's "adopt the finish connection" as no (N53 updated when d2 lands). Split into **d1** (no UI: the reader that stops, and the sign-in as a function that returns who signed in, that it was cancelled, or why it failed) and **d2** (the UI). Decided at the start (2026-12-09): no mockup; d2 shows a one-line header (`Signing in to <addr> · Ctrl+C cancels`) over `login`'s text, and the UI comes back at once with the outcome: a `signed in` notice, the reason under the welcome screen's field (the typed address kept) or in the status bar, or `sign-in cancelled`; a successful sign-in starts a new session for the server while the UI runs (adding it, or replacing a signed-out one), and that server's failed sends stay failed until `R`; the N79 question is a status-bar question, asked before the sign-in for a `ws://` address of another machine typed on the welcome screen, and at start for each such server listed, one at a time, every run (a no leaves it `not connected`). d2 also carries what `login` prints beside the outcome into the UI (from d1's review): the "only way back" notice (§3.2.1, N55), the guest's, a token not stored, and the `servers.toml` warning, which the outcome does not hold yet (decided at d2's start, 2026-12-09: both, the status bar's `signed in` notice says how many there are and each is an `apron-tui` notice in the pane, in the room in view or held until a room comes; after a failure on the welcome screen, under the field after the reason); and it stops the reader when the last question ends, so a key typed while the account is stored reaches the UI | **d1**: the stopping reader of DESIGN §7.1, and the half of [V-UX-1] where cancelling returns from the sign-in and the process lives (`TestLoginCancelKeys`, `TestSignInStopEndsReader`, `TestKeyReaderFileAndDevNull`). **d2**: [UX-1] Enter runs the sign-in and keeps the draft; the rest of [V-UX-1] (draft and outbox kept); [V-UX-11]; [S-M11] the address path; N79 in the UI; by hand: sign in and cancel | done | d1 #126, d2 #129 |
-| **e** input history | `Ctrl+R` opens a search popup over the messages sent in this run, as a shell's (DESIGN §8.3, UX-12); `Alt+Up`/`Alt+Down` where they arrive; the history in memory only (DESIGN §4.6) | none of its own (DESIGN §8.3, UX-12, decision 1): the `Ctrl+R` popup and `Alt+Up`/`Alt+Down` walk of DESIGN §8.3's binding; UX-12; decision 1 (`Up` in an empty input stays selection mode, `TestHistoryUpStillSelects`); a new setting, `input_history_mib`; by hand: `Ctrl+R`, and whether `Alt+Up`/`Alt+Down` arrive, in rex (macOS app), Ghostty and LXTerminal on the Pi | done; brief `docs/briefs/M2.3e.md` (B1–B16), no mockup | #142 |
-| **f** add a server | Sign in to a new server while the UI runs (found after d2 and agreed by the user, 2026-12-09: the welcome screen, the only place to type an address, shows only while no server is listed). A client-side command takes the address and runs d2's sign-in with an origin of its own, not the welcome screen's (whose outcome, failure and N79 no go under its field): the N79 question first for a `ws://` address of another machine; on success the server joins the sidebar and its session starts; a failure, a no, or a cancel says why in the status bar, and the room's draft is as it was. An address already listed is that server's, not a second row (decided at the slice's start: sign in again if it is signed out, else say it is listed). The command's name is open: `/login` may clash with a server's command in the shared `/` namespace (NOTES N116), so `/signin` or `/add-server` may be safer; decided at the slice's start. N116's interim answer (only `/set return cr\|lf` run locally, `TestN116_OnlySetReturnIsLocal`) changes to name the new command, with its test and Tracker row. The command is listed in the help (`TestHelpListsWorkingBindings`) | none of its own (builds on d2's [UX-1], [V-UX-11], N79 in the UI) | in review; brief `docs/briefs/M2.3f.md`, no mockup; the command is `/add-server <address>`; N116's interim answer names it (`TestN116_SetReturnAndAddServerAreLocal`); by hand: a real sign-in to a second server and to a listed signed-out one, in rex (macOS app) and Ghostty | #149 |
+| **a** paging | **a1** `internal/client`, no UI: `LoadOlder`, `LoadNewer`, `LoadGap(room, gap, side)` (DESIGN §6.4); from above a gap sends `after`, from below `before` only; once `history` is gone, gap and older rows are `not available` and send nothing. **a2** the UI: the gap row with `may be out of date`, `Enter` or scrolling into it loads, the new rows on the side it was loaded from; scrolling to the top loads older (the older row no longer reads `earlier messages not loaded`); a page loading and a page that failed | item 9 [decision 3, UX-8, V-UX-5, V-P-5]. **a1**: the requests (forward from above a gap, backward from below), the tombstone after a forward load, a capped room sends nothing when opened. **a2**: the gap row and Enter; [UX-4] the gap row golden | next | |
+| **b** read cursor at gaps | `R` does not move past a gap and no `read_message_id` is sent; `m` on a gap, failure or older row marks read past it (DESIGN §4.5); `/read` and `/read all` as local commands | item 10 [V-UX-5] | next | |
+| **c** memory limits and history loss | N92's target: a pane scrolled back stays where it is on a server with `history`, the middle dropped as a gap that loads again (a trim in the middle that keeps I1 and C); the two DESIGN §4.4 gaps above, each with a DESIGN sentence and tests | N92 (interim → target); the two deferred §4.4 gaps | next | |
+| **d** reconnect states | The status bar of DESIGN §5.1: `reconnecting in 12s (reason) · Ctrl+T now`, `reconnected 14:02 (1012 service restart)` for a minute; `/reconnect` beside `Ctrl+T`; an id-less `denied` as the signed-out reason | item 21 [UX-23]; item 30 (id-less `denied`); item 29 by hand: network down for two minutes and a day | next | |
+| **e** server panel and log | DESIGN §8.13: one overlay per server, its top and the server log (local times, connection events, a restart told from a drop); room-less notices to the log, replacing N89's interim placement; where N93's errors go decided at the start | item 21 (the panel and log: 1012 and a drop as different lines with their times, a hostile-data test over every line, an address shown without its query); N89 | next; mockup first | |
+| **f** view overlay | `v`: the message as drawn, removed characters as placeholders (`⟨U+202E⟩`, decision 6), who reacted (M2.2d mockup); authors from the kept user object, the room view carrying users (spec 3.3.1) | item 21 [UX-4] view golden; N86 | next | |
+| **g** mouse | DESIGN §8.1 and D2: capture on by default (`mouse` in `config.toml`), wheel and swipe scroll, taps on sidebar rows, rows (a second tap is `Enter`) and the input; taps on a message's reactions (`v` at who reacted), reply quote and the newer row; `Ctrl+Y` and `/mouse` toggle it, the hint follows; overlays turn capture off. The `(edited)` tap waits for the earlier versions (docs/BACKLOG.md; DESIGN §8.1 "once they exist") | item 24 [D2]; item 29 by hand: swipe and tap on the phone | next; mockup first | |
 
 ## Next
 
 - **Owed hand checks from M2.2**, before the M2 review: LXTerminal on the Pi for slices a (the render goldens, #40), b (the shell, #47) and d (the pane, #60, resizing a busy room still instant; `g` in a large room quick, #66), with the Pi timing of view builds (#60) and the width-table stand-ins (#56); Terminal.app and the phone (rex app) over the whole M2.2 UI, including the phone boxes left open in #88, #90, #94, #96, #97 and #100. The results go in the M2.2 Done note.
-- **M2.3** Input, send, outbox states, paste, in-UI sign-in, confirm: the slices are in Now.
-- **M2.4** History paging, gap rows, read cursor at gaps, reconnect states (UX-23), the server panel and log (DESIGN §8.13, its own slice and mockup; agreed 2026-12-04), the view overlay, mouse (D2).
+- **Owed hand checks from M2.3**, before the M2 review: Terminal.app, the whole M2.3 UI on the phone (rex app), including typing on the phone keyboard, and LXTerminal on the Pi for any of slices a, b2, c, d and e whose PR left it open.
 - **M2 review** A review of the whole codebase, once M2.4 is merged and before M3 starts (agreed 2026-12-05 at the user's request; the M3.x row says it waits for it). In order:
   1. The M2 to M3 repo-health review of docs/health/README.md, by the `repo-health` agent. The later steps start from its numbers and recommendations.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
@@ -312,8 +367,8 @@ places lists each part.
 6. [V-P-3]: done #35.
 7. [V-P-4]: done #34.
 8. [V-P-7]: done #31.
-9. More than 20/5 pages behind: newest page and the cap: done #34. Gap row, Enter loads, forward/backward, tombstone and `may be out of date` [decision 3, UX-8, V-UX-5, V-P-5], opening a capped room sends nothing: open (M2.4).
-10. Unread room opens with the divider in view: done #70. `R` does not move past a gap; `/read` [V-UX-5]: open (M2.4).
+9. More than 20/5 pages behind: newest page and the cap: done #34. Gap row, Enter loads, forward/backward, tombstone and `may be out of date` [decision 3, UX-8, V-UX-5, V-P-5], opening a capped room sends nothing: open (M2.4a).
+10. Unread room opens with the divider in view: done #70. `R` does not move past a gap; `/read` [V-UX-5]: open (M2.4b).
 11. `history` timeout and error → failed, `R` from unchanged C [P-m3, UX-10]: done #31 (client); retry notice and `R`: done #68 (`TestRetryOnFailureRow`). Oversized page halves, fails at 10 [P-m8]: done #34.
 12. Later `server` frame adds or removes `history` [P-M3]: done #35.
 13. `you.user_id` changes [P-M4, P-M2]: done #35. Failed outbox: done #118 (`TestN114_OtherUserWrittenMayHaveBeenSent`, `TestOutboxGolden/other`).
@@ -325,23 +380,23 @@ places lists each part.
 19. Works without `history` and without `rooms`: done #12, #29, #35 (client and `tail`). UI without `rooms`: done #57 (`TestRoomEvents`, `TestSidebarGolden`: rooms learned from messages); without `history`: done #68 (`TestStateRowsGolden/lobby`, `TestNoHistoryTopRow`).
 20. Markdown goldens, gutter and reply marker [S-M3]: done #40.
 21. The shell:
-    - sidebar, pane, input and status bar at four sizes [UX-7]: done #47 (`TestShellGolden`); the growing input: open (M2.3a);
-    - welcome screen [UX-1]: done #47 (`TestWelcomeGolden`); Enter runs the sign-in and keeps the draft: open (M2.3d);
-    - mode goldens and the `Esc` rule [UX-4]: done #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); switcher: done #57 (`TestSwitcherGolden`, `TestSwitcherKeys`, `TestEscRule`); selection: done #66 (`TestPaneGolden/select*`, `TestSelectionKeys`); input: open (M2.3a); confirm: open (M2.3c); help: done #55 (`TestHelpGolden`, `TestHelpKeys`, `TestEscRule`); view: open (M2.4);
+    - sidebar, pane, input and status bar at four sizes [UX-7]: done #47 (`TestShellGolden`); the growing input: done #116 (`TestInputLayout`, `TestInputGolden`);
+    - welcome screen [UX-1]: done #47 (`TestWelcomeGolden`); Enter runs the sign-in and keeps the draft: done #129 (`TestSignInFromWelcome`, `TestSignInKeepsDraftAndOutbox`);
+    - mode goldens and the `Esc` rule [UX-4]: done #47 for the stack and `Esc` (`TestEscRule`, `TestShellGolden/select`); switcher: done #57 (`TestSwitcherGolden`, `TestSwitcherKeys`, `TestEscRule`); selection: done #66 (`TestPaneGolden/select*`, `TestSelectionKeys`); input: done #116 (`TestInputGolden`); confirm: done #117, #123 (`TestConfirmGolden`); help: done #55 (`TestHelpGolden`, `TestHelpKeys`, `TestEscRule`); view: open (M2.4f);
     - binding table test [UX-3, decision 9]: done #47 (`TestBindingTable`; `i` assumed until the terminals are recorded again, docs/BACKLOG.md);
     - `Ctrl+K` among joined rooms: done #57 (`TestSwitcherKeys`, `TestSwitcherStartsOnPreviousRoom`, `TestSwitcherMatch`);
     - loading rows and `…` counts [UX-19]: `…` done #57 (`TestSidebarGolden`, `TestRoomEvents`, `TestRoomRecovered`); rows done #68 (`TestStateRowsGolden/loading`);
-    - reconnect status shows the reason [UX-23]: open (M2.4);
-    - the server panel and log, a restart told from a drop (DESIGN §8.13): open (M2.4).
-22. Paste and line endings [UX-9, V-UX-3]: typed line endings, and drafts holding `\n` only: open (M2.3a); paste and bursts: open (M2.3c).
+    - reconnect status shows the reason [UX-23]: open (M2.4d);
+    - the server panel and log, a restart told from a drop (DESIGN §8.13): open (M2.4e).
+22. Paste and line endings [UX-9, V-UX-3]: typed line endings, and drafts holding `\n` only: done #116 (`TestTypedLineEndings`, `TestSetReturn`); paste and bursts: done #117 (`TestPasteThreeLinesSendsNothing`, `TestPasteAsksOver20Lines`, `TestBurstCRLFOnceEnhanced`).
 23. Unread `●`, bell; focus and idle rule [UX-25, UX-6, V-UX-6]: `●`, focus and idle rule done #70; the bell done #72 (`TestBell`, `TestLimiterBusyRoom`; the full UI test of 1 000 mentions stays in M4 [S-L7]).
-24. Mouse [D2]: open (M2.4).
-25. In-UI sign-in cancelled [V-UX-1]; unreachable address on the welcome screen [V-UX-11]: open (M2.3d).
+24. Mouse [D2]: open (M2.4g).
+25. In-UI sign-in cancelled [V-UX-1]; unreachable address on the welcome screen [V-UX-11]: done #126, #129 (`TestLoginCancelKeys`, `TestSignInKeepsDraftAndOutbox`, `TestSignInWelcomeFails`).
 26. Guest reconnects on its own: done #29 (`TestGuestNewIdentityDropsRooms`). `guest (new identity)` in the status bar and the notice per room [D1]: done #68 (`TestD1_GuestNewIdentity`).
-27. `Alt+k` as `Esc`, `k` [V-UX-8]: open (M2.3a). `Ctrl+C` with the switcher open asks to quit [V-UX-14]: done #57 (`Ctrl+C` quits, `Ctrl+K` closes the switcher: `TestSwitcherKeys`, `TestEscRule`); the question when the outbox is not empty, and `Up` reaching pending rows first: done #118 (`TestCtrlCAsks`, `TestUpSelectsNewestPost`).
-28. Hostile-data UI test [S-M11]: done for the pane #60, in input and selection mode (`TestPaneHostileData`; b and c test what they draw); input paths: open (M2.3a; c and d test the paths they add).
-29. By hand in rex: 60-column split: done #47 (60 and 59 columns in rex, on a local aprond); app in the background, room not read: done #70 (its hand check, leaving the rex window or app; on the phone itself, with the owed phone check, Next); network down for two minutes and a day, swipe and tap (M2.4); sign in and cancel (M2.3d), phone keyboard (M2.3a).
-30. Every server error reaches the user (DESIGN §4.6, §8.5): an error without `id` shown by N93: done #68 (`TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`); an unknown code in reply to a `message` post: done #118 (`TestFailWords`, `TestOutboxGolden/long72`); an id-less `denied` as the signed-out reason: open (M2.4, with [UX-23], item 21).
+27. `Alt+k` as `Esc`, `k` [V-UX-8]: done #116 (`TestAltKeyIsEscThenKey`). `Ctrl+C` with the switcher open asks to quit [V-UX-14]: done #57 (`Ctrl+C` quits, `Ctrl+K` closes the switcher: `TestSwitcherKeys`, `TestEscRule`); the question when the outbox is not empty, and `Up` reaching pending rows first: done #118 (`TestCtrlCAsks`, `TestUpSelectsNewestPost`).
+28. Hostile-data UI test [S-M11]: done for the pane #60, in input and selection mode (`TestPaneHostileData`; b and c test what they draw); input paths: done #116, #117, #129, #149 (`TestKeysHostileInput`, `TestPasteHostile`, `TestSignInSanitizesServerText`, `TestSignInSanitizesUser`, `TestAddServerSanitizes`).
+29. By hand in rex: 60-column split: done #47 (60 and 59 columns in rex, on a local aprond); app in the background, room not read: done #70 (its hand check, leaving the rex window or app; on the phone itself, with the owed phone check, Next); network down for two minutes and a day (M2.4d), swipe and tap (M2.4g); sign in and cancel: done #129 (its hand check); phone keyboard: with the phone check owed from M2.3 (Next).
+30. Every server error reaches the user (DESIGN §4.6, §8.5): an error without `id` shown by N93: done #68 (`TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`); an unknown code in reply to a `message` post: done #118 (`TestFailWords`, `TestOutboxGolden/long72`); an id-less `denied` as the signed-out reason: open (M2.4d, with [UX-23], item 21).
 
 ### M3
 
