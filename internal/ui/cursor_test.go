@@ -329,7 +329,10 @@ func TestCursorDimsSelection(t *testing.T) {
 // input and in ROOMS.
 func TestSideShapeMatchesRows(t *testing.T) {
 	servers, ev := roomServers()
-	servers = append(servers, Server{Address: "wss://off.example/", Problem: "no route"}, Server{Address: "wss://out.example/"})
+	// A server waiting for the N79 question has a `not connected` row too
+	// (found by the M2.3d2 code review).
+	servers = append(servers, Server{Address: "wss://off.example/", Problem: "no route"}, Server{Address: "wss://out.example/"},
+		Server{Address: "ws://lan.example/ws", Ask: true})
 	m := shellWith(Options{}, 100, 26, servers, ev...)
 	check := func(when string) {
 		t.Helper()

@@ -591,7 +591,7 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 		if s.titled() {
 			room = append(room, false)
 		}
-		if s.problem != "" || (s.lastErr != "" && &m.servers[i] != m.current()) || s.signedOut {
+		if s.problem != "" || (s.lastErr != "" && &m.servers[i] != m.current()) || s.askInsecure || s.signedOut {
 			room = append(room, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
