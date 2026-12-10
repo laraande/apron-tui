@@ -75,7 +75,7 @@ func keysWith(ctx context.Context, env keysEnv, args []string, o, e *out.Printer
 	name := fs.String("name", "", "the terminal's name and version for --record (default: from $TERM_PROGRAM)")
 	skip := fs.String("skip", "", "with --record, leave out these steps (comma-separated `ids`)")
 	fs.Usage = func() {
-		io.WriteString(fs.Output(), keysUsage)
+		_, _ = io.WriteString(fs.Output(), keysUsage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -150,7 +150,7 @@ func keysRecord(ctx context.Context, env keysEnv, path, name string, skip []stri
 		err = cerr
 	}
 	if err != nil {
-		env.remove(path) // the file is ours: created above, empty or partial
+		_ = env.remove(path) // the file is ours: created above, empty or partial; already failing, nothing more to do
 		e.Printf("keys: %s; nothing saved", sanitize.Line(err.Error()))
 		return 1
 	}

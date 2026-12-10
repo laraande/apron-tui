@@ -146,7 +146,7 @@ func TestStopLogged(t *testing.T) {
 	signIn(t, c, guestServer, `{"joined":[]}`)
 	h.waitState(Live)
 	h.cancel()
-	<-h.done
+	h.runEnded()
 	m := endEntry(t, log.String())
 	if m["conn_state"] != "stopped" || m["connected_for"] == nil {
 		t.Errorf("logged %v", m)
@@ -192,7 +192,7 @@ func TestConnStateReadableInDebugLog(t *testing.T) {
 	signIn(t, c, guestServer, `{"joined":[]}`)
 	h.waitState(Live)
 	c.CloseWith(websocket.StatusServiceRestart, "restarting")
-	h.waitEnd(Closed)
+	_ = h.waitEnd(Closed)
 	b, err := os.ReadFile(dl.Path())
 	if err != nil {
 		t.Fatal(err)

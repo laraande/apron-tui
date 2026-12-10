@@ -72,11 +72,11 @@ func StartMem(t testing.TB) *Server {
 	s := &Server{t: t, conns: make(chan *Conn, 16), URL: "ws://localhost/"}
 	s.mem = &memListener{conns: make(chan net.Conn), done: make(chan struct{})}
 	hs := &http.Server{Handler: http.HandlerFunc(s.serve)}
-	go hs.Serve(s.mem)
+	go func() { _ = hs.Serve(s.mem) }() // ends with ErrServerClosed at cleanup
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		hs.Shutdown(ctx)
+		_ = hs.Shutdown(ctx)
 		s.mem.Close()
 	})
 	return s
@@ -241,7 +241,7 @@ func (c *Conn) decode(b []byte) (f Frame) {
 		c.t.Fatalf("fakeserver: client sent invalid JSON %q: %v", b, err)
 	}
 	var top map[string]jsontext.Value
-	json.Unmarshal(b, &top)
+	_ = json.Unmarshal(b, &top) // b parsed as a frame just above
 	f.Keys = map[string]bool{}
 	for k := range top {
 		f.Keys[k] = true
@@ -304,7 +304,7 @@ func (c *Conn) take(method, params string, wait bool) (Frame, bool) {
 			return true
 		}
 		var got any
-		json.Unmarshal(f.Params, &got)
+		_ = json.Unmarshal(f.Params, &got) // invalid params leave got nil, which matches no want
 		return Subset(want, got)
 	}
 	for i, f := range c.queued {
@@ -444,7 +444,7 @@ func (c *Conn) ReplyError(id string, code int, msg string) {
 // Close closes the connection without a close handshake (a dropped
 // connection, as the client sees it).
 func (c *Conn) Close() {
-	c.ws.CloseNow()
+	_ = c.ws.CloseNow() // a dropped connection: nothing to do if it fails
 	c.cancel()
 }
 

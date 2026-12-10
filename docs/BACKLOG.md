@@ -1037,29 +1037,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
 
-### Adopt golangci-lint
-
-- **What:** run [golangci-lint](https://golangci-lint.run), the usual Go
-  meta-linter, in its own tooling PR:
-  - a pinned version and a `.golangci.yml` that names the linters on;
-  - `make check` and CI's `lint` job run it, and staticcheck moves
-    inside it (its `staticcheck` linter, same checks) instead of running
-    on its own;
-  - `bidichk` on, as a second layer behind the archtest that fails on
-    raw control and bidi characters in `.go` files;
-  - what its default linters find in today's code, each finding fixed or
-    turned off in the config with the reason;
-  - Dependabot proposes its version bumps, like the Actions' (staticcheck
-    and govulncheck today are pinned by hand in the Makefile and CI).
-- **Why later:** the user's call (2026-12-10, after #148): it is the Go
-  standard and wanted, but it is its own piece of work, and it does not
-  replace the archtest: `bidichk` covers only the bidi controls, not C0,
-  C1, ESC, the BOM or the marks.
-- **Done when:** `make check` and CI run the pinned golangci-lint with
-  the config, staticcheck no longer runs separately, today's findings are
-  fixed or turned off with reasons in the PR, and a Dependabot entry
-  covers its version.
-
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

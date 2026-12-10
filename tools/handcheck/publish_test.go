@@ -369,7 +369,9 @@ func TestRunnerKeepsTheTokensItIsGiven(t *testing.T) {
 	if _, err := a.signedIn([]byte(`{"you":{"user_id":"u1"},"token":"tok-123456"}`)); err != nil {
 		t.Fatal(err)
 	}
-	a.signedIn([]byte(`{"you":{"user_id":"u1"},"token":"tok-123456"}`))
+	if _, err := a.signedIn([]byte(`{"you":{"user_id":"u1"},"token":"tok-123456"}`)); err != nil {
+		t.Fatal(err)
+	}
 	r.addSecret("")
 	if strings.Join(r.secrets, ",") != "tok-123456" {
 		t.Errorf("secrets %q", r.secrets)

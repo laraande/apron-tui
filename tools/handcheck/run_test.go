@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net"
@@ -48,7 +49,10 @@ func fakeServer(t *testing.T, handle func(method string, params map[string]any) 
 				ID     string         `json:"id"`
 				Params map[string]any `json:"params"`
 			}
-			json.Unmarshal(m, &f)
+			if err := json.Unmarshal(m, &f); err != nil {
+				t.Error(err)
+				return
+			}
 			if first {
 				send(0x9, []byte("p")) // a ping the client must answer
 				first = false
@@ -88,7 +92,7 @@ func serverFrameFin(c net.Conn, op byte, b []byte, fin bool) {
 	default:
 		hdr = append(hdr, 127, 0, 0, 0, 0, byte(n>>24), byte(n>>16), byte(n>>8), byte(n))
 	}
-	c.Write(append(hdr, b...))
+	_, _ = c.Write(append(hdr, b...)) // a test server: a failed write shows as a failed read in the client
 }
 
 func TestActorAgainstFakeServer(t *testing.T) {
@@ -344,7 +348,7 @@ check "third"
 		t.Errorf("type: %q", got)
 	}
 	var out strings.Builder
-	if err := summary(&out, res); err != errFailed || !strings.Contains(out.String(), "1 passed, 1 failed, 1 not run") {
+	if err := summary(&out, res); !errors.Is(err, errFailed) || !strings.Contains(out.String(), "1 passed, 1 failed, 1 not run") {
 		t.Errorf("summary: %v %q", err, out.String())
 	}
 }
@@ -482,7 +486,7 @@ func TestRunFlags(t *testing.T) {
 	if err := run([]string{"-session", "s", p}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "no handcheck.conf") {
 		t.Errorf("no conf: %v", err)
 	}
-	os.WriteFile(filepath.Join(dir, "handcheck.conf"), []byte("client-run x\n"), 0o644)
+	mustWriteFile(t, filepath.Join(dir, "handcheck.conf"), []byte("client-run x\n"), 0o644)
 	if err := run([]string{"-session", "s", p}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "is missing") {
 		t.Errorf("bad conf: %v", err)
 	}
@@ -596,12 +600,14 @@ func TestCodeForWaitsForANewLine(t *testing.T) {
 	r := newTestRunner(t, &fakeRex{screens: []string{""}})
 	r.c.vals["code-match"] = []string{"sign-in code", "code="}
 	r.logPath = filepath.Join(r.dir, "log")
-	os.WriteFile(r.logPath, []byte(`msg="sign-in code" to=a@x.test code=OLD`+"\n"), 0o600)
+	mustWriteFile(t, r.logPath, []byte(`msg="sign-in code" to=a@x.test code=OLD`+"\n"), 0o600)
 	get := r.codeFor()
 	go func() {
 		time.Sleep(200 * time.Millisecond)
 		f, _ := os.OpenFile(r.logPath, os.O_APPEND|os.O_WRONLY, 0)
-		f.WriteString(`msg="sign-in code" to=a@x.test code=NEW` + "\n")
+		if _, err := f.WriteString(`msg="sign-in code" to=a@x.test code=NEW` + "\n"); err != nil {
+			t.Error(err)
+		}
 		f.Close()
 	}()
 	if c, err := get("a@x.test"); err != nil || c != "NEW" {
@@ -672,7 +678,10 @@ func TestActorAnswersPingsWhileIdle(t *testing.T) {
 		// The actor makes no call: its pong must come on its own.
 		time.Sleep(100 * time.Millisecond)
 		serverFrame(c, 0x9, []byte("are you there"))
-		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		if err := c.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+			t.Error(err)
+			return
+		}
 		_, op, payload, err := ws.readFrame()
 		ponged <- err == nil && op == 0xA && string(payload) == "are you there"
 		// Then a call still works.
@@ -683,7 +692,10 @@ func TestActorAnswersPingsWhileIdle(t *testing.T) {
 		var f struct {
 			ID string `json:"id"`
 		}
-		json.Unmarshal(m, &f)
+		if err := json.Unmarshal(m, &f); err != nil {
+			t.Error(err)
+			return
+		}
 		serverFrame(c, 0x1, []byte(`{"id":"`+f.ID+`","result":{"room_id":"r"}}`))
 		time.Sleep(200 * time.Millisecond)
 	}))
@@ -889,7 +901,9 @@ func TestDriverResolvesABlockToItsSession(t *testing.T) {
 	if err := d.clear(); err != nil {
 		t.Fatal(err)
 	}
-	d.capture("b", true)
+	if _, err := d.capture("b", true); err != nil {
+		t.Fatal(err)
+	}
 	if d.session != "session:9" {
 		t.Errorf("session %q", d.session)
 	}

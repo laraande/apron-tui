@@ -116,11 +116,11 @@ func TestLogFieldAndFindCode(t *testing.T) {
 	p := filepath.Join(dir, "log")
 	old := strings.Replace(line, "ABC-123", "OLD-1", 1)
 	other := strings.Replace(line, "me@hc.test", "bob@hc.test", 1)
-	os.WriteFile(p, []byte(old+"\n"), 0o600)
+	mustWriteFile(t, p, []byte(old+"\n"), 0o600)
 	off := int64(len(old) + 1)
-	os.WriteFile(p, []byte(old+"\n"+other+"\nlevel=INFO msg=unrelated to=me@hc.test code=NO\n"+line+"\n"), 0o600)
+	mustWriteFile(t, p, []byte(old+"\n"+other+"\nlevel=INFO msg=unrelated to=me@hc.test code=NO\n"+line+"\n"), 0o600)
 	half := filepath.Join(dir, "half")
-	os.WriteFile(half, []byte(strings.Replace(line, "ABC-123 link=\"\"", "AB", 1)), 0o600)
+	mustWriteFile(t, half, []byte(strings.Replace(line, "ABC-123 link=\"\"", "AB", 1)), 0o600)
 	if c, ok := findCode(half, 0, "email sign-in code", "code=", "me@hc.test"); ok {
 		t.Errorf("a half-written line gave %q", c)
 	}
@@ -135,19 +135,28 @@ func TestLogFieldAndFindCode(t *testing.T) {
 	}
 }
 
+func mustTarHeader(t *testing.T, w *tar.Writer, h *tar.Header) {
+	t.Helper()
+	if err := w.WriteHeader(h); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUntar(t *testing.T) {
 	mk := func(entries ...[2]string) *bytes.Buffer {
 		var b bytes.Buffer
 		w := tar.NewWriter(&b)
 		for _, e := range entries {
 			if strings.HasSuffix(e[0], "/") {
-				w.WriteHeader(&tar.Header{Name: e[0], Typeflag: tar.TypeDir, Mode: 0o755})
+				mustTarHeader(t, w, &tar.Header{Name: e[0], Typeflag: tar.TypeDir, Mode: 0o755})
 				continue
 			}
-			w.WriteHeader(&tar.Header{Name: e[0], Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(e[1]))})
-			w.Write([]byte(e[1]))
+			mustTarHeader(t, w, &tar.Header{Name: e[0], Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(e[1]))})
+			if _, err := w.Write([]byte(e[1])); err != nil {
+				t.Fatal(err)
+			}
 		}
-		w.WriteHeader(&tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"})
+		mustTarHeader(t, w, &tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"})
 		w.Close()
 		return &b
 	}

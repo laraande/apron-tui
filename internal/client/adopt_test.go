@@ -33,7 +33,7 @@ func TestAdoptKeepsOutbox(t *testing.T) {
 		n.SendServer(guestServer)
 		n.ReplyError(n.Expect("auth").ID, proto.CodeDenied, "signed out")
 		h.waitState(SignedOut)
-		<-h.done
+		h.runEnded()
 
 		h2 := adopt(t, h)
 		c = srv.Accept()
@@ -54,7 +54,7 @@ func TestAdoptKeepsOutbox(t *testing.T) {
 			t.Fatalf("after the results: %+v", ob)
 		}
 		h2.cancel()
-		<-h2.done
+		h2.runEnded()
 	})
 }
 
@@ -75,7 +75,7 @@ func TestAdoptRefuses(t *testing.T) {
 			t.Error("adopted a running session")
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 		if err := h.s.Adopt(h.s); err == nil {
 			t.Error("adopted itself after Run")
 		}
@@ -134,7 +134,7 @@ func signedOutWith(t *testing.T, h *harness, srv *fakeserver.Server, uid, text s
 	n.SendServer(guestServer)
 	n.ReplyError(n.Expect("auth").ID, proto.CodeDenied, "signed out")
 	h.waitState(SignedOut)
-	<-h.done
+	h.runEnded()
 	return k, id
 }
 
@@ -169,7 +169,7 @@ func TestAdoptUnconfirmed(t *testing.T) {
 					noPost(t, c, "expired")
 				}
 				h2.cancel()
-				<-h2.done
+				h2.runEnded()
 			})
 		})
 	}
@@ -203,7 +203,7 @@ func TestAdoptOtherUser(t *testing.T) {
 			t.Fatalf("R kept the id %s of another user", id)
 		}
 		h2.cancel()
-		<-h2.done
+		h2.runEnded()
 	})
 }
 
@@ -249,6 +249,8 @@ func TestAdoptAtSignedOutEvent(t *testing.T) {
 		}
 		for range s.events {
 		}
-		<-done
+		if err := <-done; err != nil {
+			t.Logf("Run: %v", err) // signed out: the test checks Adopt, not this
+		}
 	})
 }

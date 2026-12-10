@@ -57,7 +57,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 	fs.SetOutput(e.Writer())
 	insecure := fs.Bool("insecure", false, "for development: connect ws:// to another machine (no encryption) without asking; certificates are still checked")
 	fs.Usage = func() {
-		io.WriteString(fs.Output(), checkUsage)
+		_, _ = io.WriteString(fs.Output(), checkUsage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	pos, err := parseInterleaved(fs, args)

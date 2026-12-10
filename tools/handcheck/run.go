@@ -202,7 +202,7 @@ func (r *runner) play(steps []step) []result {
 		}
 		if r.stepMode {
 			fmt.Fprintf(r.out, "  next: %s  (%s) — Enter runs it ", s, s.pos)
-			r.in.ReadString('\n')
+			_, _ = r.in.ReadString('\n') // Enter, or end of input
 		} else {
 			fmt.Fprintf(r.out, "  %s\n", s)
 		}
@@ -294,7 +294,7 @@ func (r *runner) do(s step) error {
 		return r.doPost(s.args)
 	case "pause":
 		fmt.Fprint(r.out, "  paused — look at the panes, then press Enter ")
-		r.in.ReadString('\n')
+		_, _ = r.in.ReadString('\n') // Enter, or end of input
 		return nil
 	case "start":
 		return r.doStart(s.pane)
@@ -391,7 +391,7 @@ func (r *runner) doMe(a []string) error {
 	}
 	cmd.Env = append(os.Environ(), env...)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("storing the account: %v\n%s", err, out)
+		return fmt.Errorf("storing the account: %w\n%s", err, out)
 	}
 	r.meKind = a[0]
 	return nil
@@ -513,7 +513,7 @@ func (r *runner) doRoom(a []string) error {
 		for len(rest) > 0 && rest[0] != "say" {
 			name := rest[0]
 			rest = rest[1:]
-			uid := ""
+			var uid string
 			switch {
 			case name == "me" && r.meID != "":
 				uid = r.meID
@@ -613,7 +613,7 @@ func (r *runner) doStart(pane string) error {
 	r.panes[pane] = b
 	// The size applies when no rex app owns the pane; otherwise the app's
 	// size stands, and the checks do not depend on it.
-	r.rex.resize(b, r.cols, r.rows)
+	_ = r.rex.resize(b, r.cols, r.rows) // best effort, see above
 	return nil
 }
 

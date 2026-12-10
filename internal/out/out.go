@@ -42,7 +42,7 @@ func (p *Printer) SetRaw(raw bool) {
 func (p *Printer) Prompt(s sanitize.Safe) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	io.WriteString(p.w, "\r"+oneLine(s.String())+"\x1b[K")
+	_, _ = io.WriteString(p.w, "\r"+oneLine(s.String())+"\x1b[K")
 }
 
 // BracketedPaste turns the terminal's bracketed paste mode on or off, so
@@ -54,7 +54,7 @@ func (p *Printer) BracketedPaste(on bool) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	io.WriteString(p.w, seq)
+	_, _ = io.WriteString(p.w, seq)
 }
 
 // Echo writes what the user typed or pasted: printable ASCII, and the
@@ -75,7 +75,7 @@ func (p *Printer) Echo(b []byte) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.w.Write(keep)
+	_, _ = p.w.Write(keep)
 }
 
 // oneLine is s with each line break as a space.

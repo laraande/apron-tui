@@ -87,7 +87,7 @@ func buildCommit(repo, full, pkg, cache string) (string, error) {
 	var tarball, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &tarball, &errb
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("git archive %s: %v: %s", full, err, strings.TrimSpace(errb.String()))
+		return "", fmt.Errorf("git archive %s: %w: %s", full, err, strings.TrimSpace(errb.String()))
 	}
 	if err := untar(&tarball, src); err != nil {
 		return "", err
@@ -107,7 +107,7 @@ func goBuild(dir, pkg, out string) error {
 	cmd := exec.Command("go", append(append([]string{"build"}, buildFlags...), "-o", out, pkg)...)
 	cmd.Dir = dir
 	if b, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("go build %s in %s: %v\n%s", pkg, dir, err, b)
+		return fmt.Errorf("go build %s in %s: %w\n%s", pkg, dir, err, b)
 	}
 	return nil
 }

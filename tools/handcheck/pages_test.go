@@ -33,8 +33,8 @@ func pagesRemote(t *testing.T) string {
 	seed := t.TempDir()
 	write(t, seed, "mockups/index.html", "mockups\n")
 	write(t, seed, "index.html", "journal\n")
-	os.MkdirAll(filepath.Join(seed, "handcheck/pr-5/0123456789ab/20261201-100000-mac"), 0o755)
-	os.WriteFile(filepath.Join(seed, "handcheck/pr-5/0123456789ab/20261201-100000-mac/run.json"),
+	mustMkdirAll(t, filepath.Join(seed, "handcheck/pr-5/0123456789ab/20261201-100000-mac"), 0o755)
+	mustWriteFile(t, filepath.Join(seed, "handcheck/pr-5/0123456789ab/20261201-100000-mac/run.json"),
 		validRun(5, "0123456789ab"+strings.Repeat("c", 28), "2026-12-01T10:00:00-08:00", "someone", 1), 0o644)
 	write(t, seed, "handcheck/pr-5/0123456789ab/20261202-100000-mac/run.json", `{"version":1,"evil":"<script>"}`)
 	pubGit(t, seed, "init", "-q", "-b", "gh-pages")
@@ -110,8 +110,8 @@ func TestPushRunRetriesALostRace(t *testing.T) {
 		}
 		// Another run publishes first.
 		pubGit(t, other, "clone", "-q", "-b", "gh-pages", bare, ".")
-		os.MkdirAll(filepath.Join(other, "handcheck/pr-8/feedfeedfeed/20261205-120000-mac"), 0o755)
-		os.WriteFile(filepath.Join(other, "handcheck/pr-8/feedfeedfeed/20261205-120000-mac/run.json"),
+		mustMkdirAll(t, filepath.Join(other, "handcheck/pr-8/feedfeedfeed/20261205-120000-mac"), 0o755)
+		mustWriteFile(t, filepath.Join(other, "handcheck/pr-8/feedfeedfeed/20261205-120000-mac/run.json"),
 			validRun(8, "feedfeedfeed"+strings.Repeat("e", 28), "2026-12-05T12:00:00-08:00", "other", 0), 0o644)
 		pubGit(t, other, "add", ".")
 		pubGit(t, other, "commit", "-q", "-m", "other run")
@@ -159,7 +159,9 @@ func TestReadRunIsStrict(t *testing.T) {
 		},
 	} {
 		var m map[string]any
-		json.Unmarshal(good, &m)
+		if err := json.Unmarshal(good, &m); err != nil {
+			t.Fatal(err)
+		}
 		mutate(m)
 		b, _ := json.Marshal(m)
 		if _, err := readRun(b); err == nil {
@@ -336,28 +338,28 @@ func TestPublishLater(t *testing.T) {
 func TestPublishLaterRefusesAnUncheckedCopy(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		change func(p *publication)
+		change func(t *testing.T, p *publication)
 		want   string
 	}{
-		{"changed", func(p *publication) {
-			os.WriteFile(filepath.Join(p.dir, "log.txt"), []byte("edited"), 0o600)
+		{"changed", func(t *testing.T, p *publication) {
+			mustWriteFile(t, filepath.Join(p.dir, "log.txt"), []byte("edited"), 0o600)
 		}, "changed since"},
-		{"added", func(p *publication) {
-			os.WriteFile(filepath.Join(p.dir, "x.html"), []byte("x"), 0o600)
+		{"added", func(t *testing.T, p *publication) {
+			mustWriteFile(t, filepath.Join(p.dir, "x.html"), []byte("x"), 0o600)
 		}, "was not in the copy"},
-		{"missing", func(p *publication) { os.Remove(filepath.Join(p.dir, "log.txt")) }, "missing"},
-		{"refused run", func(p *publication) { os.Remove(filepath.Join(filepath.Dir(p.dir), manifestName)) }, "not publishable"},
-		{"manifest edited", func(p *publication) {
+		{"missing", func(t *testing.T, p *publication) { os.Remove(filepath.Join(p.dir, "log.txt")) }, "missing"},
+		{"refused run", func(t *testing.T, p *publication) { os.Remove(filepath.Join(filepath.Dir(p.dir), manifestName)) }, "not publishable"},
+		{"manifest edited", func(t *testing.T, p *publication) {
 			mp := filepath.Join(filepath.Dir(p.dir), manifestName)
 			b, _ := os.ReadFile(mp)
-			os.WriteFile(mp, []byte(strings.Replace(string(b), "/handcheck/pr-7/", "/handcheck/pr-8/", 1)), 0o600)
+			mustWriteFile(t, mp, []byte(strings.Replace(string(b), "/handcheck/pr-7/", "/handcheck/pr-8/", 1)), 0o600)
 		}, "does not match"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, bare, posted := publishFixture(t)
 			var out strings.Builder
 			p := preparePublish(f.o, []*report{f.rep}, nil, &out)
-			tc.change(p)
+			tc.change(t, p)
 			_, err := publishCopy("yes", "ask", f.o.runner, "origin", p.dir, strings.NewReader(""), &out)
 			if !errors.Is(err, errNotPublished) || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err %v, want %q", err, tc.want)
@@ -401,11 +403,14 @@ func TestPushRunRefusesALinkOnPages(t *testing.T) {
 	bare := pagesRemote(t)
 	pubGit(t, f.o.checkout, "remote", "set-url", "origin", bare)
 	victim := filepath.Join(t.TempDir(), "victim")
-	os.WriteFile(victim, []byte("keep"), 0o600)
+	mustWriteFile(t, victim, []byte("keep"), 0o600)
 	seed := t.TempDir()
 	pubGit(t, seed, "clone", "-q", "-b", "gh-pages", bare, ".")
-	os.Symlink(victim, filepath.Join(seed, "handcheck", "index.html"))
-	os.Symlink(victim, filepath.Join(seed, "mockups", "elsewhere"))
+	for _, link := range []string{filepath.Join(seed, "handcheck", "index.html"), filepath.Join(seed, "mockups", "elsewhere")} {
+		if err := os.Symlink(victim, link); err != nil {
+			t.Fatal(err)
+		}
+	}
 	pubGit(t, seed, "add", ".")
 	pubGit(t, seed, "commit", "-q", "-m", "planted")
 	pubGit(t, seed, "push", "-q", "origin", "gh-pages")
@@ -436,7 +441,9 @@ func TestPublishShowsTheCommentFirst(t *testing.T) {
 	var out strings.Builder
 	p := preparePublish(f.o, []*report{f.rep}, nil, &out)
 	out.Reset()
-	offerPublish("ask", "ask", f.o, p, strings.NewReader("n\n"), &out)
+	if _, err := offerPublish("ask", "ask", f.o, p, strings.NewReader("n\n"), &out); err != nil {
+		t.Fatal(err)
+	}
 	got := out.String()
 	c, q := strings.Index(got, "comment: file://"), strings.Index(got, "Publish this report")
 	if c < 0 || q < 0 || c > q {

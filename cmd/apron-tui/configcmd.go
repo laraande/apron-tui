@@ -41,7 +41,7 @@ func runConfig(args []string, o, e *out.Printer) int {
 func configWith(env configEnv, args []string, o, e *out.Printer) int {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
-	fs.Usage = func() { io.WriteString(fs.Output(), configUsage) }
+	fs.Usage = func() { _, _ = io.WriteString(fs.Output(), configUsage) } // usage text: nothing to do if it fails
 	// Flags may follow the subcommand: config init --help (the code
 	// review).
 	pos, err := parseInterleaved(fs, args)

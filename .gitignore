@@ -4,3 +4,6 @@
 # make pi
 /apron-tui-linux-arm64
 __pycache__/
+
+# go build in tools/handcheck
+/tools/handcheck/handcheck

@@ -49,7 +49,9 @@ func signInToken(t *testing.T, c *fakeserver.Conn, want, you, rotated string) {
 		Scheme string `json:"scheme"`
 		Token  string `json:"token"`
 	}
-	json.Unmarshal(a.Params, &p)
+	if err := json.Unmarshal(a.Params, &p); err != nil {
+		t.Fatal(err)
+	}
 	if p.Scheme != "token" || p.Token != want {
 		t.Errorf("auth %s; want token %q", a.Params, want)
 	}
@@ -302,7 +304,7 @@ func TestTailDebugLogNoGivenToken(t *testing.T) {
 // An unsafe account file is refused before connecting, by path (S-L5).
 func TestTailUnsafeAccountFile(t *testing.T) {
 	sd, path := storeAccount(t, "wss://chat.example/", auth.Account{Scheme: "token", Token: "t"})
-	os.Chmod(path, 0o644)
+	mustChmod(t, path, 0o644)
 	r := startTailWith(t, tailOpts{stateDir: sd}, "wss://chat.example/")
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), path) {
 		t.Errorf("exit %d: %s", code, r.stderr.String())
@@ -366,9 +368,13 @@ func logoutRun(t *testing.T, cfg, sd string, interactive bool, stdin string, arg
 func TestN10_LogoutIsLocalOnly(t *testing.T) {
 	const addr = "wss://chat.example/ws"
 	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t", UserID: "ada"})
-	persist.WritePrivate(filepath.Join(filepath.Dir(path), "state.json"), []byte("{}"))
+	if err := persist.WritePrivate(filepath.Join(filepath.Dir(path), "state.json"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
 	cfg := filepath.Join(t.TempDir(), "cfg")
-	config.WriteServers(cfg, []config.Server{{Address: "wss://Chat.Example:443/ws"}, {Address: "other.example"}})
+	if err := config.WriteServers(cfg, []config.Server{{Address: "wss://Chat.Example:443/ws"}, {Address: "other.example"}}); err != nil {
+		t.Fatal(err)
+	}
 
 	code, stdout, stderr := logoutRun(t, cfg, sd, false, "", "chat.example/ws")
 	if code != 0 {
@@ -440,7 +446,9 @@ func TestLogoutArgs(t *testing.T) {
 	}
 	// The one server of servers.toml is the default.
 	// With no account stored, the entry alone goes.
-	config.WriteServers(cfg, []config.Server{{Address: "chat.example"}})
+	if err := config.WriteServers(cfg, []config.Server{{Address: "chat.example"}}); err != nil {
+		t.Fatal(err)
+	}
 	if code, stdout, stderr := logoutRun(t, cfg, sd, false, ""); code != 0 || !strings.Contains(stdout, "Removed wss://chat.example/ from the server list; no token or state was stored") {
 		t.Errorf("default address: exit %d: %s%s", code, stdout, stderr)
 	}
@@ -452,8 +460,8 @@ func TestLogoutArgs(t *testing.T) {
 // V-S-7: logout refuses a config directory that others can write.
 func TestLogoutUnsafeConfig(t *testing.T) {
 	cfg := filepath.Join(t.TempDir(), "cfg")
-	os.Mkdir(cfg, 0o700)
-	os.Chmod(cfg, 0o777)
+	mustMkdir(t, cfg, 0o700)
+	mustChmod(t, cfg, 0o777)
 	if code, _, stderr := logoutRun(t, cfg, t.TempDir(), false, "", "chat.example"); code != 1 || !strings.Contains(stderr, cfg) {
 		t.Errorf("exit %d: %s", code, stderr)
 	}
@@ -472,7 +480,7 @@ func TestLogoutUnsafeLockFile(t *testing.T) {
 	const addr = "wss://chat.example/"
 	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
 	lock := filepath.Join(filepath.Dir(path), auth.LockFile)
-	os.Chmod(lock, 0o644)
+	mustChmod(t, lock, 0o644)
 	code, _, stderr := logoutRun(t, filepath.Join(t.TempDir(), "cfg"), sd, false, "", "--yes", addr)
 	if code != 1 || !strings.Contains(stderr, lock) {
 		t.Errorf("exit %d: %s", code, stderr)

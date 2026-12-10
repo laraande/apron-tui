@@ -360,7 +360,7 @@ func TestRedirect_Listener(t *testing.T) {
 	got := make(chan string, 1)
 	ls := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got <- r.URL.RequestURI()
-		io.WriteString(w, "ok")
+		_, _ = io.WriteString(w, "ok") // the test cannot act on a failed write
 	}))
 	defer ls.Close()
 	srv := fakeserver.Start(t)

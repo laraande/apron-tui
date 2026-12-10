@@ -741,7 +741,7 @@ run them, the expected result, and what to do when one fails.
 
 Dependabot proposes updates weekly
 ([.github/dependabot.yml](.github/dependabot.yml)): one pull request for
-the Go modules and one for the GitHub Actions, plus one per security fix as
+the Go modules, one for golangci-lint and one for the GitHub Actions, plus one per security fix as
 soon as an advisory is published. A version update waits 7 days after its
 release (Dependabot's default is 3), which gives a hijacked release time
 to be retracted or get an advisory; security fixes don't wait.
@@ -755,6 +755,15 @@ them by hand too.
 A new Go release gets its own pull request; a Dependabot pull request that
 raises the `go` line in `go.mod` (a module needs a newer Go) waits until Go
 is bumped, then Dependabot rebases it.
+
+`make lint` runs [golangci-lint](https://golangci-lint.run) with the
+linters named in [.golangci.yml](.golangci.yml) (staticcheck among them);
+`make check` and CI run it. Its version is pinned in `lint/go.mod`, a
+module of its own so that its dependencies stay out of apron-tui's (and
+out of govulncheck's scan), and Dependabot bumps it there. Its `go` line
+follows `go.mod`'s: a Go bump changes both, and `make lint` checks it. A finding is
+fixed, or its linter turned off in the config with the reason; a
+`//nolint` names the linter and says why.
 
 Green CI shows an update works, not that it is honest, and a test-only
 module runs too, on every machine that runs `go test` or a hand check.

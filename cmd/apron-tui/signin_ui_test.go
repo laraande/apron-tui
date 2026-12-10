@@ -186,7 +186,7 @@ func TestUISignInOutcomes(t *testing.T) {
 	a.ctx = ctx
 	c = a.accounts().SignIn("wss://127.0.0.1:1/", false)
 	c.SetStdout(io.Discard)
-	c.Run()
+	_ = c.Run() // the cancelled outcome is checked below
 	if o := c.Outcome(); o.User != nil || !o.Cancelled {
 		t.Errorf("cancelled: %+v", o)
 	}
@@ -235,7 +235,7 @@ func TestN79_UIConnectAfterYes(t *testing.T) {
 	a.ctx = cancelledCtx()
 	c := a.signIn(lan, true)
 	c.SetStdout(io.Discard)
-	c.Run()
+	_ = c.Run() // the cancelled outcome is checked below
 	if o := c.Outcome(); !o.Cancelled {
 		t.Errorf("insecure sign-in: %+v (asked again?)", o)
 	}

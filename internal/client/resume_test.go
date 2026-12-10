@@ -286,7 +286,7 @@ func resumePropertyRun(t *testing.T, seed uint64) {
 	run(20 + r.IntN(80))
 	// Killed: whatever was not reported is owed to the next run.
 	m.h.cancel()
-	<-m.h.done
+	m.h.runEnded()
 	m.signed = false
 	for range m.r.IntN(5) {
 		m.commit() // sent while tail was not running
@@ -308,7 +308,7 @@ func resumePropertyRun(t *testing.T, seed uint64) {
 		t.Errorf("across the restart: %s", f)
 	}
 	m.h.cancel()
-	<-m.h.done
+	m.h.runEnded()
 }
 
 // N67 (I2d): C moves to each forward page's last_log_id. A recovery that

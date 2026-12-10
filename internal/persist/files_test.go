@@ -63,13 +63,17 @@ func TestOpenAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString("a")
+	if _, err := f.WriteString("a"); err != nil {
+		t.Fatal(err)
+	}
 	f.Close()
 	f, err = OpenAppend(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString("b")
+	if _, err := f.WriteString("b"); err != nil {
+		t.Fatal(err)
+	}
 	f.Close()
 	b, _ := os.ReadFile(p)
 	fi, _ := os.Stat(p)
@@ -105,7 +109,9 @@ func TestOpenAppendRefuses(t *testing.T) {
 
 	// Not a regular file. (A FIFO would block O_WRONLY without a reader.)
 	sub := filepath.Join(dir, "sub")
-	os.Mkdir(sub, 0o700)
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := OpenAppend(sub); err == nil {
 		t.Error("a directory opened as a file")
 	}

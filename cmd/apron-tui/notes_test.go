@@ -94,8 +94,8 @@ func TestSignInOutcomeServersWarning(t *testing.T) {
 	c := srv.Accept()
 	c.SendServer(guestServer)
 	f, _ := expectAuth(t, c)
-	os.Chmod(cfg, 0o500)
-	t.Cleanup(func() { os.Chmod(cfg, 0o700) })
+	mustChmod(t, cfg, 0o500)
+	restoreMode(t, cfg, 0o700)
 	c.Reply(f.ID, `{"you":{"user_id":"g1"}}`)
 	if code := r.wait(t); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, r.stderr.String())

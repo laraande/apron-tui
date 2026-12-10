@@ -38,7 +38,7 @@ git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any commit)
 go test -race ./...                 # run before every PR
-make check                          # CI's checks (gofmt, tidy, vet, test -race, staticcheck, govulncheck), before every PR
+make check                          # CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck), before every PR
 make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
 go vet ./...
 go run ./cmd/apron-tui --help
@@ -115,7 +115,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
 - CI (`.github/workflows/ci.yml`) must be green: tests on Linux amd64 and
   arm64 (macOS nightly and by hand; PRs and pushes rely on the local run
-  on a Mac), staticcheck, govulncheck, and cross-builds for
+  on a Mac), golangci-lint (staticcheck among its linters), govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
   CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA
   with a `# vX.Y.Z` comment; Dependabot proposes the bumps (README, Development).

@@ -102,7 +102,7 @@ func TestReconnectBackoffSequence(t *testing.T) {
 		c := srv.Accept()
 		liveGuest(h, c)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -126,7 +126,7 @@ func TestBackoffResetsAfterLive(t *testing.T) {
 			t.Errorf("after 30 s live: %v, want the first step", d)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -152,7 +152,7 @@ func TestN60_PlannedRestartReconnectsAtOnce(t *testing.T) {
 				}
 			}
 			h.cancel()
-			<-h.done
+			h.runEnded()
 		})
 	}
 }
@@ -171,7 +171,7 @@ func TestN60_RetryAfterZeroReconnectsAtOnce(t *testing.T) {
 			t.Errorf("%+v", bo)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -202,7 +202,7 @@ func TestN60_PlannedBeforeLiveBacksOff(t *testing.T) {
 			t.Errorf("1013 reconnected at once")
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -225,7 +225,7 @@ func TestRetryAfterIsLeastDelay(t *testing.T) {
 			t.Errorf("connected again after %v", d)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -246,7 +246,7 @@ func TestReconnectNow(t *testing.T) {
 			t.Errorf("connected after %v", d)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -262,7 +262,7 @@ func TestDeniedEndsSession(t *testing.T) {
 		if sc := h.waitState(SignedOut); sc.Reason != "no" {
 			t.Errorf("%+v", sc)
 		}
-		h.waitEnd(SignedOut)
+		_ = h.waitEnd(SignedOut)
 		synctest.Wait()
 		if srv.Pending() != 0 {
 			t.Error("connected again after denied")
@@ -280,7 +280,7 @@ func TestPermanentOnlyBeforeFirstSignIn(t *testing.T) {
 		if sc := h.waitState(Closed); !strings.Contains(sc.Reason, "not an Apron server") {
 			t.Errorf("%+v", sc)
 		}
-		h.waitEnd(Closed)
+		_ = h.waitEnd(Closed)
 	})
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -293,7 +293,7 @@ func TestPermanentOnlyBeforeFirstSignIn(t *testing.T) {
 			t.Errorf("%+v", bo)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -337,7 +337,7 @@ func TestRoomListTimeoutBacksOff(t *testing.T) {
 		signIn(t, srv.Accept(), guestServer, `{"joined":[]}`)
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -365,7 +365,7 @@ func TestGuestNewIdentityDropsRooms(t *testing.T) {
 		c.Reply(rl.ID, `{"joined":[{"room_id":"a","title":"A"}]}`)
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 		st := h.s.st.store
 		if got := st.RoomIDs(true); len(got) != 1 || got[0] != "a" {
 			t.Errorf("joined %v", got)
@@ -400,7 +400,7 @@ func TestNoHistoryKeepsMessagesAcrossReconnect(t *testing.T) {
 			signIn(t, srv.Accept(), tt.server, tt.rooms)
 			h.waitState(Live)
 			h.cancel()
-			<-h.done
+			h.runEnded()
 			_, rows := h.s.st.store.View("r")
 			var kinds []store.RowKind
 			for _, r := range rows {
@@ -449,7 +449,7 @@ func TestLockBusyRetries(t *testing.T) {
 		c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -468,7 +468,7 @@ func TestDeadConnectionReconnects(t *testing.T) {
 		}
 		liveGuest(h, srv.Accept())
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -499,7 +499,7 @@ func TestN60_RepeatedRestartBacksOff(t *testing.T) {
 			t.Errorf("after 30 s live: %v", d)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -520,7 +520,7 @@ func TestN61_RetryAfterExpires(t *testing.T) {
 				t.Errorf("%s: %+v", data, bo)
 			}
 			h.cancel()
-			<-h.done
+			h.runEnded()
 		})
 	}
 }
@@ -551,7 +551,7 @@ func TestN61_LatestRetryAfterWins(t *testing.T) {
 			t.Errorf("10 s into retry_after 30: %+v", bo)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -570,7 +570,7 @@ func TestN62_RoomListDeniedSignsOut(t *testing.T) {
 		if sc := h.waitState(SignedOut); !strings.Contains(sc.Reason, "no rooms for you") {
 			t.Errorf("%+v", sc)
 		}
-		h.waitEnd(SignedOut)
+		_ = h.waitEnd(SignedOut)
 	})
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -583,7 +583,7 @@ func TestN62_RoomListDeniedSignsOut(t *testing.T) {
 		c.ReplyError(rl.ID, -32601, "no")
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -603,7 +603,7 @@ func TestSecondLiveIsNotReconnect(t *testing.T) {
 		c.Reply(rl.ID, `{"joined":[{"room_id":"r"}]}`)
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 		_, rows := h.s.st.store.View("r")
 		for _, r := range rows {
 			if r.Kind == store.RowNoHistory {
@@ -634,7 +634,7 @@ func TestNewIdentityDropsUnjoinedRooms(t *testing.T) {
 		c.Reply(rl.ID, `{"joined":[{"room_id":"a"}]}`)
 		h.waitState(Live)
 		h.cancel()
-		<-h.done
+		h.runEnded()
 		if _, ok := h.s.st.store.Message(7); ok {
 			t.Error("the message of the unjoined room is still kept")
 		}
@@ -657,6 +657,6 @@ func TestReconnectNowInAnswerToBackoff(t *testing.T) {
 			t.Errorf("waited %v of %v", d, sc.Delay)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }

@@ -96,7 +96,7 @@ var runChild = func(dir string, args []string, stdin io.Reader, stdout io.Writer
 	build := exec.Command("go", "build", "-trimpath", "-o", bin, "./tools/handcheck")
 	build.Dir, build.Stdout, build.Stderr = dir, stdout, os.Stderr
 	if err := build.Run(); err != nil {
-		return fmt.Errorf("building the pull request's runner: %v", err)
+		return fmt.Errorf("building the pull request's runner: %w", err)
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = dir, stdin, stdout, os.Stderr
@@ -111,7 +111,7 @@ func childErr(err error) error {
 		return errFailed
 	}
 	if err != nil {
-		return fmt.Errorf("the pull request's runner: %v", err)
+		return fmt.Errorf("the pull request's runner: %w", err)
 	}
 	return nil
 }

@@ -10,5 +10,5 @@ const prSetDumpable = 4
 // while a sign-in runs (docs/DESIGN.md §9.6, S-L5). execve resets the flag,
 // so a child of pipe (M5) is not affected.
 func harden() {
-	syscall.RawSyscall(syscall.SYS_PRCTL, prSetDumpable, 0, 0)
+	_, _, _ = syscall.RawSyscall(syscall.SYS_PRCTL, prSetDumpable, 0, 0) // best effort hardening
 }

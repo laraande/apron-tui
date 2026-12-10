@@ -44,6 +44,21 @@ func TestStepStringEscapes(t *testing.T) {
 	}
 }
 
+// mustMkdirAll and mustWriteFile fail the test when a setup step fails.
+func mustMkdirAll(t *testing.T, p string, perm os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(p, perm); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustWriteFile(t *testing.T, p string, data []byte, perm os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(p, data, perm); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func write(t *testing.T, dir, name, body string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)

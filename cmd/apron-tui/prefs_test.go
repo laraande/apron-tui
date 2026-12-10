@@ -217,7 +217,7 @@ func TestUIPrefsEditCreate(t *testing.T) {
 	if err := os.Mkdir(ro, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(ro, 0o700) })
+	restoreMode(t, ro, 0o700)
 	env.configDir = func() (string, error) { return ro, nil }
 	c, created, err = prefsOf(t, env, &r).Edit()
 	if err == nil || created || c != nil {

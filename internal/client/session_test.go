@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"net"
 	"net/http"
@@ -64,6 +63,15 @@ func start(t *testing.T, srv *fakeserver.Server, mut func(*Config)) *harness {
 	return h
 }
 
+// runEnded waits for Run to return. The tests check what a session did
+// through its events; Run's error (a cancel, or the failure a test
+// provokes) is logged, not checked.
+func (h *harness) runEnded() {
+	if err := <-h.done; err != nil {
+		h.t.Logf("Run: %v", err)
+	}
+}
+
 func (h *harness) next() Event {
 	h.t.Helper()
 	select {
@@ -118,7 +126,7 @@ func (h *harness) waitEnd(st State) *EndError {
 			}
 			if sc, isSC := e.(StateChanged); isSC && sc.State == Backoff && st == Closed {
 				h.cancel()
-				<-h.done
+				h.runEnded()
 				return &EndError{State: Closed, Reason: sc.Reason, RetryAfter: sc.RetryAfter, Err: sc.Err}
 			}
 		case <-time.After(time.Hour):
@@ -159,7 +167,7 @@ func answerEmpty(t *testing.T, c *fakeserver.Conn) {
 	var p struct {
 		Before string `json:"before"`
 	}
-	json.Unmarshal(hr.Params, &p)
+	unmarshalT(t, hr.Params, &p)
 	c.Reply(hr.ID, `{"more":false,"latest_log_id":"`+p.Before+`","history_log_id":"1"}`)
 }
 
@@ -174,7 +182,7 @@ func TestGuestSignInAndLive(t *testing.T) {
 	c.SendServer(guestServer)
 	a := c.Expect("auth")
 	var p map[string]any
-	json.Unmarshal(a.Params, &p)
+	unmarshalT(t, a.Params, &p)
 	if p["scheme"] != "guest" || p["name"] != "Ada" || p["agent"] != "apron-tui/test" || p["token"] != nil {
 		t.Errorf("auth params %s", a.Params)
 	}
@@ -551,7 +559,7 @@ func TestAuthTimeout(t *testing.T) {
 		c.SendServer(guestServer)
 		c.Expect("auth")
 		t0 := time.Now()
-		h.waitEnd(Closed)
+		_ = h.waitEnd(Closed)
 		if time.Since(t0) != ReadTimeout {
 			t.Errorf("after %v", time.Since(t0))
 		}
@@ -714,7 +722,7 @@ func TestRunTwice(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	s.Run(ctx)
+	_ = s.Run(ctx)
 	if err := s.Run(ctx); err == nil {
 		t.Error("second Run did not fail")
 	}

@@ -57,7 +57,7 @@ func logoutWith(_ context.Context, env logoutEnv, args []string, o, e *out.Print
 	fs.SetOutput(e.Writer())
 	yes := fs.Bool("yes", false, "go on without asking when another apron-tui process is signing in to the server")
 	fs.Usage = func() {
-		io.WriteString(fs.Output(), logoutUsage)
+		_, _ = io.WriteString(fs.Output(), logoutUsage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	pos, err := parseInterleaved(fs, args)

@@ -17,6 +17,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"io"
 	"os"
@@ -46,14 +47,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("apron-conform-adapter", flag.ContinueOnError)
 	fs.SetOutput(e.Writer())
 	fs.Usage = func() {
-		io.WriteString(e.Writer(), usage)
+		_, _ = io.WriteString(e.Writer(), usage) // usage text: nothing to do if it fails
 		fs.PrintDefaults()
 	}
 	bin := fs.String("bin", "", "the apron-tui binary to drive (default: build ./cmd/apron-tui into a temporary directory)")
 	paste := fs.Bool("paste", false, "paste each redirect on login's stdin, as a user does, instead of loading it in login's loopback listener")
 	rpID := fs.String("rp-id", "localhost", "the RP ID to declare in ready, which enables webauthn.A1.rp-id; \"\" declares none")
 	if err := fs.Parse(args); err != nil {
-		if err == flag.ErrHelp {
+		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2

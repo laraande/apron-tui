@@ -174,7 +174,7 @@ var listComments = func(n string) ([]ghComment, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("gh api (the pull request's comments): %v: %s", err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("gh api (the pull request's comments): %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	var cs []ghComment
 	sc := bufio.NewScanner(bytes.NewReader(out))
@@ -182,7 +182,7 @@ var listComments = func(n string) ([]ghComment, error) {
 	for sc.Scan() {
 		var c ghComment
 		if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
-			return nil, fmt.Errorf("gh api (the pull request's comments): %v", err)
+			return nil, fmt.Errorf("gh api (the pull request's comments): %w", err)
 		}
 		cs = append(cs, c)
 	}
@@ -203,7 +203,7 @@ var editComment = func(id int64, body string) (string, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("gh api (edit the comment): %v: %s", err, strings.TrimSpace(stderr.String()))
+		return "", fmt.Errorf("gh api (edit the comment): %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return strings.TrimSpace(string(out)), nil
 }

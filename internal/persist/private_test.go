@@ -110,20 +110,30 @@ func TestWriteReadPrivate(t *testing.T) {
 func TestReadPrivateRefuses(t *testing.T) {
 	dir := t.TempDir()
 	open := filepath.Join(dir, "open")
-	os.WriteFile(open, []byte("x"), 0o644)
-	os.Chmod(open, 0o644)
+	if err := os.WriteFile(open, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(open, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ReadPrivate(open, 10); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("0644: %v", err)
 	}
 	target := filepath.Join(dir, "target")
-	os.WriteFile(target, []byte("x"), 0o600)
+	if err := os.WriteFile(target, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(dir, "link")
-	os.Symlink(target, link)
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ReadPrivate(link, 10); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("symlink: %v", err)
 	}
 	sub := filepath.Join(dir, "sub")
-	os.Mkdir(sub, 0o600)
+	if err := os.Mkdir(sub, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ReadPrivate(sub, 10); err == nil {
 		t.Error("a directory was read")
 	}
@@ -195,9 +205,13 @@ func TestLockTimeoutAndCancel(t *testing.T) {
 func TestLockRefusesSymlink(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target")
-	os.WriteFile(target, nil, 0o600)
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(dir, "x.lock")
-	os.Symlink(target, link)
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Lock(t.Context(), link, time.Second); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("Lock: %v", err)
 	}
@@ -205,8 +219,12 @@ func TestLockRefusesSymlink(t *testing.T) {
 		t.Errorf("TryLock: %v", err)
 	}
 	open := filepath.Join(dir, "open.lock")
-	os.WriteFile(open, nil, 0o644)
-	os.Chmod(open, 0o644)
+	if err := os.WriteFile(open, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(open, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := TryLock(open); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("0644 lock file: %v", err)
 	}
@@ -224,7 +242,9 @@ func TestCheckServerDir(t *testing.T) {
 	if got, err := CheckServerDir(sd, "wss://a/"); err != nil || got != dir {
 		t.Errorf("CheckServerDir = %s, %v", got, err)
 	}
-	os.Chmod(dir, 0o755)
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := CheckServerDir(sd, "wss://a/"); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("0755: %v", err)
 	}

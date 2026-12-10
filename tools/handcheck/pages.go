@@ -128,7 +128,7 @@ var ghLogin = func() (string, error) {
 	cmd.Env = cleanGitEnv(os.Environ())
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("gh api user: %v", err)
+		return "", fmt.Errorf("gh api user: %w", err)
 	}
 	l := strings.TrimSpace(string(out))
 	if !loginRE.MatchString(l) {
@@ -144,7 +144,7 @@ var pageServed = func(url string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20)) // only the status matters
 	resp.Body.Close()
 	return resp.StatusCode, nil
 }
@@ -160,7 +160,7 @@ func waitServed(url string, max, every time.Duration) error {
 		}
 		if time.Now().After(end) {
 			if err != nil {
-				return fmt.Errorf("%s is not served after %s: %v", url, max, err)
+				return fmt.Errorf("%s is not served after %s: %w", url, max, err)
 			}
 			return fmt.Errorf("%s is not served after %s (HTTP %d)", url, max, code)
 		}
@@ -225,9 +225,10 @@ func pushAttempt(checkout, remote, ref, dest string, pr int, files map[string][]
 	}
 	site := filepath.Join(tmp, "site")
 	defer func() {
-		git(checkout, "worktree", "remove", "--force", site)
+		// Best effort: the worktree may already be gone.
+		_, _ = git(checkout, "worktree", "remove", "--force", site)
 		os.RemoveAll(tmp)
-		git(checkout, "worktree", "prune")
+		_, _ = git(checkout, "worktree", "prune")
 	}()
 	if _, err := git(checkout, "worktree", "add", "--quiet", "--detach", site, ref); err != nil {
 		return true, err
@@ -592,7 +593,7 @@ func offerPublish(mode, commentMode string, o pubOptions, p *publication, stdin 
 func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reader, out io.Writer) (handled bool, err error) {
 	fail := func(err error) (bool, error) {
 		if mode == "yes" {
-			return true, fmt.Errorf("%w: %v", errNotPublished, err)
+			return true, fmt.Errorf("%w: %w", errNotPublished, err)
 		}
 		fmt.Fprintln(out, "handcheck: not published:", err)
 		return true, nil
@@ -685,14 +686,14 @@ func publishCopy(mode, commentMode, checkout, remote, dir string, stdin io.Reade
 		}
 		fmt.Fprintf(out, "pushed:  %s handcheck/pr-%d/%s/ (and the lists handcheck/, handcheck/pr-%d/)\n", pagesBranch, m.PR, m.RunDir, m.PR)
 		if werr != nil {
-			return true, fmt.Errorf("%w: published, but the local copy was not updated (%v), so it can't post the comment later", errNotPosted, werr)
+			return true, fmt.Errorf("%w: published, but the local copy was not updated (%w), so it can't post the comment later", errNotPosted, werr)
 		}
 	}
 	// Published: from here on, only the comment can fail.
 	notPosted := func(err error) (bool, error) {
-		err = fmt.Errorf("%v; post it later with: go run ./tools/handcheck publish %s", err, filepath.Dir(dir))
+		err = fmt.Errorf("%w; post it later with: go run ./tools/handcheck publish %s", err, filepath.Dir(dir))
 		if mode == "yes" || commentMode == "yes" {
-			return true, fmt.Errorf("%w: %v", errNotPosted, err)
+			return true, fmt.Errorf("%w: %w", errNotPosted, err)
 		}
 		fmt.Fprintln(out, "handcheck: published; the comment was not posted:", err)
 		return true, nil
@@ -760,7 +761,7 @@ func gitPush(site, remote string) error {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
 			return fmt.Errorf("git push: %s", msg)
 		}
-		return fmt.Errorf("git push: %v", err)
+		return fmt.Errorf("git push: %w", err)
 	}
 	return nil
 }

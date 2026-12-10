@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strconv"
@@ -700,7 +699,7 @@ func TestHistoryParams(t *testing.T) {
 		connect(t, c, listing(roomRec("a", "120", "1")), nil)
 		hr := c.Take("history", "")
 		var p proto.History
-		json.Unmarshal(hr.Params, &p)
+		unmarshalT(t, hr.Params, &p)
 		if p != (proto.History{RoomID: "a", After: "101", Before: "120", Limit: PageLimit}) {
 			t.Errorf("params %s", hr.Params)
 		}
@@ -942,7 +941,7 @@ func TestN66_MoveIntoBufferingRoomApplies(t *testing.T) {
 		for range 2 {
 			hr := c.Take("history", "")
 			var p proto.History
-			json.Unmarshal(hr.Params, &p)
+			unmarshalT(t, hr.Params, &p)
 			if p.RoomID == "a" {
 				c.Reply(hr.ID, page("", "", false, "120", "1", m("120", "120", "a")))
 			} else {

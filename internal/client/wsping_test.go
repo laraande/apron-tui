@@ -74,7 +74,7 @@ func TestN41_StoppedPingerKeepsWriteInProgress(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer c.CloseNow()
+		defer func() { _ = c.CloseNow() }()
 		for {
 			_, b, err := c.Read(r.Context()) // answers pings while it reads
 			if err != nil {
@@ -99,7 +99,7 @@ func TestN41_StoppedPingerKeepsWriteInProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ws.CloseNow()
+	defer func() { _ = ws.CloseNow() }()
 	ws.CloseRead(life) // reads pongs
 
 	w := &wire{life: life, ws: ws, wsEvery: 10 * time.Millisecond}

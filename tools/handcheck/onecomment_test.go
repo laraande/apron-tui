@@ -111,9 +111,13 @@ func TestPublishingAPostedRunReplacesItsLine(t *testing.T) {
 	g := &fakeGitHub{}
 	g.install(t)
 	run := entry("36a11a11b205", "2026-12-05T11:31:12-08:00", 5, 0, "")
-	postRun("7", "## posted\n", run, site)
+	if _, _, err := postRun("7", "## posted\n", run, site); err != nil {
+		t.Fatal(err)
+	}
 	run.URL = pageURL
-	postRun("7", "## published\n", run, site)
+	if _, _, err := postRun("7", "## published\n", run, site); err != nil {
+		t.Fatal(err)
+	}
 	if body := g.comments[0].Body; strings.Contains(body, "Earlier runs") {
 		t.Errorf("the same run is listed twice:\n%s", body)
 	}
@@ -233,7 +237,9 @@ func TestOtherSitesLinkDropped(t *testing.T) {
 func TestCRLFCommentStillFound(t *testing.T) {
 	g := &fakeGitHub{}
 	g.install(t)
-	postRun("7", "## one\n", entry("36a11a11b205", "2026-12-05T11:31:12-08:00", 1, 0, pageURL), site)
+	if _, _, err := postRun("7", "## one\n", entry("36a11a11b205", "2026-12-05T11:31:12-08:00", 1, 0, pageURL), site); err != nil {
+		t.Fatal(err)
+	}
 	g.comments[0].Body = strings.ReplaceAll(g.comments[0].Body, "\n", "\r\n")
 	if _, edited, err := postRun("7", "## two\n", entry("4b22aa00ffee", "2026-12-06T09:00:00-08:00", 1, 0, ""), site); err != nil || !edited || g.posts != 1 {
 		t.Fatalf("edited %v, posts %d, %v", edited, g.posts, err)

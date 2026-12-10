@@ -350,7 +350,9 @@ func TestTailResumeStopsSavingAfterLogout(t *testing.T) {
 		t.Fatalf("first save: %v", err)
 	}
 	os.RemoveAll(dir) // logout
-	os.MkdirAll(dir, 0o700)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	tl.res.last = time.Time{}
 	tl.event(client.CheckpointMoved{UserID: "ada", RoomID: "general", C: 6})
 	if !strings.Contains(eb.String(), "were removed (by a logout?); saving stopped") {

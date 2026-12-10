@@ -55,7 +55,9 @@ func (f *fakeTerm) typeKeys(t *testing.T, s string) {
 	t.Helper()
 	done := make(chan struct{})
 	go func() {
-		f.w.Write([]byte(s))
+		if _, err := f.w.Write([]byte(s)); err != nil {
+			t.Error(err)
+		}
 		close(done)
 	}()
 	select {
@@ -110,7 +112,9 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 		dialBare:  client.DialBare,
 		listen:    auth.Listen,
 		openBrowser: func(u string) error {
-			r.browser.Write([]byte(u + "\n"))
+			if _, err := r.browser.Write([]byte(u + "\n")); err != nil {
+				return err
+			}
 			return nil
 		},
 		goos: opts.goos,
@@ -453,7 +457,7 @@ func TestN52_NewAttemptReusesPageURL(t *testing.T) {
 	// The first attempt's redirect is refused from now on.
 	if resp, err := http.Get(q1.Get("redirect_uri") + "?code=X&state=" + q1.Get("state")); err == nil {
 		resp.Body.Close()
-		if resp.StatusCode != 400 {
+		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("old state: %d", resp.StatusCode)
 		}
 	}
@@ -555,7 +559,7 @@ func TestLoginTextGolden(t *testing.T) {
 	got = regexp.MustCompile(`\(\d+:\d\d left\)`).ReplaceAllString(got, "(M:SS left)")
 	golden := filepath.Join("testdata", "login_text.golden")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
-		os.WriteFile(golden, []byte(got), 0o644)
+		mustWriteFile(t, golden, []byte(got), 0o644)
 	}
 	want, err := os.ReadFile(golden)
 	if err != nil {
@@ -1039,7 +1043,9 @@ func TestSaveAccountAsksAgain(t *testing.T) {
 		if stored == "bob" {
 			// Another process stores carol meanwhile.
 			h, _ := store.Lock(t.Context(), addr)
-			h.Save(auth.Account{Scheme: "token", Token: "C", UserID: "carol"})
+			if err := h.Save(auth.Account{Scheme: "token", Token: "C", UserID: "carol"}); err != nil {
+				t.Error(err)
+			}
 			h.Unlock()
 		}
 		return true

@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/json/jsontext"
 	"errors"
 	"io"
@@ -54,7 +53,7 @@ func recoverFirst(t *testing.T, c *fakeserver.Conn) {
 	var p struct {
 		Before string `json:"before"`
 	}
-	json.Unmarshal(hr.Params, &p)
+	unmarshalT(t, hr.Params, &p)
 	c.Reply(hr.ID, `{"more":false,"latest_log_id":"`+p.Before+`","history_log_id":"1"}`)
 }
 
@@ -164,7 +163,7 @@ func TestOutboxStates(t *testing.T) {
 			t.Fatalf("after the result: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -189,7 +188,7 @@ func TestOutboxParams(t *testing.T) {
 			t.Errorf("without a room: %s", f.Params)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -222,7 +221,7 @@ func TestOutboxQueuedSentAfterLongOutage(t *testing.T) {
 			t.Fatalf("after the result: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -282,7 +281,7 @@ func TestN4_ResendOnlyWithin60s(t *testing.T) {
 					t.Fatalf("after the result: %+v", ob)
 				}
 				h.cancel()
-				<-h.done
+				h.runEnded()
 			})
 		})
 	}
@@ -336,7 +335,7 @@ func TestOutboxIdentityChangeFailsAll(t *testing.T) {
 					t.Fatalf("after the results: %+v", ob)
 				}
 				h.cancel()
-				<-h.done
+				h.runEnded()
 			})
 		})
 	}
@@ -357,7 +356,7 @@ func TestOutboxBeforeFirstSignIn(t *testing.T) {
 			t.Fatalf("entry %d after the result: %+v", k, ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -397,7 +396,7 @@ func TestOutboxFailedHeadHolds(t *testing.T) {
 					t.Fatalf("after the results: %+v", ob)
 				}
 				h.cancel()
-				<-h.done
+				h.runEnded()
 			})
 		}
 	}
@@ -426,7 +425,7 @@ func TestOutboxDiscard(t *testing.T) {
 			t.Fatalf("after the result: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -451,7 +450,7 @@ func TestOutboxQueuesPerRoom(t *testing.T) {
 			t.Fatalf("outbox %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -493,7 +492,7 @@ func TestOutboxServerTooLarge(t *testing.T) {
 			t.Fatalf("entry %+v", e)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -539,7 +538,7 @@ func TestOutboxNoReplyAndStalled(t *testing.T) {
 			t.Fatalf("after the results: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -618,7 +617,7 @@ func TestN113_RetryAfterWaitsAndResendsSameID(t *testing.T) {
 			t.Fatalf("after the results: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -642,7 +641,7 @@ func TestN113_RetryAfterClampedAndIdentity(t *testing.T) {
 			t.Fatalf("after the identity change: %+v", e)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -676,7 +675,7 @@ func TestOutboxFailedRecoveryDoesNotHold(t *testing.T) {
 			t.Fatalf("entries %d, %d after the results: %+v", k, k2, ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -797,7 +796,7 @@ func TestOutboxInvalidReplyFails(t *testing.T) {
 			t.Errorf("R: id %s, want %s", g.ID, f.ID)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -834,7 +833,7 @@ func TestOutboxIdentityChangeWhileSending(t *testing.T) {
 				}
 			}
 			h.cancel()
-			<-h.done
+			h.runEnded()
 		})
 	}
 }
@@ -864,7 +863,7 @@ func TestN113_WaitEndReported(t *testing.T) {
 		}
 		noPost(t, c, "while recovering")
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -906,7 +905,7 @@ func TestOutboxTimerGeneration(t *testing.T) {
 		if l.obDue != first {
 			t.Error("armed again for the same deadline")
 		}
-		l.handle(outboxDueMsg{gen: l.obGen - 1}) // stale
+		_ = l.handle(outboxDueMsg{gen: l.obGen - 1}) // stale
 		if l.obDue == nil {
 			t.Error("a stale due message dropped the current timer")
 		}
@@ -969,7 +968,7 @@ func TestN114_SameAccountRenameFailsEntries(t *testing.T) {
 			t.Fatalf("after the rename: %+v %+v", e, e.Failure)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -1007,7 +1006,7 @@ func TestOutboxLateResultToReplacedID(t *testing.T) {
 			t.Fatalf("after the new id's result: %+v", ob)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -1068,7 +1067,7 @@ func TestN115_ConfirmedCarriesMessageID(t *testing.T) {
 			t.Fatalf("only embedded: %+v", got)
 		}
 		h.cancel()
-		<-h.done
+		h.runEnded()
 	})
 }
 
@@ -1112,7 +1111,7 @@ func TestOutboxUserComesBack(t *testing.T) {
 					noPost(t, c, "expired")
 				}
 				h.cancel()
-				<-h.done
+				h.runEnded()
 			})
 		})
 	}

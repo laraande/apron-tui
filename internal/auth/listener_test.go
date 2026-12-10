@@ -87,12 +87,12 @@ func TestListenerAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 405 {
+	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("POST: %d", resp.StatusCode)
 	}
 
 	resp, body := get(t, base+"/callback?code=C1&state="+a.state+"&iss=https%3A%2F%2Fchat.example")
-	if resp.StatusCode != 200 || body != donePage {
+	if resp.StatusCode != http.StatusOK || body != donePage {
 		t.Errorf("good redirect: %d %q", resp.StatusCode, body)
 	}
 	for k, v := range map[string]string{
@@ -117,7 +117,7 @@ func TestListenerAnswers(t *testing.T) {
 func TestListenerLenientQuery(t *testing.T) {
 	l, a := newListener(t)
 	resp, _ := get(t, l.RedirectURI()+"?error=server_error&error_description=a;b&state="+a.state)
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 	q, ok := received(l)
@@ -135,7 +135,7 @@ func TestListenerLenientQuery(t *testing.T) {
 func TestListenerDeliversError(t *testing.T) {
 	l, a := newListener(t)
 	resp, _ := get(t, l.RedirectURI()+"?error=access_denied&state="+a.state)
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		t.Errorf("status %d", resp.StatusCode)
 	}
 	if strings.Contains(strings.ToLower(donePage), "signed in") {
@@ -145,7 +145,7 @@ func TestListenerDeliversError(t *testing.T) {
 	if !ok {
 		t.Fatal("nothing delivered")
 	}
-	if _, err := a.Check(q); err != ErrDeclined {
+	if _, err := a.Check(q); !errors.Is(err, ErrDeclined) {
 		t.Errorf("Check: %v", err)
 	}
 }
@@ -157,7 +157,7 @@ func TestListenerNewAttempt(t *testing.T) {
 	get(t, l.RedirectURI()+"?code=C&state="+a.state)
 	// A second good redirect (a reload) still gets the page, but only one
 	// is delivered.
-	if resp, _ := get(t, l.RedirectURI()+"?code=C&state="+a.state); resp.StatusCode != 200 {
+	if resp, _ := get(t, l.RedirectURI()+"?code=C&state="+a.state); resp.StatusCode != http.StatusOK {
 		t.Errorf("reload: %d", resp.StatusCode)
 	}
 	b, err := NewAttempt(External{URL: "https://chat.example/passkey"}, "wss://chat.example/ws", l.RedirectURI())
@@ -168,7 +168,7 @@ func TestListenerNewAttempt(t *testing.T) {
 	if _, ok := received(l); ok {
 		t.Error("the old attempt's redirect was kept")
 	}
-	if resp, _ := get(t, l.RedirectURI()+"?code=C&state="+a.state); resp.StatusCode != 400 {
+	if resp, _ := get(t, l.RedirectURI()+"?code=C&state="+a.state); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("old state: %d", resp.StatusCode)
 	}
 	get(t, l.RedirectURI()+"?code=C2&state="+b.state)
@@ -183,7 +183,7 @@ func TestListenerNoAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	if resp, _ := get(t, l.RedirectURI()+"?code=C&state=x"); resp.StatusCode != 400 {
+	if resp, _ := get(t, l.RedirectURI()+"?code=C&state=x"); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("no attempt: %d", resp.StatusCode)
 	}
 }
@@ -250,7 +250,7 @@ func TestListenerCloseFinishesPage(t *testing.T) {
 			l.Close()
 		}()
 		resp, body := get(t, l.RedirectURI()+"?code=C&state="+a.state)
-		if resp.StatusCode != 200 || body != donePage {
+		if resp.StatusCode != http.StatusOK || body != donePage {
 			t.Fatalf("status %d, body %q", resp.StatusCode, body)
 		}
 	}

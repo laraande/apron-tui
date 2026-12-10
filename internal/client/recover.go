@@ -327,7 +327,7 @@ func (l *loop) isThread(room string) bool {
 	var r struct {
 		Parent string `json:"parent_room_id"`
 	}
-	proto.Unmarshal(ri.Record, &r)
+	_ = proto.Unmarshal(ri.Record, &r) // best effort: a record of the wrong shape leaves the field empty
 	return r.Parent != ""
 }
 
@@ -612,7 +612,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	// H: the latest_log_id of the newest room record frame on this
 	// connection; without one, the head (§4.3.5 step 2). A latest_log_id
 	// from an earlier frame may lie below C, which live records moved.
-	framed := false
+	var framed bool
 	r.h, framed = l.heads[room]
 	if !framed {
 		r.h = ri.Head
@@ -866,7 +866,9 @@ func (l *loop) page(r *recovery, res *proto.HistoryResult) {
 			return
 		}
 	}
-	l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
+	// ValidatePage passed on this res and req above, so ApplyHistoryWith
+	// cannot fail.
+	_, _, _ = l.store.ApplyHistoryWith(res, r.req, l.applyMessage)
 	l.floors()
 	// N85: memberships in history (a reconnect's catch-up) change who a
 	// room is named after (found by the code review).
@@ -921,7 +923,6 @@ func (l *loop) complete(t *track, r *recovery) {
 	// brought the rest, and eviction may have trimmed them since: applying
 	// them again would deliver them twice, below every segment.
 	l.applyBuffer(r, r.h)
-	ri, _ := l.store.Room(room)
 	c := max(r.h, r.top)
 	if tip, ok := l.tip(room); ok && !r.gap {
 		c = max(c, tip.Hi)
@@ -938,7 +939,7 @@ func (l *loop) complete(t *track, r *recovery) {
 	// Step 6 (N5): records below a floor that grew meanwhile go. A floor
 	// past C (a frame during the recovery) leaves an empty tip at F, so
 	// live records keep moving C.
-	ri, _ = l.store.Room(room)
+	ri, _ := l.store.Room(room)
 	if ri.Floor > 0 {
 		l.store.Trim(room, ri.Floor)
 		if _, ok := l.tip(room); !ok {

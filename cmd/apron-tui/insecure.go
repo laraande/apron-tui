@@ -76,7 +76,7 @@ const maxAnswer = 64
 // dropped first: it is not the answer. err is ctx's when it ends first.
 func askYes(ctx context.Context, t terminal, e *out.Printer, prompt sanitize.Safe) (bool, error) {
 	if f, ok := t.(inputFlusher); ok {
-		f.FlushInput() // best effort: without it a typed-ahead line answers
+		_ = f.FlushInput() // best effort: without it a typed-ahead line answers
 	}
 	cr, err := stoppable(t)
 	if err != nil {
