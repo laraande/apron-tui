@@ -369,12 +369,15 @@ class IsProtectedTest(unittest.TestCase):
                   # make reads GNUmakefile before Makefile; Go builds vendor/
                   # and a go.work without go.sum's check.
                   "GNUmakefile", "gnumakefile", "go.work", "Go.Work.Sum", "vendor/modules.txt",
-                  "Vendor/x/y.go"):
+                  "Vendor/x/y.go",
+                  # the proposals ledger: only the user declines a row
+                  "docs/chain/proposals.md", "Docs/Chain/x.md"):
             self.assertTrue(self.gate.is_protected(p), p)
 
     def test_not_protected(self):
         for p in ("main.go", "handcheck/m2.hc", "docs/claude.mdx", "toolsx/a", "internal/ui/x.go",
-                  "internal/vendorx/a.go", "docs/vendor/x.md"):
+                  "internal/vendorx/a.go", "docs/vendor/x.md",
+                  "docs/CHAIN.md", "docs/chainx/a.md"):
             self.assertFalse(self.gate.is_protected(p), p)
 
 

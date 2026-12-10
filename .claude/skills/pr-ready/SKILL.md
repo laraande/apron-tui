@@ -30,6 +30,9 @@ result lines and findings.
 - For an increment or slice (or any PR that changes a NOTES.md answer):
   update the NOTES.md Tracker and the docs/PLAN.md row now, as their own
   commits, so the reviews in step 2 cover them.
+- A PR that applies rows of the chain's proposals ledger
+  (`docs/chain/proposals.md`, wholly or in part): note their ids now;
+  step 5 marks them.
 
 ## Review table
 
@@ -134,6 +137,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
     report; `- [ ]` boxes for what still needs eyes (a layout on the
     phone) and for what a scenario can't drive (`tail`, `login`);
   - NOTES.md changes;
+  - proposals ledger rows applied: each id and its proposal in one line
+    (`R24: slice-brief settles a command's N116 interaction`), or leave
+    the item out when there are none;
   - §12 criteria and finding IDs closed;
   - **Reviews**: the code, security (and spec) review findings and what
     was done about each, and which row of the review table the PR took;
@@ -153,6 +159,13 @@ gap, records, test, nit) and impact, not by the reviewer's label
   exist yet) in a commit `docs(plan): <row> PR #<n>`, and push it. As a
   change after the reviews, it gets a short review of its own, a line in
   Reviews, and `make check` again (CLAUDE.md, "Git workflow").
+- A PR that applies ledger rows: set each row's Status to
+  `applied #<n>` in `docs/chain/proposals.md`, run
+  `python3 -I -B .claude/chain/proposals.py check` (it prints nothing),
+  and commit `docs(chain): R<x>, R<y> applied #<n>`, then push. The status
+  then merges with the change it records. Like the PLAN row's number, it
+  is a change after the reviews: a short review, a line in Reviews,
+  `make check` again. Both may share the commit's review and check run.
 - Standalone mockup: open it with `gh pr create --draft`, since its Pages
   preview exists only once the PR does. Add the preview links, then do
   the browser check: open the preview in Chrome, check the console for

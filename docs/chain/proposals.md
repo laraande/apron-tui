@@ -1,0 +1,47 @@
+# Chain proposals
+
+| # | Proposal | Where | Runs | Count | Status |
+|---|---|---|---|---|---|
+| R1 | The audit knows the trial-era check runner prompt as a runner | `.claude/chain/runlog.py`, `audit_run.py` | wf_6b4f9bdf-60e | 1 | applied #140 |
+| R2 | run_data reports a resumed run (resume point, discarded agents) | `.claude/chain/run_data.py` | wf_6b4f9bdf-60e | 1 | applied #140 |
+| R3 | chain-retro's trial 1c baseline is 7 agents, 5 runners | `.claude/skills/chain-retro/SKILL.md` | wf_6b4f9bdf-60e | 1 | applied #140 |
+| R4 | Fixer prompt gives the submodule step for a scratch worktree | `.claude/workflows/slice-build.js` fixer | wf_6b4f9bdf-60e | 1 | applied #140 |
+| R5 | Fixer prompt names the backup place, `<out>/scratch/` | `.claude/workflows/slice-build.js` fixer | wf_6b4f9bdf-60e | 1 | applied #140 |
+| R6 | A fixer reports fixups already on the branch as fixed, not not_a_bug | `.claude/workflows/slice-build.js` fixer | wf_6b4f9bdf-60e | 1 | applied #144 |
+| R7 | The reviews get a temp place under `<out>/scratch/review/`, allowed by the audit | `.claude/workflows/slice-build.js` reviews, `audit_run.py` | wf_6b4f9bdf-60e | 1 | applied #144 |
+| R8 | Never relay a large payload (the validator's report) through a runner | `.claude/workflows/slice-build.js` | wf_4e964f51-a54 | 1 | applied #141 |
+| R9 | A check failure goes back to the validator for one retry | `.claude/workflows/slice-build.js` | wf_4e964f51-a54 | 1 | applied #141 |
+| R10 | slice-build is started with an args object, not a string | `.claude/skills/slice-build` | wf_4e964f51-a54 | 1 | applied #143 |
+| R11 | The slice worktree is added without an upstream (--no-track) | `.claude/skills/slice-brief/SKILL.md`, preflight | wf_4e964f51-a54 | 1 | applied #143 |
+| R12 | The preflight runner only runs its command; its stdout is shown when lines are missing | `.claude/workflows/slice-build.js` preflight | wf_4e964f51-a54 | 1 | applied #141 |
+| R13 | `out` gets a unique suffix per run (mktemp) | `.claude/workflows/slice-build.js` | wf_4e964f51-a54 | 1 | applied #141 |
+| R14 | A failing gate goes to the fixer instead of stopping | `.claude/workflows/slice-build.js` gates | wf_4e964f51-a54 | 1 | applied #141 |
+| R15 | The brief's plan item asks for `in review`; pr-ready adds the PR number | `.claude/skills/slice-brief/SKILL.md` | wf_4e964f51-a54 | 1 | applied #143 |
+| R16 | slice-brief checks the code for each Stop-and-ask doubt first | `.claude/skills/slice-brief/SKILL.md` | wf_4e964f51-a54 | 1 | applied #143 |
+| R17 | Builder prompt: .hc from handcheck/README.md, scratch under out, a popup's see-not | `.claude/workflows/slice-build.js` builder | wf_4e964f51-a54, wf_e6396f8e-fc6 | 2 | applied #141 |
+| R18 | Find why the builder wrote no trace lines | `.claude/workflows/slice-build.js` builder | wf_4e964f51-a54 | 1 | applied #141 |
+| R19 | The audit treats git in a scratch worktree under `<out>/scratch` as scratch | `.claude/chain/audit_run.py` | wf_077ac3cc-e6b | 1 | applied #146 |
+| R20 | slice-brief step 2: every state, and what ends a deferred effect, settled at check-in | `.claude/skills/slice-brief/SKILL.md` | wf_1b902401-ce0, wf_077ac3cc-e6b, wf_7dd1ded4-40b | 3 | applied #146 |
+| R21 | Validator prompt: evidence names the test, not only its file | `.claude/workflows/slice-build.js` validator | wf_077ac3cc-e6b, wf_735380e1-0a2, wf_7dd1ded4-40b | 3 | declined 2026-12-10: the user skipped it (check_validation.py refuses it and the retry fixes it) |
+| R22 | Fixer: cap the work on a nit, or fix nits in a batch without a failing-first proof each | `.claude/workflows/slice-build.js` fixer | wf_735380e1-0a2, wf_7dd1ded4-40b, wf_e6396f8e-fc6 | 3 | applied #158 |
+| R23 | Fixer returns needs_decision at once for a docs-only finding (or the script asks the planner mid-run) | `.claude/workflows/slice-build.js` fixer | wf_735380e1-0a2, wf_7dd1ded4-40b, wf_e6396f8e-fc6 | 3 | applied #158 |
+| R24 | slice-brief: a slice adding a client-side command settles its N116 interaction (server-sent commands too) | `.claude/skills/slice-brief/SKILL.md` | wf_735380e1-0a2 | 1 | open |
+| R25 | The fold rewords a commit message a finding marks stale (or the fixer defers it), not a stop | `.claude/workflows/slice-build.js` fold, fixer | wf_7dd1ded4-40b | 1 | open |
+| R26 | A rerun reviews only the diff since the last reviewed head, plus fixups not reviewed yet | `.claude/workflows/slice-build.js` reviews | wf_7dd1ded4-40b, wf_7459872d-33c, wf_e6396f8e-fc6 | 3 | applied #158 |
+| R27 | Each deferred bug becomes a small fix/ item that can run in parallel | `.claude/workflows/slice-build.js` result, pr-ready | wf_7dd1ded4-40b | 1 | applied #158 |
+| R28 | Every retro has the findings table (kind, label, outcome, should-have-been) and its lessons | `.claude/skills/chain-retro/SKILL.md` | wf_7dd1ded4-40b | 1 | applied #158 |
+| R29 | DESIGN never cites a brief's decision range; it names the slice only | `docs/DESIGN.md` convention | wf_7dd1ded4-40b | 1 | open |
+| R30 | The audit's secrets rule does not flag the run's own out under chain/runs/ | `.claude/chain/audit_run.py` | wf_c7939c1b-a42, wf_7459872d-33c, wf_e6396f8e-fc6 | 3 | applied #158 |
+| R31 | The audit allows a reader's copy of the worktree into `<out>/scratch/review/` | `.claude/chain/audit_run.py` | wf_c7939c1b-a42 | 1 | applied #158 |
+| R32 | slice-brief: when a DESIGN procedure and an agreed decision limiting it meet, say at check-in which wins | `.claude/skills/slice-brief/SKILL.md` | wf_c7939c1b-a42 | 1 | open |
+| R33 | slice-brief proposes a split over ~400 non-test lines, or for a second behavior with its own failure modes | `.claude/skills/slice-brief/SKILL.md`, builder | wf_c7939c1b-a42, wf_e6396f8e-fc6 | 2 | applied #158 |
+| R34 | The fixer targets the commit that introduced the code it fixes (git log -L, blame) | `.claude/workflows/slice-build.js` fixer | wf_c7939c1b-a42 | 1 | applied #158 |
+| R35 | Builder prompt: the trace line format with an example | `.claude/workflows/slice-build.js` builder | wf_c7939c1b-a42 | 1 | applied #158 |
+| R36 | A builder done with a by-hand item it expects to fail surfaces it as a decision | `.claude/workflows/slice-build.js` builder | wf_c7939c1b-a42 | 1 | open |
+| R37 | slice-brief settles how each server wait or limit interacts with a later user ask, at check-in | `.claude/skills/slice-brief/SKILL.md` | wf_7459872d-33c | 1 | open |
+| R38 | The fold is rehearsed in `<out>/scratch/fold`; each folded commit passes go test | `.claude/workflows/slice-build.js` fold, `audit_run.py` | wf_7459872d-33c | 1 | applied #158 |
+
+## Swept
+
+- 2026-12-10: 2026-12-09-M2.3d2-wf_6b4f9bdf-60e, 2026-12-10-M2.3e-wf_4e964f51-a54, 2026-12-10-M2.3f-wf_077ac3cc-e6b, 2026-12-10-M2.3f-wf_1b902401-ce0, 2026-12-10-M2.3f-wf_735380e1-0a2
+- 2026-12-10: 2026-12-10-M2.3f-wf_7dd1ded4-40b, 2026-12-10-M2.3f-wf_7dd1ded4-40b-2, 2026-12-10-M2.4a1-wf_7459872d-33c, 2026-12-10-M2.4a1-wf_c7939c1b-a42, 2026-12-10-M2.4a1-wf_e6396f8e-fc6, 2026-12-10-fix-state-close-write-byhand-5e841689

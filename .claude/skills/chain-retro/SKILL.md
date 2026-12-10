@@ -86,7 +86,7 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
    brief template, `docs/CHAIN.md`, `audit_run.py` itself), the change,
    and the evidence from this run. Mark each `small` or `needs a
    decision`. If one is already a row in the proposals ledger
-   (`~/.local/state/apron-tui/chain/proposals.md`), name its id (`R3`);
+   (`docs/chain/proposals.md`), name its id (`R3`);
    the sweep bumps its count, not this skill. None is applied here.
 
 ## 3. Report
@@ -97,12 +97,29 @@ changes as a short numbered list, with the retro's path. Ask which
 changes to make; a change to a protected path (`.claude/`, CLAUDE.md)
 is a PR like any other, in a session that is not running the chain.
 
-Then, from the main checkout's root:
+Then, from the main checkout's root (its ledger is main's, up to date
+after `git pull`; the retros it counts are the local ones):
 
 ```sh
 cd <main checkout> && python3 -I -B .claude/chain/proposals.py status
 ```
 
+A sweep whose PR has not merged yet still counts its retros here as new.
+Look for one:
+
+```sh
+cd <main checkout> && git fetch -q origin && git log --branches --remotes=origin --not origin/main --source --format='%h %S %s' --grep='^docs(chain): sweep '
+```
+
+If it prints a commit, count against that branch's ledger instead
+(`%S` names the branch), and report that count, naming the branch and
+saying its sweep has not merged:
+
+```sh
+cd <main checkout> && git show <branch>:docs/chain/proposals.md > <scratch>/ledger.md && python3 -I -B .claude/chain/proposals.py status --ledger <scratch>/ledger.md
+```
+
 If it says `sweep due` (this is the 5th retro since the last sweep, or
 later), end the report with it: "5 runs since the last sweep: run
-`/chain-sweep` to tally the proposals." Don't run the sweep here.
+`/chain-sweep` to tally the proposals." Don't run the sweep here: it
+pushes a protected path, from a session not running the chain.

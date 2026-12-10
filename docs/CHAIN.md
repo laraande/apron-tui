@@ -270,7 +270,7 @@ brief's shape isn't known yet.
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
-| Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
+| Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -399,15 +399,22 @@ against its transcript, trace gaps) and proposes changes to the chain,
 which it never applies.
 
 Every 5 runs the proposals are tallied, so the ones that keep coming
-back stand out. The ledger, `~/.local/state/apron-tui/chain/proposals.md`,
-has one row per proposal: the runs that proposed it, how many, and its
-status (`open`, `applied #<PR>`, `declined <date>: <why>`).
+back stand out. The ledger, `docs/chain/proposals.md`, is checked in, so
+it can be read on GitHub; the retros stay local, since they quote
+transcripts and local paths. It has one row per proposal: the runs that
+proposed it, how many, and its status (`open`, `applied #<PR>`,
+`declined <date>: <why>`).
 `.claude/chain/proposals.py status` counts the retros no sweep has read;
 `chain-retro` runs it and, at the 5th, says a sweep is due. The
 `chain-sweep` skill then reads those retros, adds a row for each new
 proposal and bumps the count of one proposed again, marks the ones a
-merged PR applied, and lists the open ones ranked by count. It never
-applies one, and only the user declines one.
+merged PR applied without a mark, and lists the open ones ranked by
+count. It never applies one, and only the user declines one. Its rows
+and Swept line go out in a `docs(chain)` commit on a branch, with the
+next chain PR or as a small docs PR, never on main, from a session not
+running the chain (`docs/chain/` is protected, Safety). A PR that applies a
+row writes `applied #<n>` in its own diff and lists the row in its
+description (`pr-ready`), so the status merges with the change.
 
 ## What changes from today
 
@@ -615,12 +622,15 @@ review (2026-12-09).
   `.mcp.json`, the `Makefile` and a `GNUmakefile` (which make reads
   first), `tools/`, `handcheck/handcheck.conf`, `.github/`, `go.mod`,
   `go.sum`, `go.work`, `go.work.sum`, `vendor/` (Go builds these without
-  `go.sum`'s check), and the `protocol` submodule pointer
+  `go.sum`'s check), `docs/chain/` (the proposals ledger, whose rows only
+  you decline), and the `protocol` submodule pointer
   (`make conform` runs its Python), in any case (`.Claude/` lands in
   `.claude/` on a Mac). While the chain runs, no branch it
   pushes may change them (the push gate and the validator check), and
   anything merged since the last run that changes them stops the chain
-  (the launcher checks), Dependabot's bumps included. A slice's own
+  (the launcher checks), Dependabot's bumps included, except
+  `docs/chain/`: a sweep's or an applied row's change there needs no
+  stop, since no chain branch can make it. A slice's own
   `handcheck/*.hc` scenario doesn't.
 - **The launcher** runs from `origin/main`'s copy in the main checkout,
   after `git pull --ff-only`, never from a worktree. It takes one

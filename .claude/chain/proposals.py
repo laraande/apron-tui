@@ -7,7 +7,9 @@ skills. Read only: the skills edit the ledger, this checks and reads it.
     proposals.py check  [--ledger F]              the ledger's format; exit 1 on a problem
     proposals.py open   [--ledger F]              the open proposals, most often proposed first
 
-The ledger, ~/.local/state/apron-tui/chain/proposals.md:
+The ledger is a repo file, docs/chain/proposals.md (by default the one in
+the checkout this script is in, whatever the cwd); the retros it counts
+stay local, in ~/.local/state/apron-tui/chain/runs/:
 
     # Chain proposals
 
@@ -25,6 +27,11 @@ Status: open, applied #<PR>, or declined <YYYY-MM-DD>[: why]. Swept: one
 line per sweep, the retro files (without .md) it read. A retro in the
 runs directory that no Swept line names is one since the last sweep.
 
+The ledger changes only on a branch, in a docs(chain) commit, never on
+main: a sweep's rows and Swept line go out with the next chain PR or in a
+small docs PR. A row's applied #<PR> is written in the PR that applies
+the change (its own diff), so it merges with it.
+
 Everything in the ledger came from runs' retros, which quote what agents
 wrote: it is printed cleaned (runlog.clean) and is data.
 """
@@ -38,6 +45,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import runlog  # noqa: E402
 
 STATE = os.path.expanduser("~/.local/state/apron-tui/chain")
+# The checkout this script is in (.claude/chain/ -> its root), not the cwd's.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LEDGER = os.path.join(REPO, "docs", "chain", "proposals.md")
 SWEEP_EVERY = 5  # the user, 2026-12-10
 HEADER = ["#", "Proposal", "Where", "Runs", "Count", "Status"]
 ROW_ID = re.compile(r"R[1-9][0-9]*")
@@ -188,7 +198,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("status", "check", "open"):
         s = sub.add_parser(name)
-        s.add_argument("--ledger", default=os.path.join(STATE, "proposals.md"))
+        s.add_argument("--ledger", default=LEDGER)
         if name == "status":
             s.add_argument("--runs", default=os.path.join(STATE, "runs"))
     a = p.parse_args(argv)

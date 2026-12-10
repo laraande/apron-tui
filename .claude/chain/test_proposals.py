@@ -144,6 +144,24 @@ class ProposalsTest(unittest.TestCase):
         self.assertNotIn("\x1b", out)
         self.assertNotIn("\u202e", out)
 
+    def test_default_ledger_is_the_checkouts_whatever_the_cwd(self):
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        want = os.path.join(repo, "docs", "chain", "proposals.md")
+        self.assertEqual(proposals.LEDGER, want)
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)  # no docs/chain here: a cwd-relative default would miss
+        try:
+            code, out = self.run_("check")
+            self.assertNotIn("no ledger", out)
+            self.assertEqual(code, 0, out)
+            _, out = self.run_("status", "--runs", self.runs)
+            self.assertNotIn("no ledger yet", out)
+        finally:
+            os.chdir(cwd)
+
+    def test_checked_in_ledger_checks(self):
+        self.assertEqual(self.run_("check", "--ledger", proposals.LEDGER), (0, ""))
+
 
 if __name__ == "__main__":
     unittest.main()
