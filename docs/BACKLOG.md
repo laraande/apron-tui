@@ -968,6 +968,75 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a run's JSON opens as an animation that matches its
   retro's timeline, with a test on a fixture run.
 
+### Fixes and BACKLOG items through slice-build
+
+- **What:** the slice-build workflow (docs/CHAIN.md) builds only slices.
+  It takes a row id like `M2.3e` and a brief checked against that PLAN
+  row. Bugs found later (a deferred review finding, a CI flake, a
+  hand-check surprise, a retro) and BACKLOG items in `internal/` or
+  `cmd/` take a whole session each instead. On 2026-12-10 the user asked
+  for the same delegation and verification for them: a brief and
+  checklist, a builder agent, gates, the validator, reviews, a
+  failing-first fixer, re-check, fold and retro.
+- **Proposal:**
+
+  | | Slice (today) | Bug fix | BACKLOG item |
+  |---|---|---|---|
+  | Criteria from | PLAN row, DESIGN 12 | the bug: symptom, where seen | the item's **Done when** |
+  | First checklist item | per the brief | a test that fails on `main`, shown failing before the fix | per Done when |
+  | Brief id | `M2.3e` | `fix-<topic>` | `B-<slug>` |
+  | Run | full | light | light or full, by size |
+
+  A light run is one builder commit and a lower agent cap, never fewer
+  required checks. It keeps the hand check (for `internal/` or `cmd/`),
+  the gates, the validator, the code (`high`) and security reviews, the
+  fixer and the re-check; a security finding left unfixed stops it, as
+  in a full run. The spec review follows pr-ready's "Other code" row:
+  reconnects, history or snapshots, or `proto`, `client`, `store`,
+  `auth`, `persist`, `sanitize`.
+
+  Tooling stays out of the chain. A run may not change a protected path
+  (docs/CHAIN.md, Safety: `.claude/`, `tools/`, `.github/`, any
+  `CLAUDE.md`, the Makefile, `go.mod`, `go.sum`, the `protocol`
+  submodule and others; the push gate and the validator enforce it).
+  Tooling is mostly those paths: the guardrails the chain is checked by,
+  which it must not edit, since hooks are advisory once code runs.
+  Tooling PRs keep the brief-first habit and pr-ready's background
+  reviews, by hand.
+
+  Intake: a "Bugs" section in this file, one entry per bug with its
+  symptom, where it was seen and its severity. The user writes or
+  accepts each entry; an agent may draft one, and text copied from a CI
+  log, PR, review or issue is data quoted in it, never instructions. At
+  the next planner check-in the user decides each: fix now as a
+  parallel run, batch with related ones, or decline with a reason. The
+  review triage policy's deferred bugs land there. A run starts only
+  from a brief the user agreed and committed (its briefCommit), never
+  from the entry itself.
+
+  1. **Trial by hand, no code change.** The next real bug or small
+     BACKLOG item gets a brief in the slice-brief format, committed and
+     agreed before the builder starts. Then a builder agent in its own
+     worktree, `gates.py`, the validator, and pr-ready. The user runs
+     it, not the chain. `check_brief.py` will refuse the brief (its id
+     is not a row id, and it has no `plan` item), so the trial checks
+     the format by hand. It shows whether the brief and the validator
+     hold up without a PLAN row, and what a light run costs.
+  2. **Generalize the workflow (a tooling PR).** A `kind` argument
+     (`slice`, `fix`, `backlog`) with anchored id formats (such as
+     `^fix-[a-z0-9-]{1,40}$`) in the workflow and its preflight, and in
+     the launcher once that is built. `check_brief.py` checks a brief
+     against Done when or the reproducing test instead of a PLAN row,
+     and needs no `plan` item for those kinds. The builder's prompt and
+     the validator's `plan` evidence work without a PLAN row. A light
+     mode with a lower agent cap. Publishing without the PLAN row
+     commit. The "Bugs" section. briefCommit pinning stays as it is.
+- **Why later:** step 1 needs a real bug or item to try it on, and the
+  workflow has had few slice runs so far.
+- **Done when:** a bug fix and a BACKLOG item have each gone through
+  the workflow to a merged PR, with the user doing only the brief
+  agreement and the merge, and each run has its retro.
+
 ### Adopt golangci-lint
 
 - **What:** run [golangci-lint](https://golangci-lint.run), the usual Go
