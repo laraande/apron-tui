@@ -121,7 +121,7 @@ type Session struct {
 	log    *slog.Logger
 	events chan Event
 	ran    atomic.Bool
-	ended  atomic.Bool // Run returned (Adopt)
+	ended  atomic.Bool // Run returned, or emitted its last StateChanged (Adopt)
 	// adopted is the identity of the session Adopt took the outbox of:
 	// the first sign-in compares with it, as a reconnect would.
 	adopted string

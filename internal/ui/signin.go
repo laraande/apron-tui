@@ -23,7 +23,8 @@ import (
 //
 // A successful sign-in starts a new session for the server (adding it, or
 // in place of a signed-out one, whose outbox it takes over: its failed
-// posts stay failed until R). The sign-in's own connection is a Bare
+// posts stay failed until R; as another user, B10, the old user's queued
+// messages are dropped instead, and a notice says how many). The sign-in's own connection is a Bare
 // one, never adopted (S-L3, N53).
 //
 // N79: a ws:// address of another machine asks first, in the status bar:
@@ -178,8 +179,12 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 		i = m.addServer(Server{Address: d.addr, State: srv.State})
 		m.servers[i].insecureYes = d.insecure
 	}
+	notes := o.Notes
+	if dropped := m.dropOtherUsers(i, srv, o); dropped != "" {
+		notes = append([]string{dropped}, notes...)
+	}
 	cmd := m.connect(i, srv)
-	for _, n := range o.Notes {
+	for _, n := range notes {
 		m.pend(pendNote{srv: i, anyRoom: true, text: n})
 	}
 	text := "signed in as " + sanitize.Name(nameOf(*o.User), o.User.UserID).String() +
@@ -191,13 +196,61 @@ func (m *Shell) signedIn(d signInDone) tea.Cmd {
 		// and named above). The session's SignedIn names it.
 		text = "signed in as a guest"
 	}
-	if n := len(o.Notes); n > 0 {
+	if n := len(notes); n > 0 {
 		text += m.glyphs().sep + strconv.Itoa(n) + " notice"
 		if n > 1 {
 			text += "s"
 		}
 	}
 	return tea.Batch(cmd, m.say(text, stPlain))
+}
+
+// dropOtherUsers is B10 (slice M2.3d2): a sign-in to server i, which
+// ended signed out, as another user than before (a guest always is one)
+// drops the old user's queued messages: the new session does not take
+// the old one's outbox over. What the UI holds of the old user goes
+// too. It returns the notice that says how many, "" for none. A session that cannot start keeps the old one, and its
+// rows (connect).
+func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
+	s := &m.servers[i]
+	if srv.Session == nil || s.session == nil || s.youID == "" || (!o.Guest && o.User.UserID == s.youID) {
+		return ""
+	}
+	n, was, maybe := len(s.outbox), s.youID, 0
+	for _, e := range s.outbox {
+		if e.MayBePosted {
+			maybe++
+		}
+	}
+	s.session, s.outbox = nil, nil
+	// DESIGN §5.7 (N84), as a reconnect as another user does: the new
+	// session's first SignedIn names no previous user (it adopted
+	// nothing), so the old user's panes, sent rows, and rooms' ready and
+	// read state go now (found by the M2.3d2 spec review).
+	m.dropPanes(i)
+	s.forgetRecovered()
+	// N4: a post written with no usable answer may have been sent; the
+	// notice says so, as its row did (found by the d2 fix PR's spec
+	// review).
+	var text string
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		text = "1 queued message of @" + sanitize.Ident(was).String() + " was dropped: signed in as another user"
+		if maybe > 0 {
+			text += "; it may have been sent"
+		}
+		return text
+	}
+	text = strconv.Itoa(n) + " queued messages of @" + sanitize.Ident(was).String() + " were dropped: signed in as another user"
+	switch {
+	case maybe == n:
+		text += "; they may have been sent"
+	case maybe > 0:
+		text += "; " + strconv.Itoa(maybe) + " of them may have been sent"
+	}
+	return text
 }
 
 // nameOf is u's display name, "" for none.

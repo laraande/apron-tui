@@ -288,11 +288,15 @@ func (s *Session) Send(p Post) (uint64, error) {
 // Adopt takes over old's outbox, before Run: s is the session started for
 // the same server after old ended, as after a sign-in from inside the UI
 // to a server that was signed out (docs/DESIGN.md §7.1; slice M2.3d2).
-// Every post keeps its key and request id, and s treats them as a
-// reconnect would (§5.4, §5.5): at its sign-in, SignedIn.Previous is
-// old's identity, those of another user fail, the unconfirmed obey the 60 s rule, and the queued go once their
-// rooms are ready. A failed post stays failed until RetrySend. old must
-// have returned from Run, and s must not have started.
+// Every post keeps its key and request id, as §1.2 asks of a retry also
+// across reconnects (the server deduplicates by user_id and id), and s
+// treats them as a reconnect would (docs/DESIGN.md §5.4, §5.5): at its
+// sign-in, SignedIn.Previous is old's identity, those of another user
+// fail (docs/DESIGN.md §5.7), the unconfirmed obey the 60 s rule (N4)
+// from the time written, and the queued go once their rooms are ready. A
+// failed post stays failed until RetrySend. old must have ended: returned
+// from Run, or emitted its last StateChanged (SignedOut, or a failure
+// that ends it); s must not have started.
 func (s *Session) Adopt(old *Session) error {
 	switch {
 	case s.ran.Load():

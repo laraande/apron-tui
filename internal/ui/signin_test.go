@@ -255,6 +255,126 @@ func TestSignInReplacesSignedOutSession(t *testing.T) {
 	}
 }
 
+// B10 (slice M2.3d2): a sign-in from a signed-out row as another user
+// than before drops the old user's queued messages, and a notice says how
+// many; as the same user, they are kept (TestSignInReplacesSignedOutSession).
+func TestSignInOtherUserDropsQueued(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+		drop bool
+	}{
+		{"other user", SignInOutcome{User: ada()}, true},
+		{"guest", SignInOutcome{User: &proto.User{UserID: "g1"}, Guest: true}, true},
+		{"same user", SignInOutcome{User: &proto.User{UserID: "bob"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, tc.out)
+			s := &m.servers[1]
+			s.youID = "bob"
+			var ks []uint64
+			for _, text := range []string{"one", "two"} {
+				k, err := s.session.Send(client.Post{RoomID: "general", Text: text})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ks = append(ks, k)
+			}
+			s.outbox = []client.OutboxEntry{denied(post(ks[0], "one", client.Failed)), post(ks[1], "two", client.Queued)}
+			var made *client.Session
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				made = n
+				return Server{Address: addr, Session: n}
+			}
+			finish(t, m, keys(m, "enter"))
+			if s.session != made {
+				t.Fatal("the session was not replaced")
+			}
+			const note = "2 queued messages of @bob were dropped: signed in as another user"
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			for _, n := range m.pending {
+				got = append(got, n.text)
+			}
+			if !tc.drop {
+				if len(s.outbox) != 2 || slices.Contains(got, note) {
+					t.Errorf("outbox %+v, notices %q", s.outbox, got)
+				}
+				if _, ok := made.DiscardSend(ks[0]); !ok {
+					t.Error("the new session did not take the outbox over")
+				}
+				return
+			}
+			if len(s.outbox) != 0 || !slices.Contains(got, note) {
+				t.Errorf("outbox %+v, notices %q", s.outbox, got)
+			}
+			if !strings.HasSuffix(m.notice.text.String(), " · 1 notice") {
+				t.Errorf("status %q", m.notice.text)
+			}
+			// The new session has none of them.
+			for _, k := range ks {
+				if _, ok := made.DiscardSend(k); ok {
+					t.Errorf("the new session took post %d over", k)
+				}
+			}
+		})
+	}
+}
+
+// B10: the notice of the dropped messages says how many of them may
+// have been sent already (N4: written, with no usable answer), as the
+// outbox rows do (found by the d2 fix PR's spec review).
+func TestSignInOtherUserDropNoticeMayHaveBeenSent(t *testing.T) {
+	maybe := func(e client.OutboxEntry) client.OutboxEntry { e.MayBePosted = true; return e }
+	for _, tc := range []struct {
+		name   string
+		outbox []client.OutboxEntry
+		note   string
+	}{
+		{"one", []client.OutboxEntry{maybe(post(1, "one", client.Failed))},
+			"1 queued message of @bob was dropped: signed in as another user; it may have been sent"},
+		{"some", []client.OutboxEntry{maybe(post(1, "one", client.Failed)), post(2, "two", client.Queued)},
+			"2 queued messages of @bob were dropped: signed in as another user; 1 of them may have been sent"},
+		{"all", []client.OutboxEntry{maybe(post(1, "one", client.Failed)), maybe(post(2, "two", client.Failed))},
+			"2 queued messages of @bob were dropped: signed in as another user; they may have been sent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, SignInOutcome{User: ada()})
+			s := &m.servers[1]
+			s.youID = "bob"
+			s.outbox = tc.outbox
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return Server{Address: addr, Session: n}
+			}
+			finish(t, m, keys(m, "enter"))
+			var got []string
+			if p := m.panes[m.cur]; p != nil {
+				for _, o := range p.own {
+					got = append(got, o.text)
+				}
+			}
+			for _, n := range m.pending {
+				got = append(got, n.text)
+			}
+			if !slices.Contains(got, tc.note) {
+				t.Errorf("notices %q, want %q", got, tc.note)
+			}
+		})
+	}
+}
+
 // A sign-in whose session cannot be started (Connect gives a Problem)
 // keeps the session that ended signed out, and so its outbox: R and x
 // still act on the rows shown (found by the spec and code reviews).
@@ -878,4 +998,45 @@ func TestSignInConnectKeepsStateNote(t *testing.T) {
 			t.Errorf("the note is shown %d times, want 1", n)
 		}
 	})
+}
+
+// B10 with DESIGN §5.7 (N84): a sign-in from a signed-out row as another
+// user also drops what the UI holds of the old one, as a reconnect as
+// another user does: its panes (sent rows included) and its rooms' ready
+// and read state. The new session's first SignedIn names no previous
+// user, so this cannot wait for it (found by the M2.3d2 spec review).
+func TestSignInOtherUserDropsPanes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		out  SignInOutcome
+		drop bool
+	}{
+		{"other user", SignInOutcome{User: ada()}, true},
+		{"guest", SignInOutcome{User: &proto.User{UserID: "g1"}, Guest: true}, true},
+		{"same user", SignInOutcome{User: &proto.User{UserID: "bob"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, fa := signedOutShell(t, tc.out)
+			fa.server = func(addr string) Server {
+				n, err := client.New(client.Config{Address: addr})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return Server{Address: addr, Session: n}
+			}
+			s := &m.servers[1]
+			s.youID = "bob"
+			ref := roomRef{1, "bobs"}
+			s.addRoom(newRoom(client.Room{ID: ref.id, Title: "bob's room"}))
+			p := m.paneOf(ref)
+			p.sent = append(p.sent, sentNote{})
+			r := s.rooms[ref.id]
+			r.ready, r.read.known = true, true
+			finish(t, m, keys(m, "enter"))
+			_, kept := m.panes[ref]
+			if kept == tc.drop || r.ready == tc.drop || r.read.known == tc.drop {
+				t.Errorf("pane kept %v, ready %v, read known %v; want dropped %v", kept, r.ready, r.read.known, tc.drop)
+			}
+		})
+	}
 }
