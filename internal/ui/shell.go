@@ -268,6 +268,10 @@ type Shell struct {
 	retrySend func(i int, key uint64)
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
+	// loadPage asks for a page in place of the sessions, in tests;
+	// loadTicking: a loadTickMsg is on its way (paging.go).
+	loadPage    func(i int, a loadAsk)
+	loadTicking bool
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -478,6 +482,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// A wait counts down in the room in view, also one switched to.
 		cmd = tea.Batch(cmd, t)
 	}
+	if t := m.loadTick(); t != nil {
+		// A server's wait counts down on a gap or older row in view.
+		cmd = tea.Batch(cmd, t)
+	}
 	if t := m.syncStatus(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -545,6 +553,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		return m.event(msg)
 	case outTickMsg:
 		m.outTicking = false // Update asks for the next
+	case loadTickMsg:
+		m.loadTicking = false // Update asks for the next
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil
@@ -696,6 +706,19 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modePrefs:
 		return m.prefsKey(msg, k)
 	}
+	if m.top() == modeSelection {
+		switch {
+		case k == "enter":
+			// A \n right after this \r is the same press (keyNewline).
+			m.lastEnter, m.justCR = m.clock(), true
+		case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
+			return nil // the \n of a \r\n
+		case k == "ctrl+j" && !m.enhanced && m.returnLF():
+			// Return, where it sends \n: Enter on a gap or older row
+			// (slice M2.4a2 B4; found by its code review).
+			k = "enter"
+		}
+	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
 	if a == 0 && m.top() == modeInput && msg.Mod&tea.ModAlt != 0 {
 		// One without a binding (V-UX-8).
@@ -841,6 +864,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
 		return m.cursorKey(a), true
+	case actLoad:
+		m.loadSelected()
 	case actRetry:
 		if o := m.selOut(); o != nil {
 			m.retryPost(o)

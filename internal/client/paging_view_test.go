@@ -92,3 +92,14 @@ func TestPageLoadFailureClearedByFill(t *testing.T) {
 		}
 	})
 }
+
+// C13, B11: a page of step 7 in flight shows on the older row as a load,
+// as any load of the room does.
+func TestFillPageShowsAsLoading(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, _, _ := capped5(t)
+		if l := lastView(t, h, "a").Load; l == nil || l.Failed || !l.Older || l.Row != 0 || !l.RetryAt.IsZero() {
+			t.Errorf("load %+v, want the older row loading", l)
+		}
+	})
+}

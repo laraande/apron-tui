@@ -34,6 +34,9 @@ type paneView struct {
 	// upper third, until it reaches the bottom or selection mode starts.
 	opened bool
 	held   bool
+	// up: the last move went up (k, Up, b, g), so a gap row is loaded
+	// from below (slice M2.4a2 B4, V-UX-5).
+	up bool
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -484,10 +487,26 @@ func (m *Shell) newerRow(k, w int) line {
 // start from the newest message (found by the code review: they started
 // from the oldest).
 func (m *Shell) scroll(a action) {
+	// was is read before a missing selection is placed: placed on a
+	// loadable row, it has moved onto it (B4).
+	was, had := m.pv.sel, m.pv.hasSel
 	if items := m.items(); !m.pv.hasSel && len(items) > 0 {
 		m.pv.sel, m.pv.hasSel = items[stopAt(items, len(items)-1)].key, true
 		m.pv.seen = m.seenAll(items)
 	}
+	defer func() {
+		// B4: moving onto a loadable gap or older row asks for a page;
+		// so does a move up that stays on an idle one, at the top: the
+		// older row says `scroll up to load` (B2; found by the code
+		// review). One loading or failed waits for Enter.
+		it := m.selItem()
+		moved := m.pv.sel != was || !had
+		stay := !moved && m.pv.up && it != nil && it.local != nil && it.local.page == nil
+		if it != nil && (moved || stay) && it.loadable() {
+			m.askPage(it.local, m.side())
+		}
+	}()
+	m.pv.up = a == actScrollUp || a == actPageUp || a == actTop
 	switch a {
 	case actScrollUp:
 		m.moveSel(-1)

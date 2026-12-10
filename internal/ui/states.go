@@ -30,7 +30,9 @@ type localRow struct {
 	from  store.LogID // RowFailure: C, or 0 at the top; RowGap: the range
 	to    store.LogID
 	count int  // RowRemoved
-	load  bool // RowGap, RowOlder: Loadable
+	load  bool // RowGap, RowOlder: Loadable, and the room not failed (no page loads until R brings it back)
+	// page is the view's page load of a RowGap or RowOlder (paging.go).
+	page *client.PageLoad
 }
 
 // ownNote is one of the client's own notices in a room's pane.
@@ -220,8 +222,8 @@ func ownItem(o ownNote) item {
 		m: proto.Message{From: &proto.User{UserID: ownName}, Body: &proto.Body{Text: proto.Some(o.text)}}}
 }
 
-// localText is a local row's words (docs/DESIGN.md §4.4). Until M2.4
-// loads them, the older row does not promise a scroll that does nothing.
+// localText is a local row's words (docs/DESIGN.md §4.4); a loadable gap
+// or older row's say how its page load goes (paging.go, slice M2.4a2).
 func (m *Shell) localText(it *item) string {
 	l := it.local
 	sep := m.glyphs().sep
@@ -230,7 +232,7 @@ func (m *Shell) localText(it *item) string {
 		if !l.load {
 			return "earlier messages" + sep + "not available"
 		}
-		return "earlier messages not loaded"
+		return m.loadText(l, "")
 	case store.RowStart:
 		return "start of the history the server keeps"
 	case store.RowDiscarded:
@@ -256,10 +258,14 @@ func (m *Shell) localText(it *item) string {
 		}
 		return t + " from a removed account"
 	case store.RowGap:
-		// Loading a gap is M2.4; until then it says what is missing.
 		z := m.zone()
-		return "not loaded: " + time.UnixMilli(int64(l.from)).In(z).Format("15:04") + " – " + time.UnixMilli(int64(l.to)).In(z).Format("15:04") +
-			sep + "messages above may be out of date"
+		span := time.UnixMilli(int64(l.from)).In(z).Format("15:04") + " – " + time.UnixMilli(int64(l.to)).In(z).Format("15:04")
+		if l.load {
+			return m.loadText(l, span)
+		}
+		// One that cannot load says what is missing (its `not available`
+		// is M2.4c).
+		return "not loaded: " + span + sep + "messages above may be out of date"
 	}
 	return ""
 }
@@ -274,7 +280,8 @@ func (m *Shell) localLines(it *item, w int) []line {
 		dots = "... "
 	}
 	st := stFaint
-	if k := it.local.kind; k == store.RowFailure || k == store.RowRemoved {
+	if k := it.local.kind; k == store.RowFailure || k == store.RowRemoved || it.local.page != nil && it.local.page.Failed {
+		// A page that failed too, as the failure row (M2.4a2 B3).
 		st = stWarn
 	}
 	text := m.localText(it)
@@ -316,7 +323,12 @@ func breakAt(text, sep string, w int) []string {
 		case sanitize.Line(cur+" "+piece).Width() <= w:
 			cur += " " + piece
 		default:
-			add(cur + " " + strings.TrimRight(strings.TrimLeft(sep, " "), " "))
+			// The dot ends the line: the words wrap to leave it room
+			// (found by slice M2.4a2: a line that just fit put it on a
+			// line of its own).
+			ws := wrapWords(cur, max(w-2, 1))
+			ws[len(ws)-1] += " " + strings.TrimSpace(sep)
+			lines = append(lines, ws...)
 			cur = part
 		}
 	}
@@ -425,8 +437,15 @@ func (m *Shell) retry() {
 }
 
 // selectable: the selection stops on messages, notices, and rows that
-// offer a key (the failure row's R); the other local rows it passes.
-func (it *item) selectable() bool { return it.local == nil || it.local.kind == store.RowFailure }
+// offer a key (the failure row's R; the gap and older rows' Enter, slice
+// M2.4a2 B4); the other local rows it passes.
+func (it *item) selectable() bool {
+	if it.local == nil {
+		return true
+	}
+	k := it.local.kind
+	return k == store.RowFailure || k == store.RowGap || k == store.RowOlder
+}
 
 // noRoomLines is the pane with no room at all: when a server is not
 // connected, why, in the middle (the M2.2e mockup); when one is signed

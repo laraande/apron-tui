@@ -70,6 +70,8 @@ const (
 	// /add-server <address> (slice M2.3f): sign in to a server while the
 	// UI runs.
 	actAddServer
+	// Enter on a selected gap or older row (slice M2.4a2).
+	actLoad
 )
 
 // scope is where a key has its binding.
@@ -160,7 +162,7 @@ var bindings = []row{
 	// The pane's keys (slice M2.2d); the wheel comes with the mouse (M2.4).
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), always("up", inSelection), extra("shift+up", anywhere)}, wheel: true, works: true, help: "Older message"},
 	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer message"},
-	{act: actTop, name: "Scroll the pane", keys: []binding{always("g", inSelection)}, works: true, help: "Oldest message"},
+	{act: actTop, name: "Scroll the pane", keys: []binding{always("g", inSelection)}, works: true, help: "Oldest message, or load"},
 	{act: actBottom, name: "Scroll the pane", keys: []binding{always("G", inSelection)}, works: true, help: "Newest message"},
 	{act: actPageDown, name: "Scroll the pane", keys: []binding{always("space", inSelection), extra("pgdown", anywhere)}, works: true, help: "Page down"},
 	{act: actPageUp, name: "Scroll the pane", keys: []binding{always("b", inSelection), extra("pgup", anywhere)}, works: true, help: "Page up"},
@@ -195,6 +197,9 @@ var bindings = []row{
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// m acts on a gap row only (M2.4).
+	// Enter loads a selected gap or older row, and tries again after a
+	// failure (slice M2.4a2 B4); on other rows it does nothing yet.
+	{act: actLoad, name: "Load the gap or earlier messages", keys: []binding{always("enter", inSelection)}, works: true},
 	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}},
 	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
 	// Alt+Down step through it in the input.

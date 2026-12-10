@@ -1,0 +1,31 @@
+[1mExample Chat[m  [2m│[m                                                         
+[2mchat.example[m  [2m│[m                                                         
+[7m1 [m[7m#general[m[7m   [m [2m│[m                                                         
+[2m2 [m#ops        [2m│[m                                                         
+              [2m│[m                                                         
+[1m…example:8443[m [2m│[m                                                         
+[2msigned out[m    [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m       [2m··· earlier messages · scroll up to load ···[m      
+              [2m│[m                                                         
+              [2m│[m [2m────────────────────────[m[1m Today [m[2m─────────────────────────[m
+              [2m│[m [1;31mAlice[m  [2m07:40[m                                            
+              [2m│[m [2m▏ [mv0.4.0 tagged                                         
+              [2m│[m                                                         
+              [2m│[m [1;31mBob[m  [2m08:00[m                                              
+              [2m│[m [2m▏ [mbuilding the packages                                 
+              [2m│[m                                                         
+              [2m│[m       [33m··· could not load 08:02 – 09:10: the server[m      
+              [2m│[m           [33mrefused a history request: db down ·[m          
+              [2m│[m                    [33mEnter to retry ···[m                   
+              [2m│[m                                                         
+              [2m│[m [1;31mBob[m  [2m09:15[m                                              
+              [2m│[m [2m▏ [mpackages are up                                       
+              [2m│[m                                                         
+              [2m│[m [1;31mAlice[m  [2m09:30[m                                            
+              [2m│[m [2m▏ [mnotes are out too                                     
+[2m──────────────┴─────────────────────────────────────────────────────────[m
+[1m› [m                                                                      
+[1;44;30m INSERT [m live[2m · [mExample Chat                   [2mEsc select · Ctrl+K rooms[m
+-- cursor 2,28
