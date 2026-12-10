@@ -792,7 +792,7 @@ func (l *loop) notification(f proto.Frame) error {
 		var raw struct {
 			New jsontext.Value `json:"new"`
 		}
-		proto.Unmarshal(f.Params, &raw)
+		_ = proto.Unmarshal(f.Params, &raw) // best effort: wrong-shaped params leave new empty
 		var fields map[string]jsontext.Value
 		removed := raw.New.Kind() == '{' && proto.Unmarshal(raw.New, &fields) == nil && len(fields) == 0
 		return l.userNotice(u, removed)
@@ -1355,7 +1355,7 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 		Parent  string `json:"parent_room_id"`
 		Private bool   `json:"private"`
 	}
-	proto.Unmarshal(raw, &rec)
+	_ = proto.Unmarshal(raw, &rec) // best effort: from a member of the wrong type on, the fields stay empty
 	r.Title, r.Private = rec.Title, rec.Private
 	// N80: a parent that is not a valid id, or the room itself, is none.
 	if proto.ValidOpaqueID(rec.Parent) && rec.Parent != id {
@@ -1563,6 +1563,6 @@ func (l *loop) roomTitle(id string) string {
 	var r struct {
 		Title string `json:"title"`
 	}
-	proto.Unmarshal(ri.Record, &r)
+	_ = proto.Unmarshal(ri.Record, &r) // best effort: a record of the wrong shape leaves the field empty
 	return r.Title
 }

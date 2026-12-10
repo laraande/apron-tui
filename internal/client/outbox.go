@@ -674,7 +674,7 @@ func (l *loop) outboxReply(id string, res jsontext.Value, err error) bool {
 		var r struct {
 			MessageID string `json:"message_id"`
 		}
-		proto.Unmarshal(res, &r)
+		_ = proto.Unmarshal(res, &r) // best effort: a body of the wrong shape leaves the id empty
 		msgID, perr := proto.ParseLogID(r.MessageID)
 		if perr != nil {
 			r.MessageID = "" // §2.1: a message_id is a log_id

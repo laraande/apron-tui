@@ -1,7 +1,6 @@
 package client
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"math/rand/v2"
 	"strings"
@@ -113,7 +112,7 @@ func (m *model) serve() bool {
 		return false
 	}
 	var p proto.History
-	json.Unmarshal(f.Params, &p)
+	unmarshalT(m.t, f.Params, &p)
 	m.c.Reply(f.ID, m.page(p))
 	return true
 }
@@ -303,5 +302,5 @@ func propertyRun(t *testing.T, mode StartMode, seed uint64) {
 	}
 	m.check(-1, true)
 	h.cancel()
-	<-h.done
+	h.runEnded()
 }

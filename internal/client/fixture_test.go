@@ -112,7 +112,7 @@ func TestSessionFixtures(t *testing.T) {
 			if !listed {
 				reason, listed = fixtureSkips[file]
 			}
-			need := v.unsupported(fx.Expected)
+			need := v.unsupported(t, fx.Expected)
 			switch {
 			case need != "" && !listed:
 				t.Errorf("%s: needs %s and is not listed in fixtureSkips", key, need)
@@ -143,14 +143,14 @@ func TestSessionFixtures(t *testing.T) {
 
 // unsupported names an operation step or state key the runner cannot
 // handle yet, or "".
-func (v fixtureVariant) unsupported(expected map[string]jsontext.Value) string {
+func (v fixtureVariant) unsupported(t *testing.T, expected map[string]jsontext.Value) string {
 	for _, st := range v.Steps {
 		for op, arg := range st {
 			if !supportedSteps[op] {
 				return "operation " + op
 			}
 			if op == "expect" {
-				if k := unsupportedKey(arg); k != "" {
+				if k := unsupportedKey(t, arg); k != "" {
 					return "state " + k
 				}
 			}
@@ -164,9 +164,9 @@ func (v fixtureVariant) unsupported(expected map[string]jsontext.Value) string {
 	return ""
 }
 
-func unsupportedKey(raw jsontext.Value) string {
+func unsupportedKey(t *testing.T, raw jsontext.Value) string {
 	var m map[string]jsontext.Value
-	json.Unmarshal(raw, &m)
+	unmarshalT(t, raw, &m)
 	for k := range m {
 		if !supportedState[k] {
 			return k
@@ -217,7 +217,7 @@ func runVariant(t *testing.T, v fixtureVariant, expected map[string]jsontext.Val
 	r.untaken("the end")
 	r.check(expected, "expected")
 	h.cancel()
-	<-h.done
+	h.runEnded()
 	return r
 }
 
@@ -267,7 +267,7 @@ func (r *fxRun) step(i int) {
 			synctest.Wait()
 			r.drain()
 			var m map[string]jsontext.Value
-			json.Unmarshal(arg, &m)
+			unmarshalT(r.t, arg, &m)
 			r.check(m, "step "+string(rune('0'+i/10))+string(rune('0'+i%10)))
 		}
 	}
@@ -285,7 +285,7 @@ func (r *fxRun) post(arg jsontext.Value) {
 		ReplyTo  string   `json:"reply_to"`
 		Mentions []string `json:"mentions"`
 	}
-	json.Unmarshal(arg, &p)
+	unmarshalT(r.t, arg, &p)
 	k, err := r.h.s.Send(Post{RoomID: p.Room, Text: p.Text, Format: p.Format, ReplyTo: p.ReplyTo, Mentions: p.Mentions})
 	if err != nil {
 		r.t.Fatalf("send %s: %v", p.As, err)
@@ -328,7 +328,7 @@ func (r *fxRun) conn() *fakeserver.Conn {
 func (r *fxRun) send(frame jsontext.Value) {
 	if r.rpc {
 		var m map[string]jsontext.Value
-		json.Unmarshal(frame, &m)
+		unmarshalT(r.t, frame, &m)
 		m["jsonrpc"] = jsontext.Value(`"2.0"`)
 		frame, _ = json.Marshal(m)
 	}
@@ -348,7 +348,7 @@ func (r *fxRun) request(i int, arg jsontext.Value) {
 			Params map[string]jsontext.Value `json:"params"`
 		} `json:"match"`
 	}
-	json.Unmarshal(arg, &q)
+	unmarshalT(r.t, arg, &q)
 	params, _ := json.Marshal(q.Match.Params)
 	c := r.conn()
 	for {
@@ -372,7 +372,7 @@ func (r *fxRun) request(i int, arg jsontext.Value) {
 			// A resume behind auth that we need not send; then none at all.
 			r.skipped[q.As] = true
 			var room string
-			json.Unmarshal(q.Match.Params["room_id"], &room)
+			_ = proto.Unmarshal(q.Match.Params["room_id"], &room) // none when the match names no room
 			r.skipRooms = append(r.skipRooms, room)
 			return
 		}
@@ -391,7 +391,7 @@ func (r *fxRun) pendingReply(i int) int {
 		var p struct {
 			To string `json:"to"`
 		}
-		json.Unmarshal(arg, &p)
+		unmarshalT(r.t, arg, &p)
 		if _, ok := r.ids[p.To]; ok {
 			return j
 		}
@@ -406,7 +406,7 @@ func (r *fxRun) reply(arg jsontext.Value) {
 		Result jsontext.Value `json:"result"`
 		Error  jsontext.Value `json:"error"`
 	}
-	json.Unmarshal(arg, &p)
+	unmarshalT(r.t, arg, &p)
 	if r.skipped[p.To] {
 		return
 	}
@@ -435,7 +435,7 @@ func (r *fxRun) drain() {
 			case SignedIn:
 				var you any
 				b, _ := json.Marshal(e.You)
-				json.Unmarshal(b, &you)
+				unmarshalT(r.t, b, &you)
 				r.you, r.signIn = you, &e
 			case RoomsListed:
 				r.listed = true
@@ -454,9 +454,9 @@ func (r *fxRun) check(want map[string]jsontext.Value, where string) {
 	got := r.state()
 	for k, w := range want {
 		var wv, gv any
-		json.Unmarshal(w, &wv)
+		unmarshalT(r.t, w, &wv)
 		gb, _ := json.Marshal(got[k])
-		json.Unmarshal(gb, &gv)
+		unmarshalT(r.t, gb, &gv)
 		if !fakeserver.Subset(wv, gv) || !fakeserver.Subset(gv, wv) {
 			r.t.Errorf("%s: %s:\n got %s\nwant %s", where, k, gb, w)
 		}
@@ -483,7 +483,7 @@ func (r *fxRun) state() map[string]any {
 			return
 		}
 		for _, id := range s.RoomIDs(true) {
-			rooms = append(rooms, projectRoom(s, id))
+			rooms = append(rooms, projectRoom(r.t, s, id))
 		}
 	})
 	st["rooms"] = rooms
@@ -492,24 +492,24 @@ func (r *fxRun) state() map[string]any {
 
 // projectRoom is the room projection, without members (wire README, "Room
 // projection").
-func projectRoom(s *store.Store, id string) map[string]any {
+func projectRoom(t *testing.T, s *store.Store, id string) map[string]any {
 	p := map[string]any{}
 	if ri, ok := s.Room(id); ok && ri.Record != nil {
-		json.Unmarshal(ri.Record, &p)
+		unmarshalT(t, ri.Record, &p)
 	}
 	p["room_id"] = id
 	msgs := []any{}
 	for _, m := range s.Homed(id) {
-		msgs = append(msgs, projectMessage(s, m))
+		msgs = append(msgs, projectMessage(t, s, m))
 	}
 	p["messages"] = msgs
 	return p
 }
 
 // projectMessage is the message projection (wire README).
-func projectMessage(s *store.Store, m store.Message) map[string]any {
+func projectMessage(t *testing.T, s *store.Store, m store.Message) map[string]any {
 	var all map[string]jsontext.Value
-	json.Unmarshal(m.Raw, &all)
+	unmarshalT(t, m.Raw, &all)
 	p := map[string]any{}
 	for _, k := range []string{"message_id", "log_id", "room_id", "from", "body", "deleted", "ext"} {
 		if v, ok := all[k]; ok {
@@ -518,7 +518,7 @@ func projectMessage(s *store.Store, m store.Message) map[string]any {
 	}
 	if v, ok := all["reply_to"]; ok {
 		var rt proto.Message
-		json.Unmarshal(v, &rt)
+		unmarshalT(t, v, &rt)
 		p["reply_to"] = map[string]string{"message_id": rt.MessageID}
 	}
 	if rs := s.Reactions(m.ID); len(rs) > 0 {
@@ -604,7 +604,7 @@ func TestRequestErrorsSends(t *testing.T) {
 		}
 		keep := true
 		for op, arg := range st {
-			json.Unmarshal(arg, &lbl)
+			_ = proto.Unmarshal(arg, &lbl) // labels only: a step whose argument is not an object has none
 			switch {
 			case m3[op]:
 				drop[lbl.As], keep = true, false
@@ -623,7 +623,7 @@ func TestRequestErrorsSends(t *testing.T) {
 	}
 	v.Steps = steps
 	var ops map[string]string
-	json.Unmarshal(fx.Expected["operations"], &ops)
+	unmarshalT(t, fx.Expected["operations"], &ops)
 	for as := range drop {
 		delete(ops, as)
 	}
@@ -637,5 +637,14 @@ func TestRequestErrorsSends(t *testing.T) {
 	}
 	for _, rpc := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) { runVariant(t, v, want, rpc) })
+	}
+}
+
+// unmarshalT decodes JSON the test built or was given, and fails the test
+// (without stopping it, so it is safe in any goroutine) if it is invalid.
+func unmarshalT(t testing.TB, data []byte, v any) {
+	t.Helper()
+	if err := json.Unmarshal(data, v); err != nil {
+		t.Errorf("unmarshal %s: %v", data, err)
 	}
 }

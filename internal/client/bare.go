@@ -180,7 +180,7 @@ func (b *Bare) pingLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-b.pingTick():
-			b.sendPing() // a failed write shows up as a lost connection
+			_ = b.sendPing() // a failed write shows up as a lost connection
 		case sec := <-b.pings:
 			b.setPing(sec)
 		}

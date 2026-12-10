@@ -129,7 +129,7 @@ func TestNewerAccountFileSignedOut(t *testing.T) {
 	if sc := h.waitState(SignedOut); !errors.Is(sc.Err, auth.ErrNewerFile) || !strings.Contains(sc.Reason, "update apron-tui") {
 		t.Errorf("StateChanged %+v", sc)
 	}
-	h.waitEnd(SignedOut)
+	_ = h.waitEnd(SignedOut)
 	c.ExpectClosed()
 	if busy(t, st, srv.URL) {
 		t.Error("lock held after the end")
@@ -380,7 +380,7 @@ func TestN46_TokenInSignupOnlyIsSent(t *testing.T) {
 		t.Errorf("auth %s", a.Params)
 	}
 	c.ReplyError(a.ID, -32001, "invites only")
-	h.waitEnd(SignedOut)
+	_ = h.waitEnd(SignedOut)
 }
 
 // N47: a guest result with a token from a server that offers no token
