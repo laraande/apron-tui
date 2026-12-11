@@ -151,5 +151,7 @@ protected paths and "nothing private" hold as they are):
   test into the fix's commit (`fix_lane.py move`), after which every
   commit passes. Never push the branch before the run's fold.
 - The workflow's arguments add `kind: 'fix'`; `row` is `fix-<slug>`
-  (docs/CHAIN.md, "Starting the workflow"). A brief change follows
+  (docs/CHAIN.md, "Starting the workflow"), which also has the check
+  right before the start: main not moved past `briefCommit`, and
+  govulncheck clean. A brief change follows
   slice-brief's procedure; its commit may change the test too.

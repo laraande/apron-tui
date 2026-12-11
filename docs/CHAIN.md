@@ -848,6 +848,21 @@ From lightest to heaviest:
   the same arguments. The planner shows the arguments and starts the run
   on the user's explicit go; after a brief change, `briefCommit` is that
   change's commit (Safety).
+
+  Right before starting it, after the go, the planner checks main has
+  not moved and is not red, in the slice's worktree:
+
+  ```sh
+  git fetch -q origin && git merge-base --is-ancestor origin/main <briefCommit>
+  go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # the Makefile's GOVULNCHECK
+  ```
+
+  If main moved (the first command fails), the planner rebases the
+  branch onto `origin/main` and shows the user only the new
+  `briefCommit` for a go; main merges several PRs a day, and a moved
+  base stops the preflight (two runs of one fix did). If govulncheck
+  finds something, the run does not start: a vulnerability is fixed on
+  main first, whatever branch it shows on. The same before a rerun.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event

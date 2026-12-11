@@ -201,7 +201,9 @@ Rules for the parts:
   `docs: brief for M2.3e`. It goes in the slice's PR.
 - The workflow takes the brief's path and that commit's SHA
   (`briefCommit`), which the user sees in the arguments they approve (the
-  args object, docs/CHAIN.md, "Starting the workflow"); it stops if the
+  args object, docs/CHAIN.md, "Starting the workflow", with the check
+  right before the start: main not moved past `briefCommit`, and
+  govulncheck clean); it stops if the
   brief changes after that commit (docs/CHAIN.md, Safety).
   `check_brief.py --json` gives the workflow the checklist as data.
 - To change the brief later (a "needs decision" stop), get the user's OK
