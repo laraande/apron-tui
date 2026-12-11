@@ -412,8 +412,9 @@ func TestN65_PageLoadRetryAfter(t *testing.T) {
 // fourth in a row, the room remembers when the wait ends. An ask before
 // then is held, a newer one replaces it, and it is sent when the wait
 // ends, not before; a disconnect meanwhile keeps it held, and B3's drops
-// apply. Until then the RoomView keeps the failure, with when the wait
-// ends (RetryAt), zero once it is over.
+// apply. Until then the RoomView shows the held ask with when the wait
+// ends (RetryAt), or with none held the failure, its RetryAt zero once the
+// wait is over (M2.4a2 B8).
 func TestN65_PageLoadHeldUntilWaitEnds(t *testing.T) {
 	retry := func(c *fakeserver.Conn, id string, sec int) {
 		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":%d}}}`, id, sec))
@@ -440,8 +441,9 @@ func TestN65_PageLoadHeldUntilWaitEnds(t *testing.T) {
 			time.Sleep(2 * time.Second)
 			h.s.LoadOlder("a", 801)
 			noRequest(t, c, "history")
-			// The failure stays in the view, with when the wait ends.
-			if f := lastView(t, h, "a").Load; f == nil || !f.Failed || f.Row != 501 || !f.RetryAt.Equal(end) {
+			// The held ask shows in the view, with when it is sent, rather
+			// than the failure (slice M2.4a2 B8, C4/P2).
+			if f := lastView(t, h, "a").Load; f == nil || f.Failed || f.Row != 501 || !f.Older || !f.RetryAt.Equal(end) {
 				t.Errorf("load during the wait %+v", f)
 			}
 			h.s.LoadGap("a", 501, FromAbove) // replaces the held one
@@ -1067,5 +1069,32 @@ func TestN13_PageLoadRunsAlone(t *testing.T) {
 		noRequest(t, c, "history")
 		c.Reply(ar.ID, page("791", "800", true, "1000", "1"))
 		c.Take("history", `{"room_id":"z","after":"1001","before":"1100"}`)
+	})
+}
+
+// N119 (interim): a server's retry_after wait on a room's page load holds
+// that room's asks only; a page of another room is asked for at once.
+func TestN119_WaitHoldsItsRoomOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "1000", "1"), roomRec("b", "1000", "1")), nil)
+		for _, room := range []string{"a", "b"} {
+			hr := c.Take("history", `{"room_id":"`+room+`"}`)
+			c.Reply(hr.ID, page("801", "1000", true, "1000", "1"))
+		}
+		wantSegs(t, h, "a", "[801 1000]")
+		wantSegs(t, h, "b", "[801 1000]")
+		applied(h)
+		h.s.LoadOlder("a", 801)
+		hr := c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"slow down","data":{"retry_after":12}}}`, hr.ID))
+		synctest.Wait()
+		h.s.LoadOlder("a", 801)
+		noRequest(t, c, "history")
+		h.s.LoadOlder("b", 801)
+		c.Take("history", `{"room_id":"b","before":"800"}`)
+		noRequest(t, c, "history")
 	})
 }

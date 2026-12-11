@@ -159,10 +159,10 @@ func TestRetryOnFailureRow(t *testing.T) {
 	if s := plainScreen(m); strings.Contains(s, "retrying") {
 		t.Errorf("after the recovery:\n%s", s)
 	}
-	// g passes the older row above the oldest message.
+	// g stops on the older row above the oldest message (slice M2.4a2 B4).
 	keys(m, "g")
-	if it := m.items()[index(m.items(), m.pv.sel)]; it.local != nil {
-		t.Errorf("g selected a state row: %+v", it.local)
+	if it := m.items()[index(m.items(), m.pv.sel)]; it.local == nil || it.local.kind != store.RowOlder {
+		t.Errorf("g selected %+v, want the older row", it.local)
 	}
 }
 

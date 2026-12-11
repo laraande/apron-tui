@@ -236,6 +236,16 @@ replies, reactions and commands come in the next versions. What it has:
   `PREFS`. `Esc` switches between
   them, and so does `Up` in an empty input; `i` returns to the input. `Esc`
   never deletes what you typed.
+- **Earlier messages and gaps:** at the top of a room, `··· earlier
+  messages · scroll up to load ···`: moving the selection onto it (`k`,
+  `g`) loads a page of older messages, and `Enter` on it does too. After
+  a long time away, apron-tui loads only the newest pages of a room, and
+  a row `··· not loaded: 14:02 – 16:40 · messages above may be out of
+  date · Enter to load ···` marks what it skipped: moving onto it, or
+  `Enter`, loads a page of it, under the row when you came from below,
+  over it when you came from above. Both rows say while a page loads, and
+  when it could not load, why; `Enter` tries again (or the row says
+  `try again in 12s` while the server asks to wait).
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the

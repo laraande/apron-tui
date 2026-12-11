@@ -23,7 +23,7 @@
                     │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
                     │   [1mk[m[2m, [m[1m↑[m                          Older message            │                    
                     │   [1mj[m[2m, [m[1m↓[m                          Newer message            │                    
-                    │   [1mg[m                             Oldest message           │                    
+                    │   [1mg[m                             Oldest message, or load  │                    
                     │   [1mG[m                             Newest message           │                    
                     │   [1mSpace[m                         Page down                │                    
                     │   [1mb[m                             Page up                  │                    
@@ -33,11 +33,11 @@
                     │   [1me[m                             Edit unsent message      │                    
                     │   [1m?[m                             This help                │                    
                     │   [1m,[m                             Preferences              │                    
+                    │   [1mEnter[m                         Load the gap or earlier… │                    
                     │                                                          │                    
                     │ [1mSidebar (Left)[m                                           │                    
                     │   [1m1-9[m                           Room by number           │                    
                     │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
-                    │   [1mk[m[2m, [m[1m↑[m                          Row above                │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

@@ -11,5 +11,10 @@
 | T7 | A fix brief and its commit say the red test is in the brief commit, after the fold moved it into the fix commit | fix-brief: say "fails at the brief commit; the fold moves it into the fix commit", or the fold rewords the brief commit's subject | #170 | 1 | open |
 | T8 | A case the fix newly reaches has no test (a stored file that does not read) | fix-brief rule: a test item for each unchanged case the fix newly reaches | #170 | 1 | open |
 | T9 | A table test runs its cases without `t.Run` | a builder-prompt line: each table case in `t.Run`, named | #170 | 1 | open |
-| T10 | A doc comment not updated for the behavior the change adds | a builder-prompt line: update the doc comment of each function whose behavior changes | #170 | 1 | open |
+| T10 | A doc comment not updated for the behavior the change adds | a builder-prompt line: update the doc comment of each function whose behavior changes | #170, #172 | 2 | open |
 | T11 | A test pins behavior a BACKLOG bug entry calls wrong, without saying so | a builder/fixer-prompt line: a test that pins a known bug's behavior names its BACKLOG entry | #170 | 1 | open |
+| T12 | A periodic tick runs faster than the text it redraws can change (a 1 s countdown that reads `at 15:04`) | a builder-prompt line: a tick's period follows the finest unit its text shows | #172 | 1 | open |
+| T13 | A UI action's call into the session (which client method it makes) has no test; only the asks it records are tested | a brief line: each new UI-to-session call is tested through a fake session | #172 | 1 | open |
+| T14 | A wrap or line-break helper's edge case (a word longer than the width) pushes a line past the width | a property test for every wrap helper: no line wider than its width | #172 | 1 | open |
+| T15 | Server text cut by runes, which can split a grapheme cluster | an archtest: no `[]rune(` cut of text in `internal/ui`; cut with sanitize's cluster-aware helpers | #172 | 1 | open |
+| T16 | A fix gates one reader of shared state, not its sibling (the row's page, but not `loadStamp`) | a fixer-prompt line: when gating a field, grep each of its readers | #172 | 1 | open |

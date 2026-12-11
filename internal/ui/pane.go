@@ -107,9 +107,11 @@ type paneData struct {
 	// room lacks (N115).
 	outs     []outRow
 	outStamp string
-	sent     []sentNote
-	items    []item
-	dirty    bool // items are to be built again
+	// loadStamp is the countdown a gap or older row shows (paging.go).
+	loadStamp string
+	sent      []sentNote
+	items     []item
+	dirty     bool // items are to be built again
 	// The "new messages" divider (unread.go): after message div, when
 	// hasDiv; divK is the item it goes above, -1 for none.
 	div    store.LogID
@@ -178,7 +180,12 @@ func (m *Shell) paneOf(ref roomRef) *paneData {
 func (m *Shell) paneEvent(i int, ev client.Event) {
 	switch ev := ev.(type) {
 	case client.RoomView:
-		p := m.paneOf(roomRef{i, ev.RoomID})
+		ref := roomRef{i, ev.RoomID}
+		p := m.paneOf(ref)
+		if ref == m.cur && m.pv.ref == ref && m.selecting() {
+			m.keepSel(p, &ev) // M2.4a2 C9
+			break
+		}
 		p.view, p.dirty = &ev, true
 	case client.MessageApplied:
 		if ev.Change == client.ChangeNotice {
@@ -367,9 +374,14 @@ func (p *paneData) build(youID, youName string) {
 		for _, r := range p.view.Rows {
 			if r.Kind != store.RowMessage {
 				sub++
+				// A failed room loads no page until R brings it back, and a
+				// load it kept from before the failure is not drawn.
+				l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, load: r.Loadable && p.view.Mode != store.Failed}
+				if l.load {
+					l.page = pageOf(p.view, r.Row)
+				}
 				p.items = append(p.items, item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
-					row: r, retrying: p.retrying && r.Kind == store.RowFailure,
-					local: &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, load: r.Loadable}})
+					row: r, retrying: p.retrying && r.Kind == store.RowFailure, local: l})
 				continue
 			}
 			before, sub = r.Msg.ID, 0
@@ -493,6 +505,7 @@ func (m *Shell) layoutPane() *paneData {
 	}
 	p := m.paneOf(m.cur)
 	m.syncOut(m.cur, p)
+	m.syncLoad(p)
 	s := &m.servers[m.cur.srv]
 	p.build(s.youID, s.youName)
 	return p
