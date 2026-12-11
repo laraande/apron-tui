@@ -18,3 +18,5 @@
 | T14 | A wrap or line-break helper's edge case (a word longer than the width) pushes a line past the width | a property test for every wrap helper: no line wider than its width | #172 | 1 | open |
 | T15 | Server text cut by runes, which can split a grapheme cluster | an archtest: no `[]rune(` cut of text in `internal/ui`; cut with sanitize's cluster-aware helpers | #172 | 1 | open |
 | T16 | A fix gates one reader of shared state, not its sibling (the row's page, but not `loadStamp`) | a fixer-prompt line: when gating a field, grep each of its readers | #172 | 1 | open |
+| T17 | A hook's text match misses a form sh rewrites before it runs (a name split by a backslash-newline) | a line in the hooks' docstrings: match against the text after sh's own rewrites (line continuations joined with nothing between), with a test per form | #171 | 1 | open |
+| T18 | A broad guard refuses a harmless call with a message that doesn't say what matched | a hooks rule: each refusal message names the word or form that matched | #171 | 1 | open |
