@@ -1516,25 +1516,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
   test data, and `TestCoupledDocsListed` still passes.
 
-### A read-only `maintain` skill
-
-- **What:** MAINTAINING.md lists what the maintainer decides (backlog
-  entries to accept, questions to answer, PRs to merge, proposals at
-  three sightings, stale work), but nothing gathers it: the maintainer
-  finds each by hand.
-- **Proposal:** as CONTRIBUTING.md, "Phase 1 tooling" (item 3), says: a
-  skill that reports, in one view, the pull requests ready to merge in a
-  suggested order (small and docs-only first) with their conflicts,
-  Deferred findings and whether each deferred bug has an entry; backlog
-  PRs waiting to be accepted; "(the user decides)" entries with their
-  questions; patterns at three sightings and open chain proposals; and
-  branches or draft PRs with no push for a few days. It acts on
-  nothing. From phase 2 it reads Linear's views instead.
-- **Why later:** phase 1 item 3; its patterns part reads `docs/review/`
-  through `nits.py count` (`make nits`), there since phase 1 item 2.
-- **Done when:** `/maintain` prints the five lists from a phone session,
-  and changes nothing.
-
 ### Planning files run only the tests that read them
 
 - **What:** a pull request that changes only Markdown, but a file some
