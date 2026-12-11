@@ -185,19 +185,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `af_unix:<path>` for the `GIT_TRACE2` ones, as a write target,
   checked like a redirect's. Tooling hand PR.
 
-### handcheck publish: the runner's commit error wraps a nil error
-
-- **What goes wrong:** when `git rev-parse HEAD` in the runner checkout
-  succeeds but does not print 40 hex digits, publishing fails with
-  `the runner's commit: %!w(<nil>)` (tools/handcheck/publish.go, the
-  `hex40` check after `rev-parse`).
-- **Where seen:** the reviews of the golangci-lint PR (#153),
-  2026-12-10.
-- **Severity:** low: a garbled message on a path that needs an odd git
-  (a SHA-256 repository prints 64 digits).
-- **Fix:** say what was printed when it isn't a commit id, with a test.
-  Tooling hand PR.
-
 ### An edit of an older message in an unopened thread marks it unread
 
 - **What goes wrong:** a later snapshot (an edit, a move, a server

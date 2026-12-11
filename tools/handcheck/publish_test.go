@@ -215,6 +215,45 @@ func TestPublishRefusesWhatCantBeRepeated(t *testing.T) {
 	}
 }
 
+// The runner's commit must read as a SHA-1 commit id. When git answers
+// with something else (a SHA-256 repository's 64 digits), or fails, the
+// error says what it got: never a wrapped nil (%!w(<nil>)).
+func TestPublishRunnerCommitErrorIsReadable(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		runner func(t *testing.T) (dir, want string)
+	}{
+		{"sha256 repository", func(t *testing.T) (string, string) {
+			dir := t.TempDir()
+			cmd := exec.Command("git", "-C", dir, "init", "-q", "--object-format=sha256")
+			cmd.Env = cleanGitEnv(os.Environ())
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Skipf("this git makes no SHA-256 repository (git 2.29 or later does): %v\n%s", err, out)
+			}
+			pubGit(t, dir, "commit", "-q", "--allow-empty", "-m", "c")
+			return dir, `printed "` + pubGit(t, dir, "rev-parse", "HEAD") + `": the runner reads only SHA-1 commit ids`
+		}},
+		{"not a repository", func(t *testing.T) (string, string) {
+			// A folder that doesn't exist: git -C fails there whatever
+			// repository holds the temporary folder.
+			return filepath.Join(t.TempDir(), "missing"), "git rev-parse --verify:"
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPubFixture(t)
+			var want string
+			f.o.runner, want = tc.runner(t)
+			p, err := buildPublish(f.o, []*report{f.rep}, nil)
+			if err == nil {
+				t.Fatalf("no error; reasons %q", p.reasons)
+			}
+			if msg := err.Error(); strings.Contains(msg, "%!") || !strings.HasPrefix(msg, "the runner's commit: ") || !strings.Contains(msg, want) {
+				t.Errorf("error %q, want the runner's commit and %q", msg, want)
+			}
+		})
+	}
+}
+
 func TestPublishRefusesWhatTheRedactionLeft(t *testing.T) {
 	for _, tc := range []struct {
 		name, raw, want string
