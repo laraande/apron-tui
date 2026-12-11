@@ -62,10 +62,10 @@ stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved, and the fold runner prepares the last one. A clean run uses 7;
 one with every fix round, 12 (a red gate is run again on base first),
-and 15 with every validator retry too, and one more when it stops after
-the reviews (the review mark, below), one more on a rerun that starts
-with fixups (its fold rehearsal), and one more when the gates are red
-after the fold (the base re-run).
+and 15 with every validator retry too, one more when it stops after
+the reviews (the review mark, below), one more when the gates are red
+after the fold (the base re-run), and two more when a stop folds the
+fixups (Rebasing a branch, below).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -140,16 +140,13 @@ path; the script has no clock), fetches `origin/main`
 the chain's scripts there (never the branch's, which the builder writes)
 and pins the brief (Safety). Every later runner takes the scripts afresh
 from that commit into a new directory and runs them from there, so a
-copy an agent or the branch's code changed is never run. On a rerun,
-when the branch already has `fixup!`, `amend!` or `squash!` commits
-after `base` (the preflight counts them), the fold is rehearsed right
-after the preflight, with the same `fold.py rehearse` in
-`<out>/scratch/fold` (report: `<out>/fold-rehearsal-rerun.json`): a
-conflict stops the run there, before the build and the reviews (M2.4a2:
-an earlier run's fixups conflicted, found only at the fold). A folded
-commit that fails `go test` there is logged and the run goes on, since
-its fixers may still add fixups; the fold rehearses again. The diagram
-leaves the preflight out.
+copy an agent or the branch's code changed is never run. Last, the
+preflight counts the `fixup!`, `amend!` and `squash!` commits an
+earlier run left after `base`, and rehearses the fold onto
+`origin/main`, those fixups included: a conflict stops the run there,
+before any agent (M2.4a2: an earlier run's fixups conflicted, found only
+at the fold; Rebasing a branch, below). The diagram leaves the
+preflight out.
 
 ```mermaid
 flowchart TD
@@ -168,7 +165,7 @@ flowchart TD
     val2 -->|yes| gates2{"2 Gates again:<br/>all green?"}
     gates2 -->|yes| done(["Return green to the planner,<br/>with the deferred findings<br/>and the questions"])
 
-    build -.->|needs a decision| stop(["Return stopped, with the reason"])
+    build -.->|needs a decision| stop(["Return stopped, with the reason<br/>(the fixups folded first,<br/>once the findings are settled)"])
     gates1 -.->|red again after<br/>its fix round| stop
     onbase -.->|yes: fix on main first| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
@@ -205,7 +202,8 @@ re-checked).
   the same name takes no old mark; a brief change keeps it),
   and its reviews get `git diff <mark> HEAD`, a tree diff: what changed
   since, the fixups no review saw included, a fold between them no
-  matter. A branch rebased since gets a full review. To force one, delete the ref:
+  matter. A branch rebased since gets a full review, unless `rebase.py`
+  carried the mark over (Rebasing a branch, below). To force one, delete the ref:
   `git update-ref -d refs/chain/reviewed/<branch>`.
 - **Triage by kind and impact, not by the reviewer's label** (M2.3f: a
   "nit" was a wrong-account bug). The fixer gives each review finding a
@@ -311,6 +309,83 @@ slice-build"; step-1 trial: PR #155). What differs from a slice:
 BACKLOG items (`kind: 'backlog'`) come with their first trial: their
 brief's shape isn't known yet.
 
+### Rebasing a branch
+
+Agreed 2026-12-10, after M2.4a2's run 3 stopped at the fold. Run 2 had
+stopped at the gates and left its fixups unfolded; one of them appended
+tests to the end of a test file, and a test-only commit between it and
+its target had appended there too, so it no longer folded. M2.4a1 hit
+the same, and main moved 13 commits that day.
+
+- **Only the planner rebases** a slice or fix branch: before a
+  slice-build run, and once before pr-ready. Never during a run, and
+  never an agent (the agents' prompts say never to rebase or amend).
+  Before the PR opens, rebase; after it opens, merge main in (CLAUDE.md,
+  Git workflow).
+- **The planner rebases with `rebase.py`**, never by hand:
+
+  ```sh
+  mkdir -p -m 700 ~/.local/state/apron-tui/chain &&
+  S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) &&
+  python3 -I -B .claude/chain/rebase.py --worktree <worktree> --scratch "$S/wt"
+  ```
+
+  It works in a scratch worktree, with git rerere on. It fetches
+  `origin/main`, folds the fixups onto the branch's old base, rebases
+  the folded commits onto `origin/main`, and runs `go test ./...` on
+  each rebased commit. It also checks that each file's changes are
+  unchanged: the lines the branch adds and removes, without their
+  positions, the same after the rebase as after the fold. It moves the
+  branch only when all of that passes. It stops on a conflict rerere
+  can't resolve, on a red commit, and on a file whose changes differ
+  (`changed`). `--dry-run yes` moves nothing. `--accept-changed yes`
+  moves the branch despite a changed file, once the planner has looked
+  at the file. A branch that was pushed (an upstream, or the branch on
+  `origin`, even with its upstream unset) is refused. The JSON it prints
+  has `old_head`: `git reset --keep <old_head>` undoes it.
+- **A fix branch** (its first commit adds `docs/briefs/fix-<slug>.md`)
+  whose brief commit still holds the reproducing test: that commit is
+  red on purpose, so `rebase.py` runs the brief's tests there instead of
+  the whole of `go test`, and each must still fail at the rebased brief
+  commit (`fix_lane.py`'s red rule; `not_red` otherwise: main fixed it,
+  or changed what the test needs). It prints the rebased brief commit as
+  `brief_commit`, the next run's `briefCommit` (R59).
+- **A conflict** is resolved by hand once, with rerere on
+  (`git -c rerere.enabled=true rebase ...` in the worktree), and the
+  branch set back. The next `rebase.py` replays the resolution and
+  reports the file as changed (`rerere`, `changed`), for the planner to
+  check and accept.
+- **The review mark carries over** a rebase when `git range-diff` shows
+  every patch the same after the rebase as after the fold, and the
+  commits up to the mark replay cleanly onto the new first commit. The
+  new mark is that replay, so the next run's reviews see the same diff
+  they would have seen without the rebase. Any difference keeps the old
+  mark, which the next preflight ignores (its base is no longer below
+  it): a full review.
+- **The preflight rehearses the fold onto `origin/main`**
+  (`fold.py rehearse --conflicts-only yes`, in
+  `<out>/scratch/fold-main`; the details in `<out>/fold-main.json`). A
+  conflict stops the run before any agent, for the planner's rebase.
+  When main has merely moved, the run goes on against its `base`. Only
+  conflicts count here: no `go test`, which the fold's own rehearsal
+  runs. This replaces R39's rehearsal of a rerun's fixups, a runner of
+  its own with `go test` on every commit, whose only stop was a
+  conflict.
+- **Every stop folds**, once the findings are settled: the fixups on the
+  branch, this run's and an earlier run's, rehearsed first, as at the
+  end of a green run (and the fold marks what the reviews saw, if they
+  ran). A builder's `needs_decision` is not a finding: a stop at the
+  build folds an earlier run's fixups, which changes no file. Not on a
+  stop that leaves a finding open (a fixer's decision, a
+  security finding left, a fixer result the run refused), nor at the
+  fold or after it, nor for a fix stopped at its build (the fold would
+  move its red test, and the rerun from the build wants it in the brief's
+  commit). A rehearsal that fails there, or a fold whose rebase fails,
+  is logged and leaves the branch as it was. A fold that fails after its
+  rebase (its `prepare`, a fix's test move) has rewritten the branch: the
+  result says `folded_on_stop` and the log says so. The stop keeps its
+  own reason either way.
+
 ## Pieces
 
 | Piece | Where | What it does |
@@ -319,7 +394,8 @@ brief's shape isn't known yet.
 | `fix-brief` skill | `.claude/skills/fix-brief/` | A fix's brief, `docs/briefs/fix-<slug>.md`, and its red reproducing test (Fixes, above); checked by the same `check_brief.py` |
 | Workflow | `.claude/workflows/slice-build.js`, its path tests in `.claude/chain/test_slice_build.mjs` | Preflight, build, gates, validator, reviews, fixes, re-check, fold (table below) |
 | Fix lane | `.claude/chain/fix_lane.py` | A fix run's red-test rule: `red` at the preflight, `move` at the fold (Fixes, above) |
-| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above) |
+| Fold rehearsal | `.claude/chain/fold.py` | `rehearse`: the fold in a scratch worktree, `go test` on every folded commit (Triage, above); with `--conflicts-only yes`, the preflight's rehearsal onto `origin/main` (Rebasing a branch, above) |
+| Rebase | `.claude/chain/rebase.py` | The planner's rebase onto `origin/main`: fold, rebase, each file's changes checked, `go test` on every commit, rerere, the review mark carried over (Rebasing a branch, above) |
 | Validator | `.claude/agents/validator.md`, `.claude/chain/check_validation.py` | Evidence for each checklist item: a test, a golden line, a `.hc` check; the script writes its input and checks its report (below) |
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
@@ -895,6 +971,12 @@ From lightest to heaviest:
 
   A fix adds `kind: "fix"`, with `row: "fix-<slug>"` and its brief
   (Fixes, above).
+
+  Before the run, the planner rebases the branch with `rebase.py`
+  (Rebasing a branch, above), and may pass as `base` the `onto` SHA it
+  printed: `origin/main` works only while main hasn't moved past the
+  branch (`prepare` refuses a base the brief commit isn't above), and the
+  SHA keeps the run going against its base if main moves meanwhile.
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps

@@ -292,5 +292,66 @@ class CliTest(unittest.TestCase):
             self.assertEqual(r.returncode, 2, args)
 
 
+
+class SubmodulesTest(unittest.TestCase):
+    def test_a_scratch_worktree_takes_the_submodule_from_the_local_copy(self):
+        # The shared config points the submodule at a URL that fails (GitHub
+        # over SSH, agent refused): a scratch worktree must not need it.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top = os.path.join(d, "sub"), os.path.join(d, "top")
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            with open(os.path.join(sub, "f"), "w") as f:
+                f.write("x\n")
+            run(sub, "git", "add", "f")
+            run(sub, "git", *c, "commit", "-q", "-m", "0")
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            gone = "https://invalid.invalid/apron"
+            run(top, "git", "config", "-f", ".gitmodules", "submodule.protocol.url", gone)
+            run(top, "git", "config", "submodule.protocol.url", gone)
+            run(top, "git", *c, "commit", "-q", "-am", "2")
+            shutil.rmtree(sub)
+            scratch = os.path.join(d, "scratch")
+            run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+            fix_lane.submodules(scratch)
+            self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f")))
+
+    def test_a_commit_the_local_copy_lacks_comes_from_the_configured_url(self):
+        # Short review: a submodule bumped in another worktree is in that
+        # worktree's own copy only; the update falls back to the URL.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top = os.path.join(d, "sub"), os.path.join(d, "top")
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            with open(os.path.join(sub, "f"), "w") as f:
+                f.write("new\n")
+            run(sub, "git", "add", "f")
+            run(sub, "git", *c, "commit", "-q", "-m", "b")
+            new = run(sub, "git", "rev-parse", "HEAD").strip()
+            run(top, "git", "update-index", "--cacheinfo", "160000,%s,protocol" % new)
+            run(top, "git", *c, "commit", "-q", "-m", "bump")
+            scratch = os.path.join(d, "scratch")
+            run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+            fork = os.path.join(d, "fork")
+            run(d, "git", "clone", "-q", sub, fork)
+            run(top, "git", "config", "submodule.protocol.url", fork)  # the shared config, as the user set it: not .gitmodules' URL
+            before = run(top, "git", "config", "--list", "--local")
+            fix_lane.submodules(scratch)
+            self.assertEqual(run(os.path.join(scratch, "protocol"), "git", "rev-parse", "HEAD").strip(), new)
+            self.assertEqual(run(top, "git", "config", "--list", "--local"), before)  # short review: no write to it
+
+
 if __name__ == "__main__":
     unittest.main()

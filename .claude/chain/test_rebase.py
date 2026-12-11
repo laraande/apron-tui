@@ -1,0 +1,416 @@
+"""Tests for rebase.py. Run by `make check` (make hooktest)."""
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+# git here runs on the tests' own scratch repositories (see test_check_validation).
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import rebase  # noqa: E402
+
+TWO_TEST = "package pkg\n\nimport \"testing\"\n\nfunc TestTwo(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Fatal()\n\t}\n}\n"
+
+
+def sh(cwd, *args, **kw):
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+class RebaseTest(unittest.TestCase):
+    """main: go.mod, pkg/a.go (Two returns 1), README; the branch m2/x: a
+    brief commit, then what a test adds."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = os.path.realpath(self.tmp.name)
+        self.wt = os.path.join(root, "wt")
+        self.scratch = os.path.join(root, "out", "scratch", "rebase")
+        os.makedirs(self.wt)
+        sh(self.wt, "git", "init", "-q", "-b", "main")
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            sh(self.wt, "git", "config", k, v)
+        self.write("go.mod", "module example.com/x\n\ngo 1.21\n")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 1 }\n")
+        self.write("README", "one\ntwo\nthree\n")
+        self.commit("base")
+        sh(self.wt, "git", "switch", "-q", "-c", "m2/x")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        self.brief = self.commit("docs(briefs): M2.9a")
+
+    def write(self, rel, text):
+        p = os.path.join(self.wt, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def commit(self, msg, fixup=None):
+        sh(self.wt, "git", "add", "-A")
+        sh(self.wt, "git", "commit", "-q", "--allow-empty", *(["--fixup=" + fixup] if fixup else ["-m", msg]))
+        return self.rev("HEAD")
+
+    def rev(self, r):
+        return sh(self.wt, "git", "rev-parse", r).strip()
+
+    def on_main(self, rel, text, msg="main moves"):
+        head = self.rev("HEAD")
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write(rel, text)
+        m = self.commit(msg)
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        self.assertEqual(self.rev("HEAD"), head)
+        return m
+
+    def run_it(self, *extra, fetch=False):
+        argv = ["rebase.py", "--worktree", self.wt, "--scratch", self.scratch, "--onto", "main"] + ([] if fetch else ["--no-fetch", "yes"]) + list(extra)
+        so, se = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            code = rebase.main(argv)
+        return code, (json.loads(so.getvalue()) if so.getvalue() else None), se.getvalue()
+
+    def subjects(self, rng):
+        return sh(self.wt, "git", "log", "--reverse", "--format=%s", rng).splitlines()
+
+    def assertClean(self):
+        self.assertFalse(os.path.exists(self.scratch))
+        self.assertEqual(len(sh(self.wt, "git", "worktree", "list").splitlines()), 1)
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+
+    def branch_with_a_fixup(self):
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 3 }\n")
+        a = self.commit("feat(pkg): two")
+        self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 3 }\n")
+        self.commit("feat(pkg): three")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        self.write("pkg/a_test.go", TWO_TEST)
+        self.commit("", fixup=a)
+        return a
+
+    def test_folds_rebases_tests_and_moves_the_branch(self):
+        self.branch_with_a_fixup()
+        old = self.rev("HEAD")
+        m = self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", True), err)
+        self.assertEqual((got["old_head"], got["onto"], got["changed"], got["range_diff"]), (old, m, [], "same"))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["pass", "pass", "pass"])
+        self.assertEqual(self.rev("HEAD"), got["new_head"])
+        self.assertEqual(self.subjects("main..HEAD"), ["docs(briefs): M2.9a", "feat(pkg): two", "feat(pkg): three"])
+        self.assertEqual(sh(self.wt, "git", "diff", old, "HEAD", "--name-only").split(), ["README"])
+        self.assertEqual(got["mark"], "none")
+        self.assertClean()
+
+    def test_dry_run_moves_nothing(self):
+        self.branch_with_a_fixup()
+        old = self.rev("HEAD")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", False), err)
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_a_conflict_with_main_stops_and_moves_nothing(self):
+        self.branch_with_a_fixup()
+        old = self.rev("HEAD")
+        self.on_main("pkg/a.go", "package pkg\n\nfunc Two() int { return 5 }\n")
+        code, got, _ = self.run_it()
+        self.assertEqual((code, got["verdict"], got["step"], got["files"], got["applied"]), (1, "conflict", "rebase", ["pkg/a.go"], False))
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_a_fixup_that_conflicts_in_the_fold_stops(self):
+        # M2.4a2 run 3: a fixup aimed at the right commit edits the spot a
+        # later commit also edited.
+        self.write("pkg/a_test.go", "package pkg\n")
+        a = self.commit("feat(pkg): tests")
+        self.write("pkg/a_test.go", "package pkg\n\n// later\n")
+        self.commit("test(pkg): later")
+        self.write("pkg/a_test.go", "package pkg\n\n// fixup\n")
+        self.commit("", fixup=a)
+        old = self.rev("HEAD")
+        code, got, _ = self.run_it()
+        self.assertEqual((code, got["verdict"], got["step"]), (1, "conflict", "fold"))
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_rerere_replays_a_resolution_and_the_change_needs_accepting(self):
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        # The planner resolves it once by hand, with rerere on.
+        r = subprocess.run(["git", "-c", "rerere.enabled=true", "rebase", "main"], cwd=self.wt, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.write("README", "one\nTWO (2)\nthree\n")
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "add", "README")
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "-c", "core.editor=true", "rebase", "--continue")
+        sh(self.wt, "git", "reset", "-q", "--hard", old)
+        code, got, _ = self.run_it()
+        self.assertEqual((code, got["verdict"], got["rerere"], got["changed"], got["applied"]), (1, "changed", ["README"], ["README"], False))
+        self.assertEqual(self.rev("HEAD"), old)
+        code, got, err = self.run_it("--accept-changed", "yes")
+        self.assertEqual((code, got["verdict"], got["applied"], got["range_diff"]), (0, "ok", True, "differs"), err)
+        with open(os.path.join(self.wt, "README")) as f:
+            self.assertEqual(f.read(), "one\nTWO (2)\nthree\n")
+        self.assertClean()
+
+    def test_a_commit_red_after_the_rebase_stops(self):
+        # No textual conflict, but main renamed what the branch calls.
+        self.write("pkg/c.go", "package pkg\n\nfunc Four() int { return Two() + 2 }\n")
+        self.commit("feat(pkg): four")
+        old = self.rev("HEAD")
+        self.on_main("pkg/a.go", "package pkg\n\nfunc One() int { return 1 }\n")
+        code, got, _ = self.run_it()
+        self.assertEqual((code, got["verdict"], got["applied"]), (1, "fail", False))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["pass", "fail"])
+        self.assertIn("Two", got["go_test"])
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_the_review_mark_carries_over_a_clean_rebase(self):
+        a = self.branch_with_a_fixup()
+        reviewed = self.rev("HEAD~1")  # the reviews saw the branch before its fixup
+        sh(self.wt, "git", "update-ref", "refs/chain/reviewed/m2/x", reviewed)
+        old = self.rev("HEAD")
+        m = self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        mark = self.rev("refs/chain/reviewed/m2/x")
+        self.assertEqual(got["mark"], "carried " + mark[:12])
+        # What the preflight checks: base below the mark, and the same first commit.
+        sh(self.wt, "git", "merge-base", "--is-ancestor", m, mark)
+        self.assertEqual(sh(self.wt, "git", "rev-list", "--reverse", m + ".." + mark).split()[0],
+                         sh(self.wt, "git", "rev-list", "--reverse", m + "..HEAD").split()[0])
+        # The next review sees what it would have seen without the rebase: the fixup.
+        self.assertEqual(sh(self.wt, "git", "diff", mark, "HEAD"), sh(self.wt, "git", "diff", reviewed, old))
+        self.assertIn(a, sh(self.wt, "git", "rev-list", reviewed))
+
+    def test_the_mark_stays_when_the_patches_differ(self):
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        sh(self.wt, "git", "update-ref", "refs/chain/reviewed/m2/x", self.rev("HEAD"))
+        reviewed = self.rev("HEAD")
+        self.on_main("README", "zero\none\ntwo\nthree\n")  # the context changes, the branch's lines don't
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["changed"], got["range_diff"]), (0, "ok", [], "differs"), err)
+        self.assertEqual(got["mark"], "kept: range-diff differs")
+        self.assertEqual(self.rev("refs/chain/reviewed/m2/x"), reviewed)
+
+    def fix_branch(self):
+        """A fix branch: its brief commit holds the red reproducing test, the next commit fixes it."""
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")  # no slice brief: a fix brief instead
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwo` (`pkg/a_test.go`) fails at the brief commit.\n")
+        self.write("pkg/a_test.go", TWO_TEST)
+        pin = self.commit("docs(briefs): fix-two, with its red test")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        self.commit("fix(pkg): two is two")
+        return pin
+
+    def test_a_fix_stays_red_at_its_rebased_brief_commit(self):
+        # R59: the rebase moves the brief commit; its test must still be red there.
+        pin = self.fix_branch()
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["red"]), (0, "ok", {"TestTwo": "fails"}), err)
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "pass"])
+        self.assertNotEqual(got["brief_commit"], pin)
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
+
+    def test_a_fix_main_already_made_is_not_red(self):
+        self.fix_branch()
+        old = self.rev("HEAD")
+        self.on_main("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n", "main makes the same fix")
+        code, got, _ = self.run_it()
+        self.assertEqual((code, got["verdict"], got["red"], got["applied"]), (1, "not_red", {"TestTwo": "PASSES"}, False))
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_a_fold_conflict_rerere_resolves_is_changed(self):
+        # Code review: a resolution rerere replays inside the fold is in
+        # both the folded and the rebased tree; it must still show.
+        self.write("pkg/a_test.go", "package pkg\n")
+        a = self.commit("feat(pkg): tests")
+        self.write("pkg/a_test.go", "package pkg\n\n// later\n")
+        self.commit("test(pkg): later")
+        self.write("pkg/a_test.go", "package pkg\n\n// fixup\n")
+        self.commit("", fixup=a)
+        old = self.rev("HEAD")
+        r = subprocess.run(["git", "-c", "rerere.enabled=true", "-c", "core.editor=true", "rebase", "--autosquash", "main"],
+                           cwd=self.wt, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.write("pkg/a_test.go", "package pkg\n\n// fixup\n")
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "add", "pkg/a_test.go")
+        r = subprocess.run(["git", "-c", "rerere.enabled=true", "-c", "core.editor=true", "rebase", "--continue"], cwd=self.wt, capture_output=True)
+        self.assertNotEqual(r.returncode, 0)  # the later commit conflicts with the folded fixup too
+        self.write("pkg/a_test.go", "package pkg\n\n// later\n// fixup\n")
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "add", "pkg/a_test.go")
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "-c", "core.editor=true", "rebase", "--continue")
+        sh(self.wt, "git", "reset", "-q", "--hard", old)
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["applied"]), (1, "changed", False), err)
+        self.assertIn("pkg/a_test.go", got["rerere"])
+        self.assertIn("pkg/a_test.go", got["changed"])
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_a_commit_left_empty_by_rerere_is_skipped(self):
+        # Code review: --continue refuses an empty commit; it looped.
+        self.write("README", "one\nTWO\nthree\n")
+        self.commit("docs: two")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        old = self.rev("HEAD")
+        self.on_main("README", "one\n2\nthree\n")
+        r = subprocess.run(["git", "-c", "rerere.enabled=true", "rebase", "main"], cwd=self.wt, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.write("README", "one\n2\nthree\n")  # main's version: the commit becomes empty
+        sh(self.wt, "git", "-c", "rerere.enabled=true", "add", "README")
+        subprocess.run(["git", "-c", "rerere.enabled=true", "-c", "core.editor=true", "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.wt, capture_output=True)
+        subprocess.run(["git", "rebase", "--abort"], cwd=self.wt, capture_output=True)
+        sh(self.wt, "git", "reset", "-q", "--hard", old)
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["verdict"], got["changed"]), (1, "changed", ["README"]), err)
+        self.assertEqual([c["subject"] for c in got["commits"]], ["docs(briefs): M2.9a", "feat(pkg): b"])
+        self.assertClean()
+
+    def test_the_mark_carries_over_after_a_fold(self):
+        # Code review: the fold writes the mark before its autosquash, so
+        # the mark is off the branch afterwards; it must still carry.
+        self.branch_with_a_fixup()
+        reviewed = self.rev("HEAD")
+        sh(self.wt, "git", "update-ref", "refs/chain/reviewed/m2/x", reviewed)
+        sh(self.wt, "git", "-c", "core.editor=true", "rebase", "-q", "--autosquash", "main")
+        folded = self.rev("HEAD")
+        m = self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        mark = self.rev("refs/chain/reviewed/m2/x")
+        self.assertEqual(got["mark"], "carried " + mark[:12])
+        sh(self.wt, "git", "merge-base", "--is-ancestor", m, mark)
+        self.assertEqual(sh(self.wt, "git", "diff", mark, "HEAD"), sh(self.wt, "git", "diff", reviewed, folded))
+
+    def test_an_upstream_of_main_is_not_pushed(self):
+        # A worktree added from origin/main without --no-track tracks main.
+        self.branch_with_a_fixup()
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        sh(self.wt, "git", "branch", "-q", "--set-upstream-to=main")
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+
+    def test_a_pushed_branch_without_its_upstream_is_refused(self):
+        # Code review: the preflight asks for --unset-upstream; the branch is still pushed.
+        sh(self.wt, "git", "update-ref", "refs/remotes/origin/m2/x", self.rev("HEAD"))
+        code, _, err = self.run_it()
+        self.assertEqual(code, 2)
+        self.assertIn("merge main in", err)
+
+    def test_a_stale_remote_ref_does_not_refuse_after_a_fetch(self):
+        # Re-check: a branch GitHub deleted (merged) and made again under its
+        # name; the clone kept its remote-tracking ref. ls-remote decides.
+        bare = os.path.join(os.path.dirname(self.wt), "origin.git")
+        sh(os.path.dirname(self.wt), "git", "init", "-q", "--bare", bare)
+        sh(self.wt, "git", "remote", "add", "origin", bare)
+        sh(self.wt, "git", "push", "-q", "origin", "main", "m2/x")
+        sh(self.wt, "git", "fetch", "-q", "origin")
+        code, _, err = self.run_it(fetch=True)
+        self.assertEqual(code, 2)
+        self.assertIn("merge main in", err)
+        sh(bare, "git", "update-ref", "-d", "refs/heads/m2/x")  # deleted on origin; the clone's ref stays
+        self.assertTrue(self.rev("refs/remotes/origin/m2/x"))
+        code, got, err = self.run_it("--dry-run", "yes", fetch=True)
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        code, _, err = self.run_it()  # without a fetch, the stale ref is all it knows
+        self.assertIn("git fetch --prune", err)
+
+    def test_update_refs_in_the_users_config_moves_no_other_branch(self):
+        self.branch_with_a_fixup()
+        sh(self.wt, "git", "branch", "m2/x-backup", "HEAD~1")
+        backup = self.rev("m2/x-backup")
+        sh(self.wt, "git", "config", "rebase.updateRefs", "true")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(self.rev("m2/x-backup"), backup)
+
+    def test_refusals(self):
+        self.write("x", "dirty\n")
+        self.assertEqual(self.run_it()[0], 2)
+        os.remove(os.path.join(self.wt, "x"))
+        sh(self.wt, "git", "config", "branch.m2/x.remote", ".")
+        sh(self.wt, "git", "branch", "pub")  # the branch as pushed
+        sh(self.wt, "git", "config", "branch.m2/x.merge", "refs/heads/pub")
+        code, _, err = self.run_it()
+        self.assertEqual(code, 2)
+        self.assertIn("merge main in", err)
+        sh(self.wt, "git", "branch", "--unset-upstream")
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.assertEqual(self.run_it()[0], 2)
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        os.makedirs(self.scratch)
+        self.assertEqual(self.run_it()[0], 2)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(rebase.main(["rebase.py", "--worktree", self.wt]), 2)
+            self.assertEqual(rebase.main(["rebase.py", "--worktree", self.wt, "--scratch", "/nope", "--dry-run", "no"]), 2)
+            self.assertEqual(rebase.main(["rebase.py", "--bogus", "x"]), 2)
+
+
+class ChangesTest(unittest.TestCase):
+    def test_paths_with_spaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sh(d, "git", "init", "-q")
+            sh(d, "git", *c, "commit", "-q", "--allow-empty", "-m", "0")
+            os.makedirs(os.path.join(d, "a b"))
+            for n, t in (("c", "x\n"), ("d", "y\n")):
+                with open(os.path.join(d, "a b", n), "w") as f:
+                    f.write(t)
+            with open(os.path.join(d, "a b", "e.bin"), "wb") as f:
+                f.write(b"\0\1")
+            sh(d, "git", "add", ".")
+            sh(d, "git", *c, "commit", "-q", "-m", "1")
+            got = rebase.changes(d, "HEAD~1", "HEAD")
+            self.assertEqual(sorted(got), ["a b/c", "a b/d", "a b/e.bin"])
+            self.assertEqual(got["a b/c"], ["new file mode 100644", "+x"])
+
+    def test_binary_and_mode_changes_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sh(d, "git", "init", "-q")
+            sh(d, "git", *c, "commit", "-q", "--allow-empty", "-m", "0")
+            with open(os.path.join(d, "g.bin"), "wb") as f:
+                f.write(b"\0\1\2")
+            with open(os.path.join(d, "s.sh"), "w") as f:
+                f.write("x\n")
+            sh(d, "git", "add", ".")
+            sh(d, "git", *c, "commit", "-q", "-m", "1")
+            os.chmod(os.path.join(d, "s.sh"), 0o755)
+            sh(d, "git", *c, "commit", "-q", "-am", "2")
+            got = rebase.changes(d, "HEAD~2", "HEAD~1")
+            self.assertEqual(sorted(got), ["g.bin", "s.sh"])
+            self.assertTrue(any(x.startswith("blob ") for x in got["g.bin"]))
+            self.assertIn("new mode 100755", rebase.changes(d, "HEAD~1", "HEAD")["s.sh"])
+
+    def test_a_removed_line_that_looks_like_a_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            sh(d, "git", "init", "-q")
+            sh(d, "git", "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "--allow-empty", "-m", "0")
+            with open(os.path.join(d, "f.md"), "w") as f:
+                f.write("a\n-- x\n++ y\n")
+            sh(d, "git", "add", "f.md")
+            sh(d, "git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "1")
+            with open(os.path.join(d, "f.md"), "w") as f:
+                f.write("a\n")
+            sh(d, "git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "-q", "-am", "2")
+            self.assertEqual(rebase.changes(d, "HEAD~1", "HEAD"), {"f.md": ["--- x", "-++ y"]})
+
+
+if __name__ == "__main__":
+    unittest.main()

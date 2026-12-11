@@ -58,6 +58,43 @@ def env():
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
+def submodules(checkout):
+    """git submodule update --init in a scratch checkout, from the
+    repository's own copy of each submodule (<common git dir>/modules/<name>)
+    where it has one: the shared config may point the submodule at GitHub
+    over SSH, which fails when the agent refuses (memory, 2026-12-10).
+    A local copy without the commit needed (a submodule bumped in another
+    worktree, whose copy is its own) falls back to the configured URL.
+    For scratch checkouts only: the clone keeps the local copy as origin."""
+    common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
+    urls, local_ones = [], []
+    # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces
+    for entry in git(checkout, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).split("\0"):
+        key, _, path = entry.partition("\n")
+        if not key:
+            continue
+        name = key[len("submodule."):-len(".path")]
+        local = os.path.join(common, "modules", name)
+        if os.path.isdir(local):
+            urls += ["-c", "submodule.%s.url=%s" % (name, local)]
+            local_ones.append((name, path))
+    if urls and subprocess.run(["git", "-C", checkout, "-c", "protocol.file.allow=always", *urls, "submodule", "update", "-q", "--init"],
+                               capture_output=True, env=env()).returncode == 0:
+        return
+    # The failed try left clones whose origin is the local copy: point
+    # each at the configured URL, in the clone only (git submodule sync
+    # would write the shared config every worktree reads).
+    for name, path in local_ones:
+        clone = os.path.join(checkout, path)
+        if not os.path.exists(os.path.join(clone, ".git")):
+            continue
+        url = git(checkout, "config", "--get", "submodule.%s.url" % name, check=False).strip() or \
+            git(checkout, "config", "-f", ".gitmodules", "--get", "submodule.%s.url" % name, check=False).strip()
+        if url:
+            git(clone, "remote", "set-url", "origin", url)
+    git(checkout, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+
+
 def git(wt, *args, extra_env=None, check=True):
     e = env()
     e.update(extra_env or {})
@@ -138,23 +175,33 @@ def red(input_path, scratch, moved_ok=False):
     os.makedirs(os.path.dirname(scratch), exist_ok=True)
     git(wt, "worktree", "add", "-q", "--detach", scratch, pin)
     try:
-        git(scratch, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
-        pkgs = packages(scratch, tests)
-        r = subprocess.run(["go", "test", "-count=1", "-v", "-run", "^(%s)$" % "|".join(tests), "./..."],
-                           cwd=scratch, capture_output=True, text=True, env=env())
+        v, bad, tail = red_in(scratch, tests)
     finally:
         git(wt, "worktree", "remove", "--force", scratch, check=False)
         shutil.rmtree(scratch, ignore_errors=True)
-    output = r.stdout + r.stderr
-    v = verdicts(output, tests, pkgs)
-    how = {"fail": "fails", "build": "its package does not build", "pass": "PASSES", "skip": "is SKIPPED", "none": "did not run"}
     for t in tests:
-        print("RED %s: %s at %s" % (t, how[v[t]], pin[:12]))
-    bad = [t for t in tests if v[t] not in ("fail", "build")]
-    if bad or r.returncode == 0:
-        tail = "\n".join(output.strip().splitlines()[-20:])
+        print("RED %s: %s at %s" % (t, HOW[v[t]], pin[:12]))
+    if bad is not None:
         raise Refused("not red at the brief commit: %s\n%s" % (", ".join(bad) or "go test passed", tail))
     print("RED=ok")
+
+
+HOW = {"fail": "fails", "build": "its package does not build", "pass": "PASSES", "skip": "is SKIPPED", "none": "did not run"}
+
+
+def red_in(checkout, tests):
+    """Runs the reproducing tests in a checkout at its HEAD (also rebase.py's,
+    at a rebased brief commit). Returns (verdicts, the tests not red or None
+    when all are, the output's tail): red is each failing, or its package
+    not building."""
+    submodules(checkout)
+    pkgs = packages(checkout, tests)
+    r = subprocess.run(["go", "test", "-count=1", "-v", "-run", "^(%s)$" % "|".join(tests), "./..."],
+                       cwd=checkout, capture_output=True, text=True, env=env())
+    output = r.stdout + r.stderr
+    v = verdicts(output, tests, pkgs)
+    bad = [t for t in tests if v[t] not in ("fail", "build")]
+    return v, (bad if bad or r.returncode == 0 else None), "\n".join(output.strip().splitlines()[-20:])
 
 
 # ---- move -----------------------------------------------------------------------

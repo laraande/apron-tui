@@ -60,7 +60,7 @@
 | R56 | Before starting or resuming a run, check main's latest CI (or govulncheck on origin/main) | `docs/CHAIN.md` Starting the workflow | wf_4c09de9b-cd6 | 1 | applied #173 |
 | R57 | The code review passes `--include-nits --include-pre-existing` to the skill | `.claude/workflows/slice-build.js` reviews | wf_385dd40a-36f | 1 | applied #173 |
 | R58 | The audit doesn't warn on `cd <main checkout>` when it then reads only by commit SHA (or warns once per agent) | `.claude/chain/audit_run.py` | wf_385dd40a-36f | 1 | applied #173 |
-| R59 | A `rebase` helper in fix_lane.py: rebase onto origin/main, check red at the new brief commit, print it | `.claude/chain/fix_lane.py` | wf_8b945e0e-722 | 1 | open |
+| R59 | A `rebase` helper in fix_lane.py: rebase onto origin/main, check red at the new brief commit, print it | `.claude/chain/fix_lane.py` | wf_8b945e0e-722 | 1 | applied #175 |
 
 ## Swept
 

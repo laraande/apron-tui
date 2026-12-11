@@ -83,6 +83,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
   Fixes from the reviews are folded into their commits before the PR
   opens; fixes after it opens are new commits.
+- Following main: a slice or fix branch is rebased only by the planner,
+  with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
+  before a slice-build run and once before pr-ready, never during a run,
+  never by an agent. Before the PR opens, rebase; after it opens, merge
+  main in.
 - Finish a PR with the `pr-ready` skill: it holds the steps in order, the
   review table and the PR description template, and runs the checks and
   reviews in background agents. A hook refuses

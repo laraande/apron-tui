@@ -4,6 +4,7 @@
 Usage:
   fold.py rehearse --worktree DIR --base REV --scratch DIR --report FILE
                    [--brief-commit REV --brief docs/briefs/fix-<slug>.md] [--deadline SECONDS]
+                   [--conflicts-only yes]
 
 Before the workflow folds the branch's fixups for real, it folds them in
 a scratch worktree at --scratch (under the run's out), on a branch of its
@@ -14,6 +15,11 @@ runs `go test ./...` on every folded commit, oldest first, stopping at
 the first that fails: a fixup aimed at the wrong commit leaves an earlier
 commit red, which only the fold shows (M2.4a1). Then it removes the
 scratch worktree and its branch; the slice's branch is never touched.
+
+--conflicts-only yes: the preflight's rehearsal onto origin/main (docs/CHAIN.md,
+"Rebasing a branch"). Only whether the autosquash onto --base conflicts:
+no test move, no tree check (main may have moved), no go test (each commit
+"not run"). A conflict is verdict conflict; anything else is ok.
 
 --deadline (default 540) stops it in time, before its runner's own
 timeout would kill it before the cleanup: verdict timeout.
@@ -56,12 +62,14 @@ def go_env():
     return dict(fix_lane.env(), GOWORK="off", GOFLAGS="-mod=readonly")
 
 
-def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0):
+def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, conflicts_only=False):
     end = time.monotonic() + deadline
     if not REV.match(base) or (pin is not None and not REV.match(pin)):
         raise UsageError("not a revision")
     if (pin is None) != (brief is None):
         raise UsageError("--brief-commit and --brief go together")
+    if conflicts_only and pin is not None:
+        raise UsageError("--conflicts-only takes no --brief-commit")
     if os.path.lexists(scratch):
         raise UsageError("%s exists" % scratch)
     git = fix_lane.git
@@ -77,12 +85,18 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0):
     out = {"verdict": "ok", "commits": [], "report": report}
     detail = {}
     try:
-        r = subprocess.run(["git", "-C", scratch, "rebase", "-q", "--autosquash", base], capture_output=True, text=True,
+        # rebase.updateRefs off: the user's config must not move other branches.
+        r = subprocess.run(["git", "-C", scratch, "-c", "rebase.updateRefs=false", "rebase", "-q", "--autosquash", base],
+                           capture_output=True, text=True,
                            env=fix_lane.env())
         if r.returncode != 0:
             subprocess.run(["git", "-C", scratch, "rebase", "--abort"], capture_output=True, env=fix_lane.env())
             out["verdict"] = "conflict"
             detail["conflict"] = "\n".join((r.stdout + r.stderr).strip().splitlines()[-TAIL:])
+            return out, detail
+        if conflicts_only:
+            commits = git(scratch, "rev-list", "--reverse", "%s..HEAD" % base).split()
+            out["commits"] = [{"sha": c[:12], "go_test": "not run"} for c in commits]
             return out, detail
         if pin is not None:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -97,7 +111,7 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0):
             out["commits"].append({"sha": c[:12], "was": was[:12], "go_test": "not run"})
         for i, c in enumerate(commits):
             git(scratch, "checkout", "-q", "--detach", c)
-            git(scratch, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+            fix_lane.submodules(scratch)
             # Its own process group: at the deadline the test binaries go
             # too, not only go.
             p = subprocess.Popen(["go", "test", "./..."], cwd=scratch, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -135,7 +149,8 @@ def main(argv):
     opts = {}
     it = iter(args[1:])
     for k in it:
-        if k not in ("--worktree", "--base", "--scratch", "--report", "--brief-commit", "--brief", "--deadline") or k in opts:
+        if k not in ("--worktree", "--base", "--scratch", "--report", "--brief-commit", "--brief", "--deadline",
+                     "--conflicts-only") or k in opts:
             print("fold.py: unknown or repeated option %s" % k, file=sys.stderr)
             return 2
         v = next(it, None)
@@ -153,9 +168,12 @@ def main(argv):
     if not 0 < deadline <= 3600:
         print("fold.py: --deadline: seconds, at most 3600", file=sys.stderr)
         return 2
+    if opts.get("--conflicts-only", "yes") != "yes":
+        print("fold.py: --conflicts-only takes yes", file=sys.stderr)
+        return 2
     try:
         out, detail = rehearse(opts["--worktree"], opts["--base"], opts["--scratch"], opts["--report"],
-                               opts.get("--brief-commit"), opts.get("--brief"), deadline)
+                               opts.get("--brief-commit"), opts.get("--brief"), deadline, "--conflicts-only" in opts)
     except (UsageError, fix_lane.UsageError, fix_lane.Refused) as e:
         print("fold.py: %s" % e, file=sys.stderr)
         return 2

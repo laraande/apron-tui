@@ -42,7 +42,7 @@ const onBase = (red = []) => ({ command }) => {
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
-const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\n'
+const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\nMAIN=' + B + '\nONTO=ok\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -292,17 +292,13 @@ const cases = [
     { status: 'stopped', stage: 'Fold', reason: /once folded, commit f0 fails go test.*fold-rehearsal.json/ }],
   ['rehearsal: a conflict', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('conflict')] }), { status: 'stopped', stage: 'Fold', reason: /would conflict/ }],
   ['rehearsal: past its deadline', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('timeout', ['pass', 'timeout'])] }), { status: 'stopped', stage: 'Fold', reason: /9-minute deadline/ }],
-  // A rerun on a branch that has fixups already: the fold is rehearsed right
-  // after the preflight, and a conflict stops it before the build (M2.4a2).
-  ['a rerun with fixups: a fold conflict stops it before the build', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2'))], 'fold rehearsal rerun': [rehearsed('conflict')] }),
-    { status: 'stopped', stage: 'Preflight', reason: /a rerun: the branch's fixups would conflict in the fold.*fold-rehearsal-rerun.json/, agents: 0, runners: 2 }],
-  ['a rerun with fixups that fold cleanly goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }),
-    { status: 'green', runners: 8 }],
-  ['a rerun whose folded commit fails go test: logged, the run goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed('fail', ['fail', 'not run'])] }),
-    { status: 'green', runners: 8 }],
-  ['a rerun whose rehearsal did not run: stop at the preflight', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [{ exit_code: 2, stdout: '', stderr: 'fold.py: x exists' }] }),
-    { status: 'stopped', stage: 'Preflight', reason: /fold.py rehearse did not run/, agents: 0 }],
-  ['no fixups: no rehearsal at the start', { from: 'gates' }, S({ 'fold rehearsal rerun': [] }), { status: 'green', runners: 7 }],
+  // A rerun on a branch that has fixups already: the preflight's rehearsal
+  // onto origin/main covers them, a conflict stops it before the build
+  // (M2.4a2), and no runner of its own rehearses them.
+  ['a rerun with fixups: a fold conflict stops it before the build', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2').replace('ONTO=ok', 'ONTO=conflict'))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /does not fold onto origin\/main .*fixups out of order.*fold-main.json/, agents: 0, runners: 1 }],
+  ['a rerun with fixups that fold cleanly goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))] }),
+    { status: 'green', runners: 7 }],
   ['preflight without its SERVER line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
   ['preflight SERVER not an absolute path: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go', "SERVER=/a b'c"))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
   ['preflight without its FIXUPS line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /FIXUPS/ }],
@@ -389,13 +385,13 @@ for (const [name, a, script, want] of cases) {
     'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*|"amend! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
   const at = fc.indexOf(want)
   if (at < 0) probs.push('fold: no check of the fixed SHAs: ' + fc)
-  else if (at > fc.indexOf('git rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
+  else if (at > fc.indexOf('rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
   // A reword fixup changes the message only: an amend! commit that changes files is a stop before the rebase.
   const am = 'for c in $(git rev-list ' + B + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
     'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
   const at2 = fc.indexOf(am)
   if (at2 < 0) probs.push('fold: no check of the amend! commits\' trees')
-  else if (at2 > fc.indexOf('git rebase --autosquash')) probs.push('fold: amend! trees checked after the rebase')
+  else if (at2 > fc.indexOf('rebase --autosquash')) probs.push('fold: amend! trees checked after the rebase')
   const bad1 = await Script(Object.assign({}, base, { from: 'gates', script: S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [Object.assign(fixed('C1'), { fixup: 'abc1234; touch /tmp/x' })] }] }) }),
   () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
@@ -423,14 +419,10 @@ for (const [name, a, script, want] of cases) {
   if (!(x.prompts['code review'] || '').includes(full) || !(x.prompts['spec review'] || '').includes(full)) probs.push('no mark: not the full branch')
   const mark = m => 'for m in ' + m + '; do git merge-base --is-ancestor "$m" HEAD 2>/dev/null && { git update-ref \'refs/chain/reviewed/m2/x\' "$m" && echo "REVIEWED=$m"; break; }; done; '
   if (!/ --deadline 540$/.test(x.cmds['fold rehearsal'] || '')) probs.push('rehearsal: no deadline under the runner\'s timeout')
-  {
-    const y = await go(S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }))
-    const rc = y.cmds['fold rehearsal rerun'] || ''
-    if (!rc.includes(" rehearse --worktree '/w/wt' --base " + B + " --scratch '" + OUT + "/scratch/fold' --report '" + OUT + "/fold-rehearsal-rerun.json' --deadline 540")) probs.push('rerun rehearsal: ' + rc)
-  }
   const fc = x.cmds.fold || ''
   if (!fc.includes(mark(H))) probs.push('fold: no mark of the reviewed head: ' + fc)
-  else if (fc.indexOf(mark(H)) > fc.indexOf('git rebase --autosquash')) probs.push('fold: marks after the rebase')
+  else if (fc.indexOf(mark(H)) > fc.indexOf('rebase --autosquash')) probs.push('fold: marks after the rebase')
+  if (!fc.includes('git -c rebase.updateRefs=false rebase --autosquash ' + B + ' || { git rebase --abort; exit 4; }; echo REBASED; ')) probs.push('fold: updateRefs not off, or no REBASED marker: ' + fc)
   if (!/preflight/.test(Object.keys(x.cmds).join()) || !(x.cmds.preflight || '').includes('refs/chain/reviewed/$b^{commit}') ||
     !(x.cmds.preflight || '').includes('git merge-base --is-ancestor "$B" "$R"')) probs.push('preflight: does not read the mark, or takes one base is not below')
   // A mark from an earlier run: only what changed since; the mark is the
@@ -450,8 +442,9 @@ for (const [name, a, script, want] of cases) {
   const mc = x.cmds['mark reviewed'] || ''
   if (x.r.status !== 'stopped' || !mc.startsWith("cd '/w/wt' || exit 3; ") || !mc.endsWith(mark(H))) probs.push('stop at the fold: no mark runner: ' + JSON.stringify(x.cmds['mark reviewed']))
   if (!/would conflict/.test(x.r.reason || '')) probs.push('the mark changed the stop reason: ' + x.r.reason)
+  // (It folds the gates' fixup, settled: rehearsal and fold, 5 runners; with no review, no mark.)
   x = await go(S({ 'gates pre': [gates(['cover'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['cover'])] }))
-  if ('mark reviewed' in x.cmds || x.r.runners !== 4) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
+  if ('mark reviewed' in x.cmds || x.r.runners !== 6 || (x.cmds.fold || '').includes('update-ref')) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
   // A mark runner that fails is logged; the stop stays the run's own.
   x = await go(S({ 'fold rehearsal': [rehearsed('conflict')] }))
   if (!/would conflict/.test(x.r.reason || '') || !x.logs.some(l => /^mark reviewed: trial: no scripted result/.test(l))) probs.push('a failed mark runner: ' + x.r.reason)
@@ -667,10 +660,10 @@ for (const [name, a, script, want] of cases) {
   if (r.status !== 'green') probs.push('fix: ' + r.status + ' ' + r.reason)
   if (r.kind !== 'fix' || r.models.builder !== 'sonnet' || r.models.fixer !== 'sonnet') probs.push('fix models: ' + JSON.stringify([r.kind, r.models]))
   if (r.briefCommit !== P2) probs.push('the new pin is not in the report: ' + r.briefCommit)
-  if (!(cmds.preflight || '').endsWith('&& echo "PINNED=ok" && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red"')) probs.push('preflight: no red check after the pin')
+  if (!(cmds.preflight || '').includes('&& echo "PINNED=ok" && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red" && M=')) probs.push('preflight: no red check after the pin')
   const fc = cmds.fold || ''
   const mv = fc.indexOf("/.claude/chain/fix_lane.py' move --worktree '/w/wt' --base " + B + " --brief-commit 'abcdef1' --brief 'docs/briefs/fix-state-close-write.md') || exit 5; echo \"PIN=$P\"; ")
-  if (mv < 0 || mv < fc.indexOf('git rebase --autosquash')) probs.push('fold: no test move after the autosquash: ' + fc)
+  if (mv < 0 || mv < fc.indexOf('rebase --autosquash')) probs.push('fold: no test move after the autosquash: ' + fc)
   if (!fc.includes(' --brief-commit "$P" ')) probs.push('fold: prepare not at the new pin')
   if (!logs.includes('fold: the reproducing test moved into the fix commit; brief commit abcdef1 is now eeeeeee')) probs.push('no move log line')
   if (!logs.some(l => /kind fix \(builder sonnet, fixer sonnet\)$/.test(l))) probs.push('no kind log line')
@@ -702,7 +695,7 @@ for (const [name, a, script, want] of cases) {
     const pc = {}
     const s = F_({ preflight: [rec('preflight', redPre, pc)] })
     await go({ from: 'gates' }, s)
-    if (!/ --scratch "\$O\/scratch\/red" --moved-ok yes$/.test(pc.preflight || '')) probs.push('from gates: red without --moved-ok')
+    if (!/ --scratch "\$O\/scratch\/red" --moved-ok yes && M=/.test(pc.preflight || '')) probs.push('from gates: red without --moved-ok')
   }
   await want('moved, but from the build', {}, F_({ preflight: [ok(preText + 'RED=moved\n')] }), 'Preflight', /PINNED or RED line/)
   {
@@ -720,7 +713,7 @@ for (const [name, a, script, want] of cases) {
     await go({ from: 'gates' }, s)
     if (!(fp['fixer reviews'] || '').includes('never make a fixup of it, even for the reproducing test')) probs.push('fix fixer: may fixup the brief commit')
     if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF -e "fixup! $bs" -e "amend! $bs"; then')) probs.push('fold: no brief-fixup check')
-    else if ((fp.fold || '').indexOf('grep -qxF -e "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
+    else if ((fp.fold || '').indexOf('grep -qxF -e "fixup! $bs"') > fp.fold.indexOf('rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
   }
   // A slice keeps Opus, its PLAN row, and no red check or move.
   const sc = {}
@@ -732,6 +725,71 @@ for (const [name, a, script, want] of cases) {
   if (/fix_lane|fixup! \$bs/.test(sc.preflight + sc.fold)) probs.push('slice: runs fix_lane.py or the brief-fixup check')
   if (!(sc['builder 1'] || '').includes('PLAN row (M2.3e in docs/PLAN.md)')) probs.push('slice builder: no PLAN row')
   if (probs.length) { bad++; console.log('FAIL fix kind', probs.join('; ')) } else console.log('ok   fix kind')
+}
+// The rebase process (docs/CHAIN.md, "Rebasing a branch"): the preflight
+// rehearses the fold onto origin/main and stops on a conflict only; every
+// stop once the findings are settled folds the fixups (M2.4a2 run 3);
+// builder and fixer keep scratch out of /tmp (M2.4a2 run 1).
+{
+  const probs = []
+  const go = async (script, a = {}) => {
+    const prompts = {}, cmds = {}, logs = []
+    for (const k of Object.keys(script)) script[k] = script[k].map(r => g => { (g.command ? cmds : prompts)[k] = g.command || g.prompt; return typeof r === 'function' ? r(g) : r })
+    const r = await Script(Object.assign({}, base, a, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
+    return { r, prompts, cmds, logs }
+  }
+  const built = { 'builder 1': [{ status: 'done', commits: ['a'], summary: 's', items: [] }] }
+  const decide = { 'builder 1': [{ status: 'needs_decision', commits: ['a'], summary: 's', items: [], decision: 'split?' }] }
+  const fixups2 = ok(preText.replace('FIXUPS=0', 'FIXUPS=2'))
+  // The rehearsal onto origin/main, after the pin; a conflict stops before any agent.
+  let x = await go(S(built))
+  const pc = x.cmds.preflight || ''
+  if (!pc.includes('&& echo "PINNED=ok" && M=$(git rev-parse --verify "origin/main^{commit}") && echo "MAIN=$M" && ') ||
+    !pc.includes('fold.py" rehearse --worktree \'/w/wt\' --base "$M" --scratch "$O/scratch/fold-main" --report "$O/fold-main.json" --conflicts-only yes >/dev/null; e=$?; ') ||
+    !pc.includes('grep -cE \'^(fixup|amend|squash)! \'')) probs.push('preflight: no rehearsal onto origin/main, or no fixup count: ' + pc.slice(-600))
+  if (x.r.status !== 'green' || x.r.folded_on_stop) probs.push('happy: ' + x.r.status + ' ' + x.r.reason)
+  if (!x.logs.includes('folds onto origin/main bbbbbbb without a conflict')) probs.push('no onto log line: ' + x.logs.filter(l => /onto/.test(l)))
+  x = await go(S({ ...built, preflight: [ok(preText.replace('MAIN=' + B, 'MAIN=' + 'f'.repeat(40)))] }))
+  if (!x.logs.includes('folds onto origin/main fffffff without a conflict; main has moved past base, the run goes on against base')) probs.push('main moved: not logged, or stopped: ' + x.r.reason)
+  x = await go(S({ ...built, preflight: [ok(preText.replace('ONTO=ok', 'ONTO=conflict'))] }))
+  if (x.r.stage !== 'Preflight' || !/does not fold onto origin\/main \(bbbbbbb\) without a conflict.*rebase\.py/.test(x.r.reason || '') || x.r.agents !== 0 || x.r.runners !== 1) probs.push('onto conflict: ' + JSON.stringify([x.r.stage, x.r.reason, x.r.agents, x.r.runners]))
+  for (const drop of ['MAIN=' + B + '\n', 'ONTO=ok\n']) {
+    x = await go(S({ ...built, preflight: [ok(preText.replace(drop, ''))] }))
+    if (x.r.stage !== 'Preflight' || !/no MAIN or ONTO line/.test(x.r.reason || '')) probs.push('no ' + drop.trim() + ': ' + x.r.reason)
+  }
+  // A builder's stop with an earlier run's fixups on the branch: folded, the stop its own.
+  x = await go(S({ ...decide, preflight: [fixups2] }))
+  if (x.r.stage !== 'Build' || !/needs a decision: split\?/.test(x.r.reason || '') || !x.r.folded_on_stop || !('fold rehearsal' in x.cmds) || !('fold' in x.cmds)) probs.push('builder stop with fixups: not folded: ' + JSON.stringify([x.r.stage, x.r.reason, Object.keys(x.cmds)]))
+  if (!x.logs.includes('folded on the stop: 2 commits')) probs.push('no folded log line')
+  // No fixups: nothing to fold.
+  x = await go(S({ ...decide }))
+  if (x.r.folded_on_stop || 'fold rehearsal' in x.cmds) probs.push('builder stop without fixups: folded')
+  // Findings open: no fold (a decision, a security finding left).
+  x = await go(S({ preflight: [fixups2], 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'gap', why: 'B2' }] }] }), { from: 'gates' })
+  if (x.r.status !== 'stopped' || 'fold rehearsal' in x.cmds) probs.push('needs_decision: folded')
+  x = await go(S({ preflight: [fixups2], 'security review': [revText([F('high')])], 'fixer reviews': [{ results: [{ id: 'S1', outcome: 'not_a_bug', kind: 'bug', why: 'w' }] }] }), { from: 'gates' })
+  if (x.r.status !== 'stopped' || 'fold rehearsal' in x.cmds) probs.push('security left: folded')
+  // A rehearsal that fails on the stop: logged, the branch as it was, the stop its own.
+  x = await go(S({ ...decide, preflight: [fixups2], 'fold rehearsal': [rehearsed('conflict')] }))
+  if (x.r.stage !== 'Build' || x.r.folded_on_stop || 'fold' in x.cmds || !x.logs.some(l => /^fold on the stop: the fold would conflict/.test(l))) probs.push('failed fold on the stop: ' + JSON.stringify([x.r.stage, Object.keys(x.cmds)]))
+  // A fold that fails after its rebase (prepare) has rewritten the branch:
+  // reported as folded; one whose rebase aborted (exit 4) is not (code review).
+  x = await go(S({ ...decide, preflight: [fixups2], fold: [{ exit_code: 1, stdout: 'REBASED\nabc feat(ui): x\n', stderr: 'prepare: no' }] }))
+  if (!x.r.folded_on_stop || !x.logs.some(l => /^fold on the stop: the branch was rewritten, then: /.test(l))) probs.push('a half-done fold on the stop: not reported')
+  for (const [what, res] of [['an aborted rebase', { exit_code: 4, stdout: '', stderr: 'conflict' }], ['a kill before the rebase', { exit_code: 143, stdout: 'REVIEWED=' + H + '\n', stderr: '' }]]) {
+    x = await go(S({ ...decide, preflight: [fixups2], fold: [res] }))
+    if (x.r.folded_on_stop || x.logs.some(l => /rewritten/.test(l))) probs.push(what + ' on the stop: reported as rewritten')
+  }
+  // A fix stopped at its build: never folded (the red test would move).
+  x = await go(S({ ...decide, preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2') + 'RED TestA: fails\nRED=ok\n')] }), { row: 'fix-a', brief: '/w/wt/docs/briefs/fix-a.md', kind: 'fix' })
+  if (x.r.stage !== 'Build' || 'fold rehearsal' in x.cmds) probs.push('fix build stop: folded')
+  // The prompts.
+  x = await go(S({ ...built, 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev()] }))
+  for (const l of ['builder 1', 'fixer reviews']) {
+    const p = x.prompts[l] || ''
+    if (!p.includes('not even a throwaway file in /tmp or $TMPDIR')) probs.push(l + ': no /tmp rule')
+  }
+  if (probs.length) { bad++; console.log('FAIL rebase process', probs.join('; ')) } else console.log('ok   rebase process')
 }
 { // The skill listing's invoke text comes from meta.whenToUse: it must say args is an object.
   const m = new Function(src.replace(/^[\s\S]*?(const meta = \{[\s\S]*?\n\})[\s\S]*$/, '$1') + '\nreturn meta')()

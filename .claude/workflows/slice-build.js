@@ -3,7 +3,7 @@ export const meta = {
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
   whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
-    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit; a rerun with fixups: the fold rehearsed' },
+    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
     { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (gates.py); a red check run again on base: red there too, a stop' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
@@ -73,7 +73,11 @@ function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + 
 // head: the last validated HEAD (the reviews see it). reviewed: what the
 // last review saw (the preflight's mark, from an earlier run); reviewHead:
 // what this run's reviews saw, marked at the fold or on a stop (markCmd()).
-const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, shortstat: '', marked: false, nits: 0 }
+// fixupsAtStart: the fixup commits on the branch at the preflight (an
+// earlier run's). open: a fixer's findings are not settled (fix() hasn't returned,
+// or a security finding is left), so a stop folds nothing.
+const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, shortstat: '', marked: false, nits: 0,
+  open: false }
 // deferred: findings triaged out, each a fix/ or BACKLOG candidate;
 // questions: the ones taken with an interim answer, asked at the end;
 // nits: each review nit, fixed, dropped or deferred, with its pattern, which pr-ready
@@ -256,7 +260,8 @@ const CONTEXT = () =>
   'apron-tui ' + KIND + ' ' + A.row + '. Worktree: ' + W + ' (branch ' + BRANCH + ', based on ' + BASE + '). ' +
   'Work only there: begin every shell command with `cd ' + W + ' &&`, never touch the main checkout, and ' +
   'change nothing outside the worktree but what this prompt names below (no links, clones or files ' +
-  'elsewhere): if something the work ' +
+  'elsewhere, not even a throwaway file in /tmp or $TMPDIR, nor a mktemp without a path: a scratch file goes ' +
+  'where this prompt says, or nowhere): if something the work ' +
   'needs is missing outside it, say so instead. ' +
   'The brief is ' + A.brief + ' (its acceptance checklist is what the slice must meet). Never push, ' +
   'never open or edit a PR, never rebase, amend or `git reset`, nor rewrite or drop commits any other way (the ' +
@@ -307,7 +312,8 @@ async function preflight() {
     'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
     'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env && ' +
     'echo "BRANCH=$b" && echo "BASE=$B" && echo "TOOLS=$T" && ' +
-    // A rerun: the fixups an earlier run left (the fold is rehearsed next).
+    // A rerun: the fixups an earlier run left (a stop folds them; the
+    // rehearsal onto origin/main below checks they fold).
     'F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ' +
     // The last reviewed head of this branch (an earlier run's mark): the
     // reviews then see only what changed since. Not on a branch rebased
@@ -325,7 +331,17 @@ async function preflight() {
     // A resume from the gates may find the test already moved by an earlier
     // run's fold (RED=moved): that run proved it red.
     (FIX ? ' && python3 -I -B "$O/tools/.claude/chain/fix_lane.py" red --input "$O/v0/input.json" --scratch "$O/scratch/red"' +
-      (FROM === 'gates' ? ' --moved-ok yes' : '') : '')
+      (FROM === 'gates' ? ' --moved-ok yes' : '') : '') +
+    // The fold rehearsed onto origin/main (docs/CHAIN.md, "Rebasing a
+    // branch"), the fixups an earlier run left included (M2.4a2: they
+    // conflicted, found only at the fold, after a whole run): a conflict
+    // stops the run before any agent, for the planner's rebase; main
+    // merely moved, the run goes on against base. Conflicts only: the
+    // fold's own rehearsal runs go test.
+    ' && M=$(git rev-parse --verify "origin/main^{commit}") && echo "MAIN=$M" && ' +
+    '{ python3 -I -B "$O/tools/.claude/chain/fold.py" rehearse --worktree ' + sq(W) + ' --base "$M" --scratch "$O/scratch/fold-main" ' +
+    '--report "$O/fold-main.json" --conflicts-only yes >/dev/null; e=$?; case $e in 0) echo "ONTO=ok";; 1) echo "ONTO=conflict";; ' +
+    '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; }'
   const r = await run('preflight', cmd)
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   const kv = {}
@@ -341,6 +357,14 @@ async function preflight() {
       ' line; the runner said: ' + tail(said(r), 1500))
   }
   OUT = made
+  if (!SHA.test(kv.MAIN || '') || !['ok', 'conflict'].includes(kv.ONTO)) {
+    throw new Stop('Preflight', 'preflight printed no MAIN or ONTO line; the runner said: ' + tail(said(r), 1500))
+  }
+  if (kv.ONTO === 'conflict') {
+    throw new Stop('Preflight', 'the branch does not fold onto origin/main (' + short(kv.MAIN) + ') without a conflict (fixups out of ' +
+      'order or aimed at the wrong commit, or main changed the same lines): the planner rebases it first (.claude/chain/rebase.py, ' +
+      'docs/CHAIN.md "Rebasing a branch"); the conflict is in ' + OUT + '/fold-main.json')
+  }
   prepared = { dir: OUT + '/v0', input: parseJson(r) }
   BASE = kv.BASE
   TOOLS = kv.TOOLS
@@ -357,6 +381,8 @@ async function preflight() {
   if (SHA.test(kv.REVIEWED || '')) state.reviewed = kv.REVIEWED
   log(state.reviewed ? 'reviewed before at ' + short(state.reviewed) + ': the reviews see only what changed since'
     : 'no earlier review of this branch' + (kv.REVIEWED && kv.REVIEWED !== 'none' ? ' ' + kv.REVIEWED.replace(/^none ?/, '') : '') + ': a full review')
+  log('folds onto origin/main ' + short(kv.MAIN) + ' without a conflict' + (kv.MAIN === BASE ? '' : '; main has moved past base, the run goes on against base') +
+    (state.fixupsAtStart ? '; ' + state.fixupsAtStart + ' fixups on the branch from an earlier run' : ''))
   if (FIX) log(kv.RED === 'moved' ? 'red: the test has moved into the fix commit (an earlier run\'s fold proved it red)'
     : 'red at the brief commit: ' + said(r).split('\n').filter(l => /^RED Test/.test(l.trim())).map(l => l.trim().slice(4)).join('; '))
 }
@@ -579,6 +605,7 @@ const TRIAGE = () =>
 
 async function fix(label, kind, findings) {
   prepared = null // a fixer moves HEAD: never reuse an input from before it
+  state.open = true // until every result is checked: a stop in between folds nothing
   // The reviews' findings are triaged; a gate's, the validator's and the
   // re-check's (bugs a fix added) must be fixed.
   const triage = findings.some(f => ['code', 'security', 'spec'].includes(f.source))
@@ -697,6 +724,7 @@ async function fix(label, kind, findings) {
     report.nits_over_budget = state.nits
     log(label + ': ' + state.nits + ' nits fixed, over the budget of ' + NIT_BUDGET)
   }
+  state.open = false
   return results
 }
 
@@ -971,33 +999,21 @@ function marked(r) {
 
 // Folds the fixups in a scratch worktree first (fold.py): every folded
 // commit must pass go test, and a fixup aimed at the wrong commit shows.
-// rerun: right after the preflight of a run on a branch with fixups
-// already (M2.4a2: an earlier run's fixups conflicted, found only at the
-// fold, after a whole run): only a conflict stops it there, since this
-// run's fixers may still add fixups, and the fold rehearses again.
-async function rehearse(rerun) {
-  if (!rerun) {
-    state.stage = 'Fold'
-    phase('Fold')
-  }
+// (A rerun's fixups are checked for conflicts sooner, in the preflight.)
+async function rehearse() {
+  state.stage = 'Fold'
+  phase('Fold')
   const t = tools()
   const fixArgs = FIX ? ' --brief-commit ' + sq(PIN) + ' --brief ' + sq('docs/briefs/' + A.row + '.md') : ''
-  const rep = OUT + (rerun ? '/fold-rehearsal-rerun.json' : '/fold-rehearsal.json')
-  const r = await run(rerun ? 'fold rehearsal rerun' : 'fold rehearsal', CD + CLEAN_GIT + t.cmd + 'python3 -I -B ' + sq(t.fold) + ' rehearse --worktree ' + sq(W) +
+  const rep = OUT + '/fold-rehearsal.json'
+  const r = await run('fold rehearsal', CD + CLEAN_GIT + t.cmd + 'python3 -I -B ' + sq(t.fold) + ' rehearse --worktree ' + sq(W) +
     // fold.py stops at its deadline, before the runner's timeout, so it still cleans up.
     ' --base ' + BASE + ' --scratch ' + sq(OUT + '/scratch/fold') + ' --report ' + sq(rep) + fixArgs + ' --deadline 540', 600000)
   const g = parseJson(r)
-  if (r.exit_code === 2 || !g || !g.verdict) throw new Stop(rerun ? 'Preflight' : 'Fold', 'fold.py rehearse did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
-  const bad = (g.commits || []).find(c => c.go_test === 'fail')
-  log((rerun ? 'fold rehearsal of the ' + state.fixupsAtStart + ' fixups a rerun starts with: ' : 'fold rehearsal: ') + g.verdict + ', ' +
-    (g.commits || []).length + ' commits' + (bad ? ', ' + bad.was + ' fails go test once folded' : ''))
-  if (rerun) {
-    report.rehearsalRerun = g
-    if (g.verdict === 'conflict') throw new Stop('Preflight', 'a rerun: the branch\'s fixups would conflict in the fold (fixups out of order or aimed at the wrong commit); ' + rep)
-    if (g.verdict !== 'ok') log('fold rehearsal rerun: ' + g.verdict + '; the run goes on, and the fold rehearses again')
-    return
-  }
+  if (r.exit_code === 2 || !g || !g.verdict) throw new Stop('Fold', 'fold.py rehearse did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
   report.rehearsal = g
+  const bad = (g.commits || []).find(c => c.go_test === 'fail')
+  log('fold rehearsal: ' + g.verdict + ', ' + (g.commits || []).length + ' commits' + (bad ? ', ' + bad.was + ' fails go test once folded' : ''))
   if (g.verdict === 'conflict') throw new Stop('Fold', 'the fold would conflict (fixups out of order or aimed at the wrong commit); ' + rep)
   if (g.verdict === 'timeout') throw new Stop('Fold', 'the rehearsal\'s go test runs passed its 9-minute deadline; the branch is as it was; ' + rep)
   if (g.verdict !== 'ok' || r.exit_code !== 0) {
@@ -1032,10 +1048,15 @@ async function fold() {
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
     'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup + amendTrees +
-    'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' + move +
+    // rebase.updateRefs off, as in the rehearsal: the user's config must
+    // not move other branches. REBASED: the branch is rewritten from here.
+    'git -c rebase.updateRefs=false rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; echo REBASED; ' + move +
     'git log --no-show-signature --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv, FIX ? '"$P"' : ''))
   // The new pin first, even when a later part of the command failed: the
-  // branch is rewritten by then, and a rerun needs the new SHA.
+  // branch is rewritten by then, and a rerun needs the new SHA. The
+  // command prints REBASED once its rebase has run (a kill before it, or a
+  // check that refused, rewrote nothing).
+  if (/^REBASED$/m.test(r.stdout || '')) report.rewritten = true
   marked(r)
   const cut0 = (r.stdout || '').indexOf('\n---\n')
   const pinM = FIX ? /^PIN=([0-9a-f]{40})$/m.exec(cut0 < 0 ? (r.stdout || '') : r.stdout.slice(0, cut0)) : null
@@ -1049,7 +1070,7 @@ async function fold() {
       (pinM ? ' (the test has moved: the brief commit is now ' + PIN + '; a rerun from the gates takes it as briefCommit)' : ''))
   }
   const cut = r.stdout.indexOf('\n---\n')
-  let logText = (cut < 0 ? r.stdout : r.stdout.slice(0, cut)).replace(/^REVIEWED=[0-9a-f]{40}\n/m, '')
+  let logText = (cut < 0 ? r.stdout : r.stdout.slice(0, cut)).replace(/^REVIEWED=[0-9a-f]{40}\n/m, '').replace(/^REBASED\n/m, '')
   if (FIX) {
     if (!pinM) throw new Stop('Fold', 'the test move printed no PIN line')
     logText = logText.replace(/^PIN=[0-9a-f]{40}\n/m, '')
@@ -1067,7 +1088,6 @@ async function fold() {
 try {
   checkArgs()
   await preflight()
-  if (state.fixupsAtStart > 0) await rehearse(true)
   if (FROM === 'build') await build()
   else log('from: gates, the branch is already built')
 
@@ -1112,6 +1132,7 @@ try {
     const results = await fix('fixer reviews', 'code, security and spec reviews', findings)
     const sec = findings.filter(f => f.source === 'security')
     const leftSec = sec.filter(f => !results.some(x => x.id === f.id && x.outcome === 'fixed'))
+    if (leftSec.length) state.open = true
     if (leftSec.length) throw new Stop('Fix', 'security findings not fixed: ' + leftSec.map(f => f.id + ' ' + f.summary).join('; '))
     const fixed = fixups(results)
     if (fixed.length) {
@@ -1156,6 +1177,26 @@ try {
   // Only once every finding is settled (the fold and after): a stop that
   // leaves one open (a security finding, a decision, a fixer's bad result)
   // marks nothing, so the rerun's full review raises it again.
+  // Every other stop once the findings are settled folds the fixups, this
+  // run's and an earlier one's, rehearsed first (docs/CHAIN.md, "Rebasing
+  // a branch"): fixups carried into the next run, whose later fixups append
+  // to the same files, may no longer fold (M2.4a2 run 3). The fold marks
+  // what the reviews saw, if they ran. Not before a fix's build: the fold
+  // moves its red test, and a rerun from the build wants it in the brief's commit.
+  if (CD && BRANCH && OUT && !state.open && !['Fold', 'Final'].includes(e.stage) && !(FIX && e.stage === 'Build') &&
+    (state.fixupsAtStart > 0 || report.fixes.some(f => fixups(f.results).length))) {
+    try {
+      await rehearse()
+      await fold()
+      report.folded_on_stop = true
+      log('folded on the stop: ' + report.commits.split('\n').length + ' commits')
+    } catch (e2) {
+      // A fold that failed after its rebase (prepare, the test move) has
+      // still rewritten the branch: say so, with the run's report.
+      if (report.rewritten) report.folded_on_stop = true
+      log('fold on the stop: ' + (report.rewritten ? 'the branch was rewritten, then: ' : '') + (e2.reason || e2.message))
+    }
+  }
   if (state.reviewHead && !state.marked && CD && BRANCH && (e.stage === 'Fold' || e.stage === 'Final')) {
     try { marked(await run('mark reviewed', CD + CLEAN_GIT + markCmd())) } catch (e2) { log('mark reviewed: ' + (e2.reason || e2.message)) }
   }
