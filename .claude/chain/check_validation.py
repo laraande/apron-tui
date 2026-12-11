@@ -293,16 +293,36 @@ def names_match(name, ref):
     return ref == name or ref.startswith(name + "/")
 
 
-def named(evidence_text, kind):
-    """What the item's evidence text names for a kind (`test TestX` → TestX), or None."""
+# What a name after a kind looks like; a word that doesn't is prose
+# (`test that a cancel keeps the draft`), not a name. A Go test or fuzz
+# test, with a subtest or a `*` prefix; a NOTES entry; a scenario file.
+NAME = {
+    "test": re.compile(r"(?:Test|Fuzz|Benchmark|Example)(?:[^a-z\W]\w*)?(?:/\S*)?\*?"),
+    "notes": re.compile(r"N[0-9]+"),
+    "hc": re.compile(r"(?:handcheck/)?[\w.-]+\.hc"),
+}
+
+
+def names(evidence_text, kind):
+    """Every name the item's evidence text gives a kind (`test TestA; test
+    TestB` → [TestA, TestB]), in order; [] if none."""
+    out = []
     for part in evidence_text.split(";"):
         words = part.split()
         if len(words) >= 2 and words[0].strip("`") == kind:
             name = words[1].strip("`.,:")
+            if kind in NAME and not NAME[kind].fullmatch(name):
+                continue
             if kind == "hc" and name.startswith("handcheck/"):
                 name = name[len("handcheck/"):]
-            return name
-    return None
+            out.append(name)
+    return out
+
+
+def named(evidence_text, kind):
+    """The first name the item's evidence text gives a kind, or None."""
+    got = names(evidence_text, kind)
+    return got[0] if got else None
 
 
 def journal_answer(out, label):
@@ -435,6 +455,7 @@ def check(inp, report):
             problems.append("%s: evidence is not a list" % iid)
             evidence = []
         found = set()
+        cited = set()
         for n, e in enumerate(evidence, 1):
             if not isinstance(e, dict):
                 problems.append("%s: evidence %d is not an object" % (iid, n))
@@ -452,13 +473,27 @@ def check(inp, report):
             if not ok(rel):
                 problems.append("%s: evidence %d: %s evidence must be in %s, not the file %s" % (iid, n, kind, what, rel))
                 continue
-            name = named(text_of[iid], kind)
-            if name and kind in ("test", "notes") and not (isinstance(e.get("ref"), str) and names_match(name, e["ref"])):
-                problems.append("%s: evidence %d: ref %r is not the item's %s" % (iid, n, e.get("ref"), name))
-                continue
-            if name and kind == "hc" and rel != "handcheck/" + name:
-                problems.append("%s: evidence %d: %s is not the item's handcheck/%s" % (iid, n, rel, name))
-                continue
+            # An item may name several of one kind (`test TestA; test
+            # TestB`): the evidence is one of them, and each is cited.
+            want = names(text_of[iid], kind)
+            if want and kind in ("test", "notes"):
+                ref = e.get("ref")
+                hit = [w for w in want if isinstance(ref, str) and names_match(w, ref)]
+                if not hit:
+                    problems.append("%s: evidence %d: ref %r is not the item's %s" % (iid, n, ref, " or ".join(want)))
+                    continue
+                # One entry cites one name: an exact name before a prefix
+                # that covers it, a name not cited yet before one that is.
+                hit.sort(key=lambda w: ((kind, w) in cited, w.endswith("*")))
+                hit = hit[:1]
+            elif want and kind == "hc":
+                hit = [w for w in want if rel == "handcheck/" + w]
+                if not hit:
+                    problems.append("%s: evidence %d: %s is not the item's %s"
+                                    % (iid, n, rel, " or ".join("handcheck/" + w for w in want)))
+                    continue
+            else:
+                hit = []
             if e.get("in_diff") is not (rel in paths):
                 problems.append("%s: evidence %d: in_diff is %r, but %s is %sin the diff"
                                 % (iid, n, e.get("in_diff"), rel, "" if rel in paths else "not "))
@@ -468,11 +503,19 @@ def check(inp, report):
                                 % (iid, n, kind, rel))
                 continue
             found.add(kind)
-        lacking = [k for k in needed if k not in found]
+            cited.update((kind, w) for w in hit)
+        # Only test, notes and hc names are refs (`design §6.4` names none).
+        uncited = [(k, w) for k in dict.fromkeys(needed) if k in ("test", "notes", "hc")
+                   for w in names(text_of[iid], k) if (k, w) not in cited]
+        lacking = [k for k in dict.fromkeys(needed) if k not in found or any(u[0] == k for u in uncited)]
         if status == "by-hand" and needed:
             problems.append("%s: by-hand, but the item also needs %r" % (iid, needed))
-        elif status == "evidenced" and lacking:
-            problems.append("%s: evidenced, but no valid evidence of kind %r" % (iid, lacking))
+        elif status == "evidenced" and [k for k in lacking if k not in found]:
+            problems.append("%s: evidenced, but no valid evidence of kind %r"
+                            % (iid, [k for k in lacking if k not in found]))
+        elif status == "evidenced" and uncited:
+            problems.append("%s: evidenced, but no valid evidence of %s"
+                            % (iid, ", ".join("%s %s" % u for u in uncited)))
         elif status == "missing":
             missing_any = True
             mk = it.get("missing_kinds")
