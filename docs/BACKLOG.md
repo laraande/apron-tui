@@ -196,6 +196,14 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Where seen:** reproduced 2026-12-10 against aprond v11, in the
   read-state log's hand check (#162: `counted … "edit":true "r":0`), and
   earlier by hand. NOTES N96, "Known bug".
+  Seen again 2026-12-10 on a friend's apron-go/11 server, after a
+  restart, in a thread read in an earlier run: the same two moved
+  messages counted again (`"moved":true`, `"r":0`), not live but in the
+  first turn after Live, beside the other rooms' first recoveries.
+  Opening the thread put `R` just below the older of them
+  (`r-set "why":"thread-opened"`), so all 15 messages after it showed
+  as new (`"unread":15`). The saved cursor places only the divider
+  (N96), and only when below `R`, so it doesn't help.
 - **Severity:** medium: misleading unread marks and dividers; nothing
   is lost.
 - **Fix:** fix lane. The brief and the red test
@@ -205,7 +213,9 @@ the entry itself. An entry is removed in the PR that fixes it.
   day-to-day `reads.log` (2026-12-10) by way of a move, not an edit: two
   old messages moved into a new thread, not yet opened, counted
   (`"moved":true`, `"r":0`; `edit` is true for any later snapshot), and
-  the thread opened with `"unread":2`. The fix covers moves as well.
+  the thread opened with `"unread":2`. The fix covers moves as well,
+  and snapshots that come with a recovery after the first Live, not
+  only live ones.
 
 ### The divider sits above your own newer messages
 
