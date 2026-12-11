@@ -138,6 +138,10 @@ const cases = [
   ['a by-hand item a later builder run reports again is asked once', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'w' }] }],
     'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C9', why: 'w again' }, { item: 'C9', why: 'twice' }] }] }),
     { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && / w\./.test(q[0].question) }],
+  // A guide claim the change made false, in a path the chain can't change: a question at the end, not a stop.
+  ['a stale guide claim in a protected path: asked at the end, the run goes on', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'],
+    stale_guides: [{ file: '.claude/skills/tail/SKILL.md', claim: 'says q quits' }, { file: '.claude/skills/tail/SKILL.md', claim: 'says q quits' }] }] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].source === 'builder' && q[0].id === '.claude/skills/tail/SKILL.md' && /stale guide claim.*says q quits.*pr-ready/.test(q[0].question) }],
   ['builder needs a decision', {}, S({ 'builder 1': [{ status: 'needs_decision', commits: [], decision: 'which key?' }] }), { status: 'stopped', stage: 'Build', reason: /which key/ }],
   ['builder never done', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'more', commits: [] }] }), { status: 'stopped', stage: 'Build' }],
   // A review must have seen this branch: 8 of 9 security reviews read the
@@ -554,6 +558,13 @@ for (const [name, a, script, want] of cases) {
   // DESIGN cites the slice and its brief, never a range of decision ids.
   if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
   if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // STANDARDS.md, Docs (user-doc-keeps-claim-change): the builder updates the guides a change makes
+  // false, and the fixer fixes a stale guide claim, never drops it as a nit.
+  if (!bp.includes('grep the guides for the old behavior')) probs.push('builder: not told to update stale guides')
+  if (!fp.includes('a guide claim the branch made false')) probs.push('fixer: a stale guide claim may be dropped')
+  if (!fp.includes('one in a path you may not change is `deferred`, candidate `none`, its why starting "stale guide:"')) probs.push('fixer: a stale guide claim in a protected path')
+  if (!bp.includes('list it in `stale_guides`')) probs.push('builder: no stale_guides for a path it may not change')
+  if (bp.indexOf('grep the guides') < bp.indexOf('Build the slice from its brief')) probs.push('builder: the guides rule leads the task')
   // The trace example, run by a shell, reads back with its item (runlog.py).
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trace-'))
@@ -675,6 +686,7 @@ for (const [name, a, script, want] of cases) {
   if (!bp.startsWith('apron-tui fix fix-state-close-write.')) probs.push('fix context: ' + bp.slice(0, 40))
   if (!bp.includes('There is no PLAN row: never change docs/PLAN.md') || bp.includes('PLAN row (')) probs.push('fix builder: PLAN row')
   if (!bp.includes('Your first commit is the fix that makes it pass')) probs.push('fix builder: no red-test rule')
+  if (!bp.includes('grep the guides for the old behavior')) probs.push('fix builder: not told to update stale guides')
   if (!(prompts['code review'] || '').includes('the fix brief /w/wt/docs/briefs/fix-state-close-write.md (Symptom and Intended behavior)')) probs.push('fix review: what it is for')
   // Stops: no RED line, no PIN line, the move refused; ids and kinds checked.
   const want = async (name, a, s, stage, reason) => {
