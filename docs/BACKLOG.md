@@ -330,6 +330,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   say in the "not publishable" line that the name is a common word (or
   skip a short list of them). A hand PR (`tools/`).
 
+### Skills' worktree setup clones the spec over SSH
+
+- **What goes wrong:** `tools-session` step 2, `chain-sweep` step 1
+  and `handoff` give a new worktree's submodule command as `git -c
+  protocol.file.allow=always submodule update --init`. With the global
+  `url.git@github.com:.insteadOf https://github.com/` rule, the clone
+  of `protocol/` goes over SSH and fails when the SSH agent refuses to
+  sign ("Permission denied (publickey)"). `bug-report` already gives
+  the working form, `-c submodule.protocol.url=<main
+  checkout>/protocol`.
+- **Where seen:** the `chore/maintain-skill` tools session,
+  2026-12-11, at step 2; worked around with a repo-local https rule
+  for `shazow/apron`.
+- **Severity:** low: the session stops at setup with a clear error,
+  and the workaround is known; but each one costs a retry.
+- **Fix:** give every skill's worktree setup `bug-report`'s form (the
+  local copy of `protocol/`), and grep the skills for the bare one.
+  A hand PR (`.claude/skills/`).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
