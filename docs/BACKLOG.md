@@ -276,29 +276,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   before one of yours that came live still counts as unread (the
   client's count; read-cursor sync is M3.x).
 
-### The hand-check scrubber takes a short hostname for a private name
+### The hand check can't publish on a machine named with a common word
 
-- **What goes wrong:** `tools/handcheck` redacts the machine's name from
-  a report before it is published (`scrub.go`, `comment.go`: from
-  `os.Hostname()`, and its first label, as a shell prompt shows it). A
-  short or common label then matches ordinary text: with the hostname
-  `Mac.localdomain`, "mac" is found in words like "macOS", so every
-  report is "not publishable" ("this machine's name is still in
-  index.html"), and 10 of `tools/handcheck`'s tests fail, which makes
-  `go test ./...` and `make check` red on that machine.
-- **Where seen:** 2026-12-10, on the user's Mac, while finishing the
-  rebase-process chain PR. `HostName` was not set (`scutil`), and
-  `gethostname()` returned `Mac.localdomain` from about the time a new
-  DHCP lease started (19:24:52); LocalHostName stayed `ai-server`. The
-  tests had passed earlier that evening. Not seen on Linux CI.
-- **Severity:** low for users (the hand check's publishing only), but it
-  blocks every local `make check`, `mark-ready.sh` and `rebase.py` run
-  while the name lasts. Pinning the name (`sudo scutil --set HostName
-  <name>`) gets past it.
-- **Fix:** match the host name only as a whole word or path part, and
-  skip a label that is a common word or under a few letters (or only the
-  full name and the LocalHostName); tests with `Mac.localdomain`
-  and a report that says "macOS". A hand PR (`tools/`).
+- **What goes wrong:** `tools/handcheck` redacts this machine's name to
+  `HOST` and refuses a report that still holds it (`scrub.go`,
+  `hostNames`). With a name that is an ordinary word, every report is
+  refused: a machine named `host` (or `host.lan`) finds itself in its
+  own `HOST` placeholder once the text is lower-cased, and one named
+  `server` or `build` in the report's ordinary words. A 3-letter name
+  (`dev`, `box`, `lab`) is the likeliest: a PR comment is also refused
+  when the scenario's own labels hold it (`type /dev/null`), since
+  labels are not redacted. Stock names (`mac`, `raspberrypi`,
+  `localhost`) are already left out.
+- **Where seen:** the code review of the host-name fix (the whole-name
+  and stock-name PR, 2026-12-10); not seen on a real machine.
+- **Severity:** low: only a machine with such a name, and only its
+  hand-check publishing; renaming the machine gets past it.
+- **Fix:** leave the `HOST` placeholder out of the refusal check, and
+  say in the "not publishable" line that the name is a common word (or
+  skip a short list of them). A hand PR (`tools/`).
 
 ## Before the first release
 

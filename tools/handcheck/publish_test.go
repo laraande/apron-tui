@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -59,9 +60,9 @@ func newPubFixture(t *testing.T) *pubFixture {
 	pubGit(t, srv, "update-ref", "refs/remotes/origin/main", "HEAD")
 	srvCommit := pubGit(t, srv, "rev-parse", "HEAD")
 
-	origInfo, origGo, origUser, origName, origHosts := repoInfo, goPaths, userName, runnerName, privateHostsFile
+	origInfo, origGo, origUser, origName, origHosts, origHost := repoInfo, goPaths, userName, runnerName, privateHostsFile, hostName
 	t.Cleanup(func() {
-		repoInfo, goPaths, userName, runnerName, privateHostsFile = origInfo, origGo, origUser, origName, origHosts
+		repoInfo, goPaths, userName, runnerName, privateHostsFile, hostName = origInfo, origGo, origUser, origName, origHosts, origHost
 	})
 	hosts := filepath.Join(t.TempDir(), "private-hosts")
 	if err := os.WriteFile(hosts, []byte("# mine\nchat.secret-host.example.net\n10.1.2.3\nwss://Chat2.Secret.example.org./ws # as servers.toml has it\n[10.0.0.5]:443\n"), 0o600); err != nil {
@@ -425,6 +426,91 @@ func TestScrubberHostNameInFullAndShort(t *testing.T) {
 	if l := s.leaks("log.txt", "prompt build-box\n"); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
 		t.Errorf("leaks: %q", l)
 	}
+	// Only as a whole name: another word that holds it is left alone.
+	if got := s.text("build-boxes, rebuild-box2, /build-box/"); got != "build-boxes, rebuild-box2, /HOST/" {
+		t.Errorf("text: %q", got)
+	}
+	if l := s.leaks("log.txt", "build-boxes and xbuild-box\n"); len(l) != 0 {
+		t.Errorf("leaks: %q", l)
+	}
+}
+
+func TestHostNames(t *testing.T) {
+	orig := hostName
+	t.Cleanup(func() { hostName = orig })
+	for _, c := range []struct {
+		host string
+		want string
+	}{
+		{"build-box.local", "build-box.local build-box"},
+		{"Build-Box.local.", "build-box.local build-box"},
+		{"build-box", "build-box"},
+		{"Mac.localdomain", "mac.localdomain"}, // the first label is a stock name
+		{"MacBook-Pro.local", "macbook-pro.local"},
+		{"raspberrypi", ""},
+		{"localhost.localdomain", ""},
+		{"pi5.lan", "pi5.lan pi5"},
+		{"box", "box"},
+		{"ab.c", "ab.c"}, // a first label under 3 characters
+		{"ab", ""},
+		{"", ""},
+	} {
+		hostName = func() (string, error) { return c.host, nil }
+		if got := strings.Join(hostNames(), " "); got != c.want {
+			t.Errorf("hostNames(%q) = %q, want %q", c.host, got, c.want)
+		}
+	}
+	hostName = func() (string, error) { return "", errors.New("no name") }
+	if got := hostNames(); got != nil {
+		t.Errorf("on an error: %q", got)
+	}
+}
+
+func TestHostIndex(t *testing.T) {
+	for _, c := range []struct {
+		s, h string
+		want int
+	}{
+		{"me@build-box:~", "build-box", 3},
+		{"build-box", "build-box", 0},
+		{"/build-box/x", "build-box", 1},
+		{"build-box.lan", "build-box", 0},
+		{"build-boxes", "build-box", -1},
+		{"build-box2", "build-box", -1},
+		{"my-build-box", "build-box", -1},
+		{"ébuild-box", "build-box", -1},
+		{"build-boxes build-box", "build-box", 12},
+		{"x", "", -1},
+	} {
+		if got := hostIndex(c.s, c.h, 0); got != c.want {
+			t.Errorf("hostIndex(%q, %q) = %d, want %d", c.s, c.h, got, c.want)
+		}
+	}
+}
+
+// A stock host name's first label ("mac" of Mac.localdomain, as macOS
+// names itself on some networks) is no private name: a report that says
+// "macOS" or "the Mac's runner" is still publishable, and is not changed.
+func TestPublishStockHostName(t *testing.T) {
+	f := newPubFixture(t)
+	hostName = func() (string, error) { return "Mac.localdomain", nil }
+	f.rep.Checks[1].Steps[0].raw = "macOS 27, the Mac's runner\nme@Mac.localdomain ~ %"
+	f.rep.Log += "INFO on macOS (the Mac's runner)\n"
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.reasons) > 0 {
+		t.Fatalf("reasons: %q", p.reasons)
+	}
+	if log := string(p.files["log.txt"]); !strings.Contains(log, "on macOS (the Mac's runner)") {
+		t.Errorf("log.txt: %s", log)
+	}
+	for name, b := range p.files {
+		if strings.Contains(strings.ToLower(string(b)), "mac.localdomain") || strings.Contains(string(b), "HOSTOS") {
+			t.Errorf("%s: %s", name, b)
+		}
+	}
 }
 
 func TestPublishUserNamedLikeTheOwner(t *testing.T) {
@@ -582,6 +668,39 @@ func TestBareHost(t *testing.T) {
 	} {
 		if got := bareHost(in); got != want {
 			t.Errorf("%s: %q", in, got)
+		}
+	}
+}
+
+// An escape just before the name (a colour, %-encoding, a JSON or C
+// escape) ends in a letter or digit, but doesn't make the name part of a
+// longer word: it is redacted, and refused if it stays.
+func TestHostNameAfterAnEscape(t *testing.T) {
+	s := &scrubber{hosts: []string{"build-box.lan", "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	for _, in := range []string{"\x1b[32mbuild-box", "\x1b[1;32mBuild-Box", "https%3A%2F%2Fbuild-box%3A80", "x\\nbuild-box", "\\u0040build-box", "\x1b[0mbuild-box.lan",
+		"\x1b[38;2;255;255;255mbuild-box", "\x1b[38:5:196mbuild-box", "\x1b[>4;1mbuild-box", "\x1b[5 qbuild-box",
+		"\x1b7build-box", "\x1b(Bbuild-box"} {
+		if got := s.text(in); strings.Contains(strings.ToLower(got), "build-box") {
+			t.Errorf("text(%q) = %q", in, got)
+		}
+		if l := s.leaks("log.txt", in); len(l) != 1 {
+			t.Errorf("leaks(%q): %q", in, l)
+		}
+	}
+}
+
+// Text whose case-folded copy has other byte offsets (one character
+// grows, another shrinks, or invalid UTF-8) still has the name redacted,
+// in any case.
+func TestReplaceHostFoldUnevenFold(t *testing.T) {
+	for _, in := range []string{
+		"Ⱥ ẞ me@Build-Box ~ %",  // 2→3 and 3→2 bytes
+		"K me@Build-Box ~ %",    // the Kelvin sign: 3→1 bytes
+		"\xff me@Build-Box ~ %", // invalid UTF-8
+	} {
+		got := replaceHostFold(in, "build-box", "HOST")
+		if strings.Contains(strings.ToLower(got), "build-box") || !strings.Contains(got, "me@HOST ~ %") {
+			t.Errorf("replaceHostFold(%q) = %q", in, got)
 		}
 	}
 }

@@ -217,10 +217,15 @@ func TestScrubTextTempAndHost(t *testing.T) {
 	if got := scrubText("at " + tmp + "/go-build1"); strings.Contains(got, tmp) {
 		t.Errorf("scrubText = %q", got)
 	}
-	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
-		if got := scrubText("on " + h); strings.Contains(got, h) {
-			t.Errorf("scrubText = %q", got)
-		}
+	orig := hostName
+	t.Cleanup(func() { hostName = orig })
+	hostName = func() (string, error) { return "Build-Box.lan", nil }
+	if got := scrubText("on Build-Box.lan, me@build-box ~ % build-boxes"); got != "on HOST, me@HOST ~ % build-boxes" {
+		t.Errorf("scrubText = %q", got)
+	}
+	hostName = func() (string, error) { return "Mac.localdomain", nil }
+	if got := scrubText("on Mac.localdomain, macOS, the Mac's runner"); got != "on HOST, macOS, the Mac's runner" {
+		t.Errorf("scrubText = %q", got)
 	}
 }
 
@@ -300,5 +305,26 @@ func TestHasWord(t *testing.T) {
 		if got := hasWord(c.s, c.w); got != c.want {
 			t.Errorf("hasWord(%q, %q) = %v", c.s, c.w, got)
 		}
+	}
+}
+
+// A comment that still names the machine (in any case) is not posted:
+// the published copy's leaks check, for the comment.
+func TestCheckPublicHostName(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	hostName = func() (string, error) { return "build-box.lan", nil }
+	userName = func() string { return "someuser" } // not the machine's ("runner" on CI)
+	if err := checkPublic("prompt \x1b[32mBuild-Box ~ %"); err == nil || !strings.Contains(err.Error(), "names this machine") {
+		t.Errorf("checkPublic: %v", err)
+	}
+	// What a comment holds anyway: words that hold the name, its
+	// placeholder, the runner's name and a stock host.
+	if err := checkPublic(scrubText("on macOS, build-boxes, me@Build-Box ~ %, the Mac's runner")); err != nil {
+		t.Errorf("checkPublic: %v", err)
+	}
+	hostName = func() (string, error) { return "Mac.localdomain", nil }
+	if err := checkPublic("the Mac's runner (mac) on macOS, me@Mac ~ %"); err != nil {
+		t.Errorf("checkPublic, stock host: %v", err)
 	}
 }

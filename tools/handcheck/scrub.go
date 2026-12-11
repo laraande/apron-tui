@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // scrubber makes a run's text fit to publish: every sign-in code and
@@ -21,7 +23,7 @@ import (
 type scrubber struct {
 	secrets []string    // longest first
 	paths   [][2]string // from → to, longest first
-	hosts   []string    // this machine's name, lower case: in full and before its first dot
+	hosts   []string    // this machine's names (hostNames), full name first
 	user    string      // the local user's name, lower case
 	home    string
 
@@ -76,13 +78,7 @@ func newScrubber(o pubOptions, reps []*report) *scrubber {
 		s.home = filepath.Clean(home)
 	}
 	sort.SliceStable(s.paths, func(i, j int) bool { return len(s.paths[i][0]) > len(s.paths[j][0]) })
-	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
-		h = strings.ToLower(h)
-		s.hosts = append(s.hosts, h)
-		if short, _, ok := strings.Cut(h, "."); ok && len(short) >= 3 {
-			s.hosts = append(s.hosts, short) // as a prompt (%m) shows it
-		}
-	}
+	s.hosts = hostNames()
 	if u := userName(); len(u) >= 3 {
 		s.user = strings.ToLower(u)
 	}
@@ -106,7 +102,7 @@ func (s *scrubber) text(t string) string {
 	}
 	t = tmpRE.ReplaceAllStringFunc(t, func(m string) string { s.hitPaths[m] = true; return "$TMPDIR" })
 	for _, h := range s.hosts { // the full name first
-		t = replaceFold(t, h, "HOST")
+		t = replaceHostFold(t, h, "HOST")
 	}
 	// Again: a path replaced by nothing can join a secret's two halves.
 	return s.secretsOut(t)
@@ -149,6 +145,102 @@ func replacePath(t, path, to string) (string, bool) {
 // nameByte: a byte a file name can go on with.
 func nameByte(c byte) bool {
 	return c == '-' || c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+// stockHosts are names a system takes before anyone names it (a Mac on
+// some networks calls itself Mac.localdomain, a new Pi raspberrypi). They
+// say nothing private, and some are words a report uses ("macOS", "the
+// Mac's runner").
+var stockHosts = map[string]bool{
+	"localhost": true, "localhost.localdomain": true, "mac": true, "imac": true,
+	"macbook": true, "macbook-air": true, "macbook-pro": true, "mac-mini": true,
+	"mac-studio": true, "mac-pro": true, "raspberrypi": true, "ubuntu": true,
+	"debian": true, "linux": true,
+}
+
+// hostNames are this machine's names as a report may show them, lower
+// case: in full, then before the first dot, as a prompt shows it (zsh %m,
+// bash \h). A stock name is left out, and so is one under 3 characters.
+func hostNames() []string {
+	h, err := hostName()
+	if err != nil {
+		return nil
+	}
+	h = strings.ToLower(strings.TrimSuffix(h, "."))
+	short, _, _ := strings.Cut(h, ".")
+	var out []string
+	for _, n := range dedupe([]string{h, short}) {
+		if !stockHosts[n] && len(n) >= 3 {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// hostIndex is where host name h is in s at or after i, as a whole name:
+// with no letter, digit or - on either side (so "build-box" is in
+// "me@build-box:~" and "/build-box/", not in "build-boxes"); -1 if it
+// isn't.
+func hostIndex(s, h string, i int) int {
+	if h == "" {
+		return -1
+	}
+	part := func(r rune) bool { return r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for i <= len(s) {
+		j := strings.Index(s[i:], h)
+		if j < 0 {
+			return -1
+		}
+		start, end := i+j, i+j+len(h)
+		before, _ := utf8.DecodeLastRuneInString(s[:start])
+		after, _ := utf8.DecodeRuneInString(s[end:])
+		if (start == 0 || !part(before) || escapeEnd.MatchString(s[max(0, start-escapeLen):start])) && (end == len(s) || !part(after)) {
+			return start
+		}
+		i = start + 1
+	}
+	return -1
+}
+
+// escapeEnd is an escape that ends just before a name, in any case: a
+// terminal's control sequence (ESC[32m, ESC[38;2;255;0;0m, ESC[5 q), a
+// two-byte escape (ESC 7, ESC(B), %-encoding (%2F), a C or JSON escape
+// (\n, @). Its last character is a letter or digit, but not part of
+// the name's word. escapeLen is the longest it reads back.
+var escapeEnd = regexp.MustCompile(`(?i)(?:\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|%[0-9a-f]{2}|\\[nrtbf]|\\u[0-9a-f]{4})$`)
+
+const escapeLen = 64
+
+// replaceHostFold replaces host name h (lower case) in s, in any ASCII
+// case, where it is a whole name (hostIndex).
+func replaceHostFold(s, h, new string) string {
+	low := asciiLower(s) // offsets as in s
+	var b strings.Builder
+	for k := 0; ; {
+		i := hostIndex(low, h, k)
+		if i < 0 {
+			if k == 0 {
+				return s
+			}
+			b.WriteString(s[k:])
+			return b.String()
+		}
+		b.WriteString(s[k:i])
+		b.WriteString(new)
+		k = i + len(h)
+	}
+}
+
+// asciiLower is s with only A-Z lower-cased: the same bytes at the same
+// offsets, whatever else s holds (strings.ToLower can change both).
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // replaceFold replaces old in s, in any case (old is lower case ASCII or
@@ -358,7 +450,7 @@ func (s *scrubber) leaks(where, t string) []string {
 			out = append(out, "your user name is still in "+where)
 		}
 		for _, h := range s.hosts {
-			if strings.Contains(f, h) {
+			if hostIndex(f, h, 0) >= 0 {
 				out = append(out, "this machine's name is still in "+where)
 				break
 			}

@@ -58,8 +58,9 @@ Before it says `publishable:` and where the copy would go, it:
 - replaces every sign-in code and token the run handled with `…`, and the
   home directory, this checkout, the cache, the temporary folders, the
   module cache and `GOROOT` with `~`, `$CHECKOUT`, `$CACHE`, `$TMPDIR`,
-  `$GOMODCACHE` and `$GOROOT`, in the screens, the frames, the log and
-  `run.json`;
+  `$GOMODCACHE` and `$GOROOT`, and this machine's name (unless it is a
+  stock one such as `Mac.localdomain`'s `mac`) with `HOST`, in the
+  screens, the frames, the log and `run.json`;
 - refuses a copy that still holds your user name, this machine's name,
   the home directory or a secret; a host from
   `~/.config/handcheck/private-hosts` (one host or address per line, `#`
