@@ -215,6 +215,9 @@ function checkArgs() {
 
 let BASE = ''
 let BRANCH = ''
+// The aprond checkout handcheck.conf's server-repo names, as gates.py
+// --check-env prints it in the preflight (the audit resolves it the same way).
+let SERVER = ''
 let TOOLS = '' // the commit the chain's scripts come from (preflight)
 let toolsN = 0
 
@@ -276,11 +279,12 @@ const TRACE = (label, scratch) =>
   '\n\nTrace: at each milestone, append one line to ' + OUT + '/trace.log (' + (scratch
     ? 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
     : 'the one file outside the worktree you may write') + '), as you go, not at the end, with exactly this command: `printf \'%s\\t%s\\t%s\\t%s\\t%s\\n\' ' +
-  '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label + '\' <kind> <item> \'<text>\' >> ' + sq(OUT + '/trace.log') + '`. ' +
-  'kind is one of: ' + TRACE_KINDS + '. item is the checklist item or finding id, or -. text is one line for ' +
+  '"$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label + '\' <kind> \'<item>\' \'<text>\' >> ' + sq(OUT + '/trace.log') + '`. ' +
+  'kind is one of: ' + TRACE_KINDS + '. item is the checklist item or finding id, or -, in single quotes like text, with no ' +
+  'single quote in it (unquoted, a shell split could drop it). text is one line for ' +
   'a person watching the run, at most 200 characters, with no tab and no single quote. Fill in every one of the ' +
   'five fields, the label as given; for example: `printf \'%s\\t%s\\t%s\\t%s\\t%s\\n\' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \'' + label +
-  '\' commit C3 \'a1b2c3d feat(ui): pane state rows\' >> ' + sq(OUT + '/trace.log') + '`.'
+  '\' commit \'C3\' \'a1b2c3d feat(ui): pane state rows\' >> ' + sq(OUT + '/trace.log') + '`.'
 
 // ---- steps --------------------------------------------------------------------
 async function preflight() {
@@ -342,6 +346,8 @@ async function preflight() {
   TOOLS = kv.TOOLS
   BRANCH = kv.BRANCH
   if (!/^[A-Za-z0-9._\/-]+$/.test(BRANCH)) throw new Stop('Preflight', 'branch name: ' + BRANCH)
+  if (!PATH.test(kv.SERVER || '')) throw new Stop('Preflight', 'preflight printed no SERVER line with an absolute path; the runner said: ' + tail(said(r), 1500))
+  SERVER = kv.SERVER
   if (!/^[0-9]+$/.test(kv.FIXUPS || '')) throw new Stop('Preflight', 'preflight printed no FIXUPS line; the runner said: ' + tail(said(r), 1500))
   state.fixupsAtStart = Number(kv.FIXUPS)
   report.tools = TOOLS
@@ -368,6 +374,11 @@ const BUILD_SCHEMA = {
     },
     remaining: { type: 'string', description: 'for more: the commits still to write' },
     decision: { type: 'string', description: 'for needs_decision: the question for the user, with the options' },
+    expected_to_fail: {
+      type: 'array',
+      description: 'by-hand checklist items you expect to fail as worded, each with why: asked at the end of the run, not a stop',
+      items: { type: 'object', properties: { item: { type: 'string' }, why: { type: 'string' } }, required: ['item', 'why'] },
+    },
   },
   required: ['status', 'commits', 'summary', 'items'],
 }
@@ -404,6 +415,14 @@ async function build() {
       'probe into tools/ or any other protected path; any scratch file goes under ' + OUT + '/scratch/. ' +
       'A popup\'s `see-not` must not match text the pane behind it still shows (match the popup\'s own ' +
       'row, and pin it with a `see` that shows the popup is open). ' +
+      'You may read the aprond checkout ' + SERVER + ' (the one handcheck/handcheck.conf names) read-only, as evidence of ' +
+      'what apron-go does: protocol/PROTOCOL.md is normative, and the server\'s code is only evidence; where they disagree, ' +
+      'that is a NOTES.md question, never code that follows the server. Never write there. ' +
+      'When you write docs/DESIGN.md, name the slice and its brief (' + A.row + ', ' + A.brief + '), never a range of the ' +
+      'brief\'s decision ids (never "B1–B11"); a single id next to the rule it set is fine. ' +
+      'A by-hand checklist item (one a person checks) that you expect to fail as it is worded, though the code does what ' +
+      'the brief means: don\'t stop for it; list it in `expected_to_fail`, with the item and why, and the run asks the ' +
+      'user at the end. ' +
       (i === 1
         ? 'If the slice is over ~400 lines of non-test code, write only the first commits now (about 400 ' +
           'lines), and return `more` with what is left.'
@@ -413,6 +432,15 @@ async function build() {
       'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i, true),
       { model: MODELS[KIND].builder, schema: BUILD_SCHEMA })
     const items = Array.isArray(r.items) ? r.items : []
+    // By-hand items the builder expects to fail: questions at the end.
+    for (const x of Array.isArray(r.expected_to_fail) ? r.expected_to_fail : []) {
+      if (!x || typeof x.item !== 'string') continue
+      // Asked once: a later builder run may report the same item again.
+      if (report.questions.some(q => q.source === 'builder' && q.id === x.item)) continue
+      report.questions.push({ id: x.item, source: 'builder', question: 'by-hand item ' + x.item + ' is expected to fail as worded: ' +
+        (x.why || '(no why given)') + '. Reword the item, or check it as the brief means?' })
+      log('builder ' + i + ': by-hand item ' + x.item + ' expected to fail as worded')
+    }
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
     log('builder ' + i + ': ' + r.status + ', ' + (r.commits || []).length + ' commits: ' + (r.summary || '(no summary)'))
     log('builder ' + i + ' items: ' + (items.map(x => x.id + ' ' + (x.commits || []).map(short).join('+')).join(', ') || 'none'))
@@ -1110,7 +1138,7 @@ try {
   }
 
   // The questions, asked once, here: each has its interim answer on the branch.
-  if (report.questions.length) log('questions for the user: ' + report.questions.map(q => q.id + ': ' + q.question + ' (interim: ' + q.interim + ')').join('; '))
+  if (report.questions.length) log('questions for the user: ' + report.questions.map(q => q.id + ': ' + q.question + (q.interim ? ' (interim: ' + q.interim + ')' : '')).join('; '))
   if (report.deferred.length) log('deferred: ' + report.deferred.map(d => d.id + ' ' + d.kind + ' -> ' + d.candidate).join(', '))
   if (report.nits.length) log('nits for docs/chain/nits.md: ' + report.nits.map(n => n.id + ' ' + n.outcome + ' (' + n.pattern + ')').join(', '))
   return Object.assign({ status: 'green', stage: 'done', agents: state.agents, runners: state.runners,

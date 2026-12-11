@@ -251,7 +251,8 @@ re-checked).
   `conflicting` commits; the run stops at Fix with them.
 - **The result** has `deferred` (id, kind, impact, file, summary, why,
   candidate), `questions` (id, question, interim answer, record,
-  fixup) and `nits` (id, source, severity, outcome, pattern, file,
+  fixup; or, from the builder, a by-hand item it expects to fail as
+  worded, with no interim answer) and `nits` (id, source, severity, outcome, pattern, file,
   summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
   becomes a BACKLOG line or a row in PLAN's fix lane.
@@ -328,7 +329,7 @@ brief's shape isn't known yet.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
@@ -421,6 +422,9 @@ runs name it in the command):
   (`start`, `test`, `proof`, `fix`, `commit`, `decision`, `more`, `done`,
   `note`), the item or finding id or `-`, and at most 200 characters of
   text. Readers clean every field of controls and bidi overrides first.
+  The prompt's command quotes the item and the text in single quotes
+  (M2.4a2: an unquoted item a shell split dropped); the quotes are the
+  shell's, so the field reads the same.
 
 `status.py [<out>]` prints the step running and for how long, how long
 since the agent's last activity (a stuck agent shows), the trace's last

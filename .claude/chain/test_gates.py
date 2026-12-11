@@ -347,7 +347,10 @@ class GatesTest(unittest.TestCase):
             self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 1)
         self.assertIn("apron-server-go", err.getvalue())
         self.server()
-        self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 0)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 0)
+        # The path the builder is told it may read (and the audit allows): server_repo's.
+        self.assertEqual(out.getvalue(), "SERVER=%s\n" % os.path.join(self.root, "apron-server-go"))
         self.assertEqual(self.calls, [])
 
     def test_usage(self):

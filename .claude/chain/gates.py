@@ -44,7 +44,8 @@ changed; 2 a usage error. It writes nothing in the worktree itself.
 Standard library only.
 
 --check-env checks only what the gates need outside the worktree (the
-aprond checkout), for the workflow's preflight: exit 0, or 1 with why.
+aprond checkout), for the workflow's preflight: exit 0 printing
+SERVER=<the checkout's absolute path>, or 1 with why.
 
 --on-base runs the named checks again on base, after they failed on the
 branch: in a scratch worktree at --scratch (under the run's out),
@@ -365,6 +366,7 @@ def main(argv):
                 print("no aprond checkout at %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo,
                       file=sys.stderr)
                 return 1
+            print("SERVER=%s" % repo)  # the path the builder may read (slice-build.js)
             return 0
         out = os.path.abspath(opts.get("out", "."))
         if "on-base" in opts or "scratch" in opts:

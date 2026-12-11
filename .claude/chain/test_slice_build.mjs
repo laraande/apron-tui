@@ -5,8 +5,10 @@
 // The script runs here as the Workflow tool runs it: its body inside an
 // async function, with agent(), parallel(), log() and phase() passed in.
 // agent() throws: in stub mode no agent may start.
+import { spawnSync } from 'child_process'
 import crypto from 'crypto'
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -40,7 +42,7 @@ const onBase = (red = []) => ({ command }) => {
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
-const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\n'
+const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -129,6 +131,13 @@ const cases = [
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
   ['fold prints no prepare output', { from: 'gates' }, S({ fold: [ok('abc feat: x')] }), { status: 'stopped', stage: 'Fold', reason: /no prepare output/ }],
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
+  // A by-hand item the builder expects to fail as worded: a question at the end, not a stop.
+  ['a by-hand item expected to fail: asked at the end, the run goes on', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'the popup hides the row it names' }] }],
+    'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C11', why: 'rex shows no bell' }] }] }),
+    { status: 'green', questions: q => q.length === 2 && q[0].id === 'C9' && q[0].source === 'builder' && /C9.*expected to fail as worded: the popup hides the row it names/.test(q[0].question) && q[1].id === 'C11' }],
+  ['a by-hand item a later builder run reports again is asked once', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'w' }] }],
+    'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C9', why: 'w again' }, { item: 'C9', why: 'twice' }] }] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && / w\./.test(q[0].question) }],
   ['builder needs a decision', {}, S({ 'builder 1': [{ status: 'needs_decision', commits: [], decision: 'which key?' }] }), { status: 'stopped', stage: 'Build', reason: /which key/ }],
   ['builder never done', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'more', commits: [] }] }), { status: 'stopped', stage: 'Build' }],
   // A review must have seen this branch: 8 of 9 security reviews read the
@@ -294,6 +303,8 @@ const cases = [
   ['a rerun whose rehearsal did not run: stop at the preflight', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [{ exit_code: 2, stdout: '', stderr: 'fold.py: x exists' }] }),
     { status: 'stopped', stage: 'Preflight', reason: /fold.py rehearse did not run/, agents: 0 }],
   ['no fixups: no rehearsal at the start', { from: 'gates' }, S({ 'fold rehearsal rerun': [] }), { status: 'green', runners: 7 }],
+  ['preflight without its SERVER line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
+  ['preflight SERVER not an absolute path: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go', "SERVER=/a b'c"))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
   ['preflight without its FIXUPS line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /FIXUPS/ }],
   ['rehearsal did not run', { from: 'gates' }, S({ 'fold rehearsal': [{ exit_code: 2, stdout: '', stderr: 'fold.py: /s/out/scratch/fold exists' }] }),
     { status: 'stopped', stage: 'Fold', reason: /fold.py rehearse did not run \(exit 2\): fold.py: .*exists/ }],
@@ -483,7 +494,7 @@ for (const [name, a, script, want] of cases) {
   if (fg.includes('docs/chain/nits.md')) probs.push('fixer gates: nit patterns where no review ran')
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
     if (!p.includes('`git log -L<start>,<end>:<file> ' + B + '..HEAD`') || !p.includes('never just the first commit')) probs.push(l + ': no rule for the commit a fixup aims at')
-    if (!p.includes("'" + l + "' commit C3 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
+    if (!p.includes("'" + l + "' commit 'C3' 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
   }
   if (!(prompts['re-check'] || '').includes('A `deferred_question` fixup takes an interim answer')) probs.push('re-check: not told about interim answers')
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
@@ -513,7 +524,7 @@ for (const [name, a, script, want] of cases) {
   const r = await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
-  const traceCmd = l => "'" + l + "' <kind> <item> '<text>' >> '" + OUT + "/trace.log'"
+  const traceCmd = l => "'" + l + "' <kind> '<item>' '<text>' >> '" + OUT + "/trace.log'"
   for (const l of ['builder 1', 'fixer reviews', 're-check']) {
     if (!(prompts[l] || '').includes(traceCmd(l))) probs.push(l + ': no trace command with its label')
   }
@@ -532,10 +543,34 @@ for (const [name, a, script, want] of cases) {
   // The builder: scratch files under out, never a probe in a protected
   // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
   const bp = prompts['builder 1'] || ''
+  const A_BRIEF = 'M2.3e, /w/wt/docs/briefs/M2.3e.md'
   if (!bp.includes(scratchOk)) probs.push('builder: scratch not allowed where trace.log is')
   if (!bp.includes('any scratch file goes under ' + OUT + '/scratch/')) probs.push('builder: scratch files not under out')
   if (!bp.includes('Learn the .hc syntax from handcheck/README.md')) probs.push('builder: not told where .hc syntax is')
   if (!bp.includes("A popup's `see-not` must not match text the pane behind it still shows")) probs.push('builder: no popup see-not warning')
+  if (!bp.includes('item is the checklist item or finding id, or -, in single quotes like text, with no single quote in it')) probs.push('builder: the item is not quoted')
+  // The sibling aprond checkout: read-only evidence, never the spec.
+  for (const w of ['You may read the aprond checkout /srv/apron-server-go (the one handcheck/handcheck.conf names) read-only',
+    'protocol/PROTOCOL.md is normative', 'a NOTES.md question, never code that follows the server', 'Never write there']) {
+    if (!bp.includes(w)) probs.push('builder: no "' + w + '"')
+  }
+  // DESIGN cites the slice and its brief, never a range of decision ids.
+  if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
+  if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // The trace example, run by a shell, reads back with its item (runlog.py).
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trace-'))
+    const ex = /for example: `(printf [^`]*)`\./.exec(bp)
+    if (!ex) probs.push('builder: no trace example')
+    else {
+      const sh = spawnSync('sh', ['-c', ex[1].split("'" + OUT + "/trace.log'").join("'" + dir + "/trace.log'")])
+      const py = spawnSync('python3', ['-I', '-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import runlog; print(json.dumps(runlog.read_trace(sys.argv[2])))', here, dir + '/trace.log'])
+      let got = null
+      try { got = JSON.parse(py.stdout.toString()) } catch (e) { probs.push('trace: runlog.py said ' + py.stderr.toString() + sh.stderr.toString()) }
+      if (got && !(got.length === 1 && got[0].label === 'builder 1' && got[0].kind === 'commit' && got[0].item === 'C3' && got[0].text === 'a1b2c3d feat(ui): pane state rows')) probs.push('trace: read back as ' + JSON.stringify(got))
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
   if (!(prompts['re-check'] || '').includes('the one file outside the worktree you may write')) probs.push('re-check: may write more than trace.log')
   // 1c: a re-run fixer found its own fixups and called them not_a_bug.
   if (!fp.includes('already fixed by a fixup on the branch')) probs.push('fixer: no rule for a finding an earlier fixup fixed')
