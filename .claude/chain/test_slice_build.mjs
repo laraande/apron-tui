@@ -40,7 +40,7 @@ const onBase = (red = []) => ({ command }) => {
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
-const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\n' + input(H) + '\nPINNED=ok\n'
+const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -274,6 +274,18 @@ const cases = [
     { status: 'stopped', stage: 'Fold', reason: /once folded, commit f0 fails go test.*fold-rehearsal.json/ }],
   ['rehearsal: a conflict', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('conflict')] }), { status: 'stopped', stage: 'Fold', reason: /would conflict/ }],
   ['rehearsal: past its deadline', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('timeout', ['pass', 'timeout'])] }), { status: 'stopped', stage: 'Fold', reason: /9-minute deadline/ }],
+  // A rerun on a branch that has fixups already: the fold is rehearsed right
+  // after the preflight, and a conflict stops it before the build (M2.4a2).
+  ['a rerun with fixups: a fold conflict stops it before the build', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2'))], 'fold rehearsal rerun': [rehearsed('conflict')] }),
+    { status: 'stopped', stage: 'Preflight', reason: /a rerun: the branch's fixups would conflict in the fold.*fold-rehearsal-rerun.json/, agents: 0, runners: 2 }],
+  ['a rerun with fixups that fold cleanly goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }),
+    { status: 'green', runners: 8 }],
+  ['a rerun whose folded commit fails go test: logged, the run goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed('fail', ['fail', 'not run'])] }),
+    { status: 'green', runners: 8 }],
+  ['a rerun whose rehearsal did not run: stop at the preflight', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [{ exit_code: 2, stdout: '', stderr: 'fold.py: x exists' }] }),
+    { status: 'stopped', stage: 'Preflight', reason: /fold.py rehearse did not run/, agents: 0 }],
+  ['no fixups: no rehearsal at the start', { from: 'gates' }, S({ 'fold rehearsal rerun': [] }), { status: 'green', runners: 7 }],
+  ['preflight without its FIXUPS line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /FIXUPS/ }],
   ['rehearsal did not run', { from: 'gates' }, S({ 'fold rehearsal': [{ exit_code: 2, stdout: '', stderr: 'fold.py: /s/out/scratch/fold exists' }] }),
     { status: 'stopped', stage: 'Fold', reason: /fold.py rehearse did not run \(exit 2\): fold.py: .*exists/ }],
 ]
@@ -308,6 +320,7 @@ for (const [name, a, script, want] of cases) {
       if (!/git fetch -q origin main && B=/.test(c)) probs.push('preflight: no fetch before the revisions')
       if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
       if (!/has an upstream.*git branch --unset-upstream.*git worktree add --no-track" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
+      if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
       continue
     }
     const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
@@ -384,6 +397,11 @@ for (const [name, a, script, want] of cases) {
   if (!(x.prompts['code review'] || '').includes(full) || !(x.prompts['spec review'] || '').includes(full)) probs.push('no mark: not the full branch')
   const mark = m => 'for m in ' + m + '; do git merge-base --is-ancestor "$m" HEAD 2>/dev/null && { git update-ref \'refs/chain/reviewed/m2/x\' "$m" && echo "REVIEWED=$m"; break; }; done; '
   if (!/ --deadline 540$/.test(x.cmds['fold rehearsal'] || '')) probs.push('rehearsal: no deadline under the runner\'s timeout')
+  {
+    const y = await go(S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }))
+    const rc = y.cmds['fold rehearsal rerun'] || ''
+    if (!rc.includes(" rehearse --worktree '/w/wt' --base " + B + " --scratch '" + OUT + "/scratch/fold' --report '" + OUT + "/fold-rehearsal-rerun.json' --deadline 540")) probs.push('rerun rehearsal: ' + rc)
+  }
   const fc = x.cmds.fold || ''
   if (!fc.includes(mark(H))) probs.push('fold: no mark of the reviewed head: ' + fc)
   else if (fc.indexOf(mark(H)) > fc.indexOf('git rebase --autosquash')) probs.push('fold: marks after the rebase')

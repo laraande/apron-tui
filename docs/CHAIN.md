@@ -63,7 +63,9 @@ preflight's `prepare` serves the first validation when HEAD hasn't
 moved, and the fold runner prepares the last one. A clean run uses 7;
 one with every fix round, 12 (a red gate is run again on base first),
 and 15 with every validator retry too, and one more when it stops after
-the reviews (the review mark, below).
+the reviews (the review mark, below), one more on a rerun that starts
+with fixups (its fold rehearsal), and one more when the gates are red
+after the fold (the base re-run).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -138,7 +140,15 @@ path; the script has no clock), fetches `origin/main`
 the chain's scripts there (never the branch's, which the builder writes)
 and pins the brief (Safety). Every later runner takes the scripts afresh
 from that commit into a new directory and runs them from there, so a
-copy an agent or the branch's code changed is never run. The diagram
+copy an agent or the branch's code changed is never run. On a rerun,
+when the branch already has `fixup!`, `amend!` or `squash!` commits
+after `base` (the preflight counts them), the fold is rehearsed right
+after the preflight, with the same `fold.py rehearse` in
+`<out>/scratch/fold` (report: `<out>/fold-rehearsal-rerun.json`): a
+conflict stops the run there, before the build and the reviews (M2.4a2:
+an earlier run's fixups conflicted, found only at the fold). A folded
+commit that fails `go test` there is logged and the run goes on, since
+its fixers may still add fixups; the fold rehearses again. The diagram
 leaves the preflight out.
 
 ```mermaid
