@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -164,21 +165,24 @@ func (m *Shell) selItem() *item {
 	return it
 }
 
-// side is where a gap row is loaded from (B4, V-UX-5): from below when
-// the last move went up, else from above, the default for Enter.
-func (m *Shell) side() client.Side {
-	if m.pv.up {
-		return client.FromBelow
-	}
-	return client.FromAbove
-}
-
 // loadSelected is Enter on a selected gap or older row (B4): it asks for a
-// page, and after a failure tries again.
+// page, and after a failure tries again (M2.4a3 B7). A gap row loads from
+// the side the last move set, from above with no move yet (B13).
 func (m *Shell) loadSelected() {
 	if it := m.selItem(); it != nil && it.loadable() {
-		m.askPage(it.local, m.side())
+		m.forget(it.local)
+		m.askPage(it.local, m.pv.side)
+		m.keepUp(it.local)
 	}
+}
+
+// keepUp makes l, just asked for by Enter or a move onto it, the load
+// ahead's target, so that the pane keeps asking while the user stays at
+// it (B6; found by the code and spec reviews: Enter loaded one page). The
+// ask is made: nothing more is pending for this key.
+func (m *Shell) keepUp(l *localRow) {
+	a := &m.pv.ahead
+	a.pend, a.target, a.has, a.side = aheadNone, refOf(l), true, m.pv.side
 }
 
 // askPage asks the current room's session for a page of row l. The
@@ -239,5 +243,293 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	}
 	if keep {
 		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = m.pv.sel, -off, true, false
+	}
+}
+
+// The load ahead (docs/DESIGN.md §6.4; slice M2.4a3): a move in selection
+// mode asks for the page of the nearest gap or older row in its direction
+// once that row is within one pane height of the view (B5), and the pane
+// keeps asking after each view change while it stays that close (B6).
+// After a row's page fails, only Enter or a move onto it asks again (B7).
+
+// The load ahead's pending check, run once the pane has settled (ahead).
+const (
+	aheadNone = iota
+	aheadMove // a move: pick the target, then check it
+	aheadView // the room's view changed: check the target (keep-up)
+)
+
+// aheadState is the pane's load ahead: the row the last move headed
+// toward, and the rows whose page failed (B7). It goes with a room switch,
+// as the rest of paneView does.
+type aheadState struct {
+	pend   int
+	target rowRef
+	has    bool
+	side   client.Side // the target's: the side of the ask that set it (B6)
+	failed []rowRef
+	// retried: failed rows asked again by Enter or a move onto them,
+	// while the view still shows their old failure: a view the session
+	// sent before it took the ask does not make them failed again (found
+	// by the code review).
+	retried []retry
+}
+
+// retry is a failed row asked again (retried), with how the view showed
+// it and the row below it: once its failure leaves the view while neither
+// its page lands nor its load runs, the ask failed or was dropped, also
+// when the session's coalescing hid its load from the pane (found by the
+// re-check review).
+type retry struct {
+	ref  rowRef
+	mark rowMark
+	has  bool // mark is set
+}
+
+// rowMark is a gap or older row's range and the row under it in a view: a
+// page that lands changes one of them (a gap's range shrinks, or the new
+// messages come in under the row).
+type rowMark struct {
+	from, to store.LogID
+	next     store.RowKind
+	nextID   store.LogID // a message's id, a local row's From
+	last     bool        // no row under it
+}
+
+// markOf is the mark of the row r names in view v, false when v lacks it.
+func markOf(v *client.RoomView, r rowRef) (rowMark, bool) {
+	if v == nil {
+		return rowMark{}, false
+	}
+	for i, row := range v.Rows {
+		if !r.is(row.Kind, row.From, row.To) {
+			continue
+		}
+		mk := rowMark{from: row.From, to: row.To, last: i+1 == len(v.Rows)}
+		if !mk.last {
+			n := v.Rows[i+1]
+			mk.next, mk.nextID = n.Kind, n.From
+			if n.Kind == store.RowMessage {
+				mk.nextID = n.Msg.ID
+			}
+		}
+		return mk, true
+	}
+	return rowMark{}, false
+}
+
+// rowRef names a gap or older row across views: a gap row by its range,
+// which a page from either side shrinks but keeps overlapping, until the
+// segments merge and the row goes.
+type rowRef struct {
+	older    bool
+	from, to store.LogID
+}
+
+func refOf(l *localRow) rowRef {
+	return rowRef{older: l.kind == store.RowOlder, from: l.from, to: l.to}
+}
+
+// is reports whether a row of kind k and range from–to is the row r names.
+func (r rowRef) is(k store.RowKind, from, to store.LogID) bool {
+	if r.older {
+		return k == store.RowOlder
+	}
+	return k == store.RowGap && from <= r.to && to >= r.from
+}
+
+func kindOf(r rowRef) store.RowKind {
+	if r.older {
+		return store.RowOlder
+	}
+	return store.RowGap
+}
+
+func (r rowRef) isLocal(l *localRow) bool { return l != nil && r.is(l.kind, l.from, l.to) }
+
+// failedRow reports a row the pane remembers failing (B7; N65: only
+// Enter or a move onto it asks again, never the load ahead).
+func (m *Shell) failedRow(l *localRow) bool {
+	return slices.ContainsFunc(m.pv.ahead.failed, func(r rowRef) bool { return r.isLocal(l) })
+}
+
+// forget drops l from the failed rows: Enter or a move onto it asks again
+// (B7).
+func (m *Shell) forget(l *localRow) {
+	a := &m.pv.ahead
+	if m.failedRow(l) {
+		r := retry{ref: refOf(l)}
+		if p := m.panes[m.cur]; p != nil {
+			r.mark, r.has = markOf(p.view, r.ref)
+		}
+		a.retried = append(a.retried, r)
+	}
+	a.failed = slices.DeleteFunc(a.failed, func(r rowRef) bool { return r.isLocal(l) })
+}
+
+// noteLoad keeps the failed rows up to date with v, the current room's new
+// view (B7, N65: the load ahead never retries a failed page): a row whose
+// page failed is remembered, also once another load replaces the failure
+// in the view, until it goes. A row asked again keeps its old failure in
+// the view until the session takes the ask: that is not a new failure.
+func (m *Shell) noteLoad(v *client.RoomView) {
+	a := &m.pv.ahead
+	var shown []rowRef // the row whose failure v shows
+	if ld := v.Load; ld != nil && ld.Failed {
+		for _, r := range v.Rows {
+			if ld.Row == 0 && r.Kind == store.RowOlder || ld.Row != 0 && r.Kind == store.RowGap && r.From == ld.Row {
+				ref := rowRef{older: ld.Row == 0, from: r.From, to: r.To}
+				shown = append(shown, ref)
+				old := slices.ContainsFunc(a.retried, func(f retry) bool { return f.ref.is(r.Kind, r.From, r.To) })
+				if !old {
+					m.fail(ref)
+				}
+			}
+		}
+	}
+	// Once the view no longer shows a retried row's failure, its next
+	// failure is a new one. If the row's load does not run in v and its
+	// page did not land (the row and the one under it are as the view
+	// showed them), the ask failed unseen, the session coalescing its views,
+	// or was dropped: the row stays failed (B7, N65).
+	kept := a.retried[:0]
+	for _, f := range a.retried {
+		mk, ok := markOf(v, f.ref)
+		if slices.ContainsFunc(shown, func(r rowRef) bool { return f.ref.is(kindOf(r), r.from, r.to) }) {
+			if ok {
+				f.mark, f.has = mk, true
+			}
+			kept = append(kept, f)
+			continue
+		}
+		running := false
+		if ld := v.Load; ld != nil && !ld.Failed {
+			running = slices.ContainsFunc(v.Rows, func(r client.ViewRow) bool { return pageOf(v, r.Row) == ld && f.ref.is(r.Kind, r.From, r.To) })
+		}
+		if !running && ok && f.has && mk == f.mark {
+			m.fail(rowRef{older: f.ref.older, from: mk.from, to: mk.to})
+		}
+	}
+	clear(a.retried[len(kept):])
+	a.retried = kept
+	a.failed = slices.DeleteFunc(a.failed, func(f rowRef) bool {
+		return !slices.ContainsFunc(v.Rows, func(r client.ViewRow) bool { return f.is(r.Kind, r.From, r.To) })
+	})
+}
+
+// fail remembers the row r names as failed (B7).
+func (m *Shell) fail(r rowRef) {
+	a := &m.pv.ahead
+	if !slices.ContainsFunc(a.failed, func(f rowRef) bool { return f.is(kindOf(r), r.from, r.to) }) {
+		a.failed = append(a.failed, r)
+	}
+}
+
+// viewChanged reports whether view b differs from a in what the pane
+// shows: its rows, its mode or its page load. A view sent again unchanged
+// (a watch starting, say) is no change, so an ask the session dropped is
+// not repeated on it (B14, at the memory limit).
+func viewChanged(a, b *client.RoomView) bool {
+	if a == nil || b == nil {
+		return a != b
+	}
+	if a.Mode != b.Mode || len(a.Rows) != len(b.Rows) || (a.Load == nil) != (b.Load == nil) {
+		return true
+	}
+	if x, y := a.Load, b.Load; x != nil && (x.Row != y.Row || x.Older != y.Older || x.Failed != y.Failed ||
+		x.Reason != y.Reason || x.Message != y.Message || x.RetryIn != y.RetryIn || !x.RetryAt.Equal(y.RetryAt)) {
+		return true
+	}
+	for i := range a.Rows {
+		x, y := &a.Rows[i], &b.Rows[i]
+		if x.Kind != y.Kind || x.Msg.ID != y.Msg.ID || x.Msg.Log != y.Msg.Log || x.From != y.From || x.To != y.To ||
+			x.Loadable != y.Loadable || x.Count != y.Count {
+			return true
+		}
+	}
+	return false
+}
+
+// nearestRow is the nearest gap or older row to item k in direction up (or
+// down), k itself included, or -1.
+func nearestRow(items []item, k int, up bool) int {
+	d := 1
+	if up {
+		d = -1
+	}
+	for ; k >= 0 && k < len(items); k += d {
+		if l := items[k].local; l != nil && (l.kind == store.RowGap || l.kind == store.RowOlder) {
+			return k
+		}
+	}
+	return -1
+}
+
+// away is how many screen rows item k of c lies from the view of n rows
+// at row top: 0 in view, -1 outside c (B5).
+func away(c *paneLayout, k, top, n int) int {
+	f, l := c.first[k], c.last[k]
+	switch {
+	case f < 0:
+		return -1
+	case l < top:
+		return top - l
+	case f >= top+n:
+		return f - (top + n - 1)
+	}
+	return 0
+}
+
+// ahead runs the load ahead's pending check once the pane has settled, so
+// that the view is where the move or the new view put it. After a move the
+// target is the nearest gap or older row in its direction, loaded from
+// below when above the view and from above when below it (B5); after a
+// move or a changed view the target's page is asked when it is idle and
+// within one pane height (B5, B6). Keep-up ends when the row goes, is out
+// of range, cannot load (the room failed) or failed (B7).
+func (m *Shell) ahead() {
+	a := &m.pv.ahead
+	pend := a.pend
+	a.pend = aheadNone
+	if pend == aheadNone || !m.selecting() || !m.pv.hasSel {
+		return
+	}
+	w, n := m.paneSize()
+	items := m.items()
+	if w <= 0 || n <= 0 || len(items) == 0 {
+		return
+	}
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(items) {
+		return
+	}
+	k := -1
+	if pend == aheadMove {
+		a.has = false
+		if k = nearestRow(items, index(items, m.pv.sel), m.pv.up); k < 0 {
+			return
+		}
+		a.target, a.has, a.side = refOf(items[k].local), true, client.FromAbove
+		if m.pv.up {
+			a.side = client.FromBelow
+		}
+	} else if a.has {
+		k = slices.IndexFunc(items, func(it item) bool { return a.target.isLocal(it.local) })
+	}
+	if !a.has {
+		return
+	}
+	if k < 0 {
+		a.has = false // the row went: the segments merged
+		return
+	}
+	l := items[k].local
+	if d := away(c, k, m.paneTop(c, n), n); d < 0 || d > n || !items[k].loadable() || m.failedRow(l) {
+		a.has = false
+		return
+	}
+	a.target = refOf(l)
+	if l.page == nil {
+		m.askPage(l, a.side)
 	}
 }

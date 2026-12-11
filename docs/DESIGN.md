@@ -1361,7 +1361,18 @@ rows appear where the user is reading (V-UX-5):
 | scrolls **up** into the gap row from `B` | `LoadOlder(room, B)`: backward from `B.lo - 1` | directly below the gap row, on top of `B` |
 
 It repeats while the user stays at the row, one page per step, until `A` and
-`B` merge. Loading forward also brings the edits, deletes, and moves of
+`B` merge. In selection mode the pane also loads ahead (slice M2.4a3, brief
+`docs/briefs/M2.4a3.md`): a move that leaves the older row or a gap row, the
+nearest in the move's direction, within one pane height of the view asks for
+its page before the row is reached (a row above the view from below, one below
+it from above), and the pane asks again, one page each time, after each change
+of the room's view while the row stays that close. "Stays at the row" reaches
+that far: it ends when the row is more than one pane height away, goes, or its
+page failed; after a failure only `Enter` on the row or a move onto it asks
+again, never a timer. The key that lands the selection on a gap row sets its
+side: `j`, Down, `G` and the selection placed when selection mode starts
+from above; `k`, Up, `b`, `g`, Space and PgDn from below; `Enter` takes the last move's side, from above with no move yet.
+Loading forward also brings the edits, deletes, and moves of
 messages in `A` that lay in the gap. `LoadOlder`, `LoadNewer`, and `LoadGap`
 run only while the room is `live`; in another phase they wait for the
 recovery.

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -34,9 +35,15 @@ type paneView struct {
 	// upper third, until it reaches the bottom or selection mode starts.
 	opened bool
 	held   bool
-	// up: the last move went up (k, Up, b, g), so a gap row is loaded
-	// from below (slice M2.4a2 B4, V-UX-5).
+	// up: the last move went up (k, Up, b, g): the load ahead looks above
+	// the view (slice M2.4a3 B5).
 	up bool
+	// side: where a gap row the last move landed on loads from, and Enter
+	// after it (M2.4a3 B13, V-UX-5): from above after j, Down and G, and
+	// with no move yet; from below after k, Up, b, g, Space and PgDn.
+	side client.Side
+	// ahead: the load ahead (paging.go).
+	ahead aheadState
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -245,7 +252,9 @@ func (m *Shell) settle() {
 			m.pv.seen = m.seenAll(items)
 			return
 		}
-		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened}
+		// The failed rows stay the pane's (M2.4a3 B7); keep-up ends.
+		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened,
+			ahead: aheadState{failed: m.pv.ahead.failed, retried: m.pv.ahead.retried}}
 		return
 	}
 	if !m.pv.hasSel {
@@ -494,19 +503,37 @@ func (m *Shell) scroll(a action) {
 		m.pv.sel, m.pv.hasSel = items[stopAt(items, len(items)-1)].key, true
 		m.pv.seen = m.seenAll(items)
 	}
+	placed := m.pv.sel
 	defer func() {
-		// B4: moving onto a loadable gap or older row asks for a page;
-		// so does a move up that stays on an idle one, at the top: the
-		// older row says `scroll up to load` (B2; found by the code
-		// review). One loading or failed waits for Enter.
+		// B13: the selection placed when selection mode starts loads from
+		// above, also on a key (Space) that cannot move past it.
+		if !had && m.pv.sel == placed {
+			m.pv.side = client.FromAbove
+		}
+		// B4: moving onto a loadable gap or older row asks for a page,
+		// also after a failure (M2.4a3 B7); so does a move up that stays
+		// on an idle one, at the top: the older row says `scroll up to
+		// load` (B2; found by the code review). One loading or failed
+		// waits for Enter (B12). Otherwise the load ahead checks once the
+		// pane has settled (B5): one ask per move.
 		it := m.selItem()
 		moved := m.pv.sel != was || !had
-		stay := !moved && m.pv.up && it != nil && it.local != nil && it.local.page == nil
+		// N65: a failed row is not asked again by a move that stays on it.
+		stay := !moved && m.pv.up && it != nil && it.local != nil && it.local.page == nil && !m.failedRow(it.local)
+		m.pv.ahead.pend = aheadMove
 		if it != nil && (moved || stay) && it.loadable() {
-			m.askPage(it.local, m.side())
+			m.forget(it.local)
+			m.askPage(it.local, m.pv.side)
+			m.keepUp(it.local)
 		}
 	}()
 	m.pv.up = a == actScrollUp || a == actPageUp || a == actTop
+	// B13: the key sets the side; Space and PgDn leave a gap row they land
+	// on at the top, read from below (but the placed selection: above).
+	m.pv.side = client.FromBelow
+	if a == actScrollDown || a == actBottom {
+		m.pv.side = client.FromAbove
+	}
 	switch a {
 	case actScrollUp:
 		m.moveSel(-1)
