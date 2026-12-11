@@ -44,6 +44,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   §7.7). Tests with an invalid, an unsafe and a newer file, with and
   without `--replace`. Fix lane.
 
+### `tail --save` refuses to replace a stored guest without a token
+
+- **What goes wrong:** with a guest stored that has no token (a guest
+  that can never be signed back in to), `tail --token-stdin --save` as
+  another user keeps the guest, warns "not saved: the stored account of
+  this server is guest_1's", and keeps the new token for this run only.
+  `login` with the same token replaces such a guest without asking
+  (`replaceable` in `cmd/apron-tui/login.go`, D1). `Grant.Signed`
+  (internal/auth/store.go) refuses any other user's account unless
+  `--replace` is given.
+- **Where seen:** the code and spec reviews of `fix/save-keeps-passkey`
+  (2026-12-10), on code already in `main`; the brief listed it as out
+  of scope.
+- **Severity:** low. Refusing is the safe side, the warning says what
+  happened, and `--replace` gets past it; but the new token is lost at
+  exit if the user doesn't notice.
+- **Fix:** the user decides whether `tail --save` follows `login` here
+  (`Signed` treats a tokenless guest as replaceable). If so, a test with
+  a stored tokenless guest, with and without `--replace`. Fix lane.
+
 ### push-gate: a `$var` push destination is refused
 
 - **What goes wrong:** `git push origin "$b"` (or `HEAD:$b`) is refused
