@@ -256,19 +256,23 @@ func TestPagingWaitCountsDown(t *testing.T) {
 
 // C6, B4, V-UX-5: j and k stop on the gap and older rows; moving onto a
 // loadable one asks for a page: a gap from below when reached moving up,
-// from above otherwise.
+// from above otherwise. M2.4a3 B16: the rows are in view, so each move up
+// toward one asks ahead for it (ahead, an ask of the load ahead), and a
+// page that lands with the older row still in view asks again (B6).
 func TestPagingMoveOntoRows(t *testing.T) {
 	m, asks := pagingShell(100, 40, gapView(true, nil))
+	ahead := loadAsk{room: "g", from: gapFrom, side: client.FromBelow}
+	aheadOlder := loadAsk{room: "g", older: true, side: client.FromBelow}
 	keys(m, "esc", "k", "k")
 	if selKind(m) != store.RowGap {
 		t.Fatalf("k k selected %v, want the gap row", selKind(m))
 	}
-	want := []loadAsk{{room: "g", from: gapFrom, side: client.FromBelow}}
+	want := []loadAsk{ahead, {room: "g", from: gapFrom, side: client.FromBelow}}
 	if !equalAsks(*asks, want) {
 		t.Fatalf("asks %+v, want %+v", *asks, want)
 	}
 	keys(m, "k", "j")
-	want = append(want, loadAsk{room: "g", from: gapFrom, side: client.FromAbove})
+	want = append(want, aheadOlder, loadAsk{room: "g", from: gapFrom, side: client.FromAbove})
 	if selKind(m) != store.RowGap || !equalAsks(*asks, want) {
 		t.Fatalf("k j: selected %v, asks %+v", selKind(m), *asks)
 	}
@@ -276,7 +280,7 @@ func TestPagingMoveOntoRows(t *testing.T) {
 	if selKind(m) != store.RowOlder {
 		t.Fatalf("selected %v, want the older row", selKind(m))
 	}
-	want = append(want, loadAsk{room: "g", older: true, from: 0, side: client.FromBelow})
+	want = append(want, aheadOlder, aheadOlder, loadAsk{room: "g", older: true, from: 0, side: client.FromBelow})
 	if !equalAsks(*asks, want) {
 		t.Fatalf("asks %+v, want %+v", *asks, want)
 	}
@@ -285,6 +289,7 @@ func TestPagingMoveOntoRows(t *testing.T) {
 	feed(m, serverMsg{0, gapView(true, olderLoad(false, 0))})
 	keys(m, "k")
 	feed(m, serverMsg{0, gapView(true, nil)})
+	want = append(want, aheadOlder)
 	keys(m, "G", "g")
 	want = append(want, loadAsk{room: "g", older: true, side: client.FromBelow})
 	if !equalAsks(*asks, want) {
@@ -350,8 +355,9 @@ func TestPagingEnter(t *testing.T) {
 	if len(*asks) != 0 {
 		t.Fatalf("Enter on a message asked %+v", *asks)
 	}
+	// M2.4a3 B16: the first k asks ahead for the gap row in view.
 	keys(m, "k", "k", "enter")
-	if got := (*asks)[len(*asks)-1]; got.side != client.FromBelow || len(*asks) != 2 {
+	if got := (*asks)[len(*asks)-1]; got.side != client.FromBelow || len(*asks) != 3 {
 		t.Errorf("Enter after k: %+v", *asks)
 	}
 	keys(m, "k", "j", "enter")
@@ -524,16 +530,21 @@ func TestPagingTickStops(t *testing.T) {
 // the pane had no size) on a loadable row has moved onto it, and asks for
 // its page: here the gap row is the newest stop, so j, G and Space, which
 // cannot move past it, still ask (found by the M2.4a2 re-check: the keys
-// read where the selection was after placing it).
+// read where the selection was after placing it). The selection placed
+// when selection mode starts loads from above, also on Space (M2.4a3 B13).
 func TestPagingPlacedSelectionAsks(t *testing.T) {
-	for _, k := range []string{"j", "G", "space"} {
+	for _, tc := range []struct {
+		k    string
+		side client.Side
+	}{{"j", client.FromAbove}, {"G", client.FromAbove}, {"space", client.FromAbove}} {
+		k := tc.k
 		m, asks := pagingShell(0, 0, gapView(true, nil, gapRecs()[:2]...))
 		keys(m, "esc")
 		if m.pv.hasSel {
 			t.Fatalf("%s: a selection before the key", k)
 		}
 		keys(m, k)
-		want := []loadAsk{{room: "g", from: gapFrom, side: client.FromAbove}}
+		want := []loadAsk{{room: "g", from: gapFrom, side: tc.side}}
 		if selKind(m) != store.RowGap || !equalAsks(*asks, want) {
 			t.Errorf("%s: selected %v, asks %+v, want the gap row and %+v", k, selKind(m), *asks, want)
 		}
@@ -667,8 +678,9 @@ func TestPagingOpenAsksNothing(t *testing.T) {
 	if len(*asks) != 0 {
 		t.Fatalf("asked %+v before a move", *asks)
 	}
+	// M2.4a3 B16: the first k asks ahead for the gap row in view.
 	keys(m, "k", "k")
-	if len(*asks) != 1 {
+	if len(*asks) != 2 {
 		t.Errorf("asks after moving onto the gap row: %+v", *asks)
 	}
 }
