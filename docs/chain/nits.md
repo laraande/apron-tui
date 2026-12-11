@@ -50,3 +50,8 @@
 | T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
 | T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
 | T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180 | 1 | open |
+| T49 | A write-up cites a line, a range or a count that doesn't match the code (a range that runs into the next function, a closure count) | a repo-health agent line: take each function's start and end lines from a tool's output (`gocognit`/`go/ast`), never by reading, and re-count each count before the commit | #182 | 1 | open |
+| T50 | One reason given to a group of items it fits only some of | a review-writing line: each item in a "not worth doing" or "declined" list gets its own reason, checked against that item | #182 | 1 | open |
+| T51 | A doc names a plan id that an open branch has already renamed | a review-writing line: before naming the next slice, read the PLAN row on its open branch as well as on main | #182 | 1 | open |
+| T52 | A number reused across documents for a different item (#6 in two reviews) | a docs/health/README line: numbers are per review; cite another review's item as `<date> #n` | #182 | 1 | open |
+| T53 | A summary line contradicts the detail below it ("none taken up" while the carry-over lists parts done) | a review-writing line: re-read the verdict against each section before the commit | #182 | 1 | open |
