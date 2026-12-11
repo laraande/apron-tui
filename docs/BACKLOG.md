@@ -376,6 +376,50 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   delete the old state folder), so no valid token is left behind in a
   folder nothing reads.
 
+### A merge queue, in an organization
+
+- **What:** `main` merges PRs without their branch being up to date
+  with it (the user turned that requirement off on 2026-12-11 to stop
+  CI re-runs on parallel PRs, and allowed auto-merge). Two PRs that pass
+  alone can then break `main` together; the push run on `main` goes red,
+  and a fix or revert PR follows. GitHub's merge queue tests each PR on
+  top of the ones ahead of it before it merges, so `main` stays green.
+- **Proposal:** move the repository into a free GitHub organization
+  (merge queues are offered on public repositories an organization
+  owns, and on private ones only with Enterprise Cloud; never on a
+  personal account's), and turn on the queue in the `main` ruleset.
+  Every workflow that produces a check the ruleset requires gets a
+  `merge_group:` trigger (today `ci.yml` and `codeql.yml`); a workflow
+  with a `paths:` filter, like `conformance.yml`, stays out of the
+  required checks or runs unfiltered on `merge_group`, which takes no
+  path filter. Queue runs get Linux only, as pushes do (`ci.yml`'s
+  matrix). Each queue entry has a ref of its own, so `ci.yml`'s
+  concurrency group (keyed on the ref) never cancels a queue run.
+- **What the move changes:** both module paths (`go.mod` and
+  `lint/go.mod`, so every import); the OAuth `client_id`, which names
+  the owner ("Name the binary", above); the Pages URLs, which GitHub
+  does not redirect as it does repository URLs: the docs that link the
+  site (`docs/PLAN.md`, `docs/journal/README.md`, `handcheck/README.md`)
+  and the test fixtures that name `laraande.github.io` (in
+  `tools/handcheck` and the slice-brief checker's tests; the tools take
+  the owner from the repository), while merged mockups keep their old
+  links; and
+  the keychain token, a fine-grained token whose owner is fixed when it
+  is made, so it is made again with the organization as owner (the
+  organization must allow fine-grained tokens). Dependabot and code
+  scanning are checked again after the move.
+- **Why later:** slices and increments merge one at a time, so only
+  fix-lane, tools and Dependabot PRs overlap with them, and most
+  parallel PRs are docs: a combined break is unlikely. A queue also runs
+  CI a second time per merge. Do it when it starts to happen (a red push
+  run on `main` caused by two PRs that each passed, more than once), or
+  with a move to an organization made anyway. If the rename (above) is
+  not done yet, do both in one module-path change.
+- **Done when:** the repository is in the organization, PRs merge
+  through the queue with the required checks run on the queue's branch,
+  and the module paths, the `client_id`, the Pages links in the docs
+  and the test fixtures name the new owner.
+
 ### Release workflow and 0.1.0
 
 - **What:** there are no tags and no release workflow. CI already
@@ -783,6 +827,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
   every binding of the table against the new recordings.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5);
+  the others can be recorded before it.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
@@ -1248,8 +1294,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     - Hooks are guardrails, not the boundary (`.claude/hooks/pr-gate.py`
       says so of itself). The boundary is on GitHub: branch protection
       on `main` (PR, required checks, no force-push, no deletion),
-      auto-merge off, and, if it can be had, a credential for the chain
-      that pushes branches but cannot merge. New hook rules (today's
+      auto-merge off or one approving review required (the repository
+      allows auto-merge since 2026-12-11, and the user uses it for
+      their own PRs; the review rule then keeps a chain PR from merging
+      without the user), and, if it can be had, a credential for the
+      chain that pushes branches but cannot merge. New hook rules (today's
       gate refuses only `gh pr create` and `gh pr ready`): refuse
       pushes to `main`, force-pushes, remote branch deletion,
       auto-merge, `gh pr merge`, and the merge API and MCP calls, on
@@ -1312,11 +1361,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - a STOP file and a `stop` label each halt the chain at the next
     hand-off, and the hooks refuse a merge and a force-push (tried once
     each);
-  - each Safety item above is in place: branch protection and
-    auto-merge off (seen in the repo settings); a PR closed without a
-    merge, and a change to `.claude/` merged since the last run, each
-    stop the chain (tried once each); a pushed branch is never
-    rewritten (the hook tried once);
+  - each Safety item above is in place: branch protection, and
+    auto-merge off or the ruleset's approving review (seen in the repo
+    settings); a PR closed without a merge, and a change to `.claude/`
+    merged since the last run, each stop the chain (tried once each); a
+    pushed branch is never rewritten (the hook tried once);
   - how fixes on a pushed branch fit CLAUDE.md's commit layout is
     decided with the user and written in CLAUDE.md;
   - CLAUDE.md's gates (slice list agreed, mockup agreed, check in after
@@ -1467,6 +1516,28 @@ legacy-safe set (docs/DESIGN.md §8.3).
   the phone recording of the record-and-replay PR is in its test data.
 
 ## After M5
+
+### Ghostty compatibility
+
+- **What:** Ghostty, one of the terminals apron-tui means to support
+  (DESIGN, TERMINALS.md), deferred until after M5 (user, 2026-12-11):
+  slices from M2.4 on are checked by hand in rex only, and Ghostty's
+  share of each hand check (M2.4a3's C15 among them) waits for this item.
+- **Today:** the Ghostty 1.4.0 recording (#24) is still replayed in CI,
+  so a key it decodes differently still fails a build. Slices up to
+  M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
+- **Proposal:** record Ghostty again with `apron-tui keys --record` (with
+  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`
+  and `s`" above, so that item's Ghostty recording is this one), then hand-check the whole UI in it
+  (paging and scrolling, selection, Alt+Up and Alt+Down as
+  `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
+  what differs as Bugs; then add it back to the per-slice hand checks in
+  PLAN.
+- **Why later:** the user deferred it on 2026-12-11, to keep each slice's
+  hand check to one terminal until the milestones are done.
+- **Done when:** a new Ghostty recording is replayed in CI, the whole-UI
+  hand check is done with what differs filed as Bugs, and PLAN's
+  per-slice hand checks name Ghostty again.
 
 ### Agent skills for the CLI
 
