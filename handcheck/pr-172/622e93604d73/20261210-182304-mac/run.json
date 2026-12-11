@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 172,
+  "head": "622e93604d732beafdda6d1743d4fd97a1e4035c",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "ae1a9d172f8c8e7e309a6318acb57379af95d9d9",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-10T18:23:04-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4a2.hc",
+      "sha256": "9931ac79871d6a02c47120f346674507b5a62d173f1bfc47ea9a351405c4d0b5",
+      "checks": [
+        {
+          "label": "scrolling to the top loads the page before, under the older row",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on the older row loads the rest, and the start row takes its place",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=172",
+  "published_by": "laraande"
+}
