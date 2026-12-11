@@ -57,6 +57,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 
 ## Git workflow
 
+- How parallel work is found, taken and merged, for people and agents:
+  CONTRIBUTING.md; the maintainer's side: MAINTAINING.md.
 - Never push to `main`. All changes go through pull requests.
 - Commit subjects and PR titles follow Conventional Commits:
   `type(scope): description`. The type and the description start
@@ -78,7 +80,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   for it).
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
   `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`,
-  `chore/<topic>` (tooling).
+  `chore/<topic>` (tooling), `docs/<topic>` (docs only).
 - Commit layout, checked before opening a PR: one commit per feature or
   fix, each with its code, tests and docs, and each passing `go test ./...`
   on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
@@ -88,7 +90,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
   before a slice-build run and once before pr-ready, never during a run,
   never by an agent. Before the PR opens, rebase; after it opens, merge
-  main in.
+  main in only when it conflicts (GitHub doesn't require an up-to-date
+  branch, and each update reruns CI).
 - Finish a PR with the `pr-ready` skill: it holds the steps in order, the
   review table and the PR description template, and runs the checks and
   reviews in background agents. A hook refuses
@@ -130,6 +133,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   with a `# vX.Y.Z` comment; Dependabot proposes the bumps (README, Development).
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `main` (`git switch main && git pull`).
+- New bugs and requests go to docs/BACKLOG.md, at the end of their
+  section; docs/PLAN.md changes only when a slice is agreed, in that
+  slice's PR or in a plan PR the maintainer asks for.
 
 ## Layout (full table and import rules: docs/DESIGN.md §2)
 
