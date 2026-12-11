@@ -44,3 +44,6 @@
 | T40 | A user doc keeps a claim the change made false (refused "anywhere in the report" after matching became whole-name) | a pr-ready line: grep the docs for the changed behavior's old wording | #178 | 1 | open |
 | T41 | An escape pattern doesn't check whether its escape character is itself escaped (`\\n` read as `\n`) | a test rule: each escape pattern is tested with its escape character escaped | #178 | 1 | open |
 | T42 | A refusal check reads text its redaction never touched (a comment's scenario labels) | a review line: a refusal check and its redaction read the same text | #178 | 1 | open |
+| T49 | A list of names in a rule reads as complete but leaves out ones in use (branch prefixes `docs/`, `ci/`, `tools/`) | a review line: a list in a rule says "e.g." or is checked against what the repo uses | #181 | 1 | open |
+| T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181 | 1 | open |
+| T51 | The same placeholder named two ways across docs (`<topic>` in CLAUDE.md, `<slug>` in skills) | a docs rule: one placeholder word per concept, named in CLAUDE.md | #181 | 1 | open |
