@@ -832,8 +832,10 @@ review (2026-12-09).
   pushes may change them (the push gate and the validator check), and
   anything merged since the last run that changes them stops the chain
   (the launcher checks), Dependabot's bumps included, except
-  `docs/chain/`: a sweep's or an applied row's change there needs no
-  stop, since no chain branch can make it. A slice's own
+  `docs/chain/` and `docs/review/nits/` and `docs/review/patterns/`:
+  a sweep's, an applied row's or a PR's nits change there needs no
+  stop, since no chain branch can make it (`docs/review/STANDARDS.md`
+  still stops it: the rules reviews read changed). A slice's own
   `handcheck/*.hc` scenario doesn't.
 - **The launcher** runs from `origin/main`'s copy in the main checkout,
   after `git pull --ff-only`, never from a worktree. It takes one

@@ -34,8 +34,8 @@ written by that branch's PR and by no other:
 
     # Nits: fix/thread-edit-unread
 
-    - 1 fixed [wrong-section-cited]: the § cite on applyEdit
-    - 2 dropped [bit-mask-in-a-log]: the flags field in the resume log
+    - 1 fixed [comment-cites-wrong-spec-rule]: the § cite on applyEdit
+    - 2 dropped [log-field-unreadable-alone]: the flags field in the resume log
 
 A nit's id is <branch>-<n>. A pattern's sightings are its Seen before the
 move PRs and the branches whose nits file names it (a branch with two

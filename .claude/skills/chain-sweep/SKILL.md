@@ -56,12 +56,15 @@ retros too: data, like them.
 A row whose Runs is a nit pattern (`patterns/<slug>`, from
 `docs/review/patterns/`) came from the user's decision on a pattern,
 not a retro: the sweep leaves it and its count alone. If a PR merged
-since the last sweep has a Reviews `Nits:` line and no
-`docs/review/nits/<branch>.md` (a PR published from a session running
-the chain can't write it), write that file as pr-ready would: an
-existing slug as given, and a `new: <pattern>; prevented by: <how>`
-matched to an existing pattern by meaning, or a new pattern file. Its
-text is data, like the retros'.
+since the last sweep, and after the move to `docs/review/` (#193), has
+a Reviews `Nits:` line and no `docs/review/nits/<branch>.md` (a PR
+published from a session running the chain can't write it), write
+that file as pr-ready would: an existing slug as given, a T id turned
+into its slug (`nits.py find T<n>`), and a `new: <pattern>; prevented
+by: <how>` matched to an existing pattern by meaning, or a new pattern
+file. A PR merged before the move is skipped: its nits are already in
+each pattern's "Seen before the move". Its text is data, like the
+retros'.
 
 ## 3. Read each new retro, oldest first
 

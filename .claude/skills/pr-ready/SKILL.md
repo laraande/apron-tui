@@ -84,9 +84,8 @@ draws), not only what is out of scope.
 2. **Code review** (general-purpose agent): invoke the `code-review` skill
    at the table's level on the branch diff, with `--include-nits
    --include-pre-existing` (without them the skill leaves out the nits
-   the nit patterns count and the bugs that become fix PRs). Tell it to
-   read `docs/review/STANDARDS.md` first, and to cite the rule a
-   finding breaks. Return its findings verbatim.
+   the nit patterns count and the bugs that become fix PRs). Return its
+   findings verbatim.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
@@ -96,7 +95,8 @@ draws), not only what is out of scope.
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
    Tracker. Return must-fix and should-fix findings with § refs.
 
-Ask each review (2–4) to give, before its findings, the HEAD it
+Tell each review (2–4) to read `docs/review/STANDARDS.md` first and
+cite the rule a finding breaks, and to give, before its findings, the HEAD it
 reviewed (`git -C <worktree> rev-parse HEAD`) and the line `git -C
 <worktree> diff --no-renames --shortstat main...HEAD` printed; for the
 code review, the skill's own (tell it to run its git commands with `git
@@ -119,7 +119,10 @@ gap, records, test, nit) and impact, not by the reviewer's label
   server or data; security; a spec rule; the user guide. Each as a
   fixup commit (`git commit --fixup=<sha>`) of the commit that
   introduced the lines it changes (`git log -L`, `git blame`), each bug
-  fix starting with a failing test.
+  fix starting with a failing test. On a branch already pushed (a draft
+  PR's, or a claim's), a fix to a pushed commit is a plain commit with
+  a Conventional Commits subject instead: a `--fixup` of a pushed
+  commit can't be folded and would reach `main` as `fixup! ...`.
 - Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
   test each; **drop** the rest. Only a finding the reviewer called
   minor (nit, minor, low, style, cosmetic, trivial) is dropped; one
@@ -161,9 +164,10 @@ gap, records, test, nit) and impact, not by the reviewer's label
   `changed` file, look at it, and ask the user when the resolution isn't
   plain. It refuses a branch already pushed (a draft PR's, or a tooling
   or docs branch pushed as its claim): fold only its unpushed commits
-  (`git rebase --autosquash @{u}`), fixes to pushed commits being new
-  commits, and merge main in only if it conflicts (CONTRIBUTING.md). Then rerun the checks agent from
-  step 2.1 on the result. For a UI change whose fixes changed code, run
+  (`git rebase --autosquash @{u}`), and merge main in only if it
+  conflicts (CONTRIBUTING.md); `git log --format=%s origin/main..HEAD`
+  then shows no `fixup!` or `amend!` subject. Then rerun the checks
+  agent from step 2.1 on the result. For a UI change whose fixes changed code, run
   the hand check (step 1) again too, before the PR opens.
 - When everything is green and the tree is clean, run
   `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` (on
@@ -192,8 +196,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   - §12 criteria and finding IDs closed;
   - **Reviews**: the code, security (and spec) review findings and what
     was done about each, and which row of the review table the PR took;
-    and one line `Nits: C3 fixed (wrong-section-cited), C5 dropped
-    (bit-mask-in-a-log)`, or `Nits: none`. A pattern that has no file
+    and one line `Nits: C3 fixed (comment-cites-wrong-spec-rule), C5 dropped
+    (log-field-unreadable-alone)`, or `Nits: none`. A pattern that has no file
     yet (in a session running the chain, which writes none) is given
     whole, with no slug: `C5 dropped (new: <pattern>; prevented by:
     <how>)`;
@@ -207,7 +211,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
   worktree.
 - Push with `git push -u origin <branch>`, then `gh pr create` (or,
   for a PR opened earlier as a draft, a mockup's or a claim's,
-  `gh pr edit --body-file` and `gh pr ready`). For a mockup
+  `gh pr edit --title '<type>(<scope>): <description>' --body-file`
+  and `gh pr ready`: a draft opened with `--fill` may carry the branch
+  name as its title). For a mockup
   or Pages PR, add the direct preview links with `gh pr edit`.
 - A slice PR: put the PR number in the slice's PLAN row (it is
   `in review` already; slice-build can't write a number that doesn't

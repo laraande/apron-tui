@@ -574,7 +574,7 @@ const FIX_SCHEMA = {
 // branch changes.
 const PATTERN =
   'For every nit, fixed, dropped or deferred, give `pattern`: the slug of the matching pattern in docs/review/patterns/ ' +
-  '(its file name without .md: `wrong-section-cited`), or ' +
+  '(its file name without .md: `comment-cites-wrong-spec-rule`), or ' +
   '`new: <the pattern in one line>; prevented by: <a lint, an archtest, a brief or prompt line>`. Never edit ' +
   'docs/review/: it is a protected path, and pr-ready writes the nits. '
 
@@ -912,7 +912,8 @@ async function reviews() {
       'they cause; if that diff is empty, there are no findings'
     : 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
   const what = 'What it is for: the ' + KIND + ' brief ' + A.brief + (FIX ? ' (Symptom and Intended behavior)' : ' (Scope and Decisions)') + '; how the code is used: ' +
-    'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile.'
+    'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile. ' +
+    'Read docs/review/STANDARDS.md first, and cite the rule a finding breaks.'
   // A review changes nothing; temp files (a skill's nested agents write
   // them) go under out, where audit_run.py allows the reviews to write.
   const tmp = d => ' Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' +

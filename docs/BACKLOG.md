@@ -1538,7 +1538,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Planning files run only the tests that read them
 
 - **What:** a pull request that changes only Markdown, but a file some
-  test reads (`docs/PLAN.md`, `docs/chain/`, later `docs/review/`), runs
+  test reads (`docs/PLAN.md`, `docs/chain/`, `docs/review/`), runs
   the full CI (tests on both arches, lint, vulncheck, builds, CodeQL,
   about 3 minutes) though only one or two tests read what changed.
 - **Proposal:** give each pattern in `.github/scripts/docs-coupled.txt`

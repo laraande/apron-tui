@@ -6,8 +6,7 @@ it, doing it, and getting it merged without stepping on anyone else.
 
 > The workflow changes in phases (below). This guide gives phase 1's
 > rules as the current ones; parts marked *(planned)* come
-> with phase 1's tooling PRs, and until then `docs/chain/nits.md` works
-> as it does today. Phases 2 and 3 are the planned direction. The open
+> with phase 1's tooling PRs. Phases 2 and 3 are the planned direction. The open
 > points at the end are not decided yet.
 
 Who decides what (accepting backlog entries, scheduling, reviewing and
@@ -76,7 +75,8 @@ gh pr create --draft --fill         # after the first commit
 
 `tools-session` does both, and hides an entry when an open PR touches
 its files, or when a worktree, a local branch or a branch on origin
-carries its slug (`fix/<slug>`, `chore/<slug>`, `../apron-tui-<slug>`).
+carries its slug (`fix/<slug>`, `chore/<slug>`, `../apron-tui-<slug>`),
+unless that branch's PR is closed or merged.
 A local worktree is only seen on the machine it's on; a pushed branch
 or a draft PR is seen everywhere. At the end of a session, `handoff`
 pushes the new commits to it.
@@ -198,7 +198,7 @@ What CI runs depends on what the PR changes:
 | The PR changes | CI runs | About |
 |---|---|---|
 | Only Markdown that `docs-coupled.txt` doesn't list (`docs/BACKLOG.md`, most docs) | `go test ./internal/archtest` | under a minute |
-| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, later `docs/review/`) | only the tests that read them *(planned; today the full CI)* | under a minute |
+| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, `docs/review/`) | only the tests that read them *(planned; today the full CI)* | under a minute |
 | Anything else, including `CLAUDE.md`, `.claude/` and `README.md` | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
 
 Which file needs which tests is listed in
@@ -240,9 +240,10 @@ in `docs/BACKLOG.md`, worked with the `tools-session` skill:
    rule, and the README linking both guides.
 2. **Nits to `docs/review/`** *(done)*:
    - `.claude/chain/nits.py` reads the per-PR nits files and the pattern
-     files and counts sightings (`make nits`); `proposals.py` promotes a
-     pattern to `STANDARDS.md` or to a chain proposal;
-   - a one-off migration moves the 79 patterns of `docs/chain/nits.md`,
+     files and counts sightings (`make nits`, which marks an open pattern
+     `due` at three; the maintainer decides between `STANDARDS.md` and a
+     chain proposal, and nothing is promoted on its own);
+   - a one-off migration moves the 83 patterns of `docs/chain/nits.md`,
      keeping each T-number;
    - the skills that write or read nits follow: `pr-ready` (the PR's
      nits file, `STANDARDS.md` for the reviewers, the merge-`main`
