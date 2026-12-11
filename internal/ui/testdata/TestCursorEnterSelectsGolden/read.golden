@@ -1,0 +1,25 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m [1;33mcarol[m  [2m07:00[m                                                              
+[2m1 [m#general              [2m│[m [2m▏ [mops h                                                                   
+[7m2 [m[7m#ops[m[7m                 [m [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m07:00[m                                                                
+[1mhome.example:8443/ws[m    [2m│[m [2m▏ [mops i                                                                   
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m07:00[m                                                              
+                        [2m│[m [2m▏ [mops j                                                                   
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m07:00[m                                                                
+                        [2m│[m [2m▏ [mops k                                                                   
+                        [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m07:00[m                                                              
+                        [2m│[m [2m▏ [mops l                                                                   
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m07:00[m                                                                
+                        [2m│[m [2m▏ [mops m                                                                   
+                        [2m│[m                                                                           
+                        [2m│[m [1;33;48;2;50;51;54mcarol[m[48;2;50;51;54m  [m[2;48;2;50;51;54m07:00[m[48;2;50;51;54m                                                              [m
+                        [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54mops n[m[48;2;50;51;54m                                                                   [m
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[2m› [m                                                                                                  
+[1;43;30m SELECT [m live[2m · [mExample Chat          [2mj/k move · g/G ends · Space/b page · ← rooms · ? help · i back[m
+-- no cursor

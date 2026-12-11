@@ -170,11 +170,14 @@ replies, reactions and commands come in the next versions. What it has:
 - **The sidebar cursor:** in selection mode, `←` (or `h`) puts a `▶` in
   the sidebar, on the current room. `↑`/`↓` (or `k`/`j`) move it without
   switching, so the rooms you pass are not opened or marked read; `g`/`G`
-  go to the first and last room. `Enter` (or a number) switches and leaves
-  you typing in that room; `→` (or `l`) goes back to the messages without
-  switching; `Esc` (or `i`) goes back to typing. When rooms are cut off,
-  the sidebar says how many: `↑ 3 more`, `↓ 5 more`. Under 60 columns,
-  with no sidebar, `←` opens the switcher.
+  go to the first and last room. `Enter` (or a number) opens that room in
+  selection mode, on the first message you have not read (with nothing
+  unread, on the bottom row, which can be a post of yours not sent yet),
+  so `j`/`k` go on moving through messages; `→` (or `l`) goes back to the
+  messages without switching; `Esc` (or `i`) goes back to typing. When
+  rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
+  Under 60 columns, with no sidebar, `←` opens the switcher, and its
+  `Enter` also opens the room in selection mode.
 - **Unread messages:** a room with messages you have not read shows `●`
   (ASCII `o`) at the end of its sidebar row and its name in bold; mentions
   of you show as a count instead, `(2)`, or `(2+)` when there may be more

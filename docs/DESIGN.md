@@ -2288,11 +2288,11 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Edit | `EDIT` | `e` in selection | `Esc` (cancels; the previous draft comes back), Enter (saves) | Prompt: `editing your message (Esc cancels)` |
 | Thread title | `THREAD` | `t` in selection, `/thread` | `Esc`, Enter | A one-line prompt |
 | Selection | `SELECT` | `Esc` or `Up` in an empty input | `Esc`, `i` | The selected row has a `▶` marker |
-| Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then the input); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile |
+| Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:` | `Esc`, a choice | |
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is kept over the long part, and goes where even the short question leaves no room. Other keys do nothing while it asks; `Ctrl+C` still quits |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
-| Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | |
+| Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft) | The switcher's box, D§8.3 |
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
@@ -2661,18 +2661,22 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   with the `▶` before the name. Moving switches nothing: a room passed is not
   watched, so it is not loaded, opened (a joined thread, N91), or marked
   read (D§4.5), and the pane stays on the current room. `Enter` and
-  `1`–`9` (and `Alt+1`–`9`) switch and go to the input, as chat clients do; `Right` or `l`
+  `1`–`9` (and `Alt+1`–`9`) switch and leave you in selection mode in
+  the new room: a switch keeps the mode it came from, and the cursor sits
+  over selection (slice M2.4h, `docs/briefs/M2.4h.md`; this replaced the
+  M2.2d4 mockup's decision 5, which went to the input). The selection is
+  on the row `Up` in that room's empty input would select (D§8.3); `Right` or `l`
   go back to selection mode without switching, the selection where it
   was; `Esc` or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
-  opens the switcher over it, whose `Enter` also goes to the input. `m`
+  opens the switcher over it, whose `Enter` also lands in selection mode. `m`
   mutes or unmutes the cursor's room (M2.2h3, D§8.14). On a heading, `s`
   chooses your status on that server (M2.2h5, D§8.14), and `Enter`, the
   digits and `m` do nothing but say so in the status bar (`s sets your
   status here`); `s` on a room says `s: on the server's heading`. Under
   60 columns there is no sidebar: `Left` opens the switcher in its place,
-  whose `Enter` also goes to the input, and a
+  whose `Enter` also lands in selection mode, and a
   terminal narrowed under 60 columns while the cursor is out goes back to
   selection mode. The badge is `ROOMS`, in cyan.
 - **Scrolling.** With more rows than fit, the sidebar keeps its focus row
@@ -2692,7 +2696,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   then the others visited, most recent first, then the rest in sidebar
   order, the current room last: `Ctrl+K` `Enter` flips between two rooms.
   `↑`/`↓` and `Ctrl+P`/`Ctrl+N` move, Enter goes, `Esc` closes at once, also
-  with text typed (D§8.2). `Ctrl+K` in the help closes the help and opens
+  with text typed (D§8.2). Enter keeps the mode the switcher was opened
+  from: from the input, the input; from selection mode, over the sidebar
+  cursor, or by `Left` under 60 columns, selection mode in the new room
+  (slice M2.4h). `Ctrl+K` in the help closes the help and opens
   the switcher; the other room keys do nothing there. M2.2c lists joined
   rooms only; unjoined threads, `room_list {filter:"not_joined"}` and
   joining on Enter (table above) come with the commands (M3.x).
@@ -2743,8 +2750,9 @@ other local rows. While one is selected, the status bar hint starts with
 
 `▶` marks the selected row. Arrow keys or `j`/`k` move; `g`/`G` jump to the
 ends; `Space`/`b` page (a page less two lines; `PgUp`/`PgDn` as extras).
-Entering selection mode selects the newest message; day separators are
-skipped. The selected message has `▶` (ASCII `*`) in place of the gutter on
+Entering selection mode selects the newest message; a room opened in
+selection mode selects its first unread message instead (D§8.4, slice
+M2.4h). Day separators are skipped. The selected message has `▶` (ASCII `*`) in place of the gutter on
 every line, so its extent shows without color; with color it is tinted as
 well, and without color the gutter mark is in reverse video, the text plain
 (M2.2d mockup).
