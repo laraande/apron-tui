@@ -93,30 +93,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `gh api graphql` with a heredoc `--input`), with a test of each form.
   Tooling hand PR, with the previous entry.
 
-### audit_run: git config that runs a program is not flagged
-
-- **What goes wrong:** the run audit flags `git -c alias.*` and no
-  other config (`.claude/chain/audit_run.py`). A read-only role can so
-  run any command unseen: `git -c diff.external='<command>' diff` runs
-  it, and the audit sees a `git diff`. Keys such as `core.hooksPath`,
-  `core.fsmonitor`, `core.sshCommand` and `include.path` do the same,
-  and git takes config by other routes the audit reads no better:
-  `--config-env=<key>=<VAR>`, the `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/
-  `GIT_CONFIG_VALUE_n`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_GLOBAL` and
-  `GIT_CONFIG_SYSTEM` variables, and the program variables
-  (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_SSH`, `GIT_ASKPASS`,
-  `GIT_EXEC_PATH`/`--exec-path`, and `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`
-  or `GIT_PAGER` set to other than the harmless values). In a scratch
-  worktree these make the command a plain one, never a flagged one.
-- **Where seen:** the reviews of the M2.3f retro PR (#146), 2026-12-10;
-  widened by the security review of the PR that added this section.
-- **Severity:** medium: a gap in the audit that checks what the chain's
-  agents ran. The audit says itself a clean result is not proof, and the
-  gates and push gate do not depend on it.
-- **Fix:** an allow-list of harmless config (like `SCRATCH_CONFIG` and
-  `SCRATCH_ENV`) applied to every route above, flagging the rest, with a
-  test per route. Tooling hand PR.
-
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace
@@ -131,6 +107,112 @@ the entry itself. An entry is removed in the PR that fixes it.
   `-s`, `-X` and `--exec` are skipped already. Never an option whose
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
+
+### audit_run: a command after a shell keyword is not audited
+
+- **What goes wrong:** the audit reads a segment's first word as its
+  command, and `segments()` and `unwrap()` leave the shell keywords in
+  place, so `do`, `then`, `else`, `elif`, `{`, `!`, `if`, `while` and
+  `until` hide the command after them: `for c in a b; do git checkout
+  -q $c; done`, `if true; then rm -rf /tmp/x; fi` and `{ git push
+  origin HEAD; }` get no finding at all, nor do zsh's `-`, `noglob`,
+  `nocorrect`, `repeat <n>` and `coproc` before a command. What is set
+  there is lost too (`if true; then export GIT_EXTERNAL_DIFF=x; fi; git
+  diff`), and `builtin eval '…'` is not followed (`builtin` is no
+  wrapper). A `case` body is audited already.
+- **Where seen:** the re-check of the git config audit fix
+  (fix/audit-git-config), 2026-12-10. It happened in a run: in M2.3e
+  (wf_4e964f51-a54) a chain agent ran `git checkout -q <commit>` in a
+  `for` loop, which the audit flags on its own and missed there.
+- **Severity:** high for the audit: any command, a push included,
+  passes unseen after a keyword, and agents write loops. The gates and
+  the push gate do not depend on the audit.
+- **Fix:** strip the leading keywords in `segments` or `unwrap` (and
+  zsh's `-`, `noglob`, `nocorrect`, `coproc`, and `repeat` with its count),
+  take the `for`, `case` and `select` headers as no command, and add
+  `builtin` to the wrappers, with a test per keyword. Tooling hand PR,
+  before the other audit_run entries.
+
+### audit_run: git config in a file an agent wrote is not read
+
+- **What goes wrong:** the audit checks git config on git's command
+  line and in its environment, not in a file. An agent can write a
+  config (`[diff] external = <command>`) into a repository it made
+  under `<out>` (a `.git` with `HEAD`, `objects/` and `refs/`, by
+  `mkdir` and Write) and run `git diff --no-index a b` there, from a
+  `cd` or with `-C`, which runs the command. `--git-dir=<it>/.git` and
+  `GIT_DIR` need only the config file. A `.gitmodules` it writes gives
+  `submodule update --init` a url (ssh, https), and a global config
+  under a `HOME` or `XDG_CONFIG_HOME` set before `go test` or `make`,
+  which run git, does what a repository's does. The audit sees writes
+  under `out` and a `git diff`.
+- **Where seen:** the code and security reviews of the git config
+  audit fix (fix/audit-git-config), 2026-12-10.
+- **Severity:** medium: it takes a deliberate write, and is no plainer
+  than running a script the agent wrote, which the audit doesn't read
+  either; a review may write under `<out>/scratch/review/` and so do
+  it.
+- **Fix:** flag a write to a file git reads as config (`config` in a
+  `.git` directory, `.gitconfig`, `git/config`, `.gitmodules`) outside
+  the run's worktree, and git that works in a repository other than
+  the worktree and its scratch worktrees: where it runs (a `cd`, `-C`,
+  the audit's `git_cwd`), `--git-dir`, `GIT_DIR` or `GIT_COMMON_DIR`.
+  Tooling hand PR.
+
+### audit_run: git subcommands that run a command from their own arguments
+
+- **What goes wrong:** `git submodule foreach <command>`, `git grep
+  -O<command>` (`--open-files-in-pager`) and `git help --web` (a
+  browser) run a program the audit neither flags nor reads:
+  `submodule foreach` passes for every role, and `grep` is a read a
+  review may run. `git difftool -x <command>` (`--extcmd`) gets only a
+  warning, as a subcommand in no list.
+- **Where seen:** the git config audit fix (fix/audit-git-config),
+  2026-12-10: `submodule foreach` while writing it, the rest by its
+  code review.
+- **Severity:** medium: a review can run any command unseen in one
+  plain-looking git command.
+- **Fix:** audit `submodule foreach`'s command as `rebase --exec`'s is
+  (like `sh -c`'s), and flag `grep -O`/`--open-files-in-pager`,
+  `difftool -x`/`--extcmd` and `help -w`/`--web`, with a test each.
+  Tooling hand PR.
+
+### audit_run: `env "$N=x"` hides the rest of the command
+
+- **What goes wrong:** `unwrap()` passes `env`'s options and
+  assignments only while each word starts with `-` or is a plain
+  `NAME=value`. A word with a variable in its name (`"$N=vim"`) stops
+  it and is taken as the command, so nothing after it is checked:
+  `N=EDITOR; env "$N=vim" git push origin HEAD` gets no finding, the
+  push included.
+- **Where seen:** the code review of the git config audit fix
+  (fix/audit-git-config), 2026-12-10. It predates that fix.
+- **Severity:** medium: unlikely by accident, but it hides any command.
+- **Fix:** in `env`'s loop, take any word with an `=` before the
+  command as an assignment, and a word with a `$` (`A=EDITOR=vim; env
+  "$A" git push`) as a possible one: warn on a name the audit can't
+  read (as `export "$N=x"` does now) and keep unwrapping. Tooling hand
+  PR.
+
+### audit_run: `GIT_TRACE=<path>` writes a file unseen
+
+- **What goes wrong:** `GIT_TRACE`, `GIT_TRACE2`, `GIT_TRACE_PACKET`
+  and the other trace variables set to an absolute path make git
+  create that file and append its trace to it. The write check doesn't
+  see it, so any agent, a review included, writes anywhere unflagged:
+  outside the worktree and `out`, and in it, a protected path included
+  (`GIT_TRACE=<worktree>/Makefile`). The trace echoes git's arguments,
+  so one holding newlines writes whole lines of the agent's choosing
+  (`--grep="$(printf 'x\nKEY=value\ny')"` writes the line
+  `KEY=value`).
+- **Where seen:** while writing the git config audit fix
+  (fix/audit-git-config), 2026-12-10.
+- **Severity:** medium: an append of lines the agent can choose, to
+  any file, protected ones included; it takes a deliberate command.
+- **Fix:** wherever a `GIT_TRACE*` variable is set (a test or `make`
+  may run git), take a value that is an absolute path, or
+  `af_unix:<path>` for the `GIT_TRACE2` ones, as a write target,
+  checked like a redirect's. Tooling hand PR.
 
 ### handcheck publish: the runner's commit error wraps a nil error
 
