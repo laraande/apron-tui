@@ -186,22 +186,53 @@ the entry itself. An entry is removed in the PR that fixes it.
   `difftool -x`/`--extcmd` and `help -w`/`--web`, with a test each.
   Tooling hand PR.
 
-### audit_run: `env "$N=x"` hides the rest of the command
+### audit_run: `env -S` with its code glued on runs unseen
 
-- **What goes wrong:** `unwrap()` passes `env`'s options and
-  assignments only while each word starts with `-` or is a plain
-  `NAME=value`. A word with a variable in its name (`"$N=vim"`) stops
-  it and is taken as the command, so nothing after it is checked:
-  `N=EDITOR; env "$N=vim" git push origin HEAD` gets no finding, the
-  push included.
-- **Where seen:** the code review of the git config audit fix
-  (fix/audit-git-config), 2026-12-10. It predates that fix.
+- **What goes wrong:** `unwrap()` takes env's code to run only from a
+  separate word after `-S` or `--split-string`. `env -S'git push
+  origin HEAD'`, `env --split-string='git push'` and `env -iS 'git
+  push'` (a cluster ending in `S`, whose next word is skipped as the
+  option's value) leave no command and no code: the push gets no
+  finding at all.
+- **Where seen:** the code and security reviews of the env assignment
+  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
 - **Severity:** medium: unlikely by accident, but it hides any command.
-- **Fix:** in `env`'s loop, take any word with an `=` before the
-  command as an assignment, and a word with a `$` (`A=EDITOR=vim; env
-  "$A" git push`) as a possible one: warn on a name the audit can't
-  read (as `export "$N=x"` does now) and keep unwrapping. Tooling hand
-  PR.
+- **Fix:** in env's loop, take the rest of `-S<code>`, of a cluster
+  ending in `S` (or its next word), and of `--split-string=<code>` as
+  code, with a test each. Tooling hand PR.
+
+### audit_run: `cd` through a wrapper is taken as a real `cd`
+
+- **What goes wrong:** `unwrap()` strips `env`, `timeout`, `nice` and
+  the other external wrappers, and `_simple` then follows the `cd`
+  under them, though a `cd` run as a program changes no shell's
+  directory. `env A=1 cd <scratch worktree>; git rebase main` audits
+  the rebase as in scratch, unflagged, while it runs in the worktree.
+- **Where seen:** the code review of the env assignment fix
+  (fix/audit-env-assignment), 2026-12-10. It predates that fix (that
+  fix adds the spelling `env "$X" cd dir`).
+- **Severity:** medium: it lets a branch move pass as scratch.
+- **Fix:** in `_simple`, keep the cwd for `cd`/`pushd` when `given`
+  started with an external wrapper (anything but `command` or
+  `builtin`), with a test. Tooling hand PR.
+
+### audit_run: `export "$N=x"` still leaves git as scratch
+
+- **What goes wrong:** `export "$N=x"` and `export {GIT_DIR,X}=x` set a
+  variable the audit can't name. The first is a warning only, the
+  second nothing, and in both the git after it still counts as scratch
+  git, though the variable may be `GIT_DIR` (`N=GIT_DIR; export
+  "$N=<worktree>/.git"; git reset --hard HEAD~3` in a scratch worktree
+  passes). The env form (`env "$N=x" git …`) was fixed in
+  fix/audit-env-assignment.
+- **Where seen:** the code and security reviews of the env assignment
+  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
+- **Severity:** medium: it lets git act on the real repository from a
+  scratch worktree with only a warning.
+- **Fix:** for an export name `UNREAD_NAME` matches, warn, and keep a
+  placeholder `GIT_*` variable in the tracked environment until the
+  agent's shell ends, so `plain_git` is false; with a test each.
+  Tooling hand PR.
 
 ### audit_run: `GIT_TRACE=<path>` writes a file unseen
 

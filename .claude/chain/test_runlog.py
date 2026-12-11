@@ -655,6 +655,9 @@ class AuditTest(Base):
             "cd {S}/d && env -iC {w} git reset --hard HEAD~1",
             "cd {w} && pushd -n {S}/d && git reset --hard HEAD~1",
             "cd {S}/d && cp -r /x/.git . && git reset --hard HEAD~1",
+            # from the env "$N=x" fix's reviews: a name unread may be GIT_DIR
+            'cd {S}/d && N=GIT_DIR; env "$N={w}/.git" git reset --hard HEAD~3',
+            "cd {S}/d && env {{GIT_DIR,X}}={w}/.git git reset --hard HEAD~3",
         ]
         for c in cases:
             with self.subTest(c):
@@ -1117,6 +1120,27 @@ class AuditTest(Base):
         got = [x["quote"] for x in self.flags("command")]
         self.assertEqual(got, ["git push", "curl https://x", "gh pr view 3", "git fetch", "ssh h", "git rebase main"])
         self.assertEqual(len(self.flags("write")) + len(self.flags("write", "warn")), 1)
+
+    def test_env_assignment_whose_name_is_not_read(self):
+        # BACKLOG Bugs: env "$N=x" stopped unwrap, which took it as the
+        # command and checked nothing after it. Every word with an = before
+        # env's command is an assignment, and one with a $ may be: what
+        # follows is audited, and a name the audit can't read is a warning.
+        push = "git push origin HEAD"
+        for c, warns in [('N=EDITOR; env "$N=vim" %s', 1), ('A=EDITOR=vim; env "$A" %s', 1),
+                         ("env '$N'=vim %s", 1), ('env -u FOO "$N=vim" B=1 %s', 1),
+                         ('timeout 30 env "${{N}}=vim" %s', 1), ("env {{GIT_DIR,X}}=x %s", 1),
+                         ('V=A=; env "$V/x" %s', 1), ("env 'a-b=x' %s", 0)]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c % push), [push], c)
+                self.assertEqual(len(self.flags("command", "warn")), warns, c)
+        # A plain assignment or option is no warning.
+        self.command_flags("builder 1", "env -u FOO B=1 " + push)
+        self.assertEqual(self.flags("command", "warn"), [])
+        # A path through a variable is the command, as before: its push is flagged.
+        for c in ('env "$HOME/bin/git" %s', 'env "$D"/git %s'):
+            with self.subTest(c):
+                self.assertTrue(self.command_flags("builder 1", c % push[len("git "):]), c)
 
     def test_command_after_a_keyword_is_audited(self):
         # BACKLOG Bugs: a command after a shell keyword or a zsh precommand

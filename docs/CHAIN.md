@@ -545,7 +545,9 @@ zsh words before a command (`do`, `then`, `{`, `} always {`, `!`,
 `time -p --`, `noglob`, `repeat <n>`, …), but not zsh's short-form
 conditions (`if [[ … ]] git push`) or a `{` glued to a command (BACKLOG
 Bugs); code handed to `python -c`, `perl -e`,
-`node -e` or `ruby -e` is a warning, its content unread. It sees nothing
+`node -e` or `ruby -e` is a warning, its content unread, and so is a
+variable set by a name it can't read (`export "$N=x"`, `env "$A" git
+push`, whose `git push` is still audited). It sees nothing
 of what a script or program does (`python3 x.py`, `make`, a test that
 writes files), git config in a file the agent wrote (a repository's or a
 global one), a command held in a variable (`G=git; $G push`), or a
