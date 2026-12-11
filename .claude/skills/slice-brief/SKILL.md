@@ -40,6 +40,14 @@ and its limit), which could have been a slice of its own. A split is
 the user's to agree, and goes into the PLAN row (PLAN's "Keeping it
 current"); never split without them.
 
+For a slice that changes `internal/ui`, add about 40% to the estimate
+before comparing it with 400: the pane wiring, ticks and re-anchoring
+are easy to miss (M2.4a2: 250–320 estimated, about 450 built). Write
+the estimate in the brief's Scope, so the retro can compare it with the
+built size. A brief that keeps a size stop with a named split ("past N
+lines, stop: the rest is <row>") also says which part the builder
+builds last, so a stop leaves a finished first part for a PR.
+
 ## 2. Decide with the user
 
 List every choice the builder would otherwise make that the user would
@@ -58,11 +66,22 @@ Stop-and-ask on it:
   give each its outcome;
 - for each deferred effect, what ends it (the event it waits for,
   sign-out, close, typing, a time limit) and what happens if it comes
-  due while help, a popup or a status-bar question is on top.
+  due while help, a popup or a status-bar question is on top;
+- for each server wait or limit the slice handles (`retry_after`, a rate
+  limit, a page cap), what a user action during it does: queued,
+  dropped, or the wait shown;
+- where the brief cites a DESIGN procedure (DESIGN 6.4's steps) and a
+  decision that limits it (a cap, a "never"), which one wins when they
+  meet, in the decision's own text;
+- for a new client-side `/command`, how it shares the `/` namespace
+  with the server's commands (N116's interim answer, a command from an
+  `actions` embed never running a client-side one), with its
+  `TestN116_*` item.
 
 Two of M2.3f's runs stopped on these (a new server's other states; then
-when following its first room ends, and what it does under an overlay);
-both questions could have been asked at the brief.
+when following its first room ends, and what it does under an overlay),
+and M2.4a1's spec review on a page cap against DESIGN 6.4 step 7 and a
+load asked during a server wait; all could have been asked at the brief.
 
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
@@ -168,6 +187,9 @@ Rules for the parts:
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
     nothing); otherwise the kind alone.
+  - A `design` item's text names the slice and its brief; DESIGN never
+    cites a range of the brief's decisions (`B1–B11` goes stale when B12
+    is added). A single id next to the rule it set is fine.
   - Always: a `plan` item (the slice's PLAN row: `in review` and the
     criteria closed, never the PR: slice-build runs before the PR exists,
     and pr-ready adds its number; the row becomes done after the merge,
