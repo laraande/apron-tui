@@ -400,6 +400,11 @@ const BUILD_SCHEMA = {
     },
     remaining: { type: 'string', description: 'for more: the commits still to write' },
     decision: { type: 'string', description: 'for needs_decision: the question for the user, with the options' },
+    stale_guides: {
+      type: 'array',
+      description: 'claims your change made false in a path you may not change, each with its file: asked at the end, not a stop',
+      items: { type: 'object', properties: { file: { type: 'string' }, claim: { type: 'string' } }, required: ['file', 'claim'] },
+    },
     expected_to_fail: {
       type: 'array',
       description: 'by-hand checklist items you expect to fail as worded, each with why: asked at the end of the run, not a stop',
@@ -411,9 +416,20 @@ const BUILD_SCHEMA = {
 
 const short = sha => String(sha || '').slice(0, 7)
 
+// STANDARDS.md, Docs (patterns/user-doc-keeps-claim-change): the guides a
+// change makes false are fixed in the same branch, by the builder and the fixer.
+const GUIDES = 'If you change how something behaves (a command, flag, key, message, script output, rule or step), ' +
+  'grep the guides for the old behavior\'s wording and names (README.md, CLAUDE.md and the other top-level *.md, ' +
+  'docs/*.md, handcheck/README.md, .claude/skills, .claude/agents, the workflow prompts, scripts\' usage text and ' +
+  'docstrings; never records: docs/review/ nits and patterns, merged briefs, docs/journal/, docs/reviews/, ' +
+  'docs/health/, docs/chain/ retros, merged mockups) and fix each claim no longer true in the commit that changed ' +
+  'the behavior. A claim in a path you may not change (a protected path, a brief, or docs/PLAN.md for a fix): don\'t ' +
+  'stop for it and don\'t edit it; list it in `stale_guides`, with the file and the claim, and the planner fixes it ' +
+  'in pr-ready before the PR opens. '
+
 // What the builder reads and writes: a slice from its PLAN row, a fix from
 // its brief alone, with the red-test rule.
-const BUILD_WHAT = () => FIX
+const BUILD_WHAT = () => (FIX
   ? 'Build the fix from its brief: read the brief (Symptom, Reproducing test, Intended behavior F1..), and the ' +
     'code it touches. There is no PLAN row: never change docs/PLAN.md. The brief\'s commit (' + PIN + ') holds ' +
     'the reproducing test, red there (the preflight checked it fails). Your first commit is the fix that makes ' +
@@ -427,7 +443,7 @@ const BUILD_WHAT = () => FIX
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
     'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
     'criteria closed, README for a new command or key, the help binding table. Commit layout: one commit ' +
-    'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. '
+    'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') + GUIDES
 
 async function build() {
   state.stage = 'Build'
@@ -466,6 +482,14 @@ async function build() {
       report.questions.push({ id: x.item, source: 'builder', question: 'by-hand item ' + x.item + ' is expected to fail as worded: ' +
         (x.why || '(no why given)') + '. Reword the item, or check it as the brief means?' })
       log('builder ' + i + ': by-hand item ' + x.item + ' expected to fail as worded')
+    }
+    // Guide claims in paths the chain can't change: the planner fixes them in pr-ready.
+    for (const x of Array.isArray(r.stale_guides) ? r.stale_guides : []) {
+      if (!x || typeof x.file !== 'string' || typeof x.claim !== 'string') continue
+      if (report.questions.some(q => q.source === 'builder' && q.id === x.file && q.claim === x.claim)) continue
+      report.questions.push({ id: x.file, source: 'builder', claim: x.claim, question: 'stale guide claim in ' + x.file +
+        ' (a path the chain can\'t change): ' + x.claim + '. pr-ready fixes it before the PR opens (CLAUDE.md with your OK).' })
+      log('builder ' + i + ': stale guide claim in ' + x.file)
     }
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
     log('builder ' + i + ': ' + r.status + ', ' + (r.commits || []).length + ' commits: ' + (r.summary || '(no summary)'))
@@ -590,7 +614,9 @@ const TRIAGE = () =>
   'or `backlog`, never fixed in this ' + KIND + '\'s fixups (it has no commit of the branch to aim at), unless the branch\'s ' +
   'own diff makes it reachable: then it is the branch\'s bug, triaged like any other. ' +
   'Fix: a bug a user can meet; anything that reaches the wrong account, server or data; security; a spec rule; the ' +
-  'user guide (README). Nits: fix at most ' + NIT_BUDGET + ' in this run, about 15 minutes in all (' + (NIT_BUDGET - state.nits) +
+  'user guide (README); a guide claim the branch made false (STANDARDS.md, Docs), whatever its kind: one in a path you ' +
+  'may not change is `deferred`, candidate `none`, its why starting "stale guide:" (the planner fixes it in pr-ready), ' +
+  'never `needs_decision`. Nits: fix at most ' + NIT_BUDGET + ' in this run, about 15 minutes in all (' + (NIT_BUDGET - state.nits) +
   ' left), in a batch, each a fixup with no failing-first test; the rest are `dropped` (never `deferred`). Only a ' +
   'finding the reviewer called minor (nit, minor, low, style, cosmetic, trivial) may be dropped: past the budget, one ' +
   'rated higher that you judge a nit is `deferred` with a why and its candidate (`none` will do). ' + PATTERN +

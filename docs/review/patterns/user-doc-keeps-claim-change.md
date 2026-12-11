@@ -2,5 +2,5 @@
 
 - T-number: T40
 - Prevented by: a pr-ready line: grep the docs for the changed behavior's old wording
-- Status: open
+- Status: adopted 2026-12-11: STANDARDS.md (Docs), pr-ready step 0, slice-build builder and fixer prompts
 - Seen before the move: #178, #186

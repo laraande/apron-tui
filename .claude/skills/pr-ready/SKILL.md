@@ -24,6 +24,22 @@ result lines and findings.
   otherwise ask the user.
 - Check the commit layout (CLAUDE.md, "Git workflow") and fix it now if
   needed.
+- If the branch changes how something behaves (a command, a flag, a
+  key, a message, a script's output, a rule, a skill's step), grep the
+  guides for the old behavior's wording and its names, and fix each
+  claim that is no longer true (docs/review/STANDARDS.md, Docs). The
+  guides: README.md, CLAUDE.md and the other top-level `*.md`,
+  `docs/*.md`, `handcheck/README.md`, `.claude/skills/`,
+  `.claude/agents/`, the workflow prompts, and scripts' usage text and
+  docstrings. Never the records: `docs/review/` nits and pattern files,
+  merged briefs, `docs/journal/`, `docs/reviews/`, `docs/health/`,
+  `docs/chain/` retros, merged mockups. Each fix is a fixup of the
+  commit that changed the behavior (`git commit --fixup=<sha>`, folded
+  in step 4); on a pushed branch, a plain commit (step 3). CLAUDE.md
+  changes only with the user's OK on its old and new text. A branch
+  slice-build built also brings the claims its run couldn't fix (in
+  protected paths): its `stale guide claim` questions and its
+  `deferred` findings whose why starts "stale guide:"; fix them here.
 - Pick the PR's row in the review table below. A PR (or a file) that
   matches more than one row takes, in each column, the strictest value of
   the rows it matches.
@@ -116,7 +132,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
 (docs/CHAIN.md, "Triage, questions and the review mark"):
 
 - Fix: a bug a user can meet; anything that reaches the wrong account,
-  server or data; security; a spec rule; the user guide. Each as a
+  server or data; security; a spec rule; the user guide; a guide claim
+  the branch made false (STANDARDS.md, Docs). Each as a
   fixup commit (`git commit --fixup=<sha>`) of the commit that
   introduced the lines it changes (`git log -L`, `git blame`), each bug
   fix starting with a failing test. On a branch already pushed (a draft

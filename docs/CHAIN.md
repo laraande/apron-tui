@@ -209,7 +209,10 @@ re-checked).
   "nit" was a wrong-account bug). The fixer gives each review finding a
   kind (bug, gap, records, test, nit) and an impact, and fixes: a bug a
   user can meet; anything that reaches the wrong account, server or
-  data; security; a spec rule; the user guide. Nits are fixed in a
+  data; security; a spec rule; the user guide; a guide claim the
+  branch made false (STANDARDS.md, Docs; in a protected path,
+  `deferred` with a why starting "stale guide:", for the planner).
+  Nits are fixed in a
   batch, at most 5 a run (about 15 minutes), each a fixup with no
   failing-first test; a run over the budget says so in its result
   (`nits_over_budget`), but goes on. The other nits are `dropped`
@@ -412,7 +415,7 @@ the same, and main moved 13 commits that day.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), which the run adds to its questions without stopping; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
@@ -474,7 +477,10 @@ test really pins its item is left to the reviews. A brief still `Agreed: pending
 
 The workflow never pushes. The planner session publishes once the
 workflow returns green, so `mark-ready.sh` and the PR gate stay the only
-way to a ready PR. It publishes as pr-ready's step 5 says, which includes
+way to a ready PR. First it fixes the run's stale guide claims (the
+builder's `stale_guides` questions, the fixer's "stale guide:"
+deferrals; pr-ready step 0), as a change after the reviews. It
+publishes as pr-ready's step 5 says, which includes
 putting the PR number in the slice's PLAN row once the PR exists (the
 workflow can't: the PR doesn't exist while it runs).
 
