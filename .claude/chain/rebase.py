@@ -8,7 +8,8 @@ Usage:
 
 Only the planner runs it, by hand: before a slice-build run, and once
 before pr-ready; never during a run, never an agent. A branch with an
-upstream (its PR is open) is refused: after the PR opens, merge main in.
+upstream (pushed: a claim, a draft or an open PR) is refused: once
+pushed, merge main in, and only if it conflicts (CONTRIBUTING.md).
 
 Everything happens in a scratch worktree at --scratch (a path that must
 not exist yet), detached at HEAD, with git rerere on (a conflict resolved
@@ -220,7 +221,8 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
     branch = git(wt, "branch", "--show-current").strip()
     if branch in ("", "main"):
         raise fix_lane.Refused("not on a slice or fix branch: %r" % branch)
-    pushed = "the branch was pushed (its PR may be open): merge main in instead (git merge origin/main)"
+    pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
+              "(git merge origin/main)")
     # An upstream of main (a worktree added from origin/main without
     # --no-track) is not the branch pushed; any other upstream is.
     u = run_git(wt, "rev-parse", "-q", "--verify", "--symbolic-full-name", "@{u}")

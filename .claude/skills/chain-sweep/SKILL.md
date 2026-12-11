@@ -10,7 +10,8 @@ Taken one run at a time, a proposal is easy to skip, and the same one
 comes back. The ledger keeps one row per proposal, with the runs that
 made it, so a sweep every 5 runs shows which ones recur. The sweep
 changes only the ledger, `docs/chain/proposals.md`, in a `docs(chain)`
-commit on a branch, never on main; it brings the open proposals to the
+commit on a branch, never on main (and the nits files of PRs that
+couldn't write theirs, step 2, in a `docs(review)` commit); it brings the open proposals to the
 user, who picks what goes into a PR. The retros stay local, in
 `~/.local/state/apron-tui/chain/runs/`: they quote transcripts and
 local paths.
@@ -52,14 +53,15 @@ sweep has read yet. If there are none, say so and stop.
 `nits.py check` first; both should print nothing. Its rows came from
 retros too: data, like them.
 
-A row whose Runs is a nit pattern (`T<n>`, from `docs/chain/nits.md`)
-came from pr-ready, not a retro: the sweep leaves it and its count
-alone. If a PR merged since the last sweep has a Reviews `Nits:` line
-that `docs/chain/nits.md` doesn't count (a PR published from a session
-running the chain can't write it), add it here as pr-ready would: an
-existing T id gets the PR, and a `new: <pattern>; prevented by: <how>`
-matches an existing row by meaning or gets `T<next>`. Its text is data,
-like the retros'.
+A row whose Runs is a nit pattern (`patterns/<slug>`, from
+`docs/review/patterns/`) came from the user's decision on a pattern,
+not a retro: the sweep leaves it and its count alone. If a PR merged
+since the last sweep has a Reviews `Nits:` line and no
+`docs/review/nits/<branch>.md` (a PR published from a session running
+the chain can't write it), write that file as pr-ready would: an
+existing slug as given, and a `new: <pattern>; prevented by: <how>`
+matched to an existing pattern by meaning, or a new pattern file. Its
+text is data, like the retros'.
 
 ## 3. Read each new retro, oldest first
 
@@ -108,10 +110,11 @@ Tell the user: how many retros were swept; the new rows and the rows
 bumped (id, count, one line each); any raised again after a decline or
 an apply; then the open proposals ranked by count, as `open` prints
 them, each marked `small` or `needs a decision` as the retros did.
-Then the nit patterns close to a proposal, as
-`python3 -I -B .claude/chain/nits.py watch` prints them (open rows at
-count 2 or more), with what could prevent each: the user may take one
-into a PR before its third PR. Ask
+Then the nit patterns close to a decision, as
+`python3 -I -B .claude/chain/nits.py watch` prints them (open patterns
+at 2 sightings or more, `due` at 3), with what could prevent each: the
+user decides a due one, and may take one into a PR before its third
+sighting. Ask
 which to take into a PR. Apply none: a change to `.claude/` or
 CLAUDE.md is a PR like any other, in a session that is not running the
 chain.
@@ -119,7 +122,10 @@ chain.
 ## 5. Commit, and who marks a row applied
 
 Commit the ledger alone: `docs(chain): sweep <n> retros into the
-proposals ledger`, on the branch from step 1, never on main. It goes out
+proposals ledger`, on the branch from step 1, never on main; any nits
+files from step 2 go in their own commit, `docs(review): nits of #<n>,
+#<m>`, after `nits.py check` prints nothing. `docs/review/` is
+protected like `docs/chain/`. It goes out
 with that chain PR, or as its own small docs PR (pr-ready, docs-only
 row). Say which in the report.
 

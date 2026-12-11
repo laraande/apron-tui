@@ -56,10 +56,12 @@ items are fixed or hidden. Then go to step 2.
    every `audit_run:` entry, `.claude/chain/audit_run.py` and its test,
    so they hide together while one is in progress). An item is hidden
    when an open worktree or PR touches one of its files, or when a
-   worktree, or a branch not yet merged (`git branch --no-merged
-   origin/main`), already carries its slug (`../apron-tui-<slug>`,
-   `fix/<slug>`, `chore/<slug>`: a session that has just started has
-   changed nothing yet); while any such `fix/audit-*` worktree or
+   worktree, a local branch not yet merged (`git branch --no-merged
+   origin/main`), or a branch on origin not yet merged (`git branch -r
+   --no-merged origin/main`: another machine's claim, step 2) already
+   carries its slug (`../apron-tui-<slug>`, `fix/<slug>`,
+   `chore/<slug>`: a session that has just started has changed nothing
+   yet); while any such `fix/audit-*` worktree or
    branch exists, every `audit_run:` entry is hidden:
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
@@ -82,7 +84,8 @@ items are fixed or hidden. Then go to step 2.
   arguments` → `audit-git-subcommands`). An `audit_run:` entry's slug
   always starts with `audit-` (step 1 hides by it).
 - Branch `fix/<slug>` for a Bugs entry, `chore/<slug>` for a tooling
-  item. If the branch or `../apron-tui-<slug>` exists, stop and ask.
+  item. If the branch (local or on origin) or `../apron-tui-<slug>`
+  exists, stop and ask.
 - From the main checkout:
 
   ```sh
@@ -91,8 +94,19 @@ items are fixed or hidden. Then go to step 2.
   git -C ../apron-tui-<slug> -c protocol.file.allow=always submodule update --init
   ```
 
-  No upstream (`--no-track`): rebase.py and slice-build's preflight
-  expect none. Work only in that worktree (`parallel-agents-own-worktree`).
+  Work only in that worktree (`parallel-agents-own-worktree`).
+- **Claim it** (CONTRIBUTING.md, "Saying you're on it"): push the
+  branch at once, before any commit, so every machine's
+  `tools-session` hides the item:
+
+  ```sh
+  git -C ../apron-tui-<slug> push -u origin <fix|chore>/<slug>
+  ```
+
+  Once pushed, the branch follows the after-opening rules: later
+  changes are new commits, and `main` is merged in only on a conflict
+  (`rebase.py` refuses it). The draft PR opens after the first commit
+  (step 4e).
 - Rename the rex session: `rex session rename <slug>`.
 
 ## 3. Read first
@@ -134,9 +148,12 @@ e. **One commit** with the tests, the fix, its docs, and the BACKLOG
    entry removed: `<type>(<scope>): <what it now does>`, with `fix`
    for a Bugs entry and `feat`, `chore`, `ci` or `build` as the change
    is, and the area as scope (`chain`, `hooks`, `handcheck`, ...;
-   CLAUDE.md git workflow), committed with `-F` (the data rules). A
-   new nit goes to `docs/chain/nits.md` as the `nit-ledger` memory
-   says.
+   CLAUDE.md git workflow), committed with `-F` (the data rules). Then
+   push it and open the draft PR, the claim's visible half:
+   `git push` and `gh pr create --draft --fill` (the title and body
+   from the commit; pr-ready writes the real description). Nits come
+   from pr-ready's reviews, into the branch's
+   `docs/review/nits/<branch>.md`.
 f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
    session.
 

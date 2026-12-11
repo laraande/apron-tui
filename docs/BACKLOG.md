@@ -1516,35 +1516,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
   test data, and `TestCoupledDocsListed` still passes.
 
-### Nits to `docs/review/`
-
-- **What:** every pull request appends its nits to one shared table,
-  `docs/chain/nits.md`, numbered from a shared counter (T1, T2, …). In
-  25 merged PRs it changed in 21, and parallel sessions collided there:
-  the same next number, rows renumbered, rebases and CI reruns. The
-  nits are also about how code is written and reviewed, not about the
-  build chain, so `docs/chain/` is the wrong home.
-- **Proposal:** as CONTRIBUTING.md, "Review standards and nits" and
-  "Phase 1 tooling" (item 2), say: each PR writes
-  `docs/review/nits/<branch>.md`; one file per pattern in
-  `docs/review/patterns/<slug>.md`; `docs/review/STANDARDS.md` holds the
-  adopted rules. `.claude/chain/nits.py` and `proposals.py` read the new
-  layout (`make nits` counts sightings; at three, a pattern is proposed
-  for `STANDARDS.md` or as a chain proposal). A one-off migration moves
-  the 79 patterns with their sightings, each keeping its T-number. The
-  skills follow (`pr-ready`, `chain-sweep`, `tools-session`, `handoff`,
-  `bug-report`), and so do slice-build's fixer and fold steps,
-  `push-gate.py` (protects `docs/review/`, CONTRIBUTING.md and
-  MAINTAINING.md), `docs-coupled.txt` (lists the same),
-  `docs/CHAIN.md` and `rebase.py`'s refusal message (merge `main` in
-  only on a conflict). `tools-session` opens a draft PR on start and
-  hides the entries open PRs claim.
-- **Why later:** decided 2026-12-11 with the contributing guides; it
-  waits for them to merge.
-- **Done when:** no PR writes to `docs/chain/nits.md` (removed, or a
-  pointer), `make nits` lists each pattern's sightings, and a chain run
-  can't change `docs/review/`.
-
 ### A read-only `maintain` skill
 
 - **What:** MAINTAINING.md lists what the maintainer decides (backlog
@@ -1559,8 +1530,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   questions; patterns at three sightings and open chain proposals; and
   branches or draft PRs with no push for a few days. It acts on
   nothing. From phase 2 it reads Linear's views instead.
-- **Why later:** its patterns part reads `docs/review/`, so it follows
-  "Nits to `docs/review/`".
+- **Why later:** phase 1 item 3; its patterns part reads `docs/review/`
+  through `nits.py count` (`make nits`), there since phase 1 item 2.
 - **Done when:** `/maintain` prints the five lists from a phone session,
   and changes nothing.
 
