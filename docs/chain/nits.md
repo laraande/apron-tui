@@ -50,3 +50,5 @@
 | T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
 | T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
 | T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180 | 1 | open |
+| T49 | An audit message names one reading of a word that has two (an unread env name that may be a command: `env "$GIT" push`) | a line in `.claude/chain/audit_run.py`'s docstring: a warn for an ambiguous word names each reading | #183 | 1 | open |
+| T50 | The audit's chosen reading of an ambiguous word can give a false flag (`env "$RUNNER" git push` checked as git push, though only RUNNER ran) | audit both readings and report a flag found only in the second as a warn | #183 | 1 | open |
