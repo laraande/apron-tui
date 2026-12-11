@@ -376,6 +376,50 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   delete the old state folder), so no valid token is left behind in a
   folder nothing reads.
 
+### A merge queue, in an organization
+
+- **What:** `main` merges PRs without their branch being up to date
+  with it (the user turned that requirement off on 2026-12-11 to stop
+  CI re-runs on parallel PRs, and allowed auto-merge). Two PRs that pass
+  alone can then break `main` together; the push run on `main` goes red,
+  and a fix or revert PR follows. GitHub's merge queue tests each PR on
+  top of the ones ahead of it before it merges, so `main` stays green.
+- **Proposal:** move the repository into a free GitHub organization
+  (merge queues are offered on public repositories an organization
+  owns, and on private ones only with Enterprise Cloud; never on a
+  personal account's), and turn on the queue in the `main` ruleset.
+  Every workflow that produces a check the ruleset requires gets a
+  `merge_group:` trigger (today `ci.yml` and `codeql.yml`); a workflow
+  with a `paths:` filter, like `conformance.yml`, stays out of the
+  required checks or runs unfiltered on `merge_group`, which takes no
+  path filter. Queue runs get Linux only, as pushes do (`ci.yml`'s
+  matrix). Each queue entry has a ref of its own, so `ci.yml`'s
+  concurrency group (keyed on the ref) never cancels a queue run.
+- **What the move changes:** both module paths (`go.mod` and
+  `lint/go.mod`, so every import); the OAuth `client_id`, which names
+  the owner ("Name the binary", above); the Pages URLs, which GitHub
+  does not redirect as it does repository URLs: the docs that link the
+  site (`docs/PLAN.md`, `docs/journal/README.md`, `handcheck/README.md`)
+  and the test fixtures that name `laraande.github.io` (in
+  `tools/handcheck` and the slice-brief checker's tests; the tools take
+  the owner from the repository), while merged mockups keep their old
+  links; and
+  the keychain token, a fine-grained token whose owner is fixed when it
+  is made, so it is made again with the organization as owner (the
+  organization must allow fine-grained tokens). Dependabot and code
+  scanning are checked again after the move.
+- **Why later:** slices and increments merge one at a time, so only
+  fix-lane, tools and Dependabot PRs overlap with them, and most
+  parallel PRs are docs: a combined break is unlikely. A queue also runs
+  CI a second time per merge. Do it when it starts to happen (a red push
+  run on `main` caused by two PRs that each passed, more than once), or
+  with a move to an organization made anyway. If the rename (above) is
+  not done yet, do both in one module-path change.
+- **Done when:** the repository is in the organization, PRs merge
+  through the queue with the required checks run on the queue's branch,
+  and the module paths, the `client_id`, the Pages links in the docs
+  and the test fixtures name the new owner.
+
 ### Release workflow and 0.1.0
 
 - **What:** there are no tags and no release workflow. CI already
