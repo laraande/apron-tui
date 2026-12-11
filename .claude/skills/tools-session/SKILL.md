@@ -24,7 +24,8 @@ never inline.
 
 ## 1. Pick the item
 
-First `git fetch origin`, and read BACKLOG as main has it now
+First `git fetch --prune origin` (a deleted branch must not stay
+as a stale `origin/` ref), and read BACKLOG as main has it now
 (`git show origin/main:docs/BACKLOG.md`), never from the checkout
 you are in: another session may have merged a fix, or a new entry,
 since that checkout was made.
@@ -56,17 +57,24 @@ items are fixed or hidden. Then go to step 2.
    every `audit_run:` entry, `.claude/chain/audit_run.py` and its test,
    so they hide together while one is in progress). An item is hidden
    when an open worktree or PR touches one of its files, or when a
-   worktree, or a branch not yet merged (`git branch --no-merged
-   origin/main`), already carries its slug (`../apron-tui-<slug>`,
-   `fix/<slug>`, `chore/<slug>`: a session that has just started has
-   changed nothing yet); while any such `fix/audit-*` worktree or
-   branch exists, every `audit_run:` entry is hidden:
+   worktree, a local branch not yet merged (`git branch --no-merged
+   origin/main`), or a live claim on origin already carries its slug
+   (`../apron-tui-<slug>`, `fix/<slug>`, `chore/<slug>`: a session
+   that has just started has changed nothing yet). A claim on origin
+   is any `git branch -r --list 'origin/fix/*' 'origin/chore/*'`,
+   merged or not (a claim pushed before its first commit sits at
+   `origin/main`'s tip and counts as merged), unless its newest PR
+   (`gh pr list --state all --head <fix|chore>/<slug> --json state`,
+   the name without `origin/`) is closed
+   or merged: a dropped claim's branch stays until a person deletes
+   it. While any such `fix/audit-*` worktree, branch or claim exists,
+   every `audit_run:` entry is hidden:
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
      `git -C <wt> status --porcelain`;
    - open PRs: `gh pr list --state open --json number,headRefName,files`
      (check `gh auth status` first; if it fails, say so and hide by
-     worktrees only).
+     worktrees and branches only, a claim's PR state unknown).
 4. **Show** a numbered list, one line each:
    `n. [medium] <title>: <first clause of What goes wrong>`, then one
    line per hidden item: `hidden: <title> (../apron-tui-<x>, #<pr>)`.
@@ -82,7 +90,8 @@ items are fixed or hidden. Then go to step 2.
   arguments` → `audit-git-subcommands`). An `audit_run:` entry's slug
   always starts with `audit-` (step 1 hides by it).
 - Branch `fix/<slug>` for a Bugs entry, `chore/<slug>` for a tooling
-  item. If the branch or `../apron-tui-<slug>` exists, stop and ask.
+  item. If the branch (local or on origin) or `../apron-tui-<slug>`
+  exists, stop and ask.
 - From the main checkout:
 
   ```sh
@@ -91,8 +100,19 @@ items are fixed or hidden. Then go to step 2.
   git -C ../apron-tui-<slug> -c protocol.file.allow=always submodule update --init
   ```
 
-  No upstream (`--no-track`): rebase.py and slice-build's preflight
-  expect none. Work only in that worktree (`parallel-agents-own-worktree`).
+  Work only in that worktree (`parallel-agents-own-worktree`).
+- **Claim it** (CONTRIBUTING.md, "Saying you're on it"): push the
+  branch at once, before any commit, so every machine's
+  `tools-session` hides the item:
+
+  ```sh
+  git -C ../apron-tui-<slug> push -u origin <fix|chore>/<slug>
+  ```
+
+  Once pushed, the branch follows the after-opening rules: later
+  changes are new commits, and `main` is merged in only on a conflict
+  (`rebase.py` refuses it). The draft PR opens after the first commit
+  (step 4e).
 - Rename the rex session: `rex session rename <slug>`.
 
 ## 3. Read first
@@ -134,9 +154,12 @@ e. **One commit** with the tests, the fix, its docs, and the BACKLOG
    entry removed: `<type>(<scope>): <what it now does>`, with `fix`
    for a Bugs entry and `feat`, `chore`, `ci` or `build` as the change
    is, and the area as scope (`chain`, `hooks`, `handcheck`, ...;
-   CLAUDE.md git workflow), committed with `-F` (the data rules). A
-   new nit goes to `docs/chain/nits.md` as the `nit-ledger` memory
-   says.
+   CLAUDE.md git workflow), committed with `-F` (the data rules). Then
+   push it and open the draft PR, the claim's visible half:
+   `git push` and `gh pr create --draft --fill` (the title and body
+   from the commit; pr-ready writes the real description). Nits come
+   from pr-ready's reviews, into the branch's
+   `docs/review/nits/<branch>.md`.
 f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
    session.
 

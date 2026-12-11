@@ -130,6 +130,9 @@ class DocsOnlyTest(unittest.TestCase):
     def test_docs_read_by_tests_are_not(self):
         for path in ("README.md", "docs/PLAN.md", "docs/TERMINALS.md", "docs/health/2026-12-04-m2.2.md", "docs/journal/x.md",
                      "docs/chain/nits.md", "docs/chain/proposals.md", "docs/briefs/M2.3d2.md",
+                     # read by test_nits.py, and the rules the guides give agents
+                     "docs/review/STANDARDS.md", "docs/review/nits/fix/x.md", "docs/review/patterns/a.md",
+                     "CONTRIBUTING.md", "MAINTAINING.md",
                      "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md"):
             with self.subTest(path=path):
                 self.setUp()

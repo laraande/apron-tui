@@ -1,87 +1,14 @@
-# Nit patterns
+# Nit patterns: moved
 
-| # | Pattern | Could be prevented by | PRs | Count | Status |
-|---|---|---|---|---|---|
-| T1 | A comment cites the wrong § for a spec rule | an archtest that checks a cited § exists, or a builder-prompt line to check each § cite against PROTOCOL.md | #162 | 1 | open |
-| T2 | A log field in a form you can't read on its own (a bit mask) | a brief or builder-prompt line: log fields by name, never as a number to decode | #162 | 1 | open |
-| T3 | An audit check misreads a shell builtin's look-alike forms (clustered or valued options, printing or unsetting forms, `-v` after printf's format) | a line in `.claude/chain/audit_run.py`'s docstring: each builtin a check parses gets test cases for those forms | #168, #179 | 2 | open |
-| T4 | A new exception to a rule isn't named where the rule is documented | a pr-ready line: each allow-list entry or exception a PR adds is named where the rule is stated (the docstring, docs/CHAIN.md's audit table) | #168, #190 | 2 | open |
-| T5 | An agent design takes a reply in chat as the user's approval | a skill-writing checklist line: who may approve, and through which channel the server can't forge | #169 | 1 | open |
-| T6 | A privacy rule names some outputs or data kinds and misses one (a room reply, a `user_id`) | one shared list of private data kinds and outputs that skills cite instead of their own | #169 | 1 | open |
-| T7 | A fix brief and its commit say the red test is in the brief commit, after the fold moved it into the fix commit | fix-brief: say "fails at the brief commit; the fold moves it into the fix commit", or the fold rewords the brief commit's subject | #170 | 1 | open |
-| T8 | A case the fix newly reaches has no test (a stored file that does not read) | fix-brief rule: a test item for each unchanged case the fix newly reaches | #170 | 1 | open |
-| T9 | A table test runs its cases without `t.Run` | a builder-prompt line: each table case in `t.Run`, named | #170 | 1 | open |
-| T10 | A doc comment not updated for the behavior the change adds | a builder-prompt line: update the doc comment of each function whose behavior changes | #170, #172 | 2 | open |
-| T11 | A test pins behavior a BACKLOG bug entry calls wrong, without saying so | a builder/fixer-prompt line: a test that pins a known bug's behavior names its BACKLOG entry | #170 | 1 | open |
-| T12 | A periodic tick runs faster than the text it redraws can change (a 1 s countdown that reads `at 15:04`) | a builder-prompt line: a tick's period follows the finest unit its text shows | #172 | 1 | open |
-| T13 | A UI action's call into the session (which client method it makes) has no test; only the asks it records are tested | a brief line: each new UI-to-session call is tested through a fake session | #172 | 1 | open |
-| T14 | A wrap or line-break helper's edge case (a word longer than the width) pushes a line past the width | a property test for every wrap helper: no line wider than its width | #172 | 1 | open |
-| T15 | Server text cut by runes, which can split a grapheme cluster | an archtest: no `[]rune(` cut of text in `internal/ui`; cut with sanitize's cluster-aware helpers | #172 | 1 | open |
-| T16 | A fix gates one reader of shared state, not its sibling (the row's page, but not `loadStamp`) | a fixer-prompt line: when gating a field, grep each of its readers | #172 | 1 | open |
-| T17 | A hook's text match misses a form sh rewrites before it runs (a name split by a backslash-newline) | a line in the hooks' docstrings: match against the text after sh's own rewrites (line continuations joined with nothing between), with a test per form | #171 | 1 | open |
-| T18 | A broad guard refuses a harmless call with a message that doesn't say what matched | a hooks rule: each refusal message names the word or form that matched | #171 | 1 | open |
-| T19 | A commit meant to carry no code (an `amend!` reword) is not checked to carry none | a fold check that an `amend!` commit changes no file (now in slice-build) | #173 | 1 | open |
-| T20 | A doc's command runs a bare tool where the Makefile pins its version (govulncheck) | a docs rule: give the make target or the Makefile's pinned command, never the bare tool | #173 | 1 | open |
-| T21 | Results merged across an agent's reruns are appended without a dedup (the same question twice) | a script rule: what is merged across reruns is keyed by its item id | #173 | 1 | open |
-| T22 | Two parts compute the same path each on their own (the aprond checkout, in the builder prompt and the audit) | one helper both call (here `gates.server_repo`) | #173 | 1 | open |
-| T23 | A path guard checks containment one way only (contains the checkout, not inside it) | a line in the audit's docstring: each path guard is tested both ways | #173 | 1 | open |
-| T24 | A step that fails after its side effect reports the state as before it (a fold that rewrote the branch, then failed, said "as it was") | a script rule: mark the side effect when it happens (a marker line), and report from the marker, not the exit code | #175 | 1 | open |
-| T25 | A retry loop over an external command has no progress check (rebase --continue refused the same way each round) | a script rule: a loop over an external command stops when a round changes nothing | #175 | 1 | open |
-| T26 | A script's git inherits user config that reaches outside its scratch (rebase.updateRefs moving other branches) | a script rule: pass `-c <setting>=false` for each git setting that can move refs or run programs, in every rebase it runs, real or rehearsed | #175, #186 | 2 | open |
-| T27 | Git output parsed as text handles plain paths and text hunks only (a path with a space, a binary or mode-only change) | a script rule: take paths from git's `-z` output, and test each parser with a space, a binary and a mode change | #175, #180 | 2 | open |
-| T28 | A doc's command assumes a folder exists (mktemp in a folder not made yet) | a docs rule: a command that writes under a folder makes it first (`mkdir -p`) | #175 | 1 | open |
-| T29 | A commit's docs cite a section that a later commit of the PR adds | pr-ready's commit layout check: each doc section a commit cites exists at that commit | #175 | 1 | open |
-| T30 | A local copy of remote state taken as current (a remote-tracking ref of a deleted branch) | a script rule: ask the remote when it was just fetched; use local refs only without a fetch, and say how to refresh them | #175 | 1 | open |
-| T31 | A recovery step (skip, continue) taken on a condition broader than the case it is for | a script rule: each recovery step tests the case's own signal (rerere's output), and stops otherwise | #175 | 1 | open |
-| T32 | A test relies on the machine it runs on (no repository above the temp folder, a git new enough for a flag) | a test rule: a test builds or names what it needs (a path that doesn't exist, its own repository) and skips with the reason when the tool can't | #176 | 1 | open |
-| T33 | An error blames the input for a limit of the tool (a SHA-256 commit id called "not a commit id") | a review line: an error that refuses valid input names the tool's limit, not a fault in the input | #176 | 1 | open |
-| T34 | A bug write-up names a cause or an arrival route from log fields without reading the code that set them (a divider "ignored" a cursor it uses only when lower; "live" for a recovery turn) | a bug-report skill line: before drafting, check each claimed cause against the code, and each route against the run's lines around it | #177 | 1 | open |
-| T35 | A figure in a write-up left unexplained (2 counted, then 15 unread) | a bug-report skill line: each number in a draft says which step produced it | #177 | 1 | open |
-| T36 | A bug sighting added under the wrong bullet (Fix instead of Where seen) | a bug-report skill line: a sighting goes under **Where seen**; **Fix** holds only the route and what the fix covers | #177 | 1 | open |
-| T37 | A BACKLOG entry's fix scope widens without its NOTES "Known bug" item and waiting brief | a bug-report skill line: a sighting that widens a fix names the NOTES item and brief to update, in the PR or as a Deferred line | #177 | 1 | open |
-| T38 | The audit carries state (a `cd`) out of code that runs in a subshell or may not run (a coprocess, the branch of an `if` not taken) | a line in `.claude/chain/audit_run.py`'s docstring: each construct a parse change reaches gets a test of the cwd and variables after it (a branch, a loop, a subshell) | #179 | 1 | open |
-| T39 | A fix narrows a check further than the bug needs (dropped 3-character host names when whole-name matching alone fixed "macOS") | a review line: each case a fix stops checking is named in the PR, with why the bug needs it | #178 | 1 | open |
-| T40 | A user doc keeps a claim the change made false (refused "anywhere in the report" after matching became whole-name) | a pr-ready line: grep the docs for the changed behavior's old wording | #178, #186 | 2 | open |
-| T41 | An escape pattern doesn't check whether its escape character is itself escaped (`\\n` read as `\n`) | a test rule: each escape pattern is tested with its escape character escaped | #178 | 1 | open |
-| T42 | A refusal check reads text its redaction never touched (a comment's scenario labels) | a review line: a refusal check and its redaction read the same text | #178 | 1 | open |
-| T43 | A skill names a doc section or repo path that isn't there as written (a stale CHAIN.md heading, `handcheck.conf` without its folder) | an archtest: each quoted CHAIN.md section name and repo path in `.claude/skills/` exists | #180 | 1 | open |
-| T44 | A skill's command or template hard-codes one case of several (`-b fix/<slug>` for a chore item, `fix(chain)` for every subject) | a skill-writing line: a template names each case (`<fix\|chore>/<slug>`) | #180 | 1 | open |
-| T45 | A step calls a tool without its limits (AskUserQuestion with fewer than two options) | a skill-writing line: a step that asks says what to do with one option or none | #180 | 1 | open |
-| T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
-| T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
-| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180, #188, #189, #191 | 4 | R60 |
-| T49 | A list of names in a rule reads as complete but leaves out ones in use (branch prefixes `docs/`, `ci/`, `tools/`) | a review line: a list in a rule says "e.g." or is checked against what the repo uses | #181, #189, #190 | 3 | R61 |
-| T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181, #185, #191 | 3 | R62 |
-| T51 | The same placeholder named two ways across docs (`<topic>` in CLAUDE.md, `<slug>` in skills) | a docs rule: one placeholder word per concept, named in CLAUDE.md | #181 | 1 | open |
-| T52 | A write-up cites a line, a range or a count that doesn't match the code (a range that runs into the next function, a closure count) | a repo-health agent line: take each function's start and end lines from a tool's output (`gocognit`/`go/ast`), never by reading, and re-count each count before the commit | #182, #185 | 2 | open |
-| T53 | One reason given to a group of items it fits only some of | a review-writing line: each item in a "not worth doing" or "declined" list gets its own reason, checked against that item | #182, #189 | 2 | open |
-| T54 | A doc names a plan id that an open branch has already renamed | a review-writing line: before naming the next slice, read the PLAN row on its open branch as well as on main | #182 | 1 | open |
-| T55 | A number reused across documents for a different item (#6 in two reviews) | a docs/health/README line: numbers are per review; cite another review's item as `<date> #n` | #182 | 1 | open |
-| T56 | A summary line contradicts the detail below it ("none taken up" while the carry-over lists parts done) | a review-writing line: re-read the verdict against each section before the commit | #182 | 1 | open |
-| T57 | An audit message names one reading of a word that has two (an unread env name that may be a command: `env "$GIT" push`) | a line in `.claude/chain/audit_run.py`'s docstring: a warn for an ambiguous word names each reading | #183 | 1 | open |
-| T58 | The audit's chosen reading of an ambiguous word can give a false flag (`env "$RUNNER" git push` checked as git push, though only RUNNER ran) | audit both readings and report a flag found only in the second as a warn | #183 | 1 | open |
-| T59 | A doc for the Pages site uses markdown the site's `inline()` draws as text (links in a health Decision line) | a pages-index check that warns on `[text](url)` in a field it draws with `inline` | #185 | 1 | open |
-| T60 | A doc names a function without its receiver or file where two share the name (`readToken`) | a review-writing line: grep `func <name>` for each name a doc gives, and add the receiver or file when there are two | #185 | 1 | open |
-| T61 | A script's subprocess failure raises a traceback where its sibling calls return a problem line (`git diff --cached` with `check=True` beside a checked `rev-parse`) | a script rule: every subprocess call in a checker reports a failure the same way, as a problem line | #186 | 1 | open |
-| T62 | A procedure's prose gains a step its command block doesn't run (`--staged` in the text, not in the snippet) | a skill-writing line: a step added to a procedure goes into its command block too | #186 | 1 | open |
-| T63 | A helper left in place after the change stops calling it, kept alive only by its test (`named()`) | a hooktest check for functions in `.claude/chain/` called only from tests | #186 | 1 | open |
-| T64 | A regression test's comment names a case its body doesn't build (C16's `design §6.4`, tested with `plan`) | a test rule: a regression test reproduces the shape of the case its comment cites | #186 | 1 | open |
-| T65 | A one-per-name rule satisfied by two entries with the same ref (an exact name and a prefix covering it) | a check rule: a rule of "each X cited once" also refuses two citations of one X | #186 | 1 | open |
-| T66 | Code implementing a NOTES interim answer cites only the brief decision, not its `// Nxx:` number | a builder-prompt line: the brief's NOTES rows are listed, and code implementing one cites `// Nxx:` | #187 | 1 | open |
-| T67 | A PLAN row's scope or status left stale after the slice changes what it does | a validator item: the PLAN row's scope matches the brief's decisions as built | #187, #191 | 2 | open |
-| T68 | Two BACKLOG items plan the same work without naming each other (a Ghostty recording in both) | a backlog-writing line: grep BACKLOG for the work before adding an item, and link the two | #188 | 1 | open |
-| T69 | A new BACKLOG item without the fields the file's header asks for (Why later, Done when) | an archtest or pages-index check of each BACKLOG item's fields | #188 | 1 | open |
-| T70 | A CI proposal adds an event without saying how the workflow's matrix and concurrency group treat it (macOS skipped, a per-ref group that never cancels a queue run) | a review line: a new workflow trigger names the matrix and concurrency outcome for that event, read from the workflow | #189 | 1 | open |
-| T71 | A vendor's availability rule stated narrower or wider than the vendor states it (merge queues: public org repositories, private only with Enterprise Cloud) | a docs line: a product's plan or availability rule is quoted from its docs with the date read | #189 | 1 | open |
-| T72 | A doc says a credential "changes" without saying what must be redone (a fine-grained token re-made with the new owner) | a docs line: each credential a change affects names the step that renews it | #189 | 1 | open |
-| T73 | A BACKLOG item filed under a section whose heading it doesn't fit (a repository move under "Any time (small, independent)") | a BACKLOG intro line: an item tied to a later section's work goes in that section | #189 | 1 | open |
-| T74 | A doc states a usage habit as if it were the setting ("auto-merge allowed for the user's own PRs") | a review line: a setting's scope is described as GitHub defines it, a habit as a habit | #189 | 1 | open |
-| T75 | A static scan for readers recognizes only some of the forms the code uses to name a path (a `filepath.Join` of separate names) | a test rule: a scanner's tests seed each form the repo uses, found by grep | #190 | 1 | open |
-| T76 | A static scan counts a name the code only creates or writes as a read (`os.MkdirAll` on a docs folder) | a scanner rule: a literal counts only as the argument of a read call, or its writers are listed as exceptions | #190 | 1 | open |
-| T77 | A test sets an environment variable the code under test no longer reads, which would hide a missing mapping | a test rule: a test of a script sets only the variables the script reads | #190 | 1 | open |
-| T78 | A test that two copies stay alike compares only part of the copy (the script, not its env and checkout) | a test rule: a copy-alike test compares the whole duplicated block | #190 | 1 | open |
-| T79 | A doc says a new behavior works "as X does" where X does so only in some of its cases (`Up` picks the bottom row, a pending row first) | a review line: an "as X does" comparison is checked against each of X's code paths | #191 | 1 | open |
-| T80 | A guide states a planned behavior as current, unmarked (a path "protected" before the hook protects it) | a docs line: every sentence about what a later PR adds carries *(planned)*, and a review checks each claim about a tool against the tool | #192 | 1 | open |
-| T81 | A guide restates a rule from CLAUDE.md or a skill and the restatement drifts (the nit budget, when a hand check is due, the branch list) | a docs line: a guide points to the rule's home instead of restating it, or a review checks each restated rule against its source | #192 | 1 | open |
-| T82 | A doc generalizes over a list where only some items fit ("the format is at the top of each section", "each arrives as a backlog entry") | a review line: each "each" or "every" claim is checked against every item it covers | #192 | 1 | open |
-| T83 | A rule that relaxes a safeguard doesn't say what still catches what it used to (merging without updating, and two green PRs that break main together) | a review line: a relaxed rule names what now catches the case it let through | #192 | 1 | open |
+The nit patterns moved to `docs/review/patterns/` on 2026-12-11, one
+file per pattern, with their sightings; each PR now writes its nits to
+`docs/review/nits/<branch>.md` (CONTRIBUTING.md, "Review standards and
+nits"). Each pattern keeps its old number as its T-number field, so the
+numbers merged PRs cite still lead somewhere:
+
+```sh
+python3 -I -B .claude/chain/nits.py find T12   # prints the pattern's file
+make nits                                      # every pattern's sightings
+```
+
+Nothing writes here any more.

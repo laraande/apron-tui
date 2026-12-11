@@ -100,7 +100,10 @@ bug and the thread-edit bug both show a wrong divider).
 - **Not found:** draft a new entry in the format at the top of the
   section: a `###` title saying what goes wrong, then **What goes
   wrong**, **Where seen**, **Severity**, **Fix** (with its route: fix
-  lane for `internal/` and `cmd/`, a hand PR for tooling).
+  lane for `internal/` and `cmd/`, a hand PR for tooling). It goes at
+  the end of the Bugs section, never in the middle: two PRs that each
+  add one at the end conflict only in their last lines, and the order
+  shows which came first.
 
 ## 5. Show the draft
 

@@ -10,12 +10,13 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest conform handcheck pi
+.PHONY: help check lint hooktest nits conform handcheck pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
+	@echo "make nits                 every nit pattern's sightings, most first; \"due\" = open at three (docs/review/)"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
 	@echo "make handcheck            the hand-check scenarios this checkout adds or changes, as it is"
 	@echo "make handcheck PR=73      the scenarios pull request 73 adds or changes, built at its head (no switch)"
@@ -49,6 +50,10 @@ hooktest:
 	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
 	python3 -I -B -m unittest discover -s .claude/chain -p 'test_*.py'
 	node .claude/chain/test_slice_build.mjs
+
+# CONTRIBUTING.md, "Review standards and nits".
+nits:
+	@python3 -I -B .claude/chain/nits.py count
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \

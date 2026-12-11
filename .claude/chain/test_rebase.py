@@ -351,6 +351,8 @@ class RebaseTest(unittest.TestCase):
         code, _, err = self.run_it()
         self.assertEqual(code, 2)
         self.assertIn("merge main in", err)
+        # CONTRIBUTING.md: an open PR takes main in only when it conflicts.
+        self.assertIn("only if it conflicts", err)
 
     def test_a_stale_remote_ref_does_not_refuse_after_a_fetch(self):
         # Re-check: a branch GitHub deleted (merged) and made again under its

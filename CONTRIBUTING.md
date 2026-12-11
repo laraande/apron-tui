@@ -6,8 +6,7 @@ it, doing it, and getting it merged without stepping on anyone else.
 
 > The workflow changes in phases (below). This guide gives phase 1's
 > rules as the current ones; parts marked *(planned)* come
-> with phase 1's tooling PRs, and until then `docs/chain/nits.md` works
-> as it does today. Phases 2 and 3 are the planned direction. The open
+> with phase 1's tooling PRs. Phases 2 and 3 are the planned direction. The open
 > points at the end are not decided yet.
 
 Who decides what (accepting backlog entries, scheduling, reviewing and
@@ -41,9 +40,9 @@ taken when it is needed:
 | Bugs and requests not yet scheduled | `docs/BACKLOG.md` (Linear from phase 2) | any PR adds an entry; the PR that does the work removes it |
 | Spec questions and their interim answers | `NOTES.md` (the Tracker) | the PR whose code implements the answer |
 | Briefs for slices and fixes | `docs/briefs/` | the first commit of the slice or fix branch |
-| Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` *(planned)* | the PR that adopts a rule |
-| Nits a review found | `docs/review/nits/<branch>.md`, one file per PR *(planned)* | that PR only |
-| Nit patterns: what a nit is an instance of | `docs/review/patterns/<slug>.md`, one file each *(planned)* | the PR that first sees it |
+| Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` | the PR that adopts a rule |
+| Nits a review found | `docs/review/nits/<branch>.md`, one file per PR | that PR only |
+| Nit patterns: what a nit is an instance of | `docs/review/patterns/<slug>.md`, one file each | the PR that first sees it |
 | Proposed changes to the build chain | `docs/chain/proposals.md` | the sweep that proposes one; the PR that applies it |
 
 ## Finding work
@@ -65,18 +64,22 @@ ranks them and hides those already being worked on.
 
 ## Saying you're on it
 
-For a tooling or docs item, open a draft PR when you start, so other
-sessions can see it:
+For a tooling or docs item, push the branch when you start, before
+any commit, and open a draft PR once it has its first commit (GitHub
+won't open a PR with no commits), so other sessions can see it:
 
 ```sh
-git push -u origin chore/<slug>
-gh pr create --draft --fill
+git push -u origin chore/<slug>     # at the start: the claim
+gh pr create --draft --fill         # after the first commit
 ```
 
-`tools-session` hides an entry when an open PR touches its files, or
-when a local branch or worktree carries its slug (`fix/<slug>`,
-`chore/<slug>`, `../apron-tui-<slug>`). A local worktree is only seen on
-the machine it's on; a draft PR is seen everywhere.
+`tools-session` does both, and hides an entry when an open PR touches
+its files, or when a worktree, a local branch or a branch on origin
+carries its slug (`fix/<slug>`, `chore/<slug>`, `../apron-tui-<slug>`),
+unless that branch's PR is closed or merged.
+A local worktree is only seen on the machine it's on; a pushed branch
+or a draft PR is seen everywhere. At the end of a session, `handoff`
+pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
 and `main` is merged in only on a conflict (below, "Pull requests and
@@ -134,7 +137,7 @@ holds tokens, private server addresses or machine names.
 
 The rules for writing and reviewing code (each table case in `t.Run`,
 no cutting server text by runes, a refusal message names what matched)
-are in `docs/review/STANDARDS.md` *(planned)*, grouped by area: Go,
+are in `docs/review/STANDARDS.md`, grouped by area: Go,
 tests, scripts and hooks, docs, skills. Each rule names the check that
 enforces it, if one does. Reviewers, people and agents, read it before
 a review, and the review prompts cite it.
@@ -144,13 +147,13 @@ isn't worth holding the PR for, but may be worth preventing for good.
 The loop:
 
 1. **Record.** Each PR writes its nits to `docs/review/nits/<branch>.md`
-   *(planned)*, one line each, tagged with the pattern it is an instance
+   (format: `.claude/chain/nits.py`), one line each, tagged with the pattern it is an instance
    of. A nit's id is `<branch>-<n>`; there is no shared counter.
 2. **Pattern.** A pattern is `docs/review/patterns/<slug>.md`: what goes
    wrong, and what could prevent it. The first PR to see one creates its
    file; later PRs only tag their nits with its slug, so they never edit
    it.
-3. **Count.** `make nits` *(planned)* counts each pattern's sightings
+3. **Count.** `make nits` counts each pattern's sightings
    across PRs.
 4. **Propose.** At three sightings the pattern is proposed. The
    maintainer accepts or declines it (MAINTAINING.md).
@@ -159,15 +162,16 @@ The loop:
    the fix is a line in the build chain's prompts, it goes to the chain's
    proposals instead.
 
-`docs/review/` is protected like `docs/chain/` *(planned)*: a run of
+`docs/review/` is protected like `docs/chain/`: a run of
 the build chain may not change it, so an agent can't weaken a standard
 it is reviewed against. The same goes for this guide and
 MAINTAINING.md.
 
-The 79 patterns of `docs/chain/nits.md` move to `docs/review/patterns/`
-with their sightings, so their counts carry over; each keeps its old
-number (T1, T2, …) as a field, so the numbers cited in merged PRs still
-lead somewhere.
+The 83 patterns of the old `docs/chain/nits.md` moved to
+`docs/review/patterns/` on 2026-12-11 with their sightings, so their
+counts carried over; each keeps its old number (T1, T2, …) as a field,
+so the numbers cited in merged PRs still lead somewhere
+(`python3 -I -B .claude/chain/nits.py find T12`).
 
 ## Build chain proposals
 
@@ -194,7 +198,7 @@ What CI runs depends on what the PR changes:
 | The PR changes | CI runs | About |
 |---|---|---|
 | Only Markdown that `docs-coupled.txt` doesn't list (`docs/BACKLOG.md`, most docs) | `go test ./internal/archtest` | under a minute |
-| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, later `docs/review/`) | only the tests that read them *(planned; today the full CI)* | under a minute |
+| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, `docs/review/`) | only the tests that read them *(planned; today the full CI)* | under a minute |
 | Anything else, including `CLAUDE.md`, `.claude/` and `README.md` | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
 
 Which file needs which tests is listed in
@@ -227,18 +231,19 @@ Agents follow the same rules, through three layers:
 If this guide and the tooling disagree, the tooling is wrong; fix it, or
 change the guide in the same PR.
 
-## Phase 1 tooling *(planned)*
+## Phase 1 tooling
 
 Phase 1 lands in four PRs, in this order; the last three are entries
 in `docs/BACKLOG.md`, worked with the `tools-session` skill:
 
-1. **These guides**, with CLAUDE.md pointing here and its merge-`main`
+1. **These guides** *(done, #192)*, with CLAUDE.md pointing here and its merge-`main`
    rule, and the README linking both guides.
-2. **Nits to `docs/review/`**:
+2. **Nits to `docs/review/`** *(done)*:
    - `.claude/chain/nits.py` reads the per-PR nits files and the pattern
-     files and counts sightings (`make nits`); `proposals.py` promotes a
-     pattern to `STANDARDS.md` or to a chain proposal;
-   - a one-off migration moves the 79 patterns of `docs/chain/nits.md`,
+     files and counts sightings (`make nits`, which marks an open pattern
+     `due` at three; the maintainer decides between `STANDARDS.md` and a
+     chain proposal, and nothing is promoted on its own);
+   - a one-off migration moves the 83 patterns of `docs/chain/nits.md`,
      keeping each T-number;
    - the skills that write or read nits follow: `pr-ready` (the PR's
      nits file, `STANDARDS.md` for the reviewers, the merge-`main`
@@ -251,7 +256,7 @@ in `docs/BACKLOG.md`, worked with the `tools-session` skill:
      MAINTAINING.md;
    - `docs/CHAIN.md` follows, with `rebase.py`'s refusal message (merge
      `main` in only on a conflict).
-3. **A `maintain` skill** for the maintainer: read-only, it reports what
+3. **A `maintain` skill** *(planned)* for the maintainer: read-only, it reports what
    waits on the maintainer and acts on nothing:
    - pull requests ready to merge, in a suggested order (small and
      docs-only first), with conflicts, Deferred findings, and whether
@@ -264,7 +269,7 @@ in `docs/BACKLOG.md`, worked with the `tools-session` skill:
 
    From phase 2 it reads Linear's Triage and Needs decision views
    instead.
-4. **Planning files run only the tests that read them** (low priority):
+4. **Planning files run only the tests that read them** *(planned, low priority)*:
    `docs-coupled.txt` names a test command for each file, and CI's docs
    job runs those instead of the full CI.
 

@@ -5,7 +5,7 @@ skills. Read only: the skills edit the ledger, this checks and reads it.
 
     proposals.py status [--ledger F] [--runs D]   retros since the last sweep; says when one is due
     proposals.py check  [--ledger F]              the ledger's format; exit 1 on a problem
-    proposals.py open   [--ledger F]              the open proposals, most often proposed first
+    proposals.py open   [--ledger F] [--review D] the open proposals, most often proposed first
 
 The ledger is a repo file, docs/chain/proposals.md (by default the one in
 the checkout this script is in, whatever the cwd); the retros it counts
@@ -22,8 +22,11 @@ stay local, in ~/.local/state/apron-tui/chain/runs/:
     - 2026-12-10: 2026-12-10-M2.3f-wf_077ac3cc-e6b, 2026-12-10-M2.3e-wf_4e964f51-a54
 
 Runs: the ids of the runs whose retros proposed it, Count: how many.
-A row from a nit pattern (docs/chain/nits.md, nits.py) has its T id
-alone as Runs, and that pattern's count as Count (nits.py checks both).
+A row from a nit pattern (docs/review/patterns/, nits.py) has
+`patterns/<slug>` alone as Runs, and as Count the pattern's sightings
+when it was proposed: later sightings don't edit this ledger, and `open`
+reads them from docs/review/ (nits.py checks the row and the pattern's
+status name each other).
 A `|` inside a cell is written `\\|`.
 Status: open, applied #<PR>, or declined <YYYY-MM-DD>[: why]. Swept: one
 line per sweep, the retro files (without .md) it read. A retro in the
@@ -54,7 +57,7 @@ SWEEP_EVERY = 5  # the user, 2026-12-10
 HEADER = ["#", "Proposal", "Where", "Runs", "Count", "Status"]
 ROW_ID = re.compile(r"R[1-9][0-9]*")
 RUN_ID = re.compile(r"wf_[0-9a-z]+-[0-9a-z]+")  # never a retro's -2
-NIT_ID = re.compile(r"T[1-9][0-9]*")  # a row from a nit pattern (nits.py)
+PATTERN = re.compile(r"patterns/[a-z0-9]+(-[a-z0-9]+)*")  # a row from a nit pattern (nits.py)
 RETRO_RUN = re.compile(r".*-(wf_[0-9a-z]+-[0-9a-z]+)(-[0-9]+)?")
 STATUS = re.compile(r"open|applied #[1-9][0-9]*|declined \d{4}-\d{2}-\d{2}(: .+)?")
 SWEPT = re.compile(r"- (\d{4}-\d{2}-\d{2}): (.+)")
@@ -96,12 +99,13 @@ def parse(text):
                 problems.append("line %d: id %r is not R<n>" % (n, row["#"]))
             if not row["Proposal"]:
                 problems.append("line %d: no proposal" % n)
-            nit = len(runs) == 1 and NIT_ID.fullmatch(runs[0])
+            nit = len(runs) == 1 and PATTERN.fullmatch(runs[0])
             if nit:
                 if not re.fullmatch(r"[1-9][0-9]*", row["Count"]):
                     problems.append("line %d: Count %r is not a number" % (n, row["Count"]))
             elif not runs or not all(RUN_ID.fullmatch(r) for r in runs):
-                problems.append("line %d: Runs must be run ids (wf_...), comma-separated, or one nit pattern (T<n>)" % n)
+                problems.append("line %d: Runs must be run ids (wf_...), comma-separated, or one nit pattern "
+                                "(patterns/<slug>)" % n)
             elif len(set(runs)) != len(runs):
                 problems.append("line %d: a run is named twice" % n)
             if not nit and row["Count"] != str(len(set(runs))):
@@ -126,7 +130,7 @@ def parse(text):
     named = set(swept)
     for r in rows:
         for run in r["runs"]:
-            if NIT_ID.fullmatch(run):
+            if PATTERN.fullmatch(run):
                 continue
             if not any(run_of(s) == run for s in named):
                 problems.append("line %d: run %s is in no swept retro" % (r["line"], run))
@@ -196,9 +200,18 @@ def cmd_open(a):
     if problems:
         print("the ledger has problems: run proposals.py check")
         return 1
-    rows = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-int(r["Count"]), int(r["#"][1:])))
+    import nits  # here: nits imports this module
+    live = nits.counts(a.review) or {}
+
+    def count(r):
+        slug = r["runs"][0][len("patterns/"):] if PATTERN.fullmatch(r["runs"][0]) else None
+        return live.get(slug, int(r["Count"])) if slug else int(r["Count"])
+
+    rows = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-count(r), int(r["#"][1:])))
     for r in rows:
-        print("%-4s %s  %s  (%s)" % (r["#"], r["Count"], runlog.clean(r["Proposal"], 160), runlog.clean(r["Where"], 80)))
+        then = " (%s when proposed)" % r["Count"] if str(count(r)) != r["Count"] else ""
+        print("%-4s %d  %s  (%s)%s" % (r["#"], count(r), runlog.clean(r["Proposal"], 160),
+                                       runlog.clean(r["Where"], 80), then))
     return 0
 
 
@@ -210,6 +223,8 @@ def main(argv=None):
         s.add_argument("--ledger", default=LEDGER)
         if name == "status":
             s.add_argument("--runs", default=os.path.join(STATE, "runs"))
+        if name == "open":
+            s.add_argument("--review", default=os.path.join(REPO, "docs", "review"))
     a = p.parse_args(argv)
     return {"status": cmd_status, "check": cmd_check, "open": cmd_open}[a.cmd](a)
 
