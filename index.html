@@ -153,9 +153,9 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/168">#168</a></p><ul><li><b>Security review</b> (HEAD 73120e96, 4 files, +284 −66): a safety classifier cut its report short, so it gave directions without exact commands.</li><li><b>Code review</b> (<code>high</code>, same HEAD and diff):</li><li><b>Re-check</b> of the fixups (HEAD 462eb83f, 3 files, +66 −15):</li><li><b>Trying the change on the past runs</b> found 2 false flags from the new code (<code>submodule.&lt;name&gt;.url</code> at a local path).</li><li><b>Short review</b> of the changes after the re-check (the <code>print -v</code> fixup, the submodule url, the Bugs entries; HEAD 9fa9a615, 4 files, +455 −70):</li><li><b>Last review</b> of those two fixups (HEAD 57c058c0, 4 files, +75 −43 against 9fa9a615): no bugs added.</li><li><b>After the PR opened</b>, <code>docs(chain): nits T3, T4</code> records the nits above in <code>docs/chain/nits.md</code> (<code>nits.py check</code> and <code>proposals.py check</code> print nothing).</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/170">#170</a></p><ul><li><b>Checks:</b> <code>make check</code>, <code>GOOS=linux go vet ./...</code>, <code>make conform</code> and <code>go test -cover</code> all pass.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix or should-fix findings.</li><li><b>Code review</b> (high, with nits and pre-existing bugs included):</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>After the PR opened:</b> <code>docs(chain): nits T7–T11</code> records the nits in docs/chain/nits.md.</li><li><b>After CI:</b> <code>docs(backlog): tail --save will replace a tokenless guest, as login does</code> records your decision on C2 in its BACKLOG entry.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>70 runs: 61 passed, <span class="bad">2 failed</span> (vulncheck on <a href="https://github.com/laraande/apron-tui/actions/runs/48667855663">feat/reads-log</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/48667324395">main</a>), 5 cancelled, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>70 runs: 68 passed, 2 running · median 1 min</dd>
-  <dt>Conformance</dt><dd>20 runs: 18 passed, 1 cancelled, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>71 runs: 61 passed, <span class="bad">2 failed</span> (vulncheck on <a href="https://github.com/laraande/apron-tui/actions/runs/48667855663">feat/reads-log</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/48667324395">main</a>), 6 cancelled, 2 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>71 runs: 69 passed, 2 running · median 1 min</dd>
+  <dt>Conformance</dt><dd>21 runs: 18 passed, 2 cancelled, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 6 min, longest 1 h 52 min (<a href="https://github.com/laraande/apron-tui/pull/162">#162</a>)</dd>
  </dl>
 </article>
@@ -257,7 +257,7 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/99">#99</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high): 4 important, 3 nits, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no High or Medium; 3 Low, all fixed:</li><li><b>Re-check of the fixes</b>: everything above addressed.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>66 runs: 61 passed, 5 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>67 runs: 67 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>65 runs: 65 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 0 min (<a href="https://github.com/laraande/apron-tui/pull/80">#80</a>)</dd>
  </dl>
 </article>
