@@ -171,7 +171,7 @@ const cases = [
     'fixer reviews': [{ results: [Object.assign(fixed('C1'), { kind: 'bug' }), { id: 'C2', outcome: 'deferred', kind: 'gap', why: 'no user meets it before M3', candidate: 'fix' }] }],
     're-check': [rev()] }), { status: 'green', deferred: d => Array.isArray(d) && d.length === 1 && d[0].id === 'C2' && d[0].candidate === 'fix' && d[0].summary === 's' }],
   ['deferred without a candidate: stop', { from: 'gates' }, S({ 'code review': [revText([F('nit')])],
-    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'nit', why: 'later' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 deferred without a why and a candidate/ }],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'gap', why: 'later' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 deferred without a why and a candidate/ }],
   ['a question: interim answer, run goes on, asked at the end', { from: 'gates' }, S({ 'spec review': [rev([F('should-fix')])],
     'fixer reviews': [{ results: [{ id: 'P1', outcome: 'deferred_question', kind: 'gap', question: 'retry after a 429? (a) wait (b) drop', interim: 'wait', record: 'N120', fixup: 'abc1234' }] }],
     're-check': [rev()] }), { status: 'green', questions: q => Array.isArray(q) && q.length === 1 && q[0].record === 'N120' && q[0].fixup === 'abc1234', agents: 7 }],
@@ -186,20 +186,53 @@ const cases = [
       { id: 'S2', outcome: 'deferred_question', kind: 'gap', question: 'q', interim: 'i', record: 'N1', fixup: 'abc1234' }] }] }),
   { status: 'stopped', stage: 'Fix', reason: /security findings not fixed: S1 s; S2 s/ }],
   ['nits and records fixed without a failing test', { from: 'gates' }, S({ 'code review': [revText([F('nit'), F('nit', 'NOTES.md')])],
-    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', fixup: 'abc1234' }, { id: 'C2', outcome: 'fixed', kind: 'records', fixup: 'abc1235' }] }],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc1234' }, { id: 'C2', outcome: 'fixed', kind: 'records', fixup: 'abc1235' }] }],
     're-check': [rev()] }), { status: 'green', nits_over_budget: undefined }],
   ['a bug fixed without a failing test: stop', { from: 'gates' }, S({ 'code review': [revText([F('nit')])],
     'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'bug', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
   ['nits over the budget: logged and in the result, not a stop', { from: 'gates' }, S({ 'code review': [revText([1, 2, 3, 4, 5, 6].map(() => F('nit')))],
-    'fixer reviews': [{ results: [1, 2, 3, 4, 5, 6].map(i => ({ id: 'C' + i, outcome: 'fixed', kind: 'nit', fixup: 'abc123' + i })) }],
+    'fixer reviews': [{ results: [1, 2, 3, 4, 5, 6].map(i => ({ id: 'C' + i, outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc123' + i })) }],
     're-check': [rev()] }), { status: 'green', nits_over_budget: 6 }],
+  // The nit ledger (docs/chain/nits.md): a nit is fixed or dropped (deferred
+  // only when rated above minor), and each names its pattern for pr-ready.
+  ['nits fixed and dropped, each with its pattern, in the result', { from: 'gates' }, S({ 'code review': [revText([F('nit'), F('nit')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc1234' },
+      { id: 'C2', outcome: 'dropped', kind: 'nit', pattern: 'new: a log field as a number; prevented by: a builder line' }] }],
+    're-check': [rev()] }), { status: 'green', deferred: d => d.length === 0,
+    nits: n => n.length === 2 && n[0].outcome === 'fixed' && n[0].pattern === 'T1' && n[0].fixup === 'abc1234' && n[1].outcome === 'dropped' && n[1].source === 'code' && n[1].summary === 's' }],
+  ['a nit returned deferred is dropped, not a stop', { from: 'gates' }, S({ 'code review': [revText([F('nit')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'nit', pattern: 'T2', why: 'later' }] }],
+    're-check': [rev()] }), { status: 'green', deferred: d => d.length === 0, nits: n => n.length === 1 && n[0].outcome === 'dropped' && n[0].pattern === 'T2' }],
+  ['a nit without its pattern: stop', { from: 'gates' }, S({ 'code review': [revText([F('nit')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'dropped', kind: 'nit' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 a nit without its pattern/ }],
+  ['a nit with a malformed pattern: stop', { from: 'gates' }, S({ 'code review': [revText([F('nit')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', pattern: 'like T1', fixup: 'abc1234' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 a nit without its pattern/ }],
+  ['only a review nit may be dropped', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'dropped', kind: 'bug' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 dropped, but only a review's nit may be/ }],
+  ['a finding rated important dropped as a nit: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'dropped', kind: 'nit', pattern: 'T1' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 dropped, but the reviewer called it "important", not minor/ }],
+  ['a finding rated important deferred as a nit stays deferred, with its why', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'nit', pattern: 'T1', why: 'w', candidate: 'backlog' }] }], 're-check': [rev()] }),
+  { status: 'green', deferred: d => d.length === 1 && d[0].id === 'C1', nits: n => n.length === 1 && n[0].outcome === 'deferred' && n[0].severity === 'important' }],
+  ['a nit deferred without its pattern: stop', { from: 'gates' }, S({ 'code review': [revText([F('should-fix')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'nit', why: 'w', candidate: 'none' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 a nit without its pattern/ }],
+  ['a finding rated important deferred as a nit without a why: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'deferred', kind: 'nit', pattern: 'T1' }] }] }), { status: 'stopped', stage: 'Fix', reason: /C1 deferred without a why and a candidate/ }],
+  ['a red gate dropped: stop', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'dropped', kind: 'nit', pattern: 'T1' }] }] }),
+    { status: 'stopped', stage: 'Fix', reason: /G1 dropped, but only a review's nit may be/ }],
+  ['a re-check nit names its pattern too', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
+    're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [{ id: 'R1', outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc1239' }] }] }),
+  { status: 'green', nits: n => n.length === 1 && n[0].id === 'R1' && n[0].source === 're-check' }],
+  ['a re-check nit without its pattern: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
+    're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [{ id: 'R1', outcome: 'fixed', kind: 'nit', fixup: 'abc1239' }] }] }),
+  { status: 'stopped', reason: /R1 a nit without its pattern/ }],
   ['a red gate deferred: stop', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'deferred', kind: 'nit', why: 'w', candidate: 'none' }] }] }),
     { status: 'stopped', stage: 'Fix', reason: /G1 deferred: a red gate is fixed, never deferred/ }],
   ['needs_decision still stops (a brief decision)', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'gap', why: 'changes B2' }] }] }), { status: 'stopped', stage: 'Fix', reason: /needs a decision: C1: changes B2/ }],
   // C4: a reviewer's important finding fixed as a nit or records still needs its test.
   ['an important finding fixed as a nit: stop without a test', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
-    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
   ['records in Go code fixed without a test or a why: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'records', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
   // Re-check: a comment in Go code is records; with a why in proof it needs no test.
@@ -212,7 +245,7 @@ const cases = [
     're-check': [rev([F('high', 'internal/ui/x.go')])], 'fixer re-check': [{ results: [{ id: 'R1', outcome: 'fixed', kind: 'records', proof: 'comment only', fixup: 'abc1239' }] }] }),
   { status: 'stopped', reason: /R1 fixed without a test/ }],
   ['a label that only contains "low" or "nit" is not minor', { from: 'gates' }, S({ 'code review': [revText([F('important (unit test gap, below the fold)')])],
-    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'nit', pattern: 'T1', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C1 fixed without a test/ }],
   // C7: re-check findings (bugs fixes added) are not triaged: fixed, not a bug, or a stop.
   ['a re-check finding deferred: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
     're-check': [rev([F('high')])], 'fixer re-check': [{ results: [{ id: 'R1', outcome: 'deferred', kind: 'gap', why: 'w', candidate: 'fix' }] }] }),
@@ -377,10 +410,12 @@ for (const [name, a, script, want] of cases) {
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
   const fr = prompts['fixer reviews'] || '', fg = prompts['fixer gates'] || ''
   for (const w of ['not by the reviewer\'s label', 'Nits: fix at most 5 in this run, about 15 minutes in all (5 left)', '`deferred_question`',
+    'the rest are `dropped` (never `deferred`)', 'Only a finding the reviewer called minor (nit, minor, low, style, cosmetic, trivial) may be dropped', 'For every nit, fixed, dropped or deferred, give `pattern`', 'the id of the matching row in docs/chain/nits.md', 'Never edit docs/chain/nits.md',
     'Return `needs_decision` only when a fix would change one of the brief\'s agreed decisions (B1, B2, ...)', 'a docs/BACKLOG.md item']) {
     if (!fr.includes(w)) probs.push('fixer reviews: no "' + w + '"')
   }
   if (fg.includes('not by the reviewer\'s label') || !fg.includes('`needs_decision`, with the question')) probs.push('fixer gates: triage rules where a gate must be fixed')
+  if (fg.includes('docs/chain/nits.md')) probs.push('fixer gates: nit patterns where no review ran')
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
     if (!p.includes('`git log -L<start>,<end>:<file> ' + B + '..HEAD`') || !p.includes('never just the first commit')) probs.push(l + ': no rule for the commit a fixup aims at')
     if (!p.includes("'" + l + "' commit C3 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')

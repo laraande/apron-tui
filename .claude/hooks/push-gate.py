@@ -60,8 +60,8 @@ MENTION = re.compile(r"\b(git|gh)\b", re.IGNORECASE)
 # change them. CLAUDE.md and CLAUDE.local.md count anywhere; the protocol
 # submodule pointer shows as the path "protocol". make reads GNUmakefile
 # before Makefile, and Go builds vendor/ and a go.work's modules without
-# go.sum's check. docs/chain/ holds the proposals ledger, whose rows only
-# the user declines.
+# go.sum's check. docs/chain/ holds the proposals and nit ledgers, whose
+# rows only the user declines.
 PROTECTED_FILES = {".mcp.json", "Makefile", "GNUmakefile", "handcheck/handcheck.conf",
                    "go.mod", "go.sum", "go.work", "go.work.sum", "protocol"}
 PROTECTED_DIRS = (".claude/", "tools/", ".github/", "vendor/", "docs/chain/")
