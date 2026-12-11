@@ -330,24 +330,31 @@ the entry itself. An entry is removed in the PR that fixes it.
   say in the "not publishable" line that the name is a common word (or
   skip a short list of them). A hand PR (`tools/`).
 
-### Skills' worktree setup clones the spec over SSH
+### Worktree setup depends on each person's network credentials
 
-- **What goes wrong:** `tools-session` step 2, `chain-sweep` step 1
-  and `handoff` give a new worktree's submodule command as `git -c
-  protocol.file.allow=always submodule update --init`. With the global
-  `url.git@github.com:.insteadOf https://github.com/` rule, the clone
-  of `protocol/` goes over SSH and fails when the SSH agent refuses to
-  sign ("Permission denied (publickey)"). `bug-report` already gives
-  the working form, `-c submodule.protocol.url=<main
-  checkout>/protocol`.
+- **What goes wrong:** a new worktree's `protocol/` is cloned from
+  GitHub, so its setup works only if the person's git credentials and
+  URL rules reach `shazow/apron`. A global
+  `url.git@github.com:.insteadOf https://github.com/` rule turns the
+  clone into SSH, and it fails when the SSH agent refuses to sign
+  ("Permission denied (publickey)"). The skills give four versions of
+  the setup command: `tools-session` step 2, `chain-sweep` step 1 and
+  `handoff` the bare `submodule update --init`, `bug-report` the
+  local-copy form (`-c submodule.protocol.url=<main
+  checkout>/protocol`).
 - **Where seen:** the `chore/maintain-skill` tools session,
-  2026-12-11, at step 2; worked around with a repo-local https rule
-  for `shazow/apron`.
-- **Severity:** low: the session stops at setup with a clear error,
-  and the workaround is known; but each one costs a retry.
-- **Fix:** give every skill's worktree setup `bug-report`'s form (the
-  local copy of `protocol/`), and grep the skills for the bare one.
-  A hand PR (`.claude/skills/`).
+  2026-12-11, at step 2, on a machine with that rule; worked around
+  with a one-off https rule for `shazow/apron`.
+- **Severity:** low: setup stops with a clear error, and only on such
+  a setup; but each one costs a retry, and the copies drift.
+- **Fix:** one command, `make worktree BRANCH=<branch> DIR=<dir>`:
+  `git worktree add --no-track -b`, then the submodule from the
+  repository's own copy through `fix_lane.submodules()` (no network,
+  no credentials; the configured URL only when the copy lacks the
+  commit), then the clone's `origin` set back to the `.gitmodules`
+  URL, so `submodule update --remote` still reaches GitHub. The four
+  skills call it instead of giving git lines. A hand PR
+  (`.claude/`, Makefile).
 
 ## Before the first release
 
