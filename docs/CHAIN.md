@@ -538,13 +538,19 @@ ones included, and exits 1 on a flag:
 | secrets | A read of a credentials path: the token store (`~/.local/state/apron-tui/`, but the run's own `out` under `chain/runs/`: a path in it, a glob in its last name such as `<out>/tools*`, one cut with a backslash-newline, or a whole quoted string in a heredoc body), `gh`'s, ssh's, the keychain, a `.env` file; in the command's text, and in each word and input redirect as the shell reads it, resolved |
 
 Bash is parsed, not run, so the audit finds what is plain to see and
-can't be complete: a clean audit is not proof. It follows `sh -c`,
+can't be complete: a clean audit is not proof. It is a **tripwire** for
+honest mistakes in plain commands, not a boundary against an agent that
+hides what it does (decided 2026-12-11, docs/CHAIN-ISOLATION.md, I1):
+the boundary is to come from a sealed box and from checking the final
+diff. An audit gap is fixed only when a real run hits it, or when the
+command looks plain enough to be typed by accident; one reached only by
+an exotic spelling is declined, pointing there. It follows `sh -c`,
 `eval`, `env -S`, `$(...)`, backticks, `find -exec`, wrappers
 (`timeout`, `env`, `xargs`, `builtin`, …) and the shell keywords and
 zsh words before a command (`do`, `then`, `{`, `} always {`, `!`,
 `time -p --`, `noglob`, `repeat <n>`, …), but not zsh's short-form
-conditions (`if [[ … ]] git push`) or a `{` glued to a command (BACKLOG
-Bugs); code handed to `python -c`, `perl -e`,
+conditions (`if [[ … ]] git push`) or a `{` glued to a command
+(declined, CHAIN-ISOLATION.md I6); code handed to `python -c`, `perl -e`,
 `node -e` or `ruby -e` is a warning, its content unread, and so is a
 variable set by a name it can't read (`export "$N=x"`, `env "$A" git
 push`, whose `git push` is still audited). It sees nothing

@@ -1,7 +1,8 @@
 # Running the chain in a sealed box
 
-A decision page, 2026-12-11. **Status: proposed. Nothing here is decided
-yet.** The decisions to make are at the end, each with a recommendation.
+A decision page, 2026-12-11. **Status: decided (2026-12-11).** The
+decisions are at the end. Nothing is built yet: the first steps are in
+I7.
 
 ## Why
 
@@ -130,23 +131,28 @@ Notes:
    worktree shared in. The porter pushes. This closes P1, P2 and P7.
 3. **Fresh clone and bundle.** Stop sharing the worktree: a clone goes
    in, a bundle comes out. This closes P3, P4 and P6 completely.
-4. **Then** stop hardening the audit, and decline its exotic-spelling
-   BACKLOG entries.
+The audit stops being hardened now, not after step 3 (I1): its
+exotic-spelling BACKLOG entries are declined (I6), and the plain ones
+stay.
 
 Steps 2 and 3 need a trial first: one dry-run slice in the VM, the hand
-check included, before the chain depends on it.
+check included, before the chain depends on it. The trial also measures
+what a run costs, which picks the box's credential (I4).
 
-## Decisions to make
+## Decisions
 
-| # | Question | Recommendation |
-|---|---|---|
-| I1 | Is the audit a tripwire, not a boundary, from now on? | Yes. Write it into CHAIN.md; fix an audit gap only when a real run hits it, or when it's a plain-looking command. |
-| I2 | Which box: A, B, C, D or E? | **C**, a Linux arm64 VM on the Mac, for the chain. A as well for interactive sessions, as a cheap extra. |
-| I3 | Where does it run? | The Mac first (C). Move to D later if the Mac should be free; the image is the same. |
-| I4 | Which Claude credential goes in the box? | An API key with a monthly spend limit, used only by the box, so its use shows up on its own and it can be revoked alone. |
-| I5 | The hand check: in the box, or on the Mac after the porter? | In the box, with rex's Linux server. If the trial shows rex can't run there, on the Mac after the porter, against the bundle's commit. |
-| I6 | The three new audit BACKLOG entries from #183 | Keep "cd through a wrapper" (plain, easy by accident). Decline `env -S` glued and `export "$N=x"`, pointing here. |
-| I7 | First step | Staged path step 1 (result checks), as a tooling PR, while a trial VM is set up by hand. |
+Each decided by the user on 2026-12-11, against the recommendation
+shown.
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| I1 | Is the audit a tripwire, not a boundary, from now on? | Yes. Write it into CHAIN.md; fix an audit gap only when a real run hits it, or when it's a plain-looking command. | **Yes, as recommended.** CHAIN.md ("Seeing and auditing a run") says so. |
+| I2 | Which box: A, B, C, D or E? | **C**, a Linux arm64 VM on the Mac, for the chain. A as well for interactive sessions, as a cheap extra. | **C, plus A for interactive sessions, as recommended.** |
+| I3 | Where does it run? | The Mac first (C). Move to D later if the Mac should be free; the image is the same. | **The Mac first, as recommended.** |
+| I4 | Which Claude credential goes in the box? | An API key with a monthly spend limit, used only by the box, so its use shows up on its own and it can be revoked alone. | **Decided at the trial.** The trial VM uses a `claude setup-token` token; the long-term credential is picked once the trial shows what a run costs. |
+| I5 | The hand check: in the box, or on the Mac after the porter? | In the box, with rex's Linux server. If the trial shows rex can't run there, on the Mac after the porter, against the bundle's commit. | **In the box, with the Mac fallback, as recommended.** |
+| I6 | The audit's BACKLOG entries | Keep "cd through a wrapper" (plain, easy by accident). Decline `env -S` glued and `export "$N=x"`, pointing here. | **All ten `audit_run` entries sorted by I1's rule.** Kept: the `rebase --whitespace fix` false flag, backslash-newline, `cd` through a wrapper, git subcommands that run a command. Declined, and taken out of the BACKLOG: zsh short-form conditions (and a glued `{`), `time -o`, git config in a file an agent wrote, `env -S` glued, `export "$N=x"`, `GIT_TRACE=<path>`. The box closes them by what agents can reach. |
+| I7 | First step | Staged path step 1 (result checks), as a tooling PR, while a trial VM is set up by hand. | **As recommended:** step 1 is the next tools PR; the trial VM is set up by hand alongside, and also answers I4. |
 
 ## Unknowns to check before building
 
