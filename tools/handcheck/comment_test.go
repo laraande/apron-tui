@@ -307,3 +307,24 @@ func TestHasWord(t *testing.T) {
 		}
 	}
 }
+
+// A comment that still names the machine (in any case) is not posted:
+// the published copy's leaks check, for the comment.
+func TestCheckPublicHostName(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	hostName = func() (string, error) { return "build-box.lan", nil }
+	userName = func() string { return "someuser" } // not the machine's ("runner" on CI)
+	if err := checkPublic("prompt \x1b[32mBuild-Box ~ %"); err == nil || !strings.Contains(err.Error(), "names this machine") {
+		t.Errorf("checkPublic: %v", err)
+	}
+	// What a comment holds anyway: words that hold the name, its
+	// placeholder, the runner's name and a stock host.
+	if err := checkPublic(scrubText("on macOS, build-boxes, me@Build-Box ~ %, the Mac's runner")); err != nil {
+		t.Errorf("checkPublic: %v", err)
+	}
+	hostName = func() (string, error) { return "Mac.localdomain", nil }
+	if err := checkPublic("the Mac's runner (mac) on macOS, me@Mac ~ %"); err != nil {
+		t.Errorf("checkPublic, stock host: %v", err)
+	}
+}
