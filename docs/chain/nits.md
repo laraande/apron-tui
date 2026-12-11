@@ -28,7 +28,7 @@
 | T24 | A step that fails after its side effect reports the state as before it (a fold that rewrote the branch, then failed, said "as it was") | a script rule: mark the side effect when it happens (a marker line), and report from the marker, not the exit code | #175 | 1 | open |
 | T25 | A retry loop over an external command has no progress check (rebase --continue refused the same way each round) | a script rule: a loop over an external command stops when a round changes nothing | #175 | 1 | open |
 | T26 | A script's git inherits user config that reaches outside its scratch (rebase.updateRefs moving other branches) | a script rule: pass `-c <setting>=false` for each git setting that can move refs or run programs, in every rebase it runs, real or rehearsed | #175 | 1 | open |
-| T27 | Git output parsed as text handles plain paths and text hunks only (a path with a space, a binary or mode-only change) | a script rule: take paths from git's `-z` output, and test each parser with a space, a binary and a mode change | #175 | 1 | open |
+| T27 | Git output parsed as text handles plain paths and text hunks only (a path with a space, a binary or mode-only change) | a script rule: take paths from git's `-z` output, and test each parser with a space, a binary and a mode change | #175, #180 | 2 | open |
 | T28 | A doc's command assumes a folder exists (mktemp in a folder not made yet) | a docs rule: a command that writes under a folder makes it first (`mkdir -p`) | #175 | 1 | open |
 | T29 | A commit's docs cite a section that a later commit of the PR adds | pr-ready's commit layout check: each doc section a commit cites exists at that commit | #175 | 1 | open |
 | T30 | A local copy of remote state taken as current (a remote-tracking ref of a deleted branch) | a script rule: ask the remote when it was just fetched; use local refs only without a fetch, and say how to refresh them | #175 | 1 | open |
@@ -44,3 +44,9 @@
 | T40 | A user doc keeps a claim the change made false (refused "anywhere in the report" after matching became whole-name) | a pr-ready line: grep the docs for the changed behavior's old wording | #178 | 1 | open |
 | T41 | An escape pattern doesn't check whether its escape character is itself escaped (`\\n` read as `\n`) | a test rule: each escape pattern is tested with its escape character escaped | #178 | 1 | open |
 | T42 | A refusal check reads text its redaction never touched (a comment's scenario labels) | a review line: a refusal check and its redaction read the same text | #178 | 1 | open |
+| T43 | A skill names a doc section or repo path that isn't there as written (a stale CHAIN.md heading, `handcheck.conf` without its folder) | an archtest: each quoted CHAIN.md section name and repo path in `.claude/skills/` exists | #180 | 1 | open |
+| T44 | A skill's command or template hard-codes one case of several (`-b fix/<slug>` for a chore item, `fix(chain)` for every subject) | a skill-writing line: a template names each case (`<fix\|chore>/<slug>`) | #180 | 1 | open |
+| T45 | A step calls a tool without its limits (AskUserQuestion with fewer than two options) | a skill-writing line: a step that asks says what to do with one option or none | #180 | 1 | open |
+| T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
+| T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
+| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180 | 1 | open |
