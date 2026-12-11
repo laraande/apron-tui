@@ -76,7 +76,10 @@ draws), not only what is out of scope.
    output trimmed to what matters, each conform mode's result line
    (`13 pass, 0 fail, …`), and the coverage of each package.
 2. **Code review** (general-purpose agent): invoke the `code-review` skill
-   at the table's level on the branch diff. Return its findings verbatim.
+   at the table's level on the branch diff, with `--include-nits
+   --include-pre-existing` (without them the skill leaves out the nits
+   the nit ledger counts and the bugs that become fix PRs). Return its
+   findings verbatim.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
