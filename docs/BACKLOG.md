@@ -1564,6 +1564,43 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   tools-session filters on When; the guides and the T73 rule describe
   the new layout; `test_maintain.py` passes against it.
 
+### A backlog and docs review
+
+- **What:** the docs drift from the code, the tooling and the decisions,
+  and nothing looks for it. The reviews of #192 found three kinds: a
+  Bugs entry waiting on the user without the "(the user decides)"
+  marker, whose decision had in fact been made (the tokenless guest in
+  `tail --save`, decided 2026-12-10); a rule restated in another doc
+  that no longer matched its source (nit pattern T81); and a doc saying
+  a script or hook does something it doesn't (T80).
+- **Proposal:** a read-only review, like a scrum backlog refinement,
+  that reports and changes nothing, with the user deciding each
+  finding. One agent per kind, in parallel: (1) each BACKLOG entry and
+  PLAN row checked against the decisions since (merged PRs, NOTES.md,
+  the entry's own "the user decides"): stale, done, or still waiting;
+  (2) each rule restated in a guide (CONTRIBUTING.md, MAINTAINING.md,
+  docs/CHAIN.md, README.md, the BACKLOG intro) checked against its home
+  (CLAUDE.md, a skill, docs/review/STANDARDS.md); (3) each claim a doc
+  makes about a script, hook or CI job checked against its code. Fixes
+  go in one docs PR; a restated rule is replaced by a pointer to its
+  home where that reads as well. Then, for prevention: an archtest in
+  `internal/archtest` that each repo path (a backticked path under a
+  top-level folder that exists) named in a living doc exists or is
+  marked *(planned)*, leaving out the records never edited after the
+  fact (docs/journal, docs/chain, docs/review/nits and patterns, the
+  docs/health reviews, docs/mockups); and a docs pass in the repo-health review at each
+  milestone boundary (`.claude/agents/repo-health.md` and
+  `docs/health/README.md`), so the review repeats.
+- **Why later:** after the BACKLOG layout change ("BACKLOG sections by
+  kind", or "A Kind field on every backlog entry" if the user takes
+  that one instead), which moves or rewrites every entry and the guides
+  that describe them; reviewing them before would be redone. The review
+  and its fixes are a docs PR on a `docs/` branch; the archtest and the
+  repo-health change a tooling PR on a `chore/` branch.
+- **Done when:** one review has run and its findings are fixed or
+  decided, the path archtest passes, and the repo-health agent and
+  docs/health/README.md include the docs pass.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
