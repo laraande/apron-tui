@@ -58,3 +58,5 @@
 | T54 | A doc names a plan id that an open branch has already renamed | a review-writing line: before naming the next slice, read the PLAN row on its open branch as well as on main | #182 | 1 | open |
 | T55 | A number reused across documents for a different item (#6 in two reviews) | a docs/health/README line: numbers are per review; cite another review's item as `<date> #n` | #182 | 1 | open |
 | T56 | A summary line contradicts the detail below it ("none taken up" while the carry-over lists parts done) | a review-writing line: re-read the verdict against each section before the commit | #182 | 1 | open |
+| T57 | An audit message names one reading of a word that has two (an unread env name that may be a command: `env "$GIT" push`) | a line in `.claude/chain/audit_run.py`'s docstring: a warn for an ambiguous word names each reading | #183 | 1 | open |
+| T58 | The audit's chosen reading of an ambiguous word can give a false flag (`env "$RUNNER" git push` checked as git push, though only RUNNER ran) | audit both readings and report a flag found only in the second as a warn | #183 | 1 | open |
