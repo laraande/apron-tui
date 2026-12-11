@@ -64,7 +64,8 @@ items are fixed or hidden. Then go to step 2.
    is any `git branch -r --list 'origin/fix/*' 'origin/chore/*'`,
    merged or not (a claim pushed before its first commit sits at
    `origin/main`'s tip and counts as merged), unless its newest PR
-   (`gh pr list --state all --head <branch> --json state`) is closed
+   (`gh pr list --state all --head <fix|chore>/<slug> --json state`,
+   the name without `origin/`) is closed
    or merged: a dropped claim's branch stays until a person deletes
    it. While any such `fix/audit-*` worktree, branch or claim exists,
    every `audit_run:` entry is hidden:

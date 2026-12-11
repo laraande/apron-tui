@@ -156,7 +156,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
 
 - When the review table calls for it: a short review of the fixup
   commits only (general-purpose agent), since fixes can add bugs. Fix
-  what it finds, as more fixups.
+  what it finds, as more fixups (plain commits on a pushed branch, as
+  in step 3).
 - Fold and rebase with `.claude/chain/rebase.py` (docs/CHAIN.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit, and
