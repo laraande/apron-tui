@@ -1001,9 +1001,13 @@ From lightest to heaviest:
   ```
 
   If main moved (the first command fails), the planner rebases the
-  branch onto `origin/main` and shows the user only the new
-  `briefCommit` for a go; main merges several PRs a day, and a moved
-  base stops the preflight (two runs of one fix did). If govulncheck
+  branch onto `origin/main` and shows the user the whole arguments
+  object again, with the new `briefCommit` (and the new `base`, when it
+  is a SHA), for a go; main merges several PRs a day, and a moved base
+  stops the preflight (two runs of one fix did). A go given before the
+  rebase, even one that says "use the new SHA", does not cover the new
+  values: the preflight's runner compares the arguments with the ones
+  the user approved, and refuses a difference (M2.4a3's first run). If govulncheck
   finds something, the run does not start: a vulnerability is fixed on
   main first, whatever branch it shows on. The same before a rerun.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on

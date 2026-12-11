@@ -25,12 +25,13 @@ by hand once, with rerere on, is replayed):
    --accept-changed yes.
 4. `go test ./...` on every rebased commit, oldest first; the first red
    one stops it.
-5. A fix branch (its first commit adds docs/briefs/fix-<slug>.md) whose
-   brief commit still carries the reproducing test: each test the brief
-   names must still fail at the rebased brief commit (fix_lane.py's red
-   rule), or the verdict is not_red (main fixed it, or changed what the
-   test needs). The JSON gives brief_commit, the rebased brief commit:
-   the next run's briefCommit.
+5. A fix branch (a commit adds docs/briefs/fix-<slug>.md) whose brief
+   commit still carries the reproducing test: each test the brief names
+   must still fail at the rebased brief commit (fix_lane.py's red rule),
+   or the verdict is not_red (main fixed it, or changed what the test
+   needs). The JSON gives brief_commit, the rebased commit of the last
+   brief change (a PLAN row edit may come before the brief's first
+   commit): the next run's briefCommit.
 
 A conflict rerere can't resolve stops it at once. Only when all of that
 passes is the branch moved (`git reset --keep`, the worktree being
@@ -68,6 +69,7 @@ import fix_lane  # noqa: E402
 import fold  # noqa: E402
 
 FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+BRIEF = re.compile(r"^docs/briefs/[^/]+\.md$")
 CHECK_BRIEF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "slice-brief", "check_brief.py")
 
 
@@ -188,7 +190,8 @@ def carry_mark(wt, scratch, branch, old_base, old_head, onto, new_head):
         return None, "none"
     # Not necessarily on the branch: the fold writes the head the reviews
     # saw, before its autosquash. The preflight's rules: base below the
-    # mark, and the same first commit (the brief's) after it.
+    # mark, and the same first commit (the brief's, or a PLAN row edit's
+    # before it) after it.
     if run_git(wt, "merge-base", "--is-ancestor", old_base, mark).returncode != 0:
         return None, "kept: the mark is not on this branch since its base"
     old = git(wt, "rev-list", "--reverse", "%s..%s" % (old_base, mark)).split()
@@ -196,7 +199,7 @@ def carry_mark(wt, scratch, branch, old_base, old_head, onto, new_head):
     if not old or not new_first or old[0] != git(wt, "rev-list", "--reverse", "%s..%s" % (old_base, old_head)).split()[0]:
         return None, "kept: the mark's first commit is not the branch's"
     if patch_id(wt, old[0]) != patch_id(wt, new_first[0]):
-        return None, "kept: the first commit (the brief's) changed"
+        return None, "kept: the branch's first commit changed"
     git(scratch, "checkout", "-q", "--detach", new_first[0])
     if len(old) > 1:
         r = run_git(scratch, "-c", "commit.gpgsign=false", "-c", "core.editor=true", "cherry-pick", "--allow-empty",
@@ -260,28 +263,37 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
         marks = [m.group(1) for m in map(RANGE_LINE.match, rd.splitlines()) if m]
         out["range_diff"] = "same" if marks and all(m == "=" for m in marks) else "differs"
         commits = git(scratch, "rev-list", "--reverse", "%s..%s" % (onto, new)).split()
-        # A fix whose brief commit still carries its reproducing test: that
-        # commit is red on purpose (fix_lane.py red), every later one passes.
-        out["brief_commit"] = commits[0] if commits else None
-        briefs = [f for f in git(scratch, "diff", "--name-only", "--no-renames", "--diff-filter=A", onto, commits[0]).split()
-                  if FIX_BRIEF.match(f)] if commits else []
-        carried = bool(briefs) and fix_lane.carries_test(scratch, onto, commits[0])
+        # The pin, the next run's briefCommit: the last commit that changes a
+        # brief. A PLAN row edit may come first, in a commit of its own.
+        touch = [c for c in commits if any(BRIEF.match(f) for f in git(
+            scratch, "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split())]
+        out["brief_commit"] = touch[-1] if touch else None
+        # A fix whose brief commits still carry its reproducing test: they
+        # (from the one that adds the fix brief through the pin) are red on
+        # purpose (fix_lane.py red, at the pin), every later one passes.
+        first = touch[0] if touch else None
+        briefs = [f for f in git(scratch, "diff", "--name-only", "--no-renames", "--diff-filter=A",
+                                 first + "^", first).split() if FIX_BRIEF.match(f)] if first else []
+        carried = bool(briefs) and fix_lane.carries_test(scratch, first + "^", touch[-1])
         if briefs and not carried:
             out["red"] = "moved"
-        out["commits"], failure = go_test(scratch, commits[1:] if carried else commits)
+        red_range = commits[commits.index(first):commits.index(touch[-1]) + 1] if carried else []
+        out["commits"], failure = go_test(scratch, [c for c in commits if c not in red_range])
         if failure is not None:
             out.update(verdict="fail", go_test=failure)
             return out
         if carried:
-            pin = commits[0]
+            pin = touch[-1]
             tests = brief_tests(git(scratch, "show", "%s:%s" % (pin, briefs[0])))
             if not tests:
                 raise fix_lane.Refused("%s names no reproducing test" % briefs[0])
             git(scratch, "checkout", "-q", "--detach", pin)
             v, bad, tail = fix_lane.red_in(scratch, tests)
             out["red"] = {t: fix_lane.HOW[v[t]] for t in tests}
-            out["commits"].insert(0, {"sha": pin[:12], "subject": git(scratch, "log", "-1", "--no-show-signature", "--format=%s", pin).strip(),
-                                      "go_test": "red" if bad is None else "not red"})
+            for i, c in enumerate(red_range):
+                out["commits"].insert(commits.index(first) + i, {
+                    "sha": c[:12], "subject": git(scratch, "log", "-1", "--no-show-signature", "--format=%s", c).strip(),
+                    "go_test": "red" if bad is None else "not red"})
             if bad is not None:
                 out.update(verdict="not_red", go_test=tail)
                 return out

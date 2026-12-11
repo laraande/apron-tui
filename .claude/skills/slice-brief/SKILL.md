@@ -219,8 +219,14 @@ Rules for the parts:
 - Show the user the Decisions, the Checklist and Stop and ask, and get
   their OK. Then set `Agreed:` to that day, and run the check again
   without `--draft`: it refuses `pending`, as the workflow does.
-- Commit it on the slice's branch as the first commit,
-  `docs: brief for M2.3e`. It goes in the slice's PR.
+- Commit it on the slice's branch as the first commit (after a PLAN row
+  edit, if any, below), `docs: brief for M2.3e`, holding the brief alone. It goes in the
+  slice's PR. A PLAN row edit the brief brings (a rename, the a3
+  criteria) is a commit of its own before it, `docs(plan): ...`: the
+  workflow's prepare refuses a brief commit that changes anything else
+  (M2.4a3's first run stopped on it). Stage the brief alone and run
+  `check_brief.py --staged docs/briefs/<row-id>.md` right before the
+  commit; it refuses anything else staged.
 - The workflow takes the brief's path and that commit's SHA
   (`briefCommit`), which the user sees in the arguments they approve (the
   args object, docs/CHAIN.md, "Starting the workflow", with the check
@@ -238,8 +244,10 @@ Rules for the parts:
   branch=$(git branch --show-current)
   last=$(git log -1 --format=%H <base>..HEAD -- docs/briefs/<row-id>.md)
   git switch --detach "$last"
-  # edit docs/briefs/<row-id>.md, run check_brief.py on it
-  git add docs/briefs/<row-id>.md && git commit -m "docs: brief for <row-id>, <what changed>"
+  # edit docs/briefs/<row-id>.md, then:
+  git add docs/briefs/<row-id>.md
+  python3 -I -B .claude/skills/slice-brief/check_brief.py --staged docs/briefs/<row-id>.md
+  git commit -m "docs: brief for <row-id>, <what changed>"
   pin=$(git rev-parse HEAD)
   git rebase --onto "$pin" "$last" "$branch"
   ```

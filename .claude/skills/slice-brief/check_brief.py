@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a slice or fix brief (docs/briefs/<id>.md) before anything builds from it.
 
-Usage: check_brief.py [--draft] [--json] [--plan docs/PLAN.md] docs/briefs/<id>.md
+Usage: check_brief.py [--draft] [--json] [--staged] [--plan docs/PLAN.md] docs/briefs/<id>.md
 
 The format is in .claude/skills/slice-brief/SKILL.md. This checks what a
 script can: the title and header lines, the sections in order, the
@@ -22,6 +22,11 @@ Source of some item, the Reproducing test section names its test(s) as
 `TestX`, and an item with that Source has `test` evidence. The checklist,
 protected-path and private-data checks are the same.
 
+--staged also checks what git has staged, right before the brief's commit:
+the brief alone (a fix brief's with its red test, `*_test.go` and
+`testdata/`). The workflow's prepare refuses a brief commit that changes
+anything else, so a PLAN row edit goes in a commit of its own first.
+
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
 a usage error. `Agreed: pending` passes only with --draft: a brief the
@@ -33,6 +38,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROW_ID = re.compile(r"^M([0-9]+\.[0-9]+)([a-z])([0-9]?)$")
@@ -414,10 +420,55 @@ def check(path, plan_path, draft=False):
     return problems, b
 
 
+RED_TEST = re.compile(r"^(?:[^/]+/)*(?:[^/]+_test\.go|testdata/.+)$")
+
+
+def red_test_path(p):
+    """Whether a fix brief's commit may carry p as its reproducing test: a
+    `*_test.go` or `testdata/` file, never in a protected path or folder.
+    check_validation.py's prepare uses this same rule."""
+    return RED_TEST.match(p) is not None and not is_protected(p) and \
+        not any(is_protected("/".join(p.split("/")[:i])) for i in range(1, p.count("/") + 1))
+
+
+def staged_problems(path):
+    """--staged: what git has staged must be the brief alone, a fix brief's
+    with its red test (`*_test.go`, `testdata/`). check_validation.py's
+    prepare refuses a brief commit that changes anything else: a PLAN row
+    edit is a commit of its own, before the brief's."""
+    path = os.path.abspath(path)
+    # A GIT_DIR inherited from `git rebase --exec` in a worktree would
+    # point git at another repository's index.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    top = subprocess.run(["git", "-C", os.path.dirname(path), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, env=env)
+    if top.returncode != 0:
+        return ["--staged: not in a git work tree"]
+    root = os.path.realpath(top.stdout.strip())
+    rel = os.path.relpath(os.path.realpath(path), root).replace(os.sep, "/")
+    diff = subprocess.run(["git", "-C", root, "diff", "--cached", "--name-only", "-z", "--no-renames"],
+                          capture_output=True, text=True, env=env)
+    if diff.returncode != 0:
+        return ["--staged: git diff --cached failed: %s" % diff.stderr.strip()]
+    out = diff.stdout
+    paths = [p for p in out.split("\0") if p]
+    fix = kind_of(rel.rsplit("/", 1)[-1]) == "fix"
+    problems = []
+    if rel not in paths:
+        problems.append("--staged: the brief is not staged (git add %s)" % rel)
+    other = sorted(p for p in paths if p != rel and not (fix and red_test_path(p)))
+    if other:
+        problems.append("--staged: the brief's commit would also change %s; the brief goes in a "
+                        "commit of its own%s (a PLAN row edit first, as `docs(plan): ...`)"
+                        % (", ".join(other), ", with its red test" if fix else ""))
+    return problems
+
+
 def main(argv):
     args = argv[1:]
     as_json = False
     draft = False
+    staged = False
     plan = None
     paths = []
     while args:
@@ -426,6 +477,8 @@ def main(argv):
             as_json = True
         elif a == "--draft":
             draft = True
+        elif a == "--staged":
+            staged = True
         elif a == "--plan" and args:
             plan = args.pop(0)
         elif a.startswith("-"):
@@ -443,6 +496,8 @@ def main(argv):
         print("%s: no such file" % path, file=sys.stderr)
         return 2
     problems, b = check(path, plan, draft)
+    if staged:
+        problems += staged_problems(path)
     if problems:
         for p in problems:
             print("%s: %s" % (path, p), file=sys.stderr)
