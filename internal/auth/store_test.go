@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -577,5 +578,64 @@ func TestN59_PasskeyKeptForSameUser(t *testing.T) {
 	g.Release()
 	if a, _, _ := s.Load(addr); a.Passkey || a.UserID != "bob" {
 		t.Errorf("another user: %+v", a)
+	}
+}
+
+// N59: a token given with tail --save (Saving), as the stored user, keeps
+// the account's passkey note, as login does
+// (TestN59_LoginTokenSameUserKeepsNote); with --replace too. Another user
+// drops it, and so does a stored file that does not read (brief F2).
+func TestN59_SavingSameUserKeepsPasskey(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		for _, tc := range []struct {
+			name    string
+			user    string
+			corrupt bool // the stored file is cut short
+			passkey bool
+		}{
+			{"same user", "ada", false, true},
+			{"another user", "bob", false, false},
+			// Without replace this pins today's overwrite, which docs/BACKLOG.md
+			// calls a bug ("`tail --save` writes over an account file it cannot
+			// read"): its fix changes that case to a refusal.
+			{"unreadable file", "ada", true, false},
+		} {
+			if tc.user == "bob" && !replace {
+				continue // another user without --replace is refused (TestSavingOtherUser)
+			}
+			t.Run(fmt.Sprintf("replace=%v/%s", replace, tc.name), func(t *testing.T) {
+				s, sd := newStore(t)
+				save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada", Passkey: true})
+				if tc.corrupt {
+					p := accountPath(sd)
+					b, err := os.ReadFile(p)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(p, b[:len(b)/2], 0o600); err != nil {
+						t.Fatal(err)
+					}
+					if _, _, err := s.Load(addr); err == nil {
+						t.Fatal("the cut file still loads")
+					}
+				}
+				c := Saving(s, addr, Account{Scheme: "token", Token: "t2"}, replace)
+				g, err := c.Acquire(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := g.Signed(tc.user, "", true); err != nil {
+					t.Fatal(err)
+				}
+				g.Release()
+				a, ok, err := s.Load(addr)
+				if err != nil || !ok {
+					t.Fatalf("load: %v %v", ok, err)
+				}
+				if a.Token != "t2" || a.UserID != tc.user || a.Passkey != tc.passkey {
+					t.Errorf("stored %+v; want token t2, user %s, passkey %v", a, tc.user, tc.passkey)
+				}
+			})
+		}
 	}
 }

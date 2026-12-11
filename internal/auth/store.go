@@ -311,7 +311,8 @@ func Ephemeral(addr string, a Account) *Credentials {
 
 // Saving returns credentials that sign in with a and save the result in
 // store. A stored account of another user is replaced only with replace
-// (docs/DESIGN.md §7.6).
+// (docs/DESIGN.md §7.6); one of the same user keeps its passkey note, with
+// or without replace (N59), so Signed reads the stored file in both.
 func Saving(store *Store, addr string, a Account, replace bool) *Credentials {
 	a.Address = addr
 	return &Credentials{addr: addr, store: store, mem: &a, replace: replace}
@@ -421,11 +422,20 @@ func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 		c.mem = &a
 		return nil
 	}
-	if c.mem != nil && !c.replace {
+	if c.mem != nil {
+		// The account was given, not read from the store: read the stored
+		// one, even with replace, for the note and (without replace) the
+		// other-user refusal.
 		old, ok, err := g.held.Load()
-		if err == nil && ok && old.UserID != "" && old.UserID != userID {
-			c.store, c.mem = nil, &a
-			return &OtherUserError{Stored: old.UserID}
+		if err == nil && ok && old.UserID != "" {
+			if old.UserID != userID {
+				if !c.replace {
+					c.store, c.mem = nil, &a
+					return &OtherUserError{Stored: old.UserID}
+				}
+			} else if old.Passkey {
+				a.Passkey = true // N59: same user, the note is kept
+			}
 		}
 	}
 	if c.mem == nil && a == g.acct {
