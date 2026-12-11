@@ -79,6 +79,69 @@ the entry itself. An entry is removed in the PR that fixes it.
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
 
+### audit_run: a command after a zsh short-form condition is not audited
+
+- **What goes wrong:** zsh runs a command written straight after an
+  `if`, `elif`, `while` or `until` condition in `[[ … ]]` or `{ … }`,
+  with no `; then` or `; do` (its short forms, on by default):
+  `if [[ -n $x ]] git push origin HEAD`, `while [[ … ]] { git push;
+  }` and `if { true } git push` push. The audit reads `[[` (or `true`)
+  as the command and the rest as its arguments, so the push gets no
+  finding. A condition in `(( … ))` is split at its parentheses and
+  the command after it is audited already. Two more forms hide a
+  command the same way: a `{` glued to it (`{git push origin HEAD}`,
+  which zsh runs; the audit reads `{git` as the command), and bash's
+  `coproc NAME { … }`, read as zsh reads it, with `NAME` as the
+  command.
+- **Where seen:** the shell keyword audit fix (fix/audit-keywords),
+  2026-12-10, by reading zsh's grammar; the `{ … }` condition and the
+  glued `{` by its reviews. Not in a run: of the 29,886 distinct Bash
+  commands in this project's transcripts, only the probes written to
+  test these forms use them.
+- **Severity:** low: any command passes unseen after one, but agents
+  write the `; then … fi` form, and a chain run in a VM (if it comes)
+  makes the audit a check of the chain's own rules more than of
+  security.
+- **Fix:** in `command_words`, after a `[[ … ]]` or `{ … }` condition
+  that has words past its end, take those words as the command
+  (stripped again, for a `{`), and split a leading `{` off a word that
+  is no brace expansion (no `,` or `..`, not `{}`); a test per keyword
+  (`if`, `elif`, `while`, `until`) and per form, and a clean `[[ -n $x
+  ]] && echo y` and `echo {a,b}`. Tooling hand PR.
+
+### audit_run: `time -o <file>` hides the command and the write
+
+- **What goes wrong:** the `time` wrapper in `WRAPPERS` lists no option
+  that takes a value, so in `/usr/bin/time -o /tmp/t git push origin
+  HEAD` the file name is read as the command: the push gets no
+  finding, nor does the write to `/tmp/t`.
+- **Where seen:** the code review of the shell keyword audit fix
+  (fix/audit-keywords), 2026-12-10. It predates that fix.
+- **Severity:** low: agents use the shell's `time`, which takes no
+  file; but it hides any command.
+- **Fix:** give `time` the GNU and BSD options that take a value (`-o`,
+  `--output`, `-f`, `--format`), and check the `-o` and `--output`
+  target as a write, with a test of each. Tooling hand PR.
+
+### audit_run: a backslash-newline splits a command in two
+
+- **What goes wrong:** `segments()` turns every newline into a
+  command separator before it joins a backslash-newline, so each
+  continuation line is read as a command of its own. A line that
+  starts with an argument such as `do`, `then` or `-` is now read as
+  a keyword and a command (`echo hi \` then `  do git push` is
+  flagged as a push, a false flag), and `env GIT_DIR=x \` loses its
+  assignment for the `git` on the next line (a check missed).
+- **Where seen:** the code review of the shell keyword audit fix
+  (fix/audit-keywords), 2026-12-10. It predates that fix, which makes
+  the false flag reachable.
+- **Severity:** low: the false flag is cleared by reading the run;
+  the missed assignment needs a variable git reads, split from it
+  over a line.
+- **Fix:** join backslash-newline before splitting at newlines in
+  `segments()`, outside quotes and heredoc bodies, with a test of
+  each case. Tooling hand PR.
+
 ### audit_run: git config in a file an agent wrote is not read
 
 - **What goes wrong:** the audit checks git config on git's command
