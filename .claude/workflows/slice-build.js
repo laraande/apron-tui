@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
-    { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (Sonnet)' },
+    { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (gates.py); a red check run again on base: red there too, a stop' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
     { title: 'Review', detail: 'code (Opus, high), security (Opus), spec (spec-architect)' },
     { title: 'Fix', detail: 'fixer (Opus; Sonnet for a fix): triage, failing test, proof, one fixup per finding; deferred findings and questions go on' },
@@ -40,7 +40,7 @@ export const meta = {
 //   script       trials only: scripted results instead of agents (trial 0)
 
 const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
-const MAX_RUNNERS = 16 // runlog.py's MAX_RUNNERS too
+const MAX_RUNNERS = 18 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
@@ -446,6 +446,36 @@ async function gates(when, label) {
     throw new Stop(state.stage, label + ': exit ' + r.exit_code + ' but failed ' + JSON.stringify(failed))
   }
   return { r: g, failed }
+}
+
+// The gates gates.py can run again on base (its ON_BASE): a scenario is the
+// branch's own.
+const ON_BASE = ['make check', 'linux vet', 'conform', 'cover']
+
+// A red gate is run again on base, in a scratch worktree (gates.py
+// --on-base): red there too, it is not the branch's to fix, and no fixer
+// round goes to it (M2.4a2 and fix-save-keeps-passkey: a govulncheck
+// finding on main sent the fixer after what it could not fix).
+async function onBase(label, failed) {
+  const names = failed.filter(n => ON_BASE.includes(n))
+  if (!names.length) return
+  const t = tools()
+  const dir = label.replace(/ /g, '-') + '-base'
+  const r = await run(label + ' on base', CD + CLEAN_GIT + t.cmd + 'python3 -I -B ' + sq(t.gates) + ' --worktree ' + sq(W) +
+    ' --base ' + BASE + ' --out ' + sq(OUT + '/' + dir) + ' --on-base ' + sq(names.join(',')) + ' --scratch ' + sq(OUT + '/scratch/' + dir) +
+    // gates.py stops at its deadline, before the runner's timeout, so it still cleans up.
+    ' --deadline 540', 600000)
+  const g = parseJson(r)
+  if (r.exit_code === 4 && g && g.verdict === 'timeout') {
+    report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
+    throw new Stop(state.stage, label + ' on base: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
+  }
+  if (r.exit_code === 2 || !g || !Array.isArray(g.failed) || (r.exit_code === 0) !== (g.failed.length === 0) || (r.exit_code !== 0 && r.exit_code !== 1)) {
+    throw new Stop(state.stage, label + ' on base: gates.py did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
+  }
+  report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
+  log(label + ' on base ' + short(BASE) + ': ' + (g.checks || []).map(c => c.name + ' ' + c.status).join(', '))
+  if (g.failed.length) throw new Stop(state.stage, 'base ' + short(BASE) + ' fails ' + g.failed.join(', ') + ': fix on main first (' + (g.report || 'gates.json') + ')')
 }
 
 const FIX_SCHEMA = {
@@ -973,6 +1003,7 @@ try {
   phase('Gates')
   let g = await gates('pre', 'gates pre')
   if (g.failed.length) {
+    await onBase('gates pre', g.failed)
     log('gates red: ' + g.failed.join(', ') + '; one fix round')
     state.stage = 'Fix'
     await fix('fixer gates', 'gates', (g.r.checks || []).filter(c => g.failed.includes(c.name)).map((c, i) => ({
@@ -1032,7 +1063,10 @@ try {
   const v2 = await validate('v2', folded)
   if (v2.verdict !== 'pass') throw new Stop('Final', 'validator after the fold: ' + v2.verdict)
   const g2 = await gates('post', 'gates post')
-  if (g2.failed.length) throw new Stop('Final', 'gates red after the fold: ' + g2.failed.join(', '))
+  if (g2.failed.length) {
+    await onBase('gates post', g2.failed)
+    throw new Stop('Final', 'gates red after the fold: ' + g2.failed.join(', '))
+  }
 
   // The questions, asked once, here: each has its interim answer on the branch.
   if (report.questions.length) log('questions for the user: ' + report.questions.map(q => q.id + ': ' + q.question + ' (interim: ' + q.interim + ')').join('; '))

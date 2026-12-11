@@ -57,12 +57,13 @@ rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-16, outside the 17. Each starts with the session's context, about
+18, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved, and the fold runner prepares the last one. A clean run uses 7;
-one with every fix round, 11, and 14 with every validator retry too,
-and one more when it stops after the reviews (the review mark, below).
+one with every fix round, 12 (a red gate is run again on base first),
+and 15 with every validator retry too, and one more when it stops after
+the reviews (the review mark, below).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -113,6 +114,21 @@ as `make -f Makefile` (it reads a `GNUmakefile` first), Go with
 `.`, `_` and `-` is a fail (`HC=` reaches a shell recipe); and a tree
 the gates leave changed (`go mod tidy` rewrites `go.mod`) is a fail.
 
+**A red gate is run again on base** before any fixer sees it (M2.4a2
+and fix-save-keeps-passkey: a govulncheck finding already on `main`
+sent the fixer after something no branch can fix). `gates.py --on-base`
+runs only the checks that failed, of `make check`, `linux vet`,
+`conform` (its test, whatever changed) and `cover`, in a scratch
+worktree under `<out>/scratch/gates-<pre|post>-base`, detached at
+`base`, its submodule fetched and `GIT_*` cleared, and removes it after,
+within a 9-minute deadline of its own (under the runner's 10, so it
+always cleans up; past it, a stop that says so).
+Red there too, the run stops ("base <sha> fails <check>: fix on main
+first"), with no fixer round; green there, the fixer gets the red gates
+as before. A red `handcheck` alone runs nothing on base: its scenarios
+are the branch's. After the fold (`gates post`), a red gate stops the
+run either way; the base re-run only says whose it is.
+
 Before anything, the preflight runner checks the worktree is clean, on a
 branch that isn't `main` and has no upstream yet (make the worktree with
 `git worktree add --no-track`), makes the run's own `out` directory
@@ -128,7 +144,8 @@ leaves the preflight out.
 ```mermaid
 flowchart TD
     build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (gates.py)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
-    gates1 -->|red| fixG["7 Fixer (Opus)"] --> gates1
+    gates1 -->|red| onbase{"red on base too?<br/>(gates.py --on-base)"}
+    onbase -->|no| fixG["7 Fixer (Opus)"] --> gates1
     gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
     val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
     val1 -->|yes| reviews["4–6 Reviews, in parallel<br/>code: Opus, high<br/>security: Opus<br/>spec: spec-architect, Fable"]
@@ -143,6 +160,7 @@ flowchart TD
 
     build -.->|needs a decision| stop(["Return stopped, with the reason"])
     gates1 -.->|red again after<br/>its fix round| stop
+    onbase -.->|yes: fix on main first| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
     fix -.->|a brief decision to change,<br/>or a security finding left| stop
     fixR -.->|a brief decision to change| stop

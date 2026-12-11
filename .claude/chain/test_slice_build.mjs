@@ -30,6 +30,12 @@ const gatesRun = (rep, code) => {
     stdout: JSON.stringify(Object.assign({ verdict: failed.length ? 'fail' : 'pass', failed, report: '/s/out/gates/gates.json' }, rep, { checks })) }
 }
 const gates = (red = [], head = H, over = {}) => gatesRun({ checks: NAMES.map(n => over[n] || check(n, red.includes(n) ? 'fail' : 'pass')), head })
+// gates.py --on-base: the checks the branch failed, run again at base. By
+// default every check given passes there (a function of the command).
+const onBase = (red = []) => ({ command }) => {
+  const names = (/ --on-base '([^']*)' /.exec(command) || [])[1].split(',')
+  return gatesRun({ checks: names.map(n => check(n, red.includes(n) ? 'fail' : 'pass')), head: B, base: B })
+}
 // shortstat: what prepare saw, and what each review must say it saw.
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
@@ -76,7 +82,7 @@ const happyTail = { 'validator v1': [val('pass')], 'check v1': [chk],
   'validator v2': [val('pass')], 'check v2': [chk], 'gates post': [gates([], H2)] }
 // The reviews of a run whose last validation prepared H2 (after a fix or a new prepare).
 const AT2 = { 'code review': [revText([], true, H2)], 'security review': [revText([], true, H2)], 'spec review': [rev([], true, H2)] }
-const S = (o) => Object.assign({ preflight: [pre], 'gates pre': [gates()] }, happyTail, o)
+const S = (o) => Object.assign({ preflight: [pre], 'gates pre': [gates()], 'gates pre on base': [onBase()], 'gates post on base': [onBase()] }, happyTail, o)
 
 const cases = [
   ['happy, from gates', { from: 'gates' }, S({}), { status: 'green', agents: 5, runners: 7 }],
@@ -89,7 +95,7 @@ const cases = [
     'fixer reviews': [{ results: [fixed('C1'), fixed('S1'), { id: 'P1', outcome: 'not_a_bug', why: 'w' }] }],
     're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 9 }],
   ['gates red twice', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['make check'])] }), { status: 'stopped', stage: 'Gates' }],
-  ['gates red once', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 9 }],
+  ['gates red once', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 10 }],
   ['gate missing from the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.slice(1).map(n => check(n, 'pass')), head: H })] }), { status: 'stopped', stage: 'Gates', reason: /each check once: handcheck/, agents: 0 }],
   ['gate twice in the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.map(n => check(n, 'pass')).concat([check('cover', 'fail')]), head: H }, 1)] }), { status: 'stopped', stage: 'Gates', reason: /each check once: cover/ }],
   ['gates: protected path', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 3, stderr: '', stdout: JSON.stringify({ verdict: 'stop', protected: ['Makefile'], checks: [], head: H }) }] }), { status: 'stopped', stage: 'Gates', reason: /protected paths changed: Makefile/ }],
@@ -145,11 +151,24 @@ const cases = [
   ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
   ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],
   ['fixups left after fold', { from: 'gates' }, S({ fold: [ok('abc fixup! feat: x\n---\n' + input(H2))] }), { status: 'stopped', stage: 'Fold' }],
-  ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final' }],
+  ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final', reason: /^gates red after the fold: cover$/ }],
+  // A check red on base too is not the branch's: no fixer, a stop that says so.
+  ['a gate red on base too: stop, no fixer', { from: 'gates' }, S({ 'gates pre': [gates(['make check', 'cover'])], 'gates pre on base': [onBase(['make check'])] }),
+    { status: 'stopped', stage: 'Gates', reason: /^base bbbbbbb fails make check: fix on main first/, agents: 0, runners: 3,
+      gates: g => g.length === 2 && g[1].when === 'base' && g[1].label === 'gates pre on base' }],
+  ['a gate red after the fold and on base: the stop says so', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)], 'gates post on base': [onBase(['cover'])] }),
+    { status: 'stopped', stage: 'Final', reason: /^base bbbbbbb fails cover: fix on main first/ }],
+  ['only a red handcheck: nothing to run on base', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['handcheck'])], 'gates pre on base': [],
+    'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', runners: 9 }],
+  ['on base, past its deadline: stop, saying so', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
+    'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre on base: cover past its 9-minute deadline; whether base fails it is not known/ }],
+  ['on base, gates.py did not run: stop', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])], 'gates pre on base': [{ exit_code: 2, stdout: '', stderr: 'gates: x exists' }] }),
+    { status: 'stopped', stage: 'Gates', reason: /gates pre on base: gates.py did not run \(exit 2\): gates: x exists/ }],
   ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],
-    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 11 }],
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 12 }],
   ['bad args: quote in worktree', { worktree: "/w/x'y", brief: "/w/x'y/docs/briefs/M2.3e.md" }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: brief elsewhere', { brief: '/elsewhere/docs/briefs/M2.3e.md' }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: option as base', { base: '--upload-pack=x' }, S({}), { status: 'stopped', stage: 'args' }],
@@ -307,6 +326,19 @@ for (const [name, a, script, want] of cases) {
   }
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
+// The base re-run gets only the failing checks it can run again, in a
+// scratch worktree under out.
+{
+  const cmds = {}
+  const script = S({ 'gates pre': [gates(['handcheck', 'make check', 'cover'])], 'gates pre on base': [g => { cmds.base = g.command; return onBase(['cover'])(g) }] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  const c = cmds.base || ''
+  if (!c.startsWith("cd '/w/wt' || exit 3; ")) probs.push('base: not in the worktree')
+  if (!c.includes("/.claude/chain/gates.py' --worktree '/w/wt' --base " + B + " --out '" + OUT + "/gates-pre-base' --on-base 'make check,cover' --scratch '" + OUT + "/scratch/gates-pre-base' --deadline 540")) probs.push('base command: ' + c)
+  if (r.status !== 'stopped' || !/^base bbbbbbb fails cover: fix on main first/.test(r.reason)) probs.push('base red: ' + r.status + ' ' + r.reason)
+  if (probs.length) { bad++; console.log('FAIL base re-run command', probs.join('; ')) } else console.log('ok   base re-run command')
+}
 // A fixed result's SHA is checked before the fold: hex only (it reaches a
 // command), and a `fixup! ` commit on the branch (security and code review:
 // a fixer may name an earlier fixup, never any commit).
@@ -375,7 +407,7 @@ for (const [name, a, script, want] of cases) {
   if (x.r.status !== 'stopped' || !mc.startsWith("cd '/w/wt' || exit 3; ") || !mc.endsWith(mark(H))) probs.push('stop at the fold: no mark runner: ' + JSON.stringify(x.cmds['mark reviewed']))
   if (!/would conflict/.test(x.r.reason || '')) probs.push('the mark changed the stop reason: ' + x.r.reason)
   x = await go(S({ 'gates pre': [gates(['cover'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['cover'])] }))
-  if ('mark reviewed' in x.cmds || x.r.runners !== 3) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
+  if ('mark reviewed' in x.cmds || x.r.runners !== 4) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
   // A mark runner that fails is logged; the stop stays the run's own.
   x = await go(S({ 'fold rehearsal': [rehearsed('conflict')] }))
   if (!/would conflict/.test(x.r.reason || '') || !x.logs.some(l => /^mark reviewed: trial: no scripted result/.test(l))) probs.push('a failed mark runner: ' + x.r.reason)

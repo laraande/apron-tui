@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
@@ -53,10 +54,10 @@ class GatesTest(unittest.TestCase):
         gates.run = self.real_run
         self.tmp.cleanup()
 
-    def fake_run(self, argv, cwd, env=None):
+    def fake_run(self, argv, cwd, env=None, timeout=None):
         if argv[0] == "git":
             return self.real_run(argv, cwd, env)
-        self.calls.append((" ".join(argv), dict(env or {})))
+        self.calls.append((" ".join(argv), dict(env or {}), cwd))
         for prefix, answer in self.answers.items():
             if " ".join(argv).startswith(prefix):
                 return answer
@@ -180,7 +181,7 @@ class GatesTest(unittest.TestCase):
 
     def test_go_ignores_workspaces_and_vendor(self):
         self.run_gates()
-        for argv, env in self.calls:
+        for argv, env, _ in self.calls:
             self.assertEqual(env.get("GOWORK"), "off", argv)
             self.assertEqual(env.get("GOFLAGS"), "-mod=readonly", argv)
 
@@ -216,7 +217,7 @@ class GatesTest(unittest.TestCase):
     def test_make_reads_only_the_makefile(self):
         # make reads GNUmakefile before Makefile (it is protected too).
         self.run_gates()
-        for argv, _ in self.calls:
+        for argv, _, _ in self.calls:
             if argv.startswith("make"):
                 self.assertTrue(argv.startswith("make -f Makefile "), argv)
 
@@ -235,7 +236,7 @@ class GatesTest(unittest.TestCase):
     def test_commands_ignore_cached_bytecode(self):
         # A git-ignored __pycache__ the branch's code left must not stand in for a .py.
         self.run_gates()
-        for argv, env in self.calls:
+        for argv, env, _ in self.calls:
             self.assertTrue(env.get("PYTHONPYCACHEPREFIX", "").startswith(self.out), argv)
 
     def test_a_dirty_tree_after_the_gates_fails(self):
@@ -273,6 +274,73 @@ class GatesTest(unittest.TestCase):
             full = json.load(f)
         self.assertIn(bait, self.by_name(full)["make check"]["failure"])
         self.assertEqual(len(full["coverage"]), 300)
+
+    def on_base(self, names, scratch=None):
+        scratch = scratch or os.path.join(self.out, "scratch", "gates-pre-base")
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = gates.main(["gates.py", "--worktree", self.wt, "--base", self.base, "--out", self.out + "/gates-pre-base",
+                               "--on-base", names, "--scratch", scratch])
+        return code, (json.loads(stdout.getvalue()) if stdout.getvalue() else None)
+
+    def test_a_check_red_on_base_too_is_reported(self):
+        # A red gate the branch didn't cause (a vuln in the toolchain) went to
+        # the fixer, which can't fix it: run the failing checks on base first.
+        self.write("internal/ui/a.go", "package ui\n// x\n")
+        self.commit("ui")
+        head = self.rev("HEAD")
+        self.answers["make -f Makefile check"] = (2, "govulncheck: GO-2026-0001\n")
+        code, got = self.on_base("make check,cover")
+        self.assertEqual((code, got["verdict"], got["failed"]), (1, "fail", ["make check"]))
+        self.assertEqual(got["base"], self.base)
+        self.assertEqual([c["name"] for c in got["checks"]], ["make check", "cover"])
+        self.assertNotIn("GO-2026-0001", json.dumps(got))  # the output stays in the report
+        with open(got["report"]) as f:
+            self.assertIn("GO-2026-0001", self.by_name(json.load(f))["make check"]["failure"])
+        # Only the checks named ran, in the scratch worktree at base, and it is gone.
+        scratch = os.path.join(self.out, "scratch", "gates-pre-base")
+        self.assertEqual([(x[0], x[2]) for x in self.calls], [("make -f Makefile check", scratch), ("go test -cover ./...", scratch)])
+        self.assertFalse(os.path.exists(scratch))
+        self.assertEqual(len(subprocess.run(["git", "-C", self.wt, "worktree", "list"], capture_output=True, text=True).stdout.splitlines()), 1)
+        self.assertEqual(self.rev("HEAD"), head)
+
+    def test_a_check_green_on_base_passes(self):
+        code, got = self.on_base("linux vet,conform")
+        self.assertEqual((code, got["verdict"], got["failed"]), (0, "pass", []))
+        self.assertEqual(self.calls[0][1]["GOOS"], "linux")
+        self.assertTrue(self.calls[1][0].startswith("go test -count=1 -v -tags conformance"))  # run on base, whatever changed
+
+    def test_on_base_stops_at_its_deadline_and_still_cleans_up(self):
+        # A runner killed at its timeout never reaches the cleanup: on_base
+        # stops itself first, kills the command's process group, and says so.
+        self.write("Makefile", MAKEFILE.replace("\ttrue", "\tsleep 30"))
+        self.commit("slow check")
+        self.base = self.rev("HEAD")
+        gates.run = self.real_run
+        start = time.monotonic()
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = gates.main(["gates.py", "--worktree", self.wt, "--base", self.base, "--out", self.out + "/b",
+                               "--on-base", "make check,cover", "--scratch", self.out + "/scratch/b", "--deadline", "2"])
+        got = json.loads(stdout.getvalue())
+        self.assertLess(time.monotonic() - start, 20)
+        self.assertEqual((code, got["verdict"], got["failed"], got["timed_out"]), (4, "timeout", [], ["make check", "cover"]))
+        self.assertEqual([c["status"] for c in got["checks"]], ["timeout", "timeout"])
+        self.assertFalse(os.path.exists(self.out + "/scratch/b"))
+        self.assertEqual(len(subprocess.run(["git", "-C", self.wt, "worktree", "list"], capture_output=True, text=True).stdout.splitlines()), 1)
+        with contextlib.redirect_stderr(io.StringIO()):
+            for bad in ("0", "3601", "x"):
+                self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--base", self.base, "--out", self.out + "/c",
+                                             "--on-base", "cover", "--scratch", self.out + "/scratch/c", "--deadline", bad]), 2)
+
+    def test_on_base_takes_only_checks_it_can_run_again(self):
+        # A scenario is the branch's: base has none to run.
+        for names in ("handcheck", "make check,unchanged", "", "make check,make check"):
+            with self.subTest(names=names):
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(self.on_base(names)[0], 2)
+        os.makedirs(os.path.join(self.out, "scratch", "x"))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.on_base("cover", os.path.join(self.out, "scratch", "x"))[0], 2)
+        self.assertEqual(self.calls, [])
 
     def test_check_env(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
