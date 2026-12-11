@@ -67,3 +67,5 @@
 | T63 | A helper left in place after the change stops calling it, kept alive only by its test (`named()`) | a hooktest check for functions in `.claude/chain/` called only from tests | #186 | 1 | open |
 | T64 | A regression test's comment names a case its body doesn't build (C16's `design §6.4`, tested with `plan`) | a test rule: a regression test reproduces the shape of the case its comment cites | #186 | 1 | open |
 | T65 | A one-per-name rule satisfied by two entries with the same ref (an exact name and a prefix covering it) | a check rule: a rule of "each X cited once" also refuses two citations of one X | #186 | 1 | open |
+| T66 | Code implementing a NOTES interim answer cites only the brief decision, not its `// Nxx:` number | a builder-prompt line: the brief's NOTES rows are listed, and code implementing one cites `// Nxx:` | #187 | 1 | open |
+| T67 | A PLAN row's scope or status left stale after the slice changes what it does | a validator item: the PLAN row's scope matches the brief's decisions as built | #187 | 1 | open |
