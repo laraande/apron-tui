@@ -233,8 +233,9 @@ change the guide in the same PR.
 
 ## Phase 1 tooling
 
-Phase 1 lands in four PRs, in this order; the last three are entries
-in `docs/BACKLOG.md`, worked with the `tools-session` skill:
+Phase 1 lands in four PRs, in this order; the last three come from
+entries in `docs/BACKLOG.md` (each removed when done), worked with the
+`tools-session` skill:
 
 1. **These guides** *(done, #192)*, with CLAUDE.md pointing here and its merge-`main`
    rule, and the README linking both guides.
@@ -256,8 +257,9 @@ in `docs/BACKLOG.md`, worked with the `tools-session` skill:
      MAINTAINING.md;
    - `docs/CHAIN.md` follows, with `rebase.py`'s refusal message (merge
      `main` in only on a conflict).
-3. **A `maintain` skill** *(planned)* for the maintainer: read-only, it reports what
-   waits on the maintainer and acts on nothing:
+3. **A `maintain` skill** *(done)* for the maintainer: read-only, it
+   reports what waits on the maintainer and acts on nothing
+   (`/maintain`, which runs `.claude/chain/maintain.py report`):
    - pull requests ready to merge, in a suggested order (small and
      docs-only first), with conflicts, Deferred findings, and whether
      each deferred bug has a backlog entry;

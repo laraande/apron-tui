@@ -11,6 +11,12 @@ this page is the other side of it.
 Contributors propose; the maintainer decides. An agent can draft any of
 the things below, never decide them.
 
+The `maintain` skill (`/maintain`) gathers what below waits on the
+maintainer into one view: pull requests ready to merge, in a suggested
+order, with their conflicts and Deferred items; backlog PRs to accept;
+"(the user decides)" entries; nit patterns due and open chain
+proposals; and stale branches and draft PRs. It acts on nothing.
+
 ## Intake: what goes into the backlog
 
 Work reaches the backlog from five places:

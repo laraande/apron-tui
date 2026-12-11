@@ -1516,25 +1516,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
   test data, and `TestCoupledDocsListed` still passes.
 
-### A read-only `maintain` skill
-
-- **What:** MAINTAINING.md lists what the maintainer decides (backlog
-  entries to accept, questions to answer, PRs to merge, proposals at
-  three sightings, stale work), but nothing gathers it: the maintainer
-  finds each by hand.
-- **Proposal:** as CONTRIBUTING.md, "Phase 1 tooling" (item 3), says: a
-  skill that reports, in one view, the pull requests ready to merge in a
-  suggested order (small and docs-only first) with their conflicts,
-  Deferred findings and whether each deferred bug has an entry; backlog
-  PRs waiting to be accepted; "(the user decides)" entries with their
-  questions; patterns at three sightings and open chain proposals; and
-  branches or draft PRs with no push for a few days. It acts on
-  nothing. From phase 2 it reads Linear's views instead.
-- **Why later:** phase 1 item 3; its patterns part reads `docs/review/`
-  through `nits.py count` (`make nits`), there since phase 1 item 2.
-- **Done when:** `/maintain` prints the five lists from a phone session,
-  and changes nothing.
-
 ### Planning files run only the tests that read them
 
 - **What:** a pull request that changes only Markdown, but a file some
@@ -1554,6 +1535,70 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a PR changing only `docs/PLAN.md` runs only the tests
   that read it and archtest, and a test checks that every coupled
   pattern names a command.
+
+### One script makes every worktree, without network credentials
+
+- **What:** a new worktree's `protocol/` is cloned from GitHub, so
+  setting one up works only if the person's own git credentials and URL
+  rules reach `shazow/apron` (a global
+  `url.git@github.com:.insteadOf https://github.com/` rule and an SSH
+  agent that refuses to sign stop it, as in the `chore/maintain-skill`
+  session, 2026-12-11). And the command is spelled out in many places,
+  in different versions:
+  - a branch worktree from `origin/main`: `tools-session` step 2,
+    `chain-sweep` step 1, `handoff`, `bug-report` (the only one with
+    the local-copy form, `-c submodule.protocol.url=<main
+    checkout>/protocol`), `fix-brief`, and CONTRIBUTING.md ("Saying
+    you're on it");
+  - a scratch checkout of an older commit: CLAUDE.md's
+    "To check that a test fails without its fix", `tools-session`
+    step 4c (audit_run's old tree), and the slice-build fixer's
+    prompt (`.claude/workflows/slice-build.js`).
+
+  `fold.py`, `rebase.py` and `fix_lane.py` already share one helper,
+  `fix_lane.submodules()`; `pages-publish.sh` checks out gh-pages,
+  which has no submodule.
+- **Proposal:** one script, `.claude/chain/worktree.py`, built on
+  `fix_lane.submodules()`, with two forms:
+  - `add <branch> <dir>`: `git worktree add --no-track -b <branch>
+    <dir> origin/main`;
+  - `scratch <dir> <rev>`: `git worktree add --detach <dir> <rev>`.
+
+  Both then take the submodule from the repository's own copy (no
+  network, no credentials; the configured URL only when the copy lacks
+  the commit), and set the clone's `origin` back to the `.gitmodules`
+  URL, so `submodule update --remote` still reaches GitHub. `make
+  worktree` wraps `add`. Every place listed above calls the script
+  instead of giving git lines; the CLAUDE.md line changes only with
+  the user's OK on its old and new text. A refactor in a tools PR
+  (`.claude/`, Makefile, CONTRIBUTING.md, CLAUDE.md).
+- **Why later:** nothing fails on a setup without such a rule, and the
+  `bug-report` form works around it where it fails.
+- **Done when:** no skill, guide or prompt gives its own `git worktree
+  add` or `submodule update` line, `make hooktest` covers both forms
+  (the local copy, the fallback, `origin` reset), and a worktree made
+  with network access cut off has a working `protocol/`.
+
+### A Kind field on every backlog entry
+
+- **What:** the backlog's sections say when an entry can be worked
+  (Bugs, "Before the first release", "Any time", "After M5"), not what
+  kind of work it is, so a chore, a feature and an enhancement read
+  alike, and `tools-session` finds tooling items by their paths.
+- **Proposal:** a `**Kind:**` field under each entry's title: `bug`,
+  `feature`, `enhancement` or `chore` (tooling, refactors, docs).
+  Bugs keep their own section, scheduled first. `bug-report` and the
+  entry formats in BACKLOG's section intros write it; `tools-session`
+  lists `chore` entries (and bugs whose fix is a hand PR) by it;
+  `/maintain` shows it. A check (in `make hooktest`, or archtest) fails
+  on an entry without a known Kind. At the Linear move (CONTRIBUTING.md,
+  phase 2) it becomes the issue's kind label as is. Splitting the file
+  by kind was considered and not taken (2026-12-11): 22 files read
+  `docs/BACKLOG.md` by path, the sections sort by when, and Linear
+  replaces the file.
+- **Why later:** a convenience; nothing is lost without it.
+- **Done when:** every entry has a Kind, the check refuses one without,
+  and `tools-session` and `/maintain` use it.
 
 ## When the phone can reach the Pi
 
