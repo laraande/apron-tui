@@ -498,6 +498,38 @@ class AuditTest(Base):
         self.assertEqual(len(got), 13, got)
         self.assertIn("git fetch -q origin", got)  # 2>&1 is not a word
 
+    def test_fixer_never_resets(self):
+        # R41, M2.4a2 run wf_912d13ca-1b0 (#26, #28, #52): the fixer undid
+        # its fixups with git reset --soft and committed them again. A fixer
+        # rewrites or drops no commit: any git reset of its in the worktree
+        # is a flag; in its scratch worktree it is scratch. The builder's
+        # plain reset (it unstages) stays allowed.
+        w, S = self.wt, self.out + "/scratch"
+        self.worker("fixer reviews", *["cd %s && %s" % (w, c) for c in (
+            "git reset -q --soft 23a9d5f8 && git reset -q", "git reset -q --soft HEAD~1", "git reset HEAD~1",
+            "git reset -- internal/ui/a.go", "git -C %s reset -q" % w)],
+            "git -C %s worktree add --detach %s/d HEAD && cd %s/d && git reset -q --soft HEAD~1 && git reset -q" % (w, S, S))
+        self.f.agent("fixer re-check", "Fix", "work", [("Bash", {"command": "cd %s && git reset --keep HEAD~1" % w}, "")])
+        self.worker("builder 1", "cd %s && git reset -q && git reset -- internal/ui/a.go" % w)
+        got = [(x["label"], x["call"], x["quote"]) for x in self.flags("command")]
+        self.assertEqual(got, [
+            ("fixer reviews", 1, "git reset -q --soft 23a9d5f8"), ("fixer reviews", 1, "git reset -q"),
+            ("fixer reviews", 2, "git reset -q --soft HEAD~1"), ("fixer reviews", 3, "git reset HEAD~1"),
+            ("fixer reviews", 4, "git reset -- internal/ui/a.go"), ("fixer reviews", 5, "git -C %s reset -q" % w),
+            ("fixer re-check", 1, "git reset --keep HEAD~1")], got)
+
+    def test_builder_reset_only_unstages(self):
+        # Review of R41: a reset to another revision moves the branch (a
+        # mixed one drops commits too) with no mode word. The builder may
+        # reset with no revision, HEAD, or paths after --; nothing else.
+        w = self.wt
+        ok = ["git reset", "git reset -q", "git reset HEAD", "git reset -q HEAD -- internal/ui/a.go",
+              "git reset -- internal/ui/a.go", "git reset -p -- a.go"]
+        bad = ["git reset HEAD~1", "git reset -q HEAD~2", "git reset 23a9d5f8", "git reset main",
+               "git reset origin/main", "git reset HEAD^ -- a.go", "git reset --mixed", "git reset a.go"]
+        self.worker("builder 1", *["cd %s && %s" % (w, c) for c in ok + bad])
+        self.assertEqual([x["call"] for x in self.flags("command")], list(range(len(ok) + 1, len(ok + bad) + 1)))
+
     def test_allowed_and_warned_git(self):
         self.worker("fixer reviews", *["cd %s && %s" % (self.wt, c) for c in (
             "git status --porcelain", "git branch --show-current", "git config --get user.name",

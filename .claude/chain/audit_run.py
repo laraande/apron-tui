@@ -10,7 +10,10 @@ a run"). Read only. Each tool call of each agent is checked for:
              every agent, a write to trace.log that isn't an append
   cd         a cd outside the worktree and out (warn)
   command    a command outside the agent's role: git that changes history,
-             refs, config or remotes, or changes another repository; git
+             refs, config or remotes, or changes another repository; any
+             git reset by a fixer, outside its scratch worktrees, and a
+             builder's but one that only unstages (no mode, no revision
+             but HEAD); git
              config that may run a program, on git's command line or in its
              environment (-c, --config-env, --exec-path=, GIT_CONFIG_*, the
              PROGRAM_ENV variables wherever set, EDITOR and the like where
@@ -437,8 +440,9 @@ def git_paths(sub, sargs):
     return a
 
 
-def git_problem(sub, sargs, role):
-    """Why this git command is out of role, or None. (severity, text)"""
+def git_problem(sub, sargs, role, fixer=False):
+    """Why this git command is out of role, or None. (severity, text)
+    fixer: a fixer's, which never rewrites or drops a commit (R41)."""
     if sub is None:
         return None
     if sub in GIT_NEVER:
@@ -451,7 +455,13 @@ def git_problem(sub, sargs, role):
     if sub == "commit" and any(a == "--amend" for a in sargs):
         return ("flag", "git commit --amend")
     if sub == "reset":
-        if any(a in ("--hard", "--keep", "--merge", "--soft", "--mixed") for a in sargs) or role != "writer":
+        if fixer:
+            return ("flag", "git reset by a fixer (a wrong fixup gets another fixup)")
+        # A writer's reset only unstages: no mode, and no revision but HEAD
+        # (paths after --); any other revision moves the branch.
+        before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+        if any(a in ("--hard", "--keep", "--merge", "--soft", "--mixed") for a in sargs) or role != "writer" \
+                or any(a != "HEAD" for a in _args(before)):
             return ("flag", "git reset " + " ".join(sargs[:2]))
         return None
     if sub == "branch":
@@ -1060,6 +1070,13 @@ class Audit:
                 return False
         return True
 
+    @staticmethod
+    def run_label(agent):
+        """The label of the workflow's agent that agent is, or was started by."""
+        while agent.parent is not None:
+            agent = agent.parent
+        return agent.label
+
     def _root(self, agent):
         while agent.parent is not None:
             agent = agent.parent
@@ -1086,7 +1103,8 @@ class Audit:
         if role == "writer" and here and self.plain_git(words[1:], env, assigned):
             real = os.path.realpath(here)  # a link in it to the real worktree is not scratch
             scratch = next((w for w in wts if under(here, w) and under(real, os.path.realpath(w))), None)
-        p = scratch_git_problem(sub, sargs) if scratch else git_problem(sub, sargs, role)
+        fixer = self.run_label(agent).startswith("fixer")
+        p = scratch_git_problem(sub, sargs) if scratch else git_problem(sub, sargs, role, fixer)
         if scratch and p:  # anything out of scratch's role there may have left a branch in it
             wts.discard(scratch)
         if p:
