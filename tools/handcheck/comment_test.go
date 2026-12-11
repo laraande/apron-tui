@@ -217,10 +217,15 @@ func TestScrubTextTempAndHost(t *testing.T) {
 	if got := scrubText("at " + tmp + "/go-build1"); strings.Contains(got, tmp) {
 		t.Errorf("scrubText = %q", got)
 	}
-	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
-		if got := scrubText("on " + h); strings.Contains(got, h) {
-			t.Errorf("scrubText = %q", got)
-		}
+	orig := hostName
+	t.Cleanup(func() { hostName = orig })
+	hostName = func() (string, error) { return "Build-Box.lan", nil }
+	if got := scrubText("on Build-Box.lan, me@build-box ~ % build-boxes"); got != "on HOST, me@HOST ~ % build-boxes" {
+		t.Errorf("scrubText = %q", got)
+	}
+	hostName = func() (string, error) { return "Mac.localdomain", nil }
+	if got := scrubText("on Mac.localdomain, macOS, the Mac's runner"); got != "on HOST, macOS, the Mac's runner" {
+		t.Errorf("scrubText = %q", got)
 	}
 }
 

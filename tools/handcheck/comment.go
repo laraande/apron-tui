@@ -372,8 +372,8 @@ func fence(text string) string {
 	return f + "\n" + text + "\n" + f
 }
 
-// localNames are what a public comment must not show, with what replaces
-// each: the home directory, the temporary directory, the host name.
+// localNames are the paths a public comment must not show, with what
+// replaces each: the home directory, the temporary directory.
 func localNames() [][2]string {
 	var l [][2]string
 	if home, err := os.UserHomeDir(); err == nil && len(home) > 1 {
@@ -382,19 +382,24 @@ func localNames() [][2]string {
 	if tmp := filepath.Clean(os.TempDir()); len(tmp) > 1 {
 		l = append(l, [2]string{"/private" + tmp, "$TMPDIR"}, [2]string{tmp, "$TMPDIR"})
 	}
-	if h, err := os.Hostname(); err == nil && len(h) >= 3 {
-		l = append(l, [2]string{h, "HOST"})
-	}
 	return l
 }
 
-// scrubText replaces local names in text (before it is cut or escaped).
+// scrubText replaces local paths and this machine's names (hostNames) in
+// text (before it is cut or escaped).
 func scrubText(s string) string {
 	for _, r := range localNames() {
 		s = strings.ReplaceAll(s, r[0], r[1])
 	}
+	for _, h := range hostNames() {
+		s = replaceHostFold(s, h, "HOST")
+	}
 	return s
 }
+
+// hostName is this machine's name. Tests replace it, so that none
+// depends on the machine it runs on.
+var hostName = os.Hostname
 
 // userName is the local user's name. Tests replace it.
 var userName = func() string {
