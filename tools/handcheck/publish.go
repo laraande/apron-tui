@@ -325,8 +325,13 @@ func buildPublish(o pubOptions, reps []*report, broken []scenarioErr) (*publicat
 		why("only the Mac's runner publishes for now (this is %s)", runtime.GOOS)
 	}
 	runnerCommit, err := git(o.runner, "rev-parse", "--verify", "HEAD")
-	if err != nil || !hex40.MatchString(runnerCommit) {
+	if err != nil {
 		return nil, fmt.Errorf("the runner's commit: %w", err)
+	}
+	if !hex40.MatchString(runnerCommit) {
+		// A SHA-256 repository prints 64 digits: a commit id, but not
+		// one the published record (run.json) can hold.
+		return nil, fmt.Errorf("the runner's commit: git rev-parse printed %q: the runner reads only SHA-1 commit ids (40 hex digits)", runnerCommit)
 	}
 	if st, err := git(o.runner, "status", "--porcelain", "--", "tools/handcheck", "handcheck/handcheck.conf", "Makefile", "go.mod", "go.sum"); err != nil || st != "" {
 		why("the runner checkout has changes in tools/handcheck, handcheck.conf, the Makefile, go.mod or go.sum: commit them, or run from a clean checkout of main")
