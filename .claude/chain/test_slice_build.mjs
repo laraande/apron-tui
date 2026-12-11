@@ -487,7 +487,9 @@ for (const [name, a, script, want] of cases) {
   const fr = prompts['fixer reviews'] || '', fg = prompts['fixer gates'] || ''
   for (const w of ['not by the reviewer\'s label', 'Nits: fix at most 5 in this run, about 15 minutes in all (5 left)', '`deferred_question`',
     'the rest are `dropped` (never `deferred`)', 'Only a finding the reviewer called minor (nit, minor, low, style, cosmetic, trivial) may be dropped', 'For every nit, fixed, dropped or deferred, give `pattern`', 'the id of the matching row in docs/chain/nits.md', 'Never edit docs/chain/nits.md',
-    'Return `needs_decision` only when a fix would change one of the brief\'s agreed decisions (B1, B2, ...)', 'a docs/BACKLOG.md item']) {
+    'Return `needs_decision` only when a fix would change one of the brief\'s agreed decisions (B1, B2, ...)', 'a docs/BACKLOG.md item',
+    'A finding of severity `pre_existing` (in code the branch did not change) is `deferred`, with candidate `fix` (a fix/ PR) or `backlog`, never fixed in this',
+    'unless the branch\'s own diff makes it reachable']) {
     if (!fr.includes(w)) probs.push('fixer reviews: no "' + w + '"')
   }
   if (fg.includes('not by the reviewer\'s label') || !fg.includes('`needs_decision`, with the question')) probs.push('fixer gates: triage rules where a gate must be fixed')
@@ -582,6 +584,7 @@ for (const [name, a, script, want] of cases) {
   if (!sp.includes('{"skill_result_received": true, ')) probs.push('security review: its template\'s value is not plain true')
   // The code review's head and shortstat are the skill's, never the agent's own commands.
   if (!(prompts['code review'] || '').includes('never from commands of your own')) probs.push('code review: may report its own git output')
+  if (!(prompts['code review'] || '').includes('Invoke the `code-review` skill at level `high` with `--include-nits --include-pre-existing` on ')) probs.push('code review: drops nits or pre-existing bugs')
   for (const l of ['code review', 'security review', 'spec review']) {
     if (!(prompts[l] || '').includes('`git -C /w/wt diff --no-renames --shortstat ' + B + '...HEAD`')) probs.push(l + ': no shortstat command')
   }

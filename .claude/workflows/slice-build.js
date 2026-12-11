@@ -7,7 +7,7 @@ export const meta = {
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
     { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (gates.py); a red check run again on base: red there too, a stop' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
-    { title: 'Review', detail: 'code (Opus, high), security (Opus), spec (spec-architect)' },
+    { title: 'Review', detail: 'code (Opus, high, nits and pre-existing kept), security (Opus), spec (spec-architect)' },
     { title: 'Fix', detail: 'fixer (Opus; Sonnet for a fix): triage, failing test, proof, one fixup per finding; deferred findings and questions go on' },
     { title: 'Re-check', detail: 'review of the fixups (Opus)' },
     { title: 'Fold', detail: 'rehearsed first (go test on each folded commit); git rebase --autosquash, unpushed commits only; a fix: its test into the fix commit' },
@@ -558,6 +558,9 @@ const TRIAGE = () =>
   'Triage each finding yourself, by its kind and impact, not by the reviewer\'s label: kind is bug (wrong behavior), ' +
   'gap (a brief item or a CLAUDE.md rule not met), records (NOTES, PLAN, README, DESIGN, a comment, a commit message), ' +
   'test (a test missing, or one that would pass without the code), or nit (wording, naming, style, with no effect). ' +
+  'A finding of severity `pre_existing` (in code the branch did not change) is `deferred`, with candidate `fix` (a fix/ PR) ' +
+  'or `backlog`, never fixed in this ' + KIND + '\'s fixups (it has no commit of the branch to aim at), unless the branch\'s ' +
+  'own diff makes it reachable: then it is the branch\'s bug, triaged like any other. ' +
   'Fix: a bug a user can meet; anything that reaches the wrong account, server or data; security; a spec rule; the ' +
   'user guide (README). Nits: fix at most ' + NIT_BUDGET + ' in this run, about 15 minutes in all (' + (NIT_BUDGET - state.nits) +
   ' left), in a batch, each a fixup with no failing-first test; the rest are `dropped` (never `deferred`). Only a ' +
@@ -890,7 +893,7 @@ async function reviews() {
   const keep = p => p.catch(e => { if (e instanceof Stop) stops.push(e); else throw e; return null })
   if (state.reviewed) log('reviews: only ' + short(state.reviewed) + '..' + short(state.head) + ', reviewed before up to ' + short(state.reviewed))
   const [code, sec, spec] = await parallel([
-    () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` on ' + target +
+    () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` with `--include-nits --include-pre-existing` on ' + target +
       '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + SKILL_WAIT +
       REVIEW_JSON('<true only if you hold the skill\'s own result, even an empty one>', true), { model: 'opus' }).then(t => reviewJson('code', t))),
     () => keep(work('security review', CONTEXT() + '\n\n' + 'Review ' + target + ' for security, as your definition ' +
