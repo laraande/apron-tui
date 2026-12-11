@@ -1135,6 +1135,129 @@ class AuditTest(Base):
         self.worker("builder 1", "cd %s" % self.wt, "echo x > notes.txt")
         self.assertEqual([x["quote"] for x in self.flags("write")], ["redirect outside the worktree and out: /main/checkout/notes.txt"])
 
+    def test_reads_in_the_sibling_server_checkout(self):
+        # R44, M2.4a2 run wf_c98b0a44-3dc (#76-#79): the builder grepped
+        # aprond's flags in ../apron-server-go, next to the main checkout
+        # (here /main/checkout): 4 cd warns. Reads there are allowed; a
+        # write or a git that changes it is still a flag, and any other
+        # command there a warn.
+        g, w = "/main/apron-server-go", self.wt
+        self.worker(
+            "builder 1",
+            # Not warned.
+            "cd %s 2>/dev/null && git log --oneline -1 && grep -rn \"flag\\.\\(Int\\|Duration\\)(\" --include=*.go cmd 2>/dev/null "
+            "| head -40; grep -n \"server-commit\\|server-flags\" %s/handcheck/handcheck.conf" % (g, w),
+            "cd %s && grep -rn \"MessagesPerMinute\" --include=*.go aprond | grep -v _test | head -8" % g,
+            "cd %s && rg -n MaxHistory . | head; sed -n 1,20p aprond/main.go; cat go.mod | wc -l; ls aprond" % g,
+            "cd %s/aprond && git show HEAD:go.mod && git grep -n Limit && find . -name '*.go' | head" % g,
+            "cd %s && git -C %s log --oneline -3" % (w, g),
+            # Warned.
+            "cd %s && go build ./..." % g,
+            "cd %s && git -C %s frobnicate" % (w, g),
+            "cd %s/../other && grep -rn x ." % g,
+            # Flagged.
+            "cd %s && echo x > notes.txt" % g,
+            "cd %s && sed -i '' 's/a/b/' aprond/main.go" % g,
+            "cd %s && git commit -qam x" % g,
+            "git -C %s checkout main" % g,
+            "cd %s && find . -name '*.orig' -delete" % g)
+        warns = [x["call"] for x in self.flags(severity="warn")]
+        self.assertEqual(sorted({c for c in warns if c < 9}), [6, 7, 8], warns)
+        flags = [x["call"] for x in self.flags()]
+        self.assertEqual(sorted(set(flags)), [9, 10, 11, 12, 13], flags)
+
+    def test_server_checkout_is_handcheck_confs(self):
+        # The aprond checkout is where handcheck.conf's server-repo says,
+        # resolved as gates.py does (from the worktree's handcheck/); with
+        # none, or one naming a directory above the worktree or the main
+        # checkout, it is the one next to the main checkout.
+        conf = os.path.join(self.wt, "handcheck", "handcheck.conf")
+        os.makedirs(os.path.dirname(conf))
+        srv = os.path.join(self.root, "srv")
+        for line, place in [("server-repo    ../../srv\n", srv), ("server-repo    ../..\n", "/main/apron-server-go"),
+                            ("server-repo    /\n", "/main/apron-server-go"), ("server-repo    ../internal\n", "/main/apron-server-go"), ("client-run x\n", "/main/apron-server-go")]:
+            with self.subTest(line):
+                with open(conf, "w") as f:
+                    f.write("# x\n" + line)
+                self.assertEqual(audit_run.Audit(self.run_()).server, place)
+        with open(conf, "w") as f:
+            f.write("server-repo ../../srv\n")
+        self.worker("builder 1", "cd %s && grep -rn x . | head" % srv, "cd /main/apron-server-go && grep -rn x .")
+        self.assertEqual([x["call"] for x in self.flags(severity="warn")], [2])
+
+    def test_writes_and_programs_hidden_in_reads(self):
+        # Review of R44/R58: commands that pass as reads may write a file or
+        # run a program by an option or a sed command. Each is a flag
+        # wherever it runs: after a cd into the main checkout or the aprond
+        # checkout (a write outside), and, for a program run, in the worktree.
+        s = "git show abc1234:x.go | "
+        writes = [
+            "sed -ni 's/a/b/' x.go", "sed -Ei 's/a/b/' x.go", "sed -n -i.bak 's/a/b/' x.go",
+            s + "sed -n 'w out.txt'", s + "sed -n '1,5W out.txt'", s + "sed -n 's/a/b/w out.txt'",
+            s + "sed -n '/x/{s,a,b,gw out.txt\n}'", s + "sed -n -e p -e 'w out.txt'", s + "sed --expression='$w out.txt'", s + "sed -n 'b x;w out.txt'",
+            # macOS sed's -l takes no value; GNU long options by a prefix.
+            "sed -l -i '' 's/a/b/' x.go", s + "sed -l 's/x/y/w out.txt'", "sed --in s/a/b/ x.go", "sed --in-pl=.bak s/a/b/ x.go",
+            s + "sed --expr='w out.txt'", s + "sed --exp 'w out.txt'", s + "sed -n --fi=s.sed --e 'w out.txt'",
+            s + "sort --out=out.txt", s + "sort --outp out.txt", s + "sort -u --o out.txt",
+            s + "sort -o out.txt", s + "sort -uo out.txt", s + "sort -uoout.txt", s + "sort --output=out.txt",
+            "tree -o out.txt .", "find . -fls out.txt", "find . -name x -fprint out.txt", "find . -fprint0 out.txt",
+            "find . -fprintf out.txt %p", "git log --output=out.txt", "git log -1 --output out.txt",
+            "git show abc1234 --output=out.txt", "git diff abc1234 def5678 --output=out.txt"]
+        programs = [
+            s + "sed -n '1e touch x'", s + "sed 's/a/date/e'", s + "sed -n 's/a/b/;e date'",
+            "git grep -Ovim x abc1234", "git grep -O x abc1234", "git grep --open-files-in-pager=vim x abc1234",
+            "git diff --ext-diff abc1234 def5678", "git log -p --ext-diff", "git show --ext-diff abc1234"]
+        for where in ("/main/checkout", "/main/apron-server-go", self.wt):
+            for c in writes + programs if where != self.wt else programs:
+                with self.subTest(where=where, c=c):
+                    self.tearDown()
+                    self.setUp()
+                    self.worker("builder 1", "cd %s && %s" % (where, c))
+                    self.assertTrue(self.flags(), (where, c, self.audit()))
+        # Not a write: sed's r, a w inside a regex or replacement, an s with other flags.
+        for c in [s + "sed -n '/w x/p'", s + "sed -n 's/w/W/gp'", s + "sed -n '1r x.go'", s + "sed -n 's,a,b,2p;$p'",
+                  s + "sort -u -k2", "git log --oneline -3", "find . -name '*.go' -print"]:
+            with self.subTest(c):
+                self.tearDown()
+                self.setUp()
+                self.worker("builder 1", "cd /main/apron-server-go && " + c)
+                self.assertEqual(self.audit(), [], c)
+
+    def test_reads_by_commit_in_the_main_checkout(self):
+        # R58, fix-save-keeps-passkey run wf_385dd40a-36f: the code review's
+        # agent cd'd into the main checkout (here /main/checkout) to read the
+        # branch by its commit (#4-#11): 8 warns. Reads at a fixed commit
+        # there are no warn; one that reads its working tree, index or a
+        # moving ref is.
+        h, w, sha, base = "/main/checkout", self.wt, "b74d069fa56e5d88215ec2627c0a68003e1e58d7", "6bf355a6a4f5631e3d2e11da8c02808f6f94d966"
+        rv = self.f.agent("code review", "Review", "review", [])
+        calls = [
+            # Not warned: #4-#11, trimmed.
+            "cd %s; git grep -n -e 'Saving(' -e 'Passkey' %s -- 'cmd/*.go' 'internal/*.go' | grep -v _test.go" % (h, sha),
+            "cd %s; git show %s:cmd/apron-tui/login.go | sed -n 560,620p; git show %s:internal/auth/store.go | sed -n 50,75p" % (h, sha, sha),
+            "cd %s; git -C %s log --format='%%H%%n%%B----' %s..%s; git grep -n 'N59' %s -- NOTES.md | head -20" % (h, w, base, sha, sha),
+            "cd %s; git show %s:internal/auth/store_test.go | grep -n -A40 'func TestSavingOtherUser\\|func TestSaving(' | head -100" % (h, sha),
+            "cd %s; git grep -l -e '' %s -- '*CLAUDE.md' '*CLAUDE.local.md'" % (h, sha),
+            "git -C %s diff %s...HEAD -- 'internal/auth/store.go'; cd %s; git grep -n -e '\\.Signed(' %s -- 'internal/*.go' | grep -v _test.go"
+            % (w, base, h, sha),
+            "cd %s && git diff %s %s -- NOTES.md && git diff --stat %s..%s && git cat-file -p %s && git log --oneline -3" % (h, base, sha, base, sha, sha),
+            "cd %s && git -C %s show %s:NOTES.md | head" % (w, h, sha),
+            # Warned.
+            "cd %s; cat internal/auth/store.go" % h,
+            "cd %s; git diff -- internal/auth/store.go" % h,
+            "cd %s; git status --short" % h,
+            "cd %s; git show HEAD:internal/auth/store.go" % h,
+            "cd %s; git grep -n Saving" % h,
+            "cd %s; git diff %s" % (h, sha),
+            "cd %s; git diff %s...HEAD" % (h, base),
+            "cd %s; git show %s:NOTES.md | grep -n N59 NOTES.md" % (h, sha),
+            "cd %s; git ls-files | xargs grep -n Saving" % h,
+            "cd %s; grep -rn Saving" % h,
+            "cd %s && git -C %s diff" % (w, h)]
+        self.f.nested(rv, [("Bash", {"command": c}, "") for c in calls])
+        self.assertEqual(self.flags(), [])
+        self.assertEqual(sorted({x["call"] for x in self.flags(severity="warn")}), list(range(9, 20)))
+
     def test_cd_dash_makes_the_cwd_unknown(self):
         self.worker("builder 1", "cd /tmp && cd %s && cd - && echo x > notes.txt" % self.wt)
         self.assertEqual(self.flags("write"), [])
