@@ -49,7 +49,7 @@
 | T45 | A step calls a tool without its limits (AskUserQuestion with fewer than two options) | a skill-writing line: a step that asks says what to do with one option or none | #180 | 1 | open |
 | T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
 | T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
-| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180, #189 | 2 | open |
+| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180, #188, #189 | 3 | R60 |
 | T49 | A list of names in a rule reads as complete but leaves out ones in use (branch prefixes `docs/`, `ci/`, `tools/`) | a review line: a list in a rule says "e.g." or is checked against what the repo uses | #181, #189 | 2 | open |
 | T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181, #185 | 2 | open |
 | T51 | The same placeholder named two ways across docs (`<topic>` in CLAUDE.md, `<slug>` in skills) | a docs rule: one placeholder word per concept, named in CLAUDE.md | #181 | 1 | open |
@@ -69,6 +69,8 @@
 | T65 | A one-per-name rule satisfied by two entries with the same ref (an exact name and a prefix covering it) | a check rule: a rule of "each X cited once" also refuses two citations of one X | #186 | 1 | open |
 | T66 | Code implementing a NOTES interim answer cites only the brief decision, not its `// Nxx:` number | a builder-prompt line: the brief's NOTES rows are listed, and code implementing one cites `// Nxx:` | #187 | 1 | open |
 | T67 | A PLAN row's scope or status left stale after the slice changes what it does | a validator item: the PLAN row's scope matches the brief's decisions as built | #187 | 1 | open |
+| T68 | Two BACKLOG items plan the same work without naming each other (a Ghostty recording in both) | a backlog-writing line: grep BACKLOG for the work before adding an item, and link the two | #188 | 1 | open |
+| T69 | A new BACKLOG item without the fields the file's header asks for (Why later, Done when) | an archtest or pages-index check of each BACKLOG item's fields | #188 | 1 | open |
 | T70 | A CI proposal adds an event without saying how the workflow's matrix and concurrency group treat it (macOS skipped, a per-ref group that never cancels a queue run) | a review line: a new workflow trigger names the matrix and concurrency outcome for that event, read from the workflow | #189 | 1 | open |
 | T71 | A vendor's availability rule stated narrower or wider than the vendor states it (merge queues: public org repositories, private only with Enterprise Cloud) | a docs line: a product's plan or availability rule is quoted from its docs with the date read | #189 | 1 | open |
 | T72 | A doc says a credential "changes" without saying what must be redone (a fine-grained token re-made with the new owner) | a docs line: each credential a change affects names the step that renews it | #189 | 1 | open |
