@@ -19,7 +19,8 @@ a run"). Read only. Each tool call of each agent is checked for:
              worktree a builder or fixer added detached under <out>/scratch,
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
-             (no GIT_* variable, --git-dir, --work-tree); what writes
+             (no GIT_* variable set, which unset and env -u clear; no
+             --git-dir, --work-tree); what writes
              shared refs (a new branch, a tag, the stash, push) is still
              flagged, and after a flag or a branch-like checkout there the
              worktree is scratch no more

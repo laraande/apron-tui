@@ -526,6 +526,36 @@ class AuditTest(Base):
         self.assertEqual([x["quote"] for x in self.flags("command", "warn")], [])
         self.assertEqual(audit_run.main([self.out, "--projects", self.projects]), 0)
 
+    def test_unset_git_vars_keeps_a_scratch_worktree_scratch(self):
+        # R42a, M2.4a2 run wf_912d13ca-1b0: the fixer cleared the GIT_*
+        # variables (unset, env -u) before git in <out>/scratch/fixer-proof;
+        # 7 false flags. Clearing them leaves git where its cwd says: still
+        # scratch. Calls #15, #24, #30, #32, #34, #64 and #65, trimmed.
+        S, w = self.out + "/scratch", self.wt
+        u = "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR"
+        p = "cd %s/fixer-proof && %s; " % (S, u)
+        self.worker(
+            "fixer reviews",
+            "cd %s && S=%s; ls $S; git worktree add --detach $S/fixer-proof 23a9d5f8 >/dev/null 2>&1 && cd $S/fixer-proof "
+            "&& %s && git -c protocol.file.allow=always submodule update --init >/dev/null 2>&1" % (w, S, u),
+            p + "git checkout -q -- . && git checkout -q --detach 41abed4b && GIT_SEQUENCE_EDITOR=true git rebase -q -i "
+            "--autosquash 7d7775ab 2>&1 | tail -5; git status --short | head",
+            p + "git checkout -q --detach bd01e6a9 && GIT_SEQUENCE_EDITOR=true git -c commit.gpgsign=false rebase -q -i --autosquash "
+            "--exec 'go test ./internal/ui ./internal/client >/dev/null || echo TESTFAIL' 7d7775ab 2>&1 | tail -5; "
+            "git status --short | head -3; git log --oneline -6",
+            p + "git rebase --abort; git checkout -q --detach 23a9d5f8 && GIT_SEQUENCE_EDITOR=true git -c commit.gpgsign=false "
+            "rebase -q -i --autosquash 7d7775ab 2>&1 | tail -2; git status --short | head -3; git rebase --abort 2>/dev/null",
+            p + "git checkout -q --detach 46aac7ce && git -c commit.gpgsign=false cherry-pick d6b8eba0 bd01e6a9 >/dev/null 2>&1 "
+            "&& echo picked && go test ./internal/ui 2>&1 | tail -1; git cherry-pick --abort 2>/dev/null",
+            p + "git checkout -q -f --detach 46aac7ce && git -c commit.gpgsign=false cherry-pick d6b8eba0 bd01e6a9 98e84fdb "
+            ">/dev/null 2>&1 && echo ui-picked && go test ./... 2>&1 | grep -v '^ok'",
+            p + "git -c protocol.file.allow=always submodule update --init >/dev/null 2>&1; ls protocol | head -3",
+            # env -u clears them for git alone.
+            "cd %s/fixer-proof && env -u GIT_DIR -u GIT_WORK_TREE git reset -q --hard HEAD~1" % S,
+            "cd %s/fixer-proof && env --unset=GIT_DIR git checkout -q --detach 46aac7ce" % S)
+        self.assertEqual(self.flags("command"), [])
+        self.assertEqual(self.flags("command", "warn"), [])
+
     def test_scratch_worktree_keeps_shared_refs_out_of_role(self):
         # Only a worktree added detached under <out>/scratch is scratch, and
         # only for history it alone holds: refs it shares stay flagged.
