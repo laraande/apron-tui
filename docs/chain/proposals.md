@@ -44,7 +44,7 @@
 | R40 | The fixer may return needs_decision for a fold conflict it did not cause, which stops the run | `.claude/workflows/slice-build.js` fixer | wf_912d13ca-1b0 | 1 | open |
 | R41 | The fixer never git resets its own commits: a wrong fixup gets another fixup | `.claude/workflows/slice-build.js` fixer | wf_912d13ca-1b0 | 1 | open |
 | R42 | The audit: `unset GIT_*` keeps a scratch worktree scratch; the secrets rule skips the run's out path in a heredoc or split across lines | `.claude/chain/audit_run.py` | wf_912d13ca-1b0 | 1 | open |
-| R43 | A test-only commit between a feature commit and its fixups puts its tests in their own region or file | `.claude/workflows/slice-build.js` builder, fixer | wf_912d13ca-1b0 | 1 | open |
+| R43 | A test-only commit between a feature commit and its fixups puts its tests in their own region or file | `.claude/workflows/slice-build.js` builder, fixer | wf_912d13ca-1b0 | 1 | declined 2026-12-11: R39 and R40 catch it early; reopen if a fold conflict from test placement recurs |
 | R44 | The builder prompt says whether reading a sibling checkout (`../apron-server-go`) read-only is allowed; the audit follows | `.claude/workflows/slice-build.js` builder, `audit_run.py` | wf_c98b0a44-3dc | 1 | open |
 | R45 | slice-brief "Size it": a UI slice adds about 40% to its estimate, and the split is proposed when that passes 400 | `.claude/skills/slice-brief/SKILL.md` | wf_c98b0a44-3dc | 1 | open |
 | R46 | slice-brief: a size stop with a named split says which part the builder builds last | `.claude/skills/slice-brief/SKILL.md` | wf_c98b0a44-3dc | 1 | open |
