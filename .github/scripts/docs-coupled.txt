@@ -1,0 +1,29 @@
+# Markdown paths that are not docs-only: a pull request that changes one
+# runs the full CI, as code does (.github/scripts/docs-only.sh). Every
+# other *.md runs only internal/archtest (ci.yml's docs job).
+#
+# One shell case pattern a line, matched against the repo-relative path;
+# `*` also matches `/`. Blank lines and lines starting with # are skipped.
+
+# Instructions Claude Code reads (other tooling docs, such as .github/
+# and tools/ READMEs, instruct nobody and stay docs-only).
+CLAUDE.md
+*/CLAUDE.md
+.claude/*
+
+# Read by a test outside internal/archtest. TestCoupledDocsListed
+# (internal/archtest) fails when a Go file names a repo .md file, or a
+# directory holding one, that no line here matches. It cannot see the
+# Python tests, so add theirs by hand; the full CI on every push to main
+# catches one that was missed.
+README.md
+docs/PLAN.md
+docs/TERMINALS.md
+docs/health/*
+docs/journal/*
+# Python: .claude/chain/test_proposals.py checks the real ledger, and
+# test_check_validation.py prepares a run from a real brief.
+docs/chain/*
+docs/briefs/M2.3d2.md
+testdata/*
+*/testdata/*

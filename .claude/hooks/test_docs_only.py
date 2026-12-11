@@ -1,0 +1,402 @@
+"""Tests for .github/scripts/docs-only.sh and mark-ready.sh's docs fast path.
+
+Run by `make check` (make hooktest). Each case builds a scratch git repo
+with a base commit and a branch, then runs the real script (with the
+real docs-coupled.txt) on it. The mark-ready cases put fake `make` and
+`go` first on PATH and check which of them it ran.
+"""
+
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+SCRIPTS = os.path.join(REPO, ".github", "scripts")
+DOCS_ONLY = os.path.join(SCRIPTS, "docs-only.sh")
+MARK_READY = os.path.join(HERE, "mark-ready.sh")
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def clean_env():
+    # A git hook or rebase --exec exports GIT_DIR and friends; without
+    # clearing them the scratch repo's commands would hit the real one.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
+class Repo:
+    def __init__(self, root, files):
+        self.root = root
+        self.env = clean_env()
+        self.git("init", "-q", "-b", "main")
+        self.write(files)
+        self.commit("base")
+        self.base = self.rev("HEAD")
+        self.git("switch", "-q", "-c", "work")
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args],
+            cwd=self.root, env=self.env, check=True, capture_output=True, text=True,
+        ).stdout
+
+    def rev(self, ref):
+        return self.git("rev-parse", ref).strip()
+
+    def write(self, files):
+        for path, body in files.items():
+            full = os.path.join(self.root, path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as f:
+                f.write(body)
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", msg)
+
+    def change(self, files=(), remove=(), rename=()):
+        self.write({p: "changed %s\n" % p for p in files})
+        for p in remove:
+            self.git("rm", "-q", p)
+        for old, new in rename:
+            self.git("mv", old, new)
+        self.commit("change")
+
+
+BASE_FILES = {
+    "main.go": "package main\n",
+    "a.go": "package main\n",
+    "NOTES.md": "notes\n",
+    "README.md": "readme\n",
+    "CLAUDE.md": "claude\n",
+    "docs/BACKLOG.md": "backlog\n",
+    "docs/TERMINALS.md": "terminals\n",
+    "docs/chain/nits.md": "nits\n",
+}
+
+
+class DocsOnlyTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = Repo(self.tmp.name, BASE_FILES)
+
+    def run_(self, *args):
+        return subprocess.run([DOCS_ONLY, *args], cwd=self.repo.root, env=self.repo.env, capture_output=True, text=True)
+
+    def classify(self):
+        r = self.run_(self.repo.base, "HEAD")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def assertDocsOnly(self, want, **change):
+        self.repo.change(**change)
+        self.assertEqual(self.classify(), "true" if want else "false", change)
+
+    def test_docs_only_changes(self):
+        self.assertDocsOnly(True, files=["docs/BACKLOG.md", "docs/new.md", "docs/sub/x.md"], remove=["NOTES.md"])
+
+    def test_lookalikes_of_coupled_paths_are_docs(self):
+        # The patterns are whole paths: README.md is the top one only.
+        self.assertDocsOnly(True, files=["docs/README.md", "tools/README.md", "docs/chainx/a.md",
+                                         "docs/health.md", "docs/TERMINALS.md.md", "notestdata/a.md"])
+
+    def test_code_and_mixed_changes_are_not(self):
+        self.assertDocsOnly(False, files=["docs/BACKLOG.md", "main.go"])
+
+    def test_non_md_docs_are_not(self):
+        for path in ("docs/mockups/x.html", "docs/x.MD", "docs/x.mdx", "docs/md", "protocol"):
+            with self.subTest(path=path):
+                self.setUp()
+                self.assertDocsOnly(False, files=[path])
+
+    def test_claude_instructions_are_not(self):
+        for path in ("CLAUDE.md", "internal/ui/CLAUDE.md", ".claude/skills/x/SKILL.md", ".claude/a.md"):
+            with self.subTest(path=path):
+                self.setUp()
+                self.assertDocsOnly(False, files=[path])
+
+    def test_docs_read_by_tests_are_not(self):
+        for path in ("README.md", "docs/PLAN.md", "docs/TERMINALS.md", "docs/health/2026-12-04-m2.2.md", "docs/journal/x.md",
+                     "docs/chain/nits.md", "docs/chain/proposals.md", "docs/briefs/M2.3d2.md",
+                     "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md"):
+            with self.subTest(path=path):
+                self.setUp()
+                self.assertDocsOnly(False, files=[path])
+
+    def test_deleting_a_coupled_doc_is_not(self):
+        self.assertDocsOnly(False, remove=["docs/TERMINALS.md"])
+
+    def test_rename_counts_both_sides(self):
+        # Without --no-renames, a.go -> a.md would list only a.md.
+        self.assertDocsOnly(False, rename=[("a.go", "docs/a.md")])
+        self.setUp()
+        self.assertDocsOnly(False, rename=[("docs/BACKLOG.md", "docs/BACKLOG.go")])
+        self.setUp()
+        self.assertDocsOnly(True, rename=[("docs/BACKLOG.md", "docs/OLD.md")])
+
+    def test_control_characters_in_a_name_are_not(self):
+        self.assertDocsOnly(False, files=["docs/a\nb.md"])
+
+    def test_no_change_is_not(self):
+        self.assertDocsOnly(False)
+
+    def test_only_the_branchs_own_changes_count(self):
+        # main moves on with code after the branch point: BASE...HEAD
+        # diffs from the merge base, so the branch is still docs-only.
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.git("switch", "-q", "main")
+        self.repo.change(files=["main.go"])
+        main = self.repo.rev("HEAD")
+        self.repo.git("switch", "-q", "work")
+        r = self.run_(main, "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "true\n"), r.stderr)
+
+    def test_errors_exit_2(self):
+        for args in ((), ("HEAD",), ("a", "b", "c"), ("no-such-ref", "HEAD")):
+            with self.subTest(args=args):
+                r = self.run_(*args)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertEqual(r.stdout, "")
+                self.assertIn("docs-only.sh", r.stderr)
+
+    def test_missing_pattern_file_exits_2(self):
+        d = os.path.join(self.tmp.name, "bin")
+        os.mkdir(d)
+        shutil.copy(DOCS_ONLY, d)
+        self.repo.change(files=["docs/BACKLOG.md"])
+        r = subprocess.run([os.path.join(d, "docs-only.sh"), self.repo.base, "HEAD"],
+                           cwd=self.repo.root, env=self.repo.env, capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("docs-coupled.txt", r.stderr)
+
+
+def step_run(workflow, marker):
+    """The run: block of the workflow's step whose first line is marker, dedented."""
+    lines = read(os.path.join(REPO, ".github", "workflows", workflow)).splitlines()
+    at = next(i for i, l in enumerate(lines) if l.strip() == marker)
+    run = next(i for i in range(at, len(lines)) if lines[i].strip() == "run: |")
+    indent = len(lines[run]) - len(lines[run].lstrip()) + 2
+    block = []
+    for l in lines[run + 1:]:
+        if l.strip() and len(l) - len(l.lstrip()) < indent:
+            break
+        block.append(l[indent:])
+    return "\n".join(block) + "\n"
+
+
+def changes_job(workflow):
+    """The text of a workflow's changes job, up to the next job."""
+    text = read(os.path.join(REPO, ".github", "workflows", workflow))
+    m = re.search(r"^  changes:\n(?:(?:    .*)?\n)+", text, re.M)
+    return m.group(0)
+
+
+def classify_step(workflow):
+    return step_run(workflow, "- id: classify")
+
+
+GATE = "- name: every job of the path passed"
+
+
+class GateTest(unittest.TestCase):
+    """ci-ok and codeql-ok, the required checks: they pass only when every job of the chosen path passed."""
+
+    def gate(self, workflow, **results):
+        r = subprocess.run(["bash", "-e", "-c", step_run(workflow, GATE)], env={**clean_env(), **results},
+                           capture_output=True, text=True)
+        return r.returncode == 0
+
+    CI_FULL = {"CHANGES": "success", "DOCS": "skipped", "TEST": "success", "LINT": "success",
+               "VULNCHECK": "success", "BUILD": "success", "DOCS_ONLY": "false"}
+    CI_DOCS = {"CHANGES": "success", "DOCS": "success", "TEST": "skipped", "LINT": "skipped",
+               "VULNCHECK": "skipped", "BUILD": "skipped", "DOCS_ONLY": "true"}
+
+    def test_ci_ok_passes_each_path(self):
+        self.assertTrue(self.gate("ci.yml", **self.CI_FULL))
+        self.assertTrue(self.gate("ci.yml", **self.CI_DOCS))
+
+    def test_ci_ok_fails_a_job_of_the_path_not_passing(self):
+        for path, base in (("full", self.CI_FULL), ("docs", self.CI_DOCS)):
+            for job, result in base.items():
+                if job == "DOCS_ONLY" or result != "success":
+                    continue
+                for bad in ("failure", "cancelled", "skipped"):
+                    with self.subTest(path=path, job=job, result=bad):
+                        self.assertFalse(self.gate("ci.yml", **{**base, job: bad}))
+
+    def test_ci_ok_fails_a_failed_classifier(self):
+        # The changes job failed: docs_only is empty, the full jobs ran.
+        self.assertFalse(self.gate("ci.yml", **{**self.CI_FULL, "CHANGES": "failure", "DOCS_ONLY": ""}))
+
+    def test_codeql_ok(self):
+        full = {"CHANGES": "success", "ANALYZE": "success", "DOCS_ONLY": "false"}
+        docs = {"CHANGES": "success", "ANALYZE": "skipped", "DOCS_ONLY": "true"}
+        self.assertTrue(self.gate("codeql.yml", **full))
+        self.assertTrue(self.gate("codeql.yml", **docs))
+        for bad in ("failure", "cancelled", "skipped"):
+            with self.subTest(analyze=bad):
+                self.assertFalse(self.gate("codeql.yml", **{**full, "ANALYZE": bad}))
+                self.assertFalse(self.gate("codeql.yml", **{**full, "ANALYZE": bad, "DOCS_ONLY": ""}))
+            with self.subTest(changes=bad):
+                self.assertFalse(self.gate("codeql.yml", **{**docs, "CHANGES": bad}))
+
+
+class ClassifyStepTest(unittest.TestCase):
+    """The changes job's classify step, in ci.yml and codeql.yml, run on scratch repos.
+
+    It takes the classifier and its list from the default branch, never
+    from the pull request, and measures from that branch.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = os.path.join(self.tmp.name, "repo")
+        os.mkdir(root)
+        files = dict(BASE_FILES)
+        for name in ("docs-only.sh", "docs-coupled.txt"):
+            files[".github/scripts/" + name] = read(os.path.join(SCRIPTS, name))
+        self.repo = Repo(root, {})
+        self.repo.git("switch", "-q", "main")
+        self.repo.write(files)
+        os.chmod(os.path.join(root, ".github/scripts/docs-only.sh"), 0o755)
+        self.repo.commit("base")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("switch", "-q", "-C", "work")
+        self.temp = os.path.join(self.tmp.name, "runner")
+        os.mkdir(self.temp)
+
+    def classify(self, workflow="ci.yml", event="pull_request"):
+        out = os.path.join(self.tmp.name, "output")
+        open(out, "w").close()
+        env = {**self.repo.env, "EVENT": event, "DEFAULT_BRANCH": "main", "HEAD_SHA": self.repo.rev("HEAD"),
+               "RUNNER_TEMP": self.temp, "GITHUB_OUTPUT": out}
+        r = subprocess.run(["bash", "-e", "-c", classify_step(workflow)], cwd=self.repo.root, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return re.findall(r"^docs_only=(.*)$", read(out), re.M)
+
+    def test_both_workflows_classify_alike(self):
+        # The whole changes job (checkout, env, step), not only the script.
+        self.assertEqual(changes_job("ci.yml"), changes_job("codeql.yml"))
+
+    def test_docs_only_pull_request(self):
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.assertEqual(self.classify(), ["true"])
+        self.assertEqual(self.classify(event="push"), ["false"])
+
+    def test_code_pull_request(self):
+        self.repo.change(files=["main.go"])
+        self.assertEqual(self.classify(), ["false"])
+
+    def test_the_pull_requests_own_classifier_is_not_used(self):
+        # The pull request makes its classifier say true for anything.
+        self.repo.write({".github/scripts/docs-only.sh": "#!/bin/sh\necho true\n", "main.go": "package x\n"})
+        self.repo.commit("rigged")
+        self.assertEqual(self.classify(), ["false"])
+
+    def test_measured_from_the_default_branch(self):
+        # A pull request stacked on a code branch: its own step from the
+        # code branch is docs, but from main it carries the code (and a
+        # later retarget to main would not run the workflow again).
+        self.repo.change(files=["main.go"])
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.assertEqual(self.classify(), ["false"])
+
+    def test_no_classifier_on_the_default_branch(self):
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.git("switch", "-q", "main")
+        self.repo.git("rm", "-q", "-r", ".github")
+        self.repo.commit("drop")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("switch", "-q", "work")
+        self.assertEqual(self.classify(), ["false"])
+
+
+class MarkReadyTest(unittest.TestCase):
+    """mark-ready.sh runs archtest alone on a docs-only branch, make check otherwise."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = os.path.join(self.tmp.name, "repo")
+        os.mkdir(root)
+        files = dict(BASE_FILES)
+        for name in ("docs-only.sh", "docs-coupled.txt"):
+            files[".github/scripts/" + name] = read(os.path.join(SCRIPTS, name))
+        files[".claude/hooks/mark-ready.sh"] = read(MARK_READY)
+        self.repo = Repo(root, {})
+        self.repo.git("switch", "-q", "main")
+        self.repo.write(files)
+        for p in (".github/scripts/docs-only.sh", ".claude/hooks/mark-ready.sh"):
+            os.chmod(os.path.join(root, p), 0o755)
+        self.repo.commit("base")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("switch", "-q", "-C", "work")
+        # Fake make and go: log each call; go fails when FAIL_GO is set.
+        self.bin = os.path.join(self.tmp.name, "bin")
+        os.mkdir(self.bin)
+        self.log = os.path.join(self.tmp.name, "log")
+        for tool in ("make", "go"):
+            path = os.path.join(self.bin, tool)
+            with open(path, "w") as f:
+                f.write('#!/bin/sh\necho "%s GOOS=${GOOS:-} $*" >> "%s"\n'
+                        '[ -z "${FAIL_GO:-}" ] || [ %s != go ] || exit 1\n' % (tool, self.log, tool))
+            os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        self.repo.env["PATH"] = self.bin + os.pathsep + self.repo.env["PATH"]
+
+    def mark(self, **env):
+        r = subprocess.run([os.path.join(self.repo.root, ".claude", "hooks", "mark-ready.sh")],
+                           cwd=self.repo.root, env={**self.repo.env, **env}, capture_output=True, text=True)
+        calls = read(self.log).splitlines() if os.path.exists(self.log) else []
+        marker = os.path.join(self.repo.root, ".git", "claude-pr-ready")
+        marked = read(marker).strip() if os.path.exists(marker) else None
+        return r, calls, marked
+
+    def test_docs_only_branch_runs_archtest_only(self):
+        self.repo.change(files=["docs/BACKLOG.md"])
+        r, calls, marked = self.mark()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, ["go GOOS= test ./internal/archtest"])
+        self.assertEqual(marked, self.repo.rev("HEAD"))
+        self.assertIn("docs-only", r.stdout)
+
+    def test_other_branch_runs_make_check(self):
+        self.repo.change(files=["docs/BACKLOG.md", "main.go"])
+        r, calls, marked = self.mark()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls[0], "make GOOS= check")
+        self.assertNotIn("go GOOS= test ./internal/archtest", calls)
+        if os.uname().sysname == "Darwin":
+            self.assertEqual(calls[1:], ["go GOOS=linux vet ./..."])
+        self.assertEqual(marked, self.repo.rev("HEAD"))
+
+    def test_classifier_error_runs_make_check(self):
+        # No origin/main: docs-only.sh exits 2, so mark-ready falls back.
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
+        r, calls, _ = self.mark()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls[0], "make GOOS= check")
+
+    def test_failing_archtest_marks_nothing(self):
+        self.repo.change(files=["docs/BACKLOG.md"])
+        r, _, marked = self.mark(FAIL_GO="1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIsNone(marked)
+
+
+if __name__ == "__main__":
+    unittest.main()

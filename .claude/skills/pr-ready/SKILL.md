@@ -41,11 +41,17 @@ result lines and findings.
 | Increment or slice | yes (step 1) | `high` | yes | yes | always |
 | Other code (`internal/`, `cmd/`, tests only, `handcheck/*.hc` only, any `go.mod`/`go.sum` change other than the `go` line, a `protocol` submodule update) | `internal/` or `cmd/`: yes (step 1); `.hc` only: `make handcheck`; otherwise no | `high` | yes | if it touches reconnects, history or snapshots, or `proto`, `client`, `store`, `auth`, `persist`, `sanitize`; always for a `protocol` update | always |
 | Tooling (`CLAUDE.md` except its Go version line, `.claude/**`, `tools/`, `.github/`, Makefile, the `handcheck/` runner and `handcheck.conf`) | try the change once (run the hook, follow the changed steps, run the workflow; for `handcheck.conf`, `make handcheck` on the existing scenarios) and say what ran; a `.github/workflows` change also needs actionlint or a CI run, which `make check` skips | `high` | yes | no | always |
-| Docs only (other `*.md`, NOTES.md) | no | `medium` | yes (it catches wrong security claims) | if it changes a NOTES.md answer or DESIGN's protocol text | only if a fix changes code or a script; otherwise list the fixes in Reviews |
+| Docs only (other `*.md`, NOTES.md; the checks take the fast path below) | no | `medium` | yes (it catches wrong security claims) | if it changes a NOTES.md answer or DESIGN's protocol text | only if a fix changes code or a script; otherwise list the fixes in Reviews |
 | Standalone mockup (`docs/mockups/*.html`) | the browser check (step 5, on a draft PR) | `medium` | yes | no | if a fix changes the script |
 | Go version bump (only the `go` line in `go.mod`, and CLAUDE.md's version line) | no | `medium` | yes | no | no |
 
-The checks (step 2.1) run for every kind.
+The checks (step 2.1) run for every kind. **Docs fast path:** when
+`.github/scripts/docs-only.sh origin/main HEAD` prints `true` (every
+changed file a `*.md` that `.github/scripts/docs-coupled.txt` does not
+list; it lists CLAUDE.md, `.claude/`, and the docs other tests read,
+such as README.md and docs/PLAN.md), the checks are `go test ./internal/archtest` alone, as CI's
+`docs` job and `mark-ready.sh` run; skip `make check` and the coverage
+(`make conform` finds no sign-in change and runs nothing). A docs PR that touches a listed file gets the full checks.
 
 ## 1. Hand check (code PRs)
 
@@ -159,8 +165,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
   step 2.1 on the result. For a UI change whose fixes changed code, run
   the hand check (step 1) again too, before the PR opens.
 - When everything is green and the tree is clean, run
-  `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` once
-  more and records the commit. The hook refuses `gh pr create` and
+  `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` (on
+  a docs-only branch, the docs fast path) once more and records the
+  commit. The hook refuses `gh pr create` and
   `gh pr ready` for a commit without that record; run them as
   `cd <worktree> && gh pr ...` so it checks the right worktree.
 
