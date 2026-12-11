@@ -471,9 +471,10 @@ def gate_mcp(tool, inp):
 def gate_bash(cmd, d, depth=0):
     # sh joins a backslash-newline with no space (pr-gate leaves one);
     # pr_gate.normalize would join an escaped backslash too; drop heredoc
-    # bodies with its pattern
+    # bodies with its pattern, keeping the rest of each opening line
+    # (`cat <<EOF | gh pr merge 5`)
     cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
-    cmd = pr_gate.HEREDOC.sub(lambda m: "<< " + m.group(2), cmd)
+    cmd = pr_gate.HEREDOC.sub(lambda m: "<< " + m.group(2) + m.group(3), cmd)
     if not MENTION.search(cmd):
         return
     inner = []
