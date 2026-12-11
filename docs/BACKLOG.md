@@ -83,37 +83,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   from the one the shell pushes, and a wrong guess also skips the
   protected-path check, which nothing on GitHub backs. Tooling hand PR.
 
-### pr-gate: a read-only `gh api` call mentioning `ready_for_review` is refused
-
-- **What goes wrong:** any `gh api` call whose words contain
-  `ready_for_review` is refused as "marking a PR ready", even a GET
-  that only reads the PR's timeline with a jq filter on that event
-  (`.claude/hooks/pr-gate.py`, the `api` branch).
-- **Where seen:** the merge-event trial of the chain (#134), 2026-12-09.
-- **Severity:** low: `gh pr view --json` reads the same, and refusing is
-  the safe side.
-- **Fix:** for `ready_for_review`, refuse only a call that writes, by
-  push-gate's `api_method` (`-X`/`--method`, a field flag, or
-  `--input`, each of which makes `gh api` send other than a GET). Keep
-  matching `markPullRequestReadyForReview` in every word, whatever the
-  method. Tooling hand PR, with the next entry.
-
-### pr-gate: a ready-for-review mutation in a heredoc passes
-
-- **What goes wrong:** `gh api graphql --input - <<EOF` with a
-  `markPullRequestReadyForReview` mutation in the heredoc passes the
-  gate: the command's normal form drops heredoc bodies before the gate
-  looks for the name. The same mutation in a here-string (`<<<`) is
-  refused. The hook's docstring doesn't list this among what it can't
-  see.
-- **Where seen:** the security review of the PR that added this
-  section, 2026-12-10; checked by feeding the hook both forms.
-- **Severity:** low: it marks a PR ready without `mark-ready.sh`, but
-  the user still merges every PR, and the ruleset on `main` holds.
-- **Fix:** look for the mutation name in heredoc bodies too (or refuse
-  `gh api graphql` with a heredoc `--input`), with a test of each form.
-  Tooling hand PR, with the previous entry.
-
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace

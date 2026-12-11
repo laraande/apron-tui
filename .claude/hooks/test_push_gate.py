@@ -229,6 +229,14 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertRefused(self.bash(cmd), cmd)
 
+    def test_sees_commands_after_a_heredoc_opener(self):
+        for cmd in (
+            "cat <<EOF | gh pr merge 5\nx\nEOF",
+            "cat <<'EOF' | git push origin HEAD:main\nx\nEOF",
+            "git commit -q -F - <<EOF && git push origin HEAD:main\nmsg\nEOF",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+
     def test_refuses_api_ref_changes(self):
         for cmd in (
             "gh api -XDELETE repos/o/r/git/refs/heads/x",
