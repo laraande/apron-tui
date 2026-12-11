@@ -20,3 +20,8 @@
 | T16 | A fix gates one reader of shared state, not its sibling (the row's page, but not `loadStamp`) | a fixer-prompt line: when gating a field, grep each of its readers | #172 | 1 | open |
 | T17 | A hook's text match misses a form sh rewrites before it runs (a name split by a backslash-newline) | a line in the hooks' docstrings: match against the text after sh's own rewrites (line continuations joined with nothing between), with a test per form | #171 | 1 | open |
 | T18 | A broad guard refuses a harmless call with a message that doesn't say what matched | a hooks rule: each refusal message names the word or form that matched | #171 | 1 | open |
+| T19 | A commit meant to carry no code (an `amend!` reword) is not checked to carry none | a fold check that an `amend!` commit changes no file (now in slice-build) | #173 | 1 | open |
+| T20 | A doc's command runs a bare tool where the Makefile pins its version (govulncheck) | a docs rule: give the make target or the Makefile's pinned command, never the bare tool | #173 | 1 | open |
+| T21 | Results merged across an agent's reruns are appended without a dedup (the same question twice) | a script rule: what is merged across reruns is keyed by its item id | #173 | 1 | open |
+| T22 | Two parts compute the same path each on their own (the aprond checkout, in the builder prompt and the audit) | one helper both call (here `gates.server_repo`) | #173 | 1 | open |
+| T23 | A path guard checks containment one way only (contains the checkout, not inside it) | a line in the audit's docstring: each path guard is tested both ways | #173 | 1 | open |
