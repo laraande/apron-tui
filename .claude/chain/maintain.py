@@ -224,6 +224,8 @@ def stale(branches, prs, pushes, now, days):
     and ready is list 1's. `source`: push (the activity) or commit (its last commit)."""
     newest = {}
     for p in prs:  # an open PR first (a live claim), then the newest
+        if p.get("isCrossRepository"):
+            continue  # a fork's branch is not ours, whatever its name
         b = p.get("headRefName")
         rank = (p.get("state") == "OPEN", p["number"])
         if b not in newest or rank > (newest[b].get("state") == "OPEN", newest[b]["number"]):
@@ -392,7 +394,7 @@ def report(run, snap, now, days):
     print("5. Stale: no push for %d days or more" % days)
     refs = run(["git", "for-each-ref", "--format=%(refname:lstrip=3)%00%(committerdate:unix)", "refs/remotes/origin"])
     all_prs = _json(run(["gh", "pr", "list", "--state", "all", "--limit", str(ALL_LIMIT),
-                         "--json", "number,headRefName,state,isDraft"]))
+                         "--json", "number,headRefName,state,isDraft,isCrossRepository"]))
     if refs is None or not isinstance(all_prs, list):
         failed = True
         print("   incomplete: %s failed" % ("git for-each-ref" if refs is None else "gh pr list"))
@@ -410,10 +412,10 @@ def report(run, snap, now, days):
                 continue
             got = _json(run(["gh", "api", "repos/{owner}/{repo}/activity?ref=refs/heads/%s&per_page=%d"
                              % (name, ACTIVITY_EVENTS)]))
-            if isinstance(got, list):
-                events.extend(got)
-            else:
+            if not isinstance(got, list):
                 no_activity = True
+                break  # one failure makes the list incomplete; don't wait on the rest
+            events.extend(got)
         rows5 = stale(branches, all_prs, last_push(events), now, days)
         if no_activity:
             failed = True

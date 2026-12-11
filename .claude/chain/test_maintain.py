@@ -237,6 +237,8 @@ text
             {"number": 3, "headRefName": "chore/claim2", "state": "OPEN", "isDraft": True},
             {"number": 8, "headRefName": "chore/claim2", "state": "MERGED", "isDraft": False},
         ]
+        prs.append({"number": 10, "headRefName": "fix/dropped", "state": "OPEN", "isDraft": False,
+                    "isCrossRepository": True})  # a fork's PR with our branch's name
         pushes = {"chore/claim": datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)}
         got = maintain.stale(branches, prs, pushes, NOW, 3)
         self.assertEqual([(b, d, what) for b, d, what, _ in got], [
@@ -381,6 +383,10 @@ class ReportTest(unittest.TestCase):
         code, out = self.report()
         self.assertEqual(code, 1)
         self.assertIn("incomplete", out.split("5. Stale")[1])
+        self.refs += "\nchore/old2\x00%d" % (NOW.timestamp() - 9 * DAY)
+        self.calls = []
+        self.report()
+        self.assertEqual(len([a for a in self.calls if a[:2] == ["gh", "api"]]), 1)  # stops at the first failure
 
     def test_entry_in_an_open_backlog_pr_is_found(self):
         self.open_prs[0]["body"] = "## Deferred\n\n- C1: Sidebar flickers, in a backlog PR.\n"
