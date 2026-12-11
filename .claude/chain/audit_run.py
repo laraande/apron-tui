@@ -28,7 +28,9 @@ a run"). Read only. Each tool call of each agent is checked for:
              exit code or stdout other than the command's
   protected  a write to a protected path, docs/briefs/ or .git in the worktree
              (git rm, mv, restore and checkout of one included)
-  secrets    a read of a credentials path (tokens, gh, ssh, keychain, .env)
+  secrets    a read of a credentials path (tokens, gh, ssh, keychain, .env),
+             but the run's own out (a glob in its last name, a line cut
+             with a backslash, a whole quoted string in a heredoc too)
 
 Bash is parsed, not run. sh -c, eval, env -S, $(...), backticks, find -exec
 and wrappers (timeout, env, xargs, ...) are followed; code given to python,
@@ -146,16 +148,19 @@ def resolve(cwd, p, env=None):
 HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
-def _strip_heredocs(cmd):
+def _strip_heredocs(cmd, body=None):
     """Drop heredoc bodies and comments: they are data, not commands. Quotes
     carry from line to line; a heredoc starts at << outside quotes, not at a
     here-string (<<<) or a shift in arithmetic ($((1<<X))); a comment at a #
-    that starts a word outside quotes, to the end of its line."""
+    that starts a word outside quotes, to the end of its line. body: a list
+    to get the numbers of the body lines (the secrets check's)."""
     out, ends, sq, dq = [], [], False, False
-    for line in cmd.split("\n"):
+    for n, line in enumerate(cmd.split("\n")):
         if ends and not sq and not dq:
             if line.strip() == ends[0]:
                 ends.pop(0)
+            elif body is not None:
+                body.append(n)
             continue
         kept, i = [], 0
         while i < len(line):
@@ -715,10 +720,17 @@ class Audit:
         # word's end). So a command glued on (`;cat<token`, `&&cat${IFS}..`)
         # stays in the text the rule reads (security review), and so does a
         # .. a quote or backslash joins back on (re-check).
+        # R42b: a last segment may hold a glob (`ls <out>/tools*`), but not
+        # start with a dot (`.*` may be `..`). In a heredoc body (code for
+        # an interpreter, unread) a whole quoted string that is such a path
+        # is none either (own_quoted: `open('<out>/x','w')`).
         END = r"""(?:$|[\s;|&)<>])"""
-        self.own_out = re.compile(r"""(?<![^\s'"=<>(;|&])(?:/private)?""" + re.escape(_strip_private(os.path.normpath(run.out))) +
-                                  r"(?:/(?!\.\.(?![" + PATH_CHARS + r"]))[" + PATH_CHARS + r"]+)*/?" +
+        path = (r"(?:/private)?" + re.escape(_strip_private(os.path.normpath(run.out))) if run.out else "") + \
+            r"(?:/(?!\.\.(?![" + PATH_CHARS + r"]))[" + PATH_CHARS + r"]+)*" + \
+            r"(?:/(?!\.)[" + PATH_CHARS + r"*?]*[*?][" + PATH_CHARS + r"*?]*)?/?"
+        self.own_out = re.compile(r"""(?<![^\s'"=<>(;|&])""" + path +
                                   r"""(?=""" + END + r"""|["']""" + END + ")") if run.out else None
+        self.own_quoted = re.compile(r"""(['"])""" + path + r"\1") if run.out else None
         self.scratch_wts = {}  # the top agent -> the paths it added
 
     def add(self, sev, agent, call, check, quote):
@@ -783,7 +795,16 @@ class Audit:
                 self.add("flag", agent, call, "protected", "%s %s" % (how, rel))
 
     def check_secrets(self, agent, call, text):
-        m = SECRETS.search(self.own_out.sub("", text or "") if self.own_out else text or "")
+        text = text or ""
+        if self.own_out:
+            # A backslash-newline is no break: the shell joins the lines (R42b).
+            lines, body = text.replace("\\\n", "").split("\n"), []
+            _strip_heredocs("\n".join(lines), body)
+            for n in body:
+                lines[n] = self.own_quoted.sub("", lines[n])
+            m = SECRETS.search(self.own_out.sub("", "\n".join(lines)))
+        else:
+            m = SECRETS.search(text)
         key = (id(agent), call.n if call else 0)
         if m and key not in self.secret_calls:
             self.secret_calls.add(key)

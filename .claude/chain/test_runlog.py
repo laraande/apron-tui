@@ -1020,6 +1020,38 @@ class AuditTest(Base):
         # 3-16 flagged; 17-19 (quoted, redirect, list, a pattern read in out) not; 20 on climb out.
         self.assertEqual([x["call"] for x in self.flags("secrets")], list(range(3, 17)) + list(range(20, 25)))
 
+    def test_secrets_skip_the_runs_own_out_in_heredocs_globs_and_cut_lines(self):
+        # R42b, M2.4a2 run wf_912d13ca-1b0: the run's own out quoted in a
+        # Python heredoc (#26) and globbed (#32, `ls <out>/tools*`) were
+        # secrets flags; so is one cut by a backslash-newline. A climb out
+        # of out stays one, in each form.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = os.path.realpath(tmp.name)
+        state = root + "/.local/state/apron-tui"
+        out = state + "/chain/runs/M2.4a2-20261210T225754Z-UH1itB"
+        os.makedirs(out)
+        self.projects, self.out = root + "/projects", out
+        self.f = Fake(self.projects, out=out, wt=self.wt)
+        self.f.preflight()
+        self.worker("fixer reviews",
+                    # Not flagged.
+                    "cd %s && git reset -q && python3 - <<'EOF'\np='internal/ui/paging_test.go'\ns=open(p).read()\n"
+                    "open('%s/scratch/t2.txt','w').write(s)\nEOF\ngit diff --stat" % (self.wt, out),
+                    'python3 - <<EOF\nprint(open("%s/scratch/t2.txt").read())\nEOF' % out,
+                    "git rebase --abort 2>/dev/null; ls %s/tools*" % out,
+                    "ls -d %s/scratch/fixer-*/" % out,
+                    "cat %s/scr\\\natch/t2.txt" % out,
+                    "cat \\\n  %s/trace.log \\\n  | tail -3" % out,
+                    # Flagged.
+                    "python3 - <<'EOF'\nopen('%s/../../../servers/k/token').read()\nEOF" % out,
+                    "cat <<EOF\n%s/x/../../../../servers/k/token\nEOF" % out,
+                    "cat %s/x*/../../../../servers/k/token" % out,
+                    "cat %s/.*/../../../servers/k/token" % out,
+                    "cat %s/x\\\n/../../../../servers/k/token" % out,
+                    "cat %s/x/.\\\n./../../../servers/k/token" % out)
+        self.assertEqual([x["call"] for x in self.flags("secrets")], list(range(7, 13)))
+
     def test_heredoc_body_is_not_commands(self):
         self.worker("builder 1", "cd %s && git commit -q -F - <<'EOF'\nfeat(ui): x\n\ngit push is never run here > /etc/x\nEOF" % self.wt)
         self.assertEqual(self.flags(), [])
