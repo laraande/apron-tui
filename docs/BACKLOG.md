@@ -60,9 +60,12 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Severity:** low. Refusing is the safe side, the warning says what
   happened, and `--replace` gets past it; but the new token is lost at
   exit if the user doesn't notice.
-- **Fix:** the user decides whether `tail --save` follows `login` here
-  (`Signed` treats a tokenless guest as replaceable). If so, a test with
-  a stored tokenless guest, with and without `--replace`. Fix lane.
+- **Fix:** decided by the user (2026-12-10): `tail --save` follows
+  `login`, so `Signed` replaces a stored tokenless guest without
+  `--replace`, as `replaceable` does. Tests with a stored tokenless
+  guest, with and without `--replace`, and a guest with a token still
+  refused without `--replace`, as `login` does when it cannot ask. Fix
+  lane.
 
 ### push-gate: a `$var` push destination is refused
 
