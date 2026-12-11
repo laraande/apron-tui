@@ -136,7 +136,10 @@ then start step 4 without waiting, unless step 5 applies.
 ## 4. The steps
 
 a. **Failing tests first**, one per case the **Fix** line names, and
-   show each one red before any fix.
+   show each one red before any fix. A case the fix leaves unchanged
+   but newly reaches (a new load, a new branch or check before it) gets
+   a test too, set up so the case runs through the new code; it may
+   pass before the fix (docs/review/STANDARDS.md, Tests).
 b. **The fix**, as the **Fix** line says.
 c. **The area's check** (the table). For audit_run, old vs new:
    - old: the branch's base, not `origin/main` (another session may
