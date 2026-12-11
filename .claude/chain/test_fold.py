@@ -163,7 +163,62 @@ class FoldTest(unittest.TestCase):
         self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"]), (1, "timeout", "timeout"))
         self.assertUntouched(head)
 
+    def main_moves(self, text):
+        """main gains a commit changing pkg/a.go; the branch stays on the old base. Returns main's head."""
+        head = self.rev("HEAD")
+        sh(self.wt, "git", "switch", "-q", "main")
+        self.write("pkg/a.go", text)
+        m = self.commit("main moves")
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        self.assertEqual(self.rev("HEAD"), head)
+        return m
+
+    def test_conflicts_only_onto_a_moved_main(self):
+        # The preflight's rehearsal onto origin/main: main moved, no
+        # conflict: ok, with no go test (a red commit is not its business)
+        # and no tree check (the folded tree has main's changes).
+        a = self.commit("feat: two")
+        self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 4 }\n")
+        self.write("pkg/b_test.go", "package pkg\n\nimport \"testing\"\n\nfunc TestThree(t *testing.T) {\n\tif Three() != 3 {\n\t\tt.Fatal()\n\t}\n}\n")
+        self.commit("", fixup=a)
+        head = self.rev("HEAD")
+        m = self.main_moves("package pkg\n\n// Two is two.\nfunc Two() int { return 1 }\n")
+        code, got, err = self.rehearse_onto(m)
+        self.assertEqual((code, got["verdict"], [c["go_test"] for c in got["commits"]]), (0, "ok", ["not run"]), err)
+        self.assertUntouched(head)
+
+    def test_conflicts_only_reports_a_conflict_with_main(self):
+        a = self.commit("feat: two")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        self.commit("", fixup=a)
+        head = self.rev("HEAD")
+        m = self.main_moves("package pkg\n\nfunc Two() int { return 3 }\n")
+        code, got, _ = self.rehearse_onto(m)
+        self.assertEqual((code, got["verdict"]), (1, "conflict"))
+        self.assertUntouched(head)
+
+    def test_update_refs_in_the_users_config_moves_no_other_branch(self):
+        a = self.commit("feat: two")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("", fixup=a)
+        sh(self.wt, "git", "branch", "keep", a)
+        sh(self.wt, "git", "config", "rebase.updateRefs", "true")
+        code, got, err = self.rehearse()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(self.rev("keep"), a)
+
+    def rehearse_onto(self, m, *extra):
+        argv = ["fold.py", "rehearse", "--worktree", self.wt, "--base", m, "--scratch", self.out + "/scratch/fold",
+                "--report", self.out + "/fold-main.json", "--conflicts-only", "yes"] + list(extra)
+        so, se = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            code = fold.main(argv)
+        return code, (json.loads(so.getvalue()) if so.getvalue() else None), se.getvalue()
+
     def test_usage(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.rehearse("--conflicts-only", "no")[0], 2)
+            self.assertEqual(self.rehearse_onto(self.base, "--brief-commit", self.base, "--brief", "docs/briefs/fix-a.md")[0], 2)
         os.makedirs(self.out + "/scratch/fold")
         self.assertEqual(self.rehearse()[0], 2)
         self.assertEqual(self.rehearse("--brief-commit", self.base)[0], 2)
