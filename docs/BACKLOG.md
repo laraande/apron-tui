@@ -1393,6 +1393,74 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
   test data, and `TestCoupledDocsListed` still passes.
 
+### Nits to `docs/review/`
+
+- **What:** every pull request appends its nits to one shared table,
+  `docs/chain/nits.md`, numbered from a shared counter (T1, T2, …). In
+  25 merged PRs it changed in 21, and parallel sessions collided there:
+  the same next number, rows renumbered, rebases and CI reruns. The
+  nits are also about how code is written and reviewed, not about the
+  build chain, so `docs/chain/` is the wrong home.
+- **Proposal:** as CONTRIBUTING.md, "Review standards and nits" and
+  "Phase 1 tooling" (item 2), say: each PR writes
+  `docs/review/nits/<branch>.md`; one file per pattern in
+  `docs/review/patterns/<slug>.md`; `docs/review/STANDARDS.md` holds the
+  adopted rules. `.claude/chain/nits.py` and `proposals.py` read the new
+  layout (`make nits` counts sightings; at three, a pattern is proposed
+  for `STANDARDS.md` or as a chain proposal). A one-off migration moves
+  the 79 patterns with their sightings, each keeping its T-number. The
+  skills follow (`pr-ready`, `chain-sweep`, `tools-session`, `handoff`,
+  `bug-report`), and so do slice-build's fixer and fold steps,
+  `push-gate.py` (protects `docs/review/`, CONTRIBUTING.md and
+  MAINTAINING.md), `docs-coupled.txt` (lists the same),
+  `docs/CHAIN.md` and `rebase.py`'s refusal message (merge `main` in
+  only on a conflict). `tools-session` opens a draft PR on start and
+  hides the entries open PRs claim.
+- **Why later:** decided 2026-12-11 with the contributing guides; it
+  waits for them to merge.
+- **Done when:** no PR writes to `docs/chain/nits.md` (removed, or a
+  pointer), `make nits` lists each pattern's sightings, and a chain run
+  can't change `docs/review/`.
+
+### A read-only `maintain` skill
+
+- **What:** MAINTAINING.md lists what the maintainer decides (backlog
+  entries to accept, questions to answer, PRs to merge, proposals at
+  three sightings, stale work), but nothing gathers it: the maintainer
+  finds each by hand.
+- **Proposal:** as CONTRIBUTING.md, "Phase 1 tooling" (item 3), says: a
+  skill that reports, in one view, the pull requests ready to merge in a
+  suggested order (small and docs-only first) with their conflicts,
+  Deferred findings and whether each deferred bug has an entry; backlog
+  PRs waiting to be accepted; "(the user decides)" entries with their
+  questions; patterns at three sightings and open chain proposals; and
+  branches or draft PRs with no push for a few days. It acts on
+  nothing. From phase 2 it reads Linear's views instead.
+- **Why later:** its patterns part reads `docs/review/`, so it follows
+  "Nits to `docs/review/`".
+- **Done when:** `/maintain` prints the five lists from a phone session,
+  and changes nothing.
+
+### Planning files run only the tests that read them
+
+- **What:** a pull request that changes only Markdown, but a file some
+  test reads (`docs/PLAN.md`, `docs/chain/`, later `docs/review/`), runs
+  the full CI (tests on both arches, lint, vulncheck, builds, CodeQL,
+  about 3 minutes) though only one or two tests read what changed.
+- **Proposal:** give each pattern in `.github/scripts/docs-coupled.txt`
+  the test command that reads it (`docs/PLAN.md`: the pages-index,
+  repo-health and render tests; the ledgers: their Python tests), and
+  have CI's docs job run the commands of the files a PR changes, with
+  archtest; `ci-ok` counts it as now. `CLAUDE.md`, `.claude/` and
+  `README.md` keep the full CI. An interim step to "Docs that tests
+  read, generated or checked as docs" (above), which removes the need
+  once done.
+- **Why later:** low priority: it saves about 2 minutes on a
+  planning-only PR, and fewer PRs touch shared files once nits move.
+- **Done when:** a PR changing only `docs/PLAN.md` runs only the tests
+  that read it and archtest, and a test checks that every coupled
+  pattern names a command.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
