@@ -1294,8 +1294,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     - Hooks are guardrails, not the boundary (`.claude/hooks/pr-gate.py`
       says so of itself). The boundary is on GitHub: branch protection
       on `main` (PR, required checks, no force-push, no deletion),
-      auto-merge off, and, if it can be had, a credential for the chain
-      that pushes branches but cannot merge. New hook rules (today's
+      auto-merge off or one approving review required (the repository
+      allows auto-merge since 2026-12-11, and the user uses it for
+      their own PRs; the review rule then keeps a chain PR from merging
+      without the user), and, if it can be had, a credential for the
+      chain that pushes branches but cannot merge. New hook rules (today's
       gate refuses only `gh pr create` and `gh pr ready`): refuse
       pushes to `main`, force-pushes, remote branch deletion,
       auto-merge, `gh pr merge`, and the merge API and MCP calls, on
@@ -1358,11 +1361,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - a STOP file and a `stop` label each halt the chain at the next
     hand-off, and the hooks refuse a merge and a force-push (tried once
     each);
-  - each Safety item above is in place: branch protection and
-    auto-merge off (seen in the repo settings); a PR closed without a
-    merge, and a change to `.claude/` merged since the last run, each
-    stop the chain (tried once each); a pushed branch is never
-    rewritten (the hook tried once);
+  - each Safety item above is in place: branch protection, and
+    auto-merge off or the ruleset's approving review (seen in the repo
+    settings); a PR closed without a merge, and a change to `.claude/`
+    merged since the last run, each stop the chain (tried once each); a
+    pushed branch is never rewritten (the hook tried once);
   - how fixes on a pushed branch fit CLAUDE.md's commit layout is
     decided with the user and written in CLAUDE.md;
   - CLAUDE.md's gates (slice list agreed, mockup agreed, check in after

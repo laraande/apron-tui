@@ -797,13 +797,15 @@ review (2026-12-09).
 
 - **The chain's own GitHub identity.** Today a session pushes with your
   token, which can merge any PR whose checks pass, edit the ruleset, and
-  turn auto-merge on; and `main`'s ruleset needs no approving review. So
+  turn auto-merge on for a PR (the repository allows auto-merge since
+  2026-12-11); and `main`'s ruleset needs no approving review. So
   "merged by you" can't be told from a merge the agent made, and the
   hooks are all that stop one. Before stage 3: a machine account or
   GitHub App with write access and no admin pushes and opens the chain's
   PRs; the ruleset needs one approving review (and approval of the last
-  push), so your approval is what lets a chain PR merge; and the merge
-  watch checks that `merged_by` is you and the PR's author is the chain.
+  push), so your approval is what lets a chain PR merge, by hand or by
+  auto-merge; and the merge watch checks that `merged_by` is you and
+  the PR's author is the chain.
   To be decided with you: your own PRs would need a way through the
   review rule.
 - **Hooks are advisory once code runs.** The builder writes code and runs
@@ -916,7 +918,8 @@ From lightest to heaviest:
    first one in. Reverting removes the CLAUDE.md lines the chain changed,
    and the stop rules for the chain that go with them. Then delete
    `~/.local/state/apron-tui/chain/` by hand. GitHub's ruleset and the
-   auto-merge setting predate the chain, so they stay.
+   auto-merge setting belong to the repository, not the chain, so they
+   stay.
 
 ## Open points
 
