@@ -77,7 +77,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
   `ci(deps): Bump …`: it capitalizes `Bump` and has no setting
   for it).
 - One branch per unit of work: `m0/proto`, `m1/login`, `m2/<slice>` (e.g.
-  `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`.
+  `m2/sidebar`, for a UI slice), `design/<topic>`, `fix/<topic>`,
+  `chore/<topic>` (tooling).
 - Commit layout, checked before opening a PR: one commit per feature or
   fix, each with its code, tests and docs, and each passing `go test ./...`
   on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
