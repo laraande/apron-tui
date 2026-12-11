@@ -11,7 +11,54 @@ permissions:
   contents: read
 
 jobs:
+  # A docs-only pull request (.github/scripts/docs-only.sh) skips analyze.
+  # The ruleset requires codeql-ok, not analyze: a job skipped by its `if`
+  # passes a required check, and a run cancelled before analyze starts
+  # skips it too. Never paths-ignore here: a workflow that does not run
+  # leaves the required check pending, and the pull request cannot merge.
+  # The same split as ci.yml's changes job.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0 # the default branch, and the merge base with it
+          persist-credentials: false
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Only a pull request can be docs-only; pushes, the nightly run and
+        # a hand-started run test everything. The classifier and its list
+        # come from the default branch, never from the pull request (which
+        # could edit them), and the change is measured from that branch, so
+        # a pull request retargeted later (an `edited` event, which runs
+        # nothing) was already judged against it. Anything but `true` from
+        # the script (an error included) runs the full CI.
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            base="origin/$DEFAULT_BRANCH"
+            dir="$RUNNER_TEMP/docs-only"
+            mkdir -p "$dir"
+            if git show "$base:.github/scripts/docs-only.sh" > "$dir/docs-only.sh" &&
+              git show "$base:.github/scripts/docs-coupled.txt" > "$dir/docs-coupled.txt" &&
+              out=$(sh "$dir/docs-only.sh" "$base" "$HEAD_SHA") && [ "$out" = true ]; then
+              docs_only=true
+            fi
+          fi
+          echo "docs-only: $docs_only"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
   analyze:
+    needs: changes
+    # A failed changes job leaves docs_only empty: analyze anyway, so a
+    # broken classifier never passes the required check by a skip.
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,3 +79,31 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:go
+
+  codeql-ok:
+    # The check the ruleset requires (with ci.yml's ci-ok). It runs always,
+    # also when the run was cancelled, and passes only when the changes job
+    # passed and analyze passed, or was skipped for a docs-only pull
+    # request.
+    if: always()
+    needs: [changes, analyze]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job of the path passed
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES: ${{ needs.changes.result }}
+          ANALYZE: ${{ needs.analyze.result }}
+        run: |
+          if [ "$DOCS_ONLY" = true ]; then
+            path="changes=$CHANGES"
+          else
+            path="changes=$CHANGES analyze=$ANALYZE"
+          fi
+          echo "docs-only: ${DOCS_ONLY:-unset}; $path"
+          for r in $path; do
+            if [ "${r#*=}" != success ]; then
+              echo "$r: every job of the path must pass"
+              exit 1
+            fi
+          done

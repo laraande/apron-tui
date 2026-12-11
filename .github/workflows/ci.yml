@@ -25,8 +25,106 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A docs-only pull request (.github/scripts/docs-only.sh: every changed
+  # file a *.md that no test outside internal/archtest reads) runs the docs
+  # job alone; everything else runs test, lint, vulncheck and build. The
+  # ruleset requires ci-ok, which passes when every job of the chosen path
+  # passed: a matrix job skipped by its `if` reports its unexpanded name
+  # (`test (${{ matrix.os }})`), so the named jobs cannot be required.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0 # the default branch, and the merge base with it
+          persist-credentials: false
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Only a pull request can be docs-only; pushes, the nightly run and
+        # a hand-started run test everything. The classifier and its list
+        # come from the default branch, never from the pull request (which
+        # could edit them), and the change is measured from that branch, so
+        # a pull request retargeted later (an `edited` event, which runs
+        # nothing) was already judged against it. Anything but `true` from
+        # the script (an error included) runs the full CI.
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            base="origin/$DEFAULT_BRANCH"
+            dir="$RUNNER_TEMP/docs-only"
+            mkdir -p "$dir"
+            if git show "$base:.github/scripts/docs-only.sh" > "$dir/docs-only.sh" &&
+              git show "$base:.github/scripts/docs-coupled.txt" > "$dir/docs-coupled.txt" &&
+              out=$(sh "$dir/docs-only.sh" "$base" "$HEAD_SHA") && [ "$out" = true ]; then
+              docs_only=true
+            fi
+          fi
+          echo "docs-only: $docs_only"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: archtest
+        # The repo-wide checks that read the docs: raw controls, the
+        # sign-in paths of docs/CONFORMANCE.md, and that docs-coupled.txt
+        # lists every doc another test reads.
+        run: go test ./internal/archtest
+
+  ci-ok:
+    # The one check the ruleset requires (with CodeQL's codeql-ok). It runs
+    # always, also when the run was cancelled, and passes only when the
+    # changes job passed and so did every job of the path it chose: docs
+    # for a docs-only pull request, the rest otherwise. A job skipped by a
+    # cancel, or by a failed need, fails it.
+    if: always()
+    needs: [changes, docs, test, lint, vulncheck, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job of the path passed
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.docs.result }}
+          TEST: ${{ needs.test.result }}
+          LINT: ${{ needs.lint.result }}
+          VULNCHECK: ${{ needs.vulncheck.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          if [ "$DOCS_ONLY" = true ]; then
+            path="changes=$CHANGES docs=$DOCS"
+          else
+            path="changes=$CHANGES test=$TEST lint=$LINT vulncheck=$VULNCHECK build=$BUILD"
+          fi
+          echo "docs-only: ${DOCS_ONLY:-unset}; $path"
+          for r in $path; do
+            if [ "${r#*=}" != success ]; then
+              echo "$r: every job of the path must pass"
+              exit 1
+            fi
+          done
+
   test:
     name: test (${{ matrix.os }})
+    needs: changes
+    # A failed changes job leaves docs_only empty: test anyway (ci-ok
+    # fails on the changes job itself).
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +158,8 @@ jobs:
       - run: go test -race ./...
 
   lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,6 +194,8 @@ jobs:
         run: make hooktest
 
   vulncheck:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -134,6 +236,8 @@ jobs:
 
   build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     strategy:
       fail-fast: false
       matrix:

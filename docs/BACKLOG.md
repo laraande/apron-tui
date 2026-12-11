@@ -394,7 +394,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   required checks or runs unfiltered on `merge_group`, which takes no
   path filter. Queue runs get Linux only, as pushes do (`ci.yml`'s
   matrix). Each queue entry has a ref of its own, so `ci.yml`'s
-  concurrency group (keyed on the ref) never cancels a queue run.
+  concurrency group (keyed on the ref) never cancels a queue run. The
+  `changes` jobs of both workflows treat every event but
+  `pull_request` as not docs-only, so a docs PR gets the full CI in
+  the queue unless they learn `merge_group` too.
 - **What the move changes:** both module paths (`go.mod` and
   `lint/go.mod`, so every import); the OAuth `client_id`, which names
   the owner ("Name the binary", above); the Pages URLs, which GitHub
@@ -1488,6 +1491,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the refactor is reviewed with a reason to read the code.
 - **Done when:** each of the four is split, its goldens or property
   tests unchanged; the item goes when the last one is.
+
+### Docs that tests read, generated or checked as docs
+
+- **What:** a docs-only pull request runs only `internal/archtest` in CI
+  (`.github/scripts/docs-only.sh`), so every doc another test reads is
+  listed in `.github/scripts/docs-coupled.txt` and gets the full CI:
+  README.md (`TestReadmeSettings`), docs/TERMINALS.md
+  (`TestTerminalsDoc`), docs/PLAN.md and docs/journal/ (pages-index's
+  `TestRealPlan`, `TestRealNotes`), docs/health/, docs/chain/
+  (test_proposals.py), and docs/briefs/M2.3d2.md
+  (test_check_validation.py). These docs and their tests depend on each other:
+  an edit to the doc can break a test in another package.
+- **Proposal:** for each, either generate the part a test checks (the
+  recordings table of TERMINALS.md and README's settings keys, written
+  by `go generate` or `-update` into a generated file the doc links to,
+  so the hand-written doc holds nothing a test checks), or move the
+  check into `internal/archtest` (the real plan, notes and ledger parse),
+  so it runs on the docs path too. Drop each doc's line from
+  docs-coupled.txt as it goes.
+- **Why later:** decided 2026-12-11 with the docs CI fast path, which
+  ships with the list; the refactor touches `internal/ui`,
+  `internal/config` and `tools/pages-index`.
+- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
+  test data, and `TestCoupledDocsListed` still passes.
 
 ## When the phone can reach the Pi
 
