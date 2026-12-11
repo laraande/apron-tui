@@ -49,9 +49,9 @@
 | T45 | A step calls a tool without its limits (AskUserQuestion with fewer than two options) | a skill-writing line: a step that asks says what to do with one option or none | #180 | 1 | open |
 | T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
 | T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
-| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180, #188, #189 | 3 | R60 |
+| T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180, #188, #189, #191 | 4 | R60 |
 | T49 | A list of names in a rule reads as complete but leaves out ones in use (branch prefixes `docs/`, `ci/`, `tools/`) | a review line: a list in a rule says "e.g." or is checked against what the repo uses | #181, #189, #190 | 3 | R61 |
-| T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181, #185 | 2 | open |
+| T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181, #185, #191 | 3 | R62 |
 | T51 | The same placeholder named two ways across docs (`<topic>` in CLAUDE.md, `<slug>` in skills) | a docs rule: one placeholder word per concept, named in CLAUDE.md | #181 | 1 | open |
 | T52 | A write-up cites a line, a range or a count that doesn't match the code (a range that runs into the next function, a closure count) | a repo-health agent line: take each function's start and end lines from a tool's output (`gocognit`/`go/ast`), never by reading, and re-count each count before the commit | #182, #185 | 2 | open |
 | T53 | One reason given to a group of items it fits only some of | a review-writing line: each item in a "not worth doing" or "declined" list gets its own reason, checked against that item | #182, #189 | 2 | open |
@@ -68,7 +68,7 @@
 | T64 | A regression test's comment names a case its body doesn't build (C16's `design §6.4`, tested with `plan`) | a test rule: a regression test reproduces the shape of the case its comment cites | #186 | 1 | open |
 | T65 | A one-per-name rule satisfied by two entries with the same ref (an exact name and a prefix covering it) | a check rule: a rule of "each X cited once" also refuses two citations of one X | #186 | 1 | open |
 | T66 | Code implementing a NOTES interim answer cites only the brief decision, not its `// Nxx:` number | a builder-prompt line: the brief's NOTES rows are listed, and code implementing one cites `// Nxx:` | #187 | 1 | open |
-| T67 | A PLAN row's scope or status left stale after the slice changes what it does | a validator item: the PLAN row's scope matches the brief's decisions as built | #187 | 1 | open |
+| T67 | A PLAN row's scope or status left stale after the slice changes what it does | a validator item: the PLAN row's scope matches the brief's decisions as built | #187, #191 | 2 | open |
 | T68 | Two BACKLOG items plan the same work without naming each other (a Ghostty recording in both) | a backlog-writing line: grep BACKLOG for the work before adding an item, and link the two | #188 | 1 | open |
 | T69 | A new BACKLOG item without the fields the file's header asks for (Why later, Done when) | an archtest or pages-index check of each BACKLOG item's fields | #188 | 1 | open |
 | T70 | A CI proposal adds an event without saying how the workflow's matrix and concurrency group treat it (macOS skipped, a per-ref group that never cancels a queue run) | a review line: a new workflow trigger names the matrix and concurrency outcome for that event, read from the workflow | #189 | 1 | open |
@@ -80,3 +80,4 @@
 | T76 | A static scan counts a name the code only creates or writes as a read (`os.MkdirAll` on a docs folder) | a scanner rule: a literal counts only as the argument of a read call, or its writers are listed as exceptions | #190 | 1 | open |
 | T77 | A test sets an environment variable the code under test no longer reads, which would hide a missing mapping | a test rule: a test of a script sets only the variables the script reads | #190 | 1 | open |
 | T78 | A test that two copies stay alike compares only part of the copy (the script, not its env and checkout) | a test rule: a copy-alike test compares the whole duplicated block | #190 | 1 | open |
+| T79 | A doc says a new behavior works "as X does" where X does so only in some of its cases (`Up` picks the bottom row, a pending row first) | a review line: an "as X does" comparison is checked against each of X's code paths | #191 | 1 | open |
