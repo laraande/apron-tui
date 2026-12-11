@@ -148,7 +148,14 @@ gap, records, test, nit) and impact, not by the reviewer's label
 - When the review table calls for it: a short review of the fixup
   commits only (general-purpose agent), since fixes can add bugs. Fix
   what it finds, as more fixups.
-- `git rebase --autosquash main`, then rerun the checks agent from
+- Fold and rebase with `.claude/chain/rebase.py` (docs/CHAIN.md,
+  "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
+  checks each file's changes and runs `go test` on every commit, and
+  moves the branch only when all of that passes. On a conflict or a
+  `changed` file, look at it, and ask the user when the resolution isn't
+  plain. It refuses a branch already pushed (a draft PR's): fold only
+  its unpushed commits (`git rebase --autosquash @{u}`), and merge main
+  in if needed. Then rerun the checks agent from
   step 2.1 on the result. For a UI change whose fixes changed code, run
   the hand check (step 1) again too, before the PR opens.
 - When everything is green and the tree is clean, run

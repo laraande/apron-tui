@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""The planner's rebase of a slice or fix branch onto main (docs/CHAIN.md,
+"Rebasing a branch").
+
+Usage:
+  rebase.py --worktree DIR --scratch DIR [--onto REV] [--no-fetch yes]
+            [--accept-changed yes] [--dry-run yes]
+
+Only the planner runs it, by hand: before a slice-build run, and once
+before pr-ready; never during a run, never an agent. A branch with an
+upstream (its PR is open) is refused: after the PR opens, merge main in.
+
+Everything happens in a scratch worktree at --scratch (a path that must
+not exist yet), detached at HEAD, with git rerere on (a conflict resolved
+by hand once, with rerere on, is replayed):
+
+1. The fold: `git rebase --autosquash <old base>`, where the old base is
+   the merge base of HEAD and --onto (default origin/main, fetched first
+   unless --no-fetch yes). Every fixup goes into its commit.
+2. The rebase: the folded commits onto --onto.
+3. Each file's changes, the branch's own lines added and removed (git diff
+   -U0, without line numbers), must be the same after step 2 as after step
+   1. A file whose changes differ (a conflict rerere resolved, or main
+   changed the same lines) is "changed": the branch is not moved unless
+   --accept-changed yes.
+4. `go test ./...` on every rebased commit, oldest first; the first red
+   one stops it.
+5. A fix branch (its first commit adds docs/briefs/fix-<slug>.md) whose
+   brief commit still carries the reproducing test: each test the brief
+   names must still fail at the rebased brief commit (fix_lane.py's red
+   rule), or the verdict is not_red (main fixed it, or changed what the
+   test needs). The JSON gives brief_commit, the rebased brief commit:
+   the next run's briefCommit.
+
+A conflict rerere can't resolve stops it at once. Only when all of that
+passes is the branch moved (`git reset --keep`, the worktree being
+clean), unless --dry-run yes.
+
+The review mark (refs/chain/reviewed/<branch>, docs/CHAIN.md "Triage,
+questions and the review mark") carries over when `git range-diff` shows
+every patch the same after step 2 as after step 1, and the commits up to
+the mark replay cleanly onto the new first commit: the new mark is that
+replay, so the next run reviews the same changes it would have. Any
+difference leaves the old mark, which the next preflight ignores (its base
+is no longer below it): a full review.
+
+Prints one JSON object: verdict (ok, conflict, changed, fail, not_red), applied,
+old_base, old_head, onto, new_head, commits (short SHA, subject, go_test),
+changed (files), rerere (files rerere resolved), range_diff (same,
+differs), mark (carried, none, or kept: why), brief_commit and red (a
+fix: each test's verdict, or "moved" once the fold moved it), and on a
+conflict its step and files. On a fail, the failing commit's go test output tail. Undo an
+applied rebase with `git reset --keep <old_head>`.
+
+Exit 0 ok, 1 conflict, changed, fail or not_red, 2 a usage error or a command that
+could not run. Standard library only.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fix_lane  # noqa: E402
+import fold  # noqa: E402
+
+FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+CHECK_BRIEF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "slice-brief", "check_brief.py")
+
+
+def brief_tests(text):
+    """The reproducing tests a fix brief names, as check_brief.py reads them."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_brief", CHECK_BRIEF)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.parse(text)["tests"]
+
+REV = fix_lane.REV
+TAIL = 40
+# rebase.updateRefs off: the user's config must not move other branches
+# from the scratch worktree, a dry run included.
+RERERE = ["-c", "rerere.enabled=true", "-c", "rerere.autoUpdate=true", "-c", "core.editor=true", "-c", "rebase.updateRefs=false"]
+# A numbered range-diff line: "1:  abc1234 = 1:  def5678 subject", or with
+# !, < or > (and -: for a commit on one side only).
+RANGE_LINE = re.compile(r"^\s*(?:\d+|-):\s+\S+\s+([=!<>])\s")
+# What git rerere says when it replays a recorded resolution.
+RERERE_SAID = re.compile(r"^(?:Resolved|Staged) '(.+)' using previous resolution\.$", re.M)
+
+
+class UsageError(Exception):
+    pass
+
+
+class Conflict(Exception):
+    def __init__(self, step, files):
+        super().__init__(step)
+        self.step = step
+        self.files = files
+
+
+def git(wt, *args, check=True):
+    return fix_lane.git(wt, *args, check=check)
+
+
+def run_git(wt, *args):
+    return subprocess.run(["git", "-C", wt] + list(args), capture_output=True, text=True, env=fix_lane.env())
+
+
+def rebase(scratch, step, args, resolved):
+    """git rebase in scratch with rerere; continues past what rerere resolved.
+    Raises Conflict with the unresolved files."""
+    r = run_git(scratch, *RERERE, "rebase", *args)
+    for _ in range(1000):
+        resolved.update(RERERE_SAID.findall(r.stdout + r.stderr))
+        if r.returncode == 0:
+            return
+        if not os.path.isdir(git(scratch, "rev-parse", "--git-path", "rebase-merge").strip()) and \
+                not os.path.isdir(git(scratch, "rev-parse", "--git-path", "rebase-apply").strip()):
+            raise fix_lane.Refused("git rebase: %s" % (r.stderr.strip() or r.stdout.strip()))
+        unmerged = git(scratch, "diff", "--name-only", "--diff-filter=U").split()
+        if unmerged:
+            run_git(scratch, "rebase", "--abort")
+            raise Conflict(step, unmerged)
+        # A commit rerere's resolution (in this round) left empty: --continue
+        # would refuse it. Any other stop with nothing staged is not ours to skip.
+        empty = run_git(scratch, "diff", "--cached", "--quiet", "HEAD").returncode == 0
+        if empty and not RERERE_SAID.search(r.stdout + r.stderr):
+            run_git(scratch, "rebase", "--abort")
+            raise fix_lane.Refused("git rebase stopped with nothing to commit: %s" % (r.stderr.strip() or r.stdout.strip()))
+        r = run_git(scratch, *RERERE, "rebase", "--skip" if empty else "--continue")
+    raise fix_lane.Refused("git rebase: does not end")
+
+
+def changes(wt, a, b):
+    """{file: the lines it adds and removes from a to b, without positions}.
+    A binary file's entry is also its new blob; a mode change, its new mode.
+    Paths come from git's -z list (a path may hold spaces)."""
+    out = {}
+    names = [n for n in git(wt, "diff", "--name-only", "-z", "--no-renames", a, b).split("\0") if n]
+    for name in names:
+        lines, header, blob = [], True, "blob ?"
+        for line in git(wt, "diff", "-U0", "--no-color", "--no-renames", "--no-ext-diff", "--full-index", a, b,
+                        "--", ":(literal)" + name).splitlines():
+            if line.startswith("@@"):
+                header = False
+            elif header:
+                if line.startswith(("new mode ", "new file mode ", "deleted file mode ")):
+                    lines.append(line)
+                elif line.startswith("index "):
+                    blob = "blob " + line.split()[1].split("..")[1]
+                elif line.startswith("Binary files "):
+                    lines.append(blob)
+            elif line[:1] in "+-":
+                lines.append(line)
+        out[name] = lines
+    return out
+
+
+def patch_id(wt, c):
+    p = subprocess.run(["git", "-C", wt, "show", "--no-color", "--no-ext-diff", "--format=", c], capture_output=True, env=fix_lane.env())
+    r = subprocess.run(["git", "-C", wt, "patch-id", "--stable"], input=p.stdout, capture_output=True, env=fix_lane.env())
+    return (r.stdout.split() or [b""])[0]
+
+
+def go_test(scratch, commits):
+    """go test on each commit, oldest first; returns (rows, failure or None)."""
+    rows = [{"sha": c[:12], "subject": git(scratch, "log", "-1", "--no-show-signature", "--format=%s", c).strip(),
+             "go_test": "not run"} for c in commits]
+    for i, c in enumerate(commits):
+        git(scratch, "checkout", "-q", "--detach", c)
+        fix_lane.submodules(scratch)
+        p = subprocess.run(["go", "test", "./..."], cwd=scratch, capture_output=True, text=True, env=fold.go_env())
+        rows[i]["go_test"] = "pass" if p.returncode == 0 else "fail"
+        if p.returncode != 0:
+            return rows, "\n".join((p.stdout + p.stderr).strip().splitlines()[-TAIL:])
+    return rows, None
+
+
+def carry_mark(wt, scratch, branch, old_base, old_head, onto, new_head):
+    """The review mark replayed onto the rebased branch, or (None, why)."""
+    ref = "refs/chain/reviewed/" + branch
+    mark = git(wt, "rev-parse", "-q", "--verify", ref + "^{commit}", check=False).strip()
+    if not mark:
+        return None, "none"
+    # Not necessarily on the branch: the fold writes the head the reviews
+    # saw, before its autosquash. The preflight's rules: base below the
+    # mark, and the same first commit (the brief's) after it.
+    if run_git(wt, "merge-base", "--is-ancestor", old_base, mark).returncode != 0:
+        return None, "kept: the mark is not on this branch since its base"
+    old = git(wt, "rev-list", "--reverse", "%s..%s" % (old_base, mark)).split()
+    new_first = git(wt, "rev-list", "--reverse", "%s..%s" % (onto, new_head)).split()[:1]
+    if not old or not new_first or old[0] != git(wt, "rev-list", "--reverse", "%s..%s" % (old_base, old_head)).split()[0]:
+        return None, "kept: the mark's first commit is not the branch's"
+    if patch_id(wt, old[0]) != patch_id(wt, new_first[0]):
+        return None, "kept: the first commit (the brief's) changed"
+    git(scratch, "checkout", "-q", "--detach", new_first[0])
+    if len(old) > 1:
+        r = run_git(scratch, "-c", "commit.gpgsign=false", "-c", "core.editor=true", "cherry-pick", "--allow-empty",
+                    "--keep-redundant-commits", "%s..%s" % (old[0], mark))
+        if r.returncode != 0:
+            run_git(scratch, "cherry-pick", "--abort")
+            return None, "kept: the commits up to the mark don't replay onto the new base"
+    return git(scratch, "rev-parse", "HEAD").strip(), "carried"
+
+
+def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
+    if os.path.lexists(scratch):
+        raise UsageError("%s exists" % scratch)
+    if not REV.match(onto):
+        raise UsageError("not a revision: %s" % onto)
+    if git(wt, "status", "--porcelain").strip():
+        raise fix_lane.Refused("the worktree has uncommitted changes")
+    branch = git(wt, "branch", "--show-current").strip()
+    if branch in ("", "main"):
+        raise fix_lane.Refused("not on a slice or fix branch: %r" % branch)
+    pushed = "the branch was pushed (its PR may be open): merge main in instead (git merge origin/main)"
+    # An upstream of main (a worktree added from origin/main without
+    # --no-track) is not the branch pushed; any other upstream is.
+    u = run_git(wt, "rev-parse", "-q", "--verify", "--symbolic-full-name", "@{u}")
+    if u.returncode == 0 and u.stdout.strip() not in ("refs/remotes/origin/main", "refs/heads/main"):
+        raise fix_lane.Refused(pushed)
+    # Without a fetch, the remote-tracking ref is all there is to go on (it
+    # may be stale: `git fetch --prune` drops one GitHub deleted).
+    if not fetch and run_git(wt, "rev-parse", "-q", "--verify", "refs/remotes/origin/" + branch).returncode == 0:
+        raise fix_lane.Refused(pushed + "; if it was deleted on origin, git fetch --prune first")
+    if fetch:
+        git(wt, "fetch", "-q", "origin", "main")
+        # An upstream unset (as the slice-build preflight asks) doesn't unpush it.
+        if git(wt, "ls-remote", "--heads", "origin", "refs/heads/" + branch).strip():
+            raise fix_lane.Refused(pushed)
+    onto = git(wt, "rev-parse", "--verify", onto + "^{commit}").strip()
+    head = git(wt, "rev-parse", "HEAD").strip()
+    old_base = git(wt, "merge-base", head, onto).strip()
+    out = {"verdict": "ok", "applied": False, "old_base": old_base, "old_head": head, "onto": onto, "new_head": None,
+           "commits": [], "changed": [], "rerere": [], "range_diff": None, "mark": None}
+    os.makedirs(os.path.dirname(os.path.abspath(scratch)), exist_ok=True)
+    git(wt, "worktree", "add", "-q", "--detach", scratch, head)
+    resolved = set()
+    try:
+        try:
+            rebase(scratch, "fold", ["--autosquash", old_base], resolved)
+            folded = git(scratch, "rev-parse", "HEAD").strip()
+            # The fold keeps HEAD's tree unless a resolution (rerere's)
+            # changed it: those files count as changed too.
+            in_fold = [n for n in git(scratch, "diff", "--name-only", "-z", "--no-renames", head, folded).split("\0") if n]
+            rebase(scratch, "rebase", ["--onto", onto, old_base], resolved)
+        except Conflict as c:
+            out.update(verdict="conflict", step=c.step, files=c.files, rerere=sorted(resolved))
+            return out
+        new = git(scratch, "rev-parse", "HEAD").strip()
+        out["new_head"] = new
+        out["rerere"] = sorted(resolved)
+        before, after = changes(scratch, old_base, folded), changes(scratch, onto, new)
+        out["changed"] = sorted({f for f in set(before) | set(after) if before.get(f) != after.get(f)} | set(in_fold))
+        rd = git(scratch, "range-diff", "--no-color", "%s..%s" % (old_base, folded), "%s..%s" % (onto, new))
+        marks = [m.group(1) for m in map(RANGE_LINE.match, rd.splitlines()) if m]
+        out["range_diff"] = "same" if marks and all(m == "=" for m in marks) else "differs"
+        commits = git(scratch, "rev-list", "--reverse", "%s..%s" % (onto, new)).split()
+        # A fix whose brief commit still carries its reproducing test: that
+        # commit is red on purpose (fix_lane.py red), every later one passes.
+        out["brief_commit"] = commits[0] if commits else None
+        briefs = [f for f in git(scratch, "diff", "--name-only", "--no-renames", "--diff-filter=A", onto, commits[0]).split()
+                  if FIX_BRIEF.match(f)] if commits else []
+        carried = bool(briefs) and fix_lane.carries_test(scratch, onto, commits[0])
+        if briefs and not carried:
+            out["red"] = "moved"
+        out["commits"], failure = go_test(scratch, commits[1:] if carried else commits)
+        if failure is not None:
+            out.update(verdict="fail", go_test=failure)
+            return out
+        if carried:
+            pin = commits[0]
+            tests = brief_tests(git(scratch, "show", "%s:%s" % (pin, briefs[0])))
+            if not tests:
+                raise fix_lane.Refused("%s names no reproducing test" % briefs[0])
+            git(scratch, "checkout", "-q", "--detach", pin)
+            v, bad, tail = fix_lane.red_in(scratch, tests)
+            out["red"] = {t: fix_lane.HOW[v[t]] for t in tests}
+            out["commits"].insert(0, {"sha": pin[:12], "subject": git(scratch, "log", "-1", "--no-show-signature", "--format=%s", pin).strip(),
+                                      "go_test": "red" if bad is None else "not red"})
+            if bad is not None:
+                out.update(verdict="not_red", go_test=tail)
+                return out
+        if out["changed"] and not accept_changed:
+            out["verdict"] = "changed"
+            return out
+        mark, why = (None, "kept: range-diff differs") if out["range_diff"] != "same" else \
+            carry_mark(wt, scratch, branch, old_base, head, onto, new)
+        out["mark"] = why
+        if dry_run:
+            return out
+        if git(wt, "rev-parse", "HEAD").strip() != head or git(wt, "status", "--porcelain").strip():
+            raise fix_lane.Refused("the worktree moved while the rebase ran")
+        git(wt, "reset", "-q", "--keep", new)
+        git(wt, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")  # the real worktree: its own config, no local override
+        out["applied"] = True
+        if mark:
+            git(wt, "update-ref", "refs/chain/reviewed/" + branch, mark)
+            out["mark"] = "carried " + mark[:12]
+        return out
+    finally:
+        git(wt, "worktree", "remove", "--force", scratch, check=False)
+        shutil.rmtree(scratch, ignore_errors=True)
+        git(wt, "worktree", "prune", check=False)
+
+
+def main(argv):
+    opts = {}
+    it = iter(argv[1:])
+    for k in it:
+        if k not in ("--worktree", "--scratch", "--onto", "--no-fetch", "--accept-changed", "--dry-run") or k in opts:
+            print("rebase.py: unknown or repeated option %s" % k, file=sys.stderr)
+            print(__doc__, file=sys.stderr)
+            return 2
+        v = next(it, None)
+        if v is None:
+            print("rebase.py: %s needs a value" % k, file=sys.stderr)
+            return 2
+        opts[k] = v
+    if any(k not in opts for k in ("--worktree", "--scratch")):
+        print("rebase.py: --worktree and --scratch are required", file=sys.stderr)
+        return 2
+    for k in ("--no-fetch", "--accept-changed", "--dry-run"):
+        if opts.get(k, "yes") != "yes":
+            print("rebase.py: %s takes yes" % k, file=sys.stderr)
+            return 2
+    try:
+        out = do(opts["--worktree"], opts["--scratch"], opts.get("--onto", "origin/main"), "--no-fetch" not in opts,
+                 "--accept-changed" in opts, "--dry-run" in opts)
+    except (UsageError, fix_lane.UsageError, fix_lane.Refused) as e:
+        print("rebase.py: %s" % e, file=sys.stderr)
+        return 2
+    print(json.dumps(out, indent=1))
+    return 0 if out["verdict"] == "ok" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
