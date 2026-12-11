@@ -161,7 +161,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure |
+| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure; M2.4a3: after a page load failed, only Enter or a move onto its row asks again, never the load ahead (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`) |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
@@ -1657,7 +1657,8 @@ for up to an hour (the clamp, Design §5.5).
   `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
   `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`,
   `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`,
-  `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad`.
+  `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad`,
+  `TestN65_LoadAheadNeverRetriesFailedRow`.
 - M2.4a2 (the user's decision B8, 2026-12-10): during the wait after a
   page load of the room failed on `retry_after`, the user's or step 7's,
   an ask held until the wait ends shows in the room's view as that load,
@@ -1666,6 +1667,15 @@ for up to an hour (the clamp, Design §5.5).
   server asked to wait)`. With no ask held, the failure shows with its
   wait (`try again in 12s`). How the client holds and sends the ask is
   unchanged.
+- M2.4a3 (the user's decision B7, 2026-12-10): the pane's load ahead
+  never asks again for a row whose page failed, with or without a wait:
+  only `Enter` on it or a move onto it does, and the client holds that ask
+  until the wait ends; nothing retries on a timer. The pane remembers the
+  failed row while the room is in view, also once another load replaced
+  the failure in the view; a view sent before the session took the ask
+  again, still showing the old failure, does not make it failed again
+  (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`,
+  `TestAheadRetryNotFailedByOldView`).
 
 ### N66. Live delivery of a move (§4.3.1, §3.5.3)
 
