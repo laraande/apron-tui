@@ -50,3 +50,6 @@
 | T46 | A skill makes a convention standard that CLAUDE.md's list leaves out (`chore/` branches) | a skill-writing line: a name a skill prescribes is checked against CLAUDE.md's lists | #180 | 1 | open |
 | T47 | A skill's description triggers on work it shouldn't take over ("tools or backlog work") | a skill-writing line: the description names the command and the sibling skills it is not for | #180 | 1 | open |
 | T48 | A reflowed paragraph left one over-long line | a hooktest check of line length in `.claude/skills/*.md` | #180 | 1 | open |
+| T49 | A list of names in a rule reads as complete but leaves out ones in use (branch prefixes `docs/`, `ci/`, `tools/`) | a review line: a list in a rule says "e.g." or is checked against what the repo uses | #181 | 1 | open |
+| T50 | A rule's scope names some kinds and leaves a new kind's status unsaid ("Following main" for slice and fix branches only) | a review line: adding a kind to one rule greps the other rules that list kinds | #181 | 1 | open |
+| T51 | The same placeholder named two ways across docs (`<topic>` in CLAUDE.md, `<slug>` in skills) | a docs rule: one placeholder word per concept, named in CLAUDE.md | #181 | 1 | open |
