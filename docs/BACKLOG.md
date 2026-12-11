@@ -1579,6 +1579,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (the local copy, the fallback, `origin` reset), and a worktree made
   with network access cut off has a working `protocol/`.
 
+### A Kind field on every backlog entry
+
+- **What:** the backlog's sections say when an entry can be worked
+  (Bugs, "Before the first release", "Any time", "After M5"), not what
+  kind of work it is, so a chore, a feature and an enhancement read
+  alike, and `tools-session` finds tooling items by their paths.
+- **Proposal:** a `**Kind:**` field under each entry's title: `bug`,
+  `feature`, `enhancement` or `chore` (tooling, refactors, docs).
+  Bugs keep their own section, scheduled first. `bug-report` and the
+  entry formats in BACKLOG's section intros write it; `tools-session`
+  lists `chore` entries (and bugs whose fix is a hand PR) by it;
+  `/maintain` shows it. A check (in `make hooktest`, or archtest) fails
+  on an entry without a known Kind. At the Linear move (CONTRIBUTING.md,
+  phase 2) it becomes the issue's kind label as is. Splitting the file
+  by kind was considered and not taken (2026-12-11): 22 files read
+  `docs/BACKLOG.md` by path, the sections sort by when, and Linear
+  replaces the file.
+- **Why later:** a convenience; nothing is lost without it.
+- **Done when:** every entry has a Kind, the check refuses one without,
+  and `tools-session` and `/maintain` use it.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
