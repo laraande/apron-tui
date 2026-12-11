@@ -44,6 +44,20 @@ type paneView struct {
 	side client.Side
 	// ahead: the load ahead (paging.go).
 	ahead aheadState
+	// moved: the user moved the selection in this room since it was made
+	// current (or paged the view through it), or placed it on its newest
+	// unsent post from the input; open then leaves it where it is (slice
+	// M2.4h, B7, B8).
+	moved bool
+	// late: opened in selection with unread messages its view does not
+	// hold yet (a room left holds its last view); the first unread is
+	// selected when a view brings it, unless the user moved (M2.4h B2).
+	// With exact counts it waits for that view (a recovery or fill may
+	// still run); with a lower bound the messages may never come, and it
+	// ends at the room's first view since it was made current.
+	late bool
+	// viewed: a view of the room came since it was made current.
+	viewed bool
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -247,6 +261,25 @@ func (m *Shell) settle() {
 		m.open(w, n)
 		items = m.items()
 	}
+	if m.pv.late && m.selecting() && !m.pv.moved {
+		if p, r := m.panes[m.cur], m.roomOf(m.cur); p != nil && r != nil {
+			k := p.divK
+			e := messageAt(items, r.read.edited)
+			if e >= 0 {
+				k = e // B3, N99: the mention first, as in open
+			}
+			m.pv.late = k < 0 && m.waitsLate(r)
+			// B2: on the first unread, also with posts of yours unsent
+			// (Up differs there, B8).
+			if k >= 0 {
+				m.pv.sel, m.pv.hasSel = items[k].key, true
+				m.pv.seen = m.seenAll(items)
+				// The divider above it in view, as open places it (found
+				// by the code and spec reviews: it was scrolled off).
+				m.placeAt(w, n, k)
+			}
+		}
+	}
 	if !m.selecting() {
 		if m.pv.held && m.hold(w, n) {
 			m.pv.seen = m.seenAll(items)
@@ -317,6 +350,13 @@ func showRows(top, a, b, n int) int {
 func (m *Shell) enterSelect() {
 	if !m.selecting() {
 		m.push(modeSelection)
+	}
+	// M2.4h B7, B8: on the newest unsent post the user places this
+	// selection, so open leaves it when R becomes known (found by the code
+	// and spec reviews). Without one, open still places it by B2 (found by
+	// the re-check).
+	if len(m.postsAt(m.cur)) > 0 {
+		m.pv.moved, m.pv.late = true, false
 	}
 	if p := m.panes[m.cur]; m.pv.held && p != nil && p.divK >= 0 && len(m.postsAt(m.cur)) == 0 {
 		// Opened at the divider: selection starts on the first unread
@@ -403,6 +443,12 @@ func (m *Shell) page(d int) {
 	}
 	if d > 0 && atEnd && top == maxTop {
 		k = len(items) - 1
+	}
+	if top != m.paneTop(c, n) {
+		// M2.4h B7: Space and b inside a message taller than the pane
+		// move the view, not the selection; the user moved it all the
+		// same, so open leaves both (found by the re-check).
+		m.pv.moved = true
 	}
 	m.setTop(c, top)
 	m.pv.bottom = atEnd && top == maxTop
@@ -518,6 +564,12 @@ func (m *Shell) scroll(a action) {
 		// pane has settled (B5): one ask per move.
 		it := m.selItem()
 		moved := m.pv.sel != was || !had
+		if m.pv.sel != placed {
+			// M2.4h B7: open leaves it where the user put it; a key that
+			// leaves it where it was (j on the bottom row) did not move
+			// it (found by the code review).
+			m.pv.moved = true
+		}
 		// N65: a failed row is not asked again by a move that stays on it.
 		stay := !moved && m.pv.up && it != nil && it.local != nil && it.local.page == nil && !m.failedRow(it.local)
 		m.pv.ahead.pend = aheadMove

@@ -183,7 +183,8 @@ func (m *Shell) paneEvent(i int, ev client.Event) {
 		ref := roomRef{i, ev.RoomID}
 		p := m.paneOf(ref)
 		if ref == m.cur && m.pv.ref == ref {
-			m.noteLoad(&ev) // M2.4a3 B7
+			m.pv.viewed = true // M2.4h: a lower bound ends the late selection (waitsLate)
+			m.noteLoad(&ev)    // M2.4a3 B7
 			if m.selecting() {
 				// M2.4a3 B6: a view that changed keeps the load ahead up,
 				// once the pane has settled (ahead).

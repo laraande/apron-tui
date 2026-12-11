@@ -436,7 +436,9 @@ Per room, `R` is my read cursor, a `message_id`:
   **attended**, `R` advances to the room's newest message once any row of
   it is drawn in the viewport, as the web client does (N97; the M2.2f
   mockup's decision 5): reading through the middle of a room moves
-  nothing. It never moves **across content that is not loaded** (M2.4). The candidate is
+  nothing. The mode does not matter: a room opened in selection mode (a
+  switch keeps the mode, D§8.4) is read exactly as one opened in the input
+  (slice M2.4h, B6). It never moves **across content that is not loaded** (M2.4). The candidate is
   held back when a gap row, a failure row, or the "older" row lies between
   the message at `R` and the candidate. So `R` moves freely inside the
   segment that holds it, and from one segment to the next only after the gap
@@ -2665,9 +2667,24 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   the new room: a switch keeps the mode it came from, and the cursor sits
   over selection (slice M2.4h, `docs/briefs/M2.4h.md`; this replaced the
   M2.2d4 mockup's decision 5, which went to the input). The selection is
-  on the row `Up` in that room's empty input would select (D§8.3); `Right` or `l`
-  go back to selection mode without switching, the selection where it
-  was; `Esc` or `i` go to the input without switching. Meanwhile the
+  on the first unread message, under the divider, with the divider in
+  view, also when posts of yours are unsent in the room (B2): the bottom
+  row would scroll to the newest message and read every unread message at
+  once. With nothing unread it is on the bottom row, a pending or notice
+  row when one exists; at a read message an edit made mention you, on
+  that message (N99, B3). `Up` in the room's empty input differs in one
+  case (B8): with unread messages and posts of yours unsent, it selects
+  the bottom row, the newest unsent post (V-UX-14), and keeps it there
+  when `R` becomes known. Before the room's `R` is known (the `…`
+  mark) the bottom row is selected, and once it is, the selection moves
+  to that row only if you have not moved it (B7). So too when `R` is
+  known but the pane does not hold the first unread message yet (its last
+  view, while a recovery or fill runs): a view that brings it moves the
+  selection there; with a lower bound, or with only an edited mention
+  unread (N99), the first view decides, and a message that comes later
+  does not move it. `Right` or `l` go back
+  to selection mode without switching, the selection where it was; `Esc`
+  or `i` go to the input without switching. Meanwhile the
   selected message's `▶` is dim and untinted, so that one `▶` is bright.
   `Ctrl+N`/`Ctrl+P` switch as anywhere and the cursor follows; `Ctrl+K`
   opens the switcher over it, whose `Enter` also lands in selection mode. `m`
