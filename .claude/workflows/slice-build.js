@@ -256,7 +256,8 @@ const CONTEXT = () =>
   'elsewhere): if something the work ' +
   'needs is missing outside it, say so instead. ' +
   'The brief is ' + A.brief + ' (its acceptance checklist is what the slice must meet). Never push, ' +
-  'never open or edit a PR, never rebase or amend (the workflow folds fixups itself). Never change ' +
+  'never open or edit a PR, never rebase, amend or `git reset`, nor rewrite or drop commits any other way (the ' +
+  'workflow folds fixups itself). Never change ' +
   'anything under docs/briefs/, or a protected path (docs/CHAIN.md, Safety: CLAUDE.md, .claude/, ' +
   'Makefile, GNUmakefile, tools/, .github/, go.mod, go.sum, go.work, go.work.sum, vendor/, ' +
   'docs/chain/, handcheck/handcheck.conf, the protocol submodule). ' +
@@ -496,8 +497,10 @@ const FIX_SCHEMA = {
           impact: { type: 'string', description: 'one line: who meets it, when, and what happens' },
           test: { type: 'string', description: 'the test that failed before the fix' },
           proof: { type: 'string', description: 'the failing run without the fix: command and result line' },
-          fixup: { type: 'string', description: 'the fixup commit SHA' },
+          fixup: { type: 'string', description: 'the fixup commit SHA (a `fixup! ` commit, or an `amend! ` one for a commit message)' },
           why: { type: 'string', description: 'for not_a_bug, deferred and needs_decision' },
+          reason: { enum: ['decision', 'fold_conflict'], description: 'for needs_decision: a decision (the default), or a fold conflict you did not cause' },
+          conflicting: { type: 'array', items: { type: 'string' }, description: 'for a fold_conflict: the SHAs of the commits that conflict' },
           pattern: { type: 'string', description: 'for a nit, fixed, dropped or deferred: its docs/chain/nits.md row (T3), or "new: <pattern>; prevented by: <how>"' },
           candidate: { enum: ['fix', 'backlog', 'none'], description: 'for deferred: a small fix/ PR, a BACKLOG item, or nothing (why says why)' },
           question: { type: 'string', description: 'for deferred_question: the question for the user, with the options' },
@@ -541,7 +544,7 @@ const TRIAGE = () =>
   'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question), ' +
   'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
   'answer, the record and the fixup. Return `needs_decision` only when a fix would change one of the brief\'s ' +
-  'agreed decisions (B1, B2, ...), the brief itself, or a protected path: the run stops for it. '
+  'agreed decisions (B1, B2, ...), the brief itself, or a protected path, or for a fold conflict (below): the run stops for it. '
 
 async function fix(label, kind, findings) {
   prepared = null // a fixer moves HEAD: never reuse an input from before it
@@ -564,6 +567,15 @@ async function fix(label, kind, findings) {
     'introduced the lines you change: find it with `git log -L<start>,<end>:<file> ' + BASE + '..HEAD` or `git blame ' +
     BASE + '..HEAD -- <file>`, never just the first commit (the fold squashes each fixup into its target, and every ' +
     'commit must still pass `go test ./...` there: the workflow rehearses the fold and stops if one fails). ' +
+    'Never `git reset`, rebase or amend, and never rewrite or drop a commit any other way, yours included: a wrong fixup gets ' +
+    'another fixup, never undone. A commit message a finding marks stale gets a reword fixup, an `amend! ` commit the fold\'s ' +
+    'autosquash applies: the commit `git commit --fixup=reword:<sha>` makes, which asks an editor for the message, so make ' +
+    'it as `git commit --allow-empty -F <a file under ' + OUT + '/scratch/>` (first check nothing is staged (`git diff --cached --quiet`): ' +
+    'the reword changes the message only, and the fold stops on one that changes files) whose first line is `amend! <the stale commit\'s subject>`, ' +
+    'then a blank line, then the whole new message. If the fold would conflict because of commits you did not make (an ' +
+    'earlier run\'s fixups, or a later commit that edits the lines a fixup changes), don\'t work around it: touch no commit ' +
+    'you did not make, and return `needs_decision` with reason `fold_conflict`, the conflicting commits\' SHAs in ' +
+    '`conflicting`, and why; the run stops there. ' +
     'Prove the test fails without the fix as CLAUDE.md says (a scratch `git worktree add` under ' + OUT + '/scratch/ at the commit ' +
     'before the fix; in it, with GIT_* unset (`unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR`), ' +
     '`git -c protocol.file.allow=always submodule update --init`; copy only the test in, run it, `git worktree remove ' +
@@ -574,7 +586,7 @@ async function fix(label, kind, findings) {
     (review && !triage ? PATTERN : '') +
     'A finding already fixed by a fixup on the branch (an earlier run of this step, before a resume) is `fixed`: ' +
     'give that fixup\'s SHA and its test, and run the proof again; make no second fixup. A `fixed` SHA is always ' +
-    'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
+    'a `fixup! ` or `amend! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
     'If it isn\'t real, say why (`not_a_bug`). ' +
     (triage ? '' : 'If fixing it needs a product, UX or spec choice the brief ' +
       'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the question. ') +
@@ -589,6 +601,13 @@ async function fix(label, kind, findings) {
   log(label + ': ' + results.map(x => x.id + ' ' + x.outcome + (x.kind ? ' (' + x.kind + ')' : '') + (x.fixup ? ' ' + short(x.fixup) : '')).join(', '))
   for (const f of findings) {
     if (!results.some(x => x.id === f.id)) throw new Stop(state.stage, label + ': no result for finding ' + f.id)
+  }
+  // A fold conflict the fixer did not cause (M2.4a2: a fixer reshaped its
+  // fixups around one with git reset): the planner settles it.
+  const conflict = results.filter(x => x.outcome === 'needs_decision' && x.reason === 'fold_conflict')
+  if (conflict.length) {
+    throw new Stop(state.stage, 'a fold conflict the fixer did not cause: ' + conflict.map(x => x.id + ': ' +
+      ((Array.isArray(x.conflicting) && x.conflicting.length ? x.conflicting.join(', ') : '(no commits named)') + (x.why ? ' (' + x.why + ')' : ''))).join('; '))
   }
   const open = results.filter(x => x.outcome === 'needs_decision')
   if (open.length) throw new Stop(state.stage, 'needs a decision: ' + open.map(x => x.id + ': ' + (x.why || '')).join('; '))
@@ -960,11 +979,11 @@ async function rehearse(rerun) {
 async function fold() {
   const t = tools()
   // Each SHA a fixer gave for `fixed` (hex, fix() checked) is a `fixup! `
-  // commit on the branch: a fixer may name an earlier run's fixup, never
-  // just any commit.
+  // commit on the branch, or an `amend! ` one (a reword of a stale commit
+  // message): a fixer may name an earlier run's fixup, never just any commit.
   const shas = [...new Set(report.fixes.flatMap(f => fixups(f.results).map(x => x.fixup)))]
   const checkFixups = shas.length ? 'for s in ' + shas.join(' ') + '; do git merge-base --is-ancestor ' + BASE + ' "$s" 2>/dev/null && ' +
-    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || ' +
+    'git merge-base --is-ancestor "$s" HEAD && case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*|"amend! "*) ;; *) false ;; esac || ' +
     '{ echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; ' : ''
   // A fix: the reproducing test moves out of the brief's commit into the
   // first commit after it (fix_lane.py move), which rewrites the brief's
@@ -974,10 +993,14 @@ async function fold() {
     ' --base ' + BASE + ' --brief-commit ' + sq(PIN) + ' --brief ' + sq(relBrief) + ') || exit 5; echo "PIN=$P"; ' : ''
   // A fixup of a fix's brief commit would rewrite what the user agreed.
   const briefFixup = FIX ? 'bs=$(git log -1 --no-show-signature --format=%s ' + sq(PIN) + ' --) || exit 3; if git log --no-show-signature --format=%s ' + BASE + '..HEAD -- | ' +
-    'grep -qxF "fixup! $bs"; then echo "a fixup of the brief commit: fixups of the reproducing test go to the fix commit" >&2; exit 3; fi; ' : ''
+    'grep -qxF -e "fixup! $bs" -e "amend! $bs"; then echo "a fixup of the brief commit: fixups of the reproducing test go to the fix commit" >&2; exit 3; fi; ' : ''
+  // A reword fixup (amend!) changes the message only: one that changes
+  // files would fold them into a commit no review aimed them at.
+  const amendTrees = 'for c in $(git rev-list ' + BASE + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
+    'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
   const r = await run('fold', CD + CLEAN_GIT + t.cmd +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream: fold by hand" >&2; exit 3; }; ' +
-    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup +
+    'test -z "$(git status --porcelain)" || { echo "uncommitted changes" >&2; exit 3; }; ' + markCmd() + checkFixups + briefFixup + amendTrees +
     'git rebase --autosquash ' + BASE + ' || { git rebase --abort; exit 4; }; ' + move +
     'git log --no-show-signature --format="%h %s" ' + BASE + '..HEAD && echo "---" && ' + prepareCmd(OUT + '/v2', t.cv, FIX ? '"$P"' : ''))
   // The new pin first, even when a later part of the command failed: the

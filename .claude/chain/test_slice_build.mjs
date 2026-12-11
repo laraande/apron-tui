@@ -247,6 +247,15 @@ const cases = [
   { status: 'stopped', reason: /R1 a nit without its pattern/ }],
   ['a red gate deferred: stop', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'deferred', kind: 'nit', why: 'w', candidate: 'none' }] }] }),
     { status: 'stopped', stage: 'Fix', reason: /G1 deferred: a red gate is fixed, never deferred/ }],
+  // A fold conflict the fixer did not cause (M2.4a2: it worked around one with git reset): it stops the run.
+  ['a fold conflict the fixer did not cause stops the run', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'bug', reason: 'fold_conflict', conflicting: ['076bf6cf', '34cdb17a'], why: 'both edit paging_test.go' }] }] }),
+  { status: 'stopped', stage: 'Fix', reason: /^a fold conflict the fixer did not cause: C1: 076bf6cf, 34cdb17a \(both edit paging_test.go\)$/ }],
+  ['a fold conflict without its commits: stop all the same, saying so', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'bug', reason: 'fold_conflict', why: 'w' }] }] }),
+  { status: 'stopped', stage: 'Fix', reason: /a fold conflict the fixer did not cause: C1: \(no commits named\)/ }],
+  ['a reword fixup of a stale commit message goes on', { from: 'gates' }, S({ 'code review': [revText([F('should-fix', '')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'records', fixup: 'abc1234' }] }], 're-check': [rev()] }), { status: 'green' }],
   ['needs_decision still stops (a brief decision)', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'gap', why: 'changes B2' }] }] }), { status: 'stopped', stage: 'Fix', reason: /needs a decision: C1: changes B2/ }],
   // C4: a reviewer's important finding fixed as a nit or records still needs its test.
@@ -366,10 +375,16 @@ for (const [name, a, script, want] of cases) {
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
   const fc = (cmds.find(([l]) => l === 'fold') || [])[1] || ''
   const want = "for s in abc1234 def5678; do git merge-base --is-ancestor " + B + ' "$s" 2>/dev/null && git merge-base --is-ancestor "$s" HEAD && ' +
-    'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
+    'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*|"amend! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
   const at = fc.indexOf(want)
   if (at < 0) probs.push('fold: no check of the fixed SHAs: ' + fc)
   else if (at > fc.indexOf('git rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
+  // A reword fixup changes the message only: an amend! commit that changes files is a stop before the rebase.
+  const am = 'for c in $(git rev-list ' + B + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
+    'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
+  const at2 = fc.indexOf(am)
+  if (at2 < 0) probs.push('fold: no check of the amend! commits\' trees')
+  else if (at2 > fc.indexOf('git rebase --autosquash')) probs.push('fold: amend! trees checked after the rebase')
   const bad1 = await Script(Object.assign({}, base, { from: 'gates', script: S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [Object.assign(fixed('C1'), { fixup: 'abc1234; touch /tmp/x' })] }] }) }),
   () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
@@ -471,6 +486,14 @@ for (const [name, a, script, want] of cases) {
     if (!p.includes("'" + l + "' commit C3 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
   }
   if (!(prompts['re-check'] || '').includes('A `deferred_question` fixup takes an interim answer')) probs.push('re-check: not told about interim answers')
+  for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
+    for (const w of ['touch no commit you did not make', 'return `needs_decision` with reason `fold_conflict`', '`conflicting`',
+      'Never `git reset`, rebase or amend, and never rewrite or drop a commit any other way', 'a wrong fixup gets another fixup, never undone',
+      '`git commit --fixup=reword:<sha>`', 'first check nothing is staged (`git diff --cached --quiet`)', 'whose first line is `amend! <the stale commit\'s subject>`', 'a `fixup! ` or `amend! ` commit on the branch']) {
+      if (!p.includes(w)) probs.push(l + ': no "' + w + '"')
+    }
+  }
+  if (!fr.includes('never rebase, amend or `git reset`, nor rewrite or drop commits any other way')) probs.push('context: reset not named')
   if (probs.length) { bad++; console.log('FAIL fixer prompt', probs.join('; ')) } else console.log('ok   fixer prompt')
 }
 // Seeing what a run is doing: the agents that work for long get the trace
@@ -658,8 +681,8 @@ for (const [name, a, script, want] of cases) {
     s.fold = s.fold.map(x => rec('fold', x, fp))
     await go({ from: 'gates' }, s)
     if (!(fp['fixer reviews'] || '').includes('never make a fixup of it, even for the reproducing test')) probs.push('fix fixer: may fixup the brief commit')
-    if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF "fixup! $bs"; then')) probs.push('fold: no brief-fixup check')
-    else if ((fp.fold || '').indexOf('grep -qxF "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
+    if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF -e "fixup! $bs" -e "amend! $bs"; then')) probs.push('fold: no brief-fixup check')
+    else if ((fp.fold || '').indexOf('grep -qxF -e "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
   }
   // A slice keeps Opus, its PLAN row, and no red check or move.
   const sc = {}

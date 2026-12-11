@@ -132,6 +132,26 @@ class FoldTest(unittest.TestCase):
         self.assertEqual((code, [c["go_test"] for c in got["commits"]]), (0, ["pass", "pass"]), err)
         self.assertUntouched(head)
 
+    def test_a_reword_fixup_folds_into_the_new_message(self):
+        # A finding marks a commit message stale: the fixer commits
+        # `git commit --fixup=reword:<sha>` (an amend! commit), and the
+        # fold's autosquash gives the commit its new message.
+        a = self.commit("feat: tow")
+        self.write("pkg/b.go", "package pkg\n\nfunc Three() int { return 3 }\n")
+        self.commit("feat: three")
+        editor = "printf 'amend! feat: tow\\n\\nfeat: two\\n\\nthe new body\\n' >"
+        sh(self.wt, "git", "commit", "-q", "--fixup=reword:" + a, env=dict(os.environ, GIT_EDITOR=editor))
+        self.assertEqual(sh(self.wt, "git", "log", "-1", "--format=%s").strip(), "amend! feat: tow")
+        head = self.rev("HEAD")
+        code, got, err = self.rehearse()
+        self.assertEqual((code, got["verdict"], [c["go_test"] for c in got["commits"]]), (0, "ok", ["pass", "pass"]), err)
+        self.assertEqual(got["commits"][0]["was"], a[:12])
+        self.assertUntouched(head)
+        # The fold itself, as the workflow runs it.
+        sh(self.wt, "git", "rebase", "-q", "--autosquash", self.base, env=dict(os.environ, GIT_EDITOR="false"))
+        self.assertEqual(sh(self.wt, "git", "log", "-1", "--format=%B", "HEAD~1").strip(), "feat: two\n\nthe new body")
+        self.assertEqual(sh(self.wt, "git", "log", "--format=%s", "%s..HEAD" % self.base).splitlines(), ["feat: three", "feat: two"])
+
     def test_a_deadline_stops_go_test_and_still_cleans_up(self):
         # Code review: a runner killed at its timeout never reaches the
         # finally, leaving the worktree and branch. fold.py stops itself

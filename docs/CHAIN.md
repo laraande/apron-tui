@@ -235,6 +235,20 @@ re-checked).
   at the end, in its result. It still stops on a security finding not
   fixed, and on a fix that would change the brief's agreed decisions
   (B1, B2, …), the brief, or a protected path (`needs_decision`).
+- **The fixer rewrites no commit.** Never `git reset`, rebase or amend,
+  nor drop or rewrite a commit any other way, its own included: a wrong
+  fixup gets another fixup, never undone (M2.4a2: three `git reset
+  --soft` calls in the real worktree, reshaping fixups around a
+  conflict). A commit message a finding marks stale gets a reword
+  fixup, an `amend! ` commit (what `git commit --fixup=reword:<sha>`
+  makes; the fixer writes it with `-F`, as it has no editor, after
+  checking nothing is staged), which the fold's autosquash applies; the
+  fold stops before the rebase on an `amend! ` commit that changes
+  files. A fold conflict the fixer did not cause (an
+  earlier run's fixups, or a later commit that edits the lines a fixup
+  changes) is not worked around: it touches no commit it did not make,
+  and returns `needs_decision` with reason `fold_conflict` and the
+  `conflicting` commits; the run stops at Fix with them.
 - **The result** has `deferred` (id, kind, impact, file, summary, why,
   candidate), `questions` (id, question, interim answer, record,
   fixup) and `nits` (id, source, severity, outcome, pattern, file,
@@ -318,7 +332,7 @@ brief's shape isn't known yet.
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high`), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle) |
+| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit, or an `amend! ` one for a stale commit message, in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle; or, reason `fold_conflict`, a fold conflict it did not cause, with the `conflicting` commits) |
 | 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
