@@ -783,6 +783,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
   every binding of the table against the new recordings.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5);
+  the others can be recorded before it.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
@@ -1467,6 +1469,28 @@ legacy-safe set (docs/DESIGN.md §8.3).
   the phone recording of the record-and-replay PR is in its test data.
 
 ## After M5
+
+### Ghostty compatibility
+
+- **What:** Ghostty, one of the terminals apron-tui means to support
+  (DESIGN, TERMINALS.md), deferred until after M5 (user, 2026-12-11):
+  slices from M2.4 on are checked by hand in rex only, and Ghostty's
+  share of each hand check (M2.4a3's C15 among them) waits for this item.
+- **Today:** the Ghostty 1.4.0 recording (#24) is still replayed in CI,
+  so a key it decodes differently still fails a build. Slices up to
+  M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
+- **Proposal:** record Ghostty again with `apron-tui keys --record` (with
+  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`
+  and `s`" above, so that item's Ghostty recording is this one), then hand-check the whole UI in it
+  (paging and scrolling, selection, Alt+Up and Alt+Down as
+  `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
+  what differs as Bugs; then add it back to the per-slice hand checks in
+  PLAN.
+- **Why later:** the user deferred it on 2026-12-11, to keep each slice's
+  hand check to one terminal until the milestones are done.
+- **Done when:** a new Ghostty recording is replayed in CI, the whole-UI
+  hand check is done with what differs filed as Bugs, and PLAN's
+  per-slice hand checks name Ghostty again.
 
 ### Agent skills for the CLI
 

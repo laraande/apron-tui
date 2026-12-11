@@ -35,7 +35,9 @@ table of the increment being built under `## Now: <increment>`, name a mockup `m
 from its row, and write the increment of work that was not in the plan in
 parentheses, `(fix)` or `(M1.3e follow-up)`. Every mockup, merged work's
 included, is listed at `/mockups/`; `index.html` there is that list, and
-the Pages workflow refuses a mockup by that name. Hand checks in every slice: rex (macOS app) and Ghostty;
+the Pages workflow refuses a mockup by that name. Hand checks in every
+slice: rex (macOS app) (and Ghostty through M2.3; after M5 again, BACKLOG
+"Ghostty compatibility");
 also in LXTerminal on the Pi for the slices that change what is drawn (say
 which when the slice list is agreed); Terminal.app and the phone once, at the
 end of each increment.
@@ -273,7 +275,8 @@ and g start with an interactive mockup (e agreed 2026-12-04; g settles the
 taps DESIGN §8.1 leaves to the M2.4 mockup); a2 and d decide at their
 start, f follows the M2.2d mockup. Every key a slice adds is in the help
 (`TestHelpListsWorkingBindings`). Hand checks in every slice that draws:
-rex (macOS app) and Ghostty.
+rex (macOS app); Ghostty waits until after M5 (BACKLOG "Ghostty
+compatibility", 2026-12-11).
 
 Decided with the list: b builds `/read` and `/read all` as local
 commands, as `/add-server` was, and so do d `/reconnect` and g `/mouse`
