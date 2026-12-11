@@ -33,3 +33,5 @@
 | T29 | A commit's docs cite a section that a later commit of the PR adds | pr-ready's commit layout check: each doc section a commit cites exists at that commit | #175 | 1 | open |
 | T30 | A local copy of remote state taken as current (a remote-tracking ref of a deleted branch) | a script rule: ask the remote when it was just fetched; use local refs only without a fetch, and say how to refresh them | #175 | 1 | open |
 | T31 | A recovery step (skip, continue) taken on a condition broader than the case it is for | a script rule: each recovery step tests the case's own signal (rerere's output), and stops otherwise | #175 | 1 | open |
+| T32 | A test relies on the machine it runs on (no repository above the temp folder, a git new enough for a flag) | a test rule: a test builds or names what it needs (a path that doesn't exist, its own repository) and skips with the reason when the tool can't | #176 | 1 | open |
+| T33 | An error blames the input for a limit of the tool (a SHA-256 commit id called "not a commit id") | a review line: an error that refuses valid input names the tool's limit, not a fault in the input | #176 | 1 | open |
