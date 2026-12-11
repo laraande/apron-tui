@@ -23,9 +23,11 @@ Five lists:
    chain proposals, most often proposed first (proposals.py open).
 5. Stale work: pushed branches with no push for --stale-days (3) days,
    that have no PR, a draft PR, or only a closed or merged one (a
-   dropped claim's branch stays until someone deletes it). The last
-   push is GitHub's repository activity; a branch it doesn't show falls
-   back to its last commit's date.
+   dropped claim's branch stays until someone deletes it; an open PR
+   counts before any other). The last push is GitHub's repository
+   activity, asked per branch for the branches old by their last
+   commit (a push is never older than the commit it pushed); a branch
+   it doesn't show falls back to its last commit's date.
 
 The repo files (BACKLOG, the review files, the ledger, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
@@ -57,8 +59,11 @@ REPO = proposals.REPO
 STALE_DAYS = 3  # MAINTAINING.md: "no push for a few days"
 SNAPSHOT = ("docs/BACKLOG.md", "docs/review", "docs/chain/proposals.md", ".github/scripts/docs-coupled.txt")
 NOT_WORK = {"HEAD", "main", "gh-pages"}
-ACTIVITY_PAGES = 3
-OPEN_FIELDS = "number,title,isDraft,mergeable,statusCheckRollup,files,additions,deletions,body,headRefName"
+OPEN_LIMIT = 100
+ALL_LIMIT = 300
+ACTIVITY_EVENTS = 10  # a branch's newest events: enough to pass its deletions
+OPEN_FIELDS = ("number,title,isDraft,mergeable,statusCheckRollup,files,additions,deletions,body,headRefName,"
+               "isCrossRepository")
 RED = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"}
 ITEM_ID = re.compile(r"\**([A-Z]{1,3}[0-9]+)\b")
 FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
@@ -116,21 +121,29 @@ def merge_order(prs, patterns):
                                         p.get("additions", 0) + p.get("deletions", 0), p["number"]))
 
 
+ITEM_START = re.compile(r"(?:[-*]|[0-9]+[.)])\s+")
+
+
 def deferred_items(body):
-    """The items of the body's `## Deferred` section; [] for "None."; None with no section."""
+    """The items of the body's `## Deferred` section: each bullet, numbered item or
+    paragraph; [] when it is only "None."; None with no section."""
     lines = (body or "").splitlines()
     start = next((i for i, l in enumerate(lines) if re.match(r"#{2,3}\s+Deferred\b", l)), None)
     if start is None:
         return None
-    items = []
+    items, blank = [], True
     for line in lines[start + 1:]:
         if line.startswith("#") or line.startswith("\U0001f916"):
             break
-        if re.match(r"[-*] ", line):
-            items.append(line[2:].strip())
-        elif line.strip() and items:
+        m = ITEM_START.match(line)
+        if m:
+            items.append(line[m.end():].strip())
+        elif line.strip() and (blank or not items):
+            items.append(line.strip())  # a paragraph
+        elif line.strip():
             items[-1] += " " + line.strip()
-    return items
+        blank = not line.strip()
+    return [] if len(items) == 1 and re.fullmatch(r"None\.?", items[0]) else items
 
 
 def backlog_titles(text):
@@ -210,9 +223,10 @@ def stale(branches, prs, pushes, now, days):
     `what`: no PR, draft #n, closed #n or merged #n; a branch whose newest PR is open
     and ready is list 1's. `source`: push (the activity) or commit (its last commit)."""
     newest = {}
-    for p in prs:
+    for p in prs:  # an open PR first (a live claim), then the newest
         b = p.get("headRefName")
-        if b not in newest or p["number"] > newest[b]["number"]:
+        rank = (p.get("state") == "OPEN", p["number"])
+        if b not in newest or rank > (newest[b].get("state") == "OPEN", newest[b]["number"]):
             newest[b] = p
     out = []
     for b, commit in branches:
@@ -266,9 +280,16 @@ def report(run, snap, now, days):
     backlog = _read(snap, "docs/BACKLOG.md") or ""
     titles = backlog_titles(backlog)
     patterns = coupled_patterns(_read(snap, ".github/scripts/docs-coupled.txt") or "")
-    open_prs = _json(run(["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", OPEN_FIELDS]))
+    open_prs = _json(run(["gh", "pr", "list", "--state", "open", "--limit", str(OPEN_LIMIT), "--json", OPEN_FIELDS]))
     if not isinstance(open_prs, list):
         failed, open_prs = True, None
+    at_limit = "   (the first %d open PRs: there may be more)" % OPEN_LIMIT
+    # An entry may be drafted in an open backlog PR (MAINTAINING.md): its titles count.
+    pending = []
+    for p in open_prs or []:
+        head = p.get("headRefName") or ""
+        if is_backlog_pr(p) and not p.get("isCrossRepository") and _plain_branch(head):
+            pending += backlog_titles(run(["git", "show", "refs/remotes/origin/%s:docs/BACKLOG.md" % head]) or "")
 
     print("1. Ready to merge, in a suggested order (docs-only, then smallest)")
     if open_prs is None:
@@ -277,6 +298,8 @@ def report(run, snap, now, days):
         ready = merge_order(open_prs, patterns)
         if not ready:
             print("   none")
+        if len(open_prs) >= OPEN_LIMIT:
+            print(at_limit)
         for p in ready:
             merge = {"MERGEABLE": "merges cleanly", "CONFLICTING": "conflicts with main"}.get(
                 p.get("mergeable"), "conflicts unknown (GitHub still checking)")
@@ -293,13 +316,15 @@ def report(run, snap, now, days):
                 continue
             head = p.get("headRefName") or ""
             more = []
-            if _plain_branch(head):
+            if _plain_branch(head) and not p.get("isCrossRepository"):  # a fork's name may match ours
                 more = backlog_titles(run(["git", "show", "refs/remotes/origin/%s:docs/BACKLOG.md" % head]) or "")
             for n, item in enumerate(items, 1):
                 m = ITEM_ID.match(item)
                 label = m.group(1) if m else "item %d" % n
-                t = entry_for(item, titles + more)
-                if t:
+                t = entry_for(item, titles + more + pending)
+                if re.match(r"None\b", item):  # "None. Out of scope: ..." is a note, not a bug
+                    print("      note: %s" % c(item, 90))
+                elif t:
                     print('      %s: entry "%s"' % (label, c(t, 90)))
                 else:
                     print("      %s: no entry found (%s)" % (label, c(item, 90)))
@@ -312,6 +337,8 @@ def report(run, snap, now, days):
         bl = [p for p in open_prs if is_backlog_pr(p)]
         if not bl:
             print("   none")
+        if len(open_prs) >= OPEN_LIMIT:
+            print(at_limit)
         for p in sorted(bl, key=lambda p: p["number"]):
             print("   #%d %s (+%d/-%d, ci %s%s)" % (p["number"], c(p.get("title", ""), 90), p.get("additions", 0),
                                                   p.get("deletions", 0), ci_state(p.get("statusCheckRollup")),
@@ -364,16 +391,8 @@ def report(run, snap, now, days):
     print()
     print("5. Stale: no push for %d days or more" % days)
     refs = run(["git", "for-each-ref", "--format=%(refname:lstrip=3)%00%(committerdate:unix)", "refs/remotes/origin"])
-    all_prs = _json(run(["gh", "pr", "list", "--state", "all", "--limit", "300",
+    all_prs = _json(run(["gh", "pr", "list", "--state", "all", "--limit", str(ALL_LIMIT),
                          "--json", "number,headRefName,state,isDraft"]))
-    events = []
-    for page in range(1, ACTIVITY_PAGES + 1):
-        got_page = _json(run(["gh", "api", "repos/{owner}/{repo}/activity?per_page=100&page=%d" % page]))
-        if not isinstance(got_page, list):
-            break
-        events.extend(got_page)
-        if len(got_page) < 100:
-            break
     if refs is None or not isinstance(all_prs, list):
         failed = True
         print("   incomplete: %s failed" % ("git for-each-ref" if refs is None else "gh pr list"))
@@ -383,7 +402,24 @@ def report(run, snap, now, days):
             name, _, t = line.partition("\x00")
             if t.isdigit():
                 branches.append((name, int(t)))
+        # The activity pages by cursor and 100 events cover hours, so ask per branch, and
+        # only for those old by their last commit: a push is never older than its commit.
+        events, no_activity = [], False
+        for name, t in branches:
+            if name in NOT_WORK or (now.timestamp() - t) < days * 86400 or not _plain_branch(name):
+                continue
+            got = _json(run(["gh", "api", "repos/{owner}/{repo}/activity?ref=refs/heads/%s&per_page=%d"
+                             % (name, ACTIVITY_EVENTS)]))
+            if isinstance(got, list):
+                events.extend(got)
+            else:
+                no_activity = True
         rows5 = stale(branches, all_prs, last_push(events), now, days)
+        if no_activity:
+            failed = True
+            print("   incomplete: gh api activity failed; ages from last commits")
+        if len(all_prs) >= ALL_LIMIT:
+            print("   (PRs read: the newest %d; an older branch may show no PR)" % ALL_LIMIT)
         if not rows5:
             print("   none")
         for b, age, what, src in rows5:
@@ -396,7 +432,7 @@ def report(run, snap, now, days):
 
 def _run(argv):
     try:
-        r = subprocess.run(argv, cwd=REPO, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(argv, cwd=REPO, capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None

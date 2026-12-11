@@ -173,6 +173,14 @@ text
         self.assertEqual(maintain.deferred_items("## Deferred\n\nNone.\n\n## Other\n- x\n"), [])
         self.assertEqual(maintain.deferred_items("## Summary\n- x\n"), None)
 
+    def test_deferred_prose_and_numbered_items_are_items(self):
+        body = ("## Deferred\n\nNone from the reviews. Out of scope: R17.\n\nOne audit flag stays.\n\n"
+                "1. C1 (bug): a thing\n   that wraps.\n2) C2: another\n")
+        self.assertEqual(maintain.deferred_items(body), [
+            "None from the reviews. Out of scope: R17.", "One audit flag stays.",
+            "C1 (bug): a thing that wraps.", "C2: another"])
+        self.assertEqual(maintain.deferred_items("## Deferred\n\nNone\n"), [])
+
     def test_deferred_stops_at_next_heading(self):
         self.assertEqual(maintain.deferred_items("## Deferred\n\n- a\n\n## Notes\n\n- b\n"), ["a"])
 
@@ -219,26 +227,30 @@ text
             ("fix/open", t - 9 * DAY),                   # an open, ready PR: list 1's, not stale
             ("fix/dropped", t - 8 * DAY),                # newest PR closed: a dropped claim
             ("docs/nopr", t - 3 * DAY - 60),             # just past three days, no PR
+            ("chore/claim2", t - 7 * DAY),               # an open draft and a newer merged PR: the open one counts
         ]
         prs = [
             {"number": 5, "headRefName": "fix/draft", "state": "OPEN", "isDraft": True},
             {"number": 6, "headRefName": "fix/open", "state": "OPEN", "isDraft": False},
-            {"number": 7, "headRefName": "fix/dropped", "state": "OPEN", "isDraft": True},
+            {"number": 7, "headRefName": "fix/dropped", "state": "CLOSED", "isDraft": True},
             {"number": 9, "headRefName": "fix/dropped", "state": "CLOSED", "isDraft": True},
+            {"number": 3, "headRefName": "chore/claim2", "state": "OPEN", "isDraft": True},
+            {"number": 8, "headRefName": "chore/claim2", "state": "MERGED", "isDraft": False},
         ]
         pushes = {"chore/claim": datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)}
         got = maintain.stale(branches, prs, pushes, NOW, 3)
         self.assertEqual([(b, d, what) for b, d, what, _ in got], [
             ("fix/dropped", 8, "closed #9"),
+            ("chore/claim2", 7, "draft #3"),
             ("chore/claim", 5, "no PR"),
             ("fix/draft", 4, "draft #5"),
             ("docs/nopr", 3, "no PR"),
         ])
-        self.assertEqual([src for _, _, _, src in got], ["commit", "push", "commit", "commit"])
+        self.assertEqual([src for _, _, _, src in got], ["commit", "commit", "push", "commit", "commit"])
 
 
 class ReportTest(unittest.TestCase):
-    """main() over a fake gh and git, and a snapshot folder."""
+    """report() over a fake gh and git, and a snapshot folder."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -274,6 +286,8 @@ class ReportTest(unittest.TestCase):
             ("main", 0), ("m2/sidebar", 1), ("fix/b21", 1), ("fix/b22", 1), ("chore/wip", 6)])
         self.calls = []
         self.fail = set()
+        self.activity = {}  # branch -> its activity events
+        self.shows = {}  # git show argument -> its output
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -289,11 +303,12 @@ class ReportTest(unittest.TestCase):
         if argv[:3] == ["gh", "pr", "list"]:
             return json.dumps(self.all_prs)
         if argv[:2] == ["gh", "api"]:
-            return json.dumps([])
+            ref = argv[2].split("ref=refs/heads/")[1].split("&")[0] if "ref=" in argv[2] else None
+            return json.dumps(self.activity.get(ref, []))
         if argv[:2] == ["git", "for-each-ref"]:
             return self.refs
         if argv[:2] == ["git", "show"]:
-            return None  # no BACKLOG on the PR's branch: main's titles only
+            return self.shows.get(argv[2])  # none by default: main's titles only
         raise AssertionError("unexpected call %r" % argv)
 
     def report(self):
@@ -349,6 +364,50 @@ class ReportTest(unittest.TestCase):
         self.open_prs[0]["headRefName"] = "--output=/tmp/x"
         self.report()
         self.assertFalse(any(a.startswith("refs/remotes/origin/--") for argv in self.calls for a in argv))
+
+    def test_activity_is_asked_per_old_branch(self):
+        # GitHub's activity ignores `page`, and 100 events cover hours: a claim pushed
+        # a day ago on main's old tip must come from its own branch's activity.
+        self.activity["chore/wip"] = [{"ref": "refs/heads/chore/wip", "activity_type": "push",
+                                       "timestamp": "2026-12-10T12:00:00Z"}]
+        _, out = self.report()
+        self.assertNotIn("chore/wip", out.split("5. Stale")[1])
+        asked = [a[2] for a in self.calls if a[:2] == ["gh", "api"]]
+        self.assertEqual(len(asked), 1)  # only the branch old by its commit
+        self.assertIn("ref=refs/heads/chore/wip", asked[0])
+
+    def test_activity_failure_is_incomplete(self):
+        self.fail = {"gh api"}
+        code, out = self.report()
+        self.assertEqual(code, 1)
+        self.assertIn("incomplete", out.split("5. Stale")[1])
+
+    def test_entry_in_an_open_backlog_pr_is_found(self):
+        self.open_prs[0]["body"] = "## Deferred\n\n- C1: Sidebar flickers, in a backlog PR.\n"
+        self.shows["refs/remotes/origin/fix/b22:docs/BACKLOG.md"] = "## Bugs\n\n### Sidebar flickers\n"
+        _, out = self.report()
+        self.assertIn('C1: entry "Sidebar flickers"', out)
+
+    def test_none_paragraph_is_a_note(self):
+        self.open_prs[0]["body"] = "## Deferred\n\nNone from the reviews. Out of scope: R17.\n"
+        _, out = self.report()
+        self.assertIn("note: None from the reviews", out)
+        self.assertNotIn("no entry found", out)
+
+    def test_fork_pr_branch_is_not_read(self):
+        self.open_prs[0]["isCrossRepository"] = True
+        self.report()
+        self.assertNotIn("refs/remotes/origin/m2/sidebar:docs/BACKLOG.md",
+                         [a[2] for a in self.calls if a[:2] == ["git", "show"]])
+
+    def test_a_list_at_its_limit_says_so(self):
+        self.open_prs = [pr(100 + i, head="fix/n%d" % i) for i in range(maintain.OPEN_LIMIT)]
+        _, out = self.report()
+        self.assertIn("may be more", out.split("2. Backlog PRs")[0])
+
+    def test_run_replaces_bad_utf8(self):
+        out = maintain._run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'caf\\xe9')"])
+        self.assertEqual(out, "caf\ufffd")
 
     def test_gh_failure_says_which_lists_are_incomplete(self):
         self.fail = {"gh pr list"}
