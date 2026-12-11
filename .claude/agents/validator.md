@@ -21,7 +21,10 @@ The prompt is a JSON object, written by
   PLAN row. That its reproducing test fails at the brief commit was
   proved by the run before the build (`fix_lane.py red`): for that
   item's `test` evidence, find the test in the diff, at least as strict
-  as the brief describes.
+  as the brief describes. The brief commit is on the branch after
+  `base`, so the diff includes it and its red test: that test file's
+  `in_diff` is true. `files.txt` is the record of what is in the diff,
+  whichever commit added the file.
 - `checklist`: the brief as JSON (`check_brief.py --json`). `items` has
   each item's `id`, `item`, `source`, `evidence` text and `kinds`.
 - `mockup`: an absolute path (a copy as agreed, at `brief_commit`), or

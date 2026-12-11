@@ -4,6 +4,7 @@
 Usage:
   gates.py --worktree DIR --base REV --out DIR
   gates.py --worktree DIR --check-env
+  gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]
 
 Runs, in the worktree at HEAD, the checks of the pr-ready skill (steps 1
 and 2.1), each against --base, not against main:
@@ -43,27 +44,46 @@ changed; 2 a usage error. It writes nothing in the worktree itself.
 Standard library only.
 
 --check-env checks only what the gates need outside the worktree (the
-aprond checkout), for the workflow's preflight: exit 0, or 1 with why.
+aprond checkout), for the workflow's preflight: exit 0 printing
+SERVER=<the checkout's absolute path>, or 1 with why.
+
+--on-base runs the named checks again on base, after they failed on the
+branch: in a scratch worktree at --scratch (under the run's out),
+detached at base, its submodule fetched, GIT_* cleared, removed
+afterwards. A check red there too is not the branch's to fix: the
+workflow stops ("fix on main first") instead of starting a fixer. Only
+make check, linux vet, conform (its test, whatever changed) and cover
+can run again; a scenario is the branch's, base has none. Same report
+and stdout as above, with base for head; exit 0 base passes them all, 1
+base fails one, 2 a usage error, 4 the --deadline (default 540 seconds,
+under its runner's 10 minutes) came first: the running check's process
+group is killed, it and the rest are `timeout` (timed_out), and the
+scratch worktree is still removed.
 """
 
 import importlib.util
 import json
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLAUDE = os.path.dirname(HERE)
 
 NAMES = ["handcheck", "make check", "linux vet", "conform", "cover"]
 SKIPPABLE = ("handcheck", "conform")
+ON_BASE = ("make check", "linux vet", "conform", "cover")
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 FAILURE_TAIL = 40  # lines of a failing command's output kept in the report
 HC_NAME = re.compile(r"^handcheck/[A-Za-z0-9._-]+\.hc$")
 MAKE = ["make", "-f", "Makefile"]
 USAGE = "usage: gates.py --worktree DIR --base REV --out DIR"
 USAGE_ENV = "usage: gates.py --worktree DIR --check-env"
+USAGE_BASE = "usage: gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]"
 CONFORM_TEST = ["go", "test", "-count=1", "-v", "-tags", "conformance", "-run", "TestConformance",
                 "./cmd/apron-conform-adapter"]
 
@@ -87,14 +107,25 @@ def clean_env():
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def run(argv, cwd, env=None):
-    """Run a command; return (exit status, output). Replaced in the tests."""
+def run(argv, cwd, env=None, timeout=None):
+    """Run a command; return (exit status, output). Replaced in the tests.
+    Past timeout (seconds), its process group is killed: status None."""
     e = clean_env()
     for k in ("PYTHONPYCACHEPREFIX", "GOWORK", "GOFLAGS"):
         e.pop(k, None)
     e.update(env or {})
-    r = subprocess.run(argv, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return r.returncode, r.stdout.decode("utf-8", "replace")
+    # Its own process group: at the deadline the test binaries go too, not only make.
+    p = subprocess.Popen(argv, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass  # it ended between the timeout and the kill
+        out, _ = p.communicate()
+        return None, out.decode("utf-8", "replace")
+    return p.returncode, out.decode("utf-8", "replace")
 
 
 def git(worktree, *args):
@@ -169,9 +200,11 @@ def gate_handcheck(worktree, base, out, env):
     return check("handcheck", "fail" if failures else "pass", "; ".join(results), hc, "\n\n".join(failures))
 
 
-def gate_command(name, argv, worktree, out, env):
-    code, text = run(argv, worktree, env)
+def gate_command(name, argv, worktree, out, env, timeout=None):
+    code, text = run(argv, worktree, env, timeout) if timeout is not None else run(argv, worktree, env)
     logged(out, name, text)
+    if code is None:
+        return check(name, "timeout", "past the deadline", (), tail(text))
     if code != 0:
         return check(name, "fail", "exit %d" % code, (), tail(text))
     return check(name, "pass", "ok")
@@ -250,6 +283,45 @@ def gates(worktree, base, out):
     return report
 
 
+def on_base(worktree, base, out, scratch, names, deadline=540.0):
+    """Run the named checks again in a scratch worktree at base; return the report object.
+    deadline (seconds) stops it before its runner's own timeout would kill
+    it before the cleanup: a check still running is killed, and it and the
+    checks not yet run are a timeout."""
+    end = time.monotonic() + deadline
+    if not REV.match(base):
+        raise UsageError("not a revision: %r" % base)
+    if not names or len(set(names)) != len(names) or any(n not in ON_BASE for n in names):
+        raise UsageError("--on-base: one or more of %s, each once" % ", ".join(ON_BASE))
+    if os.path.lexists(scratch):
+        raise UsageError("%s exists" % scratch)
+    worktree = os.path.realpath(worktree)
+    os.makedirs(out, exist_ok=True)
+    base_sha = git(worktree, "rev-parse", "--verify", base + "^{commit}").strip()
+    os.makedirs(os.path.dirname(scratch), exist_ok=True)
+    git(worktree, "worktree", "add", "-q", "--detach", scratch, base_sha)
+    report = {"head": base_sha, "base": base_sha, "protected": [], "checks": [], "coverage": []}
+    try:
+        git(scratch, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+        env = {"PYTHONPYCACHEPREFIX": os.path.join(out, "pycache"), "GOWORK": "off", "GOFLAGS": "-mod=readonly"}
+        argv = {"make check": MAKE + ["check"], "linux vet": ["go", "vet", "./..."], "conform": CONFORM_TEST,
+                "cover": ["go", "test", "-cover", "./..."]}
+        for name in names:
+            left = end - time.monotonic()
+            if left <= 0:
+                report["checks"].append(check(name, "timeout", "not run: past the deadline"))
+                continue
+            report["checks"].append(gate_command(name, argv[name], scratch, out, dict(env, GOOS="linux") if name == "linux vet" else env, left))
+    finally:
+        run(["git", "-C", worktree, "worktree", "remove", "--force", scratch], worktree)
+        shutil.rmtree(scratch, ignore_errors=True)
+        run(["git", "-C", worktree, "worktree", "prune"], worktree)
+    report["timed_out"] = [c["name"] for c in report["checks"] if c["status"] == "timeout"]
+    report["failed"] = [c["name"] for c in report["checks"] if c["status"] == "fail"]
+    report["verdict"] = "fail" if report["failed"] else "timeout" if report["timed_out"] else "pass"
+    return report
+
+
 def failed(checks):
     """The names of the checks that did not pass, a skip counting only where allowed."""
     out = []
@@ -268,7 +340,7 @@ def short(report):
     for c in report["checks"]:
         result = c["result"] if c["name"] != "unchanged" else "see the report"
         checks.append({"name": c["name"], "status": c["status"], "result": result[:300], "changed": len(c["changed"])})
-    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "report") if k in report}
+    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "timed_out", "report") if k in report}
     s["checks"] = checks
     return s
 
@@ -280,12 +352,12 @@ def main(argv):
         env_only = False
         while args:
             a = args.pop(0)
-            if a in ("--worktree", "--base", "--out") and args:
+            if a in ("--worktree", "--base", "--out", "--on-base", "--scratch", "--deadline") and a[2:] not in opts and args:
                 opts[a[2:]] = args.pop(0)
             elif a == "--check-env":
                 env_only = True
             else:
-                raise UsageError(USAGE + "\n" + USAGE_ENV)
+                raise UsageError(USAGE + "\n" + USAGE_ENV + "\n" + USAGE_BASE)
         if env_only:
             if set(opts) != {"worktree"}:
                 raise UsageError(USAGE_ENV)
@@ -294,11 +366,24 @@ def main(argv):
                 print("no aprond checkout at %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo,
                       file=sys.stderr)
                 return 1
+            print("SERVER=%s" % repo)  # the path the builder may read (slice-build.js)
             return 0
-        if set(opts) != {"worktree", "base", "out"}:
+        out = os.path.abspath(opts.get("out", "."))
+        if "on-base" in opts or "scratch" in opts:
+            if set(opts) - {"deadline"} != {"worktree", "base", "out", "on-base", "scratch"}:
+                raise UsageError(USAGE_BASE)
+            try:
+                deadline = float(opts.get("deadline", "540"))
+            except ValueError:
+                deadline = -1
+            if not 0 < deadline <= 3600:
+                raise UsageError("--deadline: seconds, at most 3600")
+            report = on_base(opts["worktree"], opts["base"], out, os.path.abspath(opts["scratch"]),
+                             [n.strip() for n in opts["on-base"].split(",")] if opts["on-base"].strip() else [], deadline)
+        elif set(opts) != {"worktree", "base", "out"}:
             raise UsageError(USAGE)
-        out = os.path.abspath(opts["out"])
-        report = gates(opts["worktree"], opts["base"], out)
+        else:
+            report = gates(opts["worktree"], opts["base"], out)
     except (UsageError, OSError) as e:
         print("gates: %s" % e, file=sys.stderr)
         return 2
@@ -308,7 +393,7 @@ def main(argv):
         f.write("\n")
     json.dump(short(report), sys.stdout, ensure_ascii=False)
     print()
-    return {"pass": 0, "fail": 1, "stop": 3}[report["verdict"]]
+    return {"pass": 0, "fail": 1, "stop": 3, "timeout": 4}[report["verdict"]]
 
 
 if __name__ == "__main__":

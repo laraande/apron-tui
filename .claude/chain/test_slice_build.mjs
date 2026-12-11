@@ -5,8 +5,10 @@
 // The script runs here as the Workflow tool runs it: its body inside an
 // async function, with agent(), parallel(), log() and phase() passed in.
 // agent() throws: in stub mode no agent may start.
+import { spawnSync } from 'child_process'
 import crypto from 'crypto'
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -30,11 +32,17 @@ const gatesRun = (rep, code) => {
     stdout: JSON.stringify(Object.assign({ verdict: failed.length ? 'fail' : 'pass', failed, report: '/s/out/gates/gates.json' }, rep, { checks })) }
 }
 const gates = (red = [], head = H, over = {}) => gatesRun({ checks: NAMES.map(n => over[n] || check(n, red.includes(n) ? 'fail' : 'pass')), head })
+// gates.py --on-base: the checks the branch failed, run again at base. By
+// default every check given passes there (a function of the command).
+const onBase = (red = []) => ({ command }) => {
+  const names = (/ --on-base '([^']*)' /.exec(command) || [])[1].split(',')
+  return gatesRun({ checks: names.map(n => check(n, red.includes(n) ? 'fail' : 'pass')), head: B, base: B })
+}
 // shortstat: what prepare saw, and what each review must say it saw.
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
-const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\n' + input(H) + '\nPINNED=ok\n'
+const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -76,7 +84,7 @@ const happyTail = { 'validator v1': [val('pass')], 'check v1': [chk],
   'validator v2': [val('pass')], 'check v2': [chk], 'gates post': [gates([], H2)] }
 // The reviews of a run whose last validation prepared H2 (after a fix or a new prepare).
 const AT2 = { 'code review': [revText([], true, H2)], 'security review': [revText([], true, H2)], 'spec review': [rev([], true, H2)] }
-const S = (o) => Object.assign({ preflight: [pre], 'gates pre': [gates()] }, happyTail, o)
+const S = (o) => Object.assign({ preflight: [pre], 'gates pre': [gates()], 'gates pre on base': [onBase()], 'gates post on base': [onBase()] }, happyTail, o)
 
 const cases = [
   ['happy, from gates', { from: 'gates' }, S({}), { status: 'green', agents: 5, runners: 7 }],
@@ -89,7 +97,7 @@ const cases = [
     'fixer reviews': [{ results: [fixed('C1'), fixed('S1'), { id: 'P1', outcome: 'not_a_bug', why: 'w' }] }],
     're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 9 }],
   ['gates red twice', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['make check'])] }), { status: 'stopped', stage: 'Gates' }],
-  ['gates red once', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 9 }],
+  ['gates red once', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', agents: 6, runners: 10 }],
   ['gate missing from the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.slice(1).map(n => check(n, 'pass')), head: H })] }), { status: 'stopped', stage: 'Gates', reason: /each check once: handcheck/, agents: 0 }],
   ['gate twice in the report', { from: 'gates' }, S({ 'gates pre': [gatesRun({ checks: NAMES.map(n => check(n, 'pass')).concat([check('cover', 'fail')]), head: H }, 1)] }), { status: 'stopped', stage: 'Gates', reason: /each check once: cover/ }],
   ['gates: protected path', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 3, stderr: '', stdout: JSON.stringify({ verdict: 'stop', protected: ['Makefile'], checks: [], head: H }) }] }), { status: 'stopped', stage: 'Gates', reason: /protected paths changed: Makefile/ }],
@@ -123,6 +131,13 @@ const cases = [
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
   ['fold prints no prepare output', { from: 'gates' }, S({ fold: [ok('abc feat: x')] }), { status: 'stopped', stage: 'Fold', reason: /no prepare output/ }],
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
+  // A by-hand item the builder expects to fail as worded: a question at the end, not a stop.
+  ['a by-hand item expected to fail: asked at the end, the run goes on', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'the popup hides the row it names' }] }],
+    'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C11', why: 'rex shows no bell' }] }] }),
+    { status: 'green', questions: q => q.length === 2 && q[0].id === 'C9' && q[0].source === 'builder' && /C9.*expected to fail as worded: the popup hides the row it names/.test(q[0].question) && q[1].id === 'C11' }],
+  ['a by-hand item a later builder run reports again is asked once', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'w' }] }],
+    'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C9', why: 'w again' }, { item: 'C9', why: 'twice' }] }] }),
+    { status: 'green', questions: q => q.length === 1 && q[0].id === 'C9' && / w\./.test(q[0].question) }],
   ['builder needs a decision', {}, S({ 'builder 1': [{ status: 'needs_decision', commits: [], decision: 'which key?' }] }), { status: 'stopped', stage: 'Build', reason: /which key/ }],
   ['builder never done', {}, S({ 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'more', commits: [] }] }), { status: 'stopped', stage: 'Build' }],
   // A review must have seen this branch: 8 of 9 security reviews read the
@@ -145,11 +160,24 @@ const cases = [
   ['test evidence fixed without a test', { from: 'gates' }, S({ 'validator v1': [val('missing', [{ id: 'C24', status: 'missing', missing_kinds: ['test', 'notes'], finding: 'no test' }])], 'fixer evidence': [{ results: [{ id: 'C24', outcome: 'fixed', fixup: 'abc1234' }] }] }), { status: 'stopped', reason: /C24 fixed without a test/ }],
   ['fixed without proof', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', fixup: 'a123456' }] }] }), { status: 'stopped', reason: /without a test/ }],
   ['fixups left after fold', { from: 'gates' }, S({ fold: [ok('abc fixup! feat: x\n---\n' + input(H2))] }), { status: 'stopped', stage: 'Fold' }],
-  ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final' }],
+  ['gates red after fold', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)] }), { status: 'stopped', stage: 'Final', reason: /^gates red after the fold: cover$/ }],
+  // A check red on base too is not the branch's: no fixer, a stop that says so.
+  ['a gate red on base too: stop, no fixer', { from: 'gates' }, S({ 'gates pre': [gates(['make check', 'cover'])], 'gates pre on base': [onBase(['make check'])] }),
+    { status: 'stopped', stage: 'Gates', reason: /^base bbbbbbb fails make check: fix on main first/, agents: 0, runners: 3,
+      gates: g => g.length === 2 && g[1].when === 'base' && g[1].label === 'gates pre on base' }],
+  ['a gate red after the fold and on base: the stop says so', { from: 'gates' }, S({ 'gates post': [gates(['cover'], H2)], 'gates post on base': [onBase(['cover'])] }),
+    { status: 'stopped', stage: 'Final', reason: /^base bbbbbbb fails cover: fix on main first/ }],
+  ['only a red handcheck: nothing to run on base', { from: 'gates' }, S({ ...AT2, 'gates pre': [gates(['handcheck'])], 'gates pre on base': [],
+    'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', runners: 9 }],
+  ['on base, past its deadline: stop, saying so', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
+    'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre on base: cover past its 9-minute deadline; whether base fails it is not known/ }],
+  ['on base, gates.py did not run: stop', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])], 'gates pre on base': [{ exit_code: 2, stdout: '', stderr: 'gates: x exists' }] }),
+    { status: 'stopped', stage: 'Gates', reason: /gates pre on base: gates.py did not run \(exit 2\): gates: x exists/ }],
   ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],
-    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 11 }],
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([F('nit')])], 'fixer re-check': [{ results: [fixed('R1')] }] }), { status: 'green', agents: 14, runners: 12 }],
   ['bad args: quote in worktree', { worktree: "/w/x'y", brief: "/w/x'y/docs/briefs/M2.3e.md" }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: brief elsewhere', { brief: '/elsewhere/docs/briefs/M2.3e.md' }, S({}), { status: 'stopped', stage: 'args' }],
   ['bad args: option as base', { base: '--upload-pack=x' }, S({}), { status: 'stopped', stage: 'args' }],
@@ -228,6 +256,15 @@ const cases = [
   { status: 'stopped', reason: /R1 a nit without its pattern/ }],
   ['a red gate deferred: stop', { from: 'gates' }, S({ 'gates pre': [gates(['make check'])], 'fixer gates': [{ results: [{ id: 'G1', outcome: 'deferred', kind: 'nit', why: 'w', candidate: 'none' }] }] }),
     { status: 'stopped', stage: 'Fix', reason: /G1 deferred: a red gate is fixed, never deferred/ }],
+  // A fold conflict the fixer did not cause (M2.4a2: it worked around one with git reset): it stops the run.
+  ['a fold conflict the fixer did not cause stops the run', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'bug', reason: 'fold_conflict', conflicting: ['076bf6cf', '34cdb17a'], why: 'both edit paging_test.go' }] }] }),
+  { status: 'stopped', stage: 'Fix', reason: /^a fold conflict the fixer did not cause: C1: 076bf6cf, 34cdb17a \(both edit paging_test.go\)$/ }],
+  ['a fold conflict without its commits: stop all the same, saying so', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'bug', reason: 'fold_conflict', why: 'w' }] }] }),
+  { status: 'stopped', stage: 'Fix', reason: /a fold conflict the fixer did not cause: C1: \(no commits named\)/ }],
+  ['a reword fixup of a stale commit message goes on', { from: 'gates' }, S({ 'code review': [revText([F('should-fix', '')])],
+    'fixer reviews': [{ results: [{ id: 'C1', outcome: 'fixed', kind: 'records', fixup: 'abc1234' }] }], 're-check': [rev()] }), { status: 'green' }],
   ['needs_decision still stops (a brief decision)', { from: 'gates' }, S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', kind: 'gap', why: 'changes B2' }] }] }), { status: 'stopped', stage: 'Fix', reason: /needs a decision: C1: changes B2/ }],
   // C4: a reviewer's important finding fixed as a nit or records still needs its test.
@@ -255,6 +292,20 @@ const cases = [
     { status: 'stopped', stage: 'Fold', reason: /once folded, commit f0 fails go test.*fold-rehearsal.json/ }],
   ['rehearsal: a conflict', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('conflict')] }), { status: 'stopped', stage: 'Fold', reason: /would conflict/ }],
   ['rehearsal: past its deadline', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('timeout', ['pass', 'timeout'])] }), { status: 'stopped', stage: 'Fold', reason: /9-minute deadline/ }],
+  // A rerun on a branch that has fixups already: the fold is rehearsed right
+  // after the preflight, and a conflict stops it before the build (M2.4a2).
+  ['a rerun with fixups: a fold conflict stops it before the build', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=2'))], 'fold rehearsal rerun': [rehearsed('conflict')] }),
+    { status: 'stopped', stage: 'Preflight', reason: /a rerun: the branch's fixups would conflict in the fold.*fold-rehearsal-rerun.json/, agents: 0, runners: 2 }],
+  ['a rerun with fixups that fold cleanly goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }),
+    { status: 'green', runners: 8 }],
+  ['a rerun whose folded commit fails go test: logged, the run goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed('fail', ['fail', 'not run'])] }),
+    { status: 'green', runners: 8 }],
+  ['a rerun whose rehearsal did not run: stop at the preflight', {}, S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [{ exit_code: 2, stdout: '', stderr: 'fold.py: x exists' }] }),
+    { status: 'stopped', stage: 'Preflight', reason: /fold.py rehearse did not run/, agents: 0 }],
+  ['no fixups: no rehearsal at the start', { from: 'gates' }, S({ 'fold rehearsal rerun': [] }), { status: 'green', runners: 7 }],
+  ['preflight without its SERVER line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
+  ['preflight SERVER not an absolute path: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('SERVER=/srv/apron-server-go', "SERVER=/a b'c"))] }), { status: 'stopped', stage: 'Preflight', reason: /SERVER/ }],
+  ['preflight without its FIXUPS line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('FIXUPS=0\n', ''))] }), { status: 'stopped', stage: 'Preflight', reason: /FIXUPS/ }],
   ['rehearsal did not run', { from: 'gates' }, S({ 'fold rehearsal': [{ exit_code: 2, stdout: '', stderr: 'fold.py: /s/out/scratch/fold exists' }] }),
     { status: 'stopped', stage: 'Fold', reason: /fold.py rehearse did not run \(exit 2\): fold.py: .*exists/ }],
 ]
@@ -289,6 +340,7 @@ for (const [name, a, script, want] of cases) {
       if (!/git fetch -q origin main && B=/.test(c)) probs.push('preflight: no fetch before the revisions')
       if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
       if (!/has an upstream.*git branch --unset-upstream.*git worktree add --no-track" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
+      if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
       continue
     }
     const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
@@ -307,6 +359,19 @@ for (const [name, a, script, want] of cases) {
   }
   if (probs.length) { bad++; console.log('FAIL runner commands', probs.join('; ')) } else console.log('ok   runner commands', cmds.length)
 }
+// The base re-run gets only the failing checks it can run again, in a
+// scratch worktree under out.
+{
+  const cmds = {}
+  const script = S({ 'gates pre': [gates(['handcheck', 'make check', 'cover'])], 'gates pre on base': [g => { cmds.base = g.command; return onBase(['cover'])(g) }] })
+  const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+  const probs = []
+  const c = cmds.base || ''
+  if (!c.startsWith("cd '/w/wt' || exit 3; ")) probs.push('base: not in the worktree')
+  if (!c.includes("/.claude/chain/gates.py' --worktree '/w/wt' --base " + B + " --out '" + OUT + "/gates-pre-base' --on-base 'make check,cover' --scratch '" + OUT + "/scratch/gates-pre-base' --deadline 540")) probs.push('base command: ' + c)
+  if (r.status !== 'stopped' || !/^base bbbbbbb fails cover: fix on main first/.test(r.reason)) probs.push('base red: ' + r.status + ' ' + r.reason)
+  if (probs.length) { bad++; console.log('FAIL base re-run command', probs.join('; ')) } else console.log('ok   base re-run command')
+}
 // A fixed result's SHA is checked before the fold: hex only (it reaches a
 // command), and a `fixup! ` commit on the branch (security and code review:
 // a fixer may name an earlier fixup, never any commit).
@@ -321,10 +386,16 @@ for (const [name, a, script, want] of cases) {
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
   const fc = (cmds.find(([l]) => l === 'fold') || [])[1] || ''
   const want = "for s in abc1234 def5678; do git merge-base --is-ancestor " + B + ' "$s" 2>/dev/null && git merge-base --is-ancestor "$s" HEAD && ' +
-    'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
+    'case "$(git log -1 --no-show-signature --format=%s "$s" --)" in "fixup! "*|"amend! "*) ;; *) false ;; esac || { echo "not a fixup commit on the branch: $s" >&2; exit 3; }; done; '
   const at = fc.indexOf(want)
   if (at < 0) probs.push('fold: no check of the fixed SHAs: ' + fc)
   else if (at > fc.indexOf('git rebase --autosquash')) probs.push('fold: SHAs checked after the rebase')
+  // A reword fixup changes the message only: an amend! commit that changes files is a stop before the rebase.
+  const am = 'for c in $(git rev-list ' + B + '..HEAD); do case "$(git log -1 --no-show-signature --format=%s "$c" --)" in "amend! "*) ' +
+    'git diff --quiet "$c~1" "$c" -- || { echo "an amend! commit that changes files (a reword fixup changes the message only): $c" >&2; exit 3; } ;; esac; done; '
+  const at2 = fc.indexOf(am)
+  if (at2 < 0) probs.push('fold: no check of the amend! commits\' trees')
+  else if (at2 > fc.indexOf('git rebase --autosquash')) probs.push('fold: amend! trees checked after the rebase')
   const bad1 = await Script(Object.assign({}, base, { from: 'gates', script: S({ 'code review': [revText([F('important')])],
     'fixer reviews': [{ results: [Object.assign(fixed('C1'), { fixup: 'abc1234; touch /tmp/x' })] }] }) }),
   () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
@@ -352,6 +423,11 @@ for (const [name, a, script, want] of cases) {
   if (!(x.prompts['code review'] || '').includes(full) || !(x.prompts['spec review'] || '').includes(full)) probs.push('no mark: not the full branch')
   const mark = m => 'for m in ' + m + '; do git merge-base --is-ancestor "$m" HEAD 2>/dev/null && { git update-ref \'refs/chain/reviewed/m2/x\' "$m" && echo "REVIEWED=$m"; break; }; done; '
   if (!/ --deadline 540$/.test(x.cmds['fold rehearsal'] || '')) probs.push('rehearsal: no deadline under the runner\'s timeout')
+  {
+    const y = await go(S({ preflight: [ok(preText.replace('FIXUPS=0', 'FIXUPS=1'))], 'fold rehearsal rerun': [rehearsed()] }))
+    const rc = y.cmds['fold rehearsal rerun'] || ''
+    if (!rc.includes(" rehearse --worktree '/w/wt' --base " + B + " --scratch '" + OUT + "/scratch/fold' --report '" + OUT + "/fold-rehearsal-rerun.json' --deadline 540")) probs.push('rerun rehearsal: ' + rc)
+  }
   const fc = x.cmds.fold || ''
   if (!fc.includes(mark(H))) probs.push('fold: no mark of the reviewed head: ' + fc)
   else if (fc.indexOf(mark(H)) > fc.indexOf('git rebase --autosquash')) probs.push('fold: marks after the rebase')
@@ -375,7 +451,7 @@ for (const [name, a, script, want] of cases) {
   if (x.r.status !== 'stopped' || !mc.startsWith("cd '/w/wt' || exit 3; ") || !mc.endsWith(mark(H))) probs.push('stop at the fold: no mark runner: ' + JSON.stringify(x.cmds['mark reviewed']))
   if (!/would conflict/.test(x.r.reason || '')) probs.push('the mark changed the stop reason: ' + x.r.reason)
   x = await go(S({ 'gates pre': [gates(['cover'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates(['cover'])] }))
-  if ('mark reviewed' in x.cmds || x.r.runners !== 3) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
+  if ('mark reviewed' in x.cmds || x.r.runners !== 4) probs.push('stop before reviews: marked anyway, or ' + x.r.runners + ' runners')
   // A mark runner that fails is logged; the stop stays the run's own.
   x = await go(S({ 'fold rehearsal': [rehearsed('conflict')] }))
   if (!/would conflict/.test(x.r.reason || '') || !x.logs.some(l => /^mark reviewed: trial: no scripted result/.test(l))) probs.push('a failed mark runner: ' + x.r.reason)
@@ -411,16 +487,26 @@ for (const [name, a, script, want] of cases) {
   const fr = prompts['fixer reviews'] || '', fg = prompts['fixer gates'] || ''
   for (const w of ['not by the reviewer\'s label', 'Nits: fix at most 5 in this run, about 15 minutes in all (5 left)', '`deferred_question`',
     'the rest are `dropped` (never `deferred`)', 'Only a finding the reviewer called minor (nit, minor, low, style, cosmetic, trivial) may be dropped', 'For every nit, fixed, dropped or deferred, give `pattern`', 'the id of the matching row in docs/chain/nits.md', 'Never edit docs/chain/nits.md',
-    'Return `needs_decision` only when a fix would change one of the brief\'s agreed decisions (B1, B2, ...)', 'a docs/BACKLOG.md item']) {
+    'Return `needs_decision` only when a fix would change one of the brief\'s agreed decisions (B1, B2, ...)', 'a docs/BACKLOG.md item',
+    'A finding of severity `pre_existing` (in code the branch did not change) is `deferred`, with candidate `fix` (a fix/ PR) or `backlog`, never fixed in this',
+    'unless the branch\'s own diff makes it reachable']) {
     if (!fr.includes(w)) probs.push('fixer reviews: no "' + w + '"')
   }
   if (fg.includes('not by the reviewer\'s label') || !fg.includes('`needs_decision`, with the question')) probs.push('fixer gates: triage rules where a gate must be fixed')
   if (fg.includes('docs/chain/nits.md')) probs.push('fixer gates: nit patterns where no review ran')
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
     if (!p.includes('`git log -L<start>,<end>:<file> ' + B + '..HEAD`') || !p.includes('never just the first commit')) probs.push(l + ': no rule for the commit a fixup aims at')
-    if (!p.includes("'" + l + "' commit C3 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
+    if (!p.includes("'" + l + "' commit 'C3' 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
   }
   if (!(prompts['re-check'] || '').includes('A `deferred_question` fixup takes an interim answer')) probs.push('re-check: not told about interim answers')
+  for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
+    for (const w of ['touch no commit you did not make', 'return `needs_decision` with reason `fold_conflict`', '`conflicting`',
+      'Never `git reset`, rebase or amend, and never rewrite or drop a commit any other way', 'a wrong fixup gets another fixup, never undone',
+      '`git commit --fixup=reword:<sha>`', 'first check nothing is staged (`git diff --cached --quiet`)', 'whose first line is `amend! <the stale commit\'s subject>`', 'a `fixup! ` or `amend! ` commit on the branch']) {
+      if (!p.includes(w)) probs.push(l + ': no "' + w + '"')
+    }
+  }
+  if (!fr.includes('never rebase, amend or `git reset`, nor rewrite or drop commits any other way')) probs.push('context: reset not named')
   if (probs.length) { bad++; console.log('FAIL fixer prompt', probs.join('; ')) } else console.log('ok   fixer prompt')
 }
 // Seeing what a run is doing: the agents that work for long get the trace
@@ -440,7 +526,7 @@ for (const [name, a, script, want] of cases) {
   const r = await Script(Object.assign({}, base, { script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), m => logs.push(m), () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
-  const traceCmd = l => "'" + l + "' <kind> <item> '<text>' >> '" + OUT + "/trace.log'"
+  const traceCmd = l => "'" + l + "' <kind> '<item>' '<text>' >> '" + OUT + "/trace.log'"
   for (const l of ['builder 1', 'fixer reviews', 're-check']) {
     if (!(prompts[l] || '').includes(traceCmd(l))) probs.push(l + ': no trace command with its label')
   }
@@ -459,10 +545,34 @@ for (const [name, a, script, want] of cases) {
   // The builder: scratch files under out, never a probe in a protected
   // path (M2.3e run 5), .hc from its README, and the popup see-not trap.
   const bp = prompts['builder 1'] || ''
+  const A_BRIEF = 'M2.3e, /w/wt/docs/briefs/M2.3e.md'
   if (!bp.includes(scratchOk)) probs.push('builder: scratch not allowed where trace.log is')
   if (!bp.includes('any scratch file goes under ' + OUT + '/scratch/')) probs.push('builder: scratch files not under out')
   if (!bp.includes('Learn the .hc syntax from handcheck/README.md')) probs.push('builder: not told where .hc syntax is')
   if (!bp.includes("A popup's `see-not` must not match text the pane behind it still shows")) probs.push('builder: no popup see-not warning')
+  if (!bp.includes('item is the checklist item or finding id, or -, in single quotes like text, with no single quote in it')) probs.push('builder: the item is not quoted')
+  // The sibling aprond checkout: read-only evidence, never the spec.
+  for (const w of ['You may read the aprond checkout /srv/apron-server-go (the one handcheck/handcheck.conf names) read-only',
+    'protocol/PROTOCOL.md is normative', 'a NOTES.md question, never code that follows the server', 'Never write there']) {
+    if (!bp.includes(w)) probs.push('builder: no "' + w + '"')
+  }
+  // DESIGN cites the slice and its brief, never a range of decision ids.
+  if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
+  if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // The trace example, run by a shell, reads back with its item (runlog.py).
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trace-'))
+    const ex = /for example: `(printf [^`]*)`\./.exec(bp)
+    if (!ex) probs.push('builder: no trace example')
+    else {
+      const sh = spawnSync('sh', ['-c', ex[1].split("'" + OUT + "/trace.log'").join("'" + dir + "/trace.log'")])
+      const py = spawnSync('python3', ['-I', '-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import runlog; print(json.dumps(runlog.read_trace(sys.argv[2])))', here, dir + '/trace.log'])
+      let got = null
+      try { got = JSON.parse(py.stdout.toString()) } catch (e) { probs.push('trace: runlog.py said ' + py.stderr.toString() + sh.stderr.toString()) }
+      if (got && !(got.length === 1 && got[0].label === 'builder 1' && got[0].kind === 'commit' && got[0].item === 'C3' && got[0].text === 'a1b2c3d feat(ui): pane state rows')) probs.push('trace: read back as ' + JSON.stringify(got))
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
   if (!(prompts['re-check'] || '').includes('the one file outside the worktree you may write')) probs.push('re-check: may write more than trace.log')
   // 1c: a re-run fixer found its own fixups and called them not_a_bug.
   if (!fp.includes('already fixed by a fixup on the branch')) probs.push('fixer: no rule for a finding an earlier fixup fixed')
@@ -474,6 +584,7 @@ for (const [name, a, script, want] of cases) {
   if (!sp.includes('{"skill_result_received": true, ')) probs.push('security review: its template\'s value is not plain true')
   // The code review's head and shortstat are the skill's, never the agent's own commands.
   if (!(prompts['code review'] || '').includes('never from commands of your own')) probs.push('code review: may report its own git output')
+  if (!(prompts['code review'] || '').includes('Invoke the `code-review` skill at level `high` with `--include-nits --include-pre-existing` on ')) probs.push('code review: drops nits or pre-existing bugs')
   for (const l of ['code review', 'security review', 'spec review']) {
     if (!(prompts[l] || '').includes('`git -C /w/wt diff --no-renames --shortstat ' + B + '...HEAD`')) probs.push(l + ': no shortstat command')
   }
@@ -608,8 +719,8 @@ for (const [name, a, script, want] of cases) {
     s.fold = s.fold.map(x => rec('fold', x, fp))
     await go({ from: 'gates' }, s)
     if (!(fp['fixer reviews'] || '').includes('never make a fixup of it, even for the reproducing test')) probs.push('fix fixer: may fixup the brief commit')
-    if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF "fixup! $bs"; then')) probs.push('fold: no brief-fixup check')
-    else if ((fp.fold || '').indexOf('grep -qxF "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
+    if (!(fp.fold || '').includes('bs=$(git log -1 --no-show-signature --format=%s \'abcdef1\' --) || exit 3; if git log --no-show-signature --format=%s ' + B + '..HEAD -- | grep -qxF -e "fixup! $bs" -e "amend! $bs"; then')) probs.push('fold: no brief-fixup check')
+    else if ((fp.fold || '').indexOf('grep -qxF -e "fixup! $bs"') > fp.fold.indexOf('git rebase --autosquash')) probs.push('fold: brief-fixup check after the rebase')
   }
   // A slice keeps Opus, its PLAN row, and no red check or move.
   const sc = {}

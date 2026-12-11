@@ -53,7 +53,10 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
 1. **Outcome**: green, or stopped at which step and why (the result's
    `reason`, in plain words); the branch head; what is left for the user,
    with the result's `questions` (each with its interim answer) and its
-   `deferred` findings.
+   `deferred` findings. For a slice, the size: the brief's estimate of
+   non-test lines (its Scope) and the built figure (`git diff --stat
+   <base>...<head>` without `_test.go`, testdata and docs), so the
+   sizing rule in slice-brief can be tuned.
 2. **Timeline**: one line per agent in order: start time, label, model,
    minutes, outcome (from the log lines and the trace: findings given,
    fixed, `needs_decision`). Parallel agents marked as such. Script log
