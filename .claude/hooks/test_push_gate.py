@@ -174,6 +174,41 @@ class PushGateTest(unittest.TestCase):
         for cmd in ("echo $(git rev-parse HEAD)", "git log -1 --format=%s $(git rev-parse HEAD)", "git push origin \"$(git branch --show-current)\""):
             self.assertAllowed(self.bash(cmd), cmd)
 
+    # The gate does not expand a variable or run a substitution; it keeps
+    # refusing such a push where the value matters, and the message names
+    # the way past it.
+    UNREAD = (
+        'git push -u origin "$b"',
+        "git push origin HEAD:$b",
+        'git push -u origin "$(git branch --show-current)"',
+    )
+
+    def assertNamesWayPast(self, r, cmd):
+        self.assertRefused(r, cmd)
+        self.assertIn("write the branch name out", r.stderr, cmd)
+        self.assertIn("cd into the branch's worktree", r.stderr, cmd)
+
+    def test_unread_destination_on_main_names_the_way_past(self):
+        for cmd in self.UNREAD:
+            self.assertNamesWayPast(self.bash(cmd, branch="main"), cmd + " on main")
+            self.assertNamesWayPast(self.bash(cmd, branch="main", chain=True), cmd + " on main, chain")
+        # a destination written out keeps the plain message
+        r = self.bash("git push origin main")
+        self.assertRefused(r, "git push origin main")
+        self.assertNotIn("write the branch name out", r.stderr)
+
+    def test_unread_source_in_chain_names_the_way_past(self):
+        # The protected-path check diffs the source, which it cannot read.
+        for cmd in (self.UNREAD[0], self.UNREAD[2]):
+            r = self.bash(cmd, chain=True)
+            self.assertNamesWayPast(r, cmd + " in the chain")
+            self.assertIn("git push -u origin HEAD", r.stderr, cmd)
+        # HEAD:$b pushes a known source, so its diff runs as usual.
+        self.assertAllowed(self.bash(self.UNREAD[1], chain=True), self.UNREAD[1] + " in the chain")
+        # outside the chain, off main, nothing needs the value
+        for cmd in self.UNREAD:
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_allows_multiline_quoted_text(self):
         for cmd in (
             'git commit -m "feat: x\n\nthe push gate refuses merges"',

@@ -29,8 +29,11 @@ file), with `cd <dir>` and `git -C <dir>` tracked to find the branch, and
 the scripts of `sh -c` and `eval` and the commands inside $(...), `...`
 and <(...) checked too. It guards against mistakes,
 not an attacker: git or gh in an alias or a script, a cd to an unexpanded
-$VAR, a brace expansion, or a GraphQL query read from a file are not seen. GitHub's ruleset on main is the boundary
-(docs/CHAIN.md).
+$VAR, a brace expansion, or a GraphQL query read from a file are not
+seen. A push refspec holding a $VAR or $(...) is not expanded: its
+destination is refused on main, and its source while the chain runs,
+and the message names the way past. GitHub's ruleset on main is the
+boundary (docs/CHAIN.md).
 
 When it cannot judge a call (input it cannot read, an internal error, or
 push-gate.sh finding no python3 or this file failing), it refuses the
@@ -260,6 +263,17 @@ def current_branch(d):
         block("cannot find the branch in %s: %s" % (d, e))
 
 
+def unread(ref):
+    """Whether a ref holds a $variable or a substitution, which the gate
+    does not expand or run: what the shell pushes is unknown here."""
+    return "_SUBST_" in ref or "$" in ref
+
+
+def shown(ref):
+    """A ref as the user wrote it, near enough: a substitution as $(...)."""
+    return ref.replace("_SUBST_", "$(...)")
+
+
 def touches_protected(d, src):
     """The protected paths that src changes against origin/main. Without
     renames, a file moved out of a protected folder shows its old path;
@@ -267,6 +281,11 @@ def touches_protected(d, src):
     try:
         names = pr_gate.git(d, "diff", "-z", "--name-only", "--no-renames", "origin/main..." + src)
     except Exception as e:
+        if unread(src):
+            block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
+                  "and while the chain runs its diff must be checked for protected paths "
+                  "(docs/CHAIN.md, Safety); write the branch name out, or cd into the "
+                  "branch's worktree first and push it as HEAD (git push -u origin HEAD)." % shown(src))
         block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
     return [n for n in names.split("\0") if n and is_protected(n)]
 
@@ -342,10 +361,16 @@ def gate_push(d, args):
                 dst = src
             if dst.startswith("refs/heads/"):
                 dst = dst[len("refs/heads/"):]
-            # a destination from $(...) is unknown: judged as the branch
-            unknown = "_SUBST_" in dst or "$" in dst
-            if dst == "main" or (dst in ("HEAD", "@") or unknown) and current_branch(d) == "main":
+            if dst == "main" or dst in ("HEAD", "@") and current_branch(d) == "main":
                 block("pushing to main is not allowed; changes reach main only through a PR the user merges.")
+            # a destination from $var or $(...) is unknown: judged as the
+            # branch the shell is on. Not resolved: a prefix assignment,
+            # a subshell, IFS or ${b#...} make the value read here differ
+            # from the one the shell pushes.
+            if unread(dst) and current_branch(d) == "main":
+                block("cannot read the push destination %s (a variable or $(...) is not expanded here), "
+                      "and the shell is on main, so it is judged as a push to main; write the branch "
+                      "name out, or cd into the branch's worktree first." % shown(dst))
             if src:
                 sources.append(src)
     for src in sources if chain_running() else []:

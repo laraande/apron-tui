@@ -64,25 +64,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (`Signed` treats a tokenless guest as replaceable). If so, a test with
   a stored tokenless guest, with and without `--replace`. Fix lane.
 
-### push-gate: a `$var` push destination is refused
-
-- **What goes wrong:** `git push origin "$b"` (or `HEAD:$b`) is refused
-  when the shell's directory is on `main`, even when `$b` names another
-  branch: the hook can't expand the variable, so it judges the push as
-  the current branch (`.claude/hooks/push-gate.py`, `gate_push`). While
-  the chain runs, it is refused from any branch, since the
-  protected-path check diffs the literal `$b`.
-- **Where seen:** the merge-event trial of the chain (#134), 2026-12-09.
-- **Severity:** low: refusing is the safe side, and writing the branch
-  name out gets past it.
-- **Fix:** keep refusing, and make the message name the way past it
-  (write the branch name out, or `cd` into the worktree first).
-  Resolving the variable is not worth it: a prefix assignment, a
-  subshell, `&&`/`||`, `IFS`, a value holding `:` or `+`, and the
-  `${b#...}` expansions all make the value the hook would read differ
-  from the one the shell pushes, and a wrong guess also skips the
-  protected-path check, which nothing on GitHub backs. Tooling hand PR.
-
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace
