@@ -32,7 +32,12 @@ doesn't apply then: the branch, its worktree and any draft PR stay.
    and the number of subagents. Say in one line how the median compares
    with the previous sessions (the aim is well under 200k).
 4. **Write the next prompt.** One message the user can paste after
-   clearing. It names:
+   clearing. In a tools session (the `session-scope-tools` memory) whose
+   next item is a new BACKLOG item, the prompt is
+   `/tools-session <item>` (or a bare `/tools-session` to choose), plus
+   only what the entry doesn't hold: decisions made this session; the
+   `tools-session` skill does the rest. A session after the build
+   (pr-ready next) uses the long form below. Otherwise it names:
    - the task, with its PLAN row or BACKLOG item;
    - the branch and worktree to use: new ones start from an up-to-date
      `origin/main`, with no upstream (`git worktree add --no-track -b
