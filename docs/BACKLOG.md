@@ -241,6 +241,30 @@ the entry itself. An entry is removed in the PR that fixes it.
   before one of yours that came live still counts as unread (the
   client's count; read-cursor sync is M3.x).
 
+### The hand-check scrubber takes a short hostname for a private name
+
+- **What goes wrong:** `tools/handcheck` redacts the machine's name from
+  a report before it is published (`scrub.go`, `comment.go`: from
+  `os.Hostname()`, and its first label, as a shell prompt shows it). A
+  short or common label then matches ordinary text: with the hostname
+  `Mac.localdomain`, "mac" is found in words like "macOS", so every
+  report is "not publishable" ("this machine's name is still in
+  index.html"), and 10 of `tools/handcheck`'s tests fail, which makes
+  `go test ./...` and `make check` red on that machine.
+- **Where seen:** 2026-12-10, on the user's Mac, while finishing the
+  rebase-process chain PR. `HostName` was not set (`scutil`), and
+  `gethostname()` returned `Mac.localdomain` from about the time a new
+  DHCP lease started (19:24:52); LocalHostName stayed `ai-server`. The
+  tests had passed earlier that evening. Not seen on Linux CI.
+- **Severity:** low for users (the hand check's publishing only), but it
+  blocks every local `make check`, `mark-ready.sh` and `rebase.py` run
+  while the name lasts. Pinning the name (`sudo scutil --set HostName
+  <name>`) gets past it.
+- **Fix:** match the host name only as a whole word or path part, and
+  skip a label that is a common word or under a few letters (or only the
+  full name and the LocalHostName); tests with `Mac.localdomain`
+  and a report that says "macOS". A hand PR (`tools/`).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
