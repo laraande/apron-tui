@@ -337,24 +337,40 @@ the entry itself. An entry is removed in the PR that fixes it.
   URL rules reach `shazow/apron`. A global
   `url.git@github.com:.insteadOf https://github.com/` rule turns the
   clone into SSH, and it fails when the SSH agent refuses to sign
-  ("Permission denied (publickey)"). The skills give four versions of
-  the setup command: `tools-session` step 2, `chain-sweep` step 1 and
-  `handoff` the bare `submodule update --init`, `bug-report` the
-  local-copy form (`-c submodule.protocol.url=<main
-  checkout>/protocol`).
+  ("Permission denied (publickey)"). The command is spelled out in
+  many places, in different versions:
+  - a branch worktree from `origin/main`: `tools-session` step 2,
+    `chain-sweep` step 1, `handoff`, `bug-report` (the only one with
+    the local-copy form, `-c submodule.protocol.url=<main
+    checkout>/protocol`), `fix-brief`, and CONTRIBUTING.md ("Saying
+    you're on it");
+  - a scratch checkout of an older commit: CLAUDE.md's
+    "To check that a test fails without its fix", `tools-session`
+    step 4c (audit_run's old tree), and the slice-build fixer's
+    prompt (`.claude/workflows/slice-build.js`).
+
+  `fold.py`, `rebase.py` and `fix_lane.py` already share one helper,
+  `fix_lane.submodules()`; `pages-publish.sh` checks out gh-pages,
+  which has no submodule.
 - **Where seen:** the `chore/maintain-skill` tools session,
   2026-12-11, at step 2, on a machine with that rule; worked around
   with a one-off https rule for `shazow/apron`.
 - **Severity:** low: setup stops with a clear error, and only on such
   a setup; but each one costs a retry, and the copies drift.
-- **Fix:** one command, `make worktree BRANCH=<branch> DIR=<dir>`:
-  `git worktree add --no-track -b`, then the submodule from the
-  repository's own copy through `fix_lane.submodules()` (no network,
-  no credentials; the configured URL only when the copy lacks the
-  commit), then the clone's `origin` set back to the `.gitmodules`
-  URL, so `submodule update --remote` still reaches GitHub. The four
-  skills call it instead of giving git lines. A hand PR
-  (`.claude/`, Makefile).
+- **Fix:** one script, `.claude/chain/worktree.py`, built on
+  `fix_lane.submodules()`, with two forms:
+  - `add <branch> <dir>`: `git worktree add --no-track -b <branch>
+    <dir> origin/main`;
+  - `scratch <dir> <rev>`: `git worktree add --detach <dir> <rev>`.
+
+  Both then take the submodule from the repository's own copy (no
+  network, no credentials; the configured URL only when the copy lacks
+  the commit), and set the clone's `origin` back to the `.gitmodules`
+  URL, so `submodule update --remote` still reaches GitHub. `make
+  worktree` wraps `add`. Every place listed above calls the script
+  instead of giving git lines; the CLAUDE.md line changes only with
+  the user's OK on its old and new text. A hand PR (`.claude/`,
+  Makefile, CONTRIBUTING.md, CLAUDE.md).
 
 ## Before the first release
 
