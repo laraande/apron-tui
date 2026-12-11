@@ -468,6 +468,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.watchCurrent()
 	m.placePending()
 	m.settle()
+	m.ahead() // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
 	m.readCurrent()
 	m.saveActive()

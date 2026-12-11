@@ -182,9 +182,17 @@ func (m *Shell) paneEvent(i int, ev client.Event) {
 	case client.RoomView:
 		ref := roomRef{i, ev.RoomID}
 		p := m.paneOf(ref)
-		if ref == m.cur && m.pv.ref == ref && m.selecting() {
-			m.keepSel(p, &ev) // M2.4a2 C9
-			break
+		if ref == m.cur && m.pv.ref == ref {
+			m.noteLoad(&ev) // M2.4a3 B7
+			if m.selecting() {
+				// M2.4a3 B6: a view that changed keeps the load ahead up,
+				// once the pane has settled (ahead).
+				if viewChanged(p.view, &ev) && m.pv.ahead.pend == aheadNone {
+					m.pv.ahead.pend = aheadView
+				}
+				m.keepSel(p, &ev) // M2.4a2 C9
+				break
+			}
 		}
 		p.view, p.dirty = &ev, true
 	case client.MessageApplied:

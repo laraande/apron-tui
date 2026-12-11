@@ -77,7 +77,8 @@ For every item in `checklist.items`, in order, look for evidence of
 each kind in its `kinds`. The `evidence` text may name what to look for
 after the kind (`test TestHistorySearch`, `hc m2.3e.hc`, `notes N79`):
 then it must be that test, that file, that entry. A name ending in `*`
-is a prefix.
+is a prefix. An item that names several of one kind (`test TestA; test
+TestB`) needs evidence citing each of them, one entry per name.
 
 | Kind | Evidence is |
 |---|---|
@@ -97,8 +98,10 @@ already on `base` counts only when the item is about keeping something
 working (a help-overlay test, for one), and its `in_diff` is false.
 
 An item is `evidenced` when every kind other than `by-hand` has at
-least one piece of evidence. It is `missing` when any kind has none:
-name those kinds in `missing_kinds`, say in `finding` what is missing
+least one piece of evidence, and every name the evidence text gives a
+kind is cited (one entry per name). It is `missing` when any kind has
+none, or a name it gives is not cited: name those kinds in
+`missing_kinds`, say in `finding` what is missing
 (one or two sentences, concrete: "no test asserts that a cancel leaves
 the outbox unchanged"), and in `looked` what you checked. An item whose
 only kind is `by-hand` is `by-hand`. A `by-hand` kind in a mixed item

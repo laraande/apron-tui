@@ -42,7 +42,10 @@ the entry itself. An entry is removed in the PR that fixes it.
   connecting, as `login` does, naming the problem; `--replace` writes
   over an invalid or unsafe file, never a newer one (docs/DESIGN.md
   §7.7). Tests with an invalid, an unsafe and a newer file, with and
-  without `--replace`. Fix lane.
+  without `--replace`. Fix lane. The fix adds `loadAccount` in
+  `cmd/apron-tui`, which `login` uses too, so the two read an account
+  file the same way (the 2026-12-10 repo health review, #1; the rest of
+  that set-up is shared at the M2 review, docs/PLAN.md Next).
 
 ### `tail --save` refuses to replace a stored guest without a token
 
@@ -186,22 +189,53 @@ the entry itself. An entry is removed in the PR that fixes it.
   `difftool -x`/`--extcmd` and `help -w`/`--web`, with a test each.
   Tooling hand PR.
 
-### audit_run: `env "$N=x"` hides the rest of the command
+### audit_run: `env -S` with its code glued on runs unseen
 
-- **What goes wrong:** `unwrap()` passes `env`'s options and
-  assignments only while each word starts with `-` or is a plain
-  `NAME=value`. A word with a variable in its name (`"$N=vim"`) stops
-  it and is taken as the command, so nothing after it is checked:
-  `N=EDITOR; env "$N=vim" git push origin HEAD` gets no finding, the
-  push included.
-- **Where seen:** the code review of the git config audit fix
-  (fix/audit-git-config), 2026-12-10. It predates that fix.
+- **What goes wrong:** `unwrap()` takes env's code to run only from a
+  separate word after `-S` or `--split-string`. `env -S'git push
+  origin HEAD'`, `env --split-string='git push'` and `env -iS 'git
+  push'` (a cluster ending in `S`, whose next word is skipped as the
+  option's value) leave no command and no code: the push gets no
+  finding at all.
+- **Where seen:** the code and security reviews of the env assignment
+  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
 - **Severity:** medium: unlikely by accident, but it hides any command.
-- **Fix:** in `env`'s loop, take any word with an `=` before the
-  command as an assignment, and a word with a `$` (`A=EDITOR=vim; env
-  "$A" git push`) as a possible one: warn on a name the audit can't
-  read (as `export "$N=x"` does now) and keep unwrapping. Tooling hand
-  PR.
+- **Fix:** in env's loop, take the rest of `-S<code>`, of a cluster
+  ending in `S` (or its next word), and of `--split-string=<code>` as
+  code, with a test each. Tooling hand PR.
+
+### audit_run: `cd` through a wrapper is taken as a real `cd`
+
+- **What goes wrong:** `unwrap()` strips `env`, `timeout`, `nice` and
+  the other external wrappers, and `_simple` then follows the `cd`
+  under them, though a `cd` run as a program changes no shell's
+  directory. `env A=1 cd <scratch worktree>; git rebase main` audits
+  the rebase as in scratch, unflagged, while it runs in the worktree.
+- **Where seen:** the code review of the env assignment fix
+  (fix/audit-env-assignment), 2026-12-10. It predates that fix (that
+  fix adds the spelling `env "$X" cd dir`).
+- **Severity:** medium: it lets a branch move pass as scratch.
+- **Fix:** in `_simple`, keep the cwd for `cd`/`pushd` when `given`
+  started with an external wrapper (anything but `command` or
+  `builtin`), with a test. Tooling hand PR.
+
+### audit_run: `export "$N=x"` still leaves git as scratch
+
+- **What goes wrong:** `export "$N=x"` and `export {GIT_DIR,X}=x` set a
+  variable the audit can't name. The first is a warning only, the
+  second nothing, and in both the git after it still counts as scratch
+  git, though the variable may be `GIT_DIR` (`N=GIT_DIR; export
+  "$N=<worktree>/.git"; git reset --hard HEAD~3` in a scratch worktree
+  passes). The env form (`env "$N=x" git …`) was fixed in
+  fix/audit-env-assignment.
+- **Where seen:** the code and security reviews of the env assignment
+  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
+- **Severity:** medium: it lets git act on the real repository from a
+  scratch worktree with only a warning.
+- **Fix:** for an export name `UNREAD_NAME` matches, warn, and keep a
+  placeholder `GIT_*` variable in the tracked environment until the
+  agent's shell ends, so `plain_git` is false; with a test each.
+  Tooling hand PR.
 
 ### audit_run: `GIT_TRACE=<path>` writes a file unseen
 
@@ -341,6 +375,53 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   run green. Before switching, run `apron-tui logout` for each server (or
   delete the old state folder), so no valid token is left behind in a
   folder nothing reads.
+
+### A merge queue, in an organization
+
+- **What:** `main` merges PRs without their branch being up to date
+  with it (the user turned that requirement off on 2026-12-11 to stop
+  CI re-runs on parallel PRs, and allowed auto-merge). Two PRs that pass
+  alone can then break `main` together; the push run on `main` goes red,
+  and a fix or revert PR follows. GitHub's merge queue tests each PR on
+  top of the ones ahead of it before it merges, so `main` stays green.
+- **Proposal:** move the repository into a free GitHub organization
+  (merge queues are offered on public repositories an organization
+  owns, and on private ones only with Enterprise Cloud; never on a
+  personal account's), and turn on the queue in the `main` ruleset.
+  Every workflow that produces a check the ruleset requires gets a
+  `merge_group:` trigger (today `ci.yml` and `codeql.yml`); a workflow
+  with a `paths:` filter, like `conformance.yml`, stays out of the
+  required checks or runs unfiltered on `merge_group`, which takes no
+  path filter. Queue runs get Linux only, as pushes do (`ci.yml`'s
+  matrix). Each queue entry has a ref of its own, so `ci.yml`'s
+  concurrency group (keyed on the ref) never cancels a queue run. The
+  `changes` jobs of both workflows treat every event but
+  `pull_request` as not docs-only, so a docs PR gets the full CI in
+  the queue unless they learn `merge_group` too.
+- **What the move changes:** both module paths (`go.mod` and
+  `lint/go.mod`, so every import); the OAuth `client_id`, which names
+  the owner ("Name the binary", above); the Pages URLs, which GitHub
+  does not redirect as it does repository URLs: the docs that link the
+  site (`docs/PLAN.md`, `docs/journal/README.md`, `handcheck/README.md`)
+  and the test fixtures that name `laraande.github.io` (in
+  `tools/handcheck` and the slice-brief checker's tests; the tools take
+  the owner from the repository), while merged mockups keep their old
+  links; and
+  the keychain token, a fine-grained token whose owner is fixed when it
+  is made, so it is made again with the organization as owner (the
+  organization must allow fine-grained tokens). Dependabot and code
+  scanning are checked again after the move.
+- **Why later:** slices and increments merge one at a time, so only
+  fix-lane, tools and Dependabot PRs overlap with them, and most
+  parallel PRs are docs: a combined break is unlikely. A queue also runs
+  CI a second time per merge. Do it when it starts to happen (a red push
+  run on `main` caused by two PRs that each passed, more than once), or
+  with a move to an organization made anyway. If the rename (above) is
+  not done yet, do both in one module-path change.
+- **Done when:** the repository is in the organization, PRs merge
+  through the queue with the required checks run on the queue's branch,
+  and the module paths, the `client_id`, the Pages links in the docs
+  and the test fixtures name the new owner.
 
 ### Release workflow and 0.1.0
 
@@ -749,6 +830,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
   every binding of the table against the new recordings.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5);
+  the others can be recorded before it.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
@@ -1005,6 +1088,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review): the UI's sign-in takes `login`'s defaults for now (any free
   port, a browser when one is on this machine), and a browser on another
   device still works through the pasted redirect URL.
+- **First:** one paste-input loop for both sign-in prompts (the
+  2026-12-10 repo health review, #3): a `pasteInput` type (the
+  `PasteReader`, the quiet timer, the keys channel, end of input and
+  cancel) used by `(*pageSignIn).wait` and `(*pageSignIn).readToken`
+  (schemes.go; not `tail`'s `readToken`), and one sign-in
+  attempt as a function, so `wait` drops from cognitive complexity 70 to
+  about 25. Its own commit, before the settings; sign-in paths, so the
+  conformance run, and `FuzzPasteReader` for the reader.
 - **Done when:** both settings are read and passed to the UI's
   sign-in, with tests; README lists them.
 
@@ -1206,8 +1297,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     - Hooks are guardrails, not the boundary (`.claude/hooks/pr-gate.py`
       says so of itself). The boundary is on GitHub: branch protection
       on `main` (PR, required checks, no force-push, no deletion),
-      auto-merge off, and, if it can be had, a credential for the chain
-      that pushes branches but cannot merge. New hook rules (today's
+      auto-merge off or one approving review required (the repository
+      allows auto-merge since 2026-12-11, and the user uses it for
+      their own PRs; the review rule then keeps a chain PR from merging
+      without the user), and, if it can be had, a credential for the
+      chain that pushes branches but cannot merge. New hook rules (today's
       gate refuses only `gh pr create` and `gh pr ready`): refuse
       pushes to `main`, force-pushes, remote branch deletion,
       auto-merge, `gh pr merge`, and the merge API and MCP calls, on
@@ -1270,11 +1364,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - a STOP file and a `stop` label each halt the chain at the next
     hand-off, and the hooks refuse a merge and a force-push (tried once
     each);
-  - each Safety item above is in place: branch protection and
-    auto-merge off (seen in the repo settings); a PR closed without a
-    merge, and a change to `.claude/` merged since the last run, each
-    stop the chain (tried once each); a pushed branch is never
-    rewritten (the hook tried once);
+  - each Safety item above is in place: branch protection, and
+    auto-merge off or the ruleset's approving review (seen in the repo
+    settings); a PR closed without a merge, and a change to `.claude/`
+    merged since the last run, each stop the chain (tried once each); a
+    pushed branch is never rewritten (the hook tried once);
   - how fixes on a pushed branch fit CLAUDE.md's commit layout is
     decided with the user and written in CLAUDE.md;
   - CLAUDE.md's gates (slice list agreed, mockup agreed, check in after
@@ -1377,6 +1471,51 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
 
+### Named steps in four long functions
+
+- **What:** from the 2026-12-10 repo health review (#5): four functions
+  long because decisions piled up, not because the spec branches. Give
+  each named steps when it is next changed, in that PR:
+  - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
+    `setting` closure a method, and the file and change lines at the
+    top one step; with "Change settings on the Preferences screen"
+    (above), or M2.4e if the server panel reuses the setting rows.
+  - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
+    narrow fallback, the grid; when `render` is next changed.
+  - `(*Shell).roomEvent` (rooms.go, 63): the long cases (`RoomsListed`,
+    `SignedIn`, `StateChanged`) a method each; with M2.4d, which adds to
+    `StateChanged` (in its row of docs/PLAN.md).
+  - `(*Store).applyDelivery` (room.go, 56): the members block moved to
+    `applyMembers`; with M4's member list.
+- **Why later:** each is due with the change that next touches it, so
+  the refactor is reviewed with a reason to read the code.
+- **Done when:** each of the four is split, its goldens or property
+  tests unchanged; the item goes when the last one is.
+
+### Docs that tests read, generated or checked as docs
+
+- **What:** a docs-only pull request runs only `internal/archtest` in CI
+  (`.github/scripts/docs-only.sh`), so every doc another test reads is
+  listed in `.github/scripts/docs-coupled.txt` and gets the full CI:
+  README.md (`TestReadmeSettings`), docs/TERMINALS.md
+  (`TestTerminalsDoc`), docs/PLAN.md and docs/journal/ (pages-index's
+  `TestRealPlan`, `TestRealNotes`), docs/health/, docs/chain/
+  (test_proposals.py), and docs/briefs/M2.3d2.md
+  (test_check_validation.py). These docs and their tests depend on each other:
+  an edit to the doc can break a test in another package.
+- **Proposal:** for each, either generate the part a test checks (the
+  recordings table of TERMINALS.md and README's settings keys, written
+  by `go generate` or `-update` into a generated file the doc links to,
+  so the hand-written doc holds nothing a test checks), or move the
+  check into `internal/archtest` (the real plan, notes and ledger parse),
+  so it runs on the docs path too. Drop each doc's line from
+  docs-coupled.txt as it goes.
+- **Why later:** decided 2026-12-11 with the docs CI fast path, which
+  ships with the list; the refactor touches `internal/ui`,
+  `internal/config` and `tools/pages-index`.
+- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
+  test data, and `TestCoupledDocsListed` still passes.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
@@ -1404,6 +1543,28 @@ legacy-safe set (docs/DESIGN.md §8.3).
   the phone recording of the record-and-replay PR is in its test data.
 
 ## After M5
+
+### Ghostty compatibility
+
+- **What:** Ghostty, one of the terminals apron-tui means to support
+  (DESIGN, TERMINALS.md), deferred until after M5 (user, 2026-12-11):
+  slices from M2.4 on are checked by hand in rex only, and Ghostty's
+  share of each hand check (M2.4a3's C15 among them) waits for this item.
+- **Today:** the Ghostty 1.4.0 recording (#24) is still replayed in CI,
+  so a key it decodes differently still fails a build. Slices up to
+  M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
+- **Proposal:** record Ghostty again with `apron-tui keys --record` (with
+  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`
+  and `s`" above, so that item's Ghostty recording is this one), then hand-check the whole UI in it
+  (paging and scrolling, selection, Alt+Up and Alt+Down as
+  `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
+  what differs as Bugs; then add it back to the per-slice hand checks in
+  PLAN.
+- **Why later:** the user deferred it on 2026-12-11, to keep each slice's
+  hand check to one terminal until the milestones are done.
+- **Done when:** a new Ghostty recording is replayed in CI, the whole-UI
+  hand check is done with what differs filed as Bugs, and PLAN's
+  per-slice hand checks name Ghostty again.
 
 ### Agent skills for the CLI
 

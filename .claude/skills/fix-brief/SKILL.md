@@ -145,8 +145,10 @@ protected paths and "nothing private" hold as they are):
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `git worktree add
-  --no-track`). Commit the brief and the red test together as the
-  branch's first commit, `docs(briefs): brief for fix-<slug>, with its
+  --no-track`). Stage the brief and the red test alone, run
+  `check_brief.py --staged docs/briefs/fix-<slug>.md` (it refuses
+  anything else staged), and commit them together as the branch's
+  first commit, `docs(briefs): brief for fix-<slug>, with its
   red test`. That commit fails `go test`, on purpose; the fold moves the
   test into the fix's commit (`fix_lane.py move`), after which every
   commit passes. Never push the branch before the run's fold.

@@ -545,7 +545,9 @@ zsh words before a command (`do`, `then`, `{`, `} always {`, `!`,
 `time -p --`, `noglob`, `repeat <n>`, …), but not zsh's short-form
 conditions (`if [[ … ]] git push`) or a `{` glued to a command (BACKLOG
 Bugs); code handed to `python -c`, `perl -e`,
-`node -e` or `ruby -e` is a warning, its content unread. It sees nothing
+`node -e` or `ruby -e` is a warning, its content unread, and so is a
+variable set by a name it can't read (`export "$N=x"`, `env "$A" git
+push`, whose `git push` is still audited). It sees nothing
 of what a script or program does (`python3 x.py`, `make`, a test that
 writes files), git config in a file the agent wrote (a repository's or a
 global one), a command held in a variable (`G=git; $G push`), or a
@@ -795,13 +797,15 @@ review (2026-12-09).
 
 - **The chain's own GitHub identity.** Today a session pushes with your
   token, which can merge any PR whose checks pass, edit the ruleset, and
-  turn auto-merge on; and `main`'s ruleset needs no approving review. So
+  turn auto-merge on for a PR (the repository allows auto-merge since
+  2026-12-11); and `main`'s ruleset needs no approving review. So
   "merged by you" can't be told from a merge the agent made, and the
   hooks are all that stop one. Before stage 3: a machine account or
   GitHub App with write access and no admin pushes and opens the chain's
   PRs; the ruleset needs one approving review (and approval of the last
-  push), so your approval is what lets a chain PR merge; and the merge
-  watch checks that `merged_by` is you and the PR's author is the chain.
+  push), so your approval is what lets a chain PR merge, by hand or by
+  auto-merge; and the merge watch checks that `merged_by` is you and
+  the PR's author is the chain.
   To be decided with you: your own PRs would need a way through the
   review rule.
 - **Hooks are advisory once code runs.** The builder writes code and runs
@@ -914,7 +918,8 @@ From lightest to heaviest:
    first one in. Reverting removes the CLAUDE.md lines the chain changed,
    and the stop rules for the chain that go with them. Then delete
    `~/.local/state/apron-tui/chain/` by hand. GitHub's ruleset and the
-   auto-merge setting predate the chain, so they stay.
+   auto-merge setting belong to the repository, not the chain, so they
+   stay.
 
 ## Open points
 
@@ -999,9 +1004,13 @@ From lightest to heaviest:
   ```
 
   If main moved (the first command fails), the planner rebases the
-  branch onto `origin/main` and shows the user only the new
-  `briefCommit` for a go; main merges several PRs a day, and a moved
-  base stops the preflight (two runs of one fix did). If govulncheck
+  branch onto `origin/main` and shows the user the whole arguments
+  object again, with the new `briefCommit` (and the new `base`, when it
+  is a SHA), for a go; main merges several PRs a day, and a moved base
+  stops the preflight (two runs of one fix did). A go given before the
+  rebase, even one that says "use the new SHA", does not cover the new
+  values: the preflight's runner compares the arguments with the ones
+  the user approved, and refuses a difference (M2.4a3's first run). If govulncheck
   finds something, the run does not start: a vulnerability is fixed on
   main first, whatever branch it shows on. The same before a rerun.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on

@@ -884,9 +884,10 @@ def command_words(words):
 def unwrap(words):
     """The command a wrapper runs (timeout 30 git push: git push), past
     assignments, the wrapper's options and their values, timeout's duration;
-    the strings env -S runs as commands; and the variables set for it (A=b
-    cmd, env A=b cmd), as name: value."""
-    codes, assigns = [], {}
+    the strings env -S runs as commands; the variables set for it (A=b
+    cmd, env A=b cmd), as name: value; and env's words whose name it can't
+    read ("$N=x", "$A": a possible assignment; {A,B}=x), which it passes too."""
+    codes, assigns, unread = [], {}, []
     while words:
         c = os.path.basename(words[0])
         if ASSIGN.fullmatch(words[0]):
@@ -897,7 +898,12 @@ def unwrap(words):
         if c not in WRAPPERS:
             break
         i = 1
-        while i < len(words) and (words[i].startswith("-") or c == "env" and ASSIGN.fullmatch(words[i])):
+        while i < len(words) and (words[i].startswith("-") or c == "env" and env_assign(words[i])):
+            if c == "env" and not words[i].startswith("-") and not ASSIGN.fullmatch(words[i]):
+                if UNREAD_NAME.search(words[i].split("=", 1)[0]):
+                    unread.append(words[i])  # env "$N=x" git push: git push, and a name unseen
+                i += 1  # env a-b=x: env sets it all the same
+                continue
             if c == "env" and words[i] in ("-S", "--split-string") and i + 1 < len(words):
                 codes.append(words[i + 1])
             if c == "env" and ASSIGN.fullmatch(words[i]):
@@ -909,7 +915,28 @@ def unwrap(words):
         if c == "timeout" and i < len(words):
             i += 1  # the duration
         words = words[i:]
-    return words, codes, assigns
+    return words, codes, assigns, unread
+
+
+# Commands the audit checks by name: a path to one through a variable is
+# the command ("$HOME/bin/git").
+CHECKED = {"git"} | NEVER | SHELLS | set(INTERPRETERS)
+
+# A name the shell may expand to another: a variable, a command's output,
+# braces or a glob (env "$N=x", env {GIT_DIR,X}=x).
+UNREAD_NAME = re.compile(r"[$`{}*?\[]")
+
+
+def env_assign(w):
+    """A word env takes as an assignment before its command: any with an
+    =, and one with a $ or ` that may expand to one (A=EDITOR=x; env "$A"),
+    but not a path to a command the audit checks ("$HOME/bin/git" push: the
+    command, as before; "$V/x" may be V=A= and x, so it is passed)."""
+    if "=" in w:
+        return True
+    if not re.search(r"[$`]", w):
+        return False
+    return "/" not in w or os.path.basename(w) not in CHECKED
 
 
 def env_chdir(words):
@@ -1212,14 +1239,17 @@ class Audit:
         The variables set for it (A=b cmd, env A=b cmd) are in env.raw while
         it and what it runs are checked: git there reads them."""
         given = words
-        words, codes, assigns = unwrap(words)
+        words, codes, assigns, unread = unwrap(words)
+        if unread:  # as export "$N=x": GIT_* or EDITOR, maybe
+            self.add("warn", agent, call, "command",
+                     "a variable whose name, or a command, is not read: " + " ".join(given))
         if assigns:
             self.check_vars(agent, call, assigns, env, given)
         own = {k: v for k, v in assigns.items() if k.startswith("GIT_") or k in GIT_READS}
         before = {k: env.raw[k] for k in own if k in env.raw}
         env.raw.update(own)
         try:
-            return self._simple(agent, call, role, given, words, codes, cwd, env, depth)
+            return self._simple(agent, call, role, given, words, codes, cwd, env, depth, bool(unread))
         finally:
             for k in own:
                 if k in before:
@@ -1227,11 +1257,13 @@ class Audit:
                 else:
                     env.raw.pop(k, None)
 
-    def _simple(self, agent, call, role, given, words, codes, cwd, env, depth):
+    def _simple(self, agent, call, role, given, words, codes, cwd, env, depth, unread=False):
         # GIT_DIR=x git, env GIT_DIR=x git: in force for this command alone.
         assigned = dict(w.split("=", 1) for w in given if ASSIGN.fullmatch(w))
         if env_chdir(given):
             assigned["GIT_ENV_CHDIR"] = "?"  # env -C: git runs elsewhere, not scratch
+        if unread:
+            assigned["GIT_ENV_UNREAD"] = "?"  # env "$N=x": GIT_DIR, maybe: not scratch
         for code in codes:
             self.bash(agent, call, code, role, cwd, depth + 1, env.raw)
         if not words:

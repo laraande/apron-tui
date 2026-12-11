@@ -1,5 +1,7 @@
 """Tests for check_brief.py. Run by `make check` (make hooktest)."""
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -470,6 +472,83 @@ class FixBrief(Base):
         self.assertFixProblem(text, "the user has not agreed the brief yet")
         problems, _ = check_brief.check(self.write(text, self.NAME), self.plan, draft=True)
         self.assertEqual(problems, [])
+
+
+class Staged(unittest.TestCase):
+    """--staged: the brief's commit holds the brief alone (a fix's, its red
+    test too). M2.4a3: a brief committed with its PLAN row edit stopped the
+    run at prepare, and the planner had to split the commit."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.git = lambda *a: subprocess.run(("git", "-C", self.repo) + a, check=True,
+                                             capture_output=True, env=env)
+        self.git("init", "-q")
+        for rel in ("docs/briefs/M9.9a.md", "docs/briefs/fix-a-b.md", "docs/PLAN.md",
+                    "internal/ui/x_test.go", "internal/ui/testdata/x.golden", "internal/ui/x.go"):
+            os.makedirs(os.path.join(self.repo, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(self.repo, rel), "w") as f:
+                f.write("x\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def staged(self, brief, *paths):
+        self.git("add", "--", *paths)
+        return check_brief.staged_problems(os.path.join(self.repo, brief))
+
+    def test_brief_alone(self):
+        self.assertEqual(self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md"), [])
+
+    def test_plan_with_the_brief(self):
+        got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md", "docs/PLAN.md")
+        self.assertEqual(len(got), 1)
+        self.assertIn("docs/PLAN.md", got[0])
+        self.assertIn("commit of its own", got[0])
+
+    def test_brief_not_staged(self):
+        got = self.staged("docs/briefs/M9.9a.md", "docs/PLAN.md")
+        self.assertTrue(any("not staged" in p for p in got), got)
+
+    def test_fix_brief_with_its_red_test(self):
+        self.assertEqual(self.staged("docs/briefs/fix-a-b.md", "docs/briefs/fix-a-b.md",
+                                     "internal/ui/x_test.go", "internal/ui/testdata/x.golden"), [])
+        got = check_brief.staged_problems(os.path.join(self.repo, "docs/briefs/fix-a-b.md"))
+        self.assertEqual(got, [])
+        self.git("add", "internal/ui/x.go")
+        got = check_brief.staged_problems(os.path.join(self.repo, "docs/briefs/fix-a-b.md"))
+        self.assertTrue(any("internal/ui/x.go" in p for p in got), got)
+
+    def test_fix_brief_red_test_in_a_protected_path(self):
+        # prepare (check_validation.red_test_path) refuses a red test in a
+        # protected path or folder: --staged refuses it too.
+        os.makedirs(os.path.join(self.repo, "tools/x"), exist_ok=True)
+        with open(os.path.join(self.repo, "tools/x/x_test.go"), "w") as f:
+            f.write("x\n")
+        got = self.staged("docs/briefs/fix-a-b.md", "docs/briefs/fix-a-b.md", "tools/x/x_test.go")
+        self.assertTrue(any("tools/x/x_test.go" in p for p in got), got)
+
+    def test_red_test_rule_is_prepares(self):
+        sys.path.insert(0, os.path.join(REPO, ".claude", "chain"))
+        import check_validation
+        for p in ("internal/ui/x_test.go", "internal/ui/testdata/a.golden", "tools/x/x_test.go",
+                  ".github/x_test.go", "docs/chain/testdata/a", "x.go", "internal/ui/x.go"):
+            self.assertEqual(check_brief.red_test_path(p), check_validation.red_test_path(p), p)
+
+    def test_slice_brief_with_a_test(self):
+        got = self.staged("docs/briefs/M9.9a.md", "docs/briefs/M9.9a.md", "internal/ui/x_test.go")
+        self.assertTrue(any("internal/ui/x_test.go" in p for p in got), got)
+
+    def test_main_staged(self):
+        self.git("add", "docs/briefs/M9.9a.md", "docs/PLAN.md")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = check_brief.main(["check_brief.py", "--staged",
+                                   os.path.join(self.repo, "docs/briefs/M9.9a.md")])
+        self.assertEqual(rc, 1)
+        self.assertIn("would also change docs/PLAN.md", err.getvalue())
 
 
 if __name__ == "__main__":

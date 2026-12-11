@@ -37,7 +37,8 @@ CHECKLIST = {
 }
 
 FILES = {
-    "internal/ui/x_test.go": "package ui\n\nfunc TestX(t *testing.T) {\n\tif got != want {\n\t\tt.Errorf(\"draft = %q\", got)\n\t}\n}\n",
+    "internal/ui/x_test.go": "package ui\n\nfunc TestX(t *testing.T) {\n\tif got != want {\n\t\tt.Errorf(\"draft = %q\", got)\n\t}\n}\n" +
+    "\nfunc TestY(t *testing.T) {\n\tt.Errorf(\"outbox = %q\", got)\n}\n",
     "handcheck/m9.hc": "check \"it shows\"\n  start\n  see   \"Signing in\"\n",
     "docs/PLAN.md": "| **M9.9a** x | y | z | in review | #1 |\n",
     "handcheck/other.hc": "check \"other\"\n  start\n  see   \"Signing in\"\n",
@@ -326,6 +327,78 @@ class CheckTest(unittest.TestCase):
         r["items"][0]["evidence"][1]["where"] = "handcheck/other.hc:3"
         self.files("A\tinternal/ui/x_test.go\nA\thandcheck/other.hc\nM\tdocs/PLAN.md\n")
         self.assertTrue(any("C1: evidence 2" in p and "m9.hc" in p for p in self.problems(r)))
+
+    def test_every_named_test_is_cited(self):
+        # M2.4a3: an item naming two tests ("test TestA; test TestB") took
+        # only the first, so the validator's right answer failed and its
+        # retry cited the first test twice, which passed.
+        cl = copy.deepcopy(CHECKLIST)
+        cl["items"][0].update(kinds=["test", "test", "hc"], evidence="test TestX; test TestY; hc m9.hc")
+        with open(self.inp["checklist"], "w") as f:
+            json.dump(cl, f)
+        y = {"kind": "test", "ref": "TestY", "where": "internal/ui/x_test.go:10",
+             "quote": "t.Errorf(\"outbox = %q\", got)", "in_diff": True}
+        r = copy.deepcopy(self.report)
+        r["items"][0]["evidence"].insert(1, y)
+        self.assertEqual(self.problems(r), [])
+        # The first test cited twice leaves the second uncited.
+        r = copy.deepcopy(self.report)
+        r["items"][0]["evidence"].insert(1, copy.deepcopy(r["items"][0]["evidence"][0]))
+        self.assertIn("C1: evidenced, but no valid evidence of test TestY", self.problems(r))
+        # A ref that is neither is refused, naming both.
+        r = copy.deepcopy(self.report)
+        r["items"][0]["evidence"].insert(1, dict(y, ref="TestZ"))
+        self.assertTrue(any("C1: evidence 2" in p and "TestX" in p and "TestY" in p for p in self.problems(r)))
+        # Missing: the uncited test's kind goes in missing_kinds.
+        r = copy.deepcopy(self.report)
+        r["items"][0].update(status="missing", missing_kinds=["test"], finding="TestY not written")
+        r["verdict"] = "fail"
+        self.assertEqual([p for p in self.problems(r) if p.startswith("C1")], [])
+
+    def test_a_section_after_another_kind_is_no_name(self):
+        # M2.4a3's C16, `design §6.4`: only test, notes and hc names are refs.
+        cl = copy.deepcopy(CHECKLIST)
+        cl["items"][0].update(kinds=["test", "hc", "design"], evidence="test TestX; hc m9.hc; design §6.4")
+        cl["items"][2].update(evidence="plan the a3 row")
+        with open(self.inp["checklist"], "w") as f:
+            json.dump(cl, f)
+        self.files("A\tinternal/ui/x_test.go\nA\thandcheck/m9.hc\nM\tdocs/PLAN.md\nM\tdocs/DESIGN.md\n")
+        self.write("docs/DESIGN.md", "## 6.4\n\nThe load ahead asks within one pane height.\n")
+        sh(self.wt, "git", "add", ".")
+        sh(self.wt, "git", "commit", "-q", "-m", "design")
+        head = subprocess.run(["git", "-C", self.wt, "rev-parse", "HEAD"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+        self.inp["head"] = head
+        r = copy.deepcopy(self.report)
+        r["head"] = head[:12]
+        r["items"][0]["evidence"].append({"kind": "design", "ref": "§6.4", "where": "docs/DESIGN.md:3",
+                                          "quote": "The load ahead asks within one pane height.",
+                                          "in_diff": True})
+        self.assertEqual(self.problems(r), [])
+
+    def test_one_entry_cites_one_name(self):
+        # A prefix and a name it covers: one entry is credited to one name.
+        cl = copy.deepcopy(CHECKLIST)
+        cl["items"][0].update(kinds=["test", "test", "hc"], evidence="test TestX*; test TestX; hc m9.hc")
+        with open(self.inp["checklist"], "w") as f:
+            json.dump(cl, f)
+        self.assertIn("C1: evidenced, but no valid evidence of test TestX*", self.problems(self.report))
+        y = {"kind": "test", "ref": "TestY", "where": "internal/ui/x_test.go:10",
+             "quote": "t.Errorf(\"outbox = %q\", got)", "in_diff": True}
+        r = copy.deepcopy(self.report)
+        r["items"][0]["evidence"].insert(1, dict(y, ref="TestXY"))
+        self.assertEqual([p for p in self.problems(r) if p.startswith("C1")], [])
+
+    def test_prose_after_a_kind_is_no_name(self):
+        self.assertEqual(cv.names("test TestX; test that a cancel keeps the draft", "test"), ["TestX"])
+        self.assertEqual(cv.names("notes N79; notes the Tracker row", "notes"), ["N79"])
+        self.assertEqual(cv.names("hc m9.hc; hc the scenario", "hc"), ["m9.hc"])
+        self.assertEqual(cv.names("test FuzzX; test TestX/case; test `TestY*`", "test"),
+                         ["FuzzX", "TestX/case", "TestY*"])
+
+    def test_names_forms(self):
+        self.assertEqual(cv.names("test TestA; test `TestB`; hc m9.hc", "test"), ["TestA", "TestB"])
+        self.assertEqual(cv.names("test; by-hand x", "test"), [])
 
     def test_named_forms(self):
         self.assertEqual(cv.named("test `TestA`, more", "test"), "TestA")
