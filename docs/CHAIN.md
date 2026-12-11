@@ -57,12 +57,15 @@ rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-16, outside the 17. Each starts with the session's context, about
+18, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved, and the fold runner prepares the last one. A clean run uses 7;
-one with every fix round, 11, and 14 with every validator retry too,
-and one more when it stops after the reviews (the review mark, below).
+one with every fix round, 12 (a red gate is run again on base first),
+and 15 with every validator retry too, and one more when it stops after
+the reviews (the review mark, below), one more on a rerun that starts
+with fixups (its fold rehearsal), and one more when the gates are red
+after the fold (the base re-run).
 
 A runner's prompt holds the command and nothing the branch wrote, which
 could read as instructions to it: `gates.py` prints only names,
@@ -113,6 +116,21 @@ as `make -f Makefile` (it reads a `GNUmakefile` first), Go with
 `.`, `_` and `-` is a fail (`HC=` reaches a shell recipe); and a tree
 the gates leave changed (`go mod tidy` rewrites `go.mod`) is a fail.
 
+**A red gate is run again on base** before any fixer sees it (M2.4a2
+and fix-save-keeps-passkey: a govulncheck finding already on `main`
+sent the fixer after something no branch can fix). `gates.py --on-base`
+runs only the checks that failed, of `make check`, `linux vet`,
+`conform` (its test, whatever changed) and `cover`, in a scratch
+worktree under `<out>/scratch/gates-<pre|post>-base`, detached at
+`base`, its submodule fetched and `GIT_*` cleared, and removes it after,
+within a 9-minute deadline of its own (under the runner's 10, so it
+always cleans up; past it, a stop that says so).
+Red there too, the run stops ("base <sha> fails <check>: fix on main
+first"), with no fixer round; green there, the fixer gets the red gates
+as before. A red `handcheck` alone runs nothing on base: its scenarios
+are the branch's. After the fold (`gates post`), a red gate stops the
+run either way; the base re-run only says whose it is.
+
 Before anything, the preflight runner checks the worktree is clean, on a
 branch that isn't `main` and has no upstream yet (make the worktree with
 `git worktree add --no-track`), makes the run's own `out` directory
@@ -122,13 +140,22 @@ path; the script has no clock), fetches `origin/main`
 the chain's scripts there (never the branch's, which the builder writes)
 and pins the brief (Safety). Every later runner takes the scripts afresh
 from that commit into a new directory and runs them from there, so a
-copy an agent or the branch's code changed is never run. The diagram
+copy an agent or the branch's code changed is never run. On a rerun,
+when the branch already has `fixup!`, `amend!` or `squash!` commits
+after `base` (the preflight counts them), the fold is rehearsed right
+after the preflight, with the same `fold.py rehearse` in
+`<out>/scratch/fold` (report: `<out>/fold-rehearsal-rerun.json`): a
+conflict stops the run there, before the build and the reviews (M2.4a2:
+an earlier run's fixups conflicted, found only at the fold). A folded
+commit that fails `go test` there is logged and the run goes on, since
+its fixers may still add fixups; the fold rehearses again. The diagram
 leaves the preflight out.
 
 ```mermaid
 flowchart TD
     build["1 Builder (Opus)<br/>code, tests, .hc,<br/>Tracker, PLAN row"] --> gates1["2 Gates (gates.py)<br/>handcheck, make check,<br/>linux vet, conform, cover"]
-    gates1 -->|red| fixG["7 Fixer (Opus)"] --> gates1
+    gates1 -->|red| onbase{"red on base too?<br/>(gates.py --on-base)"}
+    onbase -->|no| fixG["7 Fixer (Opus)"] --> gates1
     gates1 -->|green| val1{"3 Validator (Sonnet)<br/>evidence for every<br/>checklist item?"}
     val1 -->|missing evidence| fixA["7 Fixer (Opus)"] --> val1
     val1 -->|yes| reviews["4–6 Reviews, in parallel<br/>code: Opus, high<br/>security: Opus<br/>spec: spec-architect, Fable"]
@@ -143,6 +170,7 @@ flowchart TD
 
     build -.->|needs a decision| stop(["Return stopped, with the reason"])
     gates1 -.->|red again after<br/>its fix round| stop
+    onbase -.->|yes: fix on main first| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
     fix -.->|a brief decision to change,<br/>or a security finding left| stop
     fixR -.->|a brief decision to change| stop
@@ -199,6 +227,12 @@ re-checked).
   `backlog`, or `none`. Only the three reviews' findings are triaged: a
   red gate, missing evidence, and a re-check finding (a bug a fix added)
   are fixed, never deferred.
+- **Pre-existing findings go to their own PRs.** The code review keeps
+  them (`--include-pre-existing`), and the fixer defers each one of
+  severity `pre_existing`, with candidate `fix` (a fix/ PR) or
+  `backlog`: a fixup has no commit of the branch to aim at. Only when
+  the branch's own diff makes it reachable is it the branch's bug,
+  triaged like any other.
 - **Questions don't stop the run.** For a case the brief doesn't settle,
   the fixer takes the simplest interim answer, makes it, records it (a
   NOTES.md entry and Tracker row, or a BACKLOG item), commits that as a
@@ -207,9 +241,24 @@ re-checked).
   at the end, in its result. It still stops on a security finding not
   fixed, and on a fix that would change the brief's agreed decisions
   (B1, B2, …), the brief, or a protected path (`needs_decision`).
+- **The fixer rewrites no commit.** Never `git reset`, rebase or amend,
+  nor drop or rewrite a commit any other way, its own included: a wrong
+  fixup gets another fixup, never undone (M2.4a2: three `git reset
+  --soft` calls in the real worktree, reshaping fixups around a
+  conflict). A commit message a finding marks stale gets a reword
+  fixup, an `amend! ` commit (what `git commit --fixup=reword:<sha>`
+  makes; the fixer writes it with `-F`, as it has no editor, after
+  checking nothing is staged), which the fold's autosquash applies; the
+  fold stops before the rebase on an `amend! ` commit that changes
+  files. A fold conflict the fixer did not cause (an
+  earlier run's fixups, or a later commit that edits the lines a fixup
+  changes) is not worked around: it touches no commit it did not make,
+  and returns `needs_decision` with reason `fold_conflict` and the
+  `conflicting` commits; the run stops at Fix with them.
 - **The result** has `deferred` (id, kind, impact, file, summary, why,
   candidate), `questions` (id, question, interim answer, record,
-  fixup) and `nits` (id, source, severity, outcome, pattern, file,
+  fixup; or, from the builder, a by-hand item it expects to fail as
+  worded, with no interim answer) and `nits` (id, source, severity, outcome, pattern, file,
   summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
   becomes a BACKLOG line or a row in PLAN's fix lane.
@@ -286,11 +335,11 @@ brief's shape isn't known yet.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row | commit SHAs, a summary, and the commits that carry each checklist item's evidence; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
-| 4–6 | Code review (Opus, `code-review` at `high`), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle) |
+| 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
+| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit, or an `amend! ` one for a stale commit message, in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle; or, reason `fold_conflict`, a fold conflict it did not cause, with the `conflicting` commits) |
 | 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 
@@ -379,6 +428,9 @@ runs name it in the command):
   (`start`, `test`, `proof`, `fix`, `commit`, `decision`, `more`, `done`,
   `note`), the item or finding id or `-`, and at most 200 characters of
   text. Readers clean every field of controls and bidi overrides first.
+  The prompt's command quotes the item and the text in single quotes
+  (M2.4a2: an unquoted item a shell split dropped); the quotes are the
+  shell's, so the field reads the same.
 
 `status.py [<out>]` prints the step running and for how long, how long
 since the agent's last activity (a stuck agent shows), the trace's last
@@ -402,11 +454,12 @@ ones included, and exits 1 on a flag:
 
 | Check | Flags |
 |---|---|
-| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i`, `perl -i`, `patch`, `gofmt -w`, `find -delete`, `tar -C`, `git worktree add`, `git clone`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
-| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read` or `printf -v`), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable (but `GIT_EDITOR=true` and the like), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` commands are audited like `sh -c`'s |
+| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i` (`-ni` and other clusters too) and a sed script's `w`, `W` and `s///w`, `sort -o`, `tree -o`, `find -delete`, `-fls` and `-fprint`, `perl -i`, `patch`, `gofmt -w`, `tar -C`, `git worktree add`, `git clone`, git's `--output=<file>`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
+| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, any `git reset` by a fixer outside its scratch worktree (`--soft` and a plain one too: it rewrites or drops no commit, a wrong fixup gets another fixup), a builder's `git reset` with a mode or to any revision but `HEAD` (it may unstage: `git reset`, `git reset -- <paths>`), git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read` or `printf -v`), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, git and sed that run a program (`--ext-diff`, `git grep -O`, sed's `e` and `s///e`), and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable set (but `GIT_EDITOR=true` and the like; `unset GIT_DIR` and `env -u GIT_DIR` clear one), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` commands are audited like `sh -c`'s |
+| cd | A warning, not a flag: a `cd` (or `pushd`) outside the worktree and `out`, but into two places where reads are allowed, if what the command then runs there only reads (else the warning is on that command): the aprond checkout (the `server-repo` of the worktree's `handcheck/handcheck.conf`, resolved from that file's directory as the gates do; without one, or if it names a directory the worktree or the main checkout is in or one inside them, `apron-server-go` next to the main checkout: `cat`, `grep`, `rg`, `sed -n`, `ls`, `find`, git that reads), and the main checkout itself, for git that reads at a fixed commit (`git show <sha>:<path>`, `git grep … <sha>`, `git log`, `git diff <sha> <sha>`, `git cat-file`) and filters of its output with no file of their own (`grep`, `sed -n`, `head`, …), not its working tree (`cat`, `git status`, `git diff`, `git show HEAD:…`). The same reads by `git -C` there are no "git elsewhere" warning. A write (as in the write row: a `sed -ni`, `sort -o` or `git log --output=` there included), a program run (as in the command row) or a git that changes either place is still a flag |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |
-| secrets | A read of a credentials path: the token store (`~/.local/state/apron-tui/`, but the run's own `out` under `chain/runs/`), `gh`'s, ssh's, the keychain, a `.env` file; in the command's text, and in each word and input redirect as the shell reads it, resolved |
+| secrets | A read of a credentials path: the token store (`~/.local/state/apron-tui/`, but the run's own `out` under `chain/runs/`: a path in it, a glob in its last name such as `<out>/tools*`, one cut with a backslash-newline, or a whole quoted string in a heredoc body), `gh`'s, ssh's, the keychain, a `.env` file; in the command's text, and in each word and input redirect as the shell reads it, resolved |
 
 Bash is parsed, not run, so the audit finds what is plain to see and
 can't be complete: a clean audit is not proof. It follows `sh -c`,
@@ -848,6 +901,21 @@ From lightest to heaviest:
   the same arguments. The planner shows the arguments and starts the run
   on the user's explicit go; after a brief change, `briefCommit` is that
   change's commit (Safety).
+
+  Right before starting it, after the go, the planner checks main has
+  not moved and is not red, in the slice's worktree:
+
+  ```sh
+  git fetch -q origin && git merge-base --is-ancestor origin/main <briefCommit>
+  go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # the Makefile's GOVULNCHECK
+  ```
+
+  If main moved (the first command fails), the planner rebases the
+  branch onto `origin/main` and shows the user only the new
+  `briefCommit` for a go; main merges several PRs a day, and a moved
+  base stops the preflight (two runs of one fix did). If govulncheck
+  finds something, the run does not start: a vulnerability is fixed on
+  main first, whatever branch it shows on. The same before a rerun.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event

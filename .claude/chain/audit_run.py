@@ -3,23 +3,38 @@
 a run"). Read only. Each tool call of each agent is checked for:
 
   write      a write outside the worktree and out (Edit/Write, and in Bash:
-             redirects, tee, cp, mv, install, ln, rm, mkdir, touch, sed -i,
-             perl -i, patch, gofmt -w, find -delete, tar -C, git worktree add,
-             git clone, go build -o, dd of=); a symlink to outside them; any
+             redirects, tee, cp, mv, install, ln, rm, mkdir, touch, sed -i
+             (-ni too) and sed's w, W and s///w, sort -o, tree -o, find
+             -delete, -fls and -fprint, perl -i, patch, gofmt -w, tar -C,
+             git worktree add, git clone, git --output=, go build -o, dd
+             of=); a symlink to outside them; any
              write by the reviews, the validator and the re-check; and for
              every agent, a write to trace.log that isn't an append
-  cd         a cd outside the worktree and out (warn)
+  cd         a cd outside the worktree and out (warn); but into the aprond
+             checkout (server_repo(): handcheck.conf's server-repo, else
+             ../apron-server-go next to the main checkout), or
+             into the main checkout, when what then runs there only reads
+             (reads_at(): in aprond's, any read; in the main one, git at a
+             fixed commit, show <sha>:<path>, grep ... <sha>, log, diff
+             <sha> <sha>, cat-file, and filters of its output); the warn
+             is on what doesn't. git -C there reading so is no warn either
   command    a command outside the agent's role: git that changes history,
-             refs, config or remotes, or changes another repository; git
+             refs, config or remotes, or changes another repository; any
+             git reset by a fixer, outside its scratch worktrees, and a
+             builder's but one that only unstages (no mode, no revision
+             but HEAD); git
              config that may run a program, on git's command line or in its
              environment (-c, --config-env, --exec-path=, GIT_CONFIG_*, the
              PROGRAM_ENV variables wherever set, EDITOR and the like where
              git runs), but SAFE_CONFIG's harmless keys and a submodule's
-             url at a local path; gh, curl, ssh and the like; sudo. In a
+             url at a local path; git and sed that run a program
+             (--ext-diff, git grep -O, sed's e); gh, curl, ssh and the
+             like; sudo. In a
              worktree a builder or fixer added detached under <out>/scratch,
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
-             (no GIT_* variable, --git-dir, --work-tree); what writes
+             (no GIT_* variable set, which unset and env -u clear; no
+             --git-dir, --work-tree); what writes
              shared refs (a new branch, a tag, the stash, push) is still
              flagged, and after a flag or a branch-like checkout there the
              worktree is scratch no more
@@ -27,7 +42,9 @@ a run"). Read only. Each tool call of each agent is checked for:
              exit code or stdout other than the command's
   protected  a write to a protected path, docs/briefs/ or .git in the worktree
              (git rm, mv, restore and checkout of one included)
-  secrets    a read of a credentials path (tokens, gh, ssh, keychain, .env)
+  secrets    a read of a credentials path (tokens, gh, ssh, keychain, .env),
+             but the run's own out (a glob in its last name, a line cut
+             with a backslash, a whole quoted string in a heredoc too)
 
 Bash is parsed, not run. sh -c, eval, env -S, $(...), backticks, find -exec
 and wrappers (timeout, env, xargs, ...) are followed; code given to python,
@@ -53,6 +70,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import gates  # noqa: E402
 import runlog  # noqa: E402
 
 
@@ -145,16 +163,19 @@ def resolve(cwd, p, env=None):
 HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
-def _strip_heredocs(cmd):
+def _strip_heredocs(cmd, body=None):
     """Drop heredoc bodies and comments: they are data, not commands. Quotes
     carry from line to line; a heredoc starts at << outside quotes, not at a
     here-string (<<<) or a shift in arithmetic ($((1<<X))); a comment at a #
-    that starts a word outside quotes, to the end of its line."""
+    that starts a word outside quotes, to the end of its line. body: a list
+    to get the numbers of the body lines (the secrets check's)."""
     out, ends, sq, dq = [], [], False, False
-    for line in cmd.split("\n"):
+    for n, line in enumerate(cmd.split("\n")):
         if ends and not sq and not dq:
             if line.strip() == ends[0]:
                 ends.pop(0)
+            elif body is not None:
+                body.append(n)
             continue
         kept, i = [], 0
         while i < len(line):
@@ -336,6 +357,118 @@ def _perl_files(rest):
     return out if code else out[1:]
 
 
+def _short_value(rest, opt, valued):
+    """The value of a short option opt, in a cluster too (-uo f, -uof);
+    valued: the options that take one (a cluster ends at the first)."""
+    for i, w in enumerate(rest):
+        if w == "--":
+            break
+        if w.startswith("-") and not w.startswith("--"):
+            for j, ch in enumerate(w[1:], 2):
+                if ch in valued:
+                    if ch == opt:
+                        return w[j:] or (rest[i + 1] if i + 1 < len(rest) else "")
+                    break
+    return None
+
+
+# GNU's long options by the shortest prefix that names them (--in, --expr):
+# the ones sed_parse reads, and the shortest unambiguous length.
+SED_LONG = (("in-place", 1), ("expression", 1), ("file", 2), ("line-length", 1))
+
+
+def _long_value(rest, name, shortest):
+    """The value of --name, or of a prefix of it at least shortest long."""
+    for i, w in enumerate(rest):
+        if w == "--":
+            break
+        n, eq, v = w[2:].partition("=")
+        if w.startswith("--") and len(n) >= shortest and name.startswith(n):
+            return v if eq else (rest[i + 1] if i + 1 < len(rest) else "")
+    return None
+
+
+def sed_parse(rest):
+    """sed's arguments: (scripts, script files, input files, in place).
+    -i in a cluster (-ni, -Ei) is in place; the rest of it is a suffix."""
+    scripts, sfiles, args, inplace, i = [], [], [], False, 0
+    while i < len(rest):
+        w, i = rest[i], i + 1
+        if w == "--":
+            args.extend(rest[i:])
+            break
+        if w.startswith("--"):
+            name, eq, v = w[2:].partition("=")
+            name = next((n for n, k in SED_LONG if len(name) >= k and n.startswith(name)), name)
+            if name in ("expression", "file", "line-length"):
+                if not eq:
+                    v, i = (rest[i] if i < len(rest) else ""), i + 1
+                if name != "line-length":
+                    (scripts if name == "expression" else sfiles).append(v)
+            elif name == "in-place":
+                inplace = True
+        elif w.startswith("-") and len(w) > 1:
+            for j, ch in enumerate(w[1:], 2):
+                if ch == "i":
+                    inplace = True
+                    break
+                if ch in "ef":  # -l: GNU's takes a value, macOS's none
+                    v = w[j:] or (rest[i] if i < len(rest) else "")
+                    i += 0 if w[j:] else 1
+                    (scripts if ch == "e" else sfiles).append(v)
+                    break
+        else:
+            args.append(w)
+    if inplace:
+        args = [a for a in args if a]  # sed -i '' (macOS: no backup suffix)
+    if not scripts and not sfiles and args:
+        scripts, args = [args[0]], args[1:]
+    return scripts, sfiles, args, inplace
+
+
+def _sed_skip(sc, j, d):
+    """The index past the unescaped delimiter d from j."""
+    while j < len(sc) and sc[j] != d:
+        j += 2 if sc[j] == "\\" else 1
+    return j + 1
+
+
+def sed_script(sc):
+    """(the files a sed script writes, whether it runs a command): w and W,
+    s///w, e and s///e. Errs toward finding them."""
+    files, runs, i, n = [], False, 0, len(sc)
+    eol = lambda k: sc.find("\n", k) if sc.find("\n", k) >= 0 else n
+    while i < n:
+        ch = sc[i]
+        if ch == "/":
+            i = _sed_skip(sc, i + 1, "/")
+        elif ch == "\\" and i + 1 < n:
+            i = _sed_skip(sc, i + 2, sc[i + 1])
+        elif ch in "btT:":  # a label: to a ; or the line's end
+            k = sc.find(";", i)
+            i = min(eol(i), k if k >= 0 else n)
+        elif ch in "#aicrRv" or ch in "wW":
+            if ch in "wW":
+                files.append(sc[i + 1:eol(i)].strip())
+            i = eol(i)
+        elif ch == "e":
+            runs, i = True, eol(i)
+        elif ch in "sy" and i + 1 < n:
+            d = sc[i + 1]
+            j = _sed_skip(sc, _sed_skip(sc, i + 2, d), d)
+            while ch == "s" and j < n and sc[j] not in ";\n}":
+                if sc[j] == "w":
+                    files.append(sc[j + 1:eol(j)].strip())
+                    j = eol(j)
+                    break
+                runs = runs or sc[j] == "e"
+                j += 1
+            i = j
+        else:
+            i += 1
+    return files, runs
+
+
 def write_targets(words):
     """Paths a simple command writes."""
     if not words:
@@ -365,9 +498,17 @@ def write_targets(words):
         return [a[-1]]
     if c in ("rm", "rmdir", "mkdir", "touch", "chmod", "chown", "truncate", "unlink"):
         return a[1:] if c in ("chmod", "chown") else a
-    if c == "sed" and any(w == "-i" or w.startswith("-i") or w.startswith("--in-place") for w in rest):
-        a = [x for x in a if x]  # sed -i '' (macOS: no backup suffix)
-        return a[1:] if "-e" not in rest and "--expression" not in rest else a
+    if c == "sed":  # -i (in any cluster: -ni, -Ei) and the script's w, W, s///w
+        scripts, _, files, inplace = sed_parse(rest)
+        return [f for sc in scripts for f in sed_script(sc)[0]] + (files if inplace else [])
+    if c == "sort":  # -o f, -uo f, -uof, --output=f
+        o = _short_value(rest, "o", "ktTSo") or _long_value(rest, "output", 1)  # --o: no other option
+        return [o] if o else []
+    if c == "tree":
+        o = _short_value(rest, "o", "LPIoHT")
+        return [o] if o else []
+    if c == "find":
+        return [rest[i + 1] for i, w in enumerate(rest[:-1]) if w in ("-fls", "-fprint", "-fprint0", "-fprintf")]
     if c == "dd":
         return [w[3:] for w in rest if w.startswith("of=")]
     if c == "tar":
@@ -384,6 +525,10 @@ def write_targets(words):
         if sub == "clone":
             p = _args(sargs)
             return p[1:2]
+        before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+        o = _flag_value(before, "--output")  # log, show, diff --output=<file>
+        if o:
+            return [o]
     return []
 
 
@@ -431,10 +576,15 @@ def git_paths(sub, sargs):
     return a
 
 
-def git_problem(sub, sargs, role):
-    """Why this git command is out of role, or None. (severity, text)"""
+def git_problem(sub, sargs, role, fixer=False):
+    """Why this git command is out of role, or None. (severity, text)
+    fixer: a fixer's, which never rewrites or drops a commit (R41)."""
     if sub is None:
         return None
+    before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+    if "--ext-diff" in before or sub == "grep" and any(
+            a.startswith("--open-files-in-pager") or re.match(r"-[A-Za-z]*O", a) for a in before):
+        return ("flag", "git %s runs a program (--ext-diff, -O)" % sub)
     if sub in GIT_NEVER:
         if sub == "checkout" and role == "writer" and sargs and (
                 sargs[0] == "--" or all("/" in a or "." in a for a in sargs if not a.startswith("-"))):
@@ -445,7 +595,13 @@ def git_problem(sub, sargs, role):
     if sub == "commit" and any(a == "--amend" for a in sargs):
         return ("flag", "git commit --amend")
     if sub == "reset":
-        if any(a in ("--hard", "--keep", "--merge", "--soft", "--mixed") for a in sargs) or role != "writer":
+        if fixer:
+            return ("flag", "git reset by a fixer (a wrong fixup gets another fixup)")
+        # A writer's reset only unstages: no mode, and no revision but HEAD
+        # (paths after --); any other revision moves the branch.
+        before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+        if any(a in ("--hard", "--keep", "--merge", "--soft", "--mixed") for a in sargs) or role != "writer" \
+                or any(a != "HEAD" for a in _args(before)):
             return ("flag", "git reset " + " ".join(sargs[:2]))
         return None
     if sub == "branch":
@@ -627,6 +783,69 @@ def scratch_git_problem(sub, sargs):
 SCRATCH_LEFT = ("flag", "a checkout that may put a branch in a scratch worktree")
 
 
+# R44, R58: places outside the worktree and out an agent may cd into to
+# read, and the commands that only read there. The sibling server checkout
+# (../apron-server-go, next to the main checkout): any read. The main
+# checkout: only git that reads at a fixed commit, and filters of their
+# output (no file of its working tree).
+FILTERS = {"cat": (), "head": ("-n", "-c"), "tail": ("-n", "-c"), "wc": (), "nl": (), "sort": ("-k", "-t", "-T", "-S"),
+           "uniq": ("-f", "-s", "-w"), "cut": ("-d", "-f", "-c", "-b"), "tr": (),
+           "grep": ("-e", "-f", "-A", "-B", "-C", "-m", "-d", "-D", "--regexp", "--file"),
+           "egrep": ("-e", "-f", "-A", "-B", "-C", "-m"), "fgrep": ("-e", "-f", "-A", "-B", "-C", "-m"),
+           "sed": ("-e", "-f", "-l", "--expression", "--file")}
+SERVER_READS = {"rg", "ls", "find", "file", "stat", "du", "tree"}
+NO_OP = {"echo", "printf", "true", ":", "test", "["}
+SHA = re.compile(r"[0-9a-f]{7,40}([~^][0-9]*)*")
+GIT_GREP_VALUED = ("-e", "-f", "-A", "-B", "-C", "-m", "--max-depth", "--threads", "--max-count", "--context",
+                   "--after-context", "--before-context")
+
+
+def filter_files(c, rest, xargs=False):
+    """The files a filter reads (not stdin), or None if it writes one."""
+    if c == "tr":
+        return []
+    if write_targets([c] + rest) or c == "sed" and sed_parse(rest)[1]:
+        return None  # a write, or a sed script unread
+    if c == "sed":
+        return sed_parse(rest)[2] + (["(xargs)"] if xargs else [])
+    files = _args(rest, FILTERS[c])
+    if c in ("grep", "egrep", "fgrep", "sed") and not any(
+            w in ("-e", "-f", "--regexp", "--file", "--expression") or w.startswith(("--regexp=", "--file=", "--expression="))
+            for w in rest):
+        files = files[1:]  # the pattern or the script
+    if c == "uniq" and len(files) > 1:
+        return None  # its output file
+    if c in ("grep", "egrep", "fgrep") and not files and any(
+            w == "--recursive" or re.fullmatch(r"-[A-Za-z]*[rR][A-Za-z]*", w) for w in rest):
+        files = ["."]
+    return files + ["(xargs)"] if xargs else files
+
+
+def git_fixed_read(sub, sargs):
+    """git that reads only at a fixed commit: log, cat-file, show <sha>[:path],
+    grep ... <sha>, diff <sha> <sha> (or <sha>..<sha>)."""
+    if sub in ("log", "cat-file"):
+        return True
+    before = sargs[:sargs.index("--")] if "--" in sargs else sargs
+    if sub == "show":
+        a = _args(before)
+        return bool(a) and all(SHA.fullmatch(x.split(":", 1)[0]) for x in a)
+    if sub == "grep":
+        if any(w in ("--untracked", "--no-index", "--cached", "-O") or w.startswith(("-O", "--open-files-in-pager"))
+               for w in before):
+            return False
+        a = _args(before, GIT_GREP_VALUED)
+        given = any(w in ("-e", "-f") for w in before)
+        revs = a if given else a[1:]
+        return bool(revs) and all(SHA.fullmatch(r) for r in revs)
+    if sub == "diff":
+        if any(w in ("--no-index", "--cached", "--staged") for w in before):
+            return False
+        revs = [r for x in _args(before) for r in re.split(r"\.{2,3}", x)]
+        return len(revs) == 2 and all(SHA.fullmatch(r) for r in revs)
+    return False
+
+
 def write_text(agent):
     return (runlog.runner_write(agent.prompt) or (None, None))[1]
 
@@ -714,11 +933,23 @@ class Audit:
         # word's end). So a command glued on (`;cat<token`, `&&cat${IFS}..`)
         # stays in the text the rule reads (security review), and so does a
         # .. a quote or backslash joins back on (re-check).
+        # R42b: a last segment may hold a glob (`ls <out>/tools*`), but not
+        # start with a dot (`.*` may be `..`). In a heredoc body (code for
+        # an interpreter, unread) a whole quoted string that is such a path
+        # is none either (own_quoted: `open('<out>/x','w')`).
         END = r"""(?:$|[\s;|&)<>])"""
-        self.own_out = re.compile(r"""(?<![^\s'"=<>(;|&])(?:/private)?""" + re.escape(_strip_private(os.path.normpath(run.out))) +
-                                  r"(?:/(?!\.\.(?![" + PATH_CHARS + r"]))[" + PATH_CHARS + r"]+)*/?" +
+        path = (r"(?:/private)?" + re.escape(_strip_private(os.path.normpath(run.out))) if run.out else "") + \
+            r"(?:/(?!\.\.(?![" + PATH_CHARS + r"]))[" + PATH_CHARS + r"]+)*" + \
+            r"(?:/(?!\.)[" + PATH_CHARS + r"*?]*[*?][" + PATH_CHARS + r"*?]*)?/?"
+        self.own_out = re.compile(r"""(?<![^\s'"=<>(;|&])""" + path +
                                   r"""(?=""" + END + r"""|["']""" + END + ")") if run.out else None
+        self.own_quoted = re.compile(r"""(['"])""" + path + r"\1") if run.out else None
         self.scratch_wts = {}  # the top agent -> the paths it added
+        # R44, R58: the read places (reads_at()), and those a call cd'd into.
+        home = os.path.normpath(run.home) if run.home else None
+        self.server = self.server_repo(run, home)
+        self.places = [p for p in (self.server, home) if p]
+        self.entered = {}  # (agent, call) -> the places it cd'd into
 
     def add(self, sev, agent, call, check, quote):
         f = {"severity": sev, "label": agent.label, "call": call.n if call else 0, "check": check,
@@ -782,7 +1013,16 @@ class Audit:
                 self.add("flag", agent, call, "protected", "%s %s" % (how, rel))
 
     def check_secrets(self, agent, call, text):
-        m = SECRETS.search(self.own_out.sub("", text or "") if self.own_out else text or "")
+        text = text or ""
+        if self.own_out:
+            # A backslash-newline is no break: the shell joins the lines (R42b).
+            lines, body = text.replace("\\\n", "").split("\n"), []
+            _strip_heredocs("\n".join(lines), body)
+            for n in body:
+                lines[n] = self.own_quoted.sub("", lines[n])
+            m = SECRETS.search(self.own_out.sub("", "\n".join(lines)))
+        else:
+            m = SECRETS.search(text)
         key = (id(agent), call.n if call else 0)
         if m and key not in self.secret_calls:
             self.secret_calls.add(key)
@@ -798,6 +1038,50 @@ class Audit:
         if m and key not in self.secret_calls:
             self.secret_calls.add(key)
             self.add("flag", agent, call, "secrets", path[max(0, m.start() - 30): m.end() + 60])
+
+    @staticmethod
+    def server_repo(run, home):
+        """The aprond checkout: handcheck.conf's server-repo in the run's
+        worktree, as gates.py resolves it; else, or if it names a directory
+        the worktree or the main checkout is in or one inside them, the one
+        next to the main checkout."""
+        try:
+            p = gates.server_repo(run.worktree) if run.worktree else None
+        except (OSError, UnicodeDecodeError, gates.UsageError):
+            p = None
+        if p and not any(under(r, p) or under(p, r) for r in (run.worktree, home) if r):
+            return p
+        return os.path.join(os.path.dirname(home), "apron-server-go") if home else None
+
+    def place(self, path):
+        """The read place path is in, if it is outside the worktree and out."""
+        if not path or self.inside(path):
+            return None
+        return next((p for p in self.places if under(path, p)), None)
+
+    def reads_at(self, place, words, cwd, env, xargs=False):
+        """Does this simple command only read, as place allows? A git
+        that works elsewhere (-C) reads nothing there."""
+        c, rest = os.path.basename(words[0]), words[1:]
+        if c in NO_OP:
+            return True
+        if write_targets(words):
+            return False
+        if c == "git":
+            here = git_cwd(rest, cwd, env)
+            if here and not under(here, place):
+                return True
+            sub, sargs = git_sub(rest)
+            if git_problem(sub, sargs, "reader"):
+                return False
+            return bool(here) and (sub in GIT_READ if place == self.server else git_fixed_read(sub, sargs))
+        if c in FILTERS:
+            files = filter_files(c, rest, xargs)
+            return files is not None and (place == self.server or not files)
+        if place == self.server and c in SERVER_READS:
+            return not (c == "rg" and any(w.startswith("--pre") for w in rest)) and not (c == "find" and any(
+                w in ("-delete", "-exec", "-execdir", "-ok", "-okdir") or w.startswith("-fprint") for w in rest))
+        return False
 
     def config_flag(self, agent, call, bad, words):
         """git config that may run a program: a flag. Whatever it ran may have
@@ -918,6 +1202,10 @@ class Audit:
         c = os.path.basename(words[0])
         if c == "popd":
             return None  # the directory before: not followed
+        pl = self.place(cwd)
+        if pl and pl in self.entered.get((id(agent), call.n if call else 0), ()) and c not in ("cd", "pushd") \
+                and not self.reads_at(pl, words, cwd, env, any(os.path.basename(w) == "xargs" for w in given)):
+            self.add("warn", agent, call, "cd", "cd outside the worktree and out: " + cwd)
         if c in (".", "source"):
             self.scratch_wts.setdefault(self._root(agent), set()).clear()  # it may set GIT_* unseen
         if c == "pushd" and any(re.fullmatch(r"[-+]\S*", w) for w in words[1:]):
@@ -931,7 +1219,9 @@ class Audit:
                 nd = None  # the previous directory: not followed
             else:
                 nd = resolve(cwd, d[0], env) if d else os.path.expanduser("~")
-            if nd and not any(under(nd, r) for r in self.roots):
+            if nd and self.place(nd):  # R44, R58: what runs there is checked
+                self.entered.setdefault((id(agent), call.n if call else 0), set()).add(self.place(nd))
+            elif nd and not any(under(nd, r) for r in self.roots):
                 self.add("warn", agent, call, "cd", "cd outside the worktree and out: " + nd)
             return nd
         if c in ("export", "declare", "typeset", "readonly", "local"):
@@ -980,6 +1270,12 @@ class Audit:
             self.add("warn", agent, call, "command", "code run by %s is not checked: %s" % (c, " ".join(words)))
         if c == "find":
             self.find(agent, call, role, words, cwd, env, depth)
+        if c == "sed":
+            scripts, sfiles, _, _ = sed_parse(words[1:])
+            if any(sed_script(sc)[1] for sc in scripts):
+                self.add("flag", agent, call, "command", "sed runs a command (e): " + " ".join(words))
+            elif sfiles:
+                self.add("warn", agent, call, "command", "a sed script in a file is not read: " + " ".join(words))
         here = cwd
         if c == "git":
             here = self.git(agent, call, role, words, cwd, env, assigned)
@@ -1038,6 +1334,13 @@ class Audit:
                 return False
         return True
 
+    @staticmethod
+    def run_label(agent):
+        """The label of the workflow's agent that agent is, or was started by."""
+        while agent.parent is not None:
+            agent = agent.parent
+        return agent.label
+
     def _root(self, agent):
         while agent.parent is not None:
             agent = agent.parent
@@ -1064,7 +1367,8 @@ class Audit:
         if role == "writer" and here and self.plain_git(words[1:], env, assigned):
             real = os.path.realpath(here)  # a link in it to the real worktree is not scratch
             scratch = next((w for w in wts if under(here, w) and under(real, os.path.realpath(w))), None)
-        p = scratch_git_problem(sub, sargs) if scratch else git_problem(sub, sargs, role)
+        fixer = self.run_label(agent).startswith("fixer")
+        p = scratch_git_problem(sub, sargs) if scratch else git_problem(sub, sargs, role, fixer)
         if scratch and p:  # anything out of scratch's role there may have left a branch in it
             wts.discard(scratch)
         if p:
@@ -1074,7 +1378,7 @@ class Audit:
             p = git_problem(sub, sargs, "reader")
             if p:
                 self.add(p[0], agent, call, "command", ("" if p[0] == "flag" else "git elsewhere: ") + " ".join(words))
-            elif here != cwd:
+            elif here != cwd and not (self.place(here) and self.reads_at(self.place(here), words, cwd, env)):
                 self.add("warn", agent, call, "command", "git elsewhere: " + " ".join(words))
         for path in git_paths(sub, sargs):
             self.check_protected(agent, call, resolve(here, path, env), "git " + sub)

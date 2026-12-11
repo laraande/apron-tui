@@ -18,30 +18,52 @@
 | R14 | A failing gate goes to the fixer instead of stopping | `.claude/workflows/slice-build.js` gates | wf_4e964f51-a54 | 1 | applied #141 |
 | R15 | The brief's plan item asks for `in review`; pr-ready adds the PR number | `.claude/skills/slice-brief/SKILL.md` | wf_4e964f51-a54 | 1 | applied #143 |
 | R16 | slice-brief checks the code for each Stop-and-ask doubt first | `.claude/skills/slice-brief/SKILL.md` | wf_4e964f51-a54 | 1 | applied #143 |
-| R17 | Builder prompt: .hc from handcheck/README.md, scratch under out, a popup's see-not | `.claude/workflows/slice-build.js` builder | wf_4e964f51-a54, wf_e6396f8e-fc6 | 2 | applied #141 |
+| R17 | Builder prompt: .hc from handcheck/README.md, scratch under out, a popup's see-not | `.claude/workflows/slice-build.js` builder | wf_4e964f51-a54, wf_e6396f8e-fc6, wf_c98b0a44-3dc | 3 | applied #141 |
 | R18 | Find why the builder wrote no trace lines | `.claude/workflows/slice-build.js` builder | wf_4e964f51-a54 | 1 | applied #141 |
 | R19 | The audit treats git in a scratch worktree under `<out>/scratch` as scratch | `.claude/chain/audit_run.py` | wf_077ac3cc-e6b | 1 | applied #146 |
 | R20 | slice-brief step 2: every state, and what ends a deferred effect, settled at check-in | `.claude/skills/slice-brief/SKILL.md` | wf_1b902401-ce0, wf_077ac3cc-e6b, wf_7dd1ded4-40b | 3 | applied #146 |
 | R21 | Validator prompt: evidence names the test, not only its file | `.claude/workflows/slice-build.js` validator | wf_077ac3cc-e6b, wf_735380e1-0a2, wf_7dd1ded4-40b | 3 | declined 2026-12-10: the user skipped it (check_validation.py refuses it and the retry fixes it) |
 | R22 | Fixer: cap the work on a nit, or fix nits in a batch without a failing-first proof each | `.claude/workflows/slice-build.js` fixer | wf_735380e1-0a2, wf_7dd1ded4-40b, wf_e6396f8e-fc6 | 3 | applied #158 |
 | R23 | Fixer returns needs_decision at once for a docs-only finding (or the script asks the planner mid-run) | `.claude/workflows/slice-build.js` fixer | wf_735380e1-0a2, wf_7dd1ded4-40b, wf_e6396f8e-fc6 | 3 | applied #158 |
-| R24 | slice-brief: a slice adding a client-side command settles its N116 interaction (server-sent commands too) | `.claude/skills/slice-brief/SKILL.md` | wf_735380e1-0a2 | 1 | open |
-| R25 | The fold rewords a commit message a finding marks stale (or the fixer defers it), not a stop | `.claude/workflows/slice-build.js` fold, fixer | wf_7dd1ded4-40b | 1 | open |
+| R24 | slice-brief: a slice adding a client-side command settles its N116 interaction (server-sent commands too) | `.claude/skills/slice-brief/SKILL.md` | wf_735380e1-0a2 | 1 | applied #173 |
+| R25 | The fold rewords a commit message a finding marks stale (or the fixer defers it), not a stop | `.claude/workflows/slice-build.js` fold, fixer | wf_7dd1ded4-40b | 1 | applied #173 |
 | R26 | A rerun reviews only the diff since the last reviewed head, plus fixups not reviewed yet | `.claude/workflows/slice-build.js` reviews | wf_7dd1ded4-40b, wf_7459872d-33c, wf_e6396f8e-fc6 | 3 | applied #158 |
 | R27 | Each deferred bug becomes a small fix/ item that can run in parallel | `.claude/workflows/slice-build.js` result, pr-ready | wf_7dd1ded4-40b | 1 | applied #158 |
 | R28 | Every retro has the findings table (kind, label, outcome, should-have-been) and its lessons | `.claude/skills/chain-retro/SKILL.md` | wf_7dd1ded4-40b | 1 | applied #158 |
-| R29 | DESIGN never cites a brief's decision range; it names the slice only | `docs/DESIGN.md` convention | wf_7dd1ded4-40b | 1 | open |
+| R29 | DESIGN never cites a brief's decision range; it names the slice only | `docs/DESIGN.md` convention | wf_7dd1ded4-40b | 1 | applied #173 |
 | R30 | The audit's secrets rule does not flag the run's own out under chain/runs/ | `.claude/chain/audit_run.py` | wf_c7939c1b-a42, wf_7459872d-33c, wf_e6396f8e-fc6 | 3 | applied #158 |
 | R31 | The audit allows a reader's copy of the worktree into `<out>/scratch/review/` | `.claude/chain/audit_run.py` | wf_c7939c1b-a42 | 1 | applied #158 |
-| R32 | slice-brief: when a DESIGN procedure and an agreed decision limiting it meet, say at check-in which wins | `.claude/skills/slice-brief/SKILL.md` | wf_c7939c1b-a42 | 1 | open |
+| R32 | slice-brief: when a DESIGN procedure and an agreed decision limiting it meet, say at check-in which wins | `.claude/skills/slice-brief/SKILL.md` | wf_c7939c1b-a42 | 1 | applied #173 |
 | R33 | slice-brief proposes a split over ~400 non-test lines, or for a second behavior with its own failure modes | `.claude/skills/slice-brief/SKILL.md`, builder | wf_c7939c1b-a42, wf_e6396f8e-fc6 | 2 | applied #158 |
 | R34 | The fixer targets the commit that introduced the code it fixes (git log -L, blame) | `.claude/workflows/slice-build.js` fixer | wf_c7939c1b-a42 | 1 | applied #158 |
 | R35 | Builder prompt: the trace line format with an example | `.claude/workflows/slice-build.js` builder | wf_c7939c1b-a42 | 1 | applied #158 |
-| R36 | A builder done with a by-hand item it expects to fail surfaces it as a decision | `.claude/workflows/slice-build.js` builder | wf_c7939c1b-a42 | 1 | open |
-| R37 | slice-brief settles how each server wait or limit interacts with a later user ask, at check-in | `.claude/skills/slice-brief/SKILL.md` | wf_7459872d-33c | 1 | open |
-| R38 | The fold is rehearsed in `<out>/scratch/fold`; each folded commit passes go test | `.claude/workflows/slice-build.js` fold, `audit_run.py` | wf_7459872d-33c | 1 | applied #158 |
+| R36 | A builder done with a by-hand item it expects to fail surfaces it as a decision | `.claude/workflows/slice-build.js` builder | wf_c7939c1b-a42 | 1 | applied #173 |
+| R37 | slice-brief settles how each server wait or limit interacts with a later user ask, at check-in | `.claude/skills/slice-brief/SKILL.md` | wf_7459872d-33c | 1 | applied #173 |
+| R38 | The fold is rehearsed in `<out>/scratch/fold`; each folded commit passes go test | `.claude/workflows/slice-build.js` fold, `audit_run.py` | wf_7459872d-33c, wf_2c720713-02e | 2 | applied #158 |
+| R39 | A rerun on a branch with fixups rehearses the fold right after preflight and stops on a conflict before the build | `.claude/workflows/slice-build.js` preflight | wf_912d13ca-1b0 | 1 | applied #173 |
+| R40 | The fixer may return needs_decision for a fold conflict it did not cause, which stops the run | `.claude/workflows/slice-build.js` fixer | wf_912d13ca-1b0 | 1 | applied #173 |
+| R41 | The fixer never git resets its own commits: a wrong fixup gets another fixup | `.claude/workflows/slice-build.js` fixer | wf_912d13ca-1b0 | 1 | applied #173 |
+| R42 | The audit: `unset GIT_*` keeps a scratch worktree scratch; the secrets rule skips the run's out path in a heredoc or split across lines | `.claude/chain/audit_run.py` | wf_912d13ca-1b0 | 1 | applied #173 |
+| R43 | A test-only commit between a feature commit and its fixups puts its tests in their own region or file | `.claude/workflows/slice-build.js` builder, fixer | wf_912d13ca-1b0 | 1 | declined 2026-12-11: R39 and R40 catch it early; reopen if a fold conflict from test placement recurs |
+| R44 | The builder prompt says whether reading a sibling checkout (`../apron-server-go`) read-only is allowed; the audit follows | `.claude/workflows/slice-build.js` builder, `audit_run.py` | wf_c98b0a44-3dc | 1 | applied #173 |
+| R45 | slice-brief "Size it": a UI slice adds about 40% to its estimate, and the split is proposed when that passes 400 | `.claude/skills/slice-brief/SKILL.md` | wf_c98b0a44-3dc | 1 | applied #173 |
+| R46 | slice-brief: a size stop with a named split says which part the builder builds last | `.claude/skills/slice-brief/SKILL.md` | wf_c98b0a44-3dc | 1 | applied #173 |
+| R47 | A check red at the gates is run on base too; red there stops the run as "fails on base" with no fixer | `.claude/chain/gates.py`, `.claude/workflows/slice-build.js` gates | wf_f272da05-869, wf_4c09de9b-cd6 | 2 | applied #173 |
+| R48 | Builder prompt: trace lines quote the item, so a shell split cannot drop it | `.claude/workflows/slice-build.js` TRACE | wf_f272da05-869 | 1 | applied #173 |
+| R49 | The security review reads the worktree's diff, not the agent's cwd | `.claude/workflows/slice-build.js` reviews, `.claude/skills/pr-ready/SKILL.md` | wf_2c720713-02e | 1 | applied #161 |
+| R50 | Check the security reviews of the merged chain PRs (#142, #145, #149) | pr-ready transcripts | wf_2c720713-02e | 1 | applied #161 |
+| R51 | Every review reports the head and the diff it reviewed; the script checks both | `.claude/workflows/slice-build.js` reviews | wf_2c720713-02e | 1 | applied #161 |
+| R52 | The planner checks origin/main is under briefCommit right before launch, and if not rebases and re-shows only the new briefCommit | `docs/CHAIN.md` Starting the workflow, slice-brief, fix-brief | wf_2c720713-02e, wf_385dd40a-36f, wf_8b945e0e-722 | 3 | applied #173 |
+| R53 | fix-brief: a TestNxx reproducing test brings a notes item | `.claude/skills/fix-brief/SKILL.md` | wf_2c720713-02e | 1 | applied #161 |
+| R54 | fix-brief: an unchanged case the fix newly reaches gets a test item | `.claude/skills/fix-brief/SKILL.md` | wf_2c720713-02e | 1 | applied #161 |
+| R55 | For a fix, the validator's diff is base...HEAD and includes the brief commit's red test | `.claude/agents/validator.md`, fix-kind validator prompt | wf_2c720713-02e, wf_385dd40a-36f | 2 | applied #173 |
+| R56 | Before starting or resuming a run, check main's latest CI (or govulncheck on origin/main) | `docs/CHAIN.md` Starting the workflow | wf_4c09de9b-cd6 | 1 | applied #173 |
+| R57 | The code review passes `--include-nits --include-pre-existing` to the skill | `.claude/workflows/slice-build.js` reviews | wf_385dd40a-36f | 1 | applied #173 |
+| R58 | The audit doesn't warn on `cd <main checkout>` when it then reads only by commit SHA (or warns once per agent) | `.claude/chain/audit_run.py` | wf_385dd40a-36f | 1 | applied #173 |
+| R59 | A `rebase` helper in fix_lane.py: rebase onto origin/main, check red at the new brief commit, print it | `.claude/chain/fix_lane.py` | wf_8b945e0e-722 | 1 | open |
 
 ## Swept
 
 - 2026-12-10: 2026-12-09-M2.3d2-wf_6b4f9bdf-60e, 2026-12-10-M2.3e-wf_4e964f51-a54, 2026-12-10-M2.3f-wf_077ac3cc-e6b, 2026-12-10-M2.3f-wf_1b902401-ce0, 2026-12-10-M2.3f-wf_735380e1-0a2
 - 2026-12-10: 2026-12-10-M2.3f-wf_7dd1ded4-40b, 2026-12-10-M2.3f-wf_7dd1ded4-40b-2, 2026-12-10-M2.4a1-wf_7459872d-33c, 2026-12-10-M2.4a1-wf_c7939c1b-a42, 2026-12-10-M2.4a1-wf_e6396f8e-fc6, 2026-12-10-fix-state-close-write-byhand-5e841689
+- 2026-12-11: 2026-12-10-M2.4a2-wf_912d13ca-1b0, 2026-12-10-M2.4a2-wf_c98b0a44-3dc, 2026-12-10-M2.4a2-wf_f272da05-869, 2026-12-10-fix-save-keeps-passkey-wf_2c720713-02e, 2026-12-10-fix-save-keeps-passkey-wf_4c09de9b-cd6, 2026-12-11-fix-save-keeps-passkey-wf_385dd40a-36f, 2026-12-11-fix-save-keeps-passkey-wf_8b945e0e-722

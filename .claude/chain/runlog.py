@@ -39,7 +39,7 @@ PROJECTS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduse
 
 # slice-build.js: MAX_AGENTS, MAX_RUNNERS.
 MAX_AGENTS = 17
-MAX_RUNNERS = 16
+MAX_RUNNERS = 18
 
 RUNNER_PROMPT = "Run exactly this one Bash command, unchanged, once"
 # The trials' check runner wrote the validator's report itself first.
