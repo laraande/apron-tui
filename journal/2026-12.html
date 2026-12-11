@@ -152,8 +152,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/164">#164</a></p><ul><li><b>x/net packages used:</b> the only one we use is <code>idna</code>.</li><li><b>idna changes:</b></li><li><b>Net effect:</b> no host that normalized before normalizes differently, so stored token keys are not orphaned.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/166">#166</a></p><ul><li>**Code review (<code>high</code>)**: three findings, all fixed.</li><li><b>Security review</b>: no findings.</li><li><b>CI checks</b>: <code>TestNoRawControlsInSource</code> caught a raw U+202E in <code>test_nits.py</code> (an escape decoded on write).</li><li><b>Re-check of the fixups</b>: no blocking bugs; four smaller findings, all fixed.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>57 runs: 51 passed, <span class="bad">2 failed</span> (vulncheck on <a href="https://github.com/laraande/apron-tui/actions/runs/48667855663">feat/reads-log</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/48667324395">main</a>), 2 cancelled, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>57 runs: 55 passed, 2 running · median 1 min</dd>
+  <dt>CI</dt><dd>58 runs: 51 passed, <span class="bad">2 failed</span> (vulncheck on <a href="https://github.com/laraande/apron-tui/actions/runs/48667855663">feat/reads-log</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/48667324395">main</a>), 3 cancelled, 2 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>58 runs: 57 passed, 1 running · median 1 min</dd>
   <dt>Conformance</dt><dd>17 runs: 16 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 5 min, longest 1 h 52 min (<a href="https://github.com/laraande/apron-tui/pull/162">#162</a>)</dd>
  </dl>
