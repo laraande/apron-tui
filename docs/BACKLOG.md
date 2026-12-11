@@ -67,16 +67,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (`Signed` treats a tokenless guest as replaceable). If so, a test with
   a stored tokenless guest, with and without `--replace`. Fix lane.
 
-### audit_run: entries for exotic spellings are declined
-
-- The audit is a tripwire for honest mistakes, not a boundary
-  (docs/CHAIN-ISOLATION.md, I1, 2026-12-11). Its gaps reached only by
-  an exotic spelling were declined there (I6): zsh short-form
-  conditions and a glued `{`, `time -o`, git config in a file an agent
-  wrote, `env -S` glued, `export "$N=x"`, `GIT_TRACE=<path>`. The
-  sealed box closes them by what agents can reach. Add an audit entry
-  here only for a gap a real run hit, or a plain-looking command.
-
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace

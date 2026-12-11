@@ -545,15 +545,19 @@ the boundary is to come from a sealed box and from checking the final
 diff. An audit gap is fixed only when a real run hits it, or when the
 command looks plain enough to be typed by accident; one reached only by
 an exotic spelling is declined, pointing there. It follows `sh -c`,
-`eval`, `env -S`, `$(...)`, backticks, `find -exec`, wrappers
+`eval`, `env -S` (a separate word after it), `$(...)`, backticks, `find -exec`, wrappers
 (`timeout`, `env`, `xargs`, `builtin`, …) and the shell keywords and
 zsh words before a command (`do`, `then`, `{`, `} always {`, `!`,
 `time -p --`, `noglob`, `repeat <n>`, …), but not zsh's short-form
-conditions (`if [[ … ]] git push`) or a `{` glued to a command
-(declined, CHAIN-ISOLATION.md I6); code handed to `python -c`, `perl -e`,
+conditions (`if [[ … ]] git push`), a `{` glued to a command, `env
+-S` with its code glued on (`env -S'git push'`, `--split-string=`,
+`env -iS`), `time -o <file>` (the command and the write), or what `GIT_TRACE=<path>`
+appends to any file (all declined, CHAIN-ISOLATION.md I6); code handed to `python -c`, `perl -e`,
 `node -e` or `ruby -e` is a warning, its content unread, and so is a
 variable set by a name it can't read (`export "$N=x"`, `env "$A" git
-push`, whose `git push` is still audited). It sees nothing
+push`, whose `git push` is still audited; after `export "$N=x"` or
+`export {GIT_DIR,X}=x`, which gives nothing, git still counts as
+scratch git: declined, I6). It sees nothing
 of what a script or program does (`python3 x.py`, `make`, a test that
 writes files), git config in a file the agent wrote (a repository's or a
 global one), a command held in a variable (`G=git; $G push`), or a
