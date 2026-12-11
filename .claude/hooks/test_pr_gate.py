@@ -1,0 +1,141 @@
+"""Tests for pr-gate.py's gh api checks.
+
+Run by `make check` (make hooktest). Each case runs pr-gate.sh as Claude
+Code does, with the hook's JSON on stdin. The gh api checks refuse
+before looking at any checkout, so the working directory is a plain
+scratch directory.
+"""
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pr-gate.sh")
+MUTATION = 'mutation { markPullRequestReadyForReview(input: {pullRequestId: \\"PR_x\\"}) { clientMutationId } }'
+
+
+class PrGateApiTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def bash(self, command):
+        data = {"cwd": self.tmp.name, "tool_name": "Bash", "tool_input": {"command": command}}
+        return subprocess.run([HOOK], input=json.dumps(data), capture_output=True, text=True)
+
+    def assertRefused(self, cmd):
+        r = self.bash(cmd)
+        self.assertEqual(r.returncode, 2, "not refused: %s\n%s" % (cmd, r.stderr))
+        self.assertIn("pr-gate:", r.stderr)
+
+    def assertAllowed(self, cmd):
+        r = self.bash(cmd)
+        self.assertEqual(r.returncode, 0, "refused: %s\n%s" % (cmd, r.stderr))
+
+    def test_allows_reads_mentioning_ready_for_review(self):
+        for cmd in (
+            "gh api repos/o/r/issues/1/timeline --jq '.[] | select(.event==\"ready_for_review\")'",
+            "gh api -X GET repos/o/r/issues/1/events -q 'map(select(.event == \"ready_for_review\"))'",
+            "gh api --method=get repos/o/r/issues/1/events --jq .[].event | grep ready_for_review",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
+    def test_refuses_writes_mentioning_ready_for_review(self):
+        for cmd in (
+            "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true",
+            "gh api repos/o/r/pulls/1 -F ready_for_review=true",
+            "gh api --method POST repos/o/r/pulls/1 --input body.json --jq ready_for_review",
+            "gh api -XPATCH repos/o/r/pulls/1 --input=- <<< '{\"ready_for_review\": true}'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_refuses_mutation_name_whatever_the_method(self):
+        for cmd in (
+            "gh api graphql -f query='%s'" % MUTATION,
+            "gh api -X GET graphql -f query='%s'" % MUTATION,
+            "gh api graphql --input - <<< '{\"query\": \"%s\"}'" % MUTATION,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_refuses_mutation_in_heredoc(self):
+        body = '{"query": "%s"}' % MUTATION
+        for cmd in (
+            "gh api graphql --input - <<EOF\n%s\nEOF" % body,
+            "gh api graphql --input - <<'EOF'\n%s\nEOF" % body,
+            "gh api graphql --input - <<-EOF\n\t%s\n\tEOF" % body,
+            "gh api graphql --input - <<EOF | jq .\n%s\nEOF" % body,
+            "cat <<EOF | gh api graphql --input -\n%s\nEOF" % body,
+            # Delimiter forms the heredoc pattern doesn't parse.
+            "gh api graphql --input - <<\\EOF\n%s\nEOF" % body,
+            "gh api graphql --input - <<EOF-1\n%s\nEOF-1" % body,
+            "gh api graphql --input - <<\"E O F\"\n%s\nE O F" % body,
+            # A second heredoc on the line, and a body line that looks
+            # like an indented terminator.
+            "cat <<A <<B | gh api graphql --input -\nx\nA\n%s\nB" % body,
+            "gh api graphql --input - <<EOF\n\n EOF\n%s\nEOF" % body,
+            # The name split by a backslash-newline, which sh joins.
+            "gh api graphql -f query=\"mutation { markPullRequest\\\nReadyForReview(input: {}) { x } }\"",
+            "gh api graphql --input - <<EOF\nmutation { markPullRequest\\\nReadyForReview(input: {}) { x } }\nEOF",
+            # The mutation in a variable of the same command.
+            "Q='%s'; gh api graphql -f query=\"$Q\"" % MUTATION.replace('\\"', '"'),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_sees_gh_after_a_heredoc_opener(self):
+        # The scratch directory is no checkout, so a gh pr create that is
+        # seen is refused ("cannot check").
+        self.assertRefused("cat <<EOF | gh pr create --body-file -\nbody\nEOF")
+        self.assertRefused("cat <<'EOF' | gh pr create --body-file - && echo done\nbody\nEOF")
+
+    def test_allows_heredoc_mentions_without_gh_api(self):
+        for cmd in (
+            "git commit -q -F - <<EOF\nfix: refuse markPullRequestReadyForReview in a heredoc\nEOF",
+            "gh api graphql --input - <<EOF\n{\"query\": \"{ viewer { login } }\"}\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
+
+def load(name, file):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(HOOK), file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class ApiMethodInStepTest(unittest.TestCase):
+    """pr-gate.py copies push-gate.py's api_method: they must agree."""
+
+    def test_same_method(self):
+        pr, push = load("pr_gate", "pr-gate.py"), load("push_gate", "push-gate.py")
+        for args in (
+            ["repos/o/r/pulls/1"],
+            ["-X", "patch", "repos/o/r/pulls/1"],
+            ["-XDELETE", "repos/o/r/x"],
+            ["--method=get", "repos/o/r/x"],
+            ["--method", "PUT", "repos/o/r/x"],
+            ["graphql", "-f", "query=q"],
+            ["graphql", "-Fquery=q"],
+            ["graphql", "--raw-field=query=q"],
+            ["graphql", "--input", "-"],
+            ["graphql", "--input=body.json"],
+            ["-X", "GET", "graphql", "-f", "query=q"],
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(pr.api_method(args), push.api_method(args))
+
+
+if __name__ == "__main__":
+    unittest.main()

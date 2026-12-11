@@ -6,8 +6,10 @@ tracked files:
   - gh pr create / gh pr new, unless -d or --draft (a mockup draft);
   - gh pr ready, unless --undo; with a PR number, URL or branch, the
     PR's head commit is the one checked;
-  - gh api calls that mark a PR ready (ready_for_review,
-    markPullRequestReadyForReview).
+  - gh api calls that mark a PR ready: one that writes (by api_method)
+    with ready_for_review in its words, and any gh api call in a command
+    whose text holds markPullRequestReadyForReview anywhere (its words,
+    a heredoc body, a variable), whatever the method.
 The command is split into its simple commands, and `cd <dir>` before a
 gh command moves the checkout the gate looks at. Only gh as a command
 word counts, so text that mentions gh (echo, grep, a commit message,
@@ -16,8 +18,10 @@ commands is refused. gh pr create also needs the commit pushed, since
 the PR is made from the pushed branch.
 
 It guards against skipped steps, not an attacker: gh inside `bash -c`,
-`$(...)` or a subshell's own `cd`, and a flag value that looks like a
-flag (`--body --draft`), are not seen.
+`$(...)` or a subshell's own `cd`, a flag value that looks like a
+flag (`--body --draft`), a request body or field read from a file
+(`--input <file>`, `-F query=@file`), and a mutation name built at run
+time or escaped (`\\u0052` in JSON), are not seen.
 
 Run with python3 -I (see pr-gate.sh), so nothing in the working
 directory can shadow the standard library.
@@ -51,13 +55,49 @@ def git(d, *args):
     return r.stdout.strip()
 
 
-HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.DOTALL)
+HEREDOC = re.compile(
+    r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.DOTALL
+)
+READY_MUTATION = "markpullrequestreadyforreview"
+# Same as push-gate.py's GH_FIELD, api_fields and api_method: keep them in step.
+GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 
 
 def normalize(cmd):
-    """Joins backslash line breaks and drops heredoc bodies."""
+    """Joins backslash line breaks and drops heredoc bodies, keeping the
+    rest of each opening line (`cat <<EOF | gh ...`)."""
     cmd = cmd.replace("\\\n", " ")
-    return HEREDOC.sub(lambda m: "<< " + m.group(2), cmd)
+    return HEREDOC.sub(lambda m: "<< " + m.group(2) + m.group(3), cmd)
+
+
+def api_fields(args):
+    """The name=value fields of a gh api call (-f, -F and their long forms)."""
+    out, take = [], False
+    for a in args:
+        if take:
+            out.append(a)
+            take = False
+        elif a in GH_FIELD:
+            take = True
+        elif a[:2] in ("-f", "-F") and not a.startswith("--"):
+            out.append(a[2:])
+        elif a.startswith(("--field=", "--raw-field=")):
+            out.append(a.split("=", 1)[1])
+    return out
+
+
+def api_method(args):
+    """The HTTP method of a gh api call: -X, or POST when it sends fields."""
+    for i, a in enumerate(args):
+        if a in ("-X", "--method") and i + 1 < len(args):
+            return args[i + 1].upper()
+        if a.startswith("--method="):
+            return a.split("=", 1)[1].upper()
+        if a.startswith("-X") and len(a) > 2:
+            return a[2:].upper()
+    if api_fields(args) or "--input" in args or any(a.startswith("--input=") for a in args):
+        return "POST"
+    return "GET"
 
 
 def commands(cmd):
@@ -169,7 +209,7 @@ def flag_value(args, *names):
     return None
 
 
-def gate_gh(d, args):
+def gate_gh(d, args, mutation_in_command=False):
     if not args:
         return
     if args[0] == "pr" and len(args) > 1 and args[1] in ("create", "new"):
@@ -203,7 +243,14 @@ def gate_gh(d, args):
         check(d, r.stdout.strip(), "PR %s's head" % (target[0] if target else "for this branch"))
     elif args[0] == "api":
         joined = " ".join(args).lower()
-        if "ready_for_review" in joined or "markpullrequestreadyforreview" in joined:
+        # The mutation may reach this call other than in its words: a
+        # heredoc to its --input (directly or through a pipe), or a
+        # variable. Any mention in the command's text counts.
+        if (
+            READY_MUTATION in joined
+            or mutation_in_command
+            or ("ready_for_review" in joined and api_method(args) != "GET")
+        ):
             block("marking a PR ready through gh api is not allowed; use gh pr ready from the branch's worktree.")
 
 
@@ -217,6 +264,8 @@ def main():
         if MENTION.search(raw):
             block("could not read the hook input; refusing a command that may open or ready a PR.")
         return
+    # sh joins a backslash-newline with nothing between, even inside a word.
+    mutation_in_command = READY_MUTATION in cmd.replace("\\\n", "").lower()
     cmd = normalize(cmd)
     if not MENTION.search(cmd):
         return
@@ -232,7 +281,7 @@ def main():
             target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
             d = os.path.normpath(os.path.join(d, target))
         elif os.path.basename(words[0]) == "gh":
-            gate_gh(d, words[1:])
+            gate_gh(d, words[1:], mutation_in_command)
 
 
 if __name__ == "__main__":
