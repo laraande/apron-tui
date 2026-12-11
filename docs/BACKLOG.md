@@ -42,7 +42,10 @@ the entry itself. An entry is removed in the PR that fixes it.
   connecting, as `login` does, naming the problem; `--replace` writes
   over an invalid or unsafe file, never a newer one (docs/DESIGN.md
   §7.7). Tests with an invalid, an unsafe and a newer file, with and
-  without `--replace`. Fix lane.
+  without `--replace`. Fix lane. The fix adds `loadAccount` in
+  `cmd/apron-tui`, which `login` uses too, so the two read an account
+  file the same way (the 2026-12-10 repo health review, #1; the rest of
+  that set-up is shared at the M2 review, docs/PLAN.md Next).
 
 ### `tail --save` refuses to replace a stored guest without a token
 
@@ -1036,6 +1039,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review): the UI's sign-in takes `login`'s defaults for now (any free
   port, a browser when one is on this machine), and a browser on another
   device still works through the pasted redirect URL.
+- **First:** one paste-input loop for both sign-in prompts (the
+  2026-12-10 repo health review, #3): a `pasteInput` type (the
+  `PasteReader`, the quiet timer, the keys channel, end of input and
+  cancel) used by `(*pageSignIn).wait` and `(*pageSignIn).readToken`
+  (schemes.go; not `tail`'s `readToken`), and one sign-in
+  attempt as a function, so `wait` drops from cognitive complexity 70 to
+  about 25. Its own commit, before the settings; sign-in paths, so the
+  conformance run, and `FuzzPasteReader` for the reader.
 - **Done when:** both settings are read and passed to the UI's
   sign-in, with tests; README lists them.
 
@@ -1407,6 +1418,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a bug fix and a BACKLOG item have each gone through
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
+
+### Named steps in four long functions
+
+- **What:** from the 2026-12-10 repo health review (#5): four functions
+  long because decisions piled up, not because the spec branches. Give
+  each named steps when it is next changed, in that PR:
+  - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
+    `setting` closure a method, and the file and change lines at the
+    top one step; with "Change settings on the Preferences screen"
+    (above), or M2.4e if the server panel reuses the setting rows.
+  - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
+    narrow fallback, the grid; when `render` is next changed.
+  - `(*Shell).roomEvent` (rooms.go, 63): the long cases (`RoomsListed`,
+    `SignedIn`, `StateChanged`) a method each; with M2.4d, which adds to
+    `StateChanged` (in its row of docs/PLAN.md).
+  - `(*Store).applyDelivery` (room.go, 56): the members block moved to
+    `applyMembers`; with M4's member list.
+- **Why later:** each is due with the change that next touches it, so
+  the refactor is reviewed with a reason to read the code.
+- **Done when:** each of the four is split, its goldens or property
+  tests unchanged; the item goes when the last one is.
 
 ## When the phone can reach the Pi
 
