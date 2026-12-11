@@ -224,6 +224,46 @@ class RebaseTest(unittest.TestCase):
         self.assertNotEqual(got["brief_commit"], pin)
         self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
 
+    def test_brief_commit_is_the_last_that_changes_the_brief(self):
+        # A PLAN row edit goes in a commit of its own before the brief's,
+        # and a brief change after it is the pin (M2.4a3): brief_commit is
+        # the rebased commit of the last brief change, not the first commit.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/PLAN.md", "| a3 |\n")
+        self.commit("docs(plan): a2b becomes a3")
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        self.commit("docs: brief for M2.9a")
+        self.write("docs/briefs/M2.9a.md", "# brief\n\nB16\n")
+        self.commit("docs: M2.9a brief, B16")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["pass"] * 4)
+
+    def test_a_fix_with_a_brief_change_is_red_at_the_pin(self):
+        # Re-check: a fix brief changed after its red-test commit. Both
+        # carry the red test (no go test on them), and the red check runs
+        # at the pin, with the tests the brief names there.
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwo` (`pkg/a_test.go`) fails at the brief commit.\n")
+        self.write("pkg/a_test.go", TWO_TEST)
+        self.commit("docs(briefs): fix-two, with its red test")
+        self.write("docs/briefs/fix-two.md", "# fix-two\n\n## Reproducing test\n\n`TestTwo` and `TestTwoAgain` (`pkg/a_test.go`) fail at the brief commit.\n")
+        self.write("pkg/a_test.go", TWO_TEST + "\nfunc TestTwoAgain(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Fatal()\n\t}\n}\n")
+        pin = self.commit("docs(briefs): fix-two, a second test")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        self.commit("fix(pkg): two is two")
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+        self.assertEqual(got["red"], {"TestTwo": "fails", "TestTwoAgain": "fails"})
+        self.assertEqual(got["brief_commit"], self.rev("HEAD~1"))
+        self.assertNotEqual(got["brief_commit"], pin)
+        self.assertEqual([c["go_test"] for c in got["commits"]], ["red", "red", "pass"])
+
     def test_a_fix_main_already_made_is_not_red(self):
         self.fix_branch()
         old = self.rev("HEAD")

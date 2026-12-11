@@ -112,13 +112,8 @@ def git(worktree, *args):
 
 BRIEF_PATH = re.compile(r"^docs/briefs/[^/]+\.md$")
 # What a fix brief's commit may carry besides the brief: its reproducing
-# test, never in a protected path (the push gate's list).
-RED_TEST = re.compile(r"^(?:[^/]+/)*(?:[^/]+_test\.go|testdata/.+)$")
-
-
-def red_test_path(p):
-    return RED_TEST.match(p) is not None and not push_gate.is_protected(p) and \
-        not any(push_gate.is_protected("/".join(p.split("/")[:i])) for i in range(1, p.count("/") + 1))
+# test, never in a protected path. One rule with check_brief.py --staged.
+red_test_path = check_brief.red_test_path
 
 
 def is_ancestor(worktree, a, b):

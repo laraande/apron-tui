@@ -1,7 +1,7 @@
 export const meta = {
   name: 'slice-build',
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
