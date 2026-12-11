@@ -22,6 +22,8 @@ stay local, in ~/.local/state/apron-tui/chain/runs/:
     - 2026-12-10: 2026-12-10-M2.3f-wf_077ac3cc-e6b, 2026-12-10-M2.3e-wf_4e964f51-a54
 
 Runs: the ids of the runs whose retros proposed it, Count: how many.
+A row from a nit pattern (docs/chain/nits.md, nits.py) has its T id
+alone as Runs, and that pattern's count as Count (nits.py checks both).
 A `|` inside a cell is written `\\|`.
 Status: open, applied #<PR>, or declined <YYYY-MM-DD>[: why]. Swept: one
 line per sweep, the retro files (without .md) it read. A retro in the
@@ -52,6 +54,7 @@ SWEEP_EVERY = 5  # the user, 2026-12-10
 HEADER = ["#", "Proposal", "Where", "Runs", "Count", "Status"]
 ROW_ID = re.compile(r"R[1-9][0-9]*")
 RUN_ID = re.compile(r"wf_[0-9a-z]+-[0-9a-z]+")  # never a retro's -2
+NIT_ID = re.compile(r"T[1-9][0-9]*")  # a row from a nit pattern (nits.py)
 RETRO_RUN = re.compile(r".*-(wf_[0-9a-z]+-[0-9a-z]+)(-[0-9]+)?")
 STATUS = re.compile(r"open|applied #[1-9][0-9]*|declined \d{4}-\d{2}-\d{2}(: .+)?")
 SWEPT = re.compile(r"- (\d{4}-\d{2}-\d{2}): (.+)")
@@ -93,11 +96,15 @@ def parse(text):
                 problems.append("line %d: id %r is not R<n>" % (n, row["#"]))
             if not row["Proposal"]:
                 problems.append("line %d: no proposal" % n)
-            if not runs or not all(RUN_ID.fullmatch(r) for r in runs):
-                problems.append("line %d: Runs must be run ids (wf_...), comma-separated" % n)
+            nit = len(runs) == 1 and NIT_ID.fullmatch(runs[0])
+            if nit:
+                if not re.fullmatch(r"[1-9][0-9]*", row["Count"]):
+                    problems.append("line %d: Count %r is not a number" % (n, row["Count"]))
+            elif not runs or not all(RUN_ID.fullmatch(r) for r in runs):
+                problems.append("line %d: Runs must be run ids (wf_...), comma-separated, or one nit pattern (T<n>)" % n)
             elif len(set(runs)) != len(runs):
                 problems.append("line %d: a run is named twice" % n)
-            if row["Count"] != str(len(set(runs))):
+            if not nit and row["Count"] != str(len(set(runs))):
                 problems.append("line %d: Count %s, but %d runs" % (n, row["Count"], len(set(runs))))
             if not STATUS.fullmatch(row["Status"]):
                 problems.append("line %d: status %r is not open, applied #<PR> or declined <YYYY-MM-DD>[: why]"
@@ -119,6 +126,8 @@ def parse(text):
     named = set(swept)
     for r in rows:
         for run in r["runs"]:
+            if NIT_ID.fullmatch(run):
+                continue
             if not any(run_of(s) == run for s in named):
                 problems.append("line %d: run %s is in no swept retro" % (r["line"], run))
     return rows, swept, problems
@@ -187,9 +196,9 @@ def cmd_open(a):
     if problems:
         print("the ledger has problems: run proposals.py check")
         return 1
-    rows = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-len(r["runs"]), int(r["#"][1:])))
+    rows = sorted((r for r in rows if r["Status"] == "open"), key=lambda r: (-int(r["Count"]), int(r["#"][1:])))
     for r in rows:
-        print("%-4s %d  %s  (%s)" % (r["#"], len(r["runs"]), runlog.clean(r["Proposal"], 160), runlog.clean(r["Where"], 80)))
+        print("%-4s %s  %s  (%s)" % (r["#"], r["Count"], runlog.clean(r["Proposal"], 160), runlog.clean(r["Where"], 80)))
     return 0
 
 

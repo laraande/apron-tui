@@ -186,8 +186,11 @@ re-checked).
   data; security; a spec rule; the user guide. Nits are fixed in a
   batch, at most 5 a run (about 15 minutes), each a fixup with no
   failing-first test; a run over the budget says so in its result
-  (`nits_over_budget`), but goes on. A records fix (a comment, NOTES, a
-  Tracker row) needs no test either. In Go code, unless the reviewer's
+  (`nits_over_budget`), but goes on. The other nits are `dropped`
+  (agreed 2026-12-10), except one the reviewer rated above minor, which
+  is deferred with its why; every review nit, whatever its outcome,
+  names its pattern (Nit patterns, below). A records fix (a
+  comment, NOTES, a Tracker row) needs no test either. In Go code, unless the reviewer's
   label calls it minor (nit, minor, low, style), a nit or records fix of
   a review finding says in its proof why it has no test, for the
   re-check to judge; a fix after the re-check, which nothing checks
@@ -205,8 +208,9 @@ re-checked).
   fixed, and on a fix that would change the brief's agreed decisions
   (B1, B2, …), the brief, or a protected path (`needs_decision`).
 - **The result** has `deferred` (id, kind, impact, file, summary, why,
-  candidate) and `questions` (id, question, interim answer, record,
-  fixup). The planner asks the questions before pr-ready; pr-ready's
+  candidate), `questions` (id, question, interim answer, record,
+  fixup) and `nits` (id, source, severity, outcome, pattern, file,
+  summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
   becomes a BACKLOG line or a row in PLAN's fix lane.
 - **The fixer aims each fixup at the commit that introduced the lines it
@@ -271,6 +275,7 @@ brief's shape isn't known yet.
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
+| Nit patterns | `.claude/chain/nits.py`, `pr-ready` step 3, the ledger `docs/chain/nits.md` | Every review nit counted toward a pattern; a pattern at 3 PRs becomes a proposals row (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -442,6 +447,30 @@ next chain PR or as a small docs PR, never on main, from a session not
 running the chain (`docs/chain/` is protected, Safety). A PR that applies a
 row writes `applied #<n>` in its own diff and lists the row in its
 description (`pr-ready`), so the status merges with the change.
+
+#### Nit patterns
+
+Agreed 2026-12-10: a nit is fixed (at most 5 a PR) or dropped, never
+deferred, and no note of it is kept for later. What is kept is its
+pattern: `docs/chain/nits.md` has one row per kind of nit (T1, T2, …):
+the pattern, what could prevent it (a lint, an archtest, a brief, skill
+or prompt line), the PRs whose reviews found one, how many, and its
+status. A slice-build fixer names each review nit's pattern (an existing
+T id, or `new: …`) in the run's `nits`; pr-ready matches every nit of
+the PR to a row, the run's and its own reviews' alike, and writes the
+rows in a `docs(chain)` commit. At 3 PRs a pattern becomes a proposals
+row (`R<n>`, Runs `T<n>`, Count the pattern's), so the prevention is
+proposed like any other change; `nits.py check` refuses an open row at
+3, and the sweep lists the rows at 2. Nothing goes back over old PRs:
+the ledger counts from #162 on. Like the proposals ledger, it is under
+`docs/chain/`, protected: a session running the chain (in stage 2, the
+planner that publishes) can't push it, so there pr-ready writes no rows
+and the PR's `Nits:` line in Reviews carries them: an existing T id, or
+a new pattern whole (`new: <pattern>; prevented by: <how>`), never a T
+id it made up. The next sweep writes them in and gives the new ones
+their ids. Only a finding the reviewer called minor (nit, minor, low,
+style, cosmetic, trivial) is dropped (the run stops on any other); one
+rated higher is fixed or deferred, and counted all the same.
 
 ## What changes from today
 
@@ -649,8 +678,8 @@ review (2026-12-09).
   `.mcp.json`, the `Makefile` and a `GNUmakefile` (which make reads
   first), `tools/`, `handcheck/handcheck.conf`, `.github/`, `go.mod`,
   `go.sum`, `go.work`, `go.work.sum`, `vendor/` (Go builds these without
-  `go.sum`'s check), `docs/chain/` (the proposals ledger, whose rows only
-  you decline), and the `protocol` submodule pointer
+  `go.sum`'s check), `docs/chain/` (the proposals and nit ledgers, whose
+  rows only you decline), and the `protocol` submodule pointer
   (`make conform` runs its Python), in any case (`.Claude/` lands in
   `.claude/` on a Mac). While the chain runs, no branch it
   pushes may change them (the push gate and the validator check), and

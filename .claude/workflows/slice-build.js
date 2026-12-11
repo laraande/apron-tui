@@ -44,7 +44,8 @@ const MAX_RUNNERS = 16 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
-// minutes of fixer time); the rest are deferred (docs/CHAIN.md, "Triage").
+// minutes of fixer time); the rest are dropped, or deferred when the reviewer
+// rated them above minor (docs/CHAIN.md, "Triage").
 const NIT_BUDGET = 5
 
 class Stop extends Error {
@@ -74,8 +75,10 @@ function sq(s) { need(!s.includes("'"), 'a quote in an argument'); return "'" + 
 // what this run's reviews saw, marked at the fold or on a stop (markCmd()).
 const state = { agents: 0, runners: 0, stage: 'args', stubs: {}, head: null, reviewed: null, reviewHead: null, shortstat: '', marked: false, nits: 0 }
 // deferred: findings triaged out, each a fix/ or BACKLOG candidate;
-// questions: the ones taken with an interim answer, asked at the end.
-const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '', deferred: [], questions: [] }
+// questions: the ones taken with an interim answer, asked at the end;
+// nits: each review nit, fixed, dropped or deferred, with its pattern, which pr-ready
+// writes into docs/chain/nits.md.
+const report = { row: A.row, kind: KIND, models: MODELS[KIND], gates: [], validation: [], reviews: [], fixes: [], commits: '', deferred: [], questions: [], nits: [] }
 
 // ---- trial 0: scripted results ----------------------------------------------
 // args.script maps a step label to a list of results, used in order. No agent
@@ -454,13 +457,14 @@ const FIX_SCHEMA = {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          outcome: { enum: ['fixed', 'not_a_bug', 'deferred', 'deferred_question', 'needs_decision'] },
+          outcome: { enum: ['fixed', 'not_a_bug', 'dropped', 'deferred', 'deferred_question', 'needs_decision'] },
           kind: { enum: ['bug', 'gap', 'records', 'test', 'nit'], description: 'your triage, not the reviewer\'s label' },
           impact: { type: 'string', description: 'one line: who meets it, when, and what happens' },
           test: { type: 'string', description: 'the test that failed before the fix' },
           proof: { type: 'string', description: 'the failing run without the fix: command and result line' },
           fixup: { type: 'string', description: 'the fixup commit SHA' },
           why: { type: 'string', description: 'for not_a_bug, deferred and needs_decision' },
+          pattern: { type: 'string', description: 'for a nit, fixed, dropped or deferred: its docs/chain/nits.md row (T3), or "new: <pattern>; prevented by: <how>"' },
           candidate: { enum: ['fix', 'backlog', 'none'], description: 'for deferred: a small fix/ PR, a BACKLOG item, or nothing (why says why)' },
           question: { type: 'string', description: 'for deferred_question: the question for the user, with the options' },
           interim: { type: 'string', description: 'for deferred_question: the interim answer the fixup takes' },
@@ -473,6 +477,14 @@ const FIX_SCHEMA = {
   required: ['results'],
 }
 
+// Every nit a review finds, fixed, dropped or deferred, counts toward a pattern in
+// docs/chain/nits.md (docs/CHAIN.md, "Triage"); pr-ready writes the rows,
+// since docs/chain/ is a protected path no chain branch changes.
+const PATTERN =
+  'For every nit, fixed, dropped or deferred, give `pattern`: the id of the matching row in docs/chain/nits.md (`T3`), or ' +
+  '`new: <the pattern in one line>; prevented by: <a lint, an archtest, a brief or prompt line>`. Never edit ' +
+  'docs/chain/nits.md: it is a protected path, and pr-ready writes it. '
+
 // The fixer's triage of review findings (docs/CHAIN.md, "Triage"): by kind
 // and impact, not by the reviewer's label (M2.3f: "nits" that were
 // wrong-account bugs); questions go on with an interim answer (M2.3f: four
@@ -483,7 +495,10 @@ const TRIAGE = () =>
   'test (a test missing, or one that would pass without the code), or nit (wording, naming, style, with no effect). ' +
   'Fix: a bug a user can meet; anything that reaches the wrong account, server or data; security; a spec rule; the ' +
   'user guide (README). Nits: fix at most ' + NIT_BUDGET + ' in this run, about 15 minutes in all (' + (NIT_BUDGET - state.nits) +
-  ' left), in a batch, each a fixup with no failing-first test; the rest are `deferred`. A nit or records fix in Go code ' +
+  ' left), in a batch, each a fixup with no failing-first test; the rest are `dropped` (never `deferred`). Only a ' +
+  'finding the reviewer called minor (nit, minor, low, style, cosmetic, trivial) may be dropped: past the budget, one ' +
+  'rated higher that you judge a nit is `deferred` with a why and its candidate (`none` will do). ' + PATTERN +
+  'A nit or records fix in Go code ' +
   'that the reviewer didn\'t call minor says in proof why it has no test (a comment only, a rename). Anything else not worth its ' +
   'cost in this ' + KIND + ' (a case no user meets yet, a refactor, a test of a path the code can\'t reach) is ' +
   '`deferred`, with a one-line why and its candidate: `fix` for a deferred bug (it becomes a small fix/ PR), ' +
@@ -499,6 +514,8 @@ async function fix(label, kind, findings) {
   // The reviews' findings are triaged; a gate's, the validator's and the
   // re-check's (bugs a fix added) must be fixed.
   const triage = findings.some(f => ['code', 'security', 'spec'].includes(f.source))
+  // A review's nits (the re-check's too) count toward the nit ledger.
+  const review = findings.some(f => ['code', 'security', 'spec', 're-check'].includes(f.source))
   const byPkg = {}
   for (const f of findings) {
     const pkg = (f.file || '').split('/').slice(0, -1).join('/') || '(none)'
@@ -520,6 +537,7 @@ async function fix(label, kind, findings) {
     'that is not a bug in the code (a gofmt, a missing Tracker row) needs no failing test: say why in proof. ' +
     'Nor does a nit or records fix (wording, a comment, NOTES, a Tracker row); give it kind nit or records, and in Go ' +
     'code, unless the reviewer called it minor, say in proof why it has no test. ' +
+    (review && !triage ? PATTERN : '') +
     'A finding already fixed by a fixup on the branch (an earlier run of this step, before a resume) is `fixed`: ' +
     'give that fixup\'s SHA and its test, and run the proof again; make no second fixup. A `fixed` SHA is always ' +
     'a `fixup! ` commit on the branch (the run checks it before the fold): a fix already folded into a commit needs a new fixup. ' +
@@ -542,6 +560,24 @@ async function fix(label, kind, findings) {
   if (open.length) throw new Stop(state.stage, 'needs a decision: ' + open.map(x => x.id + ': ' + (x.why || '')).join('; '))
   for (const x of results) {
     const f = findings.find(y => y.id === x.id) || {}
+    // The reviewer called it minor: its label, not the fixer's kind.
+    const minor = /^(nit|minor|low|style|cosmetic|trivial)\b/i.test(f.severity || '')
+    // A nit past the budget is dropped (docs/CHAIN.md, "Triage"), and one
+    // returned deferred is taken as dropped, but only one the reviewer
+    // called minor: one rated higher is fixed, or deferred with a why and a
+    // candidate, so a fixer's "nit" that is a real bug is never dropped.
+    if (triage && x.kind === 'nit' && x.outcome === 'deferred' && minor) {
+      log(label + ': ' + x.id + ' a nit returned deferred, taken as dropped')
+      x.outcome = 'dropped'
+    }
+    if (x.outcome === 'dropped' && !(triage && x.kind === 'nit')) throw new Stop(state.stage, label + ': ' + x.id + ' dropped, but only a review\'s nit may be')
+    if (x.outcome === 'dropped' && !minor) throw new Stop(state.stage, label + ': ' + x.id + ' dropped, but the reviewer called it ' + JSON.stringify(f.severity || '') + ', not minor: fix it, or defer it with a why')
+    // Every review nit counts toward its pattern, whatever its outcome.
+    if (x.kind === 'nit' && ['code', 'security', 'spec', 're-check'].includes(f.source) && ['fixed', 'dropped', 'deferred'].includes(x.outcome)) {
+      if (!x.pattern || !/^(T[1-9][0-9]*|new: .+)$/.test(x.pattern.trim())) throw new Stop(state.stage, label + ': ' + x.id + ' a nit without its pattern (T<n> or "new: ...")')
+      report.nits.push({ id: x.id, source: f.source, severity: f.severity || '', outcome: x.outcome, pattern: x.pattern.trim(), file: f.file || '', summary: f.summary || '', fixup: x.fixup || '' })
+      if (x.outcome === 'dropped') continue
+    }
     if (!triage && (x.outcome === 'deferred' || x.outcome === 'deferred_question')) {
       throw new Stop(state.stage, label + ': ' + x.id + ' ' + x.outcome + ': ' + ({ gates: 'a red gate', validator: 'missing evidence' }[f.source] || 'a bug a fix added') + ' is fixed, never deferred')
     }
@@ -558,7 +594,6 @@ async function fix(label, kind, findings) {
     // doesn't agree (the reviewer didn't call it minor, and it is in Go
     // code), it says why in proof, for the re-check (code review: a fixer
     // could call a real bug a nit; re-check: a comment in Go is records).
-    const minor = /^(nit|minor|low|style|cosmetic|trivial)\b/i.test(f.severity || '')
     // The proof escape only where a re-check follows (the reviews' findings);
     // nothing re-checks the re-check's or the gates' fixer.
     const small = (x.kind === 'nit' || x.kind === 'records') && (minor || !/\.go$/.test(f.file || '') || (triage && !!x.proof))
@@ -1002,6 +1037,7 @@ try {
   // The questions, asked once, here: each has its interim answer on the branch.
   if (report.questions.length) log('questions for the user: ' + report.questions.map(q => q.id + ': ' + q.question + ' (interim: ' + q.interim + ')').join('; '))
   if (report.deferred.length) log('deferred: ' + report.deferred.map(d => d.id + ' ' + d.kind + ' -> ' + d.candidate).join(', '))
+  if (report.nits.length) log('nits for docs/chain/nits.md: ' + report.nits.map(n => n.id + ' ' + n.outcome + ' (' + n.pattern + ')').join(', '))
   return Object.assign({ status: 'green', stage: 'done', agents: state.agents, runners: state.runners,
     by_hand: v2.by_hand || [] }, report)
 } catch (e) {

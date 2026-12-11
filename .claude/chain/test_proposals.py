@@ -100,6 +100,17 @@ class ProposalsTest(unittest.TestCase):
         self.write(GOOD.replace("wf_735380e1-0a2 | 3", "wf_735380e1-0a2-2 | 3"))
         self.assertIn("Runs must be run ids", self.run_("check", "--ledger", self.ledger)[1])
 
+    def test_a_row_from_a_nit_pattern(self):
+        row = "| R6 | Lint the § cites | archtest | T1 | 4 | open |\n"
+        self.write(GOOD.replace("\n## Swept", row + "\n## Swept"))
+        self.assertEqual(self.run_("check", "--ledger", self.ledger), (0, ""))
+        out = self.run_("open", "--ledger", self.ledger)[1]
+        self.assertEqual([line.split()[0] for line in out.splitlines()], ["R6", "R2", "R5", "R4"])
+        for bad, want in (("T1 | x", "Count 'x' is not a number"), ("T1, wf_077ac3cc-e6b | 2", "Runs must be run ids"),
+                          ("T0 | 4", "Runs must be run ids")):
+            self.write(GOOD.replace("\n## Swept", row.replace("T1 | 4", bad) + "\n## Swept"))
+            self.assertIn(want, self.run_("check", "--ledger", self.ledger)[1])
+
     def test_open_refuses_a_bad_ledger(self):
         self.write(GOOD.replace("| 3 | open |", "| 9 | open |", 1))
         self.assertEqual(self.run_("open", "--ledger", self.ledger)[0], 1)

@@ -76,8 +76,8 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
    re-check), and gaps longer than ~10 minutes with no line.
 6. **Findings**: a table of every review and re-check finding: id, the
    reviewer's label, the fixer's kind (bug, gap, records, test, nit),
-   its outcome (fixed, not a bug, deferred, deferred question, needs a
-   decision), and what it should have been by the triage rules
+   its outcome (fixed, not a bug, dropped, deferred, deferred question,
+   needs a decision), a nit's pattern, and what it should have been by the triage rules
    (docs/CHAIN.md, "Triage, questions and the review mark"). Then the
    lessons: a label that misled, a nit that was a bug, a question the
    brief could have settled, a fixup aimed at the wrong commit.

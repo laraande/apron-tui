@@ -110,8 +110,27 @@ gap, records, test, nit) and impact, not by the reviewer's label
   fixup commit (`git commit --fixup=<sha>`) of the commit that
   introduced the lines it changes (`git log -L`, `git blame`), each bug
   fix starting with a failing test.
-- Nits: at most 5, about 15 minutes, in a batch, no failing-first test
-  each; the rest are deferred.
+- Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
+  test each; **drop** the rest. Only a finding the reviewer called
+  minor (nit, minor, low, style, cosmetic, trivial) is dropped; one
+  rated higher that you judge a nit is fixed or deferred, with its why.
+  Each nit, fixed, dropped or deferred (from these reviews, the re-check, or a slice-build run's
+  `nits`), gets a pattern row in `docs/chain/nits.md` (format: the
+  docstring of `.claude/chain/nits.py`): bump a matching T row (add the
+  PR to PRs, set Count to the number of PRs) or add `T<next>` (the
+  pattern in one line, what could prevent it). A row that reaches count
+  3 also becomes a proposals row `R<next>` naming the prevention (a
+  lint, an archtest, a brief, skill or prompt line), with Runs `T<n>`
+  and Count the T row's, and the T row's Status becomes `R<n>`; a
+  promoted row's later bump bumps its R row's Count too. Run
+  `python3 -I -B .claude/chain/nits.py check` and `proposals.py check`
+  (both print nothing), then commit `docs(chain): nits T<x>, T<y>` with
+  the PR's other records. The PR number isn't known before the PR
+  opens: write the rows with step 5's `applied` commit, or in a commit
+  of their own after `gh pr create`, under the same rules. In a session
+  running the chain (`APRON_CHAIN=1`), which can't push `docs/chain/`,
+  write no rows: the Reviews `Nits:` line carries them, and the next
+  chain-sweep writes them in.
 - Everything else is **deferred**, with a one-line why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` line, or a
   row in PLAN's fix lane, in this PR's docs commit.
@@ -155,6 +174,10 @@ gap, records, test, nit) and impact, not by the reviewer's label
   - §12 criteria and finding IDs closed;
   - **Reviews**: the code, security (and spec) review findings and what
     was done about each, and which row of the review table the PR took;
+    and one line `Nits: C3 fixed (T1), C5 dropped (T4)`, or
+    `Nits: none`. A pattern that has no row yet (in a session running
+    the chain, which writes none) is given whole, with no T id:
+    `C5 dropped (new: <pattern>; prevented by: <how>)`;
   - **Deferred**: each finding deferred (from the reviews here, or a
     slice-build run's `deferred`): its id, kind, a line on its impact,
     why it waits, and where it went (the BACKLOG line or PLAN fix-lane
