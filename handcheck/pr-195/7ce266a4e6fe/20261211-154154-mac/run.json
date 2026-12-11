@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 195,
+  "head": "7ce266a4e6fef61d83240e522541bfb8f428b895",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "03f279514a263ace21c3b2b336c8da9dd9048e20",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-11T15:41:54-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4h.hc",
+      "sha256": "5cf333dd55f675d31a6eb0836e605880ca8ab1f1d3a595a30e81398051b9bcf3",
+      "checks": [
+        {
+          "label": "Enter in the sidebar cursor opens #ops in selection, on the first unread message",
+          "result": "pass"
+        },
+        {
+          "label": "k moves the selection up instead of being typed",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=195",
+  "published_by": "laraande"
+}
