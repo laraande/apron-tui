@@ -161,7 +161,32 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane. The brief and the red test
   (`TestN96_DirectRoomEditOfOlderMessageIsRead`) wait uncommitted on
   `fix/thread-edit-unread`, until a few days of `reads.log` show whether
-  this explains the unpredictable divider.
+  this explains the unpredictable divider. Seen again in the first
+  day-to-day `reads.log` (2026-12-10) by way of a move, not an edit: two
+  old messages moved into a new thread, not yet opened, counted
+  (`"moved":true`, `"r":0`; `edit` is true for any later snapshot), and
+  the thread opened with `"unread":2`. The fix covers moves as well.
+
+### The divider sits above your own newer messages
+
+- **What goes wrong:** after a restart, a room's "new messages" divider
+  goes where the last run read to (the saved cursor, `divFor` in
+  internal/ui/state.go), even when you posted messages after it from
+  another client (apron-web, `apron-tui pipe`). A message you wrote
+  means you read the room up to it, so what came before it shows as new.
+- **Where seen:** the first day-to-day `reads.log` (2026-12-10), a
+  friend's apron-go/11 server, #General: the saved cursor was two days
+  old, and the divider showed above seven messages, three of them yours
+  (`divider "why":"opened"` with `div` = `saved`, below `r`). NOTES N96
+  (the saved cursor places the divider only).
+- **Severity:** low: a misplaced divider; counts and messages are right.
+- **Fix:** fix lane: the divider goes no earlier than your newest message
+  between the saved cursor and `R`, and the log's `divider` line says
+  which message moved it (new NOTES N119). The brief and the red test
+  (`TestN119_OwnMessageMovesDivider`) are committed, unpushed, on
+  `fix/own-message-divider`. Not in it: a message from someone else
+  before one of yours that came live still counts as unread (the
+  client's count; read-cursor sync is M3.x).
 
 ## Before the first release
 
