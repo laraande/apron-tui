@@ -1637,6 +1637,32 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the chain-retro, chain-sweep and handoff skills say so,
   and a retro or a handoff after it asks nothing about side work.
 
+### Wrap the input at word breaks
+
+- **What:** a long line in the input breaks at the last cell that fits,
+  so a word is split across two rows ("na" / "vigate"), while messages
+  in the pane break where `render`'s word wrap allows (`wordWrap`,
+  `internal/render/wrap.go`). Seen by the user, 2026-12-11, in a room
+  on a friend's apron-go/11 server; it is how `inputLayout`
+  (`internal/ui/input.go`) works on `main`. Low impact: only how the
+  draft looks; the text sent and the cursor are right.
+- **Proposal:** break the input where the pane would, by sharing
+  `render`'s break rule (or saying why the input differs); split a word
+  only when it is wider than the row. The space at a break stays on the
+  row before it, drawn when it fits and hanging past the edge undrawn
+  otherwise, so every rune of the draft still has a row (the cursor and
+  the paste dimming, `dimRange`, rely on that). The layout stays one
+  linear pass: it runs on every keystroke, over drafts up to `maxDraft`.
+- **Why later:** an enhancement, not in a slice; small. Through the fix
+  lane (`internal/ui`): its fix brief's red test is the first Done-when
+  test below, a long word moving whole to the next row.
+- **Done when:** tests show a long word moving whole to the next row, a
+  word wider than the row still split, the cursor at the right row and
+  column before, on and after the space at a break, and paste dimming
+  across a break; a work-bound test lays out a `maxDraft` draft with and
+  without spaces in one pass; and DESIGN's input section says the draft
+  wraps at word breaks.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
