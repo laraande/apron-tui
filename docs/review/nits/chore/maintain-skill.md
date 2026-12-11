@@ -7,3 +7,6 @@
 - 5 fixed [lookup-misses-place-doc-allows]: a deferred item's entry in an open backlog PR showed as "no entry found"
 - 6 fixed [local-copy-remote-state-taken]: a fork PR's branch name read this repo's branch of the same name
 - 7 dropped [entry-built-over-pushed-commits]: the worktree-script entry spans four pushed docs(backlog) commits
+- 8 dropped [case-fix-newly-reaches-test]: a Deferred intro line ("These stay open:") now prints as an item with no entry
+- 9 fixed [local-copy-remote-state-taken]: list 5 let a fork's open PR with our branch's name hide that branch's closed PR
+- 10 fixed [retry-loop-over-external-command]: list 5 kept asking the activity for every old branch after the first call failed
