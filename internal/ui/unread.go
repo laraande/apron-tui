@@ -209,7 +209,8 @@ func (m *Shell) readCurrent() {
 		e := r.read.edited
 		r.read = readState{known: true, r: id, edited: e}
 		if e != 0 {
-			r.read.unread, r.read.mentions = 1, 1
+			// As edited (M2.4h waitsLate; found by the re-check).
+			r.read.unread, r.read.mentions, r.read.editedMentions = 1, 1, 1
 		}
 	}
 	// N99: a message read before that an edit made mention you is read
@@ -320,6 +321,14 @@ func (p *paneData) divAt(you string) int {
 // upper third, the input keeping the keys (docs/DESIGN.md §4.5); or a
 // message read before that an edit made mention you, when the pane holds
 // it (N99). It waits until R is known and the room has rows.
+//
+// Opened in selection mode (a switch keeps the mode, slice M2.4h), the
+// row selected follows B2: the first unread message, the divider above it
+// in view, also with posts of yours unsent in the room (selecting the
+// bottom row would read every unread message at once); with nothing
+// unread, the bottom row. The edited mention of N99 is the exception: it
+// is selected (B3). A selection the user moved while R was not known
+// stays (B7), and so does one placed on an unsent post with Up (B8).
 func (m *Shell) open(w, n int) {
 	r := m.roomOf(m.cur)
 	p := m.panes[m.cur]
@@ -334,19 +343,54 @@ func (m *Shell) open(w, n int) {
 	p.setDiv(div)
 	items := m.items()
 	k := p.divK
-	if e := messageAt(items, r.read.edited); e >= 0 {
+	e := messageAt(items, r.read.edited)
+	if e >= 0 {
 		k = e // the mention first: it is older than the divider
 	}
+	pick := m.selecting() && !m.pv.moved
+	if pick {
+		// B2, B7: the bottom row (settle) unless below; a selection
+		// placed while R was not known is placed again.
+		m.pv.hasSel = false
+	}
+	// B2: unread messages the pane does not hold yet (the room's last
+	// view, from before they came) are selected when a view brings them
+	// (settle; found by the hand check).
+	m.pv.late = pick && k < 0 && m.waitsLate(r)
 	if r.read.unread == 0 && div == r.read.r || k < 0 {
 		return
 	}
-	if m.selecting() {
-		// Opened in selection mode (a number key there): the first
-		// unread message is selected, the divider above it in view
-		// (found by the hand check: the newest was, and it was read).
+	if m.selecting() && m.pv.moved {
+		return // B7: the view stays with the selection the user moved
+	}
+	if pick {
+		// The first unread message (or N99's mention) is selected, the
+		// divider above it in view (found by the hand check: the newest
+		// was, and it was read).
 		m.pv.sel, m.pv.hasSel = items[k].key, true
 		m.pv.seen = m.seenAll(items)
 	}
+	m.placeAt(w, n, k)
+}
+
+// waitsLate reports whether the late selection (paneView.late) still
+// waits for a view that brings r's first unread message. With exact
+// counts the messages are coming: the first view, built from the store
+// at the switch, may not hold them while a recovery or fill runs (found
+// by the code review). With a lower bound they may never come, so the
+// first view decides: a message that arrives later does not move the
+// selection (found by the code and spec reviews). So when the count is
+// only edited mentions below R (N99): the message may be gone from the
+// store (a trim), and no view brings it (found by the spec review).
+func (m *Shell) waitsLate(r *room) bool {
+	onlyEdited := r.read.unread == r.read.editedMentions
+	return r.read.unread > 0 && !((r.read.lower || onlyEdited) && m.pv.viewed)
+}
+
+// placeAt scrolls the pane so that the divider's row, above item k, is in
+// its upper third (docs/DESIGN.md §4.5), unless k shows from the bottom.
+func (m *Shell) placeAt(w, n, k int) {
+	items := m.items()
 	c := m.layoutAround(w, k, n, 2*n)
 	rule := c.first[k] - 1 // the divider's row, above the message
 	top := max(rule-n/3, 0)

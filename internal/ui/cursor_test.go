@@ -49,10 +49,17 @@ func TestCursorKeys(t *testing.T) {
 	if m.cursor != (roomRef{1, "rm-f3d2a6"}) {
 		t.Errorf("j past the last row: cursor %+v", m.cursor)
 	}
+	// Enter switches and lands in selection mode (M2.4h B1, C1): the
+	// cursor sits over selection, and a switch keeps the mode.
 	keys(m, "g", "j", "j", "enter")
-	if m.cur.id != "design" || badges(m) != "INSERT" {
-		t.Errorf("Enter: current %q, stack %s; want design, typing (5A)", m.cur.id, badges(m))
+	if m.cur.id != "design" || badges(m) != "INSERT>SELECT" {
+		t.Errorf("Enter: current %q, stack %s; want design, selection mode (M2.4h B1)", m.cur.id, badges(m))
 	}
+	keys(m, "k")
+	if string(m.draft) != "" || badges(m) != "INSERT>SELECT" {
+		t.Errorf("k after Enter: draft %q, stack %s; want selection mode, nothing typed (the move: TestSwitchSelectsFirstUnreadOrBottom)", string(m.draft), badges(m))
+	}
+	keys(m, "i")
 
 	// Right and l go back to the messages without switching.
 	for _, back := range []string{"right", "l"} {
@@ -69,23 +76,23 @@ func TestCursorKeys(t *testing.T) {
 			t.Errorf("%s: current %q, stack %s; want design, typing", out, m.cur.id, badges(m))
 		}
 	}
-	// A number switches and goes to the input, as Enter does.
+	// A number switches and lands in selection mode, as Enter does (C2).
 	keys(m, "esc", "left", "7")
-	if m.cur.id != "random" || badges(m) != "INSERT" {
-		t.Errorf("7: current %q, stack %s; want random, typing", m.cur.id, badges(m))
+	if m.cur.id != "random" || badges(m) != "INSERT>SELECT" {
+		t.Errorf("7: current %q, stack %s; want random, selection mode", m.cur.id, badges(m))
 	}
 	// Ctrl+N and Ctrl+P switch as anywhere, and the cursor goes along.
-	keys(m, "esc", "left", "ctrl+n")
+	keys(m, "left", "ctrl+n")
 	if m.cur.id != "rm-1a07d4" || m.cursor != m.cur || badges(m) != "INSERT>SELECT>ROOMS" {
 		t.Errorf("Ctrl+N: current %q, cursor %+v, stack %s", m.cur.id, m.cursor, badges(m))
 	}
-	// Enter on the current room: typing in it.
+	// Enter on the current room: selection mode in it.
 	keys(m, "enter")
-	if m.cur.id != "rm-1a07d4" || badges(m) != "INSERT" {
+	if m.cur.id != "rm-1a07d4" || badges(m) != "INSERT>SELECT" {
 		t.Errorf("Enter on the current room: current %q, stack %s", m.cur.id, badges(m))
 	}
 	// Keys without a binding type nothing; the pane's extras do nothing.
-	keys(m, "esc", "left", "x", "space", "shift+up", "pgup")
+	keys(m, "left", "x", "space", "shift+up", "pgup")
 	if string(m.draft) != "" || badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != m.cur {
 		t.Errorf("unbound keys: draft %q, stack %s", string(m.draft), badges(m))
 	}
@@ -99,13 +106,13 @@ func TestCursorKeys(t *testing.T) {
 		t.Errorf("Esc in the help: stack %s", badges(m))
 	}
 	keys(m, "esc", "esc", "left", "alt+1") // ROOMS to the input, selection, ROOMS
-	if m.cur.id != "dm" || badges(m) != "INSERT" {
-		t.Errorf("Alt+1: current %q, stack %s; want dm, typing (as 1)", m.cur.id, badges(m))
+	if m.cur.id != "dm" || badges(m) != "INSERT>SELECT" {
+		t.Errorf("Alt+1: current %q, stack %s; want dm, selection mode (as 1)", m.cur.id, badges(m))
 	}
 }
 
 // The switcher over the cursor: Esc comes back to it, Enter switches and
-// goes to the input, as the cursor's Enter.
+// lands in selection mode, as the cursor's Enter (M2.4h B1, C3).
 func TestCursorSwitcher(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 100, 26, servers, ev...)
@@ -120,8 +127,8 @@ func TestCursorSwitcher(t *testing.T) {
 	keys(m, "ctrl+k")
 	keys(m, typed("rand")...)
 	keys(m, "enter")
-	if m.cur.id != "random" || badges(m) != "INSERT" {
-		t.Errorf("Enter in the switcher: current %q, stack %s", m.cur.id, badges(m))
+	if m.cur.id != "random" || badges(m) != "INSERT>SELECT" {
+		t.Errorf("Enter in the switcher: current %q, stack %s; want selection mode", m.cur.id, badges(m))
 	}
 }
 
@@ -424,18 +431,42 @@ func TestHelpFromInputPgUp(t *testing.T) {
 }
 
 // Under 60 columns Left opens the switcher in the sidebar's place, and its
-// Enter goes to the input as the cursor's does (the code review: it left
-// you in selection mode). Opened with Ctrl+K from selection mode, Enter
-// still leaves you there.
-func TestCursorNarrowEnterTypes(t *testing.T) {
+// Enter lands in selection mode as the cursor's does (M2.4h B1, C4).
+// Opened with Ctrl+K from selection mode, Enter leaves you there too.
+func TestCursorNarrowEnterSelects(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 44, 22, servers, ev...)
 	keys(m, "esc", "left", "down", "enter")
-	if badges(m) != "INSERT" || m.cur.id == "dm" {
-		t.Errorf("Left Down Enter at 44 columns: stack %s, current %q; want typing in another room", badges(m), m.cur.id)
+	if badges(m) != "INSERT>SELECT" || m.cur.id == "dm" {
+		t.Errorf("Left Down Enter at 44 columns: stack %s, current %q; want selection mode in another room", badges(m), m.cur.id)
 	}
-	keys(m, "esc", "ctrl+k", "down", "enter")
+	keys(m, "ctrl+k", "down", "enter")
 	if badges(m) != "INSERT>SELECT" {
 		t.Errorf("Ctrl+K Down Enter from selection mode: stack %s; want selection mode", badges(m))
+	}
+}
+
+// A switch keeps the mode it came from (M2.4h B1, C5): from the input,
+// Ctrl+K Enter, Alt+1–9 while typing, and Ctrl+N/Ctrl+P leave the input
+// on top, and a key types into the new room's draft.
+func TestSwitchFromInputStaysInInput(t *testing.T) {
+	servers, ev := roomServers()
+	m := shellWith(Options{}, 100, 26, servers, ev...)
+	for _, sw := range [][]string{
+		append(append([]string{"ctrl+k"}, typed("rand")...), "enter"),
+		{"alt+3"},
+		{"ctrl+n"},
+		{"ctrl+p"},
+	} {
+		was := m.cur
+		keys(m, typed("hi")...)
+		keys(m, sw...)
+		if badges(m) != "INSERT" || m.cur == was {
+			t.Errorf("%v while typing: stack %s, current %q (was %q); want the input in another room", sw, badges(m), m.cur.id, was.id)
+		}
+		keys(m, typed("x")...)
+		if !strings.HasSuffix(string(m.draft), "x") {
+			t.Errorf("%v: draft %q; want x typed into it", sw, string(m.draft))
+		}
 	}
 }

@@ -300,11 +300,9 @@ type Shell struct {
 	cursorHead bool
 	sideBuf    []bool
 
-	// The switcher (switcher.go): its query and the row with the ▶;
-	// switchToInput when Left opened it in the sidebar's place.
-	query         []rune
-	switchSel     int
-	switchToInput bool
+	// The switcher (switcher.go): its query and the row with the ▶.
+	query     []rune
+	switchSel int
 
 	// The help (help.go): its filter, typed or in use, and its scroll.
 	filter     []rune
@@ -827,11 +825,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 		for i := range min(9, len(m.order)) {
 			if n := int(k[len(k)-1]) - '0'; numberAt(i) == n {
-				if m.top() == modeRooms {
-					m.cursorGo(m.order[i].ref) // then type, as Enter (5A)
-				} else {
-					m.goTo(m.order[i].ref)
-				}
+				// The mode stays; from the cursor, selection mode, as its
+				// Enter (M2.4h B1).
+				m.cursorGo(m.order[i].ref)
 			}
 		}
 	case actSelect:

@@ -330,6 +330,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   say in the "not publishable" line that the name is a common word (or
   skip a short list of them). A hand PR (`tools/`).
 
+### Ctrl+K to a room visited earlier reads its new messages at once
+
+- **What goes wrong:** from the input, `Ctrl+K` to a room you had open
+  earlier in this run, with messages posted there since, marks all of
+  them read the moment it opens, and the "new messages" divider never
+  shows. The switch places the room on the pane's old view of it
+  (`open()`), from before the new messages; the view that brings them
+  gets no placement in input mode, so they count as read where you
+  stand.
+- **Where seen:** the M2.4h code review (2026-12-11, deferred C3),
+  reproduced on `main`; not the M2.4h change (a switch into selection
+  waits for the view that brings them).
+- **Severity:** medium: unread messages you haven't seen lose their
+  mark and their divider; nothing is lost from the room.
+- **Fix:** fix lane: a switch in input mode places the divider again
+  when the first view after it brings records past the old view, as
+  M2.4h does for selection.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1599,6 +1617,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** a convenience; nothing is lost without it.
 - **Done when:** every entry has a Kind, the check refuses one without,
   and `tools-session` and `/maintain` use it.
+
+### Side work is queued, not pushed
+
+- **What:** the chain's sessions keep turning side work into "next":
+  chain-retro step 3 asks which of a retro's proposals to make, and a
+  handoff's next prompt can name a side item ("after this, separately:
+  ..."). It is unclear how that priority is decided. Decided by the
+  user, 2026-12-11.
+- **Proposal:** chain-retro step 3 stops asking which changes to make:
+  the proposals wait for the sweep, and only one that would stop the
+  same slice's next run is raised. chain-sweep is where the user chooses
+  proposals; the chosen ones become ranked tooling items here, the rest
+  stay open or are declined. handoff's next prompt names only the
+  current work's next step or the top of a queue, and queues anything
+  else instead of prompting it.
+- **Why later:** a tooling PR (`.claude/skills/`), outside a slice's
+  PR; the habit applies from now on.
+- **Done when:** the chain-retro, chain-sweep and handoff skills say so,
+  and a retro or a handoff after it asks nothing about side work.
 
 ## When the phone can reach the Pi
 

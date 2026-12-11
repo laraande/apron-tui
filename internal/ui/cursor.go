@@ -11,7 +11,9 @@ import (
 // ROOMS mode with a ▶ cursor on the current room. Up/Down and k/j move it,
 // g/G go to the ends; moving switches nothing, so a room passed is neither
 // opened nor marked read (D§4.5, N91). Enter (and 1–9) switch and leave you
-// typing in the new room; Right or l go back to the messages without
+// in selection mode in the new room: a switch keeps the mode it came from,
+// and the cursor sits over selection (slice M2.4h, B1; this replaced the
+// mockup's decision 5); Right or l go back to the messages without
 // switching; Esc and i go to the input. The reverse-video bar stays on the
 // current room. Under 60 columns there is no sidebar, and Left opens the
 // switcher instead.
@@ -50,8 +52,8 @@ func (m *Shell) cursorKey(a action) tea.Cmd {
 	if a == actRooms {
 		switch {
 		case sidebarWidth(m.width) == 0:
+			// Its Enter keeps selection mode, as the cursor's (M2.4h B1).
 			m.openSwitcher()
-			m.switchToInput = true // its Enter goes to the input, as the cursor's
 		case m.index(m.cur) >= 0:
 			m.setCursor(m.cur)
 			m.push(modeRooms)
@@ -91,11 +93,15 @@ func (m *Shell) cursorKey(a action) tea.Cmd {
 	return nil
 }
 
-// cursorGo switches to ref from the sidebar and goes to the input, as
-// chat clients do (the mockup's decision 5).
+// cursorGo switches to ref from the sidebar and leaves the cursor for
+// selection mode in the new room (M2.4h B1): the cursor sits over
+// selection, and a switch keeps the mode. open places the selection
+// (unread.go, B2).
 func (m *Shell) cursorGo(ref roomRef) {
 	m.goTo(ref)
-	m.toInput()
+	if m.top() == modeRooms {
+		m.pop()
+	}
 }
 
 // cursorFollows puts the cursor on the current room after Ctrl+N or
