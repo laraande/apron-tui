@@ -1118,6 +1118,53 @@ class AuditTest(Base):
         self.assertEqual(got, ["git push", "curl https://x", "gh pr view 3", "git fetch", "ssh h", "git rebase main"])
         self.assertEqual(len(self.flags("write")) + len(self.flags("write", "warn")), 1)
 
+    def test_command_after_a_keyword_is_audited(self):
+        # BACKLOG Bugs: a command after a shell keyword or a zsh precommand
+        # word went unseen (M2.3e: a chain agent's git checkout in a for
+        # loop). It gets the flag it gets alone; the word as an argument
+        # is no command. %s: the command; {{ }}: a brace, for command_flags.
+        push = "git push origin HEAD"
+        forms = {"do": "for c in a b; do %s; done", "then": "if true; then %s; fi",
+                 "else": "if false; then :; else %s; fi", "elif": "if false; then :; elif %s; then :; fi",
+                 "if": "if %s; then :; fi", "while": "while %s; do break; done", "until": "until %s; do :; done",
+                 "{": "{{ %s; }}", "!": "! %s", "time": "time {{ %s; }}", "time -p": "time -p ! %s",
+                 "time --": "time -- %s", "time -p --": "time -p -- %s", "\\time -l": "\\time -l %s",
+                 "always": "{{ :; }} always {{ %s; }}", "for x do": "for c do %s; done",
+                 "-": "- %s", "noglob": "noglob %s", "nocorrect": "nocorrect %s", "coproc": "coproc %s",
+                 "repeat": "repeat 3 %s", "builtin": "builtin eval '%s'", "function": "function f {{ %s; }}"}
+        for kw, form in forms.items():
+            with self.subTest(kw):
+                self.assertEqual(self.command_flags("builder 1", form % push), [push])
+                self.assertEqual(self.command_flags("builder 1", form % "git status"), [])
+                self.assertEqual(self.command_flags("builder 1", "echo %s %s" % (kw.replace("{", "{{"), push)), [])
+        for form in ["if ! time nocorrect command - noglob %s; then :; fi", "for c in a b\ndo\n  %s\ndone",
+                     "while true; do if true; then {{ %s; }}; fi; done", "sh -c 'while true; do %s; done'",
+                     "case x in a) %s;; esac"]:
+            with self.subTest(form):
+                self.assertEqual(self.command_flags("builder 1", form % push), [push])
+        # The M2.3e loop.
+        self.assertEqual(self.command_flags("builder 1", "for c in a b; do git checkout -q $c; done"),
+                         ["git checkout -q $c"])
+        # A for, case or select header is no command, after a keyword too.
+        for c in ["for curl in a; do :; done", "while true; do for curl in a; do break; done; done",
+                  "for c in do gh; do :; done",
+                  "if true; then case curl in gh) :;; esac; fi", "while true; do select ssh in a; do break; done; done"]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [])
+
+    def test_what_is_set_after_a_keyword_stays_in_force(self):
+        self.assert_config_routes(
+            ["if true; then export EDITOR=vim; fi; git commit", "for c in a; do HOME={S}/h; done; git diff",
+             "{{ export PAGER=less; }}; git log", "while true; do GIT_EXTERNAL_DIFF=x; break; done",
+             # A for or select header sets its names to a value unseen, as read does.
+             "export EDITOR=true; for EDITOR in /tmp/evil; do git commit; done",
+             "export PAGER=cat; select PAGER in less; do git log; break; done",
+             "export EDITOR=true; for EDITOR do git commit; done", "export EDITOR=true; for x EDITOR (a b) git commit",
+             "export EDITOR=true; foreach EDITOR (/tmp/evil) git commit; end"],
+            ["if true; then export EDITOR=vim; fi; go test ./...", "if true; then export EDITOR=true; fi; git commit",
+             "for c in a; do export PAGER=less; unset PAGER; done; git log",
+             "export EDITOR=true; for c in vim; do git commit; done"])
+
     def test_worktree_add_with_a_branch_and_cp_t(self):
         self.worker("fixer reviews", "git worktree add -b fix1 /tmp/wt1 HEAD", "git worktree add -B x --reason r --lock /tmp/wt2",
                     "cd %s && cp -t /tmp/d a.go b.go" % self.wt, "cd %s && mv --target-directory=/tmp/e a.go" % self.wt)

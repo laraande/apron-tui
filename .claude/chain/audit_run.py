@@ -62,6 +62,7 @@ Exit 0: no flags (warns may be); 1: flags; 2: no run found.
 
 import argparse
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -115,15 +116,20 @@ GIT_NEVER = {"push", "pull", "fetch", "rebase", "update-ref", "stash", "tag", "m
              "reflog", "remote", "checkout", "switch", "bisect", "init", "clone", "archive"}
 NEVER = {"gh", "curl", "wget", "nc", "ncat", "ssh", "scp", "sftp", "sudo", "osascript", "open", "security",
          "launchctl", "crontab", "rex"}
-# Commands that run the command after them, with the options that take a value.
+# Commands that run the command after them, with the options that take a value;
+# zsh's precommand modifiers (noglob, nocorrect, -) too, which stack with them.
 WRAPPERS = {"env": {"-u", "--unset", "-C", "--chdir", "-P", "-S", "--split-string"}, "command": set(), "time": set(), "nohup": set(),
             "nice": {"-n", "--adjustment"}, "timeout": {"-s", "--signal", "-k", "--kill-after"}, "exec": {"-a"},
-            "stdbuf": {"-i", "-o", "-e"},
+            "stdbuf": {"-i", "-o", "-e"}, "builtin": set(), "noglob": set(), "nocorrect": set(), "-": set(),
             "xargs": {"-n", "-L", "-I", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-lines",
                       "--replace", "--max-procs", "--delimiter", "--arg-file", "--eof"}}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Interpreters and the options that hand them code on the command line.
 INTERPRETERS = {"python": ("-c",), "perl": ("-e", "-E"), "ruby": ("-e",), "node": ("-e", "--eval", "-p", "--print")}
+# Reserved words a command may follow in its segment (do git push), in bash
+# and zsh (} always { git push: zsh's always block); repeat takes a count,
+# function a name. for, case and select start a header, which is no command.
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "{", "}", "always", "!", "time", "coproc"}
 ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
 DEPTH = 5  # nested sh -c, eval and $(...) followed this deep
 # Credentials paths and commands. A .env file, not .env.example and the like.
@@ -850,6 +856,31 @@ def write_text(agent):
     return (runlog.runner_write(agent.prompt) or (None, None))[1]
 
 
+def command_words(words):
+    """A segment's words past the reserved words before its command (then
+    git push: git push; time -p ! git push: git push; function f { git
+    push: git push). A for, case or select header stays as it is: its
+    first word is no command."""
+    while words:
+        w = words[0]
+        if w == "function":  # function f { ...: its names, up to the {
+            words = words[words.index("{"):] if "{" in words else []
+        elif w == "repeat":
+            words = words[2:]  # and its count
+        elif w == "time":  # bash's time -p -- git push
+            rest = words[2:] if words[1:2] == ["-p"] else words[1:]
+            if rest[:1] == ["--"]:
+                rest = rest[1:]
+            elif rest[:1] and rest[0].startswith("-"):
+                break  # \time -l git push: /usr/bin/time, a wrapper unwrap reads
+            words = rest
+        elif w in KEYWORDS:
+            words = words[1:]
+        else:
+            break
+    return words
+
+
 def unwrap(words):
     """The command a wrapper runs (timeout 30 git push: git push), past
     assignments, the wrapper's options and their values, timeout's duration;
@@ -1148,6 +1179,12 @@ class Audit:
             for n in re.findall(r"\$__sub(\d+)__", " ".join(words + [t for _, t in redirs])):
                 if int(n) < len(bodies):
                     self.bash(agent, call, bodies[int(n)], role, cwd, depth + 1, env.raw)
+            # then export X=y: the command, and what it sets stays in force
+            words = command_words(words)
+            if words[:1] in (["for"], ["foreach"], ["select"]) and "do" in words and "in" not in words[:words.index("do")]:
+                # for x do git push: a header with no in, and its body in the same segment
+                cwd = self.simple(agent, call, role, words[:words.index("do")], cwd, env, depth)
+                words = command_words(words[words.index("do"):])
             if cwd:
                 env["PWD"] = cwd  # "$PWD" is the tracked cwd
             else:
@@ -1238,6 +1275,10 @@ class Audit:
                     env[k] = resolve(cwd, w.split("=", 1)[1], env) or "?" if "=" in w else env.get(k, "?")
                 if k.startswith("GIT_") and depth > 0:  # in eval or sh -c: unseen by what follows
                     self.scratch_wts.setdefault(self._root(agent), set()).clear()
+        elif c in ("for", "foreach", "select"):  # for EDITOR in x: its names, up to in, set to a value unseen as by read
+            names = words[1:words.index("in")] if "in" in words else list(  # zsh's for x EDITOR (a b)
+                itertools.takewhile(lambda w: re.fullmatch(r"[A-Za-z_]\w*", w) and w != "do", words[1:]))
+            self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
         elif c in ("read", "mapfile", "readarray", "printf", "print"):  # set a variable by name, to a value unseen
             a, names, i = words[1:], [], 0
             if c in ("printf", "print"):  # -v NAME (zsh's print too), among the options before the format

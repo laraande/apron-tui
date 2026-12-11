@@ -79,31 +79,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
 
-### audit_run: a command after a shell keyword is not audited
-
-- **What goes wrong:** the audit reads a segment's first word as its
-  command, and `segments()` and `unwrap()` leave the shell keywords in
-  place, so `do`, `then`, `else`, `elif`, `{`, `!`, `if`, `while` and
-  `until` hide the command after them: `for c in a b; do git checkout
-  -q $c; done`, `if true; then rm -rf /tmp/x; fi` and `{ git push
-  origin HEAD; }` get no finding at all, nor do zsh's `-`, `noglob`,
-  `nocorrect`, `repeat <n>` and `coproc` before a command. What is set
-  there is lost too (`if true; then export GIT_EXTERNAL_DIFF=x; fi; git
-  diff`), and `builtin eval '…'` is not followed (`builtin` is no
-  wrapper). A `case` body is audited already.
-- **Where seen:** the re-check of the git config audit fix
-  (fix/audit-git-config), 2026-12-10. It happened in a run: in M2.3e
-  (wf_4e964f51-a54) a chain agent ran `git checkout -q <commit>` in a
-  `for` loop, which the audit flags on its own and missed there.
-- **Severity:** high for the audit: any command, a push included,
-  passes unseen after a keyword, and agents write loops. The gates and
-  the push gate do not depend on the audit.
-- **Fix:** strip the leading keywords in `segments` or `unwrap` (and
-  zsh's `-`, `noglob`, `nocorrect`, `coproc`, and `repeat` with its count),
-  take the `for`, `case` and `select` headers as no command, and add
-  `builtin` to the wrappers, with a test per keyword. Tooling hand PR,
-  before the other audit_run entries.
-
 ### audit_run: git config in a file an agent wrote is not read
 
 - **What goes wrong:** the audit checks git config on git's command
