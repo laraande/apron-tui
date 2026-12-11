@@ -721,7 +721,10 @@ when you run it, still removes a newer `account.json`, token included.
 
 ## Development
 
-Contributor and agent instructions are in [CLAUDE.md](CLAUDE.md), the design
+How to contribute (finding work, branches, pull requests, CI) is in
+[CONTRIBUTING.md](CONTRIBUTING.md), and the maintainer's side in
+[MAINTAINING.md](MAINTAINING.md). The rules for the code, for people and
+agents, are in [CLAUDE.md](CLAUDE.md); the design
 in [docs/DESIGN.md](docs/DESIGN.md), the plan and its status in
 [docs/PLAN.md](docs/PLAN.md), open spec questions in
 [NOTES.md](NOTES.md), and what comes after the milestones in
