@@ -49,7 +49,10 @@ items are fixed or hidden. Then go to step 2.
      listed: entries titled "(the user decides)", those under "After
      M5" or "When the phone can reach the Pi" (they wait for it), and
      a chore whose work is in `internal/` or `cmd/` (a refactor rides
-     with the slice or fix that next changes that code).
+     with the slice or fix that next changes that code), and a chore
+     no area in step 3's table covers (a NOTES answer, a terminal
+     recording, a repo or org move: those need the user, a device or a
+     spec review, not a tools session).
 2. **Rank:** first the item the newest "Next tools item recommended"
    line of the `session-scope-tools` memory names (if it is still in
    BACKLOG at `origin/main`); then the Bugs by **Severity** (high, medium, low; BACKLOG
