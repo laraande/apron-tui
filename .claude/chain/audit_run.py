@@ -66,6 +66,12 @@ variable ($G push), and anything the shell builds at run time. A
 target holding a variable the command didn't set is a warn. A clean audit
 is not proof that nothing else happened.
 
+Each builtin a check parses gets test cases for its look-alike forms:
+clustered and valued options, its printing and unsetting forms, and an
+option-like word after an operand (printf's -v after the format, which
+sets nothing)
+(docs/review/STANDARDS.md, "Scripts and hooks").
+
     audit_run.py [<out>] [--run wf_<id>] [--json] [--projects DIR]
 
 Exit 0: no flags (warns may be); 1: flags; 2: no run found.

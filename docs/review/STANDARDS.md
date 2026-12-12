@@ -25,11 +25,15 @@ reach the chain's builder as a prompt line, named in its "Checked by".
 ## Tests
 
 - A fix tests each case it newly reaches, the unchanged ones too: a case whose behavior stays the same but whose path now runs through new code (a new load, a new branch or check before it) gets a test set up so the case reaches that code; that test may pass before the fix. Checked by: none (fix-brief step 2 for a fix brief, tools-session step 4a for a hand PR, pr-ready step 3 for a review's fix; a reviewer looks for it). (patterns/case-fix-newly-reaches-test, adopted 2026-12-11)
+- A regression test builds the case its comment cites, in that case's shape (the same input kind, the same path): a comment naming one case over a body that tests another is rewritten or the body changed. Checked by: none (a reviewer reads each regression test's comment against its body). (patterns/regression-test-comment-names-case, adopted 2026-12-12)
+- A static scan for a path's readers or writers has a test seeding each form the repo uses to name that path (a string literal, a `filepath.Join` of separate names, a constant), found by grep before the tests are written. Checked by: none (a reviewer greps for the forms the tests leave out). (patterns/static-scan-readers-recognizes-some, adopted 2026-12-12)
 
 ## Scripts and hooks
 
 - A script that acts on remote state (a branch on origin, a pull request) asks for it fresh: from the remote's refs right after a `git fetch --prune`, or from `git ls-remote` or `gh`. Where it reads local refs without a fetch, it says so and how to refresh them. Checked by: none (tools-session step 4b; a reviewer looks for it). (patterns/local-copy-remote-state-taken, adopted 2026-12-12)
 - A script that parses git's output takes paths from its `-z` form, never from text lines, and its tests feed it a path with a space, a binary change and a mode-only change. Checked by: none (tools-session step 4b; a reviewer looks for it). (patterns/git-output-parsed-text-handles, adopted 2026-12-12)
+- A script or hook that parses a shell builtin (the run audit, the push and PR gates) has test cases for its look-alike forms: clustered and valued options, its printing and unsetting forms, and an option-like word after an operand (`printf`'s `-v` after the format, which sets nothing). Checked by: none (`.claude/chain/audit_run.py`'s docstring says it; the gates' docstrings don't, so a reviewer looks for it there). (patterns/audit-check-misreads-shell-builtin, adopted 2026-12-12)
+- A checker reports every subprocess failure the same way, as a problem line, never as a traceback beside sibling calls that return one (no `check=True` whose `CalledProcessError` reaches the top uncaught). Checked by: none (a reviewer reads each subprocess call of a changed checker). (patterns/script-subprocess-failure-raises-traceback, adopted 2026-12-12)
 
 ## Docs
 
@@ -38,7 +42,9 @@ reach the chain's builder as a prompt line, named in its "Checked by".
 - A BACKLOG entry has the fields the BACKLOG intro lists for its section, whoever writes it (a person, a skill, the fixer). Checked by: archtest TestBacklogFields. (patterns/new-backlog-item-without-fields, adopted 2026-12-12)
 - A change to how something behaves updates, in the same PR, every guide that describes the old behavior (the guides and the records left alone: pr-ready step 0): grep them for its old wording and names. Checked by: none (pr-ready step 0 and the slice-build builder grep before the reviews; a reviewer greps again, and the fixer fixes it whatever its kind). (patterns/user-doc-keeps-claim-change, adopted 2026-12-11)
 - A guide points to a rule's home (CLAUDE.md, a skill, the BACKLOG intro, this file) instead of restating it. A restatement kept for its reader (a skill an agent reads alone) is checked against its home in every PR that changes either. Checked by: none (a reviewer greps the rule's home for what the guide says). (patterns/guide-restates-rule-claude-md, adopted 2026-12-12)
+- A summary or verdict line (a review's, a retro's, a PR's) agrees with each section below it: re-read it against them before the commit, or for a PR description before the PR opens. Checked by: none (a reviewer reads the summary last). (patterns/summary-line-contradicts-detail-below, adopted 2026-12-12)
 
 ## Skills
 
 - A skill, doc or prompt that sends its reader to a section names the section as its heading or item reads, in quotes after the file (`docs/CHAIN.md, "Safety"`), and a renamed section takes every reference with it. Checked by: archtest TestDocSectionsExist for quoted names in the living docs and in the scripts and prompts under `.claude/`; TestDocPathsExist for the backticked paths; none for a name without quotes (a reviewer looks for it). (patterns/skill-names-doc-section-repo, adopted 2026-12-12)
+- A skill's or script's check comes after the last step that writes what it checks, or is repeated there. Checked by: none (a reviewer finds, for each check, the steps that write its input). (patterns/check-runs-before-parts-written, adopted 2026-12-12)

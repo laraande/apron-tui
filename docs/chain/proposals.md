@@ -94,6 +94,7 @@
 | R90 | A pr-ready review line: each allow-list entry or exception a PR adds is named where the rule is stated | code-review prompt in pr-ready step 2 | patterns/exception-not-named-with-rule | 3 | applied #220 |
 | R91 | A template in a skill names each case it covers (`<fix\|chore>/<slug>`) (one instruction with R61, R62) | the review prompts, `.claude/skills/` | patterns/skill-template-hard-codes-one-case | 3 | applied #220 |
 | R92 | A user-guide sentence about a behavior holds in every case the brief gives it, or names the exception (one instruction with R61, R62) | the review prompts | patterns/user-doc-simpler-than-rule | 3 | applied #220 |
+| R93 | A behavior pinned by a test in one mode or path names the twin test whose checks the new one's test repeats, in briefs and hand PRs | `.claude/skills/slice-brief/SKILL.md`, `fix-brief`, tools-session step 4a | patterns/test-twin-checks-less | 3 | open |
 
 ## Swept
 
