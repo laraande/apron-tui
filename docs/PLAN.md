@@ -61,9 +61,9 @@ and adds something the user can run or check.
 | **M2.2** | `internal/render` (markdown, goldens) + TUI read-only: welcome screen, sidebar, message pane, unread marks — sliced | Run `apron-tui` in rex and watch rooms | done |
 | **M2.3** | Input + send + outbox states (pending/failed/retry), paste handling, in-UI sign-in, and asking before an insecure connection (N79) — sliced | Chat for real | done |
 | **M2.4** | History paging, gap rows, read cursors, reconnect states in the status bar, the server panel and log (DESIGN §8.13), view overlay (with who reacted, agreed on the M2.2d mockup), mouse (D2; with taps on reactions, the reply quote, and the newer row, DESIGN §8.1; the `(edited)` tap waits for the earlier versions in docs/BACKLOG.md), authors shown from the kept user object (spec 3.3.1, NOTES N86; the room view carries no users yet), the server's notice log for room-less notices (N89), a pane scrolled back stays where it is past the memory limits, the middle dropped as a gap (N92 target) — sliced | Scroll back; drop the connection; tap on the phone | in progress |
-| **M3.x** | After the M2 review (see Next). One PR each: commands + completion; mentions; replies; edit/delete; reactions; threads; typing — sliced | Each feature as it lands | next |
-| **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds; VT pre-filter + terminal embeds; notifications; member list + status — sliced | Each feature as it lands | next |
-| **M5** | `pipe`; `send` | Stream a command into a room; post a message or a file from a script | next |
+| **M3.x** | After the M2 review (see Next). One PR each, checkpoints first: checkpoints (saved, not resumed); commands + completion, with rooms not joined and room management; mentions; replies; edit/delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count — sliced | Each feature as it lands | next |
+| **M4.x** | One PR each: upload embeds (the card, `/upload`); append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
+| **M5** | `pipe`; `send`; `login --qr` (in M2 instead if OSC 52 doesn't reach the phone) | Stream a command into a room; post a message or a file from a script | next |
 
 After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
@@ -305,7 +305,7 @@ fail on a Status that starts otherwise.
 | **b** read cursor at gaps | `R` does not move past a gap and no `read_message_id` is sent; `m` on a gap, failure or older row marks read past it (DESIGN §4.5); `/read` and `/read all` as local commands | item 10 [V-UX-5] | done; brief `docs/briefs/M2.4b.md`, no mockup; closes the R-at-gap part of item 10 [V-UX-5]: `R` is held back while a gap, older or failure row lies after the message at `R` (N120), the status bar says `unread messages above are not loaded · /read marks this room read` (under 60 columns, `not loaded above · /read`), and it moves once the parts join; `m` in selection mode on a selected gap, older or failure row and `/read` mark the room read, `/read all` every room of its server, both local and never sent as a `command` (N116); no `read_message_id` is sent before M3.x | #206 |
 | **c** memory limits and history loss | N92's target: a pane scrolled back stays where it is on a server with `history`, the middle dropped as a gap that loads again (a trim in the middle that keeps I1 and C); the two DESIGN §4.4 gaps above, each with a DESIGN sentence and tests; from the M2.4a2 spec review: the gap row's `not available` once `history` is gone (it reads `not loaded: … · messages above may be out of date` and sends nothing until then), and the older row of a tracked room at the memory limit, which reads `scroll up to load` while the client drops the ask (DESIGN §4.6's `memory limit reached` row) | N92 (interim → target); the two deferred §4.4 gaps | next | |
 | **d** reconnect states | Two refactor PRs first, from the 2026-12-10 repo health review (docs/health/2026-12-10-m2.4.md), after c with no slice branch open on `internal/ui`. **pre-d1** (health #4), no behavior change: `ui/view.go` split into `ui/line.go` (glyphs, styles, `seg`, `line`), `ui/sidebar.go` and `ui/statusbar.go`; `(*Shell).status` split into three steps (what stands on the left, the hints of the mode on top, fitting the parts into the width); `ui/status.go` (the OSC 7501 record) renamed `ui/record.go`; the goldens unchanged byte for byte. **pre-d2** (health #6), one wording for a server's wait and text: `waitText` dropped, and status and mute errors say a `retry_after` wait as `untilWords` does (`errText` a `Shell` method from now plus the wait): `try again in 5s`, `in 2m 00s`, `at 14:52`, where they said `in 5 s`, `in 2 min`, `in 15 min` (agreed 2026-12-10); one function in `ui/servertext.go` cuts a server's message, sanitized first, at 200 characters (199 and `…`) for a failed post, a failed page and now status and mute errors; their goldens and a hand-check scenario. Then d itself: the status bar of DESIGN §5.1: `reconnecting in 12s (reason) · Ctrl+T now`, `reconnected 14:02 (1012 service restart)` for a minute; `/reconnect` beside `Ctrl+T`; an id-less `denied` as the signed-out reason; the long cases of `(*Shell).roomEvent` (`RoomsListed`, `SignedIn`, `StateChanged`) a method each, as d adds to `StateChanged` (health review 2026-12-10, #5; docs/BACKLOG.md "Named steps in four long functions") | item 21 [UX-23]; item 30 (id-less `denied`); item 29 by hand: network down for two minutes and a day | next | |
-| **e** server panel and log | DESIGN §8.13: one overlay per server, its top and the server log (local times, connection events, a restart told from a drop); room-less notices to the log, replacing N89's interim placement; where N93's errors go decided at the start | item 21 (the panel and log: 1012 and a drop as different lines with their times, a hostile-data test over every line, an address shown without its query); N89 | next; mockup first | |
+| **e** server panel and log | DESIGN §8.13: one overlay per server, its top (with the server's `description`, added 2026-12-11) and the server log (local times, connection events, a restart told from a drop); room-less notices to the log, replacing N89's interim placement; where N93's errors go decided at the start | item 21 (the panel and log: 1012 and a drop as different lines with their times, a hostile-data test over every line, an address shown without its query); N89 | next; mockup first | |
 | **f** view overlay | `v`: the message as drawn, removed characters as placeholders (`⟨U+202E⟩`, decision 6), who reacted (M2.2d mockup); authors from the kept user object, the room view carrying users (spec 3.3.1) | item 21 [UX-4] view golden; N86 | next | |
 | **g** mouse | DESIGN §8.1 and D2: capture on by default (`mouse` in `config.toml`), wheel and swipe scroll, taps on sidebar rows, rows (a second tap is `Enter`) and the input; taps on a message's reactions (`v` at who reacted), reply quote and the newer row; `Ctrl+Y` and `/mouse` toggle it, the hint follows; overlays turn capture off. The `(edited)` tap waits for the earlier versions (docs/BACKLOG.md; DESIGN §8.1 "once they exist") | item 24 [D2]; item 29 by hand: swipe and tap on the phone | next; mockup first | |
 
@@ -318,9 +318,10 @@ fail on a Status that starts otherwise.
   2. A design review by the `spec-architect` agent, briefed with DESIGN, PROTOCOL.md and the open NOTES rows. It checks whether the package boundaries of DESIGN §2 still hold (and the packages §2 does not list, such as `debuglog`), where the code drifted from DESIGN, which interim answers have piled up into design debt, and whether the reconnect and recovery model is still the simplest that works. It goes in `docs/reviews/`, beside the earlier design reviews, with decisions for the user.
   3. First, the refactors the 2026-12-10 repo health review accepted (docs/health/2026-12-10-m2.4.md), one PR each, so the reviewers read the result: **#2** `client/session.go` and `client/recover.go` split by topic (about eight files) with a `client/doc.go` that traces a frame from the socket to the screen and names which `ui` handler takes which event; a live message decoded once (`messageFrame`, `applyMessage`, `liveApply`); one classifier for a history reply and its waits (`historyReply`/`loadReply`, `retryAfter`/`loadRetryAfter`, N65); with no slice branch open on `client`, and the spec-architect review (reconnects, history). **#1** one set-up for the commands before M5's `pipe` and `send`: `resolveServer`, `openDebug`, `checkName` with an exported `sanitize.HasControl`, and `persist.OpenPositions` for the UI's and `tail --resume`'s positions file (`loadAccount` comes earlier, with the `tail --save` bug fix in docs/BACKLOG.md Bugs); sign-in paths, so the conformance run. Then a code review of every package, run as a Claude Code workflow (the Workflow tool) of under 10 agents, which the user starts. One reviewer per group, each briefed on how its code is used: `proto` and `store`; `client`; `auth`, `persist`, `config` and `debuglog`; `sanitize`, `render`, `out` and `notify`; `ui`; `cmd/apron-tui` and `cmd/apron-conform-adapter`. Packages that M2.3 and M2.4 add join their group. Then one pass over the seams (client↔ui messages, store invariants, every place server bytes come in), and one security pass against CLAUDE.md's Security rules: tokens never logged and redacted in `--debug`, files mode 0600, OAuth `state` and PKCE.
   4. The fixes go in as small PRs, as any others.
-- **M3.x** Commands and completion; mentions; replies; edit and delete; reactions; threads; read cursor sync; typing.
-- **M4.x** Upload embeds (the card and `/upload`); append embeds; VT pre-filter and terminal embeds; notifications; member list and status.
-- **M5** `pipe` and `send`.
+- **Owed from M2.2 and M1**, before the M2 review: the sign-in screen renders `server.welcome` as CommonMark (Design coverage, M2 item 21); README's zellij note (DESIGN V-UX-15); the hand check of `tail` on the user's server with a passkey (M1 item 18).
+- **M3.x** Checkpoints first, at the user's request (2026-12-11); then commands and completion, with rooms not joined and room management; mentions; replies; edit and delete; reactions; threads; read cursor sync; idle status; typing; links; the window title count.
+- **M4.x** Upload embeds (the card and `/upload`); append embeds, with `actions` embeds; VT pre-filter and terminal embeds; notifications; member list and status, with room descriptions.
+- **M5** `pipe`, `send` and `login --qr` (in M2 instead if OSC 52 doesn't reach the phone).
 
 After M5: `docs/BACKLOG.md`.
 
@@ -398,7 +399,8 @@ places lists each part.
     - `Ctrl+K` among joined rooms: done #57 (`TestSwitcherKeys`, `TestSwitcherStartsOnPreviousRoom`, `TestSwitcherMatch`);
     - loading rows and `…` counts [UX-19]: `…` done #57 (`TestSidebarGolden`, `TestRoomEvents`, `TestRoomRecovered`); rows done #68 (`TestStateRowsGolden/loading`);
     - reconnect status shows the reason [UX-23]: open (M2.4d);
-    - the server panel and log, a restart told from a drop (DESIGN §8.13): open (M2.4e).
+    - the server panel and log, a restart told from a drop, the server's `description` (DESIGN §8.13): open (M2.4e);
+    - `server.welcome` rendered on the sign-in screen (DESIGN §7.2): open (Next, owed from M2.2).
 22. Paste and line endings [UX-9, V-UX-3]: typed line endings, and drafts holding `\n` only: done #116 (`TestTypedLineEndings`, `TestSetReturn`); paste and bursts: done #117 (`TestPasteThreeLinesSendsNothing`, `TestPasteAsksOver20Lines`, `TestBurstCRLFOnceEnhanced`).
 23. Unread `●`, bell; focus and idle rule [UX-25, UX-6, V-UX-6]: `●`, focus and idle rule done #70; the bell done #72 (`TestBell`, `TestLimiterBusyRoom`; the full UI test of 1 000 mentions stays in M4 [S-L7]).
 24. Mouse [D2]: open (M2.4g).
@@ -423,9 +425,18 @@ All open, for the M3.x PRs (sliced when M3 starts):
 8. `o` view and copy limits [V-S-7, V-UX-9].
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4, S-L9].
-11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14]; thread mark from `T` [P-m5].
+11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14]; the thread mark from `T`: item 13.
 12. Mode goldens, popup keys, `up_edits_last`, folding [UX-4, UX-16, UX-13, decision 1, UX-N-e].
-13. By hand: OSC 52 from `y` and `o`; `Esc` delay.
+13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in `state.json` (N101), never a resume point (D§6.2); a thread's changed mark from `T` [P-m5].
+14. Rooms not joined, with commands: listed in the switcher and joined on Enter, with `rooms` (spec 4.2.1).
+15. Room management, with commands: create, rename, describe, add and remove people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4; open: N124, N126).
+16. Idle status with `status` (spec 4.5.3, N107).
+17. Links: copy a room or message link without the address's query (spec A.4; open: N125); `/log` or `/server`; `#room_id` with its title (spec A.3).
+18. The unread count in the window title, opt-in with `title_unread` (D§8.1, UX-N-f).
+19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and `status.json`'s idle cases.
+20. By hand: OSC 52 from `y` and `o`; `Esc` delay.
+
+Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4
 
@@ -443,7 +454,12 @@ All open, for the M4.x PRs:
 9. `Ctrl+U` members or delete line [decision 9].
 10. `tail` sends `status {idle: 0}` (D§8.9).
 11. Memory limits under load [S-M9, V-S-6].
-12. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.
+12. Room descriptions in the member list overlay (spec 4.2).
+13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
+14. The session fixtures D§6.8 holds until M4.
+15. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.
+
+Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.
 
 Also from M1: an error from a failed GET or PUT holds no URL path or query [S-M7].
 
@@ -461,3 +477,4 @@ All open, for M5:
 8. Retry with the same `id`; delete-and-repost [P-m10, N18].
 9. Output copied locally; `Ctrl+C`; exit status [UX-26].
 10. `send` with text and files [S-M7, D3].
+11. `login --qr`, or in M2 if OSC 52 doesn't reach the phone (D§7.3, UX-2; added 2026-12-11, from the same pass).

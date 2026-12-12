@@ -220,6 +220,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
+| N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | (at the room management slice) | open; found in the plan PR's spec review, 2026-12-11 |
+| N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
+| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3264,6 +3267,42 @@ the client.
   message, a conservative hold that `/read` or `m` releases.
 - Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged);
   `TestN123_OlderRowHoldsWithNothingMissing`.
+
+### N124. A room asked for as private that comes back without `private: true` (§4.2.4)
+
+§4.2.4: when a client asks `room_set` for a private room and the `joined`
+record lacks `private: true`, "the client tells the user, and does not use
+the room". The room still exists, and the client cannot delete it. Found by
+the spec review of the plan PR that gave room management its M3 place.
+
+- Question (upstream): should the client leave the room (`room_leave`), keep
+  it hidden, or show it marked as not private? Does the spec mean the server
+  may have created a public room the user is now in?
+- Interim: none yet; decided at the room management slice's start.
+
+### N125. The `server` value of a copied link when the address's query holds a secret (§A.4; D§8.13)
+
+A copied link (§A.4) names the server by its address. D§8.13 shows an
+address without its query, which may carry a secret, and tokens never go
+in URLs. A link without the query may not reach the same server. Found by
+the same spec review.
+
+- Question (ours): (a) copy the address without its query, and say so when
+  one was dropped; (b) refuse to copy a link for such a server; (c) another
+  rule.
+- Interim: none yet; decided at the links slice's start.
+
+### N126. Learning in advance whether `room_join {user_id}` is supported (§4.2.2)
+
+§4.2.2 makes adding someone to a room (`room_join {user_id}`) optional: a
+server without it answers `unsupported`. No capability announces it, so a
+client can only offer the action and report `unsupported`. Found by the
+same spec review.
+
+- Question (upstream, clarification needed): should a capability, or a
+  field of the room record, say whether a user may add others?
+- Interim, until answered: offer it with `rooms`, and show `unsupported`
+  when the server answers it (D§12 M3, room management).
 
 ## Closed
 
