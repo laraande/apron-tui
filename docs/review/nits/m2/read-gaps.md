@@ -11,4 +11,4 @@
 - 9 fixed [notes-applies-spec-term-loosely]: N116 said `/read` will "match a request", though `activity` is a notification (spec nit)
 - 10 fixed [plan-row-scope-status-left]: PLAN row b had no PR number (spec nit; added once the PR exists)
 - 11 deferred [command-split-joins-lines]: a two-line draft `/read` + `all` runs as `/read all`, as `/set` does already; BACKLOG bug entry (K4)
-- 12 deferred [mark-count-includes-unmarked]: `/read all` counts rooms whose R moved though they showed no mark; asked of the user (K2)
+- 12 fixed [mark-count-includes-unmarked]: `/read all` counted rooms whose R moved though they showed no mark; the user chose to count only rooms that showed one (K2)
