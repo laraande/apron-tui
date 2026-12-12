@@ -6,7 +6,8 @@ Reviewers, people and agents, read this before a review; a finding
 against one of these rules cites it.
 
 A rule is one line: the rule, the check that enforces it (or "none":
-a reviewer looks for it), and the pattern it came from:
+a reviewer looks for it), and the pattern it came from. A made-up
+example (no such rule or check exists):
 
     - Each table case runs in t.Run. Checked by: archtest TestTableCasesInRun. (patterns/table-test-runs-cases-without, adopted 2026-12-20)
 
@@ -30,7 +31,7 @@ None adopted yet.
 
 ## Docs
 
-- A BACKLOG item goes under the section whose heading it fits: only bugs go under "Bugs", and an item tied to the first release, to the phone reaching the Pi, or to after M5 goes in that section, not under "Any time (small, independent of the milestones)". Checked by: none (the BACKLOG intro says it; a reviewer looks for it). (patterns/backlog-item-filed-under-section, adopted 2026-12-11)
+- A BACKLOG item goes under the section whose heading it fits: only bugs go under "Bugs", and an item tied to the first release, to the phone reaching the Pi, or to after M5 goes in that section, not under "Any time (small, independent of the milestones)". Checked by: archtest TestBacklogKinds for "Bugs" (a bug outside it, or another Kind in it); none for the other sections (the BACKLOG intro says it; a reviewer looks for it). (patterns/backlog-item-filed-under-section, adopted 2026-12-11)
 - A change to how something behaves updates, in the same PR, every guide that describes the old behavior (the guides and the records left alone: pr-ready step 0): grep them for its old wording and names. Checked by: none (pr-ready step 0 and the slice-build builder grep before the reviews; a reviewer greps again, and the fixer fixes it whatever its kind). (patterns/user-doc-keeps-claim-change, adopted 2026-12-11)
 
 ## Skills

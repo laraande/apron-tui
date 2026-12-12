@@ -112,8 +112,8 @@ After M5: the items in `docs/BACKLOG.md`, then distribution (Homebrew, apt).
 
 Done 2026-12-08 (the user's decision), with every slice merged except h4
 (writing `config.toml` from the screen), which is deferred to
-docs/BACKLOG.md ("Change settings on the Preferences screen"). The hand
-checks still owed from M2.2 are in Next.
+docs/BACKLOG.md ("Change settings on the Preferences screen (the user
+decides)"). The hand checks still owed from M2.2 are in Next.
 
 | PR | Slice | What landed | §12 criteria closed |
 |---|---|---|---|
@@ -284,13 +284,9 @@ commands, as `/add-server` was, and so do d `/reconnect` and g `/mouse`
 (DESIGN §8.7 lists them as local; N116 names each as it lands); the two DESIGN §4.4
 gaps deferred from M0.4 (a failed room whose server drops `history`
 loses its failure row; a room not tracked that kept segments gets no
-reconnect row) go to c, their fixes chosen at its start. Alongside
-M2.4, one `fix/` PR for #149's follow-ups: `<title> (<host>) is already
-listed` (spec 3.1); a N116 sentence that a link's `server=` must ask
-before it adds a server; the `Ctrl+J` guard in `confirmKey` and
-`TestAddServerCRLFDoesNotAnswer` dropped, with a `\r\n` case in
-`TestN79_AddServerQuestionsSettle`; a BACKLOG item for `/add-server`
-taking a pasted invite link.
+reconnect row) go to c, their fixes chosen at its start. #149's
+follow-ups are in docs/BACKLOG.md ("Follow-ups from `/add-server`
+(#149)").
 
 A slice's Status starts with its state (`done`, `in review`, `in
 progress`, `next`, `planned`, `open` or `deferred`), then `; ` and any
@@ -380,7 +376,7 @@ places lists each part.
 7. [V-P-4]: done #34.
 8. [V-P-7]: done #31.
 9. More than 20/5 pages behind: newest page and the cap: done #34. Gap row, Enter loads, forward/backward, tombstone and `may be out of date` [decision 3, UX-8, V-UX-5, V-P-5], opening a capped room sends nothing: done #157, #172, #187.
-10. Unread room opens with the divider in view: done #70. `R` does not move past a gap; `/read` [V-UX-5]: in review (M2.4b).
+10. Unread room opens with the divider in view: done #70. `R` does not move past a gap; `/read` [V-UX-5]: done #206.
 11. `history` timeout and error → failed, `R` from unchanged C [P-m3, UX-10]: done #31 (client); retry notice and `R`: done #68 (`TestRetryOnFailureRow`). Oversized page halves, fails at 10 [P-m8]: done #34.
 12. Later `server` frame adds or removes `history` [P-M3]: done #35.
 13. `you.user_id` changes [P-M4, P-M2]: done #35. Failed outbox: done #118 (`TestN114_OtherUserWrittenMayHaveBeenSent`, `TestOutboxGolden/other`).

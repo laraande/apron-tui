@@ -18,7 +18,7 @@ result lines and findings.
   name the worktree path in every agent's brief. Print the `cd` line the
   user needs for anything they run by hand.
 - `git fetch origin`. Local `main` must equal `origin/main`, since
-  `make conform` and the rebase below use it. If it is behind, update it
+  `make conform` uses it. If it is behind, update it
   only if the main checkout is on `main`, has a clean tree, and no other
   session is working there (`git -C <main checkout> pull --ff-only`);
   otherwise ask the user.
@@ -65,7 +65,8 @@ The checks (step 2.1) run for every kind. **Docs fast path:** when
 `.github/scripts/docs-only.sh origin/main HEAD` prints `true` (every
 changed file a `*.md` that `.github/scripts/docs-coupled.txt` does not
 list, or lists with the command of the tests that read it, such as
-docs/PLAN.md; CLAUDE.md, `.claude/` and README.md are `full`), the
+docs/PLAN.md; the files it marks `full`, such as CLAUDE.md, `.claude/`,
+CONTRIBUTING.md and README.md, are not docs-only), the
 checks are `go test ./internal/archtest` and the commands on the lines
 after `true`, as CI's `docs` job and `mark-ready.sh` run; skip `make
 check` and the coverage (`make conform` finds no sign-in change and
@@ -172,8 +173,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   chain-sweep writes them in.
 - Everything else is **deferred**, with a one-line why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
-  under Bugs (its first line `- **Kind:** bug`, the BACKLOG intro), or
-  a row in PLAN's fix lane, in this PR's docs commit.
+  under Bugs (its first line `- **Kind:** bug`, the BACKLOG intro), in
+  this PR's docs commit.
 - A question the brief doesn't settle: take the simplest interim
   answer, record it (NOTES entry and Tracker row, or a BACKLOG item
   with its Kind line),
@@ -248,8 +249,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
     <how>)`;
   - **Deferred**: each finding deferred (from the reviews here, or a
     slice-build run's `deferred`): its id, kind, a line on its impact,
-    why it waits, and where it went (the BACKLOG line or PLAN fix-lane
-    row); and each question taken with an interim answer, with its
+    why it waits, and where it went (the BACKLOG line); and each question taken with an interim answer, with its
     record. "None" when there are none.
 - Each item above is a `## ` heading, named as written (`## Why`,
   `## What this PR does`, ..., `## Deferred`), except the line on

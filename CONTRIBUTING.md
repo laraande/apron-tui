@@ -39,7 +39,7 @@ taken when it is needed:
 | The plan: milestones, increments, slices | `docs/PLAN.md` | the slice or plan PR that agrees a change |
 | Bugs and requests not yet scheduled | `docs/BACKLOG.md` (Linear from phase 2) | any PR adds an entry; the PR that does the work removes it |
 | Spec questions and their interim answers | `NOTES.md` (the Tracker) | the PR whose code implements the answer |
-| Briefs for slices and fixes | `docs/briefs/` | the first commit of the slice or fix branch |
+| Briefs for slices and fixes | `docs/briefs/` | its own commit at the start of the slice or fix branch (slice-brief, fix-brief) |
 | Review standards: the rules code and reviews follow | `docs/review/STANDARDS.md` | the PR that adopts a rule |
 | Nits a review found | `docs/review/nits/<branch>.md`, one file per PR | that PR only |
 | Nit patterns: what a nit is an instance of | `docs/review/patterns/<slug>.md`, one file each | the PR that first sees it |
@@ -69,13 +69,13 @@ any commit, and open a draft PR once it has its first commit (GitHub
 won't open a PR with no commits), so other sessions can see it:
 
 ```sh
-git push -u origin chore/<slug>     # at the start: the claim
+git push -u origin <fix|chore|docs>/<slug>   # at the start: the claim
 gh pr create --draft --fill         # after the first commit
 ```
 
 `tools-session` does both, and hides an entry when an open PR touches
 its files, or when a worktree, a local branch or a branch on origin
-carries its slug (`fix/<slug>`, `chore/<slug>`, `../apron-tui-<slug>`),
+carries its slug (`fix/<slug>`, `chore/<slug>`, `docs/<slug>`, `../apron-tui-<slug>`),
 unless that branch's PR is closed or merged.
 A local worktree is only seen on the machine it's on; a pushed branch
 or a draft PR is seen everywhere. At the end of a session, `handoff`
@@ -143,9 +143,8 @@ holds tokens, private server addresses or machine names.
 
 ## Review standards and nits
 
-The rules for writing and reviewing code (each table case in `t.Run`,
-no cutting server text by runes, a refusal message names what matched)
-are in `docs/review/STANDARDS.md`, grouped by area: Go,
+The rules for writing and reviewing code are in
+`docs/review/STANDARDS.md`, grouped by area: Go,
 tests, scripts and hooks, docs, skills. Each rule names the check that
 enforces it, if one does. Reviewers, people and agents, read it before
 a review, and the review prompts cite it.
@@ -224,7 +223,7 @@ CI. Before a PR opens, rebase its branch on `main` (CLAUDE.md, "Git
 workflow"); after it opens, merge `main` in, and only when GitHub shows
 a conflict.
 
-Before opening a PR, run `make check` (CI's checks, locally). The
+Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
 `pr-ready` skill runs the checks and reviews for agent sessions.
 
 ## Working with agents

@@ -38,7 +38,7 @@ git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any commit)
 go test -race ./...                 # run before every PR
-make check                          # CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck), before every PR
+make check                          # most of CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck, hooktest), before every PR
 make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
 go vet ./...
 go run ./cmd/apron-tui --help
@@ -90,7 +90,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   commits.
 - Following main: a slice or fix branch is rebased only by the planner,
   with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
-  before a slice-build run and once before pr-ready, never during a run,
+  before a slice-build run and once in pr-ready (step 4, before the PR opens), never during a run,
   never by an agent. Before the PR opens, rebase; after it opens, merge
   main in only when it conflicts (GitHub doesn't require an up-to-date
   branch, and each update reruns CI).
@@ -114,7 +114,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   - A change made after the reviews gets a short review of its own, or
     waits for the next PR. Its result goes in the Reviews section, and the
     CI checks (and the conformance run, if it applies) are run again.
-- `make check` (CI's checks, at CI's versions) passes before a PR opens;
+- `make check` (most of CI's checks, at CI's versions) passes before a PR opens;
   on a Mac, so does `GOOS=linux go vet ./...`. A docs-only PR
   (`.github/scripts/docs-only.sh`: only `*.md` files that
   `docs-coupled.txt` doesn't list, or lists with their tests) runs
@@ -132,10 +132,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
   arm64 (macOS nightly and by hand; PRs and pushes rely on the local run
   on a Mac), golangci-lint (staticcheck among its linters), govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
-  CodeQL (`codeql.yml`) runs on PRs and weekly. Actions are pinned by commit SHA
+  CodeQL (`codeql.yml`) runs on PRs (not docs-only ones), on pushes to main and weekly. Actions are pinned by commit SHA
   with a `# vX.Y.Z` comment; Dependabot proposes the bumps (README, Development).
 - The user merges PRs. Don't merge them yourself.
-- Start new work from an up-to-date `main` (`git switch main && git pull`).
+- Start new work from an up-to-date `origin/main`, in its own worktree
+  (`make worktree BRANCH=<type>/<slug>`; CONTRIBUTING.md).
 - New bugs and requests go to docs/BACKLOG.md, at the end of their
   section; docs/PLAN.md changes only when a slice is agreed, in that
   slice's PR or in a plan PR the maintainer asks for.

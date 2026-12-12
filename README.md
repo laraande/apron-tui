@@ -752,8 +752,12 @@ submodule.
 
 ```sh
 go test -race ./...
-make check        # all that CI runs (make help lists the targets)
+make check        # most of CI's checks (make help lists the targets)
 ```
+
+`make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race`,
+golangci-lint, govulncheck and the hook tests. Only CI runs actionlint,
+`GOOS=darwin go vet`, the cross-builds and CodeQL.
 
 To check a pull request by hand, run `make handcheck PR=<number>` inside
 rex: it builds and runs the pull request's code (so only for pull requests
@@ -809,7 +813,7 @@ or the token (for example `coder/websocket`, `golang.org/x/net`,
 `golang.org/x/text`, `golang.org/x/term`, the charmbracelet libraries),
 for major versions, for new modules, and for every Action.
 
-govulncheck runs in CI on every pull request, every push to `main` and
+govulncheck runs in CI on every pull request that isn't docs-only, every push to `main` and
 nightly, and fails the run on a known vulnerability that the code
 reaches. The same job also uploads its findings to the repository's
 Security → Code scanning page (category `govulncheck`), so a

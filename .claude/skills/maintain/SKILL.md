@@ -33,8 +33,8 @@ a phone. Don't re-sort or drop lines. Then, in at most five lines,
 what stands out, for example:
 
 - a PR that conflicts, is red, or has a Deferred item with "no entry
-  found": check that item by hand (the entry may use other words, or
-  sit in a PLAN fix-lane row) before saying it has none;
+  found": check that item by hand (the entry may use other words)
+  before saying it has none;
 - a pattern due: its choices are in MAINTAINING.md, "Standards and
   proposals" (adopt, a proposals row, or decline; written in the
   pattern's `Status` line);

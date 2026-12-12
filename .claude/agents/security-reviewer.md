@@ -81,8 +81,9 @@ which they override. In particular, in scope here:
 - A token or account reaching the wrong server (tokens are keyed by the
   normalized server address, never a title).
 - Private data in what the branch adds, code, docs or PR text: tokens,
-  credentials, private server addresses, session ids, claude.ai URLs
-  (docs/CHAIN.md, "Nothing private").
+  credentials, private server addresses, machine names (hostnames),
+  session ids, claude.ai URLs (docs/CHAIN.md, "Nothing private";
+  MAINTAINING.md).
 - A wrong security claim in the docs (a README or DESIGN line that says
   something is sanitized, redacted or refused when it isn't).
 

@@ -75,9 +75,10 @@ comment. Only the maintainer moves an issue into Ready.
 
 ## Work in progress
 
-Contributors open a draft PR when they start a tooling or docs item
-(CONTRIBUTING.md, "Saying you're on it"). The maintainer is the only one
-who clears someone else's: when the draft has had no push for a few
+Contributors claim a tooling or docs item by pushing its branch when
+they start, then a draft PR after the first commit (CONTRIBUTING.md,
+"Saying you're on it"). The maintainer is the only one who clears
+someone else's claim: when the branch has had no push for a few
 days and the contributor doesn't answer, or when the work is dropped,
 with a comment saying why. From phase 2, this is unassigning the issue.
 
@@ -87,8 +88,7 @@ Before a PR is marked ready, the contributor runs the checks and reviews
 its kind calls for: a hand check for a change to `internal/` or `cmd/`
 (with a `handcheck/*.hc` scenario for one that changes what you see), a
 code review, a security review against CLAUDE.md's security rules, and a
-spec review for increments and for changes to reconnects, history and
-snapshots. The full table, by kind of PR, is in the `pr-ready` skill
+spec review where the table calls for it. The full table, by kind of PR, is in the `pr-ready` skill
 (`.claude/skills/pr-ready/SKILL.md`, "Review table").
 
 The maintainer reads the PR description. It opens with a plain Why and
@@ -97,8 +97,8 @@ below says what ran and what it found. The maintainer checks:
 
 1. **The findings were triaged by kind and impact, not by the
    reviewer's label.** Fixed in the PR: bugs a user can meet, anything
-   with the wrong account, server or data, security, spec rules, and the
-   user guide. A reviewer's "nit" that is really one of those is a bug.
+   with the wrong account, server or data, security, spec rules, the
+   user guide, and a guide claim the branch made false. A reviewer's "nit" that is really one of those is a bug.
 2. **The nits stayed within the budget**: about five, or fifteen minutes
    of fixing, per PR. The rest are dropped, and each one counts toward
    its pattern, in the PR's nits file (`docs/review/nits/<branch>.md`).
