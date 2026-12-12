@@ -1735,6 +1735,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** `grep -rn '"apron-tui"' tools/` finds no constant
   outside tests, and the tools' tests set the name.
 
+### pr-ready's own triage takes the workflow's labeling rules
+
+- **Kind:** chore
+- **What:** #220 gave the slice-build workflow's reviews, re-check and
+  fixer one labeling paragraph: a finding that breaks a brief decision
+  is important, never a nit; `pre_existing` only for a bug also on the
+  base; a case two reviews label differently starts from the higher
+  label; a "nit" that describes a wait that never ends, or a silent
+  no-op after a side effect, is a bug. pr-ready step 3, where the
+  planner triages by hand, has none of it, and its nit-drop rule keys
+  on the reviewer's own label.
+- **Proposal:** add the same rules to pr-ready step 3 (and its code,
+  security and spec review briefs in step 2), worded for a PR with or
+  without a brief.
+- **Why later:** decided on #220 (2026-12-12): no ledger row asked for
+  it, and #220 was otherwise ready; ranked with the other queued items.
+- **Done when:** pr-ready step 3 and its review briefs carry the rules,
+  and docs/CHAIN.md's Labels bullet says pr-ready uses them too.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
