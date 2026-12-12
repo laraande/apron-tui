@@ -442,7 +442,7 @@ const BUILD_WHAT = () => (FIX
     'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
     'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
-    'criteria closed, README for a new command or key, the help binding table. Commit layout: one commit ' +
+    'criteria closed (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
     'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') + GUIDES
 
 async function build() {
