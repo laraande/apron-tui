@@ -429,7 +429,9 @@ func TestHeldHintLeavesRoomForSelectionKeys(t *testing.T) {
 	}
 }
 
-// K1: a failed post's warning stays beside the held hint too.
+// A failed post's warning stays beside the held hint: here its counts
+// (`1 unsent · 1 failed`) already leave the long form no room, so the
+// short form comes from the room check, not K1's refit.
 func TestHeldHintLeavesRoomForFailedPost(t *testing.T) {
 	r := store.LogID(gapRecs()[1].id)
 	m := heldShell(80, 40, gapView(true, nil), r, 2)

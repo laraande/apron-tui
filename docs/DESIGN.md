@@ -482,9 +482,10 @@ Per room, `R` is my read cursor, a `message_id`:
   ends: its first recovery starts it at `R` 0, N96). The status bar
   says `marked read`, `marked read: 3 rooms on <server>` (the server
   named as its sidebar heading names it; `1 room`; only the rooms that
-  showed a mark, an unread count or an edited mention, are counted: a room whose `R` moved only past posts of yours
-  is saved but not counted), or `nothing unread` when no room showed
-  a mark; with no room open, `no room open`; on a server with
+  showed a mark, an unread count or an edited mention, are counted: a
+  room whose `R` moved only past posts of yours is saved but not
+  counted), or `nothing unread` when no room showed a mark; with no
+  room open, `no room open`; on a server with
   no session, `not connected` (the draft stays, out of the input
   history). Marking read was
   asked for, so it works whether or not the terminal is attended; the

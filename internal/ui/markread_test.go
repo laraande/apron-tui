@@ -131,7 +131,7 @@ func TestMarkReadCommand(t *testing.T) {
 	if got := noticeText(m); got != "nothing unread" || m.servers[0].savedRead[cur.id] != 5 {
 		t.Errorf("no mark shown: notice %q, saved %v", got, m.servers[0].savedRead)
 	}
-	rec.asks = rec.asks[:1]
+	rec.asks = rec.asks[:1] // so the asks below are asks[1] and asks[2], as before this case
 	keys(m, typed("/read")...)
 	keys(m, "enter")
 	keys(m, typed("/read")...)
@@ -153,14 +153,17 @@ func TestMarkReadCommand(t *testing.T) {
 // server, and says how many rooms changed, on which server.
 func TestMarkReadAllCommand(t *testing.T) {
 	for _, tc := range []struct {
-		rooms map[string]store.LogID
-		want  string
+		rooms   map[string]store.LogID
+		cleared map[string]bool // nil: every room of rooms showed a mark
+		want    string
 	}{
-		{map[string]store.LogID{"general": 5, "o1": 6, "dm": 7}, "marked read: 3 rooms on Example Chat"},
-		{map[string]store.LogID{"dm": 7}, "marked read: 1 room on Example Chat"},
+		{map[string]store.LogID{"general": 5, "o1": 6, "dm": 7}, nil, "marked read: 3 rooms on Example Chat"},
+		{map[string]store.LogID{"dm": 7}, nil, "marked read: 1 room on Example Chat"},
 		// A room the UI does not list is not counted (P4 of the spec review).
-		{map[string]store.LogID{"dm": 7, "not-listed": 8}, "marked read: 1 room on Example Chat"},
-		{nil, "nothing unread"},
+		{map[string]store.LogID{"dm": 7, "not-listed": 8}, nil, "marked read: 1 room on Example Chat"},
+		// K2: rooms whose R moved only past posts of yours are saved, not counted.
+		{map[string]store.LogID{"general": 5, "o1": 6, "dm": 7}, map[string]bool{"dm": true}, "marked read: 1 room on Example Chat"},
+		{nil, nil, "nothing unread"},
 	} {
 		m, _ := inputShell(Options{}, 100, 30)
 		rec := recordMarks(m)
@@ -174,7 +177,11 @@ func TestMarkReadAllCommand(t *testing.T) {
 		if m.notice != nil {
 			t.Errorf("another server's answer said %q", noticeText(m))
 		}
-		feed(m, serverMsg{0, marked(rec.asks[0].ID, tc.rooms)})
+		ans := marked(rec.asks[0].ID, tc.rooms)
+		if tc.cleared != nil {
+			ans.Cleared = tc.cleared
+		}
+		feed(m, serverMsg{0, ans})
 		if got := noticeText(m); got != tc.want {
 			t.Errorf("notice %q, want %q", got, tc.want)
 		}
