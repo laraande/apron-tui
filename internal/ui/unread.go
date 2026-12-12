@@ -279,6 +279,7 @@ func heldBack(items []item, r store.LogID) bool {
 				return true
 			}
 		case store.RowFailure:
+			// N122: a room marked read past C (from < r) is not held again.
 			if it.local.from != 0 && it.local.from >= r {
 				return true
 			}

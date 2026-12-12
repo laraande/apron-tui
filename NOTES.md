@@ -193,9 +193,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
 | N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap` | open, interim; as the web client; revisit after feedback |
-| N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback |
+| N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
@@ -2491,6 +2491,10 @@ room read only when its latest message is on screen, and then up to it
   revisited after feedback.
 - Code: `internal/ui/unread.go` (`readCurrent`, `drawn`).
 - Tests: `TestN97_ReadOnlyWhenNewestDrawn`.
+- M2.4b: `R` no longer moves when the room is held back at rows not
+  loaded (N120), and it also moves on purpose: `/read`, `/read all` and
+  `m` on a gap, older or failure row mark a room read without drawing
+  it, attended or not (design §4.5, "Marking read on purpose").
 
 ### N98. What a room shows when its count is a lower bound and nothing held is unread (design §4.5, §8.4)
 
@@ -2553,6 +2557,9 @@ mention of me is not counted, and is not shown as a mention.
 - M2.4h: a room opened in selection mode selects that message (B3), also
   once a view brings it; when it is the only unread one, the first view
   decides, since a trim may have taken it (found by the spec review).
+- M2.4b: marking a room read on purpose (`/read`, `/read all`, `m` on a
+  gap, older or failure row; design §4.5) clears its edited mentions
+  without the message being drawn (`TestMarkReadRoom`).
 
 ### N100. What a history load rings for (design §8.11; §4.9.2)
 
@@ -3052,9 +3059,11 @@ return cr|lf` or `/add-server` can never be reached from this client.
   or `/read` cannot be reached from the input, as for `/upload` (design
   §8.7); `//add-server` and `//read` send a message. Any other line
   whose first word is `/read` says `/read or /read all`, the draft kept.
-  `/read` matches no request only until M3.x sends
-  `activity.read_message_id` (§4.6): from then it is the bullet's case of
-  a command that matches a request, as `/nick` is `me`, and its
+  `/read` matches nothing the client sends only until M3.x sends
+  `activity.read_message_id` (§4.6; `activity` is a notification, not a
+  request, so the bullet's "matches a request" applies to it by
+  extension): from then it is the bullet's case of a command that
+  matches what the client sends, as `/nick` is `me`, and its
   departure ends; decide again then, with N122. Until M3's commands, any
   other line that starts with one `/`
   is not sent (the status bar says so, and the draft stays); from M3 it

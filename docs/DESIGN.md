@@ -478,7 +478,8 @@ Per room, `R` is my read cursor, a `message_id`:
   usual. `/read all` does it for every room of the current room's server
   that the client holds: threads, muted and direct rooms too; a room
   still recovering is marked up to what it holds, one holding no message
-  is left. The status bar says `marked read`, `marked read: 3 rooms on
+  is left (a room joined while apron-tui runs, until its first load
+  ends: its first recovery starts it at `R` 0, N96). The status bar says `marked read`, `marked read: 3 rooms on
   <server>` (the server named as its sidebar heading names it; `1 room`;
   only the rooms that changed are counted), or `nothing unread` when
   nothing changed; with no room open, `no room open`; on a server with
@@ -2402,7 +2403,7 @@ A test walks the binding table and fails if an action has only extras.
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4) | - |
-| Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (§4.5; slice M2.4b) | - |
+| Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (D§4.5; slice M2.4b) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
 | Complete | `Tab` | - |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
@@ -2430,7 +2431,7 @@ A test walks the binding table and fails if an action has only extras.
   a draft of spaces and line breaks sends nothing. A line that starts
   with one `/` is a command: until M3 only `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (§4.5, slice M2.4b) run, and
+  (D§4.5, slice M2.4b) run, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
@@ -2889,7 +2890,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
 | `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
-| `/read`, `/read all` | Local: mark the current room read, or every room of its server (§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
+| `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
