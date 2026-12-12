@@ -2454,7 +2454,9 @@ hide what arrives while the program starts.
 - Known bug, reproduced (2026-12-10) and not fixed yet: a later snapshot
   (an edit, a move, a server update) of a message from before the start
   counts as unread in a direct room at `R` 0, since unread is by
-  `message_id`; opening the thread then puts `R` below it. Fix brief:
+  `message_id`; opening the thread then puts `R` below it. It happens
+  again at every start, until the thread is opened, for snapshots
+  already there (seen 2026-12-11, docs/BACKLOG.md). Fix brief:
   fix-thread-edit-unread, waiting on the log's output.
 - Code: `internal/client/unread.go` (`settle`, `joinedRead`, `listed`,
   `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
