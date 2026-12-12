@@ -263,7 +263,7 @@ re-checked).
   worded, with no interim answer) and `nits` (id, source, severity, outcome, pattern, file,
   summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
-  becomes a BACKLOG line or a row in PLAN's fix lane.
+  becomes a BACKLOG entry under Bugs or a row in PLAN's fix lane.
 - **The fixer aims each fixup at the commit that introduced the lines it
   changes** (`git log -L`, `git blame`), never just the first commit
   (M2.4a1: three fixups all aimed at commit 1). **The fold is rehearsed
