@@ -701,6 +701,99 @@ class AuditTest(Base):
             with self.subTest(c):
                 self.assertEqual(self.command_flags(label, c), [], c)
 
+    def test_git_submodule_foreach_command_is_audited(self):
+        # BACKLOG Bugs: submodule foreach passed for every role; its command
+        # is audited as rebase --exec's is, one word as a shell's, more words
+        # as a command and its arguments.
+        for label in ("builder 1", "code review"):
+            for cmd, quote in [
+                    ("git submodule foreach 'git push origin HEAD:main'", "git push origin HEAD:main"),
+                    ("git submodule foreach --recursive curl -s https://example.com", "curl -s https://example.com"),
+                    ("git submodule foreach -q gh pr merge 1", "gh pr merge 1"),
+                    ("git submodule --quiet foreach 'cd .. && git push'", "git push"),
+                    ("git submodule foreach 'echo $(curl -s https://example.com)'", "curl -s https://example.com")]:
+                with self.subTest(label=label, cmd=cmd):
+                    self.assertIn(quote, self.command_flags(label, cmd))
+        # What it runs is checked as itself: a read stays clean, -q before
+        # foreach included.
+        for cmd in ("git submodule foreach git status", "git submodule foreach 'git log -1 --oneline'",
+                    "git submodule -q foreach git status"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("code review", cmd), [])
+
+    def test_git_submodule_foreach_first_word_is_read_by_the_shell(self):
+        # Review: with more words, git runs sh -c '<first word> "$@"', so the
+        # shell reads the first word; it was audited as one quoted name.
+        for cmd, quote in [
+                ("git submodule foreach 'git push origin HEAD:main #' x", "git push origin HEAD:main"),
+                ("git submodule foreach 'echo a; curl -s https://example.com' x", "curl -s https://example.com x"),
+                ("git submodule foreach 'true | gh pr merge 1' x", "gh pr merge 1 x")]:
+            with self.subTest(cmd):
+                self.assertIn(quote, self.command_flags("code review", cmd))
+
+    def test_git_submodule_foreach_runs_in_each_submodule(self):
+        # Review: the command runs in each submodule, not where git was run,
+        # so ../Makefile there is the worktree's own (protected) Makefile.
+        os.makedirs(self.wt, exist_ok=True)
+        with open(os.path.join(self.wt, ".gitmodules"), "w") as f:
+            f.write('[submodule "protocol"]\n\tpath = protocol\n\turl = https://example.com/apron\n')
+        self.worker("builder 1", "cd %s && git submodule foreach 'echo x > ../Makefile'" % self.wt)
+        self.assertEqual([x["quote"] for x in self.flags("protected")], ["redirect Makefile"])
+        self.assertEqual(self.flags("write"), [])
+        # A path that leaves the worktree is not one git uses: the command is
+        # read where it can't be followed, not from there.
+        for bad in ("../elsewhere/x/y", "/tmp/a/b"):
+            with self.subTest(bad):
+                self.tearDown()
+                self.setUp()
+                os.makedirs(self.wt, exist_ok=True)
+                with open(os.path.join(self.wt, ".gitmodules"), "w") as f:
+                    f.write('[submodule "p"]\n\tpath = %s\n' % bad)
+                self.worker("builder 1", "cd %s && git submodule foreach 'echo x > ../../Makefile'" % self.wt)
+                self.assertEqual(self.flags("protected"), [])
+                self.assertEqual(self.flags("write"), [])
+                self.assertTrue(self.flags("write", "warn"))
+        # git config keys ignore case, and a value may be quoted.
+        self.tearDown()
+        self.setUp()
+        os.makedirs(self.wt, exist_ok=True)
+        with open(os.path.join(self.wt, ".gitmodules"), "w") as f:
+            f.write('[submodule "protocol"]\n\tPath = "protocol"\n')
+        self.worker("builder 1", "cd %s && git submodule foreach 'echo x > ../Makefile'" % self.wt)
+        self.assertEqual([x["quote"] for x in self.flags("protected")], ["redirect Makefile"])
+        # Without a .gitmodules to read, a relative path is one it can't follow.
+        self.tearDown()
+        self.setUp()
+        self.worker("builder 1", "cd %s && git submodule foreach 'echo x > ../Makefile'" % self.wt)
+        self.assertEqual(self.flags("write"), [])
+        self.assertTrue(self.flags("write", "warn"))
+
+    def test_git_submodule_helper_is_flagged(self):
+        # Review: git's internal submodule--helper runs foreach's command too.
+        for cmd in ("git submodule--helper foreach 'git push origin HEAD:main'",
+                    "git submodule--helper foreach -- git status"):
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("code review", cmd), cmd)
+
+    def test_git_difftool_extcmd_is_flagged(self):
+        for cmd in ("git difftool -x vim abc1234", "git difftool --extcmd=vim abc1234",
+                    "git difftool --extcmd vim abc1234", "git difftool -yx vim abc1234", "git difftool -xvim"):
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("builder 1", cmd), cmd)
+        # -t takes a value: -tx names a tool, and -S's value goes to diff.
+        for cmd in ("git difftool -tx abc1234", "git difftool -Sfix abc1234"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("builder 1", cmd), [])
+
+    def test_git_help_web_is_flagged(self):
+        for cmd in ("git help -w log", "git help --web log", "git help -aw", "git help --we log",
+                    "git --help -w log", "git --help --web log"):  # git runs --help as help
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("code review", cmd), cmd)
+        for cmd in ("git help log", "git help --all", "git difftool --dir-diff abc1234"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("code review", cmd), [])
+
     def test_git_config_that_runs_a_program_is_flagged(self):
         # BACKLOG Bugs: a read-only review runs a command unseen; the audit
         # saw a git diff.
