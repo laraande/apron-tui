@@ -1593,10 +1593,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   docs/health reviews, docs/mockups); and a docs pass in the repo-health review at each
   milestone boundary (`.claude/agents/repo-health.md` and
   `docs/health/README.md`), so the review repeats.
-- **Why later:** after the BACKLOG layout change ("BACKLOG sections by
-  kind", or "A Kind field on every backlog entry" if the user takes
-  that one instead), which moves or rewrites every entry and the guides
-  that describe them; reviewing them before would be redone. The review
+- **Why later:** after "A Kind field on every backlog entry" (chosen
+  by the user over "BACKLOG sections by kind", 2026-12-11), which
+  touches every entry and the guides that describe them; reviewing
+  them before would be redone. The review
   and its fixes are a docs PR on a `docs/` branch; the archtest and the
   repo-health change a tooling PR on a `chore/` branch.
 - **Done when:** one review has run and its findings are fixed or
