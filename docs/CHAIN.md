@@ -407,6 +407,7 @@ the same, and main moved 13 commits that day.
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
+| Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every chain push; the planner runs it before publishing (Safety) |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
 | Allowlist | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |
@@ -483,7 +484,8 @@ builder's `stale_guides` questions, the fixer's "stale guide:"
 deferrals; pr-ready step 0), as a change after the reviews. It
 publishes as pr-ready's step 5 says, which includes
 putting the PR number in the slice's PLAN row once the PR exists (the
-workflow can't: the PR doesn't exist while it runs).
+workflow can't: the PR doesn't exist while it runs). Before the push it
+runs the result check with the brief pin (pr-ready step 5; Safety).
 
 ### Seeing and auditing a run
 
@@ -675,8 +677,13 @@ gates opening a PR, this one what reaches GitHub):
 - **While `APRON_CHAIN=1`** (set by the launcher in Claude's environment,
   which a command cannot change for the hook), the push gate also
   refuses force-pushes (`--force`, `-f`, `--force-with-lease`,
-  `--force-if-includes`, `+refspec`), and a push of any branch whose
-  diff against `origin/main` touches a protected path (Safety).
+  `--force-if-includes`, `+refspec`), a push under another name or of
+  a branch not named `m<N>/<slug>` or `fix/<slug>`, a push of any
+  branch that fails the result check against `origin/main` (Safety),
+  or that the check can't run on, and a push that would send refs it
+  doesn't name (`--tags`, `--follow-tags`, `push.followTags`,
+  `remote.*.push`, `push.default=matching`, `git -c` of those, or a
+  `GIT_*` variable set on the push command).
 - **When it can't judge a call** (input it can't read, an internal
   error, no `python3`, or `push-gate.py` failing), it refuses a Bash
   command that mentions push or merge as a word, or an MCP tool that may
@@ -846,7 +853,7 @@ review (2026-12-09).
   change: no run edits what it is reviewed against), and the `protocol` submodule pointer
   (`make conform` runs its Python), in any case (`.Claude/` lands in
   `.claude/` on a Mac). While the chain runs, no branch it
-  pushes may change them (the push gate and the validator check), and
+  pushes may change them (the result check and the validator check), and
   anything merged since the last run that changes them stops the chain
   (the launcher checks), Dependabot's bumps included, except
   `docs/chain/` and `docs/review/nits/` and `docs/review/patterns/`:
@@ -854,6 +861,28 @@ review (2026-12-09).
   stop, since no chain branch can make it (`docs/review/STANDARDS.md`
   still stops it: the rules reviews read changed). A slice's own
   `handcheck/*.hc` scenario doesn't.
+- **The result check** (`.claude/chain/result_check.py`; CHAIN-ISOLATION.md,
+  staged path step 1) reads what a branch holds from its commits alone
+  (no worktree file, attribute or diff driver changes its answer), so it
+  sees what a shell line can hide. A chain branch: descends from
+  its base, and merges only `main`'s commits; changes no protected path;
+  adds or changes no submodule pointer, `.gitmodules` or symbolic link,
+  changes no file's mode and adds no executable file; changes no file
+  that acts on checkout or in a build without being protected
+  (`.gitattributes` and `.envrc` at any depth, `go.mod`, `go.sum`,
+  `go.work` and `go.work.sum` below the root, `.golangci.*`); has no control or bidi
+  character in a path; holds at most 25 commits and 5,000 changed lines,
+  no file over 1 MiB and no binary file outside a `testdata/` folder;
+  and is named `m<N>/<slug>` or `fix/<slug>`, under the same name on
+  GitHub. The file rules hold for each commit too, not only the
+  branch's net change. The push gate runs it on every push while the
+  chain runs, and refuses a push that would send refs it doesn't name
+  (tags, push config). It doesn't know the agreed brief commit, so the
+  planner also runs it by hand before publishing, with the brief pin
+  (pr-ready step 5), from the main checkout's copy with the worktree as
+  `--repo`, never the worktree's copy, which is the branch's code. Until
+  the box's porter runs it (step 2), it sees only the pushes the push
+  gate sees (hooks are advisory, above).
 - **The launcher** runs from `origin/main`'s copy in the main checkout,
   after `git pull --ff-only`, never from a worktree. It takes one
   argument, a row id matching `^M[0-9]+\.[0-9]+[a-z][0-9]?$` that is a

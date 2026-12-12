@@ -16,12 +16,22 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
   - force-pushes: --force, -f, --force-with-lease, --force-if-includes,
     and a +refspec (outside the chain, folding review fixes into a draft
     mockup PR's pushed commits still needs one);
-  - git push of any branch whose diff against origin/main touches a
-    protected path (docs/CHAIN.md, Safety: CLAUDE.md anywhere,
-    CLAUDE.local.md, .claude/, .mcp.json, Makefile, GNUmakefile, tools/,
-    handcheck/handcheck.conf, .github/, go.mod, go.sum, go.work,
-    go.work.sum, vendor/, docs/chain/, docs/review/, CONTRIBUTING.md,
-    MAINTAINING.md, protocol).
+  - git push of a branch under another name, or of one whose name is
+    not m<N>/<slug> or fix/<slug>;
+  - git push of any branch that fails the result check
+    (.claude/chain/result_check.py, run against origin/main): among its
+    checks, a diff that touches a protected path (docs/CHAIN.md, Safety:
+    CLAUDE.md anywhere, CLAUDE.local.md, .claude/, .mcp.json, Makefile,
+    GNUmakefile, tools/, handcheck/handcheck.conf, .github/, go.mod,
+    go.sum, go.work, go.work.sum, vendor/, docs/chain/, docs/review/,
+    CONTRIBUTING.md, MAINTAINING.md, protocol), a submodule, symbolic
+    link or mode change, a file that acts on checkout or in a build, and
+    size limits. When the check can't run, the push is refused;
+  - git push that would send refs it doesn't name, which the result check
+    never reads: --tags, --follow-tags, push.followTags (without
+    --no-follow-tags), remote.*.push, push.default=matching with no
+    refspec, and git -c push.* or remote.*, or any GIT_* variable, on
+    the command.
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -52,6 +62,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
@@ -278,20 +289,49 @@ def shown(ref):
     return ref.replace("_SUBST_", "$(...)")
 
 
-def touches_protected(d, src):
-    """The protected paths that src changes against origin/main. Without
-    renames, a file moved out of a protected folder shows its old path;
-    with -z, git does not quote a path with a non-ASCII byte."""
+_result_check = None
+
+
+def result_check():
+    """.claude/chain/result_check.py, loaded on first use: only the chain's
+    pushes need it, and it loads this file back for is_protected."""
+    global _result_check
+    if _result_check is None:
+        path = os.path.join(os.path.dirname(_here), "chain", "result_check.py")
+        spec = importlib.util.spec_from_file_location("result_check", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _result_check = mod
+    return _result_check
+
+
+def gate_result(d, src, dst):
+    """While the chain runs: the branch goes out under its own name, and
+    passes the result check (docs/CHAIN.md, Safety). Against origin/main:
+    base is where the branch left it, and a merge may bring in only
+    origin/main's commits."""
+    if unread(src) or unread(dst):
+        block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
+              "and while the chain runs it must pass the result check (docs/CHAIN.md, Safety); "
+              "write the branch name out, or cd into the branch's worktree first and push it as "
+              "HEAD (git push -u origin HEAD)." % shown(src if unread(src) else dst))
+    if not src or src != dst:
+        block("while the chain runs, a branch is pushed under its own name (here %s to %s); "
+              "cd into the branch's worktree and push it as HEAD (git push -u origin HEAD)."
+              % (src or "a detached HEAD", dst))
     try:
-        names = pr_gate.git(d, "diff", "-z", "--name-only", "--no-renames", "origin/main..." + src)
+        rc = result_check()
+        try:
+            base = pr_gate.git(d, "merge-base", "origin/main", src)
+        except Exception:
+            base = "origin/main"  # no common history: R1 says so
+        problems = rc.check(d, src, base, mainline="origin/main", branch=dst)
     except Exception as e:
-        if unread(src):
-            block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
-                  "and while the chain runs its diff must be checked for protected paths "
-                  "(docs/CHAIN.md, Safety); write the branch name out, or cd into the "
-                  "branch's worktree first and push it as HEAD (git push -u origin HEAD)." % shown(src))
-        block("cannot diff %s against origin/main in %s: %s" % (src, d, e))
-    return [n for n in names.split("\0") if n and is_protected(n)]
+        block("the result check could not run on %s in %s (%s); while the chain runs, a push "
+              "it can't check is refused." % (src, d, e))
+    if problems:
+        block("%s fails the result check (.claude/chain/result_check.py; docs/CHAIN.md, Safety): %s"
+              % (src, "; ".join(problems)))
 
 
 def is_protected(path):
@@ -318,7 +358,60 @@ def short_flags(a):
     return ""
 
 
-def gate_push(d, args):
+def push_config(d):
+    """{key: [values]} of the config that makes git push send refs the
+    command doesn't name: push.followTags, push.default and remote.*.push
+    (keys lower-cased, as git config prints them)."""
+    r = subprocess.run(["git", "-C", d, "config", "--get-regexp", r"^(push\.(followtags|default)|remote\..*\.push)$"],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode not in (0, 1):  # 1: none set
+        raise RuntimeError(r.stderr.strip() or "git config failed")
+    out = {}
+    for line in r.stdout.splitlines():
+        k, _, v = line.partition(" ")
+        out.setdefault(k, []).append(v)
+    return out
+
+
+def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
+    """While the chain runs: a push sends only the refs the command names,
+    so each one passes the result check. Tags (--tags, --follow-tags,
+    push.followTags) and config refspecs (remote.*.push, push.default
+    matching) would send others unchecked, and so would config set for
+    the command alone (git -c, GIT_CONFIG_* on the command), which the
+    gate's own read of the config doesn't see. Not seen: a GIT_CONFIG_*
+    exported by an earlier command (hooks are advisory, docs/CHAIN.md)."""
+    names = [f.split("=", 1)[0] for f in flags]
+    if "--tags" in names or "--follow-tags" in names:
+        block("while the chain runs, a push sends only its branch, which the result check reads; "
+              "drop %s." % ("--tags" if "--tags" in names else "--follow-tags"))
+    if git_env:
+        block("while the chain runs, %s on a push can change what git pushes, which the gate "
+              "doesn't see; push without it." % git_env[0])
+    for c in git_config:
+        if re.match(r"(push|remote)\.", c, re.IGNORECASE):
+            block("while the chain runs, git -c %s can make a push send refs the gate doesn't check; "
+                  "push without it." % c.split("=", 1)[0])
+    try:
+        cfg = push_config(d)
+    except Exception as e:
+        block("cannot read the push config in %s (%s); while the chain runs, a push the gate "
+              "can't judge is refused." % (d, e))
+    # a bare "followTags" line (no value) means true
+    if any(v.lower() in ("", "true", "yes", "on", "1") for v in cfg.get("push.followtags", [])[-1:]) \
+            and "--no-follow-tags" not in names:
+        block("push.followTags is set, so the push would send tags the result check doesn't read; "
+              "add --no-follow-tags.")
+    pushes = sorted(k for k in cfg if k.startswith("remote."))
+    if pushes:
+        block("%s is set, so the push would follow it and send refs the result check doesn't read; "
+              "unset it by hand." % pushes[0])
+    if not refspecs and cfg.get("push.default", [""])[-1].lower() == "matching":
+        block("push.default is matching, so a push without a refspec sends every matching branch; "
+              "name the branch (git push -u origin HEAD).")
+
+
+def gate_push(d, args, git_config=(), git_env=()):
     flags, words, skip = [], [], False
     for a in args:
         if skip:
@@ -345,14 +438,15 @@ def gate_push(d, args):
     # with --repo the remote is not a word, so every word is a refspec
     has_repo = any(a == "--repo" or a.startswith("--repo=") for a in args)
     refspecs = words if has_repo else words[1:]
-    branch = None
+    if chain_running():
+        gate_unnamed_refs(d, flags, refspecs, git_config, git_env)
     if not refspecs:
         branch = current_branch(d)
         if branch == "main":
             block("pushing main is not allowed; changes reach main only through a PR the user merges.")
-        sources = [branch] if branch else []
+        pushes = [(branch, branch)]
     else:
-        sources = []
+        pushes = []
         for r in refspecs:
             if r.startswith("+") and chain_running():
                 block("a +refspec forces the push; force-pushes are not allowed.")
@@ -375,26 +469,29 @@ def gate_push(d, args):
                 block("cannot read the push destination %s (a variable or $(...) is not expanded here), "
                       "and the shell is on main, so it is judged as a push to main; write the branch "
                       "name out, or cd into the branch's worktree first." % shown(dst))
-            if src:
-                sources.append(src)
-    for src in sources if chain_running() else []:
-        hit = touches_protected(d, src)
-        if hit:
-            block("%s changes %s; while the chain runs, no branch it pushes may change a protected path (docs/CHAIN.md, Safety)." % (src, ", ".join(hit)))
+            if src.startswith("refs/heads/"):
+                src = src[len("refs/heads/"):]
+            pushes.append((src, dst))
+    for src, dst in pushes if chain_running() else []:
+        gate_result(d, src, dst)
 
 
-def gate_git(d, args):
-    i = 0
+def gate_git(d, args, git_env=()):
+    i, git_config = 0, []
     while i < len(args) and args[i].startswith("-"):
         a = args[i]
         if a in GIT_GLOBAL_VALUE and i + 1 < len(args):
             if a == "-C":
                 d = os.path.normpath(os.path.join(d, os.path.expanduser(args[i + 1])))
+            elif a in ("-c", "--config-env"):
+                git_config.append(args[i + 1])
             i += 2
         else:
+            if a.startswith("--config-env="):
+                git_config.append(a.split("=", 1)[1])
             i += 1
     if i < len(args) and args[i] == "push":
-        gate_push(d, args[i + 1:])
+        gate_push(d, args[i + 1:], git_config, git_env)
 
 
 def api_fields(args):
@@ -516,9 +613,12 @@ def gate_bash(cmd, d, depth=0):
     for text in inner if depth < 4 else []:
         gate_bash(text, d, depth + 1)
     for words in cmds:
-        words = command_words(words)
+        whole, words = words, command_words(words)
         if not words:
             continue
+        # GIT_* set on the command itself (GIT_CONFIG_COUNT=1 ... git push,
+        # env GIT_DIR=...): git sees it, the gate's own reads don't
+        git_env = [w.split("=", 1)[0] for w in whole[:len(whole) - len(words)] if re.match(r"GIT_\w*=", w)]
         name = os.path.basename(words[0])
         if name == "cd":
             target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
@@ -526,7 +626,7 @@ def gate_bash(cmd, d, depth=0):
             if os.path.isdir(target):  # else (an unexpanded $VAR) keep d
                 d = target
         elif name == "git":
-            gate_git(d, words[1:])
+            gate_git(d, words[1:], git_env)
         elif name == "gh":
             gate_gh(words[1:])
         elif depth < 4 and name == "eval":

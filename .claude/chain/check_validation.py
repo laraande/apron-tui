@@ -102,8 +102,14 @@ class UsageError(Exception):
     pass
 
 
+def git_env():
+    """The environment without GIT_*: rebase --exec exports GIT_DIR, which
+    would point git at another repository than the worktree's."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def git(worktree, *args):
-    out = subprocess.run(["git", "-C", worktree] + list(args), check=True, capture_output=True).stdout
+    out = subprocess.run(["git", "-C", worktree] + list(args), check=True, capture_output=True, env=git_env()).stdout
     try:
         return out.decode("utf-8")
     except UnicodeDecodeError as e:
@@ -117,7 +123,8 @@ red_test_path = check_brief.red_test_path
 
 
 def is_ancestor(worktree, a, b):
-    r = subprocess.run(["git", "-C", worktree, "merge-base", "--is-ancestor", a, b], capture_output=True)
+    r = subprocess.run(["git", "-C", worktree, "merge-base", "--is-ancestor", a, b], capture_output=True,
+                       env=git_env())
     if r.returncode not in (0, 1):
         raise UsageError("git merge-base: %s" % r.stderr.decode("utf-8", "replace").strip())
     return r.returncode == 0
@@ -365,7 +372,7 @@ def at_head(worktree, head, rel):
     Read from git, not the disk: an untracked file or an edit that is not
     committed is not evidence."""
     r = subprocess.run(["git", "-C", worktree, "cat-file", "blob", "%s:%s" % (head, rel)],
-                       capture_output=True)
+                       capture_output=True, env=git_env())
     if r.returncode != 0:
         return None
     return r.stdout.decode("utf-8", "replace").splitlines()
