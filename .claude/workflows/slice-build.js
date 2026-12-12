@@ -626,7 +626,8 @@ const TRIAGE = () =>
   '`deferred`, with a one-line why and its candidate: `fix` for a deferred bug (it becomes a small fix/ PR), ' +
   '`backlog`, or `none`. A question about a case the brief doesn\'t settle doesn\'t stop the run: take the simplest ' +
   'interim answer, make it (with a test that pins it, if code changes), record it as a NOTES.md entry with its ' +
-  'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question), ' +
+  'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question; its first line `- **Kind:** <kind>`, ' +
+  'bug only under Bugs: the BACKLOG intro), ' +
   'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
   'answer, the record and the fixup. Return `needs_decision` only when a fix would change one of the brief\'s ' +
   'agreed decisions (B1, B2, ...), the brief itself, or a protected path, or for a fold conflict (below): the run stops for it. '
