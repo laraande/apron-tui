@@ -602,7 +602,7 @@ async function onBase(label, failed) {
   }
   report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
   log(label + ' on base ' + short(BASE) + ': ' + (g.checks || []).map(c => c.name + ' ' + c.status).join(', '))
-  if (g.failed.length) throw new Stop(state.stage, 'base ' + short(BASE) + ' fails ' + g.failed.join(', ') + ': fix on main first (' + (g.report || 'gates.json') + ')')
+  if (g.failed.length) throw new Stop(state.stage, 'base ' + short(BASE) + ' fails ' + g.failed.join(', ') + ': fix on main first; if origin/main passes them already, the planner rebases (docs/CHAIN.md, "Starting the workflow") (' + (g.report || 'gates.json') + ')')
 }
 
 const FIX_SCHEMA = {

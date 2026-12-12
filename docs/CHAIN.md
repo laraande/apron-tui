@@ -345,8 +345,10 @@ its target had appended there too, so it no longer folded. M2.4a1 hit
 the same, and main moved 13 commits that day.
 
 - **Only the planner rebases** a slice or fix branch: before a
-  slice-build run only when the preflight's fold onto `origin/main`
-  conflicts (below; main merely moving is no reason, R84), and once in
+  slice-build run only when the run can't go on against its base (a
+  fold conflict onto `origin/main`, or a check red on base that main has
+  fixed: "Starting the workflow"; main merely moving is no reason, R84),
+  and once in
   pr-ready (step 4), before the PR opens. Never during a run, and
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
@@ -1095,8 +1097,11 @@ From lightest to heaviest:
   rebased five times in one day, each time a new arguments object and
   another go). The preflight rehearses the fold onto `origin/main`
   (Rebasing a branch, above): when main has merely moved, the run goes
-  on against `base`; on a conflict it stops, and only then does the
-  planner rebase with `rebase.py`.
+  on against `base`. The planner rebases with `rebase.py` in two cases
+  only: the preflight stops on a fold conflict; or a check is red on the
+  branch's base but green on `origin/main` (a vulnerability or a gate
+  main has fixed since: the pre-run govulncheck below, or a run that
+  stopped with "base ... fails ...: fix on main first").
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps
@@ -1104,18 +1109,19 @@ From lightest to heaviest:
   on the user's explicit go; after a brief change, `briefCommit` is that
   change's commit (Safety).
 
-  Right before starting it, after the go, the planner checks the code
-  is not red, in the slice's worktree:
+  Right before starting it, after the go, the planner checks govulncheck
+  is clean, in the slice's worktree:
 
   ```sh
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # the Makefile's GOVULNCHECK
   ```
 
   If govulncheck finds something, the run does not start: a
-  vulnerability is fixed on main first, whatever branch it shows on. The
-  same before a rerun.
+  vulnerability is fixed on main first, whatever branch it shows on;
+  when main has it fixed already (govulncheck clean on `origin/main`),
+  the planner rebases the branch. The same before a rerun.
 
-  After a rebase (a fold conflict at the preflight), the planner shows
+  After a rebase (either case above), the planner shows
   the user the whole arguments object again, with the new `base` and
   `briefCommit`, for a go. A go given before the rebase, even one that
   says "use the new SHA", does not cover the new values: the planner

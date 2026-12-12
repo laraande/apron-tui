@@ -275,9 +275,9 @@ Rules for the parts:
   commit; it refuses anything else staged.
 - The workflow takes the brief's path and that commit's SHA
   (`briefCommit`), which the user sees in the arguments they approve (the
-  args object, docs/CHAIN.md, "Starting the workflow", with the check
-  right before the start: main not moved past `briefCommit`, and
-  govulncheck clean); it stops if the
+  args object, docs/CHAIN.md, "Starting the workflow": `base` is the
+  branch's merge-base with origin/main, and govulncheck is checked clean
+  right before the start); it stops if the
   brief changes after that commit (docs/CHAIN.md, Safety).
   `check_brief.py --json` gives the workflow the checklist as data.
 - To change the brief later (a "needs decision" stop), get the user's OK
