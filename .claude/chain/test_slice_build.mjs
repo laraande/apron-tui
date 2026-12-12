@@ -632,6 +632,35 @@ for (const [name, a, script, want] of cases) {
   if (!fp.includes('one in a path you may not change is `deferred`, candidate `none`, its why starting "stale guide:"')) probs.push('fixer: a stale guide claim in a protected path')
   if (!bp.includes('list it in `stale_guides`')) probs.push('builder: no stale_guides for a path it may not change')
   if (bp.indexOf('grep the guides') < bp.indexOf('Build the slice from its brief')) probs.push('builder: the guides rule leads the task')
+  // Sweep 2026-12-12, the prompt rows. R66: the NOTES entries the brief cites
+  // get their `// Nxx:` comment and TestNxx_ test.
+  if (!bp.includes('each NOTES.md entry the brief cites (Nxx)') || !bp.includes('a `// Nxx:` comment and a `TestNxx_<behavior>` test')) probs.push('builder: no R66 NOTES line')
+  // R83: a rerun after a brief change aims its changes as fixups, NOTES in one commit.
+  if (!bp.includes('On a rerun after a brief change') || !bp.includes('never a second docs(notes) commit')) probs.push('builder: no R83 rerun line')
+  // R87: the doc comment of each function whose behavior changes.
+  for (const [l, p] of [['builder', bp], ['fixer', fp]]) {
+    if (!p.includes('Update the doc comment of each function whose behavior you change')) probs.push(l + ': no R87 doc comment line')
+  }
+  // R61, R62, R86, R91, R92: one "check each list and claim" line, in the
+  // code review and in the writers' prompts.
+  for (const [l, p] of [['builder', bp], ['fixer', fp], ['code review', prompts['code review'] || '']]) {
+    for (const w of ['Check each list and each general claim against the real set it covers',
+      'against what the repo uses (grep for each)', 'against every other rule that lists kinds',
+      'each "each", "every", "all", "only" or "never" claim against every item it covers',
+      'names each case it serves (`<fix|chore>/<slug>`', 'holds in every case the brief gives it, or names the exception']) {
+      if (!p.includes(w)) probs.push(l + ': no "' + w + '"')
+    }
+  }
+  // R67, R70, R73, R79: one labeling paragraph, in the three reviews, the
+  // re-check and the fixer's triage.
+  for (const l of ['code review', 'security review', 'spec review', 're-check', 'fixer reviews']) {
+    for (const w of ['breaks one of the brief\'s decisions (B1, B2, ...) is important, never a nit',
+      '`pre_existing` only for a bug also on the base', 'a behavior a brief decision changed is the branch\'s',
+      'labeled differently by two reviews is taken at the higher label',
+      'a wait that never ends, or a silent no-op after a side effect, is a bug']) {
+      if (!(prompts[l] || '').includes(w)) probs.push(l + ': no "' + w + '"')
+    }
+  }
   // The trace example, run by a shell, reads back with its item (runlog.py).
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trace-'))

@@ -110,7 +110,18 @@ reviews with the draft description's path.
    skill's arguments becomes its review target), the agent reads the
    draft description as an outsider and flags any internal label or
    unexplained term above "How it was tested", returned after the
-   skill's findings.
+   skill's findings. Tell the skill, for docs, prompts and skills, to
+   check each list and each general claim against the real set it
+   covers: a list in a rule or doc (kinds, prefixes, paths, commands)
+   against what the repo uses (grep for each), or worded as examples
+   ("e.g."); a kind added to one rule against every other rule that
+   lists kinds; each "each", "every", "all", "only" or "never" claim
+   against every item it covers; a command or template in a skill
+   naming each case it serves (`<fix|chore>/<slug>`, not
+   `fix/<slug>`); a user-guide sentence about a behavior holding in
+   every case, or naming the exception. And that each allow-list entry
+   or exception the PR adds is named where its rule is stated (the
+   docstring, the docs/CHAIN.md table that lists the others).
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,

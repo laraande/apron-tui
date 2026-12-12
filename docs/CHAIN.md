@@ -246,6 +246,14 @@ re-checked).
   `backlog`: a fixup has no commit of the branch to aim at. Only when
   the branch's own diff makes it reachable is it the branch's bug,
   triaged like any other.
+- **Labels** (the reviews, the re-check and the fixer get one
+  paragraph): a finding whose failure scenario breaks one of the
+  brief's decisions is important, never a nit (M2.4a3); `pre_existing`
+  is only for a bug also on the base, so a behavior a brief decision
+  changed is the branch's (M2.4h); the same case labeled differently by
+  two reviews is taken at the higher label (M2.4h); and a "nit" that
+  describes a wait that never ends, or a silent no-op after a side
+  effect, is a bug (M2.4b).
 - **Questions don't stop the run.** For a case the brief doesn't settle,
   the fixer takes the simplest interim answer, makes it, records it (a
   NOTES.md entry and Tracker row, or a BACKLOG item), commits that as a
@@ -429,7 +437,7 @@ the same, and main moved 13 commits that day.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; for a slice over ~400 lines of non-test code, up to 3 runs of about 400 lines each) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; for a slice over ~400 lines of non-test code, up to 3 runs of about 400 lines each) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs), updates the doc comment of each function whose behavior it changes, and checks each list and general claim it writes against the real set it covers; each NOTES entry the brief cites gets its `// Nxx:` comment and `TestNxx_` test; on a rerun after a brief change, a change to an earlier commit's lines is a fixup of that commit, and NOTES stays in one docs(notes) commit | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 but with no PR description, which pr-ready step 5 has read before the PR opens; and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |

@@ -427,6 +427,26 @@ const GUIDES = 'If you change how something behaves (a command, flag, key, messa
   'stop for it and don\'t edit it; list it in `stale_guides`, with the file and the claim, and the planner fixes it ' +
   'in pr-ready before the PR opens. '
 
+// R61, R62, R86, R91, R92 (patterns/list-names-rule-reads-complete and its
+// kin): a list or general claim checked against the real set it covers; the
+// writers (builder, fixer) and the code review get the same line.
+const CLAIMS = 'Check each list and each general claim against the real set it covers: a list in a rule or doc (kinds, ' +
+  'prefixes, paths, commands) against what the repo uses (grep for each), or worded as examples ("e.g."); a kind added ' +
+  'to one rule against every other rule that lists kinds (grep for the kinds it names); each "each", "every", "all", ' +
+  '"only" or "never" claim against every item it covers; a command or template in a skill or prompt names each case it ' +
+  'serves (`<fix|chore>/<slug>`, not `fix/<slug>`); a user-guide sentence about a behavior holds in every case the brief ' +
+  'gives it, or names the exception. '
+
+// R87 (patterns/doc-comment-updated-behavior-change).
+const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
+
+// R67, R70, R73, R79: how a finding is labeled, for the reviews that give the
+// label and the fixer that triages by it (docs/CHAIN.md, "Triage").
+const LABELS = 'Labels: a finding whose failure scenario breaks one of the brief\'s decisions (B1, B2, ...) is important, ' +
+  'never a nit. `pre_existing` only for a bug also on the base, in code the branch did not change: a behavior a brief ' +
+  'decision changed is the branch\'s, whatever line it is on. The same case labeled differently by two reviews is taken ' +
+  'at the higher label. A "nit" that describes a wait that never ends, or a silent no-op after a side effect, is a bug. '
+
 // What the builder reads and writes: a slice from its PLAN row, a fix from
 // its brief alone, with the red-test rule.
 const BUILD_WHAT = () => (FIX
@@ -443,7 +463,15 @@ const BUILD_WHAT = () => (FIX
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
     'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
     'criteria closed (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
-    'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') + GUIDES
+    'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') +
+  // R66 (M2.4a3: N65's code had neither).
+  'For each NOTES.md entry the brief cites (Nxx), name it in your summary, and give the code that implements its ' +
+  'interim answer a `// Nxx:` comment and a `TestNxx_<behavior>` test, named in its Tracker row (CLAUDE.md). ' +
+  // R83 (M2.4b: a decision added by a brief change became a commit of its own).
+  'On a rerun after a brief change (the branch already holds an earlier run\'s commits), make each change to lines an ' +
+  'earlier commit introduced as `git commit --fixup=<sha>` of that commit (find it with `git log -L<start>,<end>:<file> ' +
+  BASE + '..HEAD` or `git blame`), and a NOTES.md change as a fixup of the docs(notes) commit if the branch has one, never a second docs(notes) commit. ' +
+  GUIDES + CLAIMS + DOC_COMMENTS
 
 async function build() {
   state.stage = 'Build'
@@ -635,7 +663,7 @@ const TRIAGE = () =>
   'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question; its first line `- **Kind:** <kind>`, ' +
   'bug only under Bugs: the BACKLOG intro), ' +
   'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
-  'answer, the record and the fixup. ' + LIMIT + 'Return `needs_decision` only when a fix would change one of the brief\'s ' +
+  'answer, the record and the fixup. ' + LIMIT + LABELS + 'Return `needs_decision` only when a fix would change one of the brief\'s ' +
   'agreed decisions (B1, B2, ...), the brief itself, or a protected path, or for a fold conflict (below): the run stops for it. '
 
 async function fix(label, kind, findings) {
@@ -686,6 +714,7 @@ async function fix(label, kind, findings) {
     'If it isn\'t real, say why (`not_a_bug`). ' +
     (triage ? '' : 'If fixing it needs a product, UX or spec choice the brief ' +
       'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the question. ') +
+    DOC_COMMENTS + CLAIMS +
     'Run `go test ./...` before each commit. ' +
     (FIX ? 'The brief\'s commit (' + PIN + ') was agreed by the user: never make a fixup of it, even for the reproducing ' +
       'test it holds; a change to that test is a fixup of the fix commit (the first after it), where the fold moves the test. ' : '') +
@@ -993,7 +1022,7 @@ async function reviews() {
     : 'the branch ' + BRANCH + ' against ' + BASE + ' (`git -C ' + W + ' diff ' + BASE + '...HEAD`)'
   const what = 'What it is for: the ' + KIND + ' brief ' + A.brief + (FIX ? ' (Symptom and Intended behavior)' : ' (Scope and Decisions)') + '; how the code is used: ' +
     'the apron-tui UI and CLI, inside rex, on server bytes that may be hostile. ' +
-    'Read docs/review/STANDARDS.md first, and cite the rule a finding breaks.'
+    'Read docs/review/STANDARDS.md first, and cite the rule a finding breaks. ' + LABELS.trim()
   // A review changes nothing; temp files (a skill's nested agents write
   // them) go under out, where audit_run.py allows the reviews to write.
   const tmp = d => ' Any temp file, yours or of an agent you or a skill start (pass this on to them), goes under ' +
@@ -1005,7 +1034,7 @@ async function reviews() {
   if (state.reviewed) log('reviews: only ' + short(state.reviewed) + '..' + short(state.head) + ', reviewed before up to ' + short(state.reviewed))
   const [code, sec, spec] = await parallel([
     () => keep(work('code review', CONTEXT() + '\n\n' + 'Invoke the `code-review` skill at level `high` with `--include-nits --include-pre-existing` on ' + target +
-      '. Ask it to give its findings as text in its final message. ' + what + tmp('code') + SKILL_WAIT +
+      '. Ask it to give its findings as text in its final message. ' + what + ' Tell it, for docs, prompts and skills: ' + CLAIMS.trim() + tmp('code') + SKILL_WAIT +
       REVIEW_JSON('<true only if you hold the skill\'s own result, even an empty one>', true), { model: 'opus' }).then(t => reviewJson('code', t))),
     () => keep(work('security review', CONTEXT() + '\n\n' + 'Review ' + target + ' for security, as your definition ' +
       'says: the Security rules in CLAUDE.md first. Base: ' + BASE + '. ' + what + tmp('security') +
@@ -1088,7 +1117,7 @@ async function recheck(fixed) {
     'open question: check it does what its interim says, and that its record (a NOTES.md entry and Tracker row, or a ' +
     'BACKLOG item) is there. A finding that disputes one of these outcomes (a fix that misses its finding, a limit ' +
     'marked fixed by a comment or prose only) rather than a bug a fixup adds gives `reopens`: that finding\'s id; ' +
-    'leave it out otherwise. Change nothing.\n\n' +
+    'leave it out otherwise. ' + LABELS + 'Change nothing.\n\n' +
     JSON.stringify(fixed.map(x => Object.assign({ id: x.id, outcome: x.outcome, fixup: x.fixup, test: x.test },
       x.interim ? { interim: x.interim, record: x.record } : {})), null, 1) +
     '\n\nSet skill_result_received to true (you are the review); reviewed_head is the full SHA `git -C ' + W + ' rev-parse HEAD` prints; ' +
