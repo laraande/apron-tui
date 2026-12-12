@@ -7,6 +7,10 @@ picked up, it becomes a PR like any other: tests, reviews, NOTES.md.
 Distribution through Homebrew core and apt is after M5; release binaries
 and a Homebrew tap come earlier, with the first release (below).
 
+File an item under the section whose heading it fits: one tied to a
+later section's work (the first release, the phone and the Pi, after
+M5) goes in that section, not under "Any time".
+
 ## Bugs
 
 Known bugs not yet fixed, one entry each: what goes wrong, where it was

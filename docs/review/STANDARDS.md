@@ -30,6 +30,7 @@ None adopted yet.
 
 ## Docs
 
+- A BACKLOG item goes under the section whose heading it fits: one tied to a later section's work (the first release, the phone and the Pi, after M5) goes in that section, not under "Any time (small, independent of the milestones)". Checked by: none (the BACKLOG intro says it; a reviewer looks for it). (patterns/backlog-item-filed-under-section, adopted 2026-12-11)
 - A change to how something behaves updates, in the same PR, every guide that describes the old behavior (the guides and the records left alone: pr-ready step 0): grep them for its old wording and names. Checked by: none (pr-ready step 0 and the slice-build builder grep before the reviews; a reviewer greps again, and the fixer fixes it whatever its kind). (patterns/user-doc-keeps-claim-change, adopted 2026-12-11)
 
 ## Skills
