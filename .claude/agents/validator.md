@@ -128,7 +128,9 @@ test and the behavior is pinned only under another name, the item is
 - `quote`: the line at `where`, or a part of it at least 12 characters
   long (or the whole line, if it is shorter), copied exactly (no
   paraphrase, no `...`). For a test, the line that asserts; for a file,
-  the line that says it. A script checks that the quote is on that line
+  the line that says it. For a golden, a line free of escape codes
+  (`\x1b[...m`), such as the mode bar or a plain text row, when the row
+  you mean is split by them into pieces too short to quote. A script checks that the quote is on that line
   (or within three lines of it) in the `head` commit: a file that isn't
   committed is not evidence. It also checks that the evidence is in its
   kind's file (the table above), that a `test` or `notes` ref is the one
