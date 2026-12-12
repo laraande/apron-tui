@@ -149,7 +149,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/auth` — token store keyed by normalized server address (never title); OAuth/PKCE sign-in.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
 - `internal/sanitize` — the only producer of screen-safe text. `internal/render` — markdown → styled lines.
-- `internal/vtembed` — VT emulator wrapper. `internal/livetext` — append/terminal live URLs. `internal/notify` — bell/OSC 9/777.
+- `internal/vtembed` *(planned)* — VT emulator wrapper. `internal/livetext` *(planned)* — append/terminal live URLs. `internal/notify` — bell/OSC 9/777.
 - `internal/ui` — Bubble Tea models only; talks to client via messages/channels.
 - `internal/testutil/fakeserver` — scripted in-process server (tests only).
 - `cmd/apron-tui` — `login`, `logout`, `tail`, `keys`, `check`, `config`, `pipe`, default = UI. `cmd/apron-conform-adapter` — conformance driver adapter.

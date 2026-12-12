@@ -79,6 +79,10 @@ The site draws a review from its markdown, so a review keeps this shape
   of `- **Field:** text` items, one of them
   `- **Decision:** open`, `accepted, <where it went>` or
   `ignored: <reason>`.
+- a `## Docs` section: the docs pass's findings (below), a `- ` item
+  each with no `###` sub-headings (the site takes `###` only under
+  `## Recommendations`), or "None found." (the reviews before the docs
+  pass, 2026-12-11, have none).
 
 A file that breaks the shape is left off the site with a warning.
 
@@ -95,8 +99,44 @@ Ask Claude Code to "run the repo health review". It uses the
    split up;
 3. carries over the newest review's open recommendations, as above;
 4. writes the next file here, with a verdict and at most 6 ranked
-   recommendations, each with what, why, risk, when and `Decision: open`.
+   recommendations, each with what, why, risk, when and `Decision: open`;
+5. runs the docs pass (below) and writes its findings in the file's
+   `## Docs` section.
 
 Its claims are checked against the code before the file goes into a pull
 request. The recommendations are a reviewer's judgment and will vary a
 little between runs; the numbers won't.
+
+## The docs pass
+
+The docs drift from the code, the tooling and the decisions, and each
+review looks for it once, the way a backlog refinement would. It reads
+the living docs (every tracked `.md` file except the records:
+docs/journal, docs/chain, docs/review/nits and patterns, docs/briefs,
+docs/reviews, the dated reviews here, docs/mockups) for three kinds of
+drift:
+
+1. **Stale entries:** each docs/BACKLOG.md entry and docs/PLAN.md row
+   against the decisions made since (merged pull requests, NOTES.md,
+   the entry's own "(the user decides)"): done, decided but still
+   waiting, or still open.
+2. **Restated rules:** each rule a guide restates (CONTRIBUTING.md,
+   MAINTAINING.md, docs/CHAIN.md, README.md, the BACKLOG intro)
+   against its home (CLAUDE.md, a skill, docs/review/STANDARDS.md):
+   the same, or drifted.
+3. **Claims about tooling:** each thing a doc says a script, hook or CI
+   job does, against its code.
+
+A missing path in backticks under a top-level folder
+(`internal/store`) is not a finding here: archtest's `TestDocPathsExist`
+fails on it in every pull request (a path still to be made is marked
+*(planned)* after its closing backtick). The test skips a path written
+without backticks (docs/CHAIN.md, Safety), a top-level file
+(`NOTES.md`), a path inside a span with a space or a pattern in it (a
+command, `<row-id>`), and one in a code block (its doc comment gives
+the full list); a missing one of those is a finding.
+
+Each finding gives the doc and line, what drifted, and the fix it
+suggests; where a restated rule drifted, the fix is usually a pointer
+to its home instead of the copy. The pass changes nothing: you decide
+each finding, and the fixes go in one docs pull request.
