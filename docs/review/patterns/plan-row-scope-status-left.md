@@ -2,5 +2,5 @@
 
 - T-number: T67
 - Prevented by: a validator item: the PLAN row's scope matches the brief's decisions as built
-- Status: open
+- Status: R88
 - Seen before the move: #187, #191

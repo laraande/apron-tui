@@ -2,5 +2,5 @@
 
 - T-number: T44
 - Prevented by: a skill-writing line: a template names each case (`<fix|chore>/<slug>`)
-- Status: open
+- Status: R91
 - Seen before the move: #180
