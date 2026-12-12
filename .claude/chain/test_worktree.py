@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 # git here runs on the tests' own scratch repositories: rebase --exec in a
 # worktree exports GIT_DIR, which would point them at the real one.
@@ -148,6 +149,8 @@ class TestAdd(unittest.TestCase):
             code, _, err = r.main("add", "fix/claimed", os.path.join(r.d, "wt"))
             self.assertEqual(code, 1)
             self.assertIn("origin", err)
+            # a merged branch GitHub deleted stays as origin/<branch> until a prune
+            self.assertIn("git fetch --prune origin", err)
             self.assertFalse(os.path.exists(os.path.join(r.d, "wt")))
             self.assertEqual(run(r.top, "git", "branch", "--list", "fix/claimed"), "")
 
@@ -226,6 +229,25 @@ class TestFallback(unittest.TestCase):
             self.assertFalse(os.path.exists(wt))
             self.assertEqual(run(r.top, "git", "branch", "--list", "chore/x"), "")
             self.assertNotIn(wt, run(r.top, "git", "worktree", "list"))
+
+    def test_a_cleanup_that_fails_names_what_it_left(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(os.path.realpath(d))
+            run(r.top, "git", "update-index", "--cacheinfo", "160000,%s,protocol" % ("1" * 40))
+            run(r.top, "git", *C, "commit", "-q", "-m", "bump to a commit nobody has")
+            run(r.top, "git", "push", "-q", "origin", "main")
+            run(r.top, "git", "fetch", "-q", "origin")
+            wt = os.path.join(r.d, "wt")
+            real = worktree.git
+
+            def no_remove(cwd, *args, check=True):
+                if args[:2] == ("worktree", "remove"):
+                    return subprocess.CompletedProcess(args, 1, "", "refused")
+                return real(cwd, *args, check=check)
+            with unittest.mock.patch.object(worktree, "git", no_remove):
+                code, _, err = r.main("add", "chore/x", wt)
+            self.assertEqual(code, 1)
+            self.assertIn("could not remove %s and branch chore/x" % wt, err)
 
 
 class TestUsage(unittest.TestCase):

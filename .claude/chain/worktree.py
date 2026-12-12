@@ -73,8 +73,10 @@ def make(here, form, a, b):
         if git(here, "show-ref", "--verify", "--quiet", "refs/heads/" + branch, check=False).returncode == 0:
             raise Refused("branch %s exists" % branch)
         if git(here, "show-ref", "--verify", "--quiet", "refs/remotes/origin/" + branch, check=False).returncode == 0:
-            # claimed elsewhere: a new branch from origin/main would diverge from it
-            raise Refused("branch %s exists on origin: check that one out instead" % branch)
+            # claimed elsewhere: a new branch from origin/main would diverge from it.
+            # A branch deleted on GitHub (merged) stays here until a prune.
+            raise Refused("branch %s exists on origin; if it was deleted there, "
+                          "run git fetch --prune origin and try again" % branch)
         start = ["--no-track", "-b", branch]
         rev = "origin/main"
     else:

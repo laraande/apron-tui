@@ -74,13 +74,14 @@ handcheck:
 # (.claude/chain/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.
 # Only the make command line sets BRANCH and DIR: a DIR exported in the
 # shell is not taken. The values reach the shell through the environment,
-# never pasted into the recipe. A failed fetch only warns: the worktree
+# never pasted into the recipe. The fetch prunes, so a branch GitHub
+# deleted on merge can be made again. A failed fetch only warns: the worktree
 # then starts from the origin/main this checkout already has.
 worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
 worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
-	@git fetch -q origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
+	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
 
 pi:
