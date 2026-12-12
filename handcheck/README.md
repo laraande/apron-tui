@@ -218,6 +218,12 @@ add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
 the one before. A check waits for the screen up to the timeout (and a
 second more), so scenarios need no sleeps.
 
+An email sign-in (`me email`, `user NAME email`) that aprond refuses as
+rate-limited, as it does a second email to one address within 30 s, is
+asked again: the runner says so, waits the time aprond gives
+(`retry_after`, 30 s when it gives none) and tries up to 3 times in all.
+A wait over a minute (aprond's hourly limit) fails at once.
+
 ## Writing one for a pull request
 
 Name it after the increment (`m2.2f3.hc`), say which PR it is for at the
