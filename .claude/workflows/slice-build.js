@@ -273,7 +273,7 @@ const CONTEXT = () =>
 
 // The agents that work for long (builder, fixers, re-check) leave a line per
 // milestone in <out>/trace.log, which .claude/chain/status.py shows while
-// they run (docs/CHAIN.md, "Seeing what a run is doing"): the script's log()
+// they run (docs/CHAIN.md, "Seeing and auditing a run"): the script's log()
 // lines only reach the run's record when it ends.
 const TRACE_KINDS = 'start (you begin an item), test (its failing test, by name), proof (it fails without ' +
   'the fix), fix, commit (short SHA and subject), decision (a choice you made, or the question you stop on), ' +

@@ -1631,25 +1631,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   gone with the `\r\n` case in their place, and the invite link is
   built or has its own entry.
 
-### Doc cites in the chain's code, and the builder's protected list
+### The builder's protected list
 
 - **Kind:** chore
-- **What:** four code comments cite docs/CHAIN.md sections that no
-  longer exist, "Auditing a run" and "Seeing what a run is doing": the
-  section is now "Seeing and auditing a run" (`.claude/chain/audit_run.py`,
-  `runlog.py` and `status.py` docstrings, and a comment in
-  `.claude/workflows/slice-build.js`). And the builder's prompt in
-  slice-build.js lists the protected paths without `.mcp.json` and
-  `CLAUDE.local.md`, which the push gate (`.claude/hooks/push-gate.py`)
-  and the validator refuse: a builder that writes one stops the run
-  without having been told.
-- **Proposal:** fix the four cites; give the builder the full list, or
-  only a pointer to docs/CHAIN.md, "Safety".
+- **What:** the builder's prompt in `.claude/workflows/slice-build.js`
+  lists the protected paths without `.mcp.json` and `CLAUDE.local.md`,
+  which the push gate (`.claude/hooks/push-gate.py`) and the validator
+  refuse: a builder that writes one stops the run without having been
+  told. (The stale CHAIN.md cites this entry also listed were fixed in
+  #221, and archtest `TestDocSectionsExist` now catches them.)
+- **Proposal:** give the builder the full list, or only a pointer to
+  docs/CHAIN.md, "Safety".
 - **Why later:** the docs review's PR (2026-12-11) changes Markdown
   only, and these are protected paths: a tooling hand PR.
-- **Done when:** no file cites a CHAIN.md heading that doesn't exist,
-  and the builder's prompt names every path the push gate protects (or
-  points to the list).
+- **Done when:** the builder's prompt names every path the push gate
+  protects (or points to the list).
 
 ### The preflight checks the workflow's arguments against the approved ones
 

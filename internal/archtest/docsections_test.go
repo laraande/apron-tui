@@ -25,10 +25,12 @@ import (
 // "Saying you're on it"`, the name possibly broken across lines. The file
 // is found as the repo path it names, else next to the doc, else as the
 // one tracked .md file of that base name (`CHAIN.md`); a base name more
-// than one file has is reported. The name must be one of the file's named
+// than one file has is reported, and so is a path under one of this
+// repository's top-level folders that no tracked file has. The path may
+// be backticked (`docs/CHAIN.md`, "Safety"). The name must be one of the file's named
 // parts: a heading, the bold lead of a line or list item (`- **What gets
 // harder.**`), or a list item's lead before a colon (`- Starting the
-// workflow: ...`), the same text or that text then " (", ": " or ", "
+// workflow: ...`), the same text, or for a heading that text then " (", ": " or ", "
 // (the heading "Testing standard (every PR)" takes "Testing standard",
 // "Intake: what goes into the backlog" takes "Intake", and "Triage,
 // questions and the review mark" takes "Triage").
@@ -36,14 +38,15 @@ import (
 // Not checked: a name without quotes (`docs/CHAIN.md, Safety`, which
 // reads the same as a path followed by a phrase), a reference without
 // the .md file (`BACKLOG "Fixes ..."`), a file not in this repository
-// (the server's SERVER.md; TestDocPathsExist checks this repository's
-// paths), lines in code fences, files under protocol/ (the spec's own
+// (the server's SERVER.md, a path whose first folder this repository
+// doesn't have), lines in code fences, files under protocol/ (the spec's own
 // anchors are its numbers), and docs that are records (livingDoc).
 
-// sectionRef matches a file name and a quoted name after it: a comma, a
+// sectionRef matches a file name, possibly backticked, and a quoted name
+// after it: a comma, a
 // space or a line break between them (never nothing, which is code:
 // `"docs/BACKLOG.md", "x"`), at most one line break in the name.
-var sectionRef = regexp.MustCompile(`([A-Za-z0-9_./-]+\.md)(?:,[ \t]*|[ \t]+|,?[ \t]*\n` + lineLead + `)"([^"\n]+(?:\n[^"\n]+)?)"`)
+var sectionRef = regexp.MustCompile(`([A-Za-z0-9_./-]+\.md)` + "`?" + `(?:,[ \t]*|[ \t]+|,?[ \t]*\n` + lineLead + `)"([^"\n]+(?:\n[^"\n]+)?)"`)
 
 // lineLead is what starts a continued line before its text: indentation,
 // a quote mark, a comment's // or #.
@@ -88,7 +91,8 @@ func unfenced(text string) string {
 
 // sectionNames returns the named parts of a Markdown text: its headings,
 // the bold leads of its lines and list items, and its list items' leads
-// before a colon. Fenced lines are skipped.
+// before a colon, each mapped to whether it is a heading. Fenced lines
+// are skipped.
 func sectionNames(text string) map[string]bool {
 	names := map[string]bool{}
 	for line := range strings.SplitSeq(unfenced(text), "\n") {
@@ -97,24 +101,27 @@ func sectionNames(text string) map[string]bool {
 			names[m[1]] = true
 			continue
 		}
-		if m := boldLead.FindStringSubmatch(l); m != nil {
-			names[strings.TrimSpace(m[1])] = true
-		}
-		if m := itemLead.FindStringSubmatch(l); m != nil {
-			names[strings.TrimSpace(m[1])] = true
+		for _, re := range []*regexp.Regexp{boldLead, itemLead} {
+			if m := re.FindStringSubmatch(l); m != nil {
+				if n := strings.TrimSpace(m[1]); !names[n] {
+					names[n] = false
+				}
+			}
 		}
 	}
 	return names
 }
 
-// hasSection reports whether name is one of names, or the start of one
-// followed by " (", ": " or ", ".
+// hasSection reports whether name is one of names, or the start of a
+// heading followed by " (", ": " or ", ". An item's lead must match whole:
+// an item's text runs on after its lead ("Seeing what a run is doing, and
+// auditing it: resolved ..." is no section "Seeing what a run is doing").
 func hasSection(names map[string]bool, name string) bool {
-	if names[name] {
+	if _, ok := names[name]; ok {
 		return true
 	}
-	for n := range names {
-		if strings.HasPrefix(n, name+" (") || strings.HasPrefix(n, name+": ") || strings.HasPrefix(n, name+", ") {
+	for n, heading := range names {
+		if heading && (strings.HasPrefix(n, name+" (") || strings.HasPrefix(n, name+": ") || strings.HasPrefix(n, name+", ")) {
 			return true
 		}
 	}
@@ -155,8 +162,9 @@ func docSectionProblems(name, text string, files map[string]string) []string {
 }
 
 // sectionFile finds the tracked .md file a reference in the doc at name
-// means. It returns "" and why when the name is ambiguous, and "" and ""
-// when no tracked file has it.
+// means. It returns "" and why when the name is ambiguous or names a
+// missing file under one of this repository's top-level folders, and ""
+// and "" when it is another repository's file (SERVER.md, apron-go/...).
 func sectionFile(name, ref string, files map[string]string) (string, string) {
 	p := path.Clean(strings.TrimPrefix(ref, "./"))
 	if hasFile(files, p) {
@@ -165,7 +173,12 @@ func sectionFile(name, ref string, files map[string]string) (string, string) {
 	if near := path.Join(path.Dir(name), p); hasFile(files, near) {
 		return near, ""
 	}
-	if strings.Contains(p, "/") {
+	if top, _, ok := strings.Cut(p, "/"); ok {
+		for f := range files {
+			if strings.HasPrefix(f, top+"/") {
+				return "", "no such file"
+			}
+		}
 		return "", ""
 	}
 	var same []string
@@ -271,7 +284,7 @@ func TestDocSectionProblems(t *testing.T) {
 	files := map[string]string{
 		"docs/CHAIN.md": "# The chain\n\n## Safety\n\n### Seeing and auditing a run\n\n" +
 			"- **What gets harder.** When ...\n- **Nothing private in what the chain writes.** ...\n\n" +
-			"## Open points\n\n- Starting the workflow: the tool ...\n\n```md\n## Fenced heading\n```\n",
+			"## Open points\n\n- Starting the workflow: the tool ...\n- Starting, again: the tool ...\n\n```md\n## Fenced heading\n```\n",
 		"CLAUDE.md":                   "# x\n\n## Testing standard (every PR)\n\n## Git workflow\n\n## Intake: what goes in\n\n## Triage, questions\n",
 		"README.md":                   "# apron-tui\n",
 		"docs/health/README.md":       "# Health\n\n## The docs pass\n",
@@ -291,7 +304,13 @@ func TestDocSectionProblems(t *testing.T) {
 		{"heading with a parenthesis", "x.md", `CLAUDE.md, "Testing standard"`, nil},
 		{"heading with a colon", "x.md", `CLAUDE.md, "Intake"`, nil},
 		{"heading with a comma", "x.md", `CLAUDE.md, "Triage"`, nil},
-		{"another repository's file", "x.md", `its SERVER.md, "Managing passkeys"; docs/GONE.md, "Safety"`, nil},
+		{"another repository's file", "x.md", `its SERVER.md, "Managing passkeys"; apron-go/SERVER.md, "Safety"`, nil},
+		{"a missing file in this repository", "x.md", `docs/GONE.md, "Safety"`,
+			[]string{`x.md:1: docs/GONE.md, "Safety": no such file`}},
+		{"backticked path", "x.md", "`docs/CHAIN.md`, \"Gone\"",
+			[]string{`x.md:1: docs/CHAIN.md has no heading or item "Gone"`}},
+		{"an item lead takes no comma lead", "x.md", `docs/CHAIN.md, "Starting"`,
+			[]string{`x.md:1: docs/CHAIN.md has no heading or item "Starting"`}},
 		{"name across lines", "x.md", "(CLAUDE.md, \"Git\nworkflow\")", nil},
 		{"file across a line break", "x.md", "docs/CHAIN.md,\n  \"Safety\"", nil},
 		{"name across comment lines", "x.js", "// (docs/CHAIN.md, \"Seeing and\n// auditing a run\")", nil},
