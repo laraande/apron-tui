@@ -115,7 +115,8 @@ nothing is written.
 
 - A new worktree from `origin/main` (CLAUDE.md, git workflow; never the
   main checkout): `make worktree BRANCH=docs/backlog-<slug>`, which
-  makes `../apron-tui-<slug>` with the submodule from the local copy.
+  makes `../apron-tui-backlog-<slug>` with the submodule from the local
+  copy.
 - One commit changing only `docs/BACKLOG.md`:
   `docs(backlog): <what goes wrong>`, or for a sighting
   `docs(backlog): <entry>, seen again`.
