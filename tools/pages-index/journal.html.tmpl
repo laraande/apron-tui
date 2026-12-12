@@ -53,7 +53,7 @@
 <section>
  <h2>The plan</h2>
  {{- range .Plan.Increments}}
- <div class="plan-row"><span class="id">{{.ID}}</span><span class="tag {{class .Status}}">{{.Status}}</span>{{if eq (class .Status) "now"}}{{range .Slices}} <span>{{.Letter}} {{.Status}}</span>{{end}}{{end}}</div>
+ <div class="plan-row"><span class="id">{{.ID}}</span><span class="tag {{class .Status}}">{{.Status}}</span>{{if and (eq (class .Status) "now") .Slices}} <span class="plan-slices">{{range .Slices}} <span class="st-{{class .Status}}"><b>{{.Letter}}</b> {{.Status}}</span>{{end}}</span>{{end}}</div>
  {{- end}}
  <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
 </section>
