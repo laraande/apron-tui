@@ -88,7 +88,7 @@ TestB`) needs evidence citing each of them, one entry per name.
 | `golden` | A golden file (`testdata/**/*.golden`) that shows the item on screen, and the test that compares against it. Quote the golden line. |
 | `hc` | A `check "..."` block in the named `handcheck/*.hc` file whose `see`/`see-not` lines show the item. Quote the `see` line. |
 | `notes` | The named NOTES.md entry or its Tracker row, saying what the item says (an interim answer, the test that pins it). |
-| `plan` | The slice's row in docs/PLAN.md, changed in the diff: status `in review` (it becomes done after the merge, in a later PR) and the criteria closed. Not the PR number: the PR doesn't exist yet, and pr-ready adds it. |
+| `plan` | The slice's row in docs/PLAN.md, changed in the diff: status `in review` (it becomes done after the merge, in a later PR), the cell starting with its state and a part's own state after the `; ` (`in review; a1: …; a2: …`), and the criteria closed. Not the PR number: the PR doesn't exist yet, and pr-ready adds it. |
 | `readme` | README.md text that the item asks for, changed in the diff. |
 | `design` | docs/DESIGN.md text that the item asks for, changed in the diff. |
 | `by-hand` | Nothing to find: list the item in `by_hand` with what to do. |

@@ -13,6 +13,10 @@ import (
 type Plan struct {
 	Increments []*Increment
 	Other      []PR
+	// Warnings are the slice Status cells that start with no state: the
+	// page still builds, with the cell's start as the state, and the
+	// test on the real plan fails on them.
+	Warnings []string
 }
 
 // Increment is a row of the Increments table.
@@ -23,9 +27,12 @@ type Increment struct {
 	Mockups           []string
 }
 
-// Slice is a row of the table under "## Now: <increment>".
+// Slice is a row of the table under "## Now: <increment>". Its Status
+// cell starts with a short state, then "; " and any detail: the page shows
+// the state where a status fits and the detail only on the plan page.
 type Slice struct {
 	Letter, Name, Scope, Status string
+	Detail                      string
 	PRs                         []int
 	Mockups                     []string
 }
@@ -131,7 +138,13 @@ func ParsePlan(src string) (*Plan, error) {
 			if len(cells) != 5 {
 				return nil, fmt.Errorf("line %d: a slice row has %d cells, want 5", n, len(cells))
 			}
-			s := &Slice{Letter: m[1], Name: m[2], Scope: cells[1], Status: status(cells[3])}
+			state, detail, ok := sliceStatus(cells[3])
+			if !ok {
+				p.Warnings = append(p.Warnings, fmt.Sprintf("line %d: slice %s's status %q: start it with one of %s, then \"; \" and any detail",
+					n, m[1], clip(cells[3], 40), strings.Join(sliceStates, ", ")))
+				state, detail = clip(state, 20), status(cells[3])
+			}
+			s := &Slice{Letter: m[1], Name: m[2], Scope: cells[1], Status: state, Detail: detail}
 			for _, r := range prRef.FindAllStringSubmatch(cells[4], -1) {
 				num, _ := strconv.Atoi(r[1])
 				s.PRs = append(s.PRs, num)
@@ -162,6 +175,40 @@ func owner(incs []*Increment, id string) *Increment {
 func isDigitOrDot(b byte) bool { return b == '.' || (b >= '0' && b <= '9') }
 
 func status(s string) string { return strings.Trim(s, "* ") }
+
+// sliceStates are the states a slice's Status cell may start with.
+var sliceStates = []string{"done", "in review", "in progress", "next", "planned", "open", "deferred"}
+
+// sliceStatus splits a slice's Status cell at its first ";" into the
+// state and the detail. A state may carry a note in parentheses, as
+// PLAN's "in progress (<branch>)" does: the note starts the detail. ok is
+// false if the state is not one of sliceStates; state is then the text
+// before the ";", for the page to fall back on.
+func sliceStatus(cell string) (state, detail string, ok bool) {
+	state, detail, _ = strings.Cut(cell, ";")
+	state, detail = status(state), strings.TrimSpace(detail)
+	for _, s := range sliceStates {
+		if strings.EqualFold(state, s) {
+			return state, detail, true
+		}
+		if len(state) > len(s) && strings.EqualFold(state[:len(s)], s) && strings.HasPrefix(state[len(s):], " (") {
+			note := strings.TrimSpace(state[len(s):])
+			if detail != "" {
+				note += "; " + detail
+			}
+			return state[:len(s)], note, true
+		}
+	}
+	return state, detail, false
+}
+
+// clip is s cut to n runes, for an error message.
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}
 
 // splitRow splits a table row as GitHub does: on every | not escaped as
 // \|, also inside a code span (GFM 4.10). \\ is an escaped backslash, so

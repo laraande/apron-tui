@@ -89,6 +89,9 @@ func run(args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", *planFile, err)
 	}
+	for _, w := range plan.Warnings {
+		fmt.Fprintf(os.Stderr, "::warning::%s: %s\n", *planFile, w)
+	}
 	now := time.Now()
 	if *nowFlag != "" {
 		if now, err = time.Parse(time.RFC3339, *nowFlag); err != nil {
