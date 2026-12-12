@@ -137,7 +137,8 @@ replies, reactions and commands come in the next versions. What it has:
 - **A line that starts with `/`** is a command. Commands come in a later
   version, so for now such a line is not sent, and the status bar says
   so; start it with `//` to send a message that starts with `/`. The
-  commands so far are `/add-server <address>` (above) and `/set return
+  commands so far are `/add-server <address>` (above), `/read` and
+  `/read all` (under "Unread messages", below), and `/set return
   lf` (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -185,7 +186,12 @@ replies, reactions and commands come in the next versions. What it has:
   Without a sidebar, the header says `3 unread elsewhere`. An unread room
   opens with a red `new messages` rule in the upper part of the pane, above
   the first message you have not read. A room counts as read once its
-  newest message has been on screen while you were using the terminal.
+  newest message has been on screen while you were using the terminal,
+  unless messages you have not read are not loaded (a row of messages
+  not loaded lies between where you read to and the newest): then it
+  stays unread, and the status bar says `unread messages above are not
+  loaded · /read marks this room read` until you load them or mark it
+  read.
   What a room holds when apron-tui starts counts as read: for now
   apron-tui keeps its own read marks, and only messages that arrive while
   it runs are unread. It remembers where you read to, so after a restart a
@@ -194,6 +200,16 @@ replies, reactions and commands come in the next versions. What it has:
   unread in full. When someone edits a message you have read so that
   it mentions you, the room shows the mention again and opens at that
   message, which stays unread until it has been on screen.
+  To mark rooms read yourself, type `/read` for the room in view, or
+  `/read all` for every room of its server (threads, muted and direct
+  rooms too); the status bar says `marked read`, `marked read: 3 rooms
+  on <server>`, or `nothing unread`. In selection mode, `m` on a row of
+  messages not loaded (a `not loaded: …` row between two parts of a
+  room, the `earlier messages` row at its top, or a `history
+  unavailable` row) marks the room read too, so that it does not stay
+  unread until every page is loaded. Either works while you are away from the
+  terminal, and is remembered across restarts. They are never sent to
+  the server.
 - **Unread in Rex's panels:** in a terminal that keeps program status
   records (Rex), while a mention, a reply to you, or a message in a
   private room is unread (as the web client's "Notify me about";

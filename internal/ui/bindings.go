@@ -107,7 +107,8 @@ type row struct {
 	works bool
 	help  string // the help's name for it, when not name
 	// cmdWorks marks a row whose commands work before M3's commands
-	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f.
+	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f;
+	// /read and /read all, slice M2.4b.
 	cmdWorks bool
 }
 
@@ -196,11 +197,13 @@ var bindings = []row{
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
-	// m acts on a gap row only (M2.4).
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on other rows it does nothing yet.
 	{act: actLoad, name: "Load the gap or earlier messages", keys: []binding{always("enter", inSelection)}, works: true},
-	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}},
+	// m acts on a selected gap, older or failure row only, and /read and
+	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
+	// cursor mutes.
+	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true, cmdWorks: true},
 	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
 	// Alt+Down step through it in the input.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
