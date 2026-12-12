@@ -232,6 +232,34 @@ the entry itself. An entry is removed in the PR that fixes it.
   when the first view after it brings records past the old view, as
   M2.4h does for selection.
 
+### `/read` can end with no status message when its mark is dropped
+
+- **What goes wrong:** `/read` saves the line to the input history and
+  clears the draft before it asks the session to mark. The session
+  keeps at most 16 mark asks while it connects (`maxMarks`,
+  internal/client/unread.go); past that it drops the ask, and the
+  status bar answers only the ask it waits on. If that one was already
+  answered, or belongs to another server, nothing is said.
+- **Where seen:** the M2.4b slice-build code review (run 3, deferred
+  C3), on PR #206.
+- **Severity:** low: it needs 16 asks queued during one connection
+  attempt; nothing is marked wrongly, only the message is missing.
+- **Fix:** fix lane: when an ask is dropped and nothing waits on this
+  server, say so (a status text to agree), or keep the draft.
+
+### A command draft with a line break runs as its words joined
+
+- **What goes wrong:** a draft whose words are `/read` and `all` on
+  two lines runs as `/read all`: `command` splits the whole draft with
+  `strings.Fields`, which takes `\n` as a space, and the input history
+  saves the two-line draft. `/set` has done the same since M2.3a.
+- **Where seen:** PR #206's code review (2026-12-11, K4), pre-existing
+  for `/set`.
+- **Severity:** low: it needs Ctrl+J (or a pasted line break) inside a
+  command; `/read all` then marks every room of the server read.
+- **Fix:** fix lane: a command draft with a line break is refused with
+  a warning, the draft kept, for every local command.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
