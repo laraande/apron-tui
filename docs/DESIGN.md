@@ -1637,7 +1637,7 @@ drives it, with the `operations` state; `reconnect-history`'s post runs
 in `TestReconnectHistoryOurOrder`, and `core-session` waits for typing
 and the notices state); the saves,
 `react`, room operations, `command`, `loadRoom` and threads, and the
-`users` and `members` state (M3); `status`, `mute`, and `seen` (M4). A
+`users` and `members` state (M3); `status` (its idle cases in M3, with the idle report), `mute`, and `seen` (M4). A
 fixture that needs nothing missing but is skipped, or one that is skipped
 without a reason, fails the test.
 
@@ -3088,7 +3088,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Show typing | Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): show for that many seconds, at most 30 (D§9.8), or until a message from that user arrives; `0` stops (§4.6). Only for the room in view. `alice, bob and 2 others are typing…` | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | After 5 minutes without input (configurable): `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5). A new connection starts attended, so the report is sent again after a reconnect. `tail` and `pipe` send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
-| Member list | Members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Member list | The room's `description` above the list (spec 4.2; M4); members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
 
 ### 8.10 Embeds
 
@@ -3292,7 +3292,7 @@ mockup; this is what it must cover.
 - **One overlay per server**, opened by a key (the mockup picks it; a `/log`
   or `/server` command can open it too from M3, added then to the local
   commands of D§8.7). Its top shows the server: address (without its
-  query, which may carry a secret, as in `debug.log`, D§9.6), `title`, protocol version, state and when it last went live,
+  query, which may carry a secret, as in `debug.log`, D§9.6), `title`, its `description` (spec 3.1; CommonMark through `internal/render`), protocol version, state and when it last went live,
   the account (scheme and `user_id`, never the token), the capabilities,
   where its files are, and its section of `config.toml` (its header names
   the address without the query too). Under it, the
@@ -4395,7 +4395,11 @@ Recovery is built and proven headless first, then the shell on top.
   The server panel and log (D§8.13) list a server restart (close code
   1012) and a dropped connection as different lines, with their times;
   a hostile-data test covers every line of the log, and an address with a
-  query is shown without it.
+  query is shown without it. The panel's top shows the server's
+  `description` (spec 3.1) as CommonMark through `internal/render`, with no
+  raw HTML; a new `server` frame without it clears it.
+- The sign-in screen shows `server.welcome` (spec 3.1, 3.5.2) as CommonMark
+  through `internal/render`, with no raw HTML (D§7.2).
 - A paste of three lines sends nothing, with and without bracketed paste; 21
   lines ask [UX-9]. Without bracketed paste, the burst `hello\r` sends
   `hello`, and so do `hello\n` with `return_key = "lf"` and `hello\r\n`
@@ -4464,10 +4468,47 @@ Recovery is built and proven headless first, then the shell on top.
   join [S-L9].
 - Unread and mention counts survive a reconnect and a restart; the read cursor
   syncs through `activity`; other users' cursors and my own typing echo are
-  ignored [P-n6, N14]. A thread's "changed" mark comes from `T` [P-m5].
+  ignored [P-n6, N14].
 - Reply, edit, thread title, reaction picker, and completion popup: golden
   tests per mode [UX-4, UX-16]. Popup navigation keys [UX-13]. `up_edits_last`
   [decision 1]. Long messages fold [UX-N-e].
+- The UI saves each room's checkpoint `C` and each thread's position `T` in
+  `state.json`, beside the read cursor (N101). After a restart it still
+  opens each room at its newest page, never resuming from `C` (D§6.2). A
+  thread not open is marked changed when its `latest_log_id`, from a
+  listing, history or a live record (D§6.4), is past `T` (thread messages cause no `updated`,
+  spec 4.2.3) [P-m5].
+- With `rooms`, the switcher lists rooms not joined (`room_list
+  {filter:"not_joined"}`, and with `parent_room_id` for a room's
+  threads), and Enter joins one (`room_join`). The list may be partial,
+  so `/join #id` still reaches a room missing from it. Without `rooms`,
+  joined and known rooms only (D§8.4, spec 4.2.1).
+- With `rooms`, room management (spec 4.2.2, 4.2.4): `room_set` creates a
+  top-level or private room, and renames or describes one, sending only the
+  changed field (`""` clears). A room asked for as private is used only when
+  its `joined` record has `private: true`; otherwise the UI says so and does
+  not use it, and an `unsupported` answer is shown, not retried.
+  `room_join {user_id}` adds someone and `room_leave {user_id}` removes
+  someone; both are optional on a server, so `unsupported` is shown. With
+  `edit`, a message moves to another room the user can see: a save with the
+  new `room_id` that resends `body` and `reply_to` from the latest snapshot
+  and sends no `ext` (spec 4.4) [P-m7].
+- With `status`, the UI reports idle (spec 4.5.3, D§8.9, N107):
+  `status {idle: <seconds since the last input>}` once nobody attends, and
+  `idle: false` at the next input. A new connection starts attended; one
+  that opens while nobody attends sends the idle report at once. A report
+  is never queued or retried, and an error changes nothing. Without
+  `status`, nothing is sent.
+- A key copies a link to the room or to a message in its `https` form
+  (spec A.4). Its `server` is the address without its query, which may
+  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log` or
+  `/server` opens the server panel (D§8.13). A `#room_id` in message text
+  (spec A.3, informative) that matches a known room shows the room's
+  sanitized title; an unknown one shows as written, and only A.3's grammar
+  makes one (`tag#ops` is not).
+- With `title_unread = true`, the window title shows the unread count
+  (D§8.1, UX-N-f).
+- The session fixtures that D§6.8 skips until M3 run unskipped.
 - **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
   `Esc` delay.
 
@@ -4544,6 +4585,13 @@ Recovery is built and proven headless first, then the shell on top.
   With 50 000 users of 64 KiB `ext` each, 10 000 rooms, and messages of
   900 KiB, the process heap stays under a fixed bound derived from the byte
   budgets [V-S-6].
+- With `rooms`, the member list overlay shows the room's `description`
+  (spec 4.2) as CommonMark through `internal/render`, with no raw HTML; a
+  room record without it clears it.
+- An `actions` embed (spec C.3, under consideration) renders as any unknown
+  kind does (spec 3.5.2): its `og` if it has one, else the labeled card.
+  Its `commands` are never sent (N116).
+- The session fixtures that D§6.8 skips until M4 run unskipped.
 - **By hand in rex:** which of bell, OSC 9, and OSC 777 reach the phone and
   the macOS app.
 
@@ -4584,6 +4632,9 @@ Recovery is built and proven headless first, then the shell on top.
   matched by position, and a result with another count fails every file;
   `--file` to a room not joined sends nothing, and on a server without
   `rooms` there is no join check.
+- `apron-tui login --qr` prints the sign-in URL as a QR code (D§7.3, UX-2);
+  it moves into M2 if the phone check finds OSC 52 does not reach the
+  phone.
 
 ---
 
@@ -4788,7 +4839,7 @@ journeys, and key-conflict section.
 | V-UX-12 | `live` over a dead link; `R` on a `sending` row | fixed | D§5.1, D§5.4 | `no reply for 8s`; `R` writes the same frame again. M2. |
 | V-UX-13 | Digits after `:` in the reaction picker | fixed | D§8.6 | M3. |
 | V-UX-14 | `Ctrl+C` and `Ctrl+K` with an overlay open; selection on pending rows (UX-10) | fixed | D§8.2 | `Ctrl+C` is always quit; `Ctrl+K` closes the switcher; `Up` reaches the bottom row first. M2. |
-| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P` | fixed | D§8.3 | README note; each action has another path. |
+| V-UX-15 | zellij takes `Ctrl+T`, `Ctrl+N`, `Ctrl+P` | partly | D§8.3 | Each action has another path; the README note is owed (PLAN, Next). |
 | V-UX-16 | Hand checks: OSC 52 on the phone and `--qr`; capitalization of `r`/`R`; wheel for a swipe; focus events | fixed | D§12 M1, M2; D§7.3; D§8.6 | Listed in the hand checks, with what each result changes. **Declined for now:** printing the sign-in URL inside a box. It does not help a long-press select a wrapped URL, and OSC 52 or `--qr` is the real path. |
 | V-UX-17 | A room recovered with the 5-page cap, then opened | fixed | D§6.4 | It keeps its gap; no top-up. |
 | V-UX-D1–D3 | Recommendations on D1–D3 | decided by the owner | D§13 | Built in as decided. |
