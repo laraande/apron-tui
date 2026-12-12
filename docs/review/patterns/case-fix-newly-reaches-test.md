@@ -2,5 +2,5 @@
 
 - T-number: T8
 - Prevented by: fix-brief rule: a test item for each unchanged case the fix newly reaches
-- Status: open
+- Status: adopted 2026-12-11: STANDARDS.md (Tests), tools-session step 4a, pr-ready step 3 (fix-brief step 2 already had it)
 - Seen before the move: #170

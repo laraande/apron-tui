@@ -136,7 +136,9 @@ then start step 4 without waiting, unless step 5 applies.
 ## 4. The steps
 
 a. **Failing tests first**, one per case the **Fix** line names, and
-   show each one red before any fix.
+   show each one red before any fix. A case the fix leaves unchanged
+   but newly reaches gets a test too, which may pass before the fix
+   (docs/review/STANDARDS.md, Tests).
 b. **The fix**, as the **Fix** line says.
 c. **The area's check** (the table). For audit_run, old vs new:
    - old: the branch's base, not `origin/main` (another session may
@@ -167,6 +169,7 @@ f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
 
 The entry's **Fix** line is what was decided. Widening it (a sibling
 entry, a case the Fix line doesn't name, another file's behavior) means
-asking the user first, with AskUserQuestion. A new bug found on the way
+asking the user first, with AskUserQuestion. A test for a case the fix
+newly reaches (step 4a) is not widening: it tests the fix's own code. A new bug found on the way
 becomes its own Bugs entry (the format at the top of the section), not
 part of this fix, unless the user says to fold it in.
