@@ -25,13 +25,26 @@ func backlogKindProblems(text string) (problems []string, entries int) {
 	section, title := "", ""
 	first, kinds := false, 0
 	fenced := false
+	missing := func() {
+		problems = append(problems, fmt.Sprintf("%q: the line after the title is not `- **Kind:** <kind>`", title))
+	}
+	// end closes the entry at a heading or the end of the text: one
+	// with no line after its title has no Kind either.
 	end := func() {
+		if title != "" && first {
+			missing()
+		}
 		if title != "" && kinds > 1 {
 			problems = append(problems, fmt.Sprintf("%q: more than one Kind line", title))
 		}
 	}
 	for line := range strings.SplitSeq(text, "\n") {
 		if strings.HasPrefix(line, "```") {
+			if !fenced && title != "" && first {
+				// A fence is the entry's first line, not its Kind.
+				first = false
+				missing()
+			}
 			fenced = !fenced
 			continue
 		}
@@ -61,7 +74,7 @@ func backlogKindProblems(text string) (problems []string, entries int) {
 		}
 		first = false
 		if m == nil {
-			problems = append(problems, fmt.Sprintf("%q: the line after the title is not `- **Kind:** <kind>`", title))
+			missing()
 			continue
 		}
 		kind := m[1]
@@ -75,9 +88,6 @@ func backlogKindProblems(text string) (problems []string, entries int) {
 		}
 	}
 	end()
-	if title != "" && first {
-		problems = append(problems, fmt.Sprintf("%q: the line after the title is not `- **Kind:** <kind>`", title))
-	}
 	return problems, entries
 }
 
@@ -109,6 +119,9 @@ func TestBacklogKindProblems(t *testing.T) {
 		{"each known kind", head + "## Any time\n\n### A\n\n- **Kind:** feature\n\n### B\n\n- **Kind:** enhancement\n\n### C\n\n- **Kind:** chore\n", nil},
 		{"missing", head + "## Any time\n\n### A\n\n- **What:** x\n- **Kind:** chore\n", []string{`"A": the line after the title is not`}},
 		{"missing at the end", head + "## Any time\n\n### A\n", []string{`"A": the line after the title is not`}},
+		{"missing before the next entry", head + "## Any time\n\n### A\n\n### B\n\n- **Kind:** chore\n", []string{`"A": the line after the title is not`}},
+		{"missing before the next section", head + "## Any time\n\n### A\n\n## After M5\n\n### B\n\n- **Kind:** chore\n", []string{`"A": the line after the title is not`}},
+		{"fence before the Kind", head + "## Any time\n\n### A\n\n```text\nx\n```\n- **Kind:** chore\n", []string{`"A": the line after the title is not`}},
 		{"unknown", head + "## Any time\n\n### A\n\n- **Kind:** idea\n", []string{`"A": Kind "idea" is not one of`}},
 		{"case matters", head + "## Any time\n\n### A\n\n- **Kind:** Chore\n", []string{`"A": Kind "Chore" is not one of`}},
 		{"bug outside Bugs", head + "## Any time\n\n### A\n\n- **Kind:** bug\n", []string{`"A": Kind bug outside the Bugs section`}},
