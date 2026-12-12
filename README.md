@@ -267,7 +267,11 @@ replies, reactions and commands come in the next versions. What it has:
   `Enter`, loads a page of it, under the row when you came from below,
   over it when you came from above. Both rows say while a page loads, and
   when it could not load, why; `Enter` tries again (or the row says
-  `try again in 12s` while the server asks to wait).
+  `try again in 12s` while the server asks to wait). Once the server
+  stops keeping history, both rows say `not available` and load
+  nothing, a `history unavailable` row no longer offers `R retry`, and
+  after a reconnect each room says `reconnected; messages sent meanwhile
+  are not available`.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the

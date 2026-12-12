@@ -279,12 +279,12 @@ func TestEarlierPlacement(t *testing.T) {
 	if _, rows := s.View("r"); rowsString(rows) != "older 5^ gap(21-49) 30^ 35^ failure(60)" {
 		t.Errorf("failed: rows %s", rowsString(rows))
 	}
-	// History went away: the room keeps its segments, open tip, and the gap
-	// and older rows cannot be loaded.
+	// History went away: the room keeps its segments, open tip, and its
+	// failure row (slice M2.4c B1); no row loads or retries.
 	s.SetTracked("r", false)
 	mode, rows := s.View("r")
-	if mode != Covered {
-		t.Errorf("mode %v", mode)
+	if mode != Failed || rowsString(rows) != "older 5^ gap(21-49) 30^ 35^ failure(60)" {
+		t.Errorf("mode %v rows %s", mode, rowsString(rows))
 	}
 	for _, r := range rows {
 		if r.Loadable {
@@ -422,8 +422,9 @@ func TestDiscardedMarkReplaced(t *testing.T) {
 	}
 }
 
-// The no-history row belongs to direct mode, is not repeated at one
-// position, and goes when Trim cuts the message it follows.
+// The no-history row shows in a room that is not tracked, also once it has
+// a segment (slice M2.4c B3), is not repeated at one position, and goes
+// when Trim cuts the message it follows.
 func TestNoHistoryMark(t *testing.T) {
 	s := New(Config{})
 	s.ApplyMessage(msg(20, 20, "r"))
@@ -433,7 +434,7 @@ func TestNoHistoryMark(t *testing.T) {
 		t.Errorf("repeated: rows %s", rowsString(rows))
 	}
 	s.Cover("r", 10, 30)
-	if mode, rows := s.View("r"); mode != Covered || rowsString(rows) != "older 20" {
+	if mode, rows := s.View("r"); mode != Covered || rowsString(rows) != "older 20 nohistory" {
 		t.Errorf("covered: mode %v rows %s", mode, rowsString(rows))
 	}
 	s.ClearCoverage("r")
@@ -510,5 +511,102 @@ func TestDiscardedAboveStartAndEarlier(t *testing.T) {
 	s.ApplyMessage(msg(160, 160, "r"))
 	if _, rows := s.View("r"); !strings.HasPrefix(rowsString(rows), "discarded start ") {
 		t.Errorf("rows %s", rowsString(rows))
+	}
+}
+
+// Slice M2.4c B1: a failed room untracked with a segment stays Failed, its
+// failure row not loadable (no retry); one without a segment is Direct. A
+// completed recovery (SetFailed false) and ResetRoom end it, as before.
+func TestFailedUntrackedStaysFailed(t *testing.T) {
+	s := New(Config{History: true})
+	s.SetTracked("r", true)
+	s.Cover("r", 10, 20)
+	s.ApplyMessage(msg(15, 15, "r"))
+	s.SetFailed("r", true)
+	_, rows := s.View("r")
+	if f := rows[len(rows)-1]; f.Kind != RowFailure || !f.Loadable {
+		t.Fatalf("tracked: rows %s, last %+v", rowsString(rows), f)
+	}
+	s.SetTracked("r", false)
+	mode, rows := s.View("r")
+	if mode != Failed || rowsString(rows) != "older 15 failure(20)" {
+		t.Fatalf("untracked: mode %v rows %s", mode, rowsString(rows))
+	}
+	if f := rows[len(rows)-1]; f.Loadable {
+		t.Error("untracked failure row is loadable")
+	}
+	s.SetFailed("r", false)
+	if mode := s.Mode("r"); mode != Covered {
+		t.Errorf("recovered: mode %v", mode)
+	}
+	s.SetFailed("r", true)
+	s.ResetRoom("r")
+	if mode := s.Mode("r"); mode != Direct {
+		t.Errorf("reset: mode %v", mode)
+	}
+
+	// No segment: Direct once untracked.
+	s.SetTracked("n", true)
+	s.SetFailed("n", true)
+	if mode := s.Mode("n"); mode != Failed {
+		t.Errorf("tracked, no segment: mode %v", mode)
+	}
+	s.SetTracked("n", false)
+	if mode, rows := s.View("n"); mode != Direct || strings.Contains(rowsString(rows), "failure") {
+		t.Errorf("untracked, no segment: mode %v rows %s", mode, rowsString(rows))
+	}
+}
+
+// Slice M2.4c B3: the no-history row shows in every room that is not
+// tracked, in Direct, Covered and Failed mode, and in none that is tracked.
+func TestNoHistoryRowWhenUntracked(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		tracked, failed bool
+		cover           bool
+		want            string
+	}{
+		{"direct", false, false, false, "20 nohistory"},
+		{"covered", false, false, true, "older 20 nohistory"},
+		{"failed", false, true, true, "older 20 nohistory failure(30)"},
+		{"tracked covered", true, false, true, "older 20"},
+		{"tracked failed", true, true, true, "older 20 failure(30)"},
+	} {
+		s := New(Config{History: true})
+		s.ApplyMessage(msg(20, 20, "r"))
+		s.MarkNoHistory("r")
+		if tc.cover {
+			s.Cover("r", 10, 30)
+		}
+		s.SetFailed("r", tc.failed)
+		// Set after the mark: B11 drops the marks of a room that becomes
+		// tracked; this pins B3's filter on a mark set while tracked.
+		s.room("r").mode.tracked = tc.tracked
+		if _, rows := s.View("r"); rowsString(rows) != tc.want {
+			t.Errorf("%s: rows %s, want %s", tc.name, rowsString(rows), tc.want)
+		}
+	}
+}
+
+// Slice M2.4c B11: SetTracked(true) drops the room's no-history marks, and
+// they do not come back when it is untracked again.
+func TestNoHistoryMarksGoWhenTracked(t *testing.T) {
+	s := New(Config{History: true})
+	s.ApplyMessage(msg(20, 20, "r"))
+	s.Cover("r", 10, 30)
+	s.MarkNoHistory("r")
+	if _, rows := s.View("r"); rowsString(rows) != "older 20 nohistory" {
+		t.Fatalf("untracked: rows %s", rowsString(rows))
+	}
+	s.SetTracked("r", true)
+	s.SetTracked("r", false)
+	if _, rows := s.View("r"); rowsString(rows) != "older 20" {
+		t.Errorf("tracked, then untracked again: rows %s", rowsString(rows))
+	}
+	// A later reconnect without history marks it anew.
+	s.ApplyMessage(msg(25, 25, "r"))
+	s.MarkNoHistory("r")
+	if _, rows := s.View("r"); rowsString(rows) != "older 20 25 nohistory" {
+		t.Errorf("marked anew: rows %s", rowsString(rows))
 	}
 }
