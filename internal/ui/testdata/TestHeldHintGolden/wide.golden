@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[7m1 [m[1;7m#general[m[7m           [m[1;7m ●[m [2m│[m                                                                           
+[2m2 [m#ops                  [2m│[m                                                                           
+                        [2m│[m                                                                           
+[1mhome.example:8443/ws[m    [2m│[m                                                                           
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                [2m··· earlier messages · scroll up to load ···[m               
+                        [2m│[m                                                                           
+                        [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+                        [2m│[m [1;31mAlice[m  [2m07:40[m                                                              
+                        [2m│[m [2m▏ [mv0.4.0 tagged                                                           
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mBob[m  [2m08:00[m                                                                
+                        [2m│[m [2m▏ [mbuilding the packages                                                   
+                        [2m│[m                                                                           
+                        [2m│[m        [2m··· not loaded: 08:02 – 09:10 · messages above may be out of[m       
+                        [2m│[m                                   [2mdate ·[m                                  
+                        [2m│[m                             [2mEnter to load ···[m                             
+                        [2m│[m                                                                           
+                        [2m│[m [31m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[m[1;31m new messages[m
+                        [2m│[m [1;31mBob[m  [2m09:15[m                                                                
+                        [2m│[m [2m▏ [mpackages are up                                                         
+                        [2m│[m                                                                           
+                        [2m│[m [1;31mAlice[m  [2m09:30[m                                                              
+                        [2m│[m [2m▏ [mnotes are out too                                                       
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [mx                                                                                                 
+[1;44;30m INSERT [m [33munread messages above are not loaded · /read marks this room read[m                          
+-- cursor 3,28
