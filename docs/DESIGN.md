@@ -512,7 +512,9 @@ Per room, `R` is my read cursor, a `message_id`:
   0: all it holds counts as unread. M2.2f3 saves `R` (state.json's
   `read`, D§6.2) to place the divider after a restart, not to count: a
   room opens with the divider after the saved `R` when that is below the
-  `R` it starts at, and once its newest message is drawn in view, the
+  `R` it starts at, or after your newest message past it that the pane
+  holds (N128: you posted it from another client, so you read up to it;
+  the count does not change), and once its newest message is drawn in view, the
   saved `R` moves there, though `R` itself does not move.
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
@@ -3909,7 +3911,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   direct room counts (`edit` when its snapshot is a later one than its
   creation, `moved` when it was moved in), each count again at another
   user_id (`recounted`, one line a room), each ring (its triggers by
-  name), each divider placed,
+  name), each divider placed (with the message of yours it went after, `own`),
   and each cursor saved to `state.json`. Ids, counts and reasons only: no
   message text or tokens, and no user names beyond what a room's title
   holds. A log that cannot be opened is skipped, as a debug log is; a

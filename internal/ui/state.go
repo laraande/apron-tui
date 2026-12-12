@@ -95,14 +95,41 @@ func (m *Shell) forgetRead(s *server, room string) {
 	}
 }
 
-// divFor is where the divider goes when room r comes into view: at R, or
-// where the last run read to when that is below it (D§4.5).
-func (m *Shell) divFor(ref roomRef, r *room) store.LogID {
-	div := r.read.r
-	if sv := m.servers[ref.srv].savedRead[ref.id]; sv > 0 && sv < div {
-		div = sv
+// divFor is where the divider goes when the current room r comes into
+// view: at R, or where the last run read to when that is below it
+// (D§4.5), but no earlier than your newest message in (saved, R]: a
+// message you posted from another client means you read the room up to it
+// (N128, refining N96). You are who the pane draws as you (the view's
+// You, else the server's), as for divAt. own is that message's id, 0 for
+// none.
+func (m *Shell) divFor(r *room) (div, own store.LogID) {
+	div = r.read.r
+	s := &m.servers[m.cur.srv]
+	sv := s.savedRead[m.cur.id]
+	if sv <= 0 || sv >= div {
+		return div, 0
 	}
-	return div
+	div = sv
+	you := s.youID
+	if p := m.panes[m.cur]; p != nil && p.you() != "" {
+		you = p.you()
+	}
+	if you == "" {
+		return div, 0
+	}
+	// Only the items the pane holds (N128); unsent posts are notices.
+	items := m.items()
+	for k := len(items) - 1; k >= 0; k-- {
+		it := &items[k]
+		if !it.message() || it.userID != you || it.key.id > r.read.r {
+			continue
+		}
+		if it.key.id <= sv {
+			break
+		}
+		return it.key.id, it.key.id
+	}
+	return div, 0
 }
 
 // saving reports whether server s saves its state.

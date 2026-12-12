@@ -35,6 +35,10 @@ type paneView struct {
 	// upper third, until it reaches the bottom or selection mode starts.
 	opened bool
 	held   bool
+	// replace: open placed the divider with the room's messages not all
+	// held yet, and found none of yours; settle places it again when a
+	// view brings one (N128).
+	replace bool
 	// up: the last move went up (k, Up, b, g): the load ahead looks above
 	// the view (slice M2.4a3 B5).
 	up bool
@@ -261,6 +265,10 @@ func (m *Shell) settle() {
 		m.open(w, n)
 		items = m.items()
 	}
+	if m.pv.opened && m.pv.replace {
+		m.replaceDiv()
+		items = m.items()
+	}
 	if m.pv.late && m.selecting() && !m.pv.moved {
 		if p, r := m.panes[m.cur], m.roomOf(m.cur); p != nil && r != nil {
 			k := p.divK
@@ -286,7 +294,7 @@ func (m *Shell) settle() {
 			return
 		}
 		// The failed rows stay the pane's (M2.4a3 B7); keep-up ends.
-		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened,
+		m.pv = paneView{ref: m.cur, seen: m.seenAll(items), bottom: true, opened: m.pv.opened, replace: m.pv.replace,
 			ahead: aheadState{failed: m.pv.ahead.failed, retried: m.pv.ahead.retried}}
 		return
 	}
