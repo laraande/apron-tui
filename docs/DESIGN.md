@@ -498,8 +498,15 @@ Per room, `R` is my read cursor, a `message_id`:
   room's newest message sets `R`. Until M3.x reads the server's cursor, no
   room has an `R` at start (N96): what a tracked room holds after its first
   recovery of the process counts as read, so `R` starts at its newest
-  message; a direct room holds only what came live, so its `R` starts
-  before it. A top-level room you join while apron-tui runs (a
+  message; a direct room starts at its watermark (fix-thread-edit-unread): the
+  newest position known when the session first sees it (its
+  `latest_log_id`, or the newest message held when that is greater), fixed
+  then, so what it held then, and an edit or a move of such a message
+  after, is read, and only messages created after it count. A room no
+  record has named yet (moved snapshots in its parent's history) takes
+  its mark at its first counted change, the newest message held; its
+  record, when it comes, takes the mark again from `latest_log_id`. On a
+  server without `rooms` no record names a room: there it starts at 0. A top-level room you join while apron-tui runs (a
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
   0: all it holds counts as unread. M2.2f3 saves `R` (state.json's

@@ -164,6 +164,9 @@ func TestMarkReadReportsDropped(t *testing.T) {
 func TestMarkReadClearedOnlyWithMark(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
+		// N127: b is named by a record first, so its watermark is its
+		// latest_log_id and the message counts.
+		c.Notify("room_update", `{"updated":[`+roomRec("b", "100", "1")+`]}`)
 		c.Notify("message", from("110", "a", "ada"))
 		c.Notify("message", from("120", "b", "bob"))
 		markEvents(h)

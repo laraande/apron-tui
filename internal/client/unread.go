@@ -264,8 +264,9 @@ func (st *sessionState) recount(room string, rs *readState, logEach bool) {
 	rs.counted, rs.count, rs.mentions, rs.replies = map[store.LogID]forYou{}, 0, 0, 0
 	st.store.Unread(room, rs.r, st.userID, func(id store.LogID, men bool) {
 		if rs.direct && logEach {
-			// A direct room holds only what came live (N96): each
-			// message it counts is logged, an edit marked as one.
+			// A direct room counts only messages above its watermark
+			// (N96, markRoom; docs/DESIGN.md §4.5): each message it
+			// counts is logged, an edit marked as one.
 			st.noteCounted(room, id, rs.r)
 		}
 		rs.add(id, st.forYou(id, men))
@@ -365,6 +366,8 @@ func (st *sessionState) forgetRead(room, why string) {
 // A room joined while running and not read since stays a join, its first
 // recovery having failed or not (found by the code review).
 func (st *sessionState) restartRead(room string) {
+	delete(st.marks, room) // N96: taken again when the room is next first seen (F5)
+	delete(st.provisional, room)
 	if rs := st.reads[room]; rs != nil && rs.joined {
 		if st.joined == nil {
 			st.joined = map[string]bool{}
@@ -379,6 +382,14 @@ func (st *sessionState) restartRead(room string) {
 // is read; after R, it counts already.
 func (st *sessionState) editMention(room string, id store.LogID) {
 	rs := st.reads[room]
+	if rs == nil && st.wasLive && room != "" {
+		// The room's first change is this edit (its records before the
+		// first Live were dropped): it starts as syncUnread's first count
+		// would, at its watermark, and notes the edit.
+		if t := st.tracks[room]; t == nil || t.phase == PhaseDirect {
+			rs = st.startDirect(room)
+		}
+	}
 	if rs == nil || id > rs.r {
 		return
 	}
@@ -395,12 +406,82 @@ func (st *sessionState) editMention(room string, id store.LogID) {
 // no longer names it, §4.2.1).
 func (st *sessionState) leftRead(room, why string) {
 	st.forgetRead(room, why)
+	delete(st.marks, room) // N96: taken again when the room is next first seen
+	delete(st.provisional, room)
 	delete(st.joined, room)
 	delete(st.listedRooms, room)
 	// Its scope is dropped too, as the UI drops it: a later join sends it
 	// again (found by the re-check of the M2.2h3 fixes). Its threads'
 	// stay, as they stay in the UI.
 	delete(st.bare, room)
+}
+
+// markRoom takes the room's watermark when the session first sees it
+// (N96, as apron-web's unread.svelte.ts): the newest position known then,
+// the greater of the room record's latest_log_id and the newest message the
+// store holds for it. A direct room's R starts there, so an edit or a move
+// into the room of a message from before is read, and only messages
+// created after it count. It is fixed when taken: records applied later
+// do not raise it, and it is never read from RoomInfo.Head, which grows
+// with each record. The room's record is applied already. A room with
+// neither a latest_log_id nor a message has 0. A room no record has named
+// takes its mark at its first counted change, the newest message held
+// (startDirect, N127); the record, when it comes, takes it again
+// (markRecord); a server without rooms has no marks.
+func (st *sessionState) markRoom(room string) {
+	if st.store == nil || room == "" {
+		return
+	}
+	if _, ok := st.marks[room]; ok {
+		return
+	}
+	var w store.LogID
+	if ri, ok := st.store.Room(room); ok {
+		w = ri.Latest
+	}
+	w = max(w, st.store.Newest(room))
+	if st.marks == nil {
+		st.marks = map[string]store.LogID{}
+	}
+	st.marks[room] = w
+}
+
+// markRecord is markRoom for a room a record just named (a listing, a
+// join, an updated): a mark taken before, while the store held no record
+// of the room (startDirect, N127), is taken again from the record, and a
+// direct room counted from it moves up to it, as if the record had come
+// first.
+func (st *sessionState) markRecord(room string) {
+	if st.provisional[room] {
+		delete(st.provisional, room)
+		delete(st.marks, room)
+		st.markRoom(room)
+		if rs := st.reads[room]; rs != nil && rs.direct && st.marks[room] > rs.r {
+			rs.read(st.marks[room])
+		}
+		return
+	}
+	st.markRoom(room)
+}
+
+// startDirect starts a direct room's R at its watermark, at its first
+// counted change (N96). A room with no mark, as one that no record named
+// (N127: moved snapshots in its parent's history), takes it now: the
+// newest message held, the web client's "first sees it". A room whose
+// record is not held yet is marked provisionally.
+func (st *sessionState) startDirect(room string) *readState {
+	// N127: a server without rooms (§3.4) sends no record that names a
+	// room: its rooms start at 0, as before the watermark.
+	if _, ok := st.marks[room]; !ok && !st.noRooms {
+		if ri, ok := st.store.Room(room); !ok || ri.Record == nil {
+			if st.provisional == nil {
+				st.provisional = map[string]bool{}
+			}
+			st.provisional[room] = true
+		}
+		st.markRoom(room)
+	}
+	return st.newRead(room, st.marks[room], true, "direct-start")
 }
 
 // listed notes a room a listing or a join named for this account.
@@ -444,6 +525,10 @@ func (st *sessionState) joinedRead(room string) {
 func (st *sessionState) resetReads() {
 	// The new account's first listing is its start (N96).
 	st.readsListed = false
+	// N96: a room first seen after the change gets its watermark from the
+	// new account's listing; a direct room held now starts at 0 below.
+	clear(st.marks)
+	clear(st.provisional)
 	clear(st.joined)
 	clear(st.listedRooms)
 	tracked := 0
@@ -473,14 +558,26 @@ func (st *sessionState) resetReads() {
 // 0, or at what was read of it while direct.
 func (st *sessionState) settle(room string) {
 	rs := st.reads[room]
+	// N99: the edited mentions of a direct room stay when it is settled,
+	// joined or opened (they are at or below its R); recount cleared them.
+	var edited map[store.LogID]bool
+	if rs != nil {
+		edited = rs.edited
+	}
+	keep := func(nrs *readState) {
+		if len(edited) > 0 {
+			nrs.edited = edited
+		}
+	}
 	if st.joined[room] {
 		delete(st.joined, room)
 		var r store.LogID
 		if rs != nil {
 			r = rs.r
 		}
-		rs := st.newRead(room, r, false, "joined")
-		rs.joined, rs.joinRing = true, true
+		nrs := st.newRead(room, r, false, "joined")
+		nrs.joined, nrs.joinRing = true, true
+		keep(nrs)
 		return
 	}
 	t := st.tracks[room]
@@ -511,15 +608,15 @@ func (st *sessionState) settle(room string) {
 	} else if rs != nil {
 		r = max(r, rs.r)
 	}
-	st.newRead(room, r, false, why, "failed", failed)
+	keep(st.newRead(room, r, false, why, "failed", failed))
 }
 
 // syncUnread applies the reads the UI made, counts again what changed,
 // and sends each room's Unread that differs from the last one sent. It
 // runs after each turn of the loop, and between connections after a
 // Read. A tracked room's R waits for its first recovery to end (settle);
-// a direct room's starts at 0 with its first message after the first
-// Live: it holds nothing from before this process (N96).
+// a direct room's starts at its watermark (markRoom) with its first
+// change after the first Live: what it held when first seen is read (N96).
 func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	if st.store == nil {
 		return
@@ -571,12 +668,20 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			if t := st.tracks[room]; t != nil && t.phase != PhaseDirect {
 				return // its R waits for its recovery
 			}
-			st.newRead(room, 0, true, "direct-start")
+			// N96: from the room's watermark, not 0: what it held when
+			// first seen is read, edited or moved in or not.
+			st.startDirect(room)
 			return
 		}
 		st.update(room, rs, id)
 	})
 	st.missed(emit)
+	for room := range st.marks {
+		if _, ok := st.store.Room(room); !ok {
+			delete(st.marks, room) // N96: eviction dropped the room (N37); taken again when it is next seen
+			delete(st.provisional, room)
+		}
+	}
 	for room, rs := range st.reads {
 		if _, ok := st.store.Room(room); !ok {
 			delete(st.reads, room) // eviction dropped the room (N37)

@@ -291,7 +291,16 @@ type sessionState struct {
 	// starts at 0: all they hold counts as unread (N96).
 	readsListed bool
 	listedRooms map[string]bool
-	joined      map[string]bool
+	// marks are the rooms' watermarks (markRoom, N96): where a direct
+	// room's R starts.
+	marks map[string]store.LogID
+	// provisional are the marks taken while the store held no record of
+	// the room (N127): the record, when it comes, takes them again.
+	provisional map[string]bool
+	// noRooms: the server lacks the rooms capability (§3.4: core only,
+	// no record names a room), so a room has no mark (N127).
+	noRooms bool
+	joined  map[string]bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go). status is your
 	// chosen status whole, statusKnown whether the server sent one
@@ -1149,6 +1158,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	l.st.setStatus(st, ok || ar.You.Status.Null, l.emit)
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
+	l.st.noRooms = !l.server.HasCapability("rooms")
 	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: ar.Token != "" && offers(l.server, "token"), Previous: prev})
 	l.seed()
 	if l.server.HasCapability("rooms") {

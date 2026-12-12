@@ -194,12 +194,15 @@ replies, reactions and commands come in the next versions. What it has:
   read.
   What a room holds when apron-tui starts counts as read: for now
   apron-tui keeps its own read marks, and only messages that arrive while
-  it runs are unread. It remembers where you read to, so after a restart a
-  room opens with the `new messages` rule where you left off, though the
-  room is not marked unread. A room you are added to while it runs is
-  unread in full. When someone edits a message you have read so that
-  it mentions you, the room shows the mention again and opens at that
-  message, which stays unread until it has been on screen.
+  it runs are unread. On a server with rooms, an edit of an older
+  message, or older messages moved into a thread, does not make a room
+  unread (on one without, an edit of an older message counts). It
+  remembers where you read to, so after a restart a room opens with the
+  `new messages` rule where you left off, though the room is not marked
+  unread. A room you are added to while it runs is unread in full.
+  When someone edits a message you have read so that it mentions you,
+  the room shows the mention again and opens at that message, which
+  stays unread until it has been on screen.
   To mark rooms read yourself, type `/read` for the room in view, or
   `/read all` for every room of its server (threads, muted and direct
   rooms too); the status bar says `marked read`, `marked read: 3 rooms

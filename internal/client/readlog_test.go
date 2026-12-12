@@ -68,8 +68,9 @@ func find(lines []map[string]any, msg string, want map[string]any) map[string]an
 
 // The read-state log (Config.ReadLog) says why each room's R is where it
 // is: the listing with titles, heads and parents, the start of each R and
-// why, a message an unopened thread counts (an edit marked as one, the
-// case of fix-thread-edit-unread), the thread's R when it is opened, a
+// why (a direct room's at its watermark), a message an unopened thread
+// counts (one created after the start; an edit of an older message is read,
+// fix-thread-edit-unread), the thread's R when it is opened, a
 // read, and a room forgotten. It holds no message text and no user names.
 func TestReadLogRecordsCursorDecisions(t *testing.T) {
 	var buf lockedBuf
@@ -83,6 +84,12 @@ func TestReadLogRecordsCursorDecisions(t *testing.T) {
 		c.Reply(ha.ID, page("", "", false, "100", "1"))
 		synctest.Wait()
 		c.Notify("message", `{"message_id":"90","log_id":"131","room_id":"t1","from":{"user_id":"bob"},"body":{"text":"SECRET-TEXT"}}`)
+		unreads(h)
+		// A message created after the start counts in the unopened thread.
+		c.Notify("message", from("140", "t1", "bob"))
+		unreads(h)
+		// bob edits it while it is unread: counted again, marked an edit.
+		c.Notify("message", `{"message_id":"140","log_id":"141","room_id":"t1","from":{"user_id":"bob"},"body":{"text":"edited"}}`)
 		unreads(h)
 		h.s.Watch("t1")
 		ht := c.Take("history", `{"room_id":"t1"}`)
@@ -108,8 +115,9 @@ func TestReadLogRecordsCursorDecisions(t *testing.T) {
 			{"listed", map[string]any{"room": "t1", "title": "Thread T", "parent": "a", "latest": 120.0}},
 			{"live", map[string]any{"reconnect": false}},
 			{"r-set", map[string]any{"room": "a", "why": "first-recovery", "r": 100.0, "direct": false}},
-			{"r-set", map[string]any{"room": "t1", "why": "direct-start", "r": 0.0, "direct": true}},
-			{"counted", map[string]any{"room": "t1", "message_id": 90.0, "log_id": 131.0, "edit": true, "moved": false}},
+			{"r-set", map[string]any{"room": "t1", "why": "direct-start", "r": 120.0, "direct": true}},
+			{"counted", map[string]any{"room": "t1", "message_id": 140.0, "log_id": 140.0, "edit": false, "moved": false, "r": 120.0}},
+			{"counted", map[string]any{"room": "t1", "message_id": 140.0, "log_id": 141.0, "edit": true, "moved": false, "r": 120.0}},
 			{"r-set", map[string]any{"room": "t1", "why": "thread-opened", "direct": false, "failed": false}},
 			{"listed", map[string]any{"room": "t2", "title": "Thread 2", "parent": "a"}},
 			{"r-read", map[string]any{"room": "a", "from": 100.0, "to": 150.0}},
@@ -122,6 +130,9 @@ func TestReadLogRecordsCursorDecisions(t *testing.T) {
 		buf.mu.Lock()
 		all := buf.b.String()
 		buf.mu.Unlock()
+		if find(lines, "counted", map[string]any{"room": "t1", "message_id": 90.0}) != nil {
+			t.Error("a counted line for message 90, an edit of a message from before the start")
+		}
 		for _, bad := range []string{"SECRET-TEXT", "bob", `"x"`} {
 			if strings.Contains(all, bad) {
 				t.Errorf("the log holds %q:\n%s", bad, all)

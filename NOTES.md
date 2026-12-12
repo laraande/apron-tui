@@ -192,10 +192,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
-| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap` | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
@@ -223,6 +223,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | (at the room management slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
+| N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2406,22 +2407,49 @@ hide what arrives while the program starts.
   newest message, or at its head when that is greater (a failed recovery
   holds little: the retry's page must not count). A later recovery (a
   reconnect) does not move it, so what it brings is unread. A direct room
-  (no history, or a thread not opened) holds only what came live, so its
-  `R` starts at 0, from the first Live on; when it becomes tracked (a
-  thread opened), its first recovery's page counts as read up to the
-  oldest message that came live unread; a live message that came during
-  that recovery is applied with its page, and counts as read like it. `R` is set from the room's phase
+  (no history, or a thread not opened) starts at its *watermark*, as
+  the web client's (`unread.svelte.ts`): the newest position known when
+  the session first sees the room, the greater of its `latest_log_id`
+  and the newest message held then (0 with neither). A room in the
+  account's first listing is first seen at that listing; one named later
+  (a thread in a `room_update`'s `updated`, or a later listing), when it
+  is named. The watermark is fixed when taken: records applied later do
+  not raise it, so it is never read from the room's head, which grows. A
+  message at or below it is read, whether it comes as an edit, a move
+  into the room (§4.4) or anything else, live or with a recovery; a
+  message created after it counts, and so does its edit while unread
+  (once), and so does a message moved in from another room with a
+  `message_id` above it. When the room becomes tracked (a thread
+  opened), its first recovery's page counts as read up to the oldest
+  message that came live unread; a live message that came during that
+  recovery is applied with its page, and counts as read like it. `R` is set from the room's phase
   (Live or Failed) at the end of each turn, not from an event, since a
   failure is reported only once. Leaving a room, or its restart on another
-  log (N3), forgets its `R`. A change to another account forgets the
-  tracked rooms' `R` and starts the direct rooms' again at 0, counted for
-  the new user_id: what a direct room holds counts as unread for the new
-  account, while a tracked room's counts as read, on purpose (a direct
-  room has no recovery to settle at). A change of user_id on the same account (N70) counts
+  log (N3), forgets its `R` and its watermark (taken again when the room
+  is next first seen). A change to another account forgets the tracked
+  rooms' `R` and the watermarks, and starts the direct rooms' held again
+  at 0, counted for the new user_id: what a direct room holds counts as
+  unread for the new account, while a tracked room's counts as read, on
+  purpose (a direct room has no recovery to settle at); a room first seen
+  after the change gets its watermark from the new listing. A change of user_id on the same account (N70) counts
   again for the new one only: your messages under the old one count as
   unread after `R`. A message moved in (§4.4) with an id at or below `R`
   is not unread. M2.2f3 saves `R` for the divider after a restart, not
-  for counting. To be revisited after feedback.
+  for counting: counting from the saved `read` waits for M3's read cursor
+  sync, as the web client counts from a read position only where the
+  server keeps cursors (§4.6). A room that no record has named when its first
+  change is counted (a thread whose moved snapshots come in its parent's
+  history, §4.3.1 and §4.4, with no listing or `updated` before; N127)
+  takes its watermark then: the newest message held, as the web client
+  "first sees it" (decided by the user, 2026-12-11). That mark is
+  provisional: the record, when it comes, takes it again from
+  `latest_log_id`, and moves a direct room's `R` up to it. A server
+  without `rooms` (§3.4) names no room by a record: a room there starts
+  at 0 (decided 2026-12-12). Known risk: a
+  brand-new message that reaches a thread before any record names it
+  reads as read; and a user who is not a member of the thread gets its
+  messages only as moved records through the parent. To be revisited
+  after feedback.
 - Found by the spec review, not fixed: on a server with `history` and
   without `rooms`, the N6 probe page counts as unread in direct rooms. No
   such server is known (N6).
@@ -2454,14 +2482,14 @@ hide what arrives while the program starts.
 - Evidence for the revisit: the read-state log (`reads.log`, README
   "Files") records each `R` set and why, what a direct room counts, each
   divider placed and each cursor saved, across runs.
-- Known bug, reproduced (2026-12-10) and not fixed yet: a later snapshot
-  (an edit, a move, a server update) of a message from before the start
-  counts as unread in a direct room at `R` 0, since unread is by
-  `message_id`; opening the thread then puts `R` below it. It happens
-  again at every start, until the thread is opened, for snapshots
-  already there (seen 2026-12-11, docs/BACKLOG.md). Fix brief:
-  fix-thread-edit-unread, waiting on the log's output.
-- Code: `internal/client/unread.go` (`settle`, `joinedRead`, `listed`,
+- Fixed (fix-thread-edit-unread; seen 2026-12-10 and 2026-12-11): a later
+  snapshot of a message from before the start (an edit, a move, a server
+  update) counted as unread in a direct room at `R` 0, since unread is
+  by `message_id`; opening the thread then put `R` below it, and the
+  divider above its first message. The watermark above fixes it, for
+  three routes: a live edit, the moved snapshots that the parent's first
+  recovery brings (`direct-start`), and a thread made while running.
+- Code: `internal/client/unread.go` (`markRoom`, `settle`, `joinedRead`, `listed`,
   `leftRead`, `restartRead`, `resetReads`, `syncUnread`), `internal/client/recover.go`
   (`trackListed`, `liveRoomUpdate`), `internal/ui/state.go`;
   the log: `internal/client/readlog.go`.
@@ -2476,7 +2504,18 @@ hide what arrives while the program starts.
   `TestN96_LeftUntrackedRoomForgetsR`,
   `TestN96_JoinedRoomReadThenRestartedIsRead`,
   `TestN96_SavedReadPlacesDividerOnly` (ui), `TestFillForUnread`
-  (`joined`, `none`: the step 7 target), `TestFillStopsAtGap`.
+  (`joined`, `none`: the step 7 target), `TestFillStopsAtGap`,
+  `TestN96_DirectRoomEditOfOlderMessageIsRead`,
+  `TestN96_DirectStartMovedOlderMessageIsRead`,
+  `TestN96_ThreadMadeWhileRunningMovedInIsRead`,
+  `TestN96_WatermarkIsFixedWhenTaken`,
+  `TestN96_WatermarkWithoutLatestStartsAtZero`,
+  `TestN96_MovedInAboveWatermarkCounts`,
+  `TestN96_WatermarkForgottenOnLeave`,
+  `TestN96_WatermarkForgottenOnRestart`,
+  `TestN96_WatermarkAfterAccountChange`,
+  `TestN96_WatermarkDroppedWithEvictedRoom`,
+  `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests.
 
 ### N97. When the room in view counts as read (design §4.5)
 
@@ -2540,7 +2579,15 @@ mention of me is not counted, and is not shown as a mention.
   while that message is not drawn. An edit that takes the mention away
   again, or a tombstone, takes it back, and so does another user_id. A
   recovery's snapshot does not count: what was there at the last read is
-  not known; nor does an edit to a message not held. The store still
+  not known; nor does an edit to a message not held, so a mention added by
+  an edit of an older message that an unopened thread does not hold marks
+  nothing (fix-thread-edit-unread, N96's watermark; before it, the edit
+  counted the message as unread). An edit that adds you as a direct
+  room's first change after the first Live, when the room has no read
+  state yet, starts the room at its watermark and notes the mention, so
+  it rings and marks (`TestN99_EditedMentionAsFirstChangeOfDirectRoom`);
+  a direct room settled as joined keeps them too
+  (`TestN99_EditedMentionSurvivesSettleJoined`). The store still
   counts by `message_id`; the session keeps these messages beside it.
 - Code: `internal/store/unread.go` (`unread`), `internal/client/bell.go`
   (`liveApply`), `internal/client/unread.go` (`editMention`),
@@ -2554,7 +2601,12 @@ mention of me is not counted, and is not shown as a mention.
   `TestN99_SwitchInSelectionSelectsEditedMention`,
   `TestN99_SwitchLateSelectsEditedMention`,
   `TestN99_LateSelectionEndsWithOnlyEditedMention`,
-  `TestN99_ReadKeepsEditedMentionCount` (ui).
+  `TestN99_ReadKeepsEditedMentionCount` (ui),
+  `TestN99_EditedMentionInDirectRoomSurvivesOpening`,
+  `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`,
+  `TestN99_EditedMentionAsFirstChangeOfDirectRoom`,
+  `TestN99_EditedMentionSurvivesSettleJoined`,
+  `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` (client).
 - M2.2f4: the status record in the terminal counts such a message as a
   mention only (`Unread.EditedMentions`): with mentions left out of
   `notify_about` it counts nowhere, as it rings nowhere, even in a
@@ -3303,6 +3355,44 @@ same spec review.
   field of the room record, say whether a user may add others?
 - Interim, until answered: offer it with `rooms`, and show `unsupported`
   when the server answers it (D§12 M3, room management).
+
+### N127. Order of a new thread's `updated` and its first moved snapshot (§4.2.3, §4.3.1, §4.4, §4.2.1)
+
+§4.2.3 says a new thread's record goes to the parent's members as
+`updated`. It gives no order against the snapshots of the messages moved
+into it (§4.4), live or in history. §4.3.1 and §4.4 let the parent's
+history carry such snapshots (`room_id` the thread, `prev_room_id` the
+parent) for a thread whose record the client never got: a thread it is
+not joined to is not listed (§4.2.1). A client that takes a room's
+watermark from its record (N96) cannot tell, for such a room, what was
+there before it first saw it.
+
+- Question (upstream, clarification needed): is a new thread's `updated`
+  always sent before the first snapshot moved into it, live and in the
+  parent's history? And does a member of the parent always get the
+  record of a thread that its history carries snapshots of?
+- Interim, until answered (decided by the user, 2026-12-11): a room with
+  no watermark takes one at its first counted change, the newest message
+  held then (N96); its record, when it comes, takes the mark again. Risk:
+  a brand-new message that reaches a thread before any record names it
+  reads as read; a non-member gets only moved records through the
+  parent. The mark is provisional: the first record that names the room
+  (a listing, a `joined`, an `updated`) takes it again from
+  `latest_log_id`, once, and moves a direct room's `R` up to it, never
+  back, and never a tracked room's. On a server without `rooms` (§3.4:
+  core only, no record names a room) there is no mark: a room starts at
+  `R` 0 as before the watermark (decided by the user, 2026-12-12).
+- Code: `internal/client/unread.go` (`startDirect`, `markRecord`).
+- Tests: `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`,
+  `TestN127_NoRoomsServerStartsAtZero`,
+  `TestN127_ProvisionalMarkRetakenOnce`,
+  `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`,
+  `TestN127_ProvisionalFlagGoesWithMark`,
+  `TestN127_ProvisionalFlagGoesAtAccountChange`,
+  `TestN127_ProvisionalThreadThenJoined`,
+  `TestN127_ProvisionalThreadThenRelisted`,
+  `TestN127_RoomsAppearingEndsNoRoomsFallback`,
+  `TestN127_RoomsDisappearingStartsNoRoomsFallback`.
 
 ## Closed
 
