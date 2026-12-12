@@ -233,7 +233,8 @@ Rules for the parts:
   - Always: a `plan` item (the slice's PLAN row: `in review` and the
     criteria closed, and its scope matching the Decisions as built, a
     decision that narrows, widens or moves part of the scope changing
-    the row's text; never the PR: slice-build runs before the PR exists,
+    the row's text (a part moved to another slice goes into that row
+    too, as docs/PLAN.md, "Keeping it current" says); never the PR: slice-build runs before the PR exists,
     and pr-ready adds its number; the row becomes done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never

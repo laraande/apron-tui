@@ -443,7 +443,8 @@ const CLAIMS = 'Check each list and each general claim against the real set it c
 // STANDARDS.md, Go (patterns/wrap-edge-case-overflows): the builder writes
 // the property test with a new or changed wrap helper.
 const WRAP = 'A function you add or change that wraps or breaks text to a width gets a property test over random text ' +
-  'and widths: no line wider than the width, except what its doc comment allows (docs/review/STANDARDS.md, Go). '
+  'and widths: no line wider than the width, except what its doc comment allows, with words longer than the width, ' +
+  'the smallest width it takes and wide runes among the inputs (docs/review/STANDARDS.md, "Go"). '
 
 // R87 (patterns/doc-comment-updated-behavior-change).
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
@@ -472,7 +473,7 @@ const BUILD_WHAT = (i) => (FIX
     'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
     'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
-    'criteria closed (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
+    'criteria closed and its scope matching the brief\'s decisions as built (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
     'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') +
   // R66 (M2.4a3: N65's code had neither).
   'For each NOTES.md entry the brief cites (Nxx), name it in your summary, and give the code that implements its ' +

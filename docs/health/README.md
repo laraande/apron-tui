@@ -121,8 +121,8 @@ drift:
    the entry's own "(the user decides)"): done, decided but still
    waiting, or still open.
 2. **Restated rules:** each rule a guide restates (CONTRIBUTING.md,
-   MAINTAINING.md, docs/CHAIN.md, README.md, the BACKLOG intro)
-   against its home (CLAUDE.md, a skill, docs/review/STANDARDS.md):
+   MAINTAINING.md, docs/CHAIN.md, README.md) against its home
+   (CLAUDE.md, a skill, docs/review/STANDARDS.md, the BACKLOG intro):
    the same, or drifted.
 3. **Claims about tooling:** each thing a doc says a script, hook or CI
    job does, against its code.

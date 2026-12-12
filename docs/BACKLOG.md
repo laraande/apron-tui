@@ -1730,10 +1730,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   widths: no line wider than the width, except what its doc comment
   allows (a long word alone on its line), with long words, the smallest
   width it takes and wide runes among the inputs (docs/review/STANDARDS.md,
-  Go). A helper the test breaks gets its fix in the same PR, with the
+  "Go"). A helper the test breaks gets its fix in the same PR, with the
   failing case as a table test.
 - **Why later:** no overflow is known in them today; new helpers get
-  the test as they are written (the rule above), so these can wait for
+  the test as they are written (docs/review/STANDARDS.md, "Go"), so these can wait for
   the slice or fix that next changes their file.
 - **Done when:** each helper listed has a property test that passes.
 

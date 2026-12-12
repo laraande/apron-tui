@@ -14,8 +14,9 @@ example (no such rule or check exists):
 A pattern reaches this file when the maintainer accepts it (`make nits`
 marks a pattern `due` at three sightings); its file's status becomes
 `adopted <date>: STANDARDS.md` (with the check, if one was added). A
-pattern whose fix is a line in the build chain's prompts becomes a chain
-proposal (docs/chain/proposals.md) instead.
+pattern whose only fix is a line in the build chain's prompts becomes a
+chain proposal (docs/chain/proposals.md) instead; a rule here may also
+reach the chain's builder as a prompt line, named in its "Checked by".
 
 ## Go
 

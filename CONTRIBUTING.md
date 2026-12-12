@@ -163,8 +163,9 @@ The loop:
    maintainer accepts or declines it (MAINTAINING.md).
 5. **Adopt.** An accepted pattern becomes a check where one can catch it
    (archtest, lint, a test), and a line in `STANDARDS.md` either way. If
-   the fix is a line in the build chain's prompts, it goes to the chain's
-   proposals instead.
+   the fix is only a line in the build chain's prompts, it goes to the
+   chain's proposals instead; a `STANDARDS.md` rule may also be given to
+   the chain's builder as a prompt line, named in its "Checked by".
 
 `docs/review/` is protected like `docs/chain/`: a run of
 the build chain may not change it, so an agent can't weaken a standard
