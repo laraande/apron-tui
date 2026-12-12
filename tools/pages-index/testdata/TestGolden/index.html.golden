@@ -86,6 +86,10 @@ summary{cursor:pointer;color:var(--mut)}
 .day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
 .archive li{padding:2px 0}
 .plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.plan-slices{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mut)}
+.plan-slices b{color:var(--ink);font-weight:600}
+.plan-slices .st-done{color:var(--ok)}
+.plan-slices .st-now{color:light-dark(#b23c00,var(--acc))}
 .tag.off{border-style:dashed}
 main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -216,7 +220,7 @@ table+.key,.quiet+.key{margin-top:8px}
  <h2>The plan</h2>
  <div class="plan-row"><span class="id">M0.1</span><span class="tag done">done</span></div>
  <div class="plan-row"><span class="id">M2.1</span><span class="tag done">done</span></div>
- <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span>a done</span> <span>b in review</span> <span>c planned</span></div>
+ <div class="plan-row"><span class="id">M2.2</span><span class="tag now">now</span> <span class="plan-slices"> <span class="st-done"><b>a</b> done</span> <span class="st-now"><b>b</b> in review</span> <span class="st-later"><b>c</b> planned</span></span></div>
  <div class="plan-row"><span class="id">M3.x</span><span class="tag later">next</span></div>
  <p style="margin-top:8px"><a href="plan.html">The whole plan →</a></p>
 </section>

@@ -690,3 +690,33 @@ func TestPreviewLinks(t *testing.T) {
 		}
 	}
 }
+
+// The plan box lists the slices of the increment in progress on a line of
+// their own, with a space between them for a reader without the styles;
+// an increment in progress without slices gets no empty line.
+func TestPlanBoxSlices(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		slices []*Slice
+		want   []string
+		absent string
+	}{
+		{"slices", []*Slice{{Letter: "a", Status: "done"}, {Letter: "b", Status: "in review"}},
+			[]string{`<span class="plan-slices"> <span class="st-done"><b>a</b> done</span> <span class="st-now"><b>b</b> in review</span></span>`}, ""},
+		{"none", nil, []string{`<span class="tag now">in progress</span></div>`}, "plan-slices"},
+	} {
+		plan := &Plan{Increments: []*Increment{{ID: "M2.4", Status: "in progress", Slices: c.slices}}}
+		out, err := render("journal", Page{Repo: "o/r", Plan: plan, Journal: &Journal{Now: plan.Increments[0]}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(string(out), w) {
+				t.Errorf("%s: no %q in the plan box", c.name, w)
+			}
+		}
+		if c.absent != "" && strings.Contains(string(out), `<span class="`+c.absent) {
+			t.Errorf("%s: an empty %s line", c.name, c.absent)
+		}
+	}
+}
