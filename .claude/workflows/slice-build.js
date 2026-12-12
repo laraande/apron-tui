@@ -602,6 +602,12 @@ const PATTERN =
   '`new: <the pattern in one line>; prevented by: <a lint, an archtest, a brief or prompt line>`. Never edit ' +
   'docs/review/: it is a protected path, and pr-ready writes the nits. '
 
+// R77 (M2.4b): a limit "fixed" by a comment came back from the re-check.
+const LIMIT =
+  'A finding whose limit you accept (the code stays, and a comment or doc only states the limit) is a ' +
+  '`deferred_question`, with its own NOTES.md entry and Tracker row and a test that pins the accepted behavior (its name in `test`), ' +
+  'committed as its fixup: never `fixed` by prose. '
+
 // The fixer's triage of review findings (docs/CHAIN.md, "Triage"): by kind
 // and impact, not by the reviewer's label (M2.3f: "nits" that were
 // wrong-account bugs); questions go on with an interim answer (M2.3f: four
@@ -629,7 +635,7 @@ const TRIAGE = () =>
   'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question; its first line `- **Kind:** <kind>`, ' +
   'bug only under Bugs: the BACKLOG intro), ' +
   'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
-  'answer, the record and the fixup. Return `needs_decision` only when a fix would change one of the brief\'s ' +
+  'answer, the record and the fixup. ' + LIMIT + 'Return `needs_decision` only when a fix would change one of the brief\'s ' +
   'agreed decisions (B1, B2, ...), the brief itself, or a protected path, or for a fold conflict (below): the run stops for it. '
 
 async function fix(label, kind, findings) {
@@ -649,6 +655,9 @@ async function fix(label, kind, findings) {
   const r = await work(label, CONTEXT() + '\n\n' +
     'You are the fixer (docs/CHAIN.md, agent 7). The ' + kind + ' found what follows, grouped by package. ' +
     (triage ? TRIAGE() : '') +
+    (findings.some(f => typeof f.reopens === 'string' && (state.rechecked || []).includes(f.reopens)) ? 'A finding with `reopens` disputes the outcome of the finding it names; fix it, or, if ' +
+      'you accept the limit, return `deferred_question` with the question (and its options), the interim answer, the record ' +
+      '(the NOTES.md entry) and the fixup. ' + LIMIT : '') +
     'For each finding ' + (triage ? 'you fix' : '(each must be fixed)') + ': if it is real, start with a test that fails because of it, fix it, and commit the ' +
     'fix with its test as `git commit --fixup=<sha>`, one fixup per finding, where <sha> is the branch commit that ' +
     'introduced the lines you change: find it with `git log -L<start>,<end>:<file> ' + BASE + '..HEAD` or `git blame ' +
@@ -718,7 +727,22 @@ async function fix(label, kind, findings) {
       report.nits.push({ id: x.id, source: f.source, severity: f.severity || '', outcome: x.outcome, pattern: x.pattern.trim(), file: f.file || '', summary: f.summary || '', fixup: x.fixup || '' })
       if (x.outcome === 'dropped') continue
     }
-    if (!triage && (x.outcome === 'deferred' || x.outcome === 'deferred_question')) {
+    // R76: a re-check finding that disputes an earlier one's outcome
+    // (reopens: an id the re-check was given), not a bug a fixup added, may
+    // be a question, as the reviews' findings may.
+    const reopens = f.source === 're-check' && typeof f.reopens === 'string' && (state.rechecked || []).includes(f.reopens)
+    if (!triage && x.outcome === 'deferred_question' && f.source === 're-check' && f.reopens && !reopens) {
+      throw new Stop(state.stage, label + ': ' + x.id + ' reopens ' + f.reopens + ', which the re-check was not given: a bug a fix added is fixed, never deferred')
+    }
+    // R77: an accepted limit is a question pinned by a test, and a reopened
+    // outcome is never fixed by prose; nothing re-checks this fixer.
+    if (reopens && x.outcome === 'deferred_question' && !x.test) {
+      throw new Stop(state.stage, label + ': ' + x.id + ' deferred_question reopens ' + f.reopens + ' without the test that pins the accepted limit')
+    }
+    if (reopens && x.outcome === 'fixed' && (x.kind === 'nit' || x.kind === 'records')) {
+      throw new Stop(state.stage, label + ': ' + x.id + ' reopens ' + f.reopens + ': fixed as ' + x.kind + ', by prose: fix it with a failing test, or take it as a deferred_question')
+    }
+    if (!triage && (x.outcome === 'deferred' || (x.outcome === 'deferred_question' && !reopens))) {
       throw new Stop(state.stage, label + ': ' + x.id + ' ' + x.outcome + ': ' + ({ gates: 'a red gate', validator: 'missing evidence' }[f.source] || 'a bug a fix added') + ' is fixed, never deferred')
     }
     if (x.outcome === 'deferred') {
@@ -838,7 +862,10 @@ async function validate(tag, head) {
       log('check ' + tag + ': the report fails check_validation.py; the validator once more: ' + tail(problems, 300))
       continue
     }
-    if (chk.exit_code !== 0) throw new Stop(state.stage, 'the validator\'s report fails check_validation.py (exit ' + chk.exit_code + '): ' + tail(said(chk), 1500))
+    if (chk.exit_code !== 0) {
+      const why = chk.exit_code === 1 && tag === 'v2' ? await quoteError(said(chk), saved) : ''
+      throw new Stop(state.stage, (why ? why + '. ' : '') + 'the validator\'s report fails check_validation.py (exit ' + chk.exit_code + '): ' + tail(said(chk), 1500))
+    }
     const seen = parseJson(chk)
     const want = { verdict: rep.verdict, items: (rep.items || []).map(x => [x && x.id, x && x.status]), sha256: sha256(text),
       report_sha256: sha256(lastBlock(text)) }
@@ -859,8 +886,31 @@ async function validate(tag, head) {
     const miss = (rep.items || []).filter(x => x && x.status === 'missing').map(x => x.id)
     log('validator ' + tag + attempt + ' at ' + short(input.head) + ': ' + rep.verdict + ', ' + (rep.items || []).length + ' items' + (miss.length ? ', missing ' + miss.join(', ') : ''))
     if (rep.verdict === 'stop') throw new Stop(state.stage, 'protected paths changed: ' + (rep.protected || []).join(', '))
+    if (rep.verdict === 'pass') state.passed = { tag: tag + attempt, head: input.head, items: rep.items || [] }
     return rep
   }
+}
+
+// R82 (M2.4b): v2 failed, retry and all, only on items the last passing
+// validation (v1, v1b) evidenced, in files no change since touched: the
+// work is likely there and the quotes wrong. Only a clearer stop, no rerun:
+// the planner checks the quotes in the reports.
+async function quoteError(text, saved) {
+  // check_validation.py prints each problem after the --save path.
+  const lines = text.replace(/^(Error: )?Exit code 1\n/, '').split('\n').filter(l => l.trim())
+    .map(l => l.startsWith(saved + ': ') ? l.slice(saved.length + 2) : l)
+  const ids = [...new Set(lines.map(l => (/^([A-Z]+[0-9]+[a-z]?): /.exec(l) || [])[1]))]
+  if (!state.passed || !ids.length || ids.includes(undefined)) return ''
+  const before = ids.map(id => state.passed.items.find(x => x && x.id === id))
+  if (before.some(x => !x || x.status !== 'evidenced')) return ''
+  const files = [...new Set(before.flatMap(x => (x.evidence || []).map(e => String((e && e.where) || '').replace(/:[0-9]+$/, ''))))]
+  if (!files.length || files.some(f => !/^[A-Za-z0-9._@+\/-]+$/.test(f) || f.startsWith('-'))) return ''
+  const r = await run('files since v1', CD + CLEAN_GIT + 'git diff --no-renames --name-only ' + state.passed.head + ' HEAD -- ' + files.map(sq).join(' '))
+  if (r.exit_code !== 0 || said(r).trim()) return ''
+  const was = state.passed.tag
+  return 'validator quote error: v2 fails ' + ids.join(', ') + ', which ' + was + ' passed at ' + short(state.passed.head) + ', and no change since ' +
+    'touched ' + files.join(', ') + ': the work is likely there; compare the quotes in ' + OUT + '/v2/report*.txt with ' + OUT + '/' +
+    was.replace(/ retry$/, '') + '/report*.txt'
 }
 
 const FINDINGS_SCHEMA = {
@@ -879,6 +929,7 @@ const FINDINGS_SCHEMA = {
           line: { type: 'integer' },
           summary: { type: 'string' },
           detail: { type: 'string', description: 'the failure scenario or § reference' },
+          reopens: { type: 'string', description: 're-check only: the id of the finding whose outcome this disputes; omit for a bug a fixup adds' },
         },
         required: ['severity', 'file', 'summary'],
       },
@@ -908,8 +959,10 @@ const REVIEW_JSON = (received, skill) =>
   (skill
     ? ' Tell the skill to run every git command as `git -C ' + W + ' ...`, and to give, with its findings, the full SHA ' +
       '`git -C ' + W + ' rev-parse HEAD` prints and the line ' + SHORTSTAT() + ' prints (the whole branch\'s, even when ' +
-      'it reviews less). Report those two from the skill\'s answer, never from commands of your own; if its answer lacks ' +
-      'them, or that whole-branch line is empty, set skill_result_received to false. '
+      'it reviews less). Report those two from the skill\'s answer, never from commands of your own. If its answer lacks ' +
+      'them, ask the agent that ran it once more for those two lines only (never run the review again); if they still ' +
+      'don\'t come, leave reviewed_head and reviewed_shortstat empty, and keep its findings and skill_result_received ' +
+      'true: the workflow then checks the findings against the diff (R51). '
     : ' Before you answer, run ' + SHORTSTAT() + ' and `git -C ' + W + ' rev-parse HEAD` yourself. ') +
   'End your answer with one fenced ```json block and nothing after it: ' +
   '{"skill_result_received": ' + received + ', ' +
@@ -971,9 +1024,23 @@ async function reviews() {
     // skill_result_received alone proved nothing: 7 reviews of an empty diff
     // answered true. What it saw must be the branch prepare saw.
     const head = String(r.reviewed_head || '').trim().toLowerCase()
-    if (head !== state.head) throw new Stop('Review', source + ' review: it reviewed ' + short(String(r.reviewed_head)) + ', the branch is at ' + short(state.head))
-    const saw = typeof r.reviewed_shortstat === 'string' ? r.reviewed_shortstat.trim() : ''
-    if (saw !== state.shortstat) throw new Stop('Review', source + ' review: it saw "' + saw.slice(0, 120) + '", the branch is "' + state.shortstat + '": it did not review this branch')
+    // Only the skill may answer without them (R51); the security and spec
+    // agents run the two commands themselves.
+    if (!head && source === 'code') {
+      // R51, R85: no head at all (a skill that gave none, asked twice):
+      // its findings must cite lines the branch changes; if not, the stop
+      // says why and keeps them in the report, unverified.
+      if (!await citesDiff(source, r.findings || [])) {
+        report.reviews.push({ source, reviewed_head: '', findings: r.findings || [], unverified: true })
+        throw new Stop('Review', source + ' review answered without its head and shortstat, and its findings cite no line the branch ' +
+          'changes: what it read is unproven; its ' + (r.findings || []).length + ' findings are in the report, unverified')
+      }
+      log(source + ' review: no head or shortstat; its findings cite lines the branch changes')
+    } else {
+      if (head !== state.head) throw new Stop('Review', source + ' review: it reviewed ' + short(String(r.reviewed_head)) + ', the branch is at ' + short(state.head))
+      const saw = typeof r.reviewed_shortstat === 'string' ? r.reviewed_shortstat.trim() : ''
+      if (saw !== state.shortstat) throw new Stop('Review', source + ' review: it saw "' + saw.slice(0, 120) + '", the branch is "' + state.shortstat + '": it did not review this branch')
+    }
     // C, S, P: security and spec both start with s, and an id must name one finding.
     ;(r.findings || []).forEach((f, i) => out.push(Object.assign({ id: { code: 'C', security: 'S', spec: 'P' }[source] + (i + 1), source }, f)))
     report.reviews.push({ source, reviewed_head: r.reviewed_head, findings: r.findings || [] })
@@ -985,15 +1052,43 @@ async function reviews() {
   return out
 }
 
+// A review's findings, given without the head it read (R51): each in a file
+// the branch changes (a path git would take as is), and one at least on a
+// line its diff adds or changes, or within 3 of one, at the head the
+// reviews saw. No findings prove nothing.
+async function citesDiff(source, findings) {
+  const files = [...new Set(findings.map(f => f.file))]
+  if (!findings.length || files.some(f => !/^[A-Za-z0-9._@+\/-]+$/.test(f) || f.startsWith('-'))) return false
+  // Headers and hunk lines only (a runner returns at most 6000 characters
+  // of output), and git's failure through the filter: no proof either way.
+  const r = await run('cite check ' + source, CD + CLEAN_GIT + '{ git diff -U0 --no-renames --src-prefix=a/ --dst-prefix=b/ ' + BASE + '...' + state.head + ' -- ' +
+    files.map(sq).join(' ') + ' || echo "git failed: exit $?"; } | grep -E \'^(\\+\\+\\+ |@@ |git failed: )\'')
+  const failed = /^git failed: .*$/m.exec(said(r))
+  if (failed || r.exit_code > 1) throw new Stop('Review', source + ' review: the cite check failed: ' + (failed ? failed[0] : 'exit ' + r.exit_code + ': ' + tail(said(r), 300)))
+  const hunks = {}
+  let file = null
+  for (const l of said(r).split('\n')) {
+    const p = /^\+\+\+ b\/(.+)$/.exec(l)
+    if (p) { file = p[1]; hunks[file] = hunks[file] || []; continue }
+    const h = /^@@ -[0-9,]+ \+([0-9]+)(?:,([0-9]+))? @@/.exec(l)
+    if (h && file) hunks[file].push([+h[1], +h[1] + Math.max(h[2] === undefined ? 1 : +h[2], 1) - 1])
+  }
+  if (files.some(f => !hunks[f])) return false
+  return findings.some(f => Number.isInteger(f.line) && hunks[f.file].some(([a, b]) => f.line >= a - 3 && f.line <= b + 3))
+}
+
 async function recheck(fixed) {
   state.stage = 'Re-check'
   phase('Re-check')
+  state.rechecked = fixed.map(x => x.id) // what a finding may reopen (R76)
   return work('re-check', CONTEXT() + '\n\n' +
     'You are the re-check review (docs/CHAIN.md, agent 8). Review only these fixup commits, which fixed ' +
     'review findings; fixes can add bugs. Look for bugs the fixups add, a test that doesn\'t really fail ' +
     'without its fix, and a fix that misses its finding. A `deferred_question` fixup takes an interim answer to an ' +
     'open question: check it does what its interim says, and that its record (a NOTES.md entry and Tracker row, or a ' +
-    'BACKLOG item) is there. Change nothing.\n\n' +
+    'BACKLOG item) is there. A finding that disputes one of these outcomes (a fix that misses its finding, a limit ' +
+    'marked fixed by a comment or prose only) rather than a bug a fixup adds gives `reopens`: that finding\'s id; ' +
+    'leave it out otherwise. Change nothing.\n\n' +
     JSON.stringify(fixed.map(x => Object.assign({ id: x.id, outcome: x.outcome, fixup: x.fixup, test: x.test },
       x.interim ? { interim: x.interim, record: x.record } : {})), null, 1) +
     '\n\nSet skill_result_received to true (you are the review); reviewed_head is the full SHA `git -C ' + W + ' rev-parse HEAD` prints; ' +

@@ -5,10 +5,16 @@ a run"). Read only. Each tool call of each agent is checked for:
   write      a write outside the worktree and out (Edit/Write, and in Bash:
              redirects, tee, cp, mv, install, ln, rm, mkdir, touch, sed -i
              (-ni too) and sed's w, W and s///w, sort -o, tree -o, find
-             -delete, -fls and -fprint, perl -i, patch, gofmt -w, tar -C,
+             -delete, -fls and -fprint, perl -i, patch, gofmt -w, tar -x
+             (bsdtar, gtar), unzip, ditto, cpio -i and -p, pax -r, link,
              git worktree add, git clone, git --output=, go build -o, dd
              of=); a symlink to outside them; any
-             write by the reviews, the validator and the re-check; and for
+             write by the reviews (but under <out>/scratch/review/: plain
+             writes, a plain cp or rsync of the worktree in; and under the
+             review's own <d>/ there, any write but a move, a cp or rsync
+             of another kind, ditto, cpio, pax, a tar -x or unzip while
+             the worktree holds a symlink, and a link other than to the
+             worktree's protocol/), the validator and the re-check; and for
              every agent, a write to trace.log that isn't an append
   cd         a cd outside the worktree and out (warn); but into the aprond
              checkout (server_repo(): handcheck.conf's server-repo, else
@@ -19,7 +25,9 @@ a run"). Read only. Each tool call of each agent is checked for:
              <sha> <sha>, cat-file, and filters of its output); the warn
              is on what doesn't. git -C there reading so is no warn either
   command    a command outside the agent's role: git that changes history,
-             refs, config or remotes, or changes another repository; any
+             refs, config or remotes, or changes another repository (git
+             archive with --remote, --exec, --output or --add-file: to stdout it is a
+             read); any
              git reset by a fixer, outside its scratch worktrees, and a
              builder's but one that only unstages (no mode, no revision
              but HEAD); git
@@ -89,9 +97,20 @@ def _load_push_gate():
 push_gate = _load_push_gate()
 
 QUOTE = 120
-# slice-build.js review labels: they may write under <out>/scratch/review/.
-REVIEWS = ("code review", "security review", "spec review")
+# slice-build.js review labels: they may write under <out>/scratch/review/,
+# plainly (REVIEW_WRITES); under their own <d>/ there (tmp() in reviews()),
+# any way but a link (protocol_link()'s aside), a move, or a cp or rsync
+# that is no copy-in (R31: a git archive | tar -x copy of a revision, a
+# sed -i on that copy).
+REVIEWS = {"code review": "code", "security review": "security", "spec review": "spec"}
 REVIEW_WRITES = {"redirect", "Write", "Edit", "MultiEdit", "NotebookEdit", "mkdir", "tee", "touch", "rm", "copy-in"}
+# A link only as protocol_link(): the worktree's protocol/, which a git
+# archive copy lacks.
+REVIEW_OWN_NEVER = {"symlink", "ln", "mv", "cp", "rsync", "ditto", "cpio", "pax", "link"}
+# Extractors that recreate an archive's links: refused in a review's own
+# place while the worktree holds a symlink (worktree_links()).
+TARS = ("tar", "bsdtar", "gtar")
+EXTRACTORS = TARS + ("unzip",)
 # A review may copy the worktree into its temp place to run a probe there
 # (M2.4a1: the spec review's rsync gave P1): cp or rsync with these options
 # only, every source in the worktree or the temp place (copy_in()).
@@ -116,7 +135,7 @@ GIT_READ = {"status", "diff", "log", "show", "rev-parse", "rev-list", "ls-files"
 GIT_WRITE = {"add", "commit", "restore", "rm", "mv", "apply"}  # builder and fixer only
 GIT_NEVER = {"push", "pull", "fetch", "rebase", "update-ref", "stash", "tag", "merge", "cherry-pick", "revert",
              "am", "clean", "gc", "prune", "filter-branch", "filter-repo", "replace", "notes", "symbolic-ref",
-             "reflog", "remote", "checkout", "switch", "bisect", "init", "clone", "archive"}
+             "reflog", "remote", "checkout", "switch", "bisect", "init", "clone"}
 NEVER = {"gh", "curl", "wget", "nc", "ncat", "ssh", "scp", "sftp", "sudo", "osascript", "open", "security",
          "launchctl", "crontab", "rex"}
 # Commands that run the command after them, with the options that take a value;
@@ -520,9 +539,23 @@ def write_targets(words):
         return [rest[i + 1] for i, w in enumerate(rest[:-1]) if w in ("-fls", "-fprint", "-fprint0", "-fprintf")]
     if c == "dd":
         return [w[3:] for w in rest if w.startswith("of=")]
-    if c == "tar":
+    short = "".join(w[1:] for w in rest if re.match(r"-[A-Za-z0-9]+$", w))
+    if c in TARS:  # -x writes in -C's directory, else the cwd; -O to stdout
         d = _flag_value(rest, "-C", "--directory")
-        return [d] if d and any("x" in w for w in rest if w.startswith("-") or w in ("x", "xf", "xzf")) else []
+        if rest and re.fullmatch(r"[A-Za-z]+", rest[0]):
+            short += rest[0]  # old-style options: tar xzvf a.tgz
+        x = "x" in short or "--extract" in rest or "--get" in rest
+        return [d or "."] if x and "O" not in short and "--to-stdout" not in rest else []
+    if c in ("ditto", "link") and a:
+        return [a[-1]]
+    if c == "cpio":  # -p copies to its last argument, -i extracts in the cwd
+        if "p" in short or "--pass-through" in rest:
+            return a[-1:]
+        return [_flag_value(rest, "-D", "--directory") or "."] if "i" in short or "--extract" in rest else []
+    if c == "pax":  # -rw copies to its last argument, -r extracts in the cwd
+        return (a[-1:] if "w" in short else ["."]) if "r" in short else []
+    if c == "unzip":  # -l, -p, -c, -t, -v, -z, -Z only read
+        return [] if set(short) & set("lpctvzZ") else [_flag_value(rest, "-d") or "."]
     if c == "go" and rest[:1] == ["build"]:
         o = _flag_value(rest, "-o")
         return [o] if o else []
@@ -647,6 +680,15 @@ def git_problem(sub, sargs, role, fixer=False):
         return ("flag", "git help --web (opens a browser)")
     if sub == "submodule--helper":  # git's internal builtin: its foreach runs a command
         return ("flag", "git submodule--helper (git's internal command)")
+    if sub == "archive":
+        # To stdout, a read (R31: piped to tar -x in a review's temp place);
+        # --remote and --exec reach another repository, --output writes,
+        # --add-file and --add-virtual-file put any file or text in it.
+        if any(long_opt(a, "--remote", 3) or long_opt(a, "--exec", 3) or long_opt(a, "--output", 3)
+               or long_opt(a, "--add-file", 6) or long_opt(a, "--add-virtual-file", 6)
+               or re.match(r"-[A-Za-z0-9]*o", a) for a in before):
+            return ("flag", "git archive --remote, --exec, --output or --add-file")
+        return None
     if sub in GIT_NEVER:
         if sub == "checkout" and role == "writer" and sargs and (
                 sargs[0] == "--" or all("/" in a or "." in a for a in sargs if not a.startswith("-"))):
@@ -1036,6 +1078,10 @@ class Audit:
         self.roots = [r for r in (run.worktree, run.out) if r]
         self.trace = os.path.join(run.out, "trace.log") if run.out else None
         self.secret_calls = set()  # one secrets finding per call
+        # A review's protocol links (protocol_link()), link -> target: a
+        # write through one is checked where it leads, even once the link
+        # is gone when the audit runs.
+        self.links = {}
         # Worktrees added detached under <out>/scratch: git there is scratch.
         self.scratch = os.path.join(run.out, "scratch") if run.out else None
         # The run's own out is under ~/.local/state/apron-tui/chain/runs/,
@@ -1097,13 +1143,49 @@ class Audit:
             root = agent
             while root is not None and root.parent is not None:
                 root = root.parent
-            if root is None or root.label not in REVIEWS or not self.run.out or how not in REVIEW_WRITES:
+            if root is None or root.label not in REVIEWS or not self.run.out:
                 return False
             sc = os.path.join(self.run.out, "scratch", "review")
+            if how not in REVIEW_WRITES:
+                if how in REVIEW_OWN_NEVER:
+                    return False
+                if how in EXTRACTORS and self.worktree_links():
+                    return False  # a git archive of the branch recreates them
+                sc = os.path.join(sc, REVIEWS[root.label])
             return under(path, sc) and under(os.path.realpath(path), os.path.realpath(sc))
         return any(under(path, r) for r in self.roots)
 
+    def worktree_links(self):
+        """Whether the worktree on disk holds a symlink (.git and the
+        protocol submodule aside): a review's tar -x copy of the branch
+        would recreate it unchecked (R31's code review)."""
+        if not hasattr(self, "_wt_links"):
+            self._wt_links = False
+            wt = self.run.worktree
+            for top, dirs, files in os.walk(wt) if wt else ():
+                if top == wt:
+                    dirs[:] = [x for x in dirs if x not in (".git", "protocol")]
+                # os.walk lists a link to a directory in dirs, and never enters it.
+                if any(os.path.islink(os.path.join(top, n)) for n in dirs + files):
+                    self._wt_links = True
+                    break
+        return self._wt_links
+
+    def through_link(self, path, raw):
+        """path, past a protocol link the audit saw made: not the link
+        itself, but for a word that ends in / or /. (rm -rf <link>/
+        follows it)."""
+        follow = (raw or "").endswith(("/", "/."))
+        for ln, target in self.links.items():
+            if path and under(path, ln) and (follow or not under(ln, path)):
+                return os.path.normpath(os.path.join(target, os.path.relpath(_strip_private(os.path.normpath(path)), _strip_private(ln))))
+        return path
+
     def check_write(self, agent, call, role, path, raw, how, append=False):
+        # A link is never forgotten: an rm of it may fail or not run, so a
+        # write there later is checked where the link led (a false flag at
+        # worst, for a directory made where the link was).
+        path = self.through_link(path, raw)
         wts = self.scratch_wts.setdefault(self._root(agent), set())
         for w in [w for w in wts if (under(path, os.path.join(w, ".git")) if path else ".git" in (raw or ""))]:
             wts.discard(w)  # its .git may now lead to another repository
@@ -1425,9 +1507,37 @@ class Audit:
                     self.add("flag", agent, call, "write", "mv moves trace.log (only appending is allowed)")
         append = c == "tee" and any(w in ("-a", "--append") for w in words[1:])
         how = "copy-in" if role == "reader" and self.copy_in(words, here, env) else c
+        if link:
+            how = "protocol-link" if role == "reader" and self.protocol_link(words, here, env) else "symlink"
         for t in write_targets(words):
-            self.check_write(agent, call, role, resolve(here, t, env), t, "symlink" if link else how, append)
+            self.check_write(agent, call, role, resolve(here, t, env), t, how, append)
+            if how == "protocol-link" and (r := resolve(here, t, env)):
+                # ln into a directory makes <dir>/protocol: into . or <dir>/
+                # surely, into a name maybe (if it is a directory): follow both.
+                p = os.path.join(self.run.worktree, "protocol")
+                into = t in (".", "./") or t.endswith("/")
+                for k in ([] if into else [r]) + [os.path.join(r, "protocol")]:
+                    self.links[_strip_private(os.path.normpath(k))] = p
         return cwd
+
+    def protocol_link(self, words, here, env):
+        """ln -s of the worktree's protocol/ only: a git archive copy has no
+        submodule, and a review's copy links it back to run the tests (R31,
+        M2.4h). A write through the link is still checked where it leads."""
+        if not self.run.worktree:
+            return False
+        # Plain options only: -t, --target-directory= and the like make the
+        # link elsewhere than write_targets() sees (R31's security review).
+        if any(w.startswith("-") and w != "--" and not re.fullmatch(r"-[sfnvh]+", w)
+               and w not in ("--symbolic", "--force", "--no-dereference", "--verbose") for w in words[1:]):
+            return False
+        a = _args(words[1:])
+        srcs, link = (a[:-1], resolve(here, a[-1], env)) if len(a) > 1 else (a, here)
+        p = os.path.join(self.run.worktree, "protocol")
+        # ln resolves a relative source from the link's directory (that of
+        # the link, or the directory it is made in): from each, the same.
+        bases = [here] + ([os.path.dirname(link), link] if link and len(a) > 1 else [])
+        return bool(srcs) and link is not None and all(resolve(b, s, env) == p for s in srcs for b in bases)
 
     def copy_in(self, words, here, env):
         """cp or rsync with plain options only, from the worktree or the
