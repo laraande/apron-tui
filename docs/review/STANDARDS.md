@@ -22,7 +22,7 @@ None adopted yet.
 
 ## Tests
 
-- A fix tests each case it newly reaches, the unchanged ones too: a case whose behavior stays the same but whose path now runs through new code (a new load, a new branch before it) gets a test set up so the case reaches that code. Checked by: none (fix-brief step 2 for a fix brief, tools-session step 4a for a hand PR; a reviewer looks for it). (patterns/case-fix-newly-reaches-test, adopted 2026-12-11)
+- A fix tests each case it newly reaches, the unchanged ones too: a case whose behavior stays the same but whose path now runs through new code (a new load, a new branch or check before it) gets a test set up so the case reaches that code; that test may pass before the fix. Checked by: none (fix-brief step 2 for a fix brief, tools-session step 4a for a hand PR, pr-ready step 3 for a review's fix; a reviewer looks for it). (patterns/case-fix-newly-reaches-test, adopted 2026-12-11)
 
 ## Scripts and hooks
 

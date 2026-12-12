@@ -136,7 +136,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   the branch made false (STANDARDS.md, Docs). Each as a
   fixup commit (`git commit --fixup=<sha>`) of the commit that
   introduced the lines it changes (`git log -L`, `git blame`), each bug
-  fix starting with a failing test. On a branch already pushed (a draft
+  fix starting with a failing test, and testing each unchanged case it
+  newly reaches (STANDARDS.md, Tests). On a branch already pushed (a draft
   PR's, or a claim's), a fix to a pushed commit is a plain commit with
   a Conventional Commits subject instead: a `--fixup` of a pushed
   commit can't be folded and would reach `main` as `fixup! ...`.
