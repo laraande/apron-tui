@@ -1720,6 +1720,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** pr-ready step 3 and its review briefs carry the rules,
   and docs/CHAIN.md's Labels bullet says pr-ready uses them too.
 
+### Property tests for the wrap helpers
+
+- **Kind:** chore
+- **What:** the helpers that wrap text to a width have example tests
+  only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
+  (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
+  (`internal/ui/states.go`), `wrapWords` (`internal/config/settings.go`)
+  and `wrapList` (`cmd/apron-tui/check.go`). #172 found a word longer
+  than the width pushing a line past it in one such helper. The
+  renderer's wrap is covered: `FuzzBody` checks each line's width.
+- **Proposal:** one property test per helper, over random text and
+  widths: no line wider than the width, except what its doc comment
+  allows (a long word alone on its line), with long words, the smallest
+  width it takes and wide runes among the inputs (docs/review/STANDARDS.md,
+  Go). A helper the test breaks gets its fix in the same PR, with the
+  failing case as a table test.
+- **Why later:** no overflow is known in them today; new helpers get
+  the test as they are written (the rule above), so these can wait for
+  the slice or fix that next changes their file.
+- **Done when:** each helper listed has a property test that passes.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

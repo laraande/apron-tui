@@ -440,6 +440,11 @@ const CLAIMS = 'Check each list and each general claim against the real set it c
   'behavior holds in every case the brief gives it, or names the exception; each allow-list entry or exception the ' +
   'change adds is named where its rule is stated (the docstring, the table that lists the others). '
 
+// STANDARDS.md, Go (patterns/wrap-edge-case-overflows): the builder writes
+// the property test with a new or changed wrap helper.
+const WRAP = 'A function you add or change that wraps or breaks text to a width gets a property test over random text ' +
+  'and widths: no line wider than the width, except what its doc comment allows (docs/review/STANDARDS.md, Go). '
+
 // R87 (patterns/doc-comment-updated-behavior-change).
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
 
@@ -479,7 +484,7 @@ const BUILD_WHAT = (i) => (FIX
   'earlier commit of the branch introduced as `git commit --fixup=<sha>` of that commit (find it with `git log -L<start>,<end>:<file> ' +
   BASE + '..HEAD` or `git blame ' + BASE + '..HEAD -- <file>`), and a NOTES.md change as a fixup of the docs(notes) commit if the branch has one, never a second docs(notes) commit' +
   (FIX ? '; and never a fixup of the brief\'s commit (' + PIN + '): a change to the reproducing test is a fixup of the fix commit. ' : '. ') : '') +
-  GUIDES + CLAIMS + DOC_COMMENTS
+  GUIDES + CLAIMS + DOC_COMMENTS + WRAP
 
 async function build() {
   state.stage = 'Build'

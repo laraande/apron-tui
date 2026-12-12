@@ -19,7 +19,7 @@ proposal (docs/chain/proposals.md) instead.
 
 ## Go
 
-None adopted yet.
+- A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the slice-build builder prompt says it; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
 
 ## Tests
 
