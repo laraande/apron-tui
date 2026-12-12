@@ -1,0 +1,31 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+           [2m··· earlier messages ·[m           
+           [2mscroll up to load ···[m            
+                                            
+[2m──────────────────[m[1m Today [m[2m───────────────────[m
+[1;31mAlice[m  [2m07:40[m                                
+[2m▏ [mv0.4.0 tagged                             
+                                            
+[1;31mBob[m  [2m08:00[m                                  
+[2m▏ [mbuilding the packages                     
+                                            
+      [2m··· not loaded: 08:02 – 09:10 ·[m       
+        [2mmessages above may be out of[m        
+                   [2mdate ·[m                   
+             [2mEnter to load ···[m              
+                                            
+[31m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[m[1;31m new messages[m
+[1;31mBob[m  [2m09:15[m                                  
+[2m▏ [mpackages are up                           
+                                            
+[1;31mAlice[m  [2m09:30[m                                
+[2m▏ [mnotes are out too                         
+[2m────────────────────────────────────────────[m
+[1m› [mx                                         
+[1;44;30m INSERT [m [33mnot loaded above · /read[m           
+-- cursor 3,28

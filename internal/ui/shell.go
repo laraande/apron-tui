@@ -377,6 +377,12 @@ type Shell struct {
 	notice  *barNotice
 	muteAt  time.Time
 	setMute func(i int, room string, mu client.Mute) bool
+	// Marking read on purpose (markread.go, slice M2.4b): the asks made,
+	// the one the status bar waits on, and in tests the MarkRead in place
+	// of the sessions.
+	markSeq  uint64
+	marking  markAsk
+	markHook func(i int, a client.MarkAsk) bool
 	// setStatus sends a status request in place of the sessions, in
 	// tests (yourstatus.go, slice M2.2h5).
 	setStatus func(i int, v string) bool
@@ -668,6 +674,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.statusEvent(msg.i, ev)
 	case client.MuteResult:
 		return m.muteResult(msg.i, ev)
+	case client.Marked:
+		return m.markedEvent(msg.i, ev)
 	case client.OutboxChanged:
 		return m.outboxEvent(msg.i, ev)
 	}
@@ -863,6 +871,12 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.cursorKey(a), true
 	case actLoad:
 		m.loadSelected()
+	case actMarkRead:
+		// m on a gap, older or failure row (slice M2.4b, B4); on any
+		// other row it does nothing.
+		if m.selMarkable() {
+			return m.markRead(false), true
+		}
 	case actRetry:
 		if o := m.selOut(); o != nil {
 			m.retryPost(o)

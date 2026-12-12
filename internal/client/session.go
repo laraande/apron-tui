@@ -159,6 +159,7 @@ type Session struct {
 	readMu  sync.Mutex
 	readReq map[string]store.LogID
 	editReq map[string][]store.LogID // ReadEdited
+	markReq []MarkAsk                // MarkRead
 	// ob is the outbox (outbox.go), and obPoke pokes the loop when the UI
 	// changed it.
 	ob     outbox
