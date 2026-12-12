@@ -367,6 +367,37 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** `<title> (<host>) is already listed`, with its golden. A
   `fix/` PR through the fix lane (fix-brief).
 
+### `tail --resume` tests can stop before the last checkpoint is reported
+
+- **Kind:** bug
+- **What goes wrong:** some `tail --resume` tests stop `tail` as soon
+  as a message prints, or as soon as it says `tail: live`, then check
+  the saved position. The client reports a message's position just
+  after delivering it, and drops the report once the run is stopping,
+  so a saved position never passes what was delivered: `moved` in
+  `internal/client/recover.go` skips it, and `emit` in
+  `internal/client/session.go` may drop one already on its way. A stop
+  that lands in between leaves the older position in the file, and the
+  test fails. `tail: live` comes before a room's first position is
+  reported, so a stop there can miss it the same way. Users aren't
+  affected beyond the lag README describes: a message printed just
+  before Ctrl+C may print again on the next `--resume`.
+- **Where seen:** CI on #214 (2026-12-12), Linux amd64 with `-race`:
+  `TestN68_RoomSavesOnlyThatRoom` found `general` at 100, not 300.
+  A re-run of the job passed. The same race is in
+  `TestN68_TokenResumesAcrossRestart` (both runs) and
+  `TestN68_GuestWithTokenSaves` (`cmd/apron-tui/resume_test.go`), and
+  `TestN70_TailCopiesPositionsToNewUserID`
+  (`cmd/apron-tui/identity_test.go`).
+- **Severity:** low: a flaky test in CI, no lost data.
+- **Fix:** in those tests, before stopping, poll the file until it
+  holds the checkpoint the test expects (not until it exists: some
+  tests write it first). With the tests' fixed clock only the first
+  position is saved at once; later ones wait for the 2-second save
+  tick, so each test may wait up to about 2 s, or the tick can be made
+  a test setting. A `fix/` PR through the fix lane (fix-brief); tests
+  only.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
