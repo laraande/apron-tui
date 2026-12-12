@@ -50,10 +50,9 @@ doesn't apply then: the branch, its worktree and any draft PR stay.
    (pr-ready next) uses the long form below. Otherwise it names:
    - the task, with its PLAN row or BACKLOG item;
    - the branch and worktree to use: new ones start from an up-to-date
-     `origin/main`, with no upstream (`git worktree add --no-track -b
-     <branch> ../apron-tui-<topic> origin/main`, then `git -c
-     protocol.file.allow=always submodule update --init` in it), since
-     slice-build's preflight stops on a branch that has an upstream;
+     `origin/main`, with no upstream (`make worktree BRANCH=<branch>`,
+     which makes `../apron-tui-<topic>`), since slice-build's preflight
+     stops on a branch that has an upstream;
    - what to read first (files and § numbers);
    - decisions already made, and the ones still open;
    - the first step (for a sliced increment: propose or confirm the slice

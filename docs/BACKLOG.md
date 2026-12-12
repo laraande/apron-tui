@@ -1554,48 +1554,30 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   that read it and archtest, and a test checks that every coupled
   pattern names a command.
 
-### One script makes every worktree, without network credentials
+### The slice-build fixer makes its scratch checkout with worktree.py
 
-- **What:** a new worktree's `protocol/` is cloned from GitHub, so
-  setting one up works only if the person's own git credentials and URL
-  rules reach `shazow/apron` (a global
-  `url.git@github.com:.insteadOf https://github.com/` rule and an SSH
-  agent that refuses to sign stop it, as in the `chore/maintain-skill`
-  session, 2026-12-11). And the command is spelled out in many places,
-  in different versions:
-  - a branch worktree from `origin/main`: `tools-session` step 2,
-    `chain-sweep` step 1, `handoff`, `bug-report` (the only one with
-    the local-copy form, `-c submodule.protocol.url=<main
-    checkout>/protocol`), `fix-brief`, and CONTRIBUTING.md ("Saying
-    you're on it");
-  - a scratch checkout of an older commit: CLAUDE.md's
-    "To check that a test fails without its fix", `tools-session`
-    step 4c (audit_run's old tree), and the slice-build fixer's
-    prompt (`.claude/workflows/slice-build.js`).
-
-  `fold.py`, `rebase.py` and `fix_lane.py` already share one helper,
-  `fix_lane.submodules()`; `pages-publish.sh` checks out gh-pages,
-  which has no submodule.
-- **Proposal:** one script, `.claude/chain/worktree.py`, built on
-  `fix_lane.submodules()`, with two forms:
-  - `add <branch> <dir>`: `git worktree add --no-track -b <branch>
-    <dir> origin/main`;
-  - `scratch <dir> <rev>`: `git worktree add --detach <dir> <rev>`.
-
-  Both then take the submodule from the repository's own copy (no
-  network, no credentials; the configured URL only when the copy lacks
-  the commit), and set the clone's `origin` back to the `.gitmodules`
-  URL, so `submodule update --remote` still reaches GitHub. `make
-  worktree` wraps `add`. Every place listed above calls the script
-  instead of giving git lines; the CLAUDE.md line changes only with
-  the user's OK on its old and new text. A refactor in a tools PR
-  (`.claude/`, Makefile, CONTRIBUTING.md, CLAUDE.md).
-- **Why later:** nothing fails on a setup without such a rule, and the
-  `bug-report` form works around it where it fails.
-- **Done when:** no skill, guide or prompt gives its own `git worktree
-  add` or `submodule update` line, `make hooktest` covers both forms
-  (the local copy, the fallback, `origin` reset), and a worktree made
-  with network access cut off has a working `protocol/`.
+- **What:** `.claude/chain/worktree.py` (chore/worktree-script) makes
+  every other worktree, but the slice-build fixer's prompt
+  (`.claude/workflows/slice-build.js`, "Prove the test fails without
+  the fix") still spells out `git worktree add` under
+  `<out>/scratch/` and `git -c protocol.file.allow=always submodule
+  update --init`, which reaches GitHub through the person's own
+  credentials and URL rules. It was left out of the worktree script's
+  PR because `audit_run.py` (`note_worktree`) lets a writer use a
+  scratch worktree only after it sees the literal `git worktree add
+  --detach <path>` under `<out>/scratch`: a script call would hide
+  that add, and the fixer's later commands there could be flagged.
+- **Proposal:** teach `audit_run.py` the form `python3 -I -B
+  .claude/chain/worktree.py scratch <path> <rev>` (a scratch worktree
+  at `<path>`, which must be under `<out>/scratch`, by a writer), then
+  change the fixer prompt and its pin in `test_slice_build.mjs`.
+  Compare the audit's old and new flags on every past run
+  (tools-session step 4c).
+- **Why later:** the fixer's form works where GitHub is reachable,
+  and the audit is a tripwire whose change wants its own PR.
+- **Done when:** the fixer prompt calls `worktree.py scratch`, the
+  audit accepts it under `<out>/scratch` only, and no past run's flags
+  change.
 
 ### A Kind field on every backlog entry
 

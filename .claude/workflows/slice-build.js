@@ -299,7 +299,7 @@ async function preflight() {
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
-    'run git branch --unset-upstream, and make the next worktree with git worktree add --no-track" >&2; exit 3; }; ' +
+    'run git branch --unset-upstream, and make the next worktree with make worktree BRANCH=<branch>" >&2; exit 3; }; ' +
     // origin/main is a ref any worktree can move (git update-ref): fetch it
     // first, so base and the tools come from what GitHub has.
     'git fetch -q origin main && ' +

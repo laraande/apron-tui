@@ -114,10 +114,8 @@ nothing is written.
 ## 6. On `ok`: the PR
 
 - A new worktree from `origin/main` (CLAUDE.md, git workflow; never the
-  main checkout): `git worktree add --no-track -b docs/backlog-<slug>
-  ../apron-tui-<slug> origin/main`, then the submodule from the local
-  copy (`-c protocol.file.allow=always -c
-  submodule.protocol.url=<main checkout>/protocol submodule update --init`).
+  main checkout): `make worktree BRANCH=docs/backlog-<slug>`, which
+  makes `../apron-tui-<slug>` with the submodule from the local copy.
 - One commit changing only `docs/BACKLOG.md`:
   `docs(backlog): <what goes wrong>`, or for a sighting
   `docs(backlog): <entry>, seen again`.

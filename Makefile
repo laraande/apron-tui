@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck pi
+.PHONY: help check lint hooktest nits conform handcheck worktree pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest"
@@ -24,6 +24,8 @@ help:
 	@echo "    RUNNER=pr             with the pull request's own runner (it adds a scenario command); never publishable"
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
+	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
+	@echo "    DIR=<dir>             another directory for it"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
 check:
@@ -67,6 +69,12 @@ handcheck:
 	$(if $(filter-out pr,$(RUNNER)),$(error RUNNER=$(RUNNER): only RUNNER=pr (with PR=<n>)))
 	$(if $(and $(RUNNER),$(if $(PR),,x)),$(error RUNNER=pr needs PR=<n>))
 	go run ./tools/handcheck $(if $(RUNNER),with-pr-runner $(PR)) $(if $(PR),-pr $(PR)) $(if $(COMMENT),-comment $(COMMENT)) $(if $(PUBLISH),-publish $(PUBLISH)) $(HCFLAGS) $(HC)
+
+# A new branch's worktree from origin/main, protocol/ from the local copy
+# (.claude/chain/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.
+worktree:
+	$(if $(BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
+	@git fetch -q origin && python3 -I -B .claude/chain/worktree.py add "$$BRANCH" "$${DIR:-../apron-tui-$${BRANCH##*/}}"
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui

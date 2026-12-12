@@ -144,8 +144,8 @@ protected paths and "nothing private" hold as they are):
   until it prints nothing.
 - Show the user the Symptom, Intended behavior, Checklist and Stop and
   ask; on their OK set `Agreed:` and check again without `--draft`.
-- Branch and worktree as CLAUDE.md says (`fix/<slug>`, `git worktree add
-  --no-track`). Stage the brief and the red test alone, run
+- Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
+  BRANCH=fix/<slug>`). Stage the brief and the red test alone, run
   `check_brief.py --staged docs/briefs/fix-<slug>.md` (it refuses
   anything else staged), and commit them together as the branch's
   first commit, `docs(briefs): brief for fix-<slug>, with its

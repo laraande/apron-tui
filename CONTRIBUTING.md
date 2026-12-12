@@ -100,10 +100,13 @@ yourself and move it to In Progress.
 1. Start from an up-to-date `main`, in your own worktree:
 
    ```sh
-   git fetch origin
-   git worktree add --no-track -b fix/<slug> ../apron-tui-<slug> origin/main
-   git -C ../apron-tui-<slug> submodule update --init
+   make worktree BRANCH=fix/<slug>
    ```
+
+   It fetches `origin`, makes `../apron-tui-<slug>` on a new branch from
+   `origin/main` with no upstream, and fills `protocol/` from your main
+   checkout's copy, so it needs no network
+   (`.claude/chain/worktree.py`).
 
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
    `docs/<topic>` for docs only, `m2/<slice>` for a UI slice (the full list is in
