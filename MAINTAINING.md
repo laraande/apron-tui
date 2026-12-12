@@ -34,7 +34,8 @@ PR or inside the PR where they were found; the last two are proposals
 (below, "Standards and proposals"). For each entry the maintainer
 decides:
 
-- **Accept**: merge it. Check the severity (high: wrong data, wrong
+- **Accept**: merge it. Check its Kind (bug, feature, enhancement or
+  chore; the BACKLOG intro), the severity (high: wrong data, wrong
   account or server, security, lost messages; medium: misleading but
   recoverable; low: cosmetic or a false alarm) and the route (a bug in
   `internal/` or `cmd/` can go through the fix lane, docs/CHAIN.md,

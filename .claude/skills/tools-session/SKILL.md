@@ -1,6 +1,6 @@
 ---
 name: tools-session
-description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the open tooling work in docs/BACKLOG.md (Bugs whose fix is a hand PR, then tooling items), ranked, hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the BACKLOG entry removed, handoff). Use when the user types /tools-session, or when a session is for tools or backlog work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane, fix-brief).
+description: Start an apron-tui tools session from `/tools-session [item]` instead of a long prompt. With no item it lists the open tooling work in docs/BACKLOG.md (Bugs whose fix is a hand PR, then entries of Kind chore), ranked, hiding what an open worktree or PR already touches, and asks which one; with an item it starts that one. Then it makes the branch and worktree, says what to read first, and runs the fix in fixed steps (failing tests, the fix, the area's check, the BACKLOG entry removed, handoff). Use when the user types /tools-session, or when a session is for tools or backlog work. Not for UI increments, slices, or bugs in `internal/` and `cmd/` (those go through the fix lane, fix-brief).
 argument-hint: "[item]"
 ---
 
@@ -44,14 +44,16 @@ items are fixed or hidden. Then go to step 2.
    - **Bugs**: every `###` entry under `## Bugs` whose **Fix** says
      hand PR or tooling, or whose files are tooling paths (pr-ready's
      Tooling row). Fix-lane bugs (`internal/`, `cmd/`) are not listed.
-   - **Tooling items**: every other BACKLOG entry whose work is in
-     tooling paths: the hand-check runner, the chain, CI, Pages,
-     skills, hooks. Entries titled "(the user decides)" and those under
-     "After M5" are not listed.
+   - **Chores**: every other entry whose **Kind** is `chore` (the
+     BACKLOG intro): tooling, CI, Pages, skills, hooks, docs. Not
+     listed: entries titled "(the user decides)", those under "After
+     M5" or "When the phone can reach the Pi" (they wait for it), and
+     a chore whose work is in `internal/` or `cmd/` (a refactor rides
+     with the slice or fix that next changes that code).
 2. **Rank:** first the item the newest "Next tools item recommended"
    line of the `session-scope-tools` memory names (if it is still in
    BACKLOG at `origin/main`); then the Bugs by **Severity** (high, medium, low; BACKLOG
-   order within one); then the tooling items in BACKLOG order.
+   order within one); then the chores in BACKLOG order.
 3. **Hide** what is already being worked on. An item's files are the
    paths its entry names plus its area's paths (the table in step 3; for
    every `audit_run:` entry, `.claude/chain/audit_run.py` and its test,

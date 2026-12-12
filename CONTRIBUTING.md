@@ -127,9 +127,11 @@ Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
 inside the PR where you found it. Put it under the section whose
 heading it fits (the BACKLOG intro says how), **at the end of that
 section**, so two PRs adding entries touch different lines and rarely
-conflict. A bug has **What goes wrong**, **Where seen**, **Severity** and **Fix**
-(the format is at the top of "Bugs"); a request has **What**,
-**Proposal**, **Why later** and **Done when**.
+conflict. Every entry starts with a **Kind** line: `bug`, `feature`,
+`enhancement` or `chore` (the BACKLOG intro says which). A bug then has
+**What goes wrong**, **Where seen**, **Severity** and **Fix** (the
+format is at the top of "Bugs"); a request has **What**, **Proposal**,
+**Why later** and **Done when**.
 
 A PR that changes only `docs/BACKLOG.md` takes CI's fast path
 (archtest alone, under a minute).

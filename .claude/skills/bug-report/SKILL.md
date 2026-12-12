@@ -98,7 +98,8 @@ bug and the thread-edit bug both show a wrong divider).
   shows how often the bug comes back. Say in the reply
   that it has been seen again; the priority is the user's call.
 - **Not found:** draft a new entry in the format at the top of the
-  section: a `###` title saying what goes wrong, then **What goes
+  section: a `###` title saying what goes wrong, then `- **Kind:**
+  bug` (the line `TestBacklogKinds` checks), **What goes
   wrong**, **Where seen**, **Severity**, **Fix** (with its route: fix
   lane for `internal/` and `cmd/`, a hand PR for tooling). It goes at
   the end of the Bugs section, never in the middle: two PRs that each
