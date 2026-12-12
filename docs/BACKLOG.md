@@ -1545,6 +1545,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   without spaces in one pass; and DESIGN's input section says the draft
   wraps at word breaks.
 
+### Nit decisions made and written in the chain sweep
+
+- **What:** a due nit pattern (`make nits`, three sightings) costs its
+  own PR and its own session: chain-sweep lists it and asks which to
+  take into a PR, but writes no decision, so accepting T73 took a
+  separate docs PR (#201) and a fresh session for its pr-ready. The
+  handoff skill also sends a small docs PR to a fresh session for
+  pr-ready, a rule meant for code. Decided by the user, 2026-12-11.
+- **Proposal:** chain-sweep asks accept or decline for each due pattern
+  during the sweep, and writes the result on the sweep's branch: the
+  pattern's `Status` line, and for an adoption that is only docs (a
+  `STANDARDS.md` rule and a doc line, like T73) those lines too, in a
+  `docs(review)` commit that goes out with the sweep's PR. An adoption
+  that needs a check, a skill or a prompt change (T43's archtest, T10's
+  builder line) becomes a ledger row or a tooling item here, applied in
+  a later tools PR. handoff runs pr-ready on a docs-only PR in the same
+  session; the fresh session stays for code.
+- **Why later:** a tooling PR (`.claude/skills/chain-sweep`,
+  `.claude/skills/handoff`, MAINTAINING.md "Standards and proposals").
+- **Done when:** a sweep with a due pattern ends with the decision
+  written in its PR and no separate PR or session for it, and a handoff
+  after a docs-only commit runs pr-ready without a new session.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
