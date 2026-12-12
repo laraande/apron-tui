@@ -1,0 +1,130 @@
+package ui
+
+import (
+	"maps"
+	"slices"
+	"strconv"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// Marking read on purpose (docs/DESIGN.md §4.5; slice M2.4b, brief
+// docs/briefs/M2.4b.md): `m` on a selected gap, older or failure row, and
+// /read, mark the current room read to its newest loaded message; /read
+// all marks every room of the current room's server. The session moves
+// each R (client.Session.MarkRead), sends the counts, and answers with
+// the rooms it changed: the shell saves their R and says what happened.
+// It works whether or not the terminal is attended: it was asked for.
+
+// markAsk is the MarkRead the status bar waits on: the latest one.
+type markAsk struct {
+	id  uint64
+	srv int
+	all bool
+}
+
+// markCheck is why the current room cannot be marked read, "" when it
+// can: no room open (the welcome screen, a sign-in row, a server's own
+// row, B6), or a server with no session to ask (B12, N79's word).
+func (m *Shell) markCheck() string {
+	switch {
+	case m.roomOf(m.cur) == nil:
+		return "no room open"
+	case m.markHook == nil && m.servers[m.cur.srv].session == nil:
+		return "not connected"
+	}
+	return ""
+}
+
+// markRead asks the current room's session to mark the room read, or
+// with all every room of its server (B5, B6). An ask the session drops
+// is not waited on: the status bar still answers the last one queued
+// (B12).
+func (m *Shell) markRead(all bool) tea.Cmd {
+	if why := m.markCheck(); why != "" {
+		return m.say(why, stPlain)
+	}
+	i := m.cur.srv
+	m.markSeq++
+	a := client.MarkAsk{ID: m.markSeq, Room: m.cur.id, All: all}
+	var queued bool
+	if m.markHook != nil {
+		queued = m.markHook(i, a)
+	} else {
+		queued = m.servers[i].session.MarkRead(a)
+	}
+	if queued {
+		m.marking = markAsk{id: a.ID, srv: i, all: all}
+	}
+	return nil
+}
+
+// markedEvent applies server i's answer to a MarkRead: each room marked
+// has its R saved to state.json (B8), and the answer to the latest ask
+// is said in the status bar: `marked read`, `marked read: N rooms on
+// <server>` with the server named as its heading names it, or `nothing
+// unread` when no room changed (B5, B6).
+func (m *Shell) markedEvent(i int, ev client.Marked) tea.Cmd {
+	s := &m.servers[i]
+	for _, room := range slices.Sorted(maps.Keys(ev.Rooms)) {
+		m.saveRead(s, room, ev.Rooms[room])
+	}
+	if m.marking.id == 0 || m.marking.id != ev.ID || m.marking.srv != i {
+		return nil
+	}
+	ask := m.marking
+	m.marking = markAsk{}
+	n := 0 // the rooms the UI lists: the session may hold an R for another
+	for room := range ev.Rooms {
+		if s.rooms[room] != nil {
+			n++
+		}
+	}
+	switch {
+	case n == 0:
+		return m.say("nothing unread", stPlain)
+	case !ask.all:
+		return m.say("marked read", stPlain)
+	}
+	rooms := " rooms on "
+	if n == 1 {
+		rooms = " room on "
+	}
+	return m.say("marked read: "+strconv.Itoa(n)+rooms+s.nameIn(sanitize.MaxIdentWidth).String(), stPlain)
+}
+
+// markLine runs /read and /read all (B6, B7): local commands, never sent
+// as a command. Any other line whose first word is /read warns, and the
+// draft stays, as for /set.
+func (m *Shell) markLine(text string, f []string) tea.Cmd {
+	all := len(f) == 2 && f[1] == "all"
+	if len(f) != 1 && !all {
+		return m.say("/read or /read all", stWarn)
+	}
+	if why := m.markCheck(); why != "" {
+		return m.say(why, stPlain) // the draft stays, unsaved (B12)
+	}
+	m.remember(text) // it ran: saved (history.go, B1)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	return m.markRead(all)
+}
+
+// selMarkable reports whether the selected item is a row that `m` marks
+// read past (B4): a gap, older or failure row, in any state (loadable,
+// loading, failed, waiting, not available).
+func (m *Shell) selMarkable() bool {
+	items := m.items()
+	if !m.selecting() || !m.pv.hasSel || len(items) == 0 {
+		return false
+	}
+	it := &items[index(items, m.pv.sel)]
+	if it.key != m.pv.sel || it.local == nil {
+		return false
+	}
+	k := it.local.kind
+	return k == store.RowGap || k == store.RowOlder || k == store.RowFailure
+}

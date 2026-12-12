@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, and to `/read`, `/read all` in M2.4b, 2026-12-11; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -3039,12 +3039,19 @@ return cr|lf` or `/add-server` can never be reached from this client.
 - Question (upstream, clarification needed): may a client keep command
   names for its own settings, and how does a user then reach a server
   command of the same name?
-- Interim (M2.3a; widened in M2.3f, 2026-12-09): exactly `/set return
-  cr`, `/set return lf` and `/add-server <address>` (the sign-in to a
-  server from inside the UI, design §7.1) run locally. `/add-server` is
-  never sent as a `command`, now or after M3, so a server's own
-  `/add-server` cannot be reached from the input, as for `/upload`
-  (design §8.7); `//add-server` sends a message. Until M3's commands, any
+- Interim (M2.3a; widened in M2.3f, 2026-12-09, and in M2.4b,
+  2026-12-11): exactly `/set return cr`, `/set return lf`,
+  `/add-server <address>` (the sign-in to a server from inside the UI,
+  design §7.1), `/read` and `/read all` (marking read on purpose, design
+  §4.5) run locally. `/add-server`, `/read` and `/read all` are never
+  sent as a `command`, now or after M3, so a server's own `/add-server`
+  or `/read` cannot be reached from the input, as for `/upload` (design
+  §8.7); `//add-server` and `//read` send a message. Any other line
+  whose first word is `/read` says `/read or /read all`, the draft kept.
+  `/read` matches no request only until M3.x sends
+  `activity.read_message_id` (§4.6): from then it is the bullet's case of
+  a command that matches a request, as `/nick` is `me`, and its
+  departure ends; decide again then, with N122. Until M3's commands, any
   other line that starts with one `/`
   is not sent (the status bar says so, and the draft stays); from M3 it
   goes to the server as a `command` where `server.capabilities` has
@@ -3053,7 +3060,7 @@ return cr|lf` or `/add-server` can never be reached from this client.
   command runs it as Enter does (design §8.3). This is for lines the
   user types: a command that comes from a server, as a button of an
   `actions` embed (C.3), never runs a client-side command (`/add-server`,
-  `/set return`, `/upload`). It goes to the server as a `command`
+  `/set return`, `/read`, `/upload`). It goes to the server as a `command`
   request, where it reaches the server's own command of that name, or as
   the spec request it matches (`/join`, `/leave`, ...), as C.3 says
   (design §8.7; M2.3f, 2026-12-10). No code handles `actions` embeds
@@ -3063,8 +3070,9 @@ return cr|lf` or `/add-server` can never be reached from this client.
   command, and a message with a line break as one message with `\n`
   (`handcheck/m2.3a.hc`), 2026-12-08.
 - Code and tests: `internal/ui/input.go` (`command`),
-  `internal/ui/signin.go` (`addServerLine`);
-  `TestN116_SetReturnAndAddServerAreLocal`, `TestAddServerNeverSent`.
+  `internal/ui/signin.go` (`addServerLine`), `internal/ui/markread.go`
+  (`markLine`); `TestN116_SetReturnAndAddServerAreLocal`,
+  `TestAddServerNeverSent`, `TestN116_ReadIsLocal`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 

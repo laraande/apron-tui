@@ -375,11 +375,11 @@ server's notices (M2.2e mockup):
 
 | Row | Where | Action |
 |---|---|---|
-| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until `R` brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized. | Selectable. `Enter` or scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above; `Enter` tries again after a failure. `m` marks the room read past it (D§4.5). |
-| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure. |
+| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until `R` brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized. | Selectable. `Enter` or scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above; `Enter` tries again after a failure. `m` marks the room read (D§4.5). |
+| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure. `m` marks the room read (D§4.5). |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
-| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`) | Failed mode, at the position of `C`, or at the top. | `R` runs `Recover` (D§6.5). |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5); `m` marks the room read (D§4.5). |
 | **No history** `··· reconnected; messages sent meanwhile are not available ···` | Direct mode on a server without `history`: after the newest message that the room showed at each reconnect. | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
@@ -446,9 +446,25 @@ Per room, `R` is my read cursor, a `message_id`:
   `activity {room_id, read_message_id}`, at most once a second.
 - **Marking read on purpose.** When `R` is held back, the status bar says
   `unread messages above are not loaded · /read marks all read`. `/read`, or
-  `m` on the gap, failure, or older row, sets `R` to the newest message of the
-  room. `/read all` does it for every room of the server. Without this, a
-  room that was skipped past its cap would stay unread until every page was
+  `m` in selection mode on a selected gap, failure, or older row (in any
+  state: loadable, loading, failed, waiting, not available; a load keeps
+  going), sets `R` to the newest message the client holds for the room,
+  and clears its unread, mention and reply counts and the edited
+  mentions of N99, so the room shows no mark; the divider stays where
+  it is while the room is current, and what arrives later is unread as
+  usual. `/read all` does it for every room of the current room's server
+  that the client holds: threads, muted and direct rooms too; a room
+  still recovering is marked up to what it holds, one holding no message
+  is left. The status bar says `marked read`, `marked read: 3 rooms on
+  <server>` (the server named as its sidebar heading names it; `1 room`;
+  only the rooms that changed are counted), or `nothing unread` when
+  nothing changed; with no room open, `no room open`; on a server with
+  no session, `not connected` (the draft stays, out of the input
+  history). Marking read was
+  asked for, so it works whether or not the terminal is attended; the
+  new `R` is saved (state.json) and logged (`reads.log`, why `mark`) as
+  any read (slice M2.4b, `docs/briefs/M2.4b.md`). Without this, a room
+  that was skipped past its cap would stay unread until every page was
   loaded.
 - When no `R` is known for a room (a new account, and a server that keeps no
   cursors), there is nothing to hold back: the first attended view of the
@@ -2363,7 +2379,7 @@ A test walks the binding table and fails if an action has only extras.
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4) | - |
-| Mark read past unloaded messages | `/read`, `/read all`; `m` on a gap row | - |
+| Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (§4.5; slice M2.4b) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | `Alt+Up`/`Alt+Down` |
 | Complete | `Tab` | - |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
@@ -2389,8 +2405,9 @@ A test walks the binding table and fails if an action has only extras.
   draft through the outbox (§5.4) with `format: "markdown"` and, until
   M3's completion, no `mentions`; line breaks at its end are dropped, and
   a draft of spaces and line breaks sends nothing. A line that starts
-  with one `/` is a command: until M3 only `/set return cr|lf` and
-  `/add-server <address>` (D§7.1, slice M2.3f) run, and
+  with one `/` is a command: until M3 only `/set return cr|lf`,
+  `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
+  (§4.5, slice M2.4b) run, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
@@ -2400,7 +2417,8 @@ A test walks the binding table and fails if an action has only extras.
   config restores the Slack habit: `Up` opens my last message for editing.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
-  outbox (`//topic` as `//topic`), `/set return cr|lf` when it ran, and
+  outbox (`//topic` as `//topic`), `/set return cr|lf` and `/read
+  [all]` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A line Enter refused (a command not sent, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
@@ -2794,7 +2812,7 @@ message that the view and a page above it need, which eviction then keeps
 | `v` | View | A plain overlay with the message as drawn, without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6). | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; unfold a long message; load a gap (D§6.4 `LoadGap`) | - | - |
 | `R` / `x` / `e` | Retry / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); elsewhere they do nothing until M3's `e` edits your own message. | - | - |
-| `m` | Mark read | On a gap, failure, or older row: sets `R` past the unloaded part (D§4.5) | - | - |
+| `m` | Mark read | On a selected gap, failure, or older row: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5) | - | - |
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
 | `?` | Help | Local | - | - |
@@ -2847,7 +2865,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/read [all]`, `/set return cr\|lf` | Local | - | - |
+| `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/read`, `/read all` | Local: mark the current room read, or every room of its server (§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
@@ -2856,7 +2875,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return` or `/upload`): it goes to the server as a `command`
+`/set return`, `/read` or `/upload`): it goes to the server as a `command`
 request, where it reaches the server's own command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
@@ -3848,7 +3867,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   connection going Live, each listed or updated room (title, head,
   parent), each `R` set (`first-recovery`, `failed-recovery`,
   `direct-start`, `thread-opened`, `was-direct`, `joined`,
-  `account-change`; `failed` when its recovery failed), moved by a read,
+  `account-change`; `failed` when its recovery failed), moved by a read
+  (`r-read`; with `why` `mark` when marked read on purpose, slice M2.4b),
   or forgotten (`left`, `not-listed`, `restarted-log`, `account-change`),
   each room whose history was discarded (`room-cleared`:
   `floor-past-checkpoint` or `overtaken`; `R` stays), each message a
