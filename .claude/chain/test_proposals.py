@@ -101,15 +101,31 @@ class ProposalsTest(unittest.TestCase):
         self.assertIn("Runs must be run ids", self.run_("check", "--ledger", self.ledger)[1])
 
     def test_a_row_from_a_nit_pattern(self):
-        row = "| R6 | Lint the § cites | archtest | T1 | 4 | open |\n"
+        row = "| R6 | Lint the § cites | archtest | patterns/wrong-cite | 4 | open |\n"
         self.write(GOOD.replace("\n## Swept", row + "\n## Swept"))
         self.assertEqual(self.run_("check", "--ledger", self.ledger), (0, ""))
-        out = self.run_("open", "--ledger", self.ledger)[1]
+        out = self.run_("open", "--ledger", self.ledger, "--review", os.path.join(self.tmp.name, "none"))[1]
         self.assertEqual([line.split()[0] for line in out.splitlines()], ["R6", "R2", "R5", "R4"])
-        for bad, want in (("T1 | x", "Count 'x' is not a number"), ("T1, wf_077ac3cc-e6b | 2", "Runs must be run ids"),
-                          ("T0 | 4", "Runs must be run ids")):
-            self.write(GOOD.replace("\n## Swept", row.replace("T1 | 4", bad) + "\n## Swept"))
+        for bad, want in (("patterns/wrong-cite | x", "Count 'x' is not a number"),
+                          ("patterns/wrong-cite, wf_077ac3cc-e6b | 2", "Runs must be run ids"),
+                          ("patterns/Wrong_Cite | 4", "Runs must be run ids"),
+                          ("T1 | 4", "Runs must be run ids")):  # the old T-number form is gone
+            self.write(GOOD.replace("\n## Swept", row.replace("patterns/wrong-cite | 4", bad) + "\n## Swept"))
             self.assertIn(want, self.run_("check", "--ledger", self.ledger)[1])
+
+    def test_open_ranks_a_pattern_row_by_its_live_count(self):
+        # A pattern row's Count is the count when it was proposed; later sightings
+        # don't edit this ledger, so `open` reads them from docs/review/.
+        row = "| R6 | Lint the § cites | archtest | patterns/wrong-cite | 1 | open |\n"
+        self.write(GOOD.replace("\n## Swept", row + "\n## Swept"))
+        review = os.path.join(self.tmp.name, "review")
+        os.makedirs(os.path.join(review, "patterns"))
+        with open(os.path.join(review, "patterns", "wrong-cite.md"), "w") as f:
+            f.write("# Wrong cite\n\n- Prevented by: x\n- Status: R6\n- Seen before the move: #1, #2, #3, #4, #5\n")
+        out = self.run_("open", "--ledger", self.ledger, "--review", review)[1]
+        lines = out.splitlines()
+        self.assertEqual(lines[0].split()[:2], ["R6", "5"])
+        self.assertIn("(1 when proposed)", lines[0])
 
     def test_open_refuses_a_bad_ledger(self):
         self.write(GOOD.replace("| 3 | open |", "| 9 | open |", 1))

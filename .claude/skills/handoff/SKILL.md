@@ -21,6 +21,16 @@ doesn't apply then: the branch, its worktree and any draft PR stay.
      pull --ff-only`) only if it is on `main` (`branch --show-current`),
      its tree is clean, and no other session is working there; otherwise
      leave it and say so.
+   If it hasn't merged and the branch is pushed (a tooling or docs
+   item's claim, CONTRIBUTING.md "Saying you're on it"):
+   - push the session's new commits (`git push`), so its draft PR shows
+     the work so far; open the draft (`gh pr create --draft --fill`) if
+     there is none yet and the branch has a commit. A chain-built fix
+     or slice branch is never pushed here: it stays unpushed until
+     pr-ready.
+   - If the work is dropped, close the draft PR with a comment saying
+     why (`gh pr close <n> --comment "<why>"`), and leave deleting the
+     remote branch to a person (the push hook refuses it).
 2. **Update memory.** Update the memory file for this line of work (create
    one if there is none) with what was decided and what is next, with
    absolute dates. Don't record what docs/PLAN.md, NOTES.md or git

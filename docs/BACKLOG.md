@@ -207,6 +207,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   say in the "not publishable" line that the name is a common word (or
   skip a short list of them). A hand PR (`tools/`).
 
+### Ctrl+K to a room visited earlier reads its new messages at once
+
+- **What goes wrong:** from the input, `Ctrl+K` to a room you had open
+  earlier in this run, with messages posted there since, marks all of
+  them read the moment it opens, and the "new messages" divider never
+  shows. The switch places the room on the pane's old view of it
+  (`open()`), from before the new messages; the view that brings them
+  gets no placement in input mode, so they count as read where you
+  stand.
+- **Where seen:** the M2.4h code review (2026-12-11, deferred C3),
+  reproduced on `main`; not the M2.4h change (a switch into selection
+  waits for the view that brings them).
+- **Severity:** medium: unread messages you haven't seen lose their
+  mark and their divider; nothing is lost from the room.
+- **Fix:** fix lane: a switch in input mode places the divider again
+  when the first view after it brings records past the old view, as
+  M2.4h does for selection.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1393,58 +1411,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
   test data, and `TestCoupledDocsListed` still passes.
 
-### Nits to `docs/review/`
-
-- **What:** every pull request appends its nits to one shared table,
-  `docs/chain/nits.md`, numbered from a shared counter (T1, T2, …). In
-  25 merged PRs it changed in 21, and parallel sessions collided there:
-  the same next number, rows renumbered, rebases and CI reruns. The
-  nits are also about how code is written and reviewed, not about the
-  build chain, so `docs/chain/` is the wrong home.
-- **Proposal:** as CONTRIBUTING.md, "Review standards and nits" and
-  "Phase 1 tooling" (item 2), say: each PR writes
-  `docs/review/nits/<branch>.md`; one file per pattern in
-  `docs/review/patterns/<slug>.md`; `docs/review/STANDARDS.md` holds the
-  adopted rules. `.claude/chain/nits.py` and `proposals.py` read the new
-  layout (`make nits` counts sightings; at three, a pattern is proposed
-  for `STANDARDS.md` or as a chain proposal). A one-off migration moves
-  the 79 patterns with their sightings, each keeping its T-number. The
-  skills follow (`pr-ready`, `chain-sweep`, `tools-session`, `handoff`,
-  `bug-report`), and so do slice-build's fixer and fold steps,
-  `push-gate.py` (protects `docs/review/`, CONTRIBUTING.md and
-  MAINTAINING.md), `docs-coupled.txt` (lists the same),
-  `docs/CHAIN.md` and `rebase.py`'s refusal message (merge `main` in
-  only on a conflict). `tools-session` opens a draft PR on start and
-  hides the entries open PRs claim.
-- **Why later:** decided 2026-12-11 with the contributing guides; it
-  waits for them to merge.
-- **Done when:** no PR writes to `docs/chain/nits.md` (removed, or a
-  pointer), `make nits` lists each pattern's sightings, and a chain run
-  can't change `docs/review/`.
-
-### A read-only `maintain` skill
-
-- **What:** MAINTAINING.md lists what the maintainer decides (backlog
-  entries to accept, questions to answer, PRs to merge, proposals at
-  three sightings, stale work), but nothing gathers it: the maintainer
-  finds each by hand.
-- **Proposal:** as CONTRIBUTING.md, "Phase 1 tooling" (item 3), says: a
-  skill that reports, in one view, the pull requests ready to merge in a
-  suggested order (small and docs-only first) with their conflicts,
-  Deferred findings and whether each deferred bug has an entry; backlog
-  PRs waiting to be accepted; "(the user decides)" entries with their
-  questions; patterns at three sightings and open chain proposals; and
-  branches or draft PRs with no push for a few days. It acts on
-  nothing. From phase 2 it reads Linear's views instead.
-- **Why later:** its patterns part reads `docs/review/`, so it follows
-  "Nits to `docs/review/`".
-- **Done when:** `/maintain` prints the five lists from a phone session,
-  and changes nothing.
-
 ### Planning files run only the tests that read them
 
 - **What:** a pull request that changes only Markdown, but a file some
-  test reads (`docs/PLAN.md`, `docs/chain/`, later `docs/review/`), runs
+  test reads (`docs/PLAN.md`, `docs/chain/`, `docs/review/`), runs
   the full CI (tests on both arches, lint, vulncheck, builds, CodeQL,
   about 3 minutes) though only one or two tests read what changed.
 - **Proposal:** give each pattern in `.github/scripts/docs-coupled.txt`
@@ -1460,6 +1430,115 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a PR changing only `docs/PLAN.md` runs only the tests
   that read it and archtest, and a test checks that every coupled
   pattern names a command.
+
+### One script makes every worktree, without network credentials
+
+- **What:** a new worktree's `protocol/` is cloned from GitHub, so
+  setting one up works only if the person's own git credentials and URL
+  rules reach `shazow/apron` (a global
+  `url.git@github.com:.insteadOf https://github.com/` rule and an SSH
+  agent that refuses to sign stop it, as in the `chore/maintain-skill`
+  session, 2026-12-11). And the command is spelled out in many places,
+  in different versions:
+  - a branch worktree from `origin/main`: `tools-session` step 2,
+    `chain-sweep` step 1, `handoff`, `bug-report` (the only one with
+    the local-copy form, `-c submodule.protocol.url=<main
+    checkout>/protocol`), `fix-brief`, and CONTRIBUTING.md ("Saying
+    you're on it");
+  - a scratch checkout of an older commit: CLAUDE.md's
+    "To check that a test fails without its fix", `tools-session`
+    step 4c (audit_run's old tree), and the slice-build fixer's
+    prompt (`.claude/workflows/slice-build.js`).
+
+  `fold.py`, `rebase.py` and `fix_lane.py` already share one helper,
+  `fix_lane.submodules()`; `pages-publish.sh` checks out gh-pages,
+  which has no submodule.
+- **Proposal:** one script, `.claude/chain/worktree.py`, built on
+  `fix_lane.submodules()`, with two forms:
+  - `add <branch> <dir>`: `git worktree add --no-track -b <branch>
+    <dir> origin/main`;
+  - `scratch <dir> <rev>`: `git worktree add --detach <dir> <rev>`.
+
+  Both then take the submodule from the repository's own copy (no
+  network, no credentials; the configured URL only when the copy lacks
+  the commit), and set the clone's `origin` back to the `.gitmodules`
+  URL, so `submodule update --remote` still reaches GitHub. `make
+  worktree` wraps `add`. Every place listed above calls the script
+  instead of giving git lines; the CLAUDE.md line changes only with
+  the user's OK on its old and new text. A refactor in a tools PR
+  (`.claude/`, Makefile, CONTRIBUTING.md, CLAUDE.md).
+- **Why later:** nothing fails on a setup without such a rule, and the
+  `bug-report` form works around it where it fails.
+- **Done when:** no skill, guide or prompt gives its own `git worktree
+  add` or `submodule update` line, `make hooktest` covers both forms
+  (the local copy, the fallback, `origin` reset), and a worktree made
+  with network access cut off has a working `protocol/`.
+
+### A Kind field on every backlog entry
+
+- **What:** the backlog's sections say when an entry can be worked
+  (Bugs, "Before the first release", "Any time", "After M5"), not what
+  kind of work it is, so a chore, a feature and an enhancement read
+  alike, and `tools-session` finds tooling items by their paths.
+- **Proposal:** a `**Kind:**` field under each entry's title: `bug`,
+  `feature`, `enhancement` or `chore` (tooling, refactors, docs).
+  Bugs keep their own section, scheduled first. `bug-report` and the
+  entry formats in BACKLOG's section intros write it; `tools-session`
+  lists `chore` entries (and bugs whose fix is a hand PR) by it;
+  `/maintain` shows it. A check (in `make hooktest`, or archtest) fails
+  on an entry without a known Kind. At the Linear move (CONTRIBUTING.md,
+  phase 2) it becomes the issue's kind label as is. Splitting the file
+  by kind was considered and not taken (2026-12-11): 22 files read
+  `docs/BACKLOG.md` by path, the sections sort by when, and Linear
+  replaces the file.
+- **Why later:** a convenience; nothing is lost without it.
+- **Done when:** every entry has a Kind, the check refuses one without,
+  and `tools-session` and `/maintain` use it.
+
+### Side work is queued, not pushed
+
+- **What:** the chain's sessions keep turning side work into "next":
+  chain-retro step 3 asks which of a retro's proposals to make, and a
+  handoff's next prompt can name a side item ("after this, separately:
+  ..."). It is unclear how that priority is decided. Decided by the
+  user, 2026-12-11.
+- **Proposal:** chain-retro step 3 stops asking which changes to make:
+  the proposals wait for the sweep, and only one that would stop the
+  same slice's next run is raised. chain-sweep is where the user chooses
+  proposals; the chosen ones become ranked tooling items here, the rest
+  stay open or are declined. handoff's next prompt names only the
+  current work's next step or the top of a queue, and queues anything
+  else instead of prompting it.
+- **Why later:** a tooling PR (`.claude/skills/`), outside a slice's
+  PR; the habit applies from now on.
+- **Done when:** the chain-retro, chain-sweep and handoff skills say so,
+  and a retro or a handoff after it asks nothing about side work.
+
+### Wrap the input at word breaks
+
+- **What:** a long line in the input breaks at the last cell that fits,
+  so a word is split across two rows ("na" / "vigate"), while messages
+  in the pane break where `render`'s word wrap allows (`wordWrap`,
+  `internal/render/wrap.go`). Seen by the user, 2026-12-11, in a room
+  on a friend's apron-go/11 server; it is how `inputLayout`
+  (`internal/ui/input.go`) works on `main`. Low impact: only how the
+  draft looks; the text sent and the cursor are right.
+- **Proposal:** break the input where the pane would, by sharing
+  `render`'s break rule (or saying why the input differs); split a word
+  only when it is wider than the row. The space at a break stays on the
+  row before it, drawn when it fits and hanging past the edge undrawn
+  otherwise, so every rune of the draft still has a row (the cursor and
+  the paste dimming, `dimRange`, rely on that). The layout stays one
+  linear pass: it runs on every keystroke, over drafts up to `maxDraft`.
+- **Why later:** an enhancement, not in a slice; small. Through the fix
+  lane (`internal/ui`): its fix brief's red test is the first Done-when
+  test below, a long word moving whole to the next row.
+- **Done when:** tests show a long word moving whole to the next row, a
+  word wider than the row still split, the cursor at the right row and
+  column before, on and after the space at a break, and paste dimming
+  across a break; a work-bound test lays out a `maxDraft` draft with and
+  without spaces in one pass; and DESIGN's input section says the draft
+  wraps at word breaks.
 
 ## When the phone can reach the Pi
 

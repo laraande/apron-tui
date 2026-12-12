@@ -11,6 +11,12 @@ this page is the other side of it.
 Contributors propose; the maintainer decides. An agent can draft any of
 the things below, never decide them.
 
+The `maintain` skill (`/maintain`) gathers what below waits on the
+maintainer into one view: pull requests ready to merge, in a suggested
+order, with their conflicts and Deferred items; backlog PRs to accept;
+"(the user decides)" entries; nit patterns due and open chain
+proposals; and stale branches and draft PRs. It acts on nothing.
+
 ## Intake: what goes into the backlog
 
 Work reaches the backlog from five places:
@@ -93,8 +99,8 @@ found, and checks:
    user guide. A reviewer's "nit" that is really one of those is a bug.
 2. **The nits stayed within the budget**: about five, or fifteen minutes
    of fixing, per PR. The rest are dropped, and each one counts toward
-   its pattern (today in `docs/chain/nits.md`; from phase 1 in the PR's
-   nits file). Deferred is for bugs.
+   its pattern, in the PR's nits file (`docs/review/nits/<branch>.md`).
+   Deferred is for bugs.
 3. **Deferred bugs have entries.** Each one not fixed in the PR is a
    backlog entry, drafted in the PR or right after it, so it can be
    worked in parallel.
@@ -131,9 +137,16 @@ The maintainer merges; nobody merges their own PR.
 When a nit pattern reaches three sightings, or a retro proposes a chain
 change, the maintainer accepts or declines it. An accepted nit pattern
 becomes a check where one can catch it, and a line in
-`docs/review/STANDARDS.md` *(planned)*; an accepted chain proposal is applied in a
+`docs/review/STANDARDS.md`; an accepted chain proposal is applied in a
 tooling PR. Declined ones are kept, with the reason, so a later sighting
 doesn't propose them again.
+
+`make nits` lists every pattern with its sightings; `due` marks an open
+one at three. The decision is written in the pattern file's `Status`
+line (`adopted <date>: <where>`, `R<n>` with the proposals row that
+names `patterns/<slug>`, or `declined <date>: <why>`), in the PR that
+adopts it or in a small `docs(review)` PR; nothing fails while a
+pattern waits.
 
 ## Decisions only the maintainer makes
 

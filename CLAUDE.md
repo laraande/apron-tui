@@ -85,7 +85,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   fix, each with its code, tests and docs, and each passing `go test ./...`
   on its own. The NOTES.md Tracker may be one `docs(notes)` commit at the end.
   Fixes from the reviews are folded into their commits before the PR
-  opens; fixes after it opens are new commits.
+  opens, or before the branch is pushed (a tooling or docs branch
+  pushed as its claim counts as opened); fixes after that are new
+  commits.
 - Following main: a slice or fix branch is rebased only by the planner,
   with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
   before a slice-build run and once before pr-ready, never during a run,

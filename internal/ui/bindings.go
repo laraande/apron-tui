@@ -42,7 +42,7 @@ const (
 	actCursorDown  // the cursor down a row
 	actCursorFirst // the cursor to the first row
 	actCursorLast  // the cursor to the last row
-	actCursorGo    // switch to the cursor's room, then type
+	actCursorGo    // switch to the cursor's room, in selection mode (M2.4h B1)
 	actCursorBack  // back to the messages without switching
 	// The pane's state rows (slice M2.2e).
 	actRetry // R on a selected failure row or retry notice

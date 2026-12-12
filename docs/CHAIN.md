@@ -209,7 +209,10 @@ re-checked).
   "nit" was a wrong-account bug). The fixer gives each review finding a
   kind (bug, gap, records, test, nit) and an impact, and fixes: a bug a
   user can meet; anything that reaches the wrong account, server or
-  data; security; a spec rule; the user guide. Nits are fixed in a
+  data; security; a spec rule; the user guide; a guide claim the
+  branch made false (STANDARDS.md, Docs; in a protected path,
+  `deferred` with a why starting "stale guide:", for the planner).
+  Nits are fixed in a
   batch, at most 5 a run (about 15 minutes), each a fixup with no
   failing-first test; a run over the budget says so in its result
   (`nits_over_budget`), but goes on. The other nits are `dropped`
@@ -320,8 +323,9 @@ the same, and main moved 13 commits that day.
 - **Only the planner rebases** a slice or fix branch: before a
   slice-build run, and once before pr-ready. Never during a run, and
   never an agent (the agents' prompts say never to rebase or amend).
-  Before the PR opens, rebase; after it opens, merge main in (CLAUDE.md,
-  Git workflow).
+  Before the PR opens, rebase; once the branch is pushed (a draft PR's
+  claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
+  Git workflow; CONTRIBUTING.md). `rebase.py` refuses a pushed branch.
 - **The planner rebases with `rebase.py`**, never by hand:
 
   ```sh
@@ -400,7 +404,7 @@ the same, and main moved 13 commits that day.
 | Run view | `.claude/chain/status.py`, `run_data.py`, `runlog.py` | What a run is doing now (step, trace, commits, agent counts); everything about a run as JSON; both read the transcripts (below) |
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
-| Nit patterns | `.claude/chain/nits.py`, `pr-ready` step 3, the ledger `docs/chain/nits.md` | Every review nit counted toward a pattern; a pattern at 3 PRs becomes a proposals row (below) |
+| Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
@@ -411,7 +415,7 @@ the same, and main moved 13 commits that day.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), which the run adds to its questions without stopping; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2, and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
@@ -473,7 +477,10 @@ test really pins its item is left to the reviews. A brief still `Agreed: pending
 
 The workflow never pushes. The planner session publishes once the
 workflow returns green, so `mark-ready.sh` and the PR gate stay the only
-way to a ready PR. It publishes as pr-ready's step 5 says, which includes
+way to a ready PR. First it fixes the run's stale guide claims (the
+builder's `stale_guides` questions, the fixer's "stale guide:"
+deferrals; pr-ready step 0), as a change after the reviews. It
+publishes as pr-ready's step 5 says, which includes
 putting the PR number in the slice's PLAN row once the PR exists (the
 workflow can't: the PR doesn't exist while it runs).
 
@@ -600,25 +607,29 @@ description (`pr-ready`), so the status merges with the change.
 
 Agreed 2026-12-10: a nit is fixed (at most 5 a PR) or dropped, never
 deferred, and no note of it is kept for later. What is kept is its
-pattern: `docs/chain/nits.md` has one row per kind of nit (T1, T2, …):
-the pattern, what could prevent it (a lint, an archtest, a brief, skill
-or prompt line), the PRs whose reviews found one, how many, and its
-status. A slice-build fixer names each review nit's pattern (an existing
-T id, or `new: …`) in the run's `nits`; pr-ready matches every nit of
-the PR to a row, the run's and its own reviews' alike, and writes the
-rows in a `docs(chain)` commit. At 3 PRs a pattern becomes a proposals
-row (`R<n>`, Runs `T<n>`, Count the pattern's), so the prevention is
-proposed like any other change; `nits.py check` refuses an open row at
-3, and the sweep lists the rows at 2. Nothing goes back over old PRs:
-the ledger counts from #162 on. Like the proposals ledger, it is under
-`docs/chain/`, protected: a session running the chain (in stage 2, the
-planner that publishes) can't push it, so there pr-ready writes no rows
-and the PR's `Nits:` line in Reviews carries them: an existing T id, or
-a new pattern whole (`new: <pattern>; prevented by: <how>`), never a T
-id it made up. The next sweep writes them in and gives the new ones
-their ids. Only a finding the reviewer called minor (nit, minor, low,
-style, cosmetic, trivial) is dropped (the run stops on any other); one
-rated higher is fixed or deferred, and counted all the same.
+pattern (CONTRIBUTING.md, "Review standards and nits"; moved there from
+`docs/chain/nits.md` on 2026-12-11, each pattern keeping its T-number):
+one file per kind of nit, `docs/review/patterns/<slug>.md` (the pattern,
+what could prevent it, its status), and one file per branch,
+`docs/review/nits/<branch>.md`, with each of the branch's nits tagged
+with its pattern's slug. A slice-build fixer names each review nit's
+pattern (a slug, or `new: …`) in the run's `nits`; pr-ready writes the
+branch's nits file from the run's and its own reviews' nits, so no PR
+edits a file another PR writes. `make nits` (`nits.py count`) counts
+each pattern's sightings, and marks an open pattern at 3 `due`: the
+user accepts it (a line in `docs/review/STANDARDS.md`, or a proposals
+row `R<n>` with Runs `patterns/<slug>` when the fix is a chain prompt
+line) or declines it; nothing fails while it waits, and the sweep lists
+the open patterns at 2. Nothing goes back over old PRs: the counts
+start at #162. Like the proposals ledger, `docs/review/` is protected
+(Safety): a session running the chain (in stage 2, the planner that
+publishes) can't push it, so there pr-ready writes no nits file and the
+PR's `Nits:` line in Reviews carries them: an existing slug, or a new
+pattern whole (`new: <pattern>; prevented by: <how>`), never a slug it
+made up. The next sweep writes them in, making the new patterns' files.
+Only a finding the reviewer called minor (nit, minor, low, style,
+cosmetic, trivial) is dropped (the run stops on any other); one rated
+higher is fixed or deferred, and counted all the same.
 
 ## What changes from today
 
@@ -828,15 +839,19 @@ review (2026-12-09).
   `.mcp.json`, the `Makefile` and a `GNUmakefile` (which make reads
   first), `tools/`, `handcheck/handcheck.conf`, `.github/`, `go.mod`,
   `go.sum`, `go.work`, `go.work.sum`, `vendor/` (Go builds these without
-  `go.sum`'s check), `docs/chain/` (the proposals and nit ledgers, whose
-  rows only you decline), and the `protocol` submodule pointer
+  `go.sum`'s check), `docs/chain/` (the proposals ledger, whose rows
+  only you decline), `docs/review/`, `CONTRIBUTING.md` and
+  `MAINTAINING.md` (the review standards and nit patterns, and how they
+  change: no run edits what it is reviewed against), and the `protocol` submodule pointer
   (`make conform` runs its Python), in any case (`.Claude/` lands in
   `.claude/` on a Mac). While the chain runs, no branch it
   pushes may change them (the push gate and the validator check), and
   anything merged since the last run that changes them stops the chain
   (the launcher checks), Dependabot's bumps included, except
-  `docs/chain/`: a sweep's or an applied row's change there needs no
-  stop, since no chain branch can make it. A slice's own
+  `docs/chain/` and `docs/review/nits/` and `docs/review/patterns/`:
+  a sweep's, an applied row's or a PR's nits change there needs no
+  stop, since no chain branch can make it (`docs/review/STANDARDS.md`
+  still stops it: the rules reviews read changed). A slice's own
   `handcheck/*.hc` scenario doesn't.
 - **The launcher** runs from `origin/main`'s copy in the main checkout,
   after `git pull --ff-only`, never from a worktree. It takes one
