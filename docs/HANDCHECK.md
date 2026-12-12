@@ -251,8 +251,12 @@ read by the runner (and an `include` names files), its `server` steps add
 flags to aprond's command line, it chooses aprond's commit, and its client
 runs (the login commands too). So:
 
-- **The runner itself comes from `main`**, never from the pull request's
-  tree: the pull request's code is only what the runner builds and runs.
+- **A published run's runner comes from `main`**, never from the pull
+  request's tree: the pull request's code is only what the runner builds
+  and runs. Publishing refuses a runner at a commit not on `origin/main`.
+  A local run uses the runner of the checkout it starts from, and
+  `make handcheck PR=<n> RUNNER=pr` runs the pull request's own runner
+  on purpose; neither can be published.
 - **`include` stays inside the scenarios folder** (PR 3, not yet built):
   the path must pass
   `filepath.IsLocal`, and is opened through an `os.Root` on the scenarios

@@ -10,7 +10,8 @@ are not part of apron-tui.
   keeps every day in full); the plan,
   from `docs/PLAN.md`; the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
-  `repo-health` keeps) with a page for each review in `docs/health`.
+  `repo-health` measures each day, kept on the site under
+  `data/health/`) with a page for each review in `docs/health`.
   Each page has a breadcrumb trail, and the site's copy of each mockup
   gets one as a bar after `<body>`; the files in `docs/mockups` are left
   as they are.

@@ -4,7 +4,7 @@ Status: **stage 2 built** (2026-12-09): the `slice-brief` skill, the
 validator, the workflow, and the run view and audit are in; slice e is
 the workflow's first real run. It carries out the
 docs/BACKLOG.md item "A planner, builder and validator chain for each
-slice". The steps and the review table come from the `pr-ready` skill, and
+slice (the user decides)". The steps and the review table come from the `pr-ready` skill, and
 are not copied here.
 
 The chain takes a slice from its PLAN row to a ready PR. It stops for the
@@ -409,7 +409,7 @@ the same, and main moved 13 commits that day.
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
-| Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every chain push; the planner runs it before publishing (Safety) |
+| Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every push while `APRON_CHAIN=1` (set only by the stage 3 launcher, not built); the planner runs it before publishing (Safety) |
 | Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
 | Launcher (stage 3, not built yet) | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
 | Allowlist (stage 3, not built yet) | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |

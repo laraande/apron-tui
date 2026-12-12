@@ -69,7 +69,7 @@ any commit, and open a draft PR once it has its first commit (GitHub
 won't open a PR with no commits), so other sessions can see it:
 
 ```sh
-git push -u origin <chore|docs>/<slug>   # at the start: the claim
+git push -u origin <fix|chore|docs>/<slug>   # at the start: the claim
 gh pr create --draft --fill         # after the first commit
 ```
 
@@ -223,7 +223,7 @@ CI. Before a PR opens, rebase its branch on `main` (CLAUDE.md, "Git
 workflow"); after it opens, merge `main` in, and only when GitHub shows
 a conflict.
 
-Before opening a PR, run `make check` (CI's checks, locally). The
+Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
 `pr-ready` skill runs the checks and reviews for agent sessions.
 
 ## Working with agents

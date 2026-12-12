@@ -132,6 +132,7 @@ Then by area:
 | hand-check runner (`tools/handcheck`, `handcheck/handcheck.conf`) | `handcheck/README.md` | `go test ./tools/...`; `make handcheck` on one scenario |
 | Pages and health (`tools/pages-index`, `tools/repo-health`) | `tools/README.md` | `go test ./tools/...`; build the page once |
 | CI (`.github/`) | CLAUDE.md's CI paragraph; the workflow file | actionlint, or a dispatch run on the branch |
+| docs (top-level `*.md`, `docs/*.md`) | the guide, and the places that cite it (docs/review/STANDARDS.md, Docs) | the docs fast path: `go test ./internal/archtest` and the commands `.github/scripts/docs-only.sh origin/main HEAD` prints after `true` (full checks when it prints `false`) |
 
 Say in a few lines what the entry asks and which files the fix changes,
 then start step 4 without waiting, unless step 5 applies.
@@ -159,7 +160,8 @@ d. **Green**: `go test ./...` for every area (its archtest checks
 e. **One commit** with the tests, the fix, its docs, and the BACKLOG
    entry removed: `<type>(<scope>): <what it now does>`, with `fix`
    for a Bugs entry and `feat`, `chore`, `ci`, `build` or `docs` as the
-   change is, and the area as scope (`chain`, `hooks`, `handcheck`, ...;
+   change is, and the area as scope (`chain`, `hooks`, `handcheck`, ...; for
+   `docs`, the file's lower-case name: `backlog`, `contributing`, ...;
    CLAUDE.md git workflow), committed with `-F` (the data rules). Then
    push it and open the draft PR, the claim's visible half:
    `git push` and `gh pr create --draft --fill` (the title and body

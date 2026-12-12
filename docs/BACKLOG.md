@@ -921,8 +921,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   renderer's would still disagree), or accept it for these scripts.
 - **When:** any time (M2.2d, which it waited for, is done); Ghostty's
   measurement waits for "Ghostty compatibility" (after M5).
-- **Done when:** the four terminals are measured and the choice is
-  pinned by a test.
+- **Done when:** rex, Terminal.app and LXTerminal are measured and the
+  choice is pinned by a test (Ghostty's measurement goes with "Ghostty
+  compatibility").
 
 ### Room order in the sidebar
 
@@ -1300,7 +1301,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** stages 1 and 2 of the chain are built (docs/CHAIN.md,
   "Stages"): the push gate (#131), `slice-brief` (#135), the validator
   (#136), the slice-build workflow (#138), the trace and audit (#140)
-  and the `main` ruleset (#190). The user still starts each run and
+  and the required `ci-ok` and `codeql-ok` checks on `main`'s ruleset
+  (#190; its approving review is still a Safety item). The user still starts each run and
   merges each PR. Left is stage 3, the unattended part: the merge
   watch, the launcher, `chain-stop.py` and the allowlist, so that a
   merge starts the next slice's planner.
