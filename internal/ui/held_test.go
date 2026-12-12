@@ -424,7 +424,20 @@ func TestHeldHintLeavesRoomForSelectionKeys(t *testing.T) {
 	keys(m, "esc")
 	lines := strings.Split(plainScreen(m), "\n")
 	status := lines[len(lines)-1]
-	if !strings.Contains(status, "SELECT") || !strings.Contains(status, "not loaded above") || strings.HasSuffix(status, "   ") {
+	if !strings.Contains(status, "SELECT") || !strings.Contains(status, "not loaded above") || !strings.Contains(status, "i back") {
 		t.Errorf("want the short held hint and the row's keys:\n%q", status)
+	}
+}
+
+// K1: a failed post's warning stays beside the held hint too.
+func TestHeldHintLeavesRoomForFailedPost(t *testing.T) {
+	r := store.LogID(gapRecs()[1].id)
+	m := heldShell(80, 40, gapView(true, nil), r, 2)
+	e := denied(post(1, "hello", client.Queued))
+	e.Post.RoomID = m.cur.id
+	feed(m, outboxOf(e))
+	status := linePlain(m.status(80))
+	if !strings.Contains(status, "retry or discard") || !strings.Contains(status, "not loaded above") {
+		t.Errorf("want the short held hint and the failed post's warning:\n%q", status)
 	}
 }
