@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 206,
+  "head": "0806255a5adf250c6a4731cc7c45d745881d0846",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "a20396774bbe13b03537a3860aa5ccf6c2c3774c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-11T19:38:57-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4b.hc",
+      "sha256": "8bc7932aed8c9893070c90685b93c39fb74b69a5b1e9d5c3da55248045657a4a",
+      "checks": [
+        {
+          "label": "/read clears the mark of the room in view",
+          "result": "pass"
+        },
+        {
+          "label": "/read all clears the other rooms' marks",
+          "result": "pass"
+        },
+        {
+          "label": "/read foo warns and keeps the draft",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=206",
+  "published_by": "laraande"
+}
