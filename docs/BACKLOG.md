@@ -1775,6 +1775,43 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   been used in one chain change, and if not, its findings say why; and
   docs/BACKLOG.md or the skill says when the pass runs again.
 
+### Archive finished memories regularly
+
+- **Kind:** chore
+- **What:** Claude's memory index for this project (`MEMORY.md`, in a
+  memory folder outside the repo) loads into every session. It has
+  grown to about 10k characters, partly because entries stay in it
+  after their work is done (merged PRs, closed follow-ups, finished
+  increments). A finished memory can move to the folder's `archive/`,
+  which the index points to with one line, so it stops loading. The
+  `handoff` skill's step 2 writes each memory and its index line, but
+  nothing says when to archive one, so they pile up.
+- **Proposal:** two parts.
+
+  - In the repo: a line in `handoff` step 2. When the line of work's PR
+    has merged, it offers to move that memory to `archive/` and drop its
+    index line, after carrying any rule still in force to where it
+    belongs (CLAUDE.md, a skill, or a memory that stays).
+  - Outside the repo, once: a personal `/memory-tidy` skill in
+    `~/.claude/skills/` (memories hold private details) for what the
+    handoff line misses. It lists candidates with a reason each and
+    moves only the ones the user accepts. A scheduled run, if one is
+    ever added, only lists candidates and never moves a file.
+
+  This is the memory part of "Trim the per-call context floor (the user
+  decides)", which counts `MEMORY.md` in the context every call starts
+  with.
+- **Why later:** found by `/doctor` on 2026-12-12. The index is about
+  2.5k tokens (estimated) of that floor, a small share next to the tools and
+  skills; small upkeep, not urgent.
+- **Done when:** `handoff` step 2 has the archive line and has used it
+  on one merged line of work; and the first `/memory-tidy` run has gone
+  through the candidates `/doctor` flagged (m23-plan,
+  d2-review-decisions, chain-followups, sweep-pr-2026-12-11,
+  switch-keeps-mode, raw-controls-source-test, ledger-in-repo,
+  golangci-lint-decisions) and any others it finds, with the user
+  deciding each one.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
