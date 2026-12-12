@@ -2,5 +2,5 @@
 
 - T-number: T82
 - Prevented by: a review line: each "each" or "every" claim is checked against every item it covers
-- Status: open
+- Status: R86
 - Seen before the move: #192

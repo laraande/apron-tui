@@ -2,5 +2,5 @@
 
 - T-number: T34
 - Prevented by: a bug-report skill line: before drafting, check each claimed cause against the code, and each route against the run's lines around it
-- Status: open
+- Status: R89
 - Seen before the move: #177
