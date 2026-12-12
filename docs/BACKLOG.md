@@ -367,6 +367,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   prefix of `--exec`, and flag `web--browse`, `instaweb`, `mergetool`
   and a plain `difftool`, with a test each. Tooling hand PR.
 
+### The run audit reads `unset -f` as clearing a variable
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py`, at its `unset`
+  branch, drops every word after `unset` from the environment it
+  tracks, options included. So `unset -f GIT_DIR`, which removes only a
+  shell function, counts as clearing `GIT_DIR`, and git run after it in
+  a scratch worktree is taken as plain scratch git, unflagged.
+- **Where seen:** the code review of the PR that adopted the
+  shell-builtin test rule (docs/review/STANDARDS.md, "Scripts and
+  hooks"), 2026-12-12, on code already in `main`.
+- **Severity:** low. The audit is a tripwire, not the boundary
+  (docs/CHAIN.md, "Safety"), and the miss needs an agent to export a
+  `GIT_*` variable and then hide it on purpose.
+- **Fix:** `-f` clears nothing; `-v`, `-n` or no option clears the
+  named variable (bash; zsh's `-m` takes a pattern, so it names no
+  variable for sure); a test for each form
+  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
