@@ -1389,15 +1389,16 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 ### Docs that tests read, generated or checked as docs
 
-- **What:** a docs-only pull request runs only `internal/archtest` in CI
-  (`.github/scripts/docs-only.sh`), so every doc another test reads is
-  listed in `.github/scripts/docs-coupled.txt`, with the tests that
-  read it (or the full CI, for README.md): README.md
+- **What:** a docs-only pull request runs `internal/archtest` in CI
+  (`.github/scripts/docs-only.sh`), plus the tests of each doc listed
+  in `.github/scripts/docs-coupled.txt` that it changes (or the full
+  CI, for a `full` line such as README.md), so every doc another test
+  reads is listed there: README.md
   (`TestReadmeSettings`), docs/TERMINALS.md
   (`TestTerminalsDoc`), docs/PLAN.md and docs/journal/ (pages-index's
   `TestRealPlan`, `TestRealNotes`), docs/health/, docs/chain/
-  (test_proposals.py), and docs/briefs/M2.3d2.md
-  (test_check_validation.py). These docs and their tests depend on each other:
+  (test_proposals.py), docs/review/ (test_nits.py), and
+  docs/briefs/M2.3d2.md (test_check_validation.py). These docs and their tests depend on each other:
   an edit to the doc can break a test in another package.
 - **Proposal:** for each, either generate the part a test checks (the
   recordings table of TERMINALS.md and README's settings keys, written
@@ -1409,8 +1410,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** decided 2026-12-11 with the docs CI fast path, which
   ships with the list; the refactor touches `internal/ui`,
   `internal/config` and `tools/pages-index`.
-- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
-  test data, and `TestCoupledDocsListed` and `TestCoupledCommands` still
+- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/`,
+  CONTRIBUTING.md, MAINTAINING.md and test data (the `full` lines that
+  no test reads), and `TestCoupledDocsListed` and `TestCoupledCommands` still
   pass.
 
 ### One script makes every worktree, without network credentials
