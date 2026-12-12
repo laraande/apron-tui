@@ -142,7 +142,7 @@ then start step 4 without waiting, unless step 5 applies.
 a. **Failing tests first**, one per case the **Fix** line names, and
    show each one red before any fix. A case the fix leaves unchanged
    but newly reaches gets a test too, which may pass before the fix
-   (docs/review/STANDARDS.md, Tests).
+   (docs/review/STANDARDS.md, "Tests").
 b. **The fix**, as the **Fix** line says. Update the doc comment of
    each function whose behavior changes, in the same commit. A script
    follows docs/review/STANDARDS.md, "Scripts and hooks" (remote state

@@ -25,10 +25,12 @@ import (
 // "Saying you're on it"`, the name possibly broken across lines. The file
 // is found as the repo path it names, else next to the doc, else as the
 // one tracked .md file of that base name (`CHAIN.md`); a base name more
-// than one file has is reported, and so is a path under one of this
-// repository's top-level folders that no tracked file has. The path may
-// be backticked (`docs/CHAIN.md`, "Safety"). The name must be one of the file's named
-// parts: a heading, the bold lead of a line or list item (`- **What gets
+// than one file has is reported, and so is a path that no tracked file
+// has under a top-level folder holding a tracked doc or .claude/ script
+// (docs/, .claude/, handcheck/, tools/: another repository's docs/API.md
+// is reported too, so name such a file by its repository). The path may
+// be backticked (`docs/CHAIN.md`, "Safety"). The name must be one of the
+// file's named parts: a heading, the bold lead of a line or list item (`- **What gets
 // harder.**`), or a list item's lead before a colon (`- Starting the
 // workflow: ...`), the same text, or for a heading that text then " (", ": " or ", "
 // (the heading "Testing standard (every PR)" takes "Testing standard",
@@ -38,8 +40,8 @@ import (
 // Not checked: a name without quotes (`docs/CHAIN.md, Safety`, which
 // reads the same as a path followed by a phrase), a reference without
 // the .md file (`BACKLOG "Fixes ..."`), a file not in this repository
-// (the server's SERVER.md, a path whose first folder this repository
-// doesn't have), lines in code fences, files under protocol/ (the spec's own
+// (the server's SERVER.md, a path whose first folder holds no tracked
+// doc: apron-go/..., and also this repository's internal/ or cmd/), lines in code fences, files under protocol/ (the spec's own
 // anchors are its numbers), and docs that are records (livingDoc).
 
 // sectionRef matches a file name, possibly backticked, and a quoted name
@@ -163,8 +165,8 @@ func docSectionProblems(name, text string, files map[string]string) []string {
 
 // sectionFile finds the tracked .md file a reference in the doc at name
 // means. It returns "" and why when the name is ambiguous or names a
-// missing file under one of this repository's top-level folders, and ""
-// and "" when it is another repository's file (SERVER.md, apron-go/...).
+// missing file under a top-level folder that holds one of files, and ""
+// and "" otherwise (another repository's SERVER.md, apron-go/...).
 func sectionFile(name, ref string, files map[string]string) (string, string) {
 	p := path.Clean(strings.TrimPrefix(ref, "./"))
 	if hasFile(files, p) {

@@ -440,7 +440,7 @@ const CLAIMS = 'Check each list and each general claim against the real set it c
   'behavior holds in every case the brief gives it, or names the exception; each allow-list entry or exception the ' +
   'change adds is named where its rule is stated (the docstring, the table that lists the others). '
 
-// STANDARDS.md, Go (patterns/wrap-edge-case-overflows): the builder writes
+// STANDARDS.md, "Go" (patterns/wrap-edge-case-overflows): the builder writes
 // the property test with a new or changed wrap helper.
 const WRAP = 'A function you add or change that wraps or breaks text to a width gets a property test over random text ' +
   'and widths: no line wider than the width, except what its doc comment allows, with words longer than the width, ' +

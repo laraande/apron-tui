@@ -571,7 +571,7 @@ for (const [name, a, script, want] of cases) {
   if (!fr.includes('never rebase, amend or `git reset`, nor rewrite or drop commits any other way')) probs.push('context: reset not named')
   if (probs.length) { bad++; console.log('FAIL fixer prompt', probs.join('; ')) } else console.log('ok   fixer prompt')
 }
-// Seeing what a run is doing: the agents that work for long get the trace
+// Seeing and auditing a run: the agents that work for long get the trace
 // paragraph, the others don't; the builder's summary and item map, and each
 // step's outcome, reach the log.
 {
