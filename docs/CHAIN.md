@@ -452,7 +452,17 @@ script stops unless both match the last validation's `prepare`
 another checkout, another head or an empty diff stops the run. The code
 review's two values must be the skill's own, from its answer: the agent's
 own `git -C` commands would vouch for a skill that read the main
-checkout. A branch with no changes stops before any review. The re-check
+checkout. A skill that gives findings but no head (fix-thread-edit-unread:
+7 findings dropped under "never came back") is asked once more for the
+two lines by its review agent; failing that, the review returns its
+findings with the two left empty, and the script checks them instead:
+each in a file the branch changes, one at least within 3 lines of a
+changed hunk (a runner's `git diff -U0`); one finding elsewhere, such
+as a pre-existing bug in a file the branch doesn't touch, fails the
+check, on the safe side (the user, 2026-12-12). A review that fails that, or
+has no findings, stops as "answered without its head and shortstat",
+its findings kept in the run's report, marked unverified. A head that
+is given and wrong still stops. A branch with no changes stops before any review. The re-check
 has no `prepare` to match (none runs between the fixer and it): it
 reports the shortstat of `<reviewed head> HEAD`, which is empty on a
 resume whose fixer cites fixups made before the reviews.

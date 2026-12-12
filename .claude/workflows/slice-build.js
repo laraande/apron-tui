@@ -934,8 +934,10 @@ const REVIEW_JSON = (received, skill) =>
   (skill
     ? ' Tell the skill to run every git command as `git -C ' + W + ' ...`, and to give, with its findings, the full SHA ' +
       '`git -C ' + W + ' rev-parse HEAD` prints and the line ' + SHORTSTAT() + ' prints (the whole branch\'s, even when ' +
-      'it reviews less). Report those two from the skill\'s answer, never from commands of your own; if its answer lacks ' +
-      'them, or that whole-branch line is empty, set skill_result_received to false. '
+      'it reviews less). Report those two from the skill\'s answer, never from commands of your own. If its answer lacks ' +
+      'them, ask the agent that ran it once more for those two lines only (never run the review again); if they still ' +
+      'don\'t come, leave reviewed_head and reviewed_shortstat empty, and keep its findings and skill_result_received ' +
+      'true: the workflow then checks the findings against the diff (R51). '
     : ' Before you answer, run ' + SHORTSTAT() + ' and `git -C ' + W + ' rev-parse HEAD` yourself. ') +
   'End your answer with one fenced ```json block and nothing after it: ' +
   '{"skill_result_received": ' + received + ', ' +
@@ -997,9 +999,23 @@ async function reviews() {
     // skill_result_received alone proved nothing: 7 reviews of an empty diff
     // answered true. What it saw must be the branch prepare saw.
     const head = String(r.reviewed_head || '').trim().toLowerCase()
-    if (head !== state.head) throw new Stop('Review', source + ' review: it reviewed ' + short(String(r.reviewed_head)) + ', the branch is at ' + short(state.head))
-    const saw = typeof r.reviewed_shortstat === 'string' ? r.reviewed_shortstat.trim() : ''
-    if (saw !== state.shortstat) throw new Stop('Review', source + ' review: it saw "' + saw.slice(0, 120) + '", the branch is "' + state.shortstat + '": it did not review this branch')
+    // Only the skill may answer without them (R51); the security and spec
+    // agents run the two commands themselves.
+    if (!head && source === 'code') {
+      // R51, R85: no head at all (a skill that gave none, asked twice):
+      // its findings must cite lines the branch changes; if not, the stop
+      // says why and keeps them in the report, unverified.
+      if (!await citesDiff(source, r.findings || [])) {
+        report.reviews.push({ source, reviewed_head: '', findings: r.findings || [], unverified: true })
+        throw new Stop('Review', source + ' review answered without its head and shortstat, and its findings cite no line the branch ' +
+          'changes: what it read is unproven; its ' + (r.findings || []).length + ' findings are in the report, unverified')
+      }
+      log(source + ' review: no head or shortstat; its findings cite lines the branch changes')
+    } else {
+      if (head !== state.head) throw new Stop('Review', source + ' review: it reviewed ' + short(String(r.reviewed_head)) + ', the branch is at ' + short(state.head))
+      const saw = typeof r.reviewed_shortstat === 'string' ? r.reviewed_shortstat.trim() : ''
+      if (saw !== state.shortstat) throw new Stop('Review', source + ' review: it saw "' + saw.slice(0, 120) + '", the branch is "' + state.shortstat + '": it did not review this branch')
+    }
     // C, S, P: security and spec both start with s, and an id must name one finding.
     ;(r.findings || []).forEach((f, i) => out.push(Object.assign({ id: { code: 'C', security: 'S', spec: 'P' }[source] + (i + 1), source }, f)))
     report.reviews.push({ source, reviewed_head: r.reviewed_head, findings: r.findings || [] })
@@ -1009,6 +1025,31 @@ async function reviews() {
   log('reviews: ' + ['code', 'security', 'spec'].map(src => src + ' ' + out.filter(f => f.source === src).length).join(', ') +
     (out.length ? ' (' + out.map(f => f.id + ' ' + f.severity).join(', ') + ')' : ''))
   return out
+}
+
+// A review's findings, given without the head it read (R51): each in a file
+// the branch changes (a path git would take as is), and one at least on a
+// line its diff adds or changes, or within 3 of one, at the head the
+// reviews saw. No findings prove nothing.
+async function citesDiff(source, findings) {
+  const files = [...new Set(findings.map(f => f.file))]
+  if (!findings.length || files.some(f => !/^[A-Za-z0-9._@+\/-]+$/.test(f) || f.startsWith('-'))) return false
+  // Headers and hunk lines only (a runner returns at most 6000 characters
+  // of output), and git's failure through the filter: no proof either way.
+  const r = await run('cite check ' + source, CD + CLEAN_GIT + '{ git diff -U0 --no-renames --src-prefix=a/ --dst-prefix=b/ ' + BASE + '...' + state.head + ' -- ' +
+    files.map(sq).join(' ') + ' || echo "git failed: exit $?"; } | grep -E \'^(\\+\\+\\+ |@@ |git failed: )\'')
+  const failed = /^git failed: .*$/m.exec(said(r))
+  if (failed || r.exit_code > 1) throw new Stop('Review', source + ' review: the cite check failed: ' + (failed ? failed[0] : 'exit ' + r.exit_code + ': ' + tail(said(r), 300)))
+  const hunks = {}
+  let file = null
+  for (const l of said(r).split('\n')) {
+    const p = /^\+\+\+ b\/(.+)$/.exec(l)
+    if (p) { file = p[1]; hunks[file] = hunks[file] || []; continue }
+    const h = /^@@ -[0-9,]+ \+([0-9]+)(?:,([0-9]+))? @@/.exec(l)
+    if (h && file) hunks[file].push([+h[1], +h[1] + Math.max(h[2] === undefined ? 1 : +h[2], 1) - 1])
+  }
+  if (files.some(f => !hunks[f])) return false
+  return findings.some(f => Number.isInteger(f.line) && hunks[f.file].some(([a, b]) => f.line >= a - 3 && f.line <= b + 3))
 }
 
 async function recheck(fixed) {

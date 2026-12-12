@@ -178,6 +178,29 @@ const cases = [
   ['re-check with no fixups since the reviews', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [rev([], true, H, '')] }), { status: 'green' }],
   ['re-check without a shortstat', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }], 're-check': [{ skill_result_received: true, reviewed_head: H, findings: [] }] }), { status: 'stopped', stage: 'Re-check', reason: /re-check: no head or shortstat/ }],
   ['a review head with a newline, in capitals', { from: 'gates' }, S({ 'spec review': [rev([], true, H.toUpperCase() + '\n')] }), { status: 'green' }],
+  // R51, R85 (fix-thread-edit-unread wf_ec43242b-b60): the skill gave 7
+  // findings on the branch but no head or shortstat, and the run stopped
+  // as "never came back", the findings dropped. Without a head, the script
+  // checks the findings cite lines the branch changes; failing that it
+  // stops saying so, the findings kept in the report, unverified.
+  ...[['+++ b/internal/ui/a.go\n@@ -10,0 +11,4 @@', { status: 'green' }],
+    ['+++ b/internal/ui/a.go\n@@ -90,0 +91,4 @@', { status: 'stopped', stage: 'Review', reason: /^code review answered without its head and shortstat, and its findings cite no line the branch changes/,
+      reviews: r => r.length === 1 && r[0].source === 'code' && r[0].unverified === true && r[0].findings.length === 1 }]].map(([hunks, want]) =>
+    ['code review without its head and shortstat' + (want.status === 'green' ? ': its findings cite the diff' : ''), { from: 'gates' }, S({
+      'code review': [revText([Object.assign(F('important'), { line: 12 })], true, '', '')],
+      'cite check code': [({ command }) => command.includes('git diff -U0 --no-renames --src-prefix=a/ --dst-prefix=b/ ' + B + '...' + H + " -- 'internal/ui/a.go'") ? ok(hunks) : fail('wrong command: ' + command)],
+      'fixer reviews': [{ results: [{ id: 'C1', outcome: 'not_a_bug', why: 'w' }] }] }), want]),
+  ['code review without its head, the cite check fails: stop with its output', { from: 'gates' }, S({
+    'code review': [revText([Object.assign(F('important'), { line: 12 })], true, '', '')],
+    'cite check code': [({ command }) => /\| grep -E '\^\(\\\+\\\+\\\+ \|@@ \|git failed: \)'$/.test(command) ? ok('git failed: exit 128\n') : fail('wrong command: ' + command)] }),
+  { status: 'stopped', stage: 'Review', reason: /^code review: the cite check failed: git failed: exit 128/ }],
+  ['code review without its head, no findings: stop, no runner', { from: 'gates' }, S({ 'code review': [revText([], true, '', '')] }),
+    { status: 'stopped', stage: 'Review', reason: /^code review answered without its head and shortstat, and its findings cite no line/ }],
+  // Only the skill's review may give no head: the security and spec
+  // agents run the two commands themselves, so an empty head still stops.
+  ...['security', 'spec'].map(src => [src + ' review without its head: stop, no cite check', { from: 'gates' }, S({
+    [src + ' review']: [(src === 'spec' ? rev : revText)([Object.assign(F('important'), { line: 12 })], true, '', '')] }),
+  { status: 'stopped', stage: 'Review', reason: new RegExp('^' + src + ' review: it reviewed') }]),
   ['code review result never came', { from: 'gates' }, S({ 'code review': [revText([], false)] }), { status: 'stopped', stage: 'Review', reason: /never came back/ }],
   ['security finding not fixed', { from: 'gates' }, S({ 'security review': [revText([F('high')])], 'fixer reviews': [{ results: [{ id: 'S1', outcome: 'not_a_bug', why: 'w' }] }] }), { status: 'stopped', stage: 'Fix', reason: /security/ }],
   ['fixer needs a decision', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [{ id: 'C1', outcome: 'needs_decision', why: 'ux' }] }] }), { status: 'stopped', stage: 'Fix' }],
@@ -612,6 +635,9 @@ for (const [name, a, script, want] of cases) {
   if (!sp.includes('{"skill_result_received": true, ')) probs.push('security review: its template\'s value is not plain true')
   // The code review's head and shortstat are the skill's, never the agent's own commands.
   if (!(prompts['code review'] || '').includes('never from commands of your own')) probs.push('code review: may report its own git output')
+  // R51: a skill that gives no head is asked once more, then its findings are kept for the script's check.
+  if (!(prompts['code review'] || '').includes('ask the agent that ran it once more for those two lines only') ||
+    (prompts['code review'] || '').includes('set skill_result_received to false')) probs.push('code review: drops findings that lack the head')
   if (!(prompts['code review'] || '').includes('Invoke the `code-review` skill at level `high` with `--include-nits --include-pre-existing` on ')) probs.push('code review: drops nits or pre-existing bugs')
   for (const l of ['code review', 'security review', 'spec review']) {
     if (!(prompts[l] || '').includes('`git -C /w/wt diff --no-renames --shortstat ' + B + '...HEAD`')) probs.push(l + ': no shortstat command')
