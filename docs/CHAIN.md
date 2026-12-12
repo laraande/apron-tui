@@ -410,9 +410,9 @@ the same, and main moved 13 commits that day.
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every push while `APRON_CHAIN=1` (set only by the stage 3 launcher, not built); the planner runs it before publishing (Safety) |
-| Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
-| Launcher (stage 3, not built yet) | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
-| Allowlist (stage 3, not built yet) | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |
+| Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` *(planned)* (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
+| Launcher (stage 3, not built yet) | `.claude/chain/launch.sh` *(planned)*, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
+| Allowlist (stage 3, not built yet) | `.claude/chain/settings.json` *(planned)* | Exact commands that run without a prompt while the chain runs, approved by the user |
 | STOP file (stage 3, not built yet) | `~/.local/state/apron-tui/chain/STOP` | Outside the repo; you remove it (a convention: see Safety). Nothing reads it before `chain-stop.py` |
 
 ### The workflow's agents
@@ -947,7 +947,7 @@ Two parts switch on differently:
 - **The chain** (stage 3, not built yet) runs only when a planner is
   started by the launcher. Until then you start each workflow run
   yourself (Starting the workflow, under Open points). Once the pieces are merged, the Safety items are in place, and you
-  have approved the allowlist (`.claude/chain/settings.json`), start it
+  have approved the allowlist (`.claude/chain/settings.json` *(planned)*), start it
   once by hand with the next row of an agreed slice list:
   `.claude/chain/launch.sh <row-id>`. From then on it carries
   itself: each planner publishes its PR and starts the merge watch, and

@@ -68,7 +68,7 @@ List every path in `files` that is protected (docs/CHAIN.md, Safety):
   `docs/chain/` (the proposals ledger) or `docs/review/` (the review
   standards and nit patterns).
 
-Case doesn't matter: `.Claude/x`, `makefile` and `docs/claude.md` are
+Case doesn't matter: `.Claude/x`, `makefile` and `<dir>/claude.md` are
 protected too. A slice's own `handcheck/*.hc` scenario is not protected. Put each
 protected path in `protected`, whatever its status letter (an added,
 deleted or modified path all count).

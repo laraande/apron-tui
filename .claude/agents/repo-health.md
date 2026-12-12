@@ -33,9 +33,16 @@ now and what comes next).
 4. Write the verdict (refactor now, at a named boundary, or leave it), at
    most 6 ranked recommendations, and a short "not worth doing" list, each
    with its reason.
+5. The docs pass (README.md, "The docs pass"): find where the living
+   docs have drifted from the decisions, the rules' homes and the code,
+   in the three kinds the README names, one subagent per kind in
+   parallel if you can start them. A missing repo path is not a
+   finding: archtest's TestDocPathsExist catches it. Report each
+   finding; fix none.
 
 Write the result in the format the README gives and the newest review
 file shows (the site draws it from that shape), with every
-`Decision:` line `open`. Prefer what is essential to the spec over clever
+`Decision:` line `open`, and the docs pass's findings in its `## Docs`
+section. Prefer what is essential to the spec over clever
 restructuring: a split that only moves code is worth it when it makes a
 path easier to follow.
