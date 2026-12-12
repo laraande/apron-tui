@@ -128,6 +128,7 @@ func TestBacklogKindProblems(t *testing.T) {
 		{"other under Bugs", head + "## Bugs\n\n### A\n\n- **Kind:** chore\n", []string{`"A": Kind chore under Bugs`}},
 		{"two Kind lines", head + "## Any time\n\n### A\n\n- **Kind:** chore\n- **Kind:** feature\n\n### B\n\n- **Kind:** chore\n", []string{`"A": more than one Kind line`}},
 		{"fenced heading skipped", head + "## Any time\n\n### A\n\n- **Kind:** chore\n\n```\n### not an entry\n```\n", nil},
+		{"fence in a section intro", head + "## Bugs\n\n```text\n- **Kind:** bug\n```\n\n### A\n\n- **Kind:** bug\n", nil},
 		{"section intro is not an entry", head + "## Bugs\n\nThe format: `- **Kind:** bug` first.\n\n### A\n\n- **Kind:** bug\n", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
