@@ -246,6 +246,17 @@ re-checked).
   `backlog`: a fixup has no commit of the branch to aim at. Only when
   the branch's own diff makes it reachable is it the branch's bug,
   triaged like any other.
+- **Labels** (the reviews, the re-check and the fixer get one
+  paragraph; the code review passes it to the `code-review` skill,
+  which sets the labels): a finding whose failure scenario breaks one
+  of the brief's decisions (or, in a fix brief, its intended
+  behaviors) is important, never a nit (M2.4a3); `pre_existing` is only
+  for a bug also on the base, so a behavior a brief decision changed is
+  the branch's (M2.4h); and a "nit" that describes a wait that never
+  ends, or a silent no-op after a side effect, is a bug (M2.4b). The
+  fixer, the one agent that sees every review, triages by kind and
+  impact, not by label, except that a case two reviews label
+  differently starts from the higher label (M2.4h).
 - **Questions don't stop the run.** For a case the brief doesn't settle,
   the fixer takes the simplest interim answer, makes it, records it (a
   NOTES.md entry and Tracker row, or a BACKLOG item), commits that as a
@@ -313,8 +324,9 @@ slice-build"; step-1 trial: PR #155). What differs from a slice:
   `briefCommit`, and so does a stop after the move). A rerun after the
   fold takes that SHA with `from: 'gates'`; its preflight then finds the
   test moved (`RED=moved`) and goes on, since the first run proved it
-  red. A fixer never makes a fixup of the brief commit (the fold refuses
-  one): a change to the reproducing test is a fixup of the fix commit.
+  red. A builder or fixer never makes a fixup of the brief commit (the
+  fold refuses one): a change to the reproducing test is a fixup of the
+  fix commit.
 - **Models**: the builder and the fixer are Sonnet (the trial's Sonnet
   built a passing fix in one pass, and fixed both review findings); the
   reviews, the re-check and the triage stay as for a slice, and the
@@ -429,11 +441,11 @@ the same, and main moved 13 commits that day.
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; for a slice over ~400 lines of non-test code, up to 3 runs of about 400 lines each) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; for a slice over ~400 lines of non-test code, up to 3 runs of about 400 lines each) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs), updates the doc comment of each function whose behavior it changes, and checks each list and general claim it writes against the real set it covers; each NOTES entry the brief cites gets its `// Nxx:` comment and `TestNxx_` test; on a rerun after a brief change (the first builder finds an earlier run's commits after the brief's), a change to an earlier commit's lines is a fixup of that commit (in a fix, never of the brief's commit), and NOTES stays in one docs(notes) commit | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 but with no PR description, which pr-ready step 5 has read before the PR opens; and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
-| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit, or an `amend! ` one for a stale commit message, in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle; or, reason `fold_conflict`, a fold conflict it did not cause, with the `conflicting` commits) |
+| 7 | Fixer (Opus; Sonnet for a fix) | findings grouped by package; it updates the doc comment of each function whose behavior it changes, and checks each list and general claim it writes against the real set it covers | per finding: its kind and impact; test name, fails-without-fix proof, fixup SHA (a nit or records fix: the SHA alone; a fixup already on the branch, from a run before a resume, counts, its proof run again; before the fold, each fixup SHA must be a `fixup! ` commit, or an `amend! ` one for a stale commit message, in `base..HEAD`, or the run stops); or "not a bug"; or, for a review finding, "deferred" (why, candidate) or "deferred_question" (question, interim answer, record, fixup); or "needs a decision" (a brief decision, the brief or a protected path; for a gate or evidence, any choice the brief doesn't settle; or, reason `fold_conflict`, a fold conflict it did not cause, with the `conflicting` commits) |
 | 8 | Re-check review (Opus) | fixup commits only, interim answers included | findings |
 | – | Runner (Haiku, low effort; not counted in the 17) | one command (for `check`, the run's `out` and the validator step's label; `check` reads the answer from the journal) | exit code, stdout, stderr |
 

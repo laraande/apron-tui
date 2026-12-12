@@ -143,7 +143,15 @@ a. **Failing tests first**, one per case the **Fix** line names, and
    show each one red before any fix. A case the fix leaves unchanged
    but newly reaches gets a test too, which may pass before the fix
    (docs/review/STANDARDS.md, Tests).
-b. **The fix**, as the **Fix** line says.
+b. **The fix**, as the **Fix** line says. Update the doc comment of
+   each function whose behavior changes, in the same commit. Check each
+   list and each general claim you write against the real set it
+   covers: a list in a rule or doc against what the repo uses (grep for
+   each), or worded as examples ("e.g."); a kind added to one rule
+   against every other rule that lists kinds; each "each", "every",
+   "all", "only" or "never" claim against every item it covers; a
+   command or template naming each case it serves
+   (`<fix|chore|docs>/<slug>`).
 c. **The area's check** (the table). For audit_run, old vs new:
    - old: the branch's base, not `origin/main` (another session may
      have fetched a newer one since step 2):
