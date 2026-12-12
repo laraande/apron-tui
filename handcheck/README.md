@@ -198,7 +198,7 @@ scenario.
 | `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start |
 | `me guest [NAME]` | the client's account as a guest: a new user on every start, so `with me` cannot name it |
 | *(no `me`)* | first run: no servers, the welcome screen |
-| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner. A second email sign-in to one address within 30 s is refused by aprond; the runner says so, waits the time aprond gives (`retry_after`) and asks again, up to 3 times (a wait over a minute fails at once) |
+| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions` |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
@@ -217,6 +217,12 @@ scenario.
 add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
 the one before. A check waits for the screen up to the timeout (and a
 second more), so scenarios need no sleeps.
+
+An email sign-in (`me email`, `user NAME email`) that aprond refuses as
+rate-limited, as it does a second email to one address within 30 s, is
+asked again: the runner says so, waits the time aprond gives
+(`retry_after`, 30 s when it gives none) and tries up to 3 times in all.
+A wait over a minute (aprond's hourly limit) fails at once.
 
 ## Writing one for a pull request
 
