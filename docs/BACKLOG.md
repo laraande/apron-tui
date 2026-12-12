@@ -1737,6 +1737,44 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the slice or fix that next changes their file.
 - **Done when:** each helper listed has a property test that passes.
 
+### Check that agent instructions carry the right amount of detail
+
+- **Kind:** chore
+- **What:** CLAUDE.md, the skills, the agent definitions and the chain's
+  prompts grow a line at a time, and nothing checks whether each line
+  earns its place. Some say what a tool already says when it runs (a
+  check whose own failure message names the fix), some restate a rule
+  whose home is elsewhere, and some are missing what the agent needs
+  at the moment it acts: a line naming a check whose own failure
+  message already says what to fix costs every session context and
+  tells the agent nothing the failure wouldn't.
+- **Proposal:**
+  - A review pass, by a skill or an agent run at a milestone boundary
+    like the repo health review, that sorts each instruction into:
+    needed up front (keep), said by the tool or check when it matters
+    (drop or shorten), restated from its home (point to it, per
+    docs/review/STANDARDS.md, "Docs"), or missing (add). It proposes
+    changes and never applies them; a CLAUDE.md change goes to the
+    user (MAINTAINING.md, "Decisions only the maintainer makes").
+  - Where the pass, or the retros and nit patterns, show changes to the
+    build chain going wrong the same way (a prompt line its reader
+    can't act on, a paragraph reaching an agent twice), make skills for
+    updating the chain: editing a slice-build prompt or an agent
+    definition, with who reads it, what input it has then, and the
+    tests that pin it. These replace adding more lines to
+    `tools-session`.
+- **Why later:** the prompts work today and the mistakes are caught in
+  review, recorded as the open nit patterns
+  prompt-line-sent-agent-lacks-input, prompt-paragraph-reaches-agent-twice,
+  prompt-leads-with-side-rule, prompt-permits-what-check-refuses and
+  rule-held-only-by-prompt (docs/review/patterns/); the user ranks it
+  with the chain proposals, next to docs/BACKLOG.md, "Trim the per-call
+  context floor".
+- **Done when:** the pass exists and has been run once with its findings
+  decided; if it calls for chain-update skills, they exist and have
+  been used in one chain change, and if not, its findings say why; and
+  docs/BACKLOG.md or the skill says when the pass runs again.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
