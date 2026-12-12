@@ -75,6 +75,14 @@ In this order, stopping once the cause is clear:
 If the bug touches reconnects, history or snapshots, ask the
 spec-architect, as CLAUDE.md says.
 
+Before you explain, check each cause you will name against the code
+that set the field, not the field alone (a divider that "ignored" a
+saved cursor uses it only when it is lower), and each route a record
+took (live, a history page, a recovery) against the run's lines around
+it (snapshots in the first turn after Live, beside the other rooms'
+first recoveries, came with a recovery, not live). The first report
+from this skill named both wrongly.
+
 ## 3. Explain
 
 A few plain sentences: what happened, why, and how sure you are:
