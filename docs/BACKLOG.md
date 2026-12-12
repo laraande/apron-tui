@@ -1568,6 +1568,31 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   written in its PR and no separate PR or session for it, and a handoff
   after a docs-only commit runs pr-ready without a new session.
 
+### BACKLOG sections by kind: Bugs, Features, Enhancements, Chores
+
+- **What:** BACKLOG's sections sort items by when they can be done
+  (before the first release, any time, when the phone can reach the Pi,
+  after M5), so "Any time" holds most of the file with features,
+  enhancements and tooling chores mixed together, and an item's kind
+  shows only in its text. Asked for by the user, 2026-12-11.
+- **Proposal:** four sections by kind: **Bugs** (something broken),
+  **Features** (a new capability), **Enhancements** (an improvement to
+  an existing one) and **Chores** (tooling, CI, docs and repo upkeep).
+  Each entry gets a `**When:**` field with its timing (any time, before
+  the first release, when the phone can reach the Pi, after M5), which
+  replaces the timing sections. Update what reads the sections: the
+  tools-session skill's list (it hides the after-M5 and phone items),
+  `maintain` and `test_maintain.py`, CONTRIBUTING ("Finding work",
+  "Adding a bug or a request"), MAINTAINING ("Intake"), and the
+  STANDARDS.md Docs rule and BACKLOG intro line adopted from T73 ("the
+  section whose heading it fits" becomes the kind section, with the
+  timing in the When field).
+- **Why later:** a tooling PR (`.claude/skills/`, `.claude/chain/`) that
+  moves every entry; it waits for a session of its own.
+- **Done when:** every entry sits under its kind and has a When field;
+  tools-session filters on When; the guides and the T73 rule describe
+  the new layout; `test_maintain.py` passes against it.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
