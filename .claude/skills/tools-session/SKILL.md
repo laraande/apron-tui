@@ -170,6 +170,7 @@ f. **Hand off** with the `handoff` skill: pr-ready runs in a fresh
 
 The entry's **Fix** line is what was decided. Widening it (a sibling
 entry, a case the Fix line doesn't name, another file's behavior) means
-asking the user first, with AskUserQuestion. A new bug found on the way
+asking the user first, with AskUserQuestion. A test for a case the fix
+newly reaches (step 4a) is not widening: it tests the fix's own code. A new bug found on the way
 becomes its own Bugs entry (the format at the top of the section), not
 part of this fix, unless the user says to fold it in.
