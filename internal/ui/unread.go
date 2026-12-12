@@ -22,7 +22,8 @@ import (
 // A room is read only while it is in view: current, the terminal
 // attended, and chosen by a key (4B). Then R moves to the room's newest
 // message once any row of it is drawn in the pane, as the web client does
-// (N97); reading through the middle moves nothing.
+// (N97); reading through the middle moves nothing. It never moves across
+// messages that are not loaded (heldBack, N120).
 
 // The defaults of config.toml's away_after and idle_after (the M2.2f
 // mockup's decision 3).
@@ -201,7 +202,8 @@ func (m *Shell) readCurrent() {
 		// Read already, as what a room held at start (N96): the last
 		// run's cursor is passed all the same (state.go).
 		m.passSaved(id)
-	} else if id > r.read.r && m.drawn(k) {
+	} else if id > r.read.r && m.drawn(k) && !heldBack(items, r.read.r) {
+		// N120: not across messages that are not loaded (B1, B2).
 		m.read(id)
 		// Read up to the newest message: nothing after it is unread but
 		// edited mentions, which stay until drawn (N99); the session's
@@ -221,6 +223,81 @@ func (m *Shell) readCurrent() {
 		}
 		r.read.edited = 0
 	}
+}
+
+// heldBack reports whether R, read up to r, is held back (N120;
+// docs/DESIGN.md §4.5; slice M2.4b, docs/briefs/M2.4b.md): R must never
+// move across messages that are not loaded, so while the room's view has
+// a gap, older or failure row after the message at R, and its newest
+// message is above R, drawing the newest message reads nothing. It
+// follows the rows of the view, whether or not they are on screen:
+//   - a gap row whose range ends after R (one that ends before R lies
+//     above R);
+//   - the older row, when R is below the oldest message loaded (an
+//     "earlier message" shown only for its snapshot's log_id does not
+//     count: its neighbours are not loaded);
+//   - a failure row at C after R: a local row at C sits after the message
+//     at C, so C == R holds too. One at the top (From == 0) lies above R.
+//
+// Each row counts only when it lies before the room's newest message
+// (N121, interim): R moving to that message crosses nothing a row after
+// it stands for.
+//
+// Not held: a room whose R is 0 (B3: no message at R, as a room joined
+// while running), a RowDiscarded row (nothing can be loaded, no row takes
+// m), and a direct room's no-history or memory rows (no row to press m
+// on; B1).
+func heldBack(items []item, r store.LogID) bool {
+	if r == 0 {
+		return false // B3
+	}
+	newest := newestMessage(items)
+	if newest < 0 || items[newest].key.id <= r {
+		return false // nothing after R: no hint either (C27)
+	}
+	older, oldest := false, false
+	// N121: only rows before the newest message: one after it lies past
+	// every message R could move to.
+	for k := range items[:newest+1] {
+		it := &items[k]
+		if it.message() && !it.row.Earlier && !oldest {
+			// The oldest message loaded: the older row is above it. N123:
+			// compared with this item, not the segment's lower end.
+			if older && r < it.key.id {
+				return true
+			}
+			oldest = true
+		}
+		if it.local == nil {
+			continue
+		}
+		switch it.local.kind {
+		case store.RowOlder:
+			older = true
+		case store.RowGap:
+			if it.local.to > r {
+				return true
+			}
+		case store.RowFailure:
+			if it.local.from != 0 && it.local.from >= r {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// heldInView reports whether the current room is held back (heldBack)
+// with its newest message drawn: the status bar then says why it is not
+// read (B9).
+func (m *Shell) heldInView() bool {
+	r := m.roomOf(m.cur)
+	if r == nil || !r.read.known {
+		return false
+	}
+	items := m.items()
+	k := newestMessage(items)
+	return k >= 0 && m.drawn(k) && heldBack(items, r.read.r)
 }
 
 // noteDivider logs where the current room's divider goes, and from what:

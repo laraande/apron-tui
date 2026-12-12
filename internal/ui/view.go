@@ -800,6 +800,7 @@ func (m *Shell) status(w int) line {
 	var hint string
 	var hints []string       // in place of hint: the first that fits
 	var reason sanitize.Safe // why the server is not connected (N79)
+	itemSt := stPlain        // the held hint's style (B9); a notice has its own
 	if m.welcome {
 		items = append(items, sanitize.Line("no servers"))
 		hint = "Ctrl+C quits"
@@ -891,6 +892,16 @@ func (m *Shell) status(w int) line {
 			// In place of the state and the server's name (the M2.2h3
 			// mockup); the reason waits.
 			items, reason = []sanitize.Safe{n.text}, sanitize.Safe{}
+		} else if m.heldHint(top) {
+			// N120, B9 (slice M2.4b): why the room is not read, in the
+			// notice's place; a notice and away or idle take it.
+			// Its short form under 60 columns, or where the long one
+			// does not fit (below, once the pause's width is known).
+			text := "unread messages above are not loaded" + g.sep + "/read marks this room read"
+			if w < 60 {
+				text = "not loaded above" + g.sep + "/read"
+			}
+			items, reason, itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, stWarn
 		}
 	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
@@ -912,8 +923,12 @@ func (m *Shell) status(w int) line {
 	if len(paused) > 0 {
 		pausedW = sepW0 + paused.width()
 	}
-	if n := m.notice; n != nil && !m.welcome {
-		if room := w - badge.text.Width() - 1 - pausedW; items[0].Width() > room {
+	if n := m.notice; (n != nil || itemSt != stPlain) && !m.welcome {
+		room := w - badge.text.Width() - 1 - pausedW
+		if n == nil && items[0].Width() > room {
+			items[0] = sanitize.Line("not loaded above" + g.sep + "/read") // the held hint's short form
+		}
+		if items[0].Width() > room {
 			items[0] = sanitize.Fit(items[0], max(room, 0))
 		}
 	}
@@ -969,7 +984,7 @@ func (m *Shell) status(w int) line {
 		} else {
 			l = append(l, glyph(g.sep, stFaint))
 		}
-		st := stPlain
+		st := itemSt
 		if m.notice != nil && !m.welcome {
 			st = m.notice.st
 		}
@@ -992,6 +1007,20 @@ func (m *Shell) status(w int) line {
 		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
 	}
 	return l.fit(w)
+}
+
+// heldHint reports whether the status bar says why the room in view is
+// not read (N120, B9): it is held back with its newest message drawn, in
+// the input or selection mode (an overlay has hints of its own), and the
+// terminal attended: away and idle take its place. So does the server's
+// state while it is not live: the hint would hide the state, the name and
+// the reason for as long as the room stays held (the interim answer,
+// docs/BACKLOG.md "The held hint while not connected").
+func (m *Shell) heldHint(top mode) bool {
+	s := m.current()
+	return (top == modeInput || top == modeSelection) && m.menu == nil &&
+		m.away() == "" && s != nil && stateText(*s) == client.Live.String() &&
+		m.heldInView()
 }
 
 // askStatus is the status bar while a question is open (option A, agreed

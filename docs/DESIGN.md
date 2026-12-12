@@ -438,14 +438,37 @@ Per room, `R` is my read cursor, a `message_id`:
   mockup's decision 5): reading through the middle of a room moves
   nothing. The mode does not matter: a room opened in selection mode (a
   switch keeps the mode, D§8.4) is read exactly as one opened in the input
-  (slice M2.4h, B6). It never moves **across content that is not loaded** (M2.4). The candidate is
-  held back when a gap row, a failure row, or the "older" row lies between
-  the message at `R` and the candidate. So `R` moves freely inside the
-  segment that holds it, and from one segment to the next only after the gap
-  between them was loaded (V-UX-5). The session then sends
+  (slice M2.4h, B6). It never moves **across content that is not loaded**
+  (N120; slice M2.4b, `docs/briefs/M2.4b.md`). `R` is held back while the
+  room's view has one of these rows after the message at `R`, on screen
+  or not, and the room's newest message is above `R`: a gap row whose
+  range ends after `R`; the "older" row, when `R` is below the oldest
+  message loaded; a failure row at C, when C is at or after `R` (a row at
+  C sits after the message at C). Only a row before the room's newest
+  message holds `R` (N121): one after it, a failure row at C with no
+  message after C, or a gap with no message after it, stands for nothing
+  `R` would cross. Not held: a "discarded" row (nothing
+  can be loaded), a failure row at the top (no tip: it lies above `R`),
+  and a direct room's "no history" and memory rows (a direct room that
+  lost messages has no row to press `m` on). It follows the view's rows,
+  not the client's lower-bound flag. While held, `R` does not move at
+  all, not even to the end of the part that holds it: reading through
+  the room moves nothing. Once the gap is loaded and the parts join, `R`
+  moves to the newest message as usual, when it is drawn (V-UX-5). A room
+  whose `R` is 0 (one joined while apron-tui runs, below) is never held:
+  there is no message at `R`, and drawing its newest message reads it,
+  as the web client does. The session then sends
   `activity {room_id, read_message_id}`, at most once a second.
-- **Marking read on purpose.** When `R` is held back, the status bar says
-  `unread messages above are not loaded · /read marks all read`. `/read`, or
+- **Marking read on purpose.** While the room in view is held back and
+  its newest message is drawn, the status bar says `unread messages above
+  are not loaded · /read marks this room read` (under 60 columns, or
+  where the long form does not fit, `not loaded above · /read`), in the
+  warning color in the place of the
+  state and the server's name; a status message (an error, `marked
+  read`, a warning) and `away` or `idle` take its place while they show,
+  and so does the server's state while it is not live (interim, BACKLOG
+  "The held hint while not connected").
+  It names `/read`, not `m`, since `m` needs the row selected. `/read`, or
   `m` in selection mode on a selected gap, failure, or older row (in any
   state: loadable, loading, failed, waiting, not available; a load keeps
   going), sets `R` to the newest message the client holds for the room,

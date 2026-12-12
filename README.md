@@ -186,7 +186,12 @@ replies, reactions and commands come in the next versions. What it has:
   Without a sidebar, the header says `3 unread elsewhere`. An unread room
   opens with a red `new messages` rule in the upper part of the pane, above
   the first message you have not read. A room counts as read once its
-  newest message has been on screen while you were using the terminal.
+  newest message has been on screen while you were using the terminal,
+  unless messages you have not read are not loaded (a row of messages
+  not loaded lies between where you read to and the newest): then it
+  stays unread, and the status bar says `unread messages above are not
+  loaded · /read marks this room read` until you load them or mark it
+  read.
   What a room holds when apron-tui starts counts as read: for now
   apron-tui keeps its own read marks, and only messages that arrive while
   it runs are unread. It remembers where you read to, so after a restart a
