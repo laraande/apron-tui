@@ -115,6 +115,101 @@ func (s *Session) ReadEdited(room string, id store.LogID) {
 	s.poke()
 }
 
+// MarkAsk asks to mark rooms read on purpose (MarkRead).
+type MarkAsk struct {
+	// ID is the caller's, given back in the Marked that answers it.
+	ID uint64
+	// Room is the room to mark; with All, every room whose R the session
+	// holds instead: threads, muted rooms and direct rooms among them.
+	Room string
+	All  bool
+}
+
+// Marked answers a MarkRead, after the Unread events of the rooms it
+// changed: Rooms holds each room whose R moved or whose edited mentions
+// were cleared, with its R now. A room already read to its newest message,
+// with nothing unread, is not in it.
+type Marked struct {
+	ID    uint64
+	Rooms map[string]store.LogID
+}
+
+func (Marked) event() {}
+
+// maxMarks bounds the asks that wait for the loop; past it, an ask is
+// dropped and MarkRead says so (slice M2.4b, B12).
+const maxMarks = 16
+
+// MarkRead marks rooms read on purpose (docs/DESIGN.md §4.5, "Marking
+// read on purpose"; slice M2.4b): each room's R moves to the newest
+// message the session holds for it, never back, and its counts and the
+// edited mentions of N99 clear, whether or not the room is in view or
+// the terminal attended. A room still recovering is marked up to what it
+// holds now; one holding no message, or whose R the session does not
+// hold yet, is left as it is. It never blocks; the session applies it at
+// its next turn and answers with Marked. False when it dropped the ask
+// (no room, or maxMarks asks already wait): that ask is never answered.
+func (s *Session) MarkRead(a MarkAsk) bool {
+	if a.Room == "" && !a.All {
+		return false
+	}
+	s.readMu.Lock()
+	queued := len(s.markReq) < maxMarks
+	if queued {
+		s.markReq = append(s.markReq, a)
+	}
+	s.readMu.Unlock()
+	s.poke()
+	return queued
+}
+
+// takeMarks returns the MarkRead asks since the last call, in order.
+func (s *Session) takeMarks() []MarkAsk {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	r := s.markReq
+	s.markReq = nil
+	return r
+}
+
+// applyMarks applies the MarkRead asks, and gives their answers, to send
+// after the Unread events they change.
+func (s *Session) applyMarks(st *sessionState) []Marked {
+	var out []Marked
+	for _, a := range s.takeMarks() {
+		mk := Marked{ID: a.ID, Rooms: map[string]store.LogID{}}
+		rooms := []string{a.Room}
+		if a.All {
+			rooms = slices.Sorted(maps.Keys(st.reads))
+		}
+		for _, room := range rooms {
+			if r, ok := st.markRead(room); ok {
+				mk.Rooms[room] = r
+			}
+		}
+		out = append(out, mk)
+	}
+	return out
+}
+
+// markRead marks one room read to the newest message the store holds for
+// it (MarkRead), and logs it with why "mark"; false when there was
+// nothing to mark.
+func (st *sessionState) markRead(room string) (store.LogID, bool) {
+	rs := st.reads[room]
+	if rs == nil {
+		return 0, false
+	}
+	to := max(rs.r, st.store.Newest(room))
+	if to == rs.r && rs.count == 0 && len(rs.edited) == 0 {
+		return 0, false
+	}
+	st.note("r-read", "room", room, "from", rs.r, "to", to, "why", "mark", "count", rs.count, "edited", len(rs.edited))
+	rs.read(to)
+	clear(rs.edited)
+	return to, true
+}
+
 // takeEdited returns the edited messages drawn since the last call.
 func (s *Session) takeEdited() map[string][]store.LogID {
 	s.readMu.Lock()
@@ -445,6 +540,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 			rs.read(id)
 		}
 	}
+	marked := s.applyMarks(st)
 	for room, ids := range s.takeEdited() {
 		if rs := st.reads[room]; rs != nil {
 			for _, id := range ids {
@@ -502,6 +598,10 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	if !st.holdScope {
 		st.sendBare(emit)
 		st.sendQuiet(emit)
+	}
+	// After the counts they changed, the UI saves each R (slice M2.4b).
+	for _, mk := range marked {
+		emit(mk)
 	}
 }
 
