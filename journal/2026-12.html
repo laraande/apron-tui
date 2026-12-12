@@ -132,6 +132,14 @@ table+.key,.quiet+.key{margin-top:8px}
  <a href="../">The journal</a>
 </nav>
 <main>
+<article class="day" id="2026-12-12">
+ <h2><a class="self" href="#2026-12-12">Saturday 12 December</a></h2>
+ <dl>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="docs(chain): sweep 7 retros into the proposals ledger"><a href="https://github.com/laraande/apron-tui/pull/217">#217</a> sweep 7 retros into the proposals ledger</li></ul></dd>
+  <dt>CI</dt><dd>1 run: 0 passed, 1 running</dd>
+  <dt>CodeQL</dt><dd>1 run: 1 passed · median under 1 min</dd>
+ </dl>
+</article>
 <article class="day" id="2026-12-11">
  <h2><a class="self" href="#2026-12-11">Friday 11 December</a></h2>
  <dl>
@@ -152,8 +160,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/206">#206</a></p><ul><li><b>Code review</b> (high, at <code>1d72835b</code>):</li><li><b>Security review</b> (at <code>1d72835b</code>): no findings.</li><li><b>Spec review</b> (at <code>1d72835b</code>): no must-fix.</li><li><b>Re-check</b> of the fixes: two test gaps (the failed-post warning, the selection keys&#39; assertion), fixed; a short review of the commits after it found a test comment that claimed too much and a missing mixed <code>/read all</code> case, both fixed (4f…</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/210">#210</a></p><ul><li><b>Code review</b>, important: (1) docs/HANDCHECK.md said the hand-check runner always comes from <code>main</code>; only publishing enforces that, and <code>RUNNER=pr</code> runs the PR&#39;s own.</li><li><b>Code review</b>, nits (C3–C11): the <code>/add-server</code> follow-ups held a spec bug filed as a chore (split into a Bugs entry, the maintainer&#39;s choice); the chain entry credited the ruleset to #190; CHAIN.md linked the chain entry by its old tit…</li><li><b>Code review</b>, description: nine unexplained terms above &#34;How it was tested&#34;; rewritten.</li><li><b>Security review</b>: no findings (no private data; review rules only made stricter; changed security claims checked against the code).</li><li><b>Re-check</b> of the fix commits: none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>105 runs: 93 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/48928155041">chore/backlog-kind-field</a>), 10 cancelled, 1 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>104 runs: 103 passed, 1 running · median 2 min</dd>
+  <dt>CI</dt><dd>105 runs: 94 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/48928155041">chore/backlog-kind-field</a>), 10 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>104 runs: 104 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>4 runs: 3 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 51 min (<a href="https://github.com/laraande/apron-tui/pull/184">#184</a>)</dd>
  </dl>
