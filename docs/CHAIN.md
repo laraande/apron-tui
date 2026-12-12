@@ -233,7 +233,13 @@ re-checked).
   why and its candidate: `fix` (a small fix/ PR, through the fix lane),
   `backlog`, or `none`. Only the three reviews' findings are triaged: a
   red gate, missing evidence, and a re-check finding (a bug a fix added)
-  are fixed, never deferred.
+  are fixed, never deferred; but a re-check finding marked `reopens:
+  <id>`, which disputes the outcome of a finding it was given (M2.4b: a
+  limit marked fixed by prose), may be a `deferred_question`. A limit
+  the fixer accepts is such a question, with its NOTES entry and a test
+  that pins it, never `fixed` by prose: the script refuses such a
+  question without its `test`, and a reopened finding `fixed` as a nit
+  or records; a `reopens` naming an id the re-check wasn't given stops.
 - **Pre-existing findings go to their own PRs.** The code review keeps
   them (`--include-pre-existing`), and the fixer defers each one of
   severity `pre_existing`, with candidate `fix` (a fix/ PR) or

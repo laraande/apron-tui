@@ -338,6 +338,24 @@ const cases = [
   ['a re-check finding deferred: stop', { from: 'gates' }, S({ 'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
     're-check': [rev([F('high')])], 'fixer re-check': [{ results: [{ id: 'R1', outcome: 'deferred', kind: 'gap', why: 'w', candidate: 'fix' }] }] }),
   { status: 'stopped', reason: /R1 deferred: .*never deferred/ }],
+  // R76 (M2.4b wf_be4af4eb-cd2): a re-check finding that disputes an earlier
+  // finding's outcome (reopens: C1, a limit marked fixed by prose), not a
+  // bug a fixup added, may become a question; only that one.
+  ...[[{ reopens: 'C1' }, { status: 'green', questions: q => q.length === 1 && q[0].id === 'R1' && q[0].record === 'N123' }],
+    [{}, { status: 'stopped', reason: /R1 deferred_question: a bug a fix added is fixed, never deferred/ }],
+    [{ reopens: 'C7' }, { status: 'stopped', reason: /R1 reopens C7, which the re-check was not given/ }]].map(([mark, want]) =>
+    ['a re-check finding as a question' + (mark.reopens ? ', reopens ' + mark.reopens : ''), { from: 'gates' }, S({
+      'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
+      're-check': [rev([Object.assign(F('high'), mark)])],
+      'fixer re-check': [{ results: [{ id: 'R1', outcome: 'deferred_question', kind: 'gap', question: 'q', interim: 'accept', record: 'N123', fixup: 'abc1239', test: 'TestN123_Limit' }] }] }), want]),
+  // R77: an accepted limit is a question with the test that pins it, and a
+  // reopened outcome is never fixed by prose (a nit or records fix).
+  ...[[{ outcome: 'deferred_question', kind: 'gap', question: 'q', interim: 'accept', record: 'N123', fixup: 'abc1239' }, /R1 deferred_question reopens C1 without the test that pins the accepted limit/],
+    [{ outcome: 'fixed', kind: 'records', fixup: 'abc1239' }, /R1 reopens C1: fixed as records, by prose: fix it with a failing test, or take it as a deferred_question/]].map(([res, reason]) =>
+    ['a reopened outcome: ' + res.outcome + (res.kind === 'records' ? ' by prose' : ' without its test'), { from: 'gates' }, S({
+      'code review': [revText([F('important')])], 'fixer reviews': [{ results: [fixed('C1')] }],
+      're-check': [rev([Object.assign(F('high'), { reopens: 'C1', file: 'NOTES.md' })])],
+      'fixer re-check': [{ results: [Object.assign({ id: 'R1' }, res)] }] }), { status: 'stopped', stage: 'Fix', reason }]),
   // The fold's rehearsal (fold.py): a commit red once folded, or a conflict, stops before the real fold.
   ['rehearsal: a folded commit fails go test', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('fail', ['fail', 'not run'])] }),
     { status: 'stopped', stage: 'Fold', reason: /once folded, commit f0 fails go test.*fold-rehearsal.json/ }],
@@ -581,6 +599,10 @@ for (const [name, a, script, want] of cases) {
   // What a fixer may write outside the worktree is said once, the same way
   // everywhere in its prompt: trace.log and its scratch worktrees.
   const fp = prompts['fixer reviews'] || ''
+  // R77: an accepted limit is a question with its record and test, never "fixed" by prose.
+  if (!fp.includes('never `fixed` by prose')) probs.push('fixer: an accepted limit may be fixed by prose')
+  // R76: the re-check marks the finding whose outcome it disputes.
+  if (!(prompts['re-check'] || '').includes('`reopens`')) probs.push('re-check: no reopens mark')
   const scratchOk = 'trace.log, and your scratch files and worktrees under ' + OUT + '/scratch/, are the only things outside the worktree you may write'
   if (!fp.includes(scratchOk)) probs.push('fixer: scratch not allowed where trace.log is')
   if (fp.includes('the one file outside the worktree')) probs.push('fixer: told trace.log is the one file outside')
