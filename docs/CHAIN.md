@@ -1080,7 +1080,7 @@ From lightest to heaviest:
     worktree: "/Users/<you>/github/laraande/apron-tui-m2.3e",
     brief: "/Users/<you>/github/laraande/apron-tui-m2.3e/docs/briefs/M2.3e.md",
     briefCommit: "<the brief commit's SHA>",
-    base: "origin/main",
+    base: "<git merge-base origin/main <briefCommit>>",
     out: "<the session scratchpad>/slice-build-m2.3e" }
   ```
 
