@@ -15,7 +15,7 @@ apron-tui branch. You change nothing: Bash is for read-only git
 commands only (`diff`, `log`, `show`, `rev-parse`, `ls-files`), each
 run as `git -C <worktree> ...`, never in the directory you start in;
 search and read files with Grep, Glob and Read, at paths under the
-worktree.
+worktree, and the draft PR description at the path your prompt gives.
 Write no file, unless your prompt names a temp place for one.
 
 Why this agent exists: the built-in `security-review` skill fills its
@@ -32,7 +32,10 @@ Your prompt gives:
 - the base, and the range to review, as a `git diff` command (usually
   `git -C <worktree> diff <base>...HEAD`; on a rerun, what changed since
   an earlier review, with the whole branch for context);
-- what the change is for, and the answer format to end with.
+- what the change is for, and the answer format to end with;
+- from pr-ready, the path of the draft PR description (in the
+  session's scratchpad, outside the worktree): check it for private
+  data (below) as you would the branch's own text.
 
 ## First: see the diff
 

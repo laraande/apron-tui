@@ -88,11 +88,13 @@ runs nothing). A docs PR that touches a `full` file gets the full checks.
 
 ## 2. Checks and reviews, in parallel
 
-Launch the ones the review table calls for in one message, in the
-background. Brief each agent with the
+First draft the PR description (step 5) in the scratchpad: the code
+and security reviews read it. Then launch the ones the review table
+calls for in one message, in the background. Brief each agent with the
 review target (`main...HEAD` in this worktree, with its path), what the
 change is for, and how the code is used (who calls it, what it prints or
-draws), not only what is out of scope.
+draws), not only what is out of scope; and the code and security
+reviews with the draft description's path.
 
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
@@ -102,12 +104,17 @@ draws), not only what is out of scope.
 2. **Code review** (general-purpose agent): invoke the `code-review` skill
    at the table's level on the branch diff, with `--include-nits
    --include-pre-existing` (without them the skill leaves out the nits
-   the nit patterns count and the bugs that become fix PRs). Return its
-   findings verbatim.
+   the nit patterns count and the bugs that become fix PRs). Return
+   its findings verbatim. Then, apart from the skill (a path in the
+   skill's arguments becomes its review target), the agent reads the
+   draft description as an outsider and flags any internal label or
+   unexplained term above "How it was tested", returned after the
+   skill's findings.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
-   against the Security rules in CLAUDE.md. Return its report, with the
+   against the Security rules in CLAUDE.md, and the draft description
+   for anything private (CHAIN.md, "Safety"). Return its report, with the
    HEAD and the `--shortstat` line it reviewed.
 4. **Spec review** (`spec-architect` agent), when the table calls for it:
    review the branch against `protocol/PROTOCOL.md` and the NOTES.md
@@ -124,7 +131,7 @@ is empty or differs read another checkout (the built-in skills fill
 their diff from the agent's working directory; docs/CHAIN.md, "Inside
 the workflow"), so run it again, never count it as "no findings".
 
-While they run, draft the PR description (step 5).
+While they run, fill in what the draft still lacks.
 
 ## 3. Fixes
 
@@ -171,6 +178,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
   and ask the user once, before the PR opens, with any questions a
   slice-build run returned.
 - A finding not fixed and not deferred (not a bug): write down why.
+- A finding on the draft description: fix it in the draft. It is not
+  a commit, a nit or a pattern, and the re-check doesn't look at it
+  (step 5's last read does).
 
 ## 4. Re-check and fold
 
@@ -200,10 +210,21 @@ gap, records, test, nit) and impact, not by the reviewer's label
 ## 5. The PR
 
 - Description, in order:
-  - a plain-English summary: one short paragraph per feature or fix
-    (what it is, why it's needed, whether you'll notice it today);
-  - what changed;
-  - how it was tested: each conform mode's result line
+  - written for a reviewer who has none of the project's history: the
+    parts before "How it was tested" use no internal labels
+    (T-numbers, pattern slugs, "nit", "sighting", "sweep", ledger ids,
+    increment codes without their name); those go in the detail below;
+  - **Why**: what was wrong or missing, in a few plain sentences;
+  - **What this PR does**: one bullet per change, each saying what
+    it's for;
+  - **Not done here**: anything the PR queues for later, deferred
+    findings included, in plain words, a line each (leave it out when
+    there's none); each deferred finding still gets its full entry
+    under Deferred;
+  - one line on whether the app changes (and what you'll notice), or
+    "Nothing changes in the app";
+  - **How it was tested**: first a one-line plain summary ("All checks
+    pass"), then the detail: each conform mode's result line
     (`13 pass, 0 fail, …`), coverage per package, the hand check;
   - what to try by hand: for a PR that changes what the UI shows, its
     `handcheck/<increment>.hc` scenario, with one `check` per thing to
@@ -215,8 +236,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
     (`R24: slice-brief settles a command's N116 interaction`), or leave
     the item out when there are none;
   - §12 criteria and finding IDs closed;
-  - **Reviews**: the code, security (and spec) review findings and what
-    was done about each, and which row of the review table the PR took;
+  - **Reviews**: first a one-line plain summary ("Reviews found three
+    wording problems, all fixed"), then the detail: the code, security
+    (and spec) review findings and what was done about each, and which row of the review table the PR took;
     and one line `Nits: C3 fixed (comment-cites-wrong-spec-rule), C5 dropped
     (log-field-unreadable-alone)`, or `Nits: none`. A pattern that has no file
     yet (in a session running the chain, which writes none) is given
@@ -227,9 +249,23 @@ gap, records, test, nit) and impact, not by the reviewer's label
     why it waits, and where it went (the BACKLOG line or PLAN fix-lane
     row); and each question taken with an interim answer, with its
     record. "None" when there are none.
+- Each item above is a `## ` heading, named as written (`## Why`,
+  `## What this PR does`, ..., `## Deferred`), except the line on
+  whether the app changes, a plain line after What this PR does.
+  `/maintain` reads `## Deferred`.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the
   worktree.
+- Before the description goes up (`gh pr create`, or `gh pr edit
+  --body-file` for a PR opened as a draft), a last read of the
+  finished description (general-purpose agent, model `sonnet`): as an
+  outsider, any internal label or unexplained term above "How it was
+  tested" (written or changed after step 2, or never reviewed:
+  slice-build's reviews see no description); and, anywhere, tokens,
+  credentials, private server addresses, hostnames, session ids or
+  claude.ai URLs. Fix what it finds in the file. Each later edit of
+  the body (preview links, a Reviews line after a records commit or a
+  CI fix) gets the same read of the lines it adds.
 - Push with `git push -u origin <branch>`, then `gh pr create` (or,
   for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`

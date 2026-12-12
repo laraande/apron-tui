@@ -90,8 +90,9 @@ spec review for increments and for changes to reconnects, history and
 snapshots. The full table, by kind of PR, is in the `pr-ready` skill
 (`.claude/skills/pr-ready/SKILL.md`, "Review table").
 
-The maintainer reads the PR description, which says what ran and what it
-found, and checks:
+The maintainer reads the PR description. It opens with a plain Why and
+What, written for a reader without the project's history; the detail
+below says what ran and what it found. The maintainer checks:
 
 1. **The findings were triaged by kind and impact, not by the
    reviewer's label.** Fixed in the PR: bugs a user can meet, anything
