@@ -36,7 +36,8 @@ answer. check then checks what a
 script can: the shape; base, head, brief and agreed against the input;
 every checklist item once, in order; the status of each item against its
 evidence kinds; the by-hand list; that every quote is on its line (or
-within three lines) in the head commit, and is most of that line; that
+within three lines) in the head commit (a misplaced one's problem says
+where it is, in the files the diff changes), and is most of that line; that
 each piece of evidence is in its kind of file, and is the test or file
 the item names; in_diff against files.txt, and that plan, readme and
 design evidence is changed in the diff; the protected paths, computed
@@ -52,6 +53,7 @@ usage error, an input that isn't JSON, an answer that isn't text, or
 when the journal has no such answer. Standard library only.
 """
 
+import functools
 import hashlib
 import importlib.util
 import json
@@ -367,19 +369,38 @@ def changed(files_text):
     return paths
 
 
+@functools.lru_cache(maxsize=1024)
 def at_head(worktree, head, rel):
     """The lines of rel in the head commit, or None if it has no such file.
     Read from git, not the disk: an untracked file or an edit that is not
-    committed is not evidence."""
+    committed is not evidence. Cached: locate() reads the diff's files for
+    each misplaced quote."""
     r = subprocess.run(["git", "-C", worktree, "cat-file", "blob", "%s:%s" % (head, rel)],
                        capture_output=True, env=git_env())
     if r.returncode != 0:
         return None
-    return r.stdout.decode("utf-8", "replace").splitlines()
+    return tuple(r.stdout.decode("utf-8", "replace").splitlines())
 
 
-def quote_near(worktree, head, where, quote):
-    """A problem with a piece of evidence's where and quote, or None."""
+def locate(worktree, head, quote, first, paths, most=3):
+    """Where the quote is at head, as "path:line"s: in first (the cited
+    file), then in the files the diff changes; for the retry's problem
+    (R81: a quote cited at the wrong file, twice)."""
+    q = quote.strip()
+    got = []
+    for rel in [first] + sorted(p for p in paths if p != first):
+        lines = at_head(worktree, head, rel) if rel else None
+        got += ["%s:%d" % (rel, i) for i, ln in enumerate(lines or [], 1) if q in ln]
+        if len(got) >= most:
+            break
+    if not got:
+        return "; it is in no file the diff changes: re-read the lines you cite"
+    return "; it is at %s: re-read the lines you cite" % ", ".join(got[:most])
+
+
+def quote_near(worktree, head, where, quote, paths=()):
+    """A problem with a piece of evidence's where and quote, or None.
+    paths: the files the diff changes, searched for a misplaced quote."""
     if not isinstance(where, str):
         return "where %r is not path:line" % (where,)
     m = re.match(r"^(.+):([0-9]+)$", where)
@@ -388,17 +409,17 @@ def quote_near(worktree, head, where, quote):
     rel, line = m.group(1), int(m.group(2))
     if os.path.isabs(rel) or ".." in rel.split("/") or rel.startswith("./"):
         return "where %r is not a path relative to the worktree (no /, ./ or ..)" % where
-    lines = at_head(worktree, head, rel)
-    if lines is None:
-        return "where %r: no such file in the head commit" % where
     if not isinstance(quote, str) or not quote.strip():
         return "where %r: no quote" % where
+    lines = at_head(worktree, head, rel)
+    if lines is None:
+        return "where %r: no such file in the head commit%s" % (where, locate(worktree, head, quote, None, paths))
     if not 1 <= line <= len(lines):
         return "where %r: the file has %d lines" % (where, len(lines))
     q = quote.strip()
     lo, hi = max(1, line - NEAR), min(len(lines), line + NEAR)
     if not any(q in lines[i - 1] for i in range(lo, hi + 1)):
-        return "where %r: the quote is not on lines %d-%d: %r" % (where, lo, hi, q)
+        return "where %r: the quote is not on lines %d-%d: %r%s" % (where, lo, hi, q, locate(worktree, head, q, rel, paths))
     if not any(q in lines[i - 1] and len(q) >= min(MIN_QUOTE, len(lines[i - 1].strip()))
                for i in range(lo, hi + 1)):
         return "where %r: the quote %r is too short: quote %d characters, or the whole line" % (where, q, MIN_QUOTE)
@@ -465,7 +486,7 @@ def check(inp, report):
             if e.get("kind") not in needed:
                 problems.append("%s: evidence %d has kind %r; the item's are %r" % (iid, n, e.get("kind"), needed))
                 continue
-            p = quote_near(worktree, inp["head"], e.get("where"), e.get("quote"))
+            p = quote_near(worktree, inp["head"], e.get("where"), e.get("quote"), paths)
             if p:
                 problems.append("%s: evidence %d: %s" % (iid, n, p))
                 continue

@@ -94,7 +94,8 @@ The script looks for a JSON report in stdout and then stderr, and a
 stop shows what the runner said.
 
 A report that fails `check` goes back to the validator once, with the
-problems (`previous_problems` in its input), and the new answer is
+problems (`previous_problems` in its input; a misplaced quote's names
+where the quote is, in the files the diff changes), and the new answer is
 checked as fully as the first; the log and the run's report name the
 items the retry changed, since a validator told the exact problems can
 swap in evidence that only fits the check. A second failure, an answer
