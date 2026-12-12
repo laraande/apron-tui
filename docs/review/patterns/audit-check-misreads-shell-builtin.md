@@ -2,5 +2,5 @@
 
 - T-number: T3
 - Prevented by: a line in `.claude/chain/audit_run.py`'s docstring: each builtin a check parses gets test cases for those forms
-- Status: open
+- Status: adopted 2026-12-12: STANDARDS.md (Scripts and hooks), `.claude/chain/audit_run.py` docstring
 - Seen before the move: #168, #179
