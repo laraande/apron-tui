@@ -282,6 +282,7 @@ the entry itself. An entry is removed in the PR that fixes it.
 
 ### `make check` can pass on a cached archtest result
 
+- **Kind:** bug
 - **What goes wrong:** `internal/archtest` lists the files it scans
   with `git ls-files`, run as a subprocess, and Go's test cache doesn't
   track what a subprocess reads. When a branch changes only non-Go
@@ -299,6 +300,7 @@ the entry itself. An entry is removed in the PR that fixes it.
 
 ### The push gate trusts the local `origin/main`
 
+- **Kind:** bug
 - **What goes wrong:** while the chain runs, the push gate measures a
   branch from `merge-base(origin/main, branch)` and accepts merges of
   `origin/main`'s commits, reading the local `refs/remotes/origin/main`.
