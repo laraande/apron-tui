@@ -252,6 +252,7 @@ the entry itself. An entry is removed in the PR that fixes it.
 
 ### `/read` can end with no status message when its mark is dropped
 
+- **Kind:** bug
 - **What goes wrong:** `/read` saves the line to the input history and
   clears the draft before it asks the session to mark. The session
   keeps at most 16 mark asks while it connects (`maxMarks`,
@@ -267,6 +268,7 @@ the entry itself. An entry is removed in the PR that fixes it.
 
 ### A command draft with a line break runs as its words joined
 
+- **Kind:** bug
 - **What goes wrong:** a draft whose words are `/read` and `all` on
   two lines runs as `/read all`: `command` splits the whole draft with
   `strings.Fields`, which takes `\n` as a space, and the input history
@@ -1651,6 +1653,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 ### The held hint while not connected (the user decides)
 
+- **Kind:** enhancement
 - **What:** brief M2.4b's B9 puts the held hint (`unread messages above
   are not loaded · /read marks this room read`) in the status bar while
   the room in view is held back (N120), in the place of the state and
