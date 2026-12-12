@@ -33,7 +33,8 @@
  {{- range .Slices}}
   <li><span class="id">{{.Letter}}</span><span class="name">{{.Name}}</span><span class="tag {{class .Status}}">{{.Status}}</span>
   {{- range .PRs}} <a href="{{$.PRURL .}}">#{{.}}</a>{{end}}
-  {{- range .Mockups}} <a class="mock" href="mockups/{{.}}">mockup</a>{{end}}</li>
+  {{- range .Mockups}} <a class="mock" href="mockups/{{.}}">mockup</a>{{end}}
+  {{- if .Detail}}<details class="detail"><summary>details</summary><p>{{inline .Detail}}</p></details>{{end}}</li>
  {{- end}}
  </ul>
  {{- end}}

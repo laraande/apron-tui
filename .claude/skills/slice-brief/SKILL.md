@@ -193,7 +193,9 @@ Rules for the parts:
   - Always: a `plan` item (the slice's PLAN row: `in review` and the
     criteria closed, never the PR: slice-build runs before the PR exists,
     and pr-ready adds its number; the row becomes done after the merge,
-    in a later PR); an `hc` item when the
+    in a later PR; the Status starts with its state, then `; ` and any
+    detail, so a slice in parts writes `in review; a1: …; a2: …`, never
+    `a1 done; a2 in review`); an `hc` item when the
     slice changes what the UI shows (CLAUDE.md, Testing standard); a
     `by-hand` item when the row asks for a check by hand; a hostile-data
     item ([S-M11]) for every new path server bytes take to the screen,

@@ -61,6 +61,9 @@ func TestRealPlan(t *testing.T) {
 			t.Errorf("%s has no status", inc.ID)
 		}
 	}
+	for _, w := range p.Warnings {
+		t.Error(w)
+	}
 	if got != rows {
 		t.Errorf("parsed %d rows, the file has %d increment, PR and slice rows", got, rows)
 	}
@@ -107,6 +110,49 @@ func TestParsePlan(t *testing.T) {
 	}
 	if len(p.Other) != 2 {
 		t.Errorf("other: %+v", p.Other)
+	}
+}
+
+// A slice's Status cell is a short state and, after the first ";", the
+// detail the plan page folds away.
+func TestSliceStatus(t *testing.T) {
+	for _, c := range []struct {
+		cell, state, detail string
+		ok                  bool
+	}{
+		{"done", "done", "", true},
+		{" **in review** ", "in review", "", true},
+		{"next; mockup first", "next", "mockup first", true},
+		{"done; a1: brief `x.md`; a2: more", "done", "a1: brief `x.md`; a2: more", true},
+		{"**in review**; brief x", "in review", "brief x", true},
+		{"in progress (m2/memory)", "in progress", "(m2/memory)", true},
+		{"in progress (m2/memory); mockup first", "in progress", "(m2/memory); mockup first", true},
+		{"in progressing", "in progressing", "", false},
+		{"a1 done; a2 done", "a1 done", "a2 done", false},
+		{"", "", "", false},
+	} {
+		state, detail, ok := sliceStatus(c.cell)
+		if state != c.state || detail != c.detail || ok != c.ok {
+			t.Errorf("sliceStatus(%q) = %q, %q, %v; want %q, %q, %v", c.cell, state, detail, ok, c.state, c.detail, c.ok)
+		}
+	}
+}
+
+// A Status that starts with no state still builds the page, with the
+// start of the cell as the state and a warning; the test on the real plan
+// fails on the warning.
+func TestParsePlanStatusWarning(t *testing.T) {
+	src := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M1.1** | a | b | in progress |\n" +
+		"## Now: M1.1\n| **a** x | y | z | a1 done; a2 in review | |\n"
+	p, err := ParsePlan(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "slice a's status") {
+		t.Errorf("warnings: %q", p.Warnings)
+	}
+	if s := p.Increments[0].Slices[0]; s.Status != "a1 done" || s.Detail != "a1 done; a2 in review" {
+		t.Errorf("slice: %+v", s)
 	}
 }
 

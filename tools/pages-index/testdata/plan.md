@@ -38,7 +38,7 @@
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a** render | `internal/render` | goldens | done | #40 |
-| **b** welcome + shell | shell | layout | in review | #42, #45 |
+| **b** welcome + shell | shell | layout | in review; brief `docs/briefs/M2.2b.md`, closes [UX-1] | #42, #45 |
 | **c** sidebar | rooms | `Ctrl+K` \| switch | planned | |
 
 ## Next
