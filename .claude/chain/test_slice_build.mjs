@@ -637,6 +637,10 @@ for (const [name, a, script, want] of cases) {
   if (!bp.includes('each NOTES.md entry the brief cites (Nxx)') || !bp.includes('a `// Nxx:` comment and a `TestNxx_<behavior>` test')) probs.push('builder: no R66 NOTES line')
   // R83: a rerun after a brief change aims its changes as fixups, NOTES in one commit.
   if (!bp.includes('On a rerun after a brief change') || !bp.includes('never a second docs(notes) commit')) probs.push('builder: no R83 rerun line')
+  // Its trigger is one the builder can see (a split build's builder 2 is no
+  // rerun), and its blame is bounded to the branch like the fixer's.
+  if (!bp.includes('(`git log abcdef1..HEAD` lists commits when you start: an earlier build run\'s, kept after a brief change)')) probs.push('builder: R83 trigger not visible in git')
+  if (!bp.includes('`git blame ' + B + '..HEAD -- <file>`')) probs.push('builder: R83 blame not bounded to the branch')
   // R87: the doc comment of each function whose behavior changes.
   for (const [l, p] of [['builder', bp], ['fixer', fp]]) {
     if (!p.includes('Update the doc comment of each function whose behavior you change')) probs.push(l + ': no R87 doc comment line')
@@ -647,19 +651,43 @@ for (const [name, a, script, want] of cases) {
     for (const w of ['Check each list and each general claim against the real set it covers',
       'against what the repo uses (grep for each)', 'against every other rule that lists kinds',
       'each "each", "every", "all", "only" or "never" claim against every item it covers',
-      'names each case it serves (`<fix|chore>/<slug>`', 'holds in every case the brief gives it, or names the exception']) {
+      'a branch-name template names every branch kind it is used for, not only one',
+      'holds in every case the brief gives it, or names the exception',
+      // R90, in the workflow's code review as in pr-ready's.
+      'each allow-list entry or exception the change adds is named where its rule is stated']) {
       if (!p.includes(w)) probs.push(l + ': no "' + w + '"')
     }
+    // The code-review skill takes a path or branch in its arguments as its
+    // target: the text passed to it names none.
+    if (/`fix\/<slug>`|`<fix\|chore>\/<slug>`|docs\/CHAIN\.md/.test(p.slice(p.indexOf('Check each list')))) probs.push(l + ': a path or branch name in the claims line')
   }
-  // R67, R70, R73, R79: one labeling paragraph, in the three reviews, the
-  // re-check and the fixer's triage.
+  // R67, R70, R79: one labeling paragraph, in the three reviews, the
+  // re-check and the fixer's triage; the code review passes it to the skill,
+  // which sets the labels.
   for (const l of ['code review', 'security review', 'spec review', 're-check', 'fixer reviews']) {
-    for (const w of ['breaks one of the brief\'s decisions (B1, B2, ...) is important, never a nit',
+    for (const w of ['breaks one of the brief\'s decisions (B1, B2, ..., or F1, F2, ... in a fix brief) is important, never a nit',
       '`pre_existing` only for a bug also on the base', 'a behavior a brief decision changed is the branch\'s',
-      'labeled differently by two reviews is taken at the higher label',
       'a wait that never ends, or a silent no-op after a side effect, is a bug']) {
       if (!(prompts[l] || '').includes(w)) probs.push(l + ': no "' + w + '"')
     }
+  }
+  if (!(prompts['code review'] || '').includes('And, for the severities it gives: Labels:')) probs.push('code review: labels not passed to the skill')
+  if ((prompts['code review'] || '').split('Labels:').length !== 2) probs.push('code review: the label paragraph not given once')
+  // R73: two reviews' labels meet only in the fixer's triage.
+  for (const l of ['code review', 'security review', 'spec review', 're-check']) {
+    if ((prompts[l] || '').includes('two reviews')) probs.push(l + ': told about two reviews it never sees')
+  }
+  if (!fp.includes('not by the reviewer\'s label, except that when two reviews label the same case differently you start from the higher label')) probs.push('fixer: R73 not an exception to the triage rule')
+  // A split build's later builder sees the earlier builder's commits after
+  // the pin: it is no rerun, so it never gets the R83 line.
+  {
+    const sp = {}
+    const rec2 = (label, result) => g => { sp[label] = g.prompt; return result }
+    await Script(Object.assign({}, base, { script: S({ 'builder 1': [rec2('builder 1', { status: 'more', commits: ['a'] })],
+      'builder 2': [rec2('builder 2', { status: 'done', commits: ['b'] })] }) }), () => { throw new Error('agent() called') },
+      async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
+    if (!(sp['builder 1'] || '').includes('On a rerun after a brief change')) probs.push('split: builder 1 lacks the R83 line')
+    if ((sp['builder 2'] || '').includes('On a rerun') || !(sp['builder 2'] || '').includes('Update the doc comment')) probs.push('split: builder 2 told it may be a rerun')
   }
   // The trace example, run by a shell, reads back with its item (runlog.py).
   {
@@ -786,6 +814,10 @@ for (const [name, a, script, want] of cases) {
   if (!bp.includes('There is no PLAN row: never change docs/PLAN.md') || bp.includes('PLAN row (')) probs.push('fix builder: PLAN row')
   if (!bp.includes('Your first commit is the fix that makes it pass')) probs.push('fix builder: no red-test rule')
   if (!bp.includes('grep the guides for the old behavior')) probs.push('fix builder: not told to update stale guides')
+  // R66 and R83 reach the fix builder too; its rerun never aims a fixup at
+  // the agreed brief commit (the fold refuses one).
+  if (!bp.includes('each NOTES.md entry the brief cites (Nxx)') || !bp.includes('On a rerun after a brief change')) probs.push('fix builder: no R66/R83 lines')
+  if (!bp.includes('never a fixup of the brief\'s commit (abcdef1): a change to the reproducing test is a fixup of the fix commit')) probs.push('fix builder: R83 may aim a fixup at the brief commit')
   if (!(prompts['code review'] || '').includes('the fix brief /w/wt/docs/briefs/fix-state-close-write.md (Symptom and Intended behavior)')) probs.push('fix review: what it is for')
   // Stops: no RED line, no PIN line, the move refused; ids and kinds checked.
   const want = async (name, a, s, stage, reason) => {

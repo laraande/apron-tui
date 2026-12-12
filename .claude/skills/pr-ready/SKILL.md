@@ -117,11 +117,13 @@ reviews with the draft description's path.
    ("e.g."); a kind added to one rule against every other rule that
    lists kinds; each "each", "every", "all", "only" or "never" claim
    against every item it covers; a command or template in a skill
-   naming each case it serves (`<fix|chore>/<slug>`, not
-   `fix/<slug>`); a user-guide sentence about a behavior holding in
-   every case, or naming the exception. And that each allow-list entry
-   or exception the PR adds is named where its rule is stated (the
-   docstring, the docs/CHAIN.md table that lists the others).
+   naming each case it serves (a branch-name template names every
+   branch kind it is used for, not only one); a user-guide sentence
+   about a behavior holding in every case, or naming the exception.
+   And that each allow-list entry or exception the PR adds is named
+   where its rule is stated (the docstring, the table that lists the
+   others). Pass this to the skill with no path or branch name in it:
+   the skill takes one as its review target.
 3. **Security review** (`security-reviewer` agent; not the built-in
    `security-review` skill, which reads the diff from the main
    checkout): review `main...HEAD` in the worktree, with its path,
