@@ -390,11 +390,17 @@ the same, and main moved 13 commits that day.
 - **`docs/BACKLOG.md` merges with git's union driver** (`.gitattributes`,
   R84): every docs PR appends at the end of a section, and two such
   appends conflicted in two of M2.4b's five rebases in one day. With
-  `merge=union` git keeps both sides' lines instead, in a rebase and in
-  a merge of main alike. Two edits of the same lines are kept both
-  too, without a conflict: `TestBacklogKinds` and `TestBacklogFields`
-  catch an entry that comes out broken, and `rebase.py`'s
-  changed-lines check still runs (`test_backlog_union.py`).
+  `merge=union` git keeps both sides' lines instead, in a local rebase
+  and in a local merge of main alike (GitHub's PR page reportedly still
+  shows such a conflict; unverified). Two appends come out whole, but
+  the blank line between them is lost (`test_backlog_union.py` pins the
+  shape). What it does not catch, without a conflict: two edits of the
+  same lines are kept both (`TestBacklogKinds` fails only on a doubled
+  Kind line, `TestBacklogFields` only on a missing field), and an entry
+  main removed comes back when the branch edited it. `rebase.py`'s
+  changed-lines check shows such a change at a rebase; a merge of main
+  has no such check, so after one the planner reads the merge's
+  `docs/BACKLOG.md` diff (`git diff HEAD^1 HEAD -- docs/BACKLOG.md`).
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The

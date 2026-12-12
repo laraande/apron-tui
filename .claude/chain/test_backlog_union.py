@@ -1,6 +1,7 @@
 """docs/BACKLOG.md merges with git's union driver (.gitattributes, R84 c):
 two branches that each append an entry at the end of the same section
-rebase onto each other without a conflict, as M2.4b's twice did not."""
+rebase onto each other without a conflict, as M2.4b's twice did not.
+The whole merged file is pinned, its one known flaw included."""
 
 import os
 import shutil
@@ -32,8 +33,20 @@ BASE = """# Backlog
 
 ### First entry
 
-- Kind: chore
+- **Kind:** chore
+- **Done when:** first
+
+## Bugs
 """
+
+
+def entry(title):
+    return "### %s\n\n- **Kind:** chore\n- **Done when:** %s\n\n" % (title, title.lower())
+
+
+def appended(*titles):
+    # Each entry goes at the end of the first section, before "## Bugs".
+    return BASE.replace("## Bugs", "".join(entry(t) for t in titles) + "## Bugs")
 
 
 class BacklogUnionTest(unittest.TestCase):
@@ -56,10 +69,10 @@ class BacklogUnionTest(unittest.TestCase):
             git(d, "add", ".")
             git(d, "commit", "-q", "-m", "base")
             git(d, "switch", "-q", "-c", "slice")
-            write(BASE + "\n### From the slice\n\n- Kind: chore\n")
+            write(appended("Slice"))
             git(d, "commit", "-q", "-am", "slice appends")
             git(d, "switch", "-q", "main")
-            write(BASE + "\n### From main\n\n- Kind: chore\n")
+            write(appended("Main"))
             git(d, "commit", "-q", "-am", "main appends")
 
             r = subprocess.run(["git", "rebase", "main", "slice"], cwd=d, env=env(),
@@ -67,9 +80,13 @@ class BacklogUnionTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             with open(path, encoding="utf-8") as f:
                 got = f.read()
-            self.assertIn("### From main\n", got)
-            self.assertIn("### From the slice\n", got)
-            self.assertNotIn("<<<<<<<", got)
+            # Both entries whole, main's first. The blank line between them
+            # is lost: it is common to both sides, so git keeps it once
+            # (docs/CHAIN.md, "Rebasing a branch"). The page renders the
+            # same; this pins the known shape.
+            want = appended("Main", "Slice").replace(
+                "- **Done when:** main\n\n### Slice", "- **Done when:** main\n### Slice")
+            self.assertEqual(got, want)
 
 
 if __name__ == "__main__":
