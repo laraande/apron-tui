@@ -65,7 +65,9 @@ def submodules(checkout):
     over SSH, which fails when the agent refuses (memory, 2026-12-10).
     A local copy without the commit needed (a submodule bumped in another
     worktree, whose copy is its own) falls back to the configured URL.
-    For scratch checkouts only: the clone keeps the local copy as origin."""
+    The clone keeps the local copy as origin: fine for a scratch checkout;
+    worktree.py, which also calls it for branch worktrees, points origin
+    back at the .gitmodules URL afterwards."""
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
     urls, local_ones = [], []
     # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces

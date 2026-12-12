@@ -133,7 +133,8 @@ run either way; the base re-run only says whose it is.
 
 Before anything, the preflight runner checks the worktree is clean, on a
 branch that isn't `main` and has no upstream yet (make the worktree with
-`git worktree add --no-track`), makes the run's own `out` directory
+`make worktree`, which runs `.claude/chain/worktree.py add`), makes the
+run's own `out` directory
 (`<args.out>-<UTC time>-<6 random characters>`, so a rerun needs no new
 path; the script has no clock), fetches `origin/main`
 (a ref any worktree can move with `git update-ref`), notes the commit of

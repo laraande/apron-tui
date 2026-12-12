@@ -234,10 +234,12 @@ or M4.x feature may be a single slice.
   new logic packages (`proto`, `store`, `sanitize`, `auth`, `client`) aim for
   ≥ 85% statement coverage, and any gap is explained.
 - Every bug fix starts with a failing test that reproduces it.
-- To check that a test fails without its fix: `git worktree add <scratch
-  dir> <earlier commit>`, run `git submodule update --init` in it, copy the
-  new test in (only it and what it needs), run `go test -timeout 120s
-  -run '^TestX$' ./pkg/`, then `git worktree remove --force <scratch dir>`.
+- To check that a test fails without its fix: `python3 -I -B
+  .claude/chain/worktree.py scratch <scratch dir> <earlier commit>` (in a
+  slice-build run, the fixer prompt's own `git worktree add` form, which the
+  run's audit reads), copy the new test in (only it and what it needs), run
+  `go test -timeout 120s -run '^TestX$' ./pkg/`, then `git worktree remove
+  --force <scratch dir>`.
   Never use `git stash` for this.
 - Manual check: each PR that changes what the UI shows adds a
   `handcheck/*.hc` scenario, which passes with `make handcheck` (after

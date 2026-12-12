@@ -95,9 +95,7 @@ items are fixed or hidden. Then go to step 2.
 - From the main checkout:
 
   ```sh
-  git fetch origin
-  git worktree add --no-track -b <fix|chore>/<slug> ../apron-tui-<slug> origin/main
-  git -C ../apron-tui-<slug> -c protocol.file.allow=always submodule update --init
+  make worktree BRANCH=<fix|chore>/<slug>
   ```
 
   Work only in that worktree (`parallel-agents-own-worktree`).
@@ -143,7 +141,7 @@ b. **The fix**, as the **Fix** line says.
 c. **The area's check** (the table). For audit_run, old vs new:
    - old: the branch's base, not `origin/main` (another session may
      have fetched a newer one since step 2):
-     `git worktree add --detach <scratchpad>/old "$(git merge-base HEAD origin/main)"`;
+     `python3 -I -B .claude/chain/worktree.py scratch <scratchpad>/old "$(git merge-base HEAD origin/main)"`;
    - the run ids: `runlog.run_dirs()`, keeping those `runlog.find_run(
      run_id=...)` accepts (slice-build runs);
    - run `python3 -I -B .claude/chain/audit_run.py --run <id> --json`

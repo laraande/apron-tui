@@ -341,7 +341,7 @@ for (const [name, a, script, want] of cases) {
     if (label === 'preflight') {
       if (!/git fetch -q origin main && B=/.test(c)) probs.push('preflight: no fetch before the revisions')
       if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
-      if (!/has an upstream.*git branch --unset-upstream.*git worktree add --no-track" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
+      if (!/has an upstream.*git branch --unset-upstream.*make worktree BRANCH=<branch>" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
       if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
       continue
     }
