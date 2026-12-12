@@ -110,7 +110,9 @@ found, and checks:
    (it can read your files, though its config and state start empty):
    read an outside contributor's diff before running it.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
-   runs archtest alone; that is expected.
+   runs archtest alone, and a planning-file PR archtest and the tests
+   that read its files (CONTRIBUTING.md, "Pull requests and CI"); that
+   is expected.
 
 Questions a review raised are answered in the PR before it merges. A
 spec question becomes a NOTES.md entry; an upstream issue for the spec

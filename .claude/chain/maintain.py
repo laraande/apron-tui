@@ -9,7 +9,7 @@ here or on GitHub.
 Five lists:
 
 1. Pull requests ready to merge, in a suggested order: docs-only first
-   (.github/scripts/docs-only.sh's rule), then by lines changed. Each
+   (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
    with its CI state, whether it conflicts with main, and its Deferred
    section's items, each with the BACKLOG entry it names (found at
    origin/main or on the PR's branch) or "no entry found".
@@ -70,17 +70,21 @@ FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
 
 
 def coupled_patterns(text):
-    """docs-coupled.txt's patterns: one a line, # comments and blanks skipped."""
+    """docs-coupled.txt's patterns: the first field of a line, # comments and blanks skipped."""
     out = []
     for line in text.splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            out.append(line)
+            out.append(line.split(None, 1)[0])
     return out
 
 
 def docs_only(paths, patterns):
-    """docs-only.sh's rule: some file, every one .md and matching no coupled pattern."""
+    """Archtest alone: some file, every one .md and matching no coupled pattern.
+
+    docs-only.sh also takes a planning file whose line names its tests;
+    this ranks such a PR with code, as it runs more than archtest.
+    """
     if not paths:
         return False
     for p in paths:

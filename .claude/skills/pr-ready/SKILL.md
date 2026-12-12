@@ -64,10 +64,12 @@ result lines and findings.
 The checks (step 2.1) run for every kind. **Docs fast path:** when
 `.github/scripts/docs-only.sh origin/main HEAD` prints `true` (every
 changed file a `*.md` that `.github/scripts/docs-coupled.txt` does not
-list; it lists CLAUDE.md, `.claude/`, and the docs other tests read,
-such as README.md and docs/PLAN.md), the checks are `go test ./internal/archtest` alone, as CI's
-`docs` job and `mark-ready.sh` run; skip `make check` and the coverage
-(`make conform` finds no sign-in change and runs nothing). A docs PR that touches a listed file gets the full checks.
+list, or lists with the command of the tests that read it, such as
+docs/PLAN.md; CLAUDE.md, `.claude/` and README.md are `full`), the
+checks are `go test ./internal/archtest` and the commands on the lines
+after `true`, as CI's `docs` job and `mark-ready.sh` run; skip `make
+check` and the coverage (`make conform` finds no sign-in change and
+runs nothing). A docs PR that touches a `full` file gets the full checks.
 
 ## 1. Hand check (code PRs)
 
