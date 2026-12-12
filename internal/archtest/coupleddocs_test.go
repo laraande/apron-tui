@@ -107,6 +107,9 @@ func TestCoupledPatterns(t *testing.T) {
 	}
 	got := coupledLines(t, "README.md  full \ndocs/chain/*\tmake  hooktest\n*/testdata/*\n")
 	want := [][2]string{{"README.md", "full"}, {"docs/chain/*", "make  hooktest"}, {"*/testdata/*", ""}}
+	if len(got) != len(want) {
+		t.Fatalf("%d lines, want %d: %v", len(got), len(want), got)
+	}
 	for i, l := range got {
 		if [2]string{l.pattern, l.command} != want[i] {
 			t.Errorf("line %d: %q %q, want %q", i, l.pattern, l.command, want[i])
