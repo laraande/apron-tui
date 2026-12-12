@@ -186,11 +186,11 @@ gap, records, test, nit) and impact, not by the reviewer's label
   chain-sweep writes them in.
 - Everything else is **deferred**, with a one-line why. Each deferred
   bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
-  under Bugs (its first line `- **Kind:** bug`, the BACKLOG intro), in
-  this PR's docs commit.
+  under Bugs (its Kind line and fields: the BACKLOG intro), in this
+  PR's docs commit.
 - A question the brief doesn't settle: take the simplest interim
   answer, record it (NOTES entry and Tracker row, or a BACKLOG item
-  with its Kind line),
+  with its Kind line and fields),
   and ask the user once, before the PR opens, with any questions a
   slice-build run returned.
 - A finding not fixed and not deferred (not a bug): write down why.

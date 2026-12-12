@@ -101,7 +101,8 @@ bug and the thread-edit bug both show a wrong divider).
   section: a `###` title saying what goes wrong, then `- **Kind:**
   bug` (the line `TestBacklogKinds` checks), **What goes
   wrong**, **Where seen**, **Severity**, **Fix** (with its route: fix
-  lane for `internal/` and `cmd/`, a hand PR for tooling). It goes at
+  lane for `internal/` and `cmd/`, a hand PR for tooling; the fields
+  `TestBacklogFields` checks). It goes at
   the end of the Bugs section, never in the middle: two PRs that each
   add one at the end conflict only in their last lines, and the order
   shows which came first.

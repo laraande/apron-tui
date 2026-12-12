@@ -144,3 +144,126 @@ func TestBacklogKindProblems(t *testing.T) {
 		})
 	}
 }
+
+// backlogFields are the fields each entry needs, by section (the BACKLOG
+// intro): a bug's under "Bugs", a request's elsewhere. A request's "Why
+// later" may be "When" instead, and an entry titled "(the user decides)"
+// needs neither: what it waits for is the user. A field counts when its
+// name starts with the one needed ("Why later, and a decision").
+var (
+	bugFields     = []string{"What goes wrong", "Where seen", "Severity", "Fix"}
+	requestFields = []string{"What", "Done when"}
+)
+
+var fieldLine = regexp.MustCompile(`^- \*\*([^*]+?):\*\*`)
+
+// backlogFieldProblems returns one line per BACKLOG entry missing a field
+// it needs (backlogFields). Only top-level `- **Name:**` lines count;
+// lines in ``` fences are skipped.
+func backlogFieldProblems(text string) []string {
+	var problems []string
+	section, title := "", ""
+	var fields []string
+	fenced := false
+	has := func(want string) bool {
+		return slices.ContainsFunc(fields, func(f string) bool { return strings.HasPrefix(f, want) })
+	}
+	end := func() {
+		if title == "" {
+			return
+		}
+		need := requestFields
+		if section == "Bugs" {
+			need = bugFields
+		}
+		var missing []string
+		for _, f := range need {
+			if !has(f) {
+				missing = append(missing, f)
+			}
+		}
+		if section != "Bugs" && !strings.HasSuffix(title, "(the user decides)") && !has("Why later") && !has("When") {
+			missing = append(missing, "Why later (or When)")
+		}
+		if missing != nil {
+			problems = append(problems, fmt.Sprintf("%q: no %s field (the BACKLOG intro)", title, strings.Join(missing, ", ")))
+		}
+	}
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(line, "```") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "## "):
+			end()
+			section, title = strings.TrimSpace(line[3:]), ""
+		case strings.HasPrefix(line, "### "):
+			end()
+			title, fields = strings.TrimSpace(line[4:]), nil
+		case title != "":
+			if m := fieldLine.FindStringSubmatch(line); m != nil {
+				fields = append(fields, m[1])
+			}
+		}
+	}
+	end()
+	return problems
+}
+
+// TestBacklogFields fails when an entry of docs/BACKLOG.md lacks a field
+// its section needs (backlogFields).
+func TestBacklogFields(t *testing.T) {
+	text, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "BACKLOG.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range backlogFieldProblems(string(text)) {
+		t.Errorf("docs/BACKLOG.md: %s", p)
+	}
+}
+
+func TestBacklogFieldProblems(t *testing.T) {
+	const bug = "- **Kind:** bug\n- **What goes wrong:** x\n- **Where seen:** y\n- **Severity:** low.\n- **Fix:** z\n"
+	const req = "- **Kind:** chore\n- **What:** x\n- **Proposal:** p\n- **Why later:** y\n- **Done when:** z\n"
+	for _, tc := range []struct {
+		name, text string
+		want       []string
+	}{
+		{"good", "# B\n\nIntro.\n\n## Bugs\n\n### A\n\n" + bug + "\n## Any time\n\n### B\n\n" + req, nil},
+		{"no Proposal is fine", "## Any time\n\n### B\n\n- **Kind:** chore\n- **What:** x\n- **Why later:** y\n- **Done when:** z\n", nil},
+		{"When for Why later", "## Before the first release\n\n### B\n\n- **Kind:** chore\n- **What:** x\n- **When:** y\n- **Done when:** z\n", nil},
+		{"Why later with more", "## After M5\n\n### B\n\n- **Kind:** feature\n- **What:** x\n- **Why later, and a decision:** y\n- **Done when:** z\n", nil},
+		{"the user decides", "## Any time\n\n### B (the user decides)\n\n- **Kind:** feature\n- **What:** x\n- **Done when:** the user picks\n", nil},
+		{"bug missing two", "## Bugs\n\n### A\n\n- **Kind:** bug\n- **What goes wrong:** x\n- **Severity:** low.\n",
+			[]string{`"A": no Where seen, Fix field`}},
+		{"request fields under Bugs", "## Bugs\n\n### A\n\n" + req,
+			[]string{`"A": no What goes wrong, Where seen, Severity, Fix field`}},
+		{"request missing all", "## After M5\n\n### B\n\n- **Kind:** chore\n- **Rules:** r\n",
+			[]string{`"B": no What, Done when, Why later (or When) field`}},
+		{"the user decides still needs Done when", "## Any time\n\n### B (the user decides)\n\n- **Kind:** feature\n- **What:** x\n",
+			[]string{`"B (the user decides)": no Done when field`}},
+		{"nested and prose don't count", "## Any time\n\n### B\n\n- **Kind:** chore\n- **What:** x\n  - **Why later:** no\nThe **Done when:** no\n",
+			[]string{`"B": no Done when, Why later (or When) field`}},
+		{"fenced fields don't count", "## Any time\n\n### B\n\n- **Kind:** chore\n- **What:** x\n```\n- **Why later:** y\n- **Done when:** z\n```\n",
+			[]string{`"B": no Done when, Why later (or When) field`}},
+		{"last entry checked", "## Any time\n\n### B\n\n" + req + "\n### C\n\n- **Kind:** chore\n",
+			[]string{`"C": no What, Done when, Why later (or When) field`}},
+		{"section intro is no entry", "## Bugs\n\nThe format: `- **Kind:** bug` first.\n\n### A\n\n" + bug, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := backlogFieldProblems(tc.text)
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %q, want %d problems like %q", got, len(tc.want), tc.want)
+			}
+			for i, w := range tc.want {
+				if !strings.HasPrefix(got[i], w) {
+					t.Errorf("problem %d = %q, want it to start %q", i, got[i], w)
+				}
+			}
+		})
+	}
+}

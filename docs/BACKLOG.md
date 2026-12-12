@@ -22,6 +22,15 @@ when the first line under an entry's title is not its Kind line, when an
 entry has two, when the Kind is unknown, on a `bug` outside "Bugs", and
 on another Kind under it.
 
+The fields after the Kind, each a top-level `- **Name:**` line: a bug
+has **What goes wrong**, **Where seen**, **Severity** and **Fix** (the
+format at the top of "Bugs"); any other entry has **What**, **Why
+later** (or **When**, for an entry waiting on a date or another item)
+and **Done when**, and usually a **Proposal**. An entry titled "(the
+user decides)" needs no Why later: it waits for the user. Other fields
+may follow. `TestBacklogFields` (`internal/archtest`) fails on an entry
+without the fields its section needs.
+
 ## Bugs
 
 Known bugs not yet fixed, one entry each: `- **Kind:** bug`, then what
@@ -1870,6 +1879,12 @@ legacy-safe set (docs/DESIGN.md §8.3).
     to the user in the session.
 - **Builds on:** the `bug-report` skill and "Agent skills for the CLI"
   (reading a room, and posting, which needs M5).
+- **Why later:** posting in a room needs M5, and "Agent skills for the
+  CLI" comes first.
+- **Done when:** a new thread in the chosen room starts a `bug-report`
+  session that replies in that thread with only that the report was
+  taken and the draft PR's link; nothing posted in the room accepts an
+  entry or starts a fix; the listener pushes only within its own limit.
 
 ### Save an attachment to disk (the user decides)
 

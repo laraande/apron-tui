@@ -2,5 +2,5 @@
 
 - T-number: T69
 - Prevented by: an archtest or pages-index check of each BACKLOG item's fields
-- Status: open
+- Status: adopted 2026-12-12: archtest TestBacklogFields, STANDARDS.md, the BACKLOG intro
 - Seen before the move: #188
