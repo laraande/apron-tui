@@ -141,11 +141,12 @@ the entry itself. An entry is removed in the PR that fixes it.
   started with an external wrapper (anything but `command` or
   `builtin`), with a test. Tooling hand PR.
 
-### An edit of an older message in an unopened thread marks it unread
+### An edit or move of an older message in an unopened thread marks it unread
 
 - **What goes wrong:** a later snapshot (an edit, a move, a server
-  update) of a message from before the start, arriving live in a thread
-  you haven't opened, counts as unread: the thread gets the unread mark,
+  update) of a message from before the start, arriving live or with the
+  first changes after a start in a thread you haven't opened in this
+  run, counts as unread: the thread gets the unread mark,
   and opening it puts "new messages" above messages already seen
   (internal/client/unread.go: a direct room counts by `message_id` from
   `R` 0).
@@ -160,6 +161,13 @@ the entry itself. An entry is removed in the PR that fixes it.
   (`r-set "why":"thread-opened"`), so all 15 messages after it showed
   as new (`"unread":15`). The saved cursor places only the divider
   (N96), and only when below `R`, so it doesn't help.
+  Seen again 2026-12-11 on a friend's apron-go/11 server: a thread read
+  to its end in the previous run showed `"unread":62` after a restart,
+  with nothing new in it. The three messages the thread was started
+  from, moved in days earlier, are counted at every start
+  (`"why":"direct-start"`, `"moved":true`, `"r":0`); opening the thread
+  put `R` just below the oldest of them (`"why":"thread-opened"`), so
+  all 62 messages after it showed as new.
 - **Severity:** medium: misleading unread marks and dividers; nothing
   is lost.
 - **Fix:** fix lane. The brief and the red test
@@ -171,7 +179,9 @@ the entry itself. An entry is removed in the PR that fixes it.
   (`"moved":true`, `"r":0`; `edit` is true for any later snapshot), and
   the thread opened with `"unread":2`. The fix covers moves as well,
   and snapshots that come with a recovery after the first Live, not
-  only live ones.
+  only live ones, and the first count of a direct room after a start
+  (`"why":"direct-start"`, internal/client/unread.go), which counts the
+  same old snapshots again at every start.
 
 ### The divider sits above your own newer messages
 
@@ -686,7 +696,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   built on apron-server-go's `apron/client`, and its one-off commands
   each asked for permission.
 - **Proposal:** `thread TITLE in ROOM by USER [with NAME...]` and
-  `edit USER ROOM N TEXT` (the Nth message USER posted there), driven by
+  `edit USER ROOM N TEXT` (the Nth message USER posted there), and a
+  `move` of older messages into a thread (both real-world sightings of
+  that bug came by a move), driven by
   the runner's users as `post` is.
 - **Why later:** a runner change, in its own tooling PR.
 - **Done when:** fix-thread-edit-unread's hand check is a scenario.
