@@ -43,10 +43,11 @@ type runner struct {
 	// check saw, as rex gave them.
 	records string
 
-	rec       *recorder     // the run's frames
-	seq       int           // the number of the step playing
-	stepFrame int           // the frame ID of the step's judged or failed screen
-	inputWait time.Duration // how long a step that sends input waits for the screen to change
+	rec       *recorder           // the run's frames
+	seq       int                 // the number of the step playing
+	stepFrame int                 // the frame ID of the step's judged or failed screen
+	inputWait time.Duration       // how long a step that sends input waits for the screen to change
+	sleep     func(time.Duration) // how a sign-in waits out a server's retry_after (nil: time.Sleep)
 
 	panes   map[string]string // pane → block
 	actors  map[string]*actor
@@ -321,6 +322,14 @@ func (r *runner) newActor(name string) (*actor, error) {
 	a, err := connect(name, r.address)
 	if a != nil {
 		a.secret = r.addSecret
+		a.pause = func(d time.Duration, why string) {
+			fmt.Fprintf(r.out, "    %s: %s; waiting %s and asking again\n", name, why, d)
+			if r.sleep != nil {
+				r.sleep(d)
+			} else {
+				time.Sleep(d)
+			}
+		}
 	}
 	return a, err
 }

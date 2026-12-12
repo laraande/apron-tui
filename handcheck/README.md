@@ -198,7 +198,7 @@ scenario.
 | `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start |
 | `me guest [NAME]` | the client's account as a guest: a new user on every start, so `with me` cannot name it |
 | *(no `me`)* | first run: no servers, the welcome screen |
-| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
+| `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner. A second email sign-in to one address within 30 s is refused by aprond; the runner says so, waits the time aprond gives (`retry_after`) and asks again, up to 3 times (a wait over a minute fails at once) |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions` |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
