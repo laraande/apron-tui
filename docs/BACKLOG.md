@@ -353,6 +353,20 @@ the entry itself. An entry is removed in the PR that fixes it.
   quotes another file's contents. Tests with an absolute path, a `../`
   path and a symlink out. Tooling hand PR (`tools/`).
 
+### "Already listed" names the server by its title only
+
+- **Kind:** bug
+- **What goes wrong:** `/add-server` with a server already in the list
+  says `<title> is already listed` (`internal/ui/signin.go`). Spec 3.1
+  says a client should show the server's address with its title, so two
+  servers with the same title can't be told apart there.
+- **Where seen:** the reviews of `/add-server` (#149), planned as a
+  `fix/` PR beside M2.4 and not done; split from "Follow-ups from
+  `/add-server` (#149)" (the user, 2026-12-11).
+- **Severity:** low: the message only says nothing was added.
+- **Fix:** `<title> (<host>) is already listed`, with its golden. A
+  `fix/` PR through the fix lane (fix-brief).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1635,10 +1649,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** #149's reviews left four small items, planned in docs/PLAN.md
-  as one `fix/` PR beside M2.4 and not yet done:
-  - `<title> is already listed` names the server by its title only
-    (`internal/ui/signin.go`); spec 3.1 says to show its address with
-    it: `<title> (<host>) is already listed`.
+  as one `fix/` PR beside M2.4 and not yet done. The spec one, the
+  `already listed` text, is its own Bugs entry ("Already listed" names
+  the server by its title only); these three are left:
   - NOTES N116 has no sentence that a link's `server=` must ask before
     it adds a server.
   - The `Ctrl+J` guard in `confirmKey` and its test
@@ -1648,14 +1661,12 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - `/add-server` refuses a pasted invite link
     (`https://link.apron.chat/#server=…`, `apron:?server=…`) as "not an
     address".
-- **Proposal:** the host in the `already listed` text, with its golden;
-  the N116 sentence; the guard and its test dropped, with a `\r\n` case
-  in `TestN79_AddServerQuestionsSettle`. The invite link goes with the
+- **Proposal:** the N116 sentence; the guard and its test dropped,
+  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`. The invite link goes with the
   link work (M3 `o`), as #149 decided; split it into its own entry then.
 - **Why later:** it was to go beside the M2.4 slices; no slice took it.
-- **Done when:** the `already listed` text names the host, N116 has the
-  sentence, the guard and its test are gone with the `\r\n` case in
-  their place, and the invite link is built or has its own entry.
+- **Done when:** N116 has the sentence, the guard and its test are
+  gone with the `\r\n` case in their place, and the invite link is built or has its own entry.
 
 ### Doc cites in the chain's code, and the builder's protected list
 

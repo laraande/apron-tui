@@ -114,7 +114,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   - A change made after the reviews gets a short review of its own, or
     waits for the next PR. Its result goes in the Reviews section, and the
     CI checks (and the conformance run, if it applies) are run again.
-- `make check` (CI's checks, at CI's versions) passes before a PR opens;
+- `make check` (most of CI's checks, at CI's versions) passes before a PR opens;
   on a Mac, so does `GOOS=linux go vet ./...`. A docs-only PR
   (`.github/scripts/docs-only.sh`: only `*.md` files that
   `docs-coupled.txt` doesn't list, or lists with their tests) runs

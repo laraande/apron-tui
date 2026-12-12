@@ -1,6 +1,6 @@
 # Nits: docs/backlog-docs-review
 
-- 1 deferred [backlog-item-filed-under-section]: the `/add-server` follow-ups entry is a chore under "Any time" but holds a spec fix in internal/ (asked the user)
+- 1 fixed [backlog-item-filed-under-section]: the `/add-server` follow-ups entry, a chore under "Any time", held a spec fix in internal/; split into a Bugs entry (the user's choice)
 - 2 fixed [example-credited-wrong-review]: the chain entry credited `main`'s ruleset to #190, which only made two checks required
 - 3 fixed [user-doc-keeps-claim-change]: docs/CHAIN.md's header named the chain entry without its new "(the user decides)" title
 - 4 fixed [user-doc-keeps-claim-change]: CONTRIBUTING.md still said `make check` is CI's checks (CLAUDE.md's line asked of the user; `make help`'s line goes with "`make check` closer to CI's checks")
