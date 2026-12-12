@@ -105,8 +105,10 @@ yourself and move it to In Progress.
 
    It fetches `origin`, makes `../apron-tui-<slug>` on a new branch from
    `origin/main` with no upstream, and fills `protocol/` from your main
-   checkout's copy, so it needs no network
-   (`.claude/chain/worktree.py`).
+   checkout's copy (`.claude/chain/worktree.py`). It works without the
+   network: if the fetch fails, it warns and starts from the
+   `origin/main` you already have. A branch that already exists, here
+   or on `origin`, is refused.
 
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
    `docs/<topic>` for docs only, `m2/<slice>` for a UI slice (the full list is in

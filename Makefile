@@ -72,9 +72,16 @@ handcheck:
 
 # A new branch's worktree from origin/main, protocol/ from the local copy
 # (.claude/chain/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.
+# Only the make command line sets BRANCH and DIR: a DIR exported in the
+# shell is not taken. The values reach the shell through the environment,
+# never pasted into the recipe. A failed fetch only warns: the worktree
+# then starts from the origin/main this checkout already has.
+worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
+worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
 worktree:
-	$(if $(BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
-	@git fetch -q origin && python3 -I -B .claude/chain/worktree.py add "$$BRANCH" "$${DIR:-../apron-tui-$${BRANCH##*/}}"
+	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
+	@git fetch -q origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
+	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui
