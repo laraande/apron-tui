@@ -197,7 +197,10 @@ on Pages is built from this file, so its tests run when it changes.
 ## Pull requests and CI
 
 Open the PR from your branch; the maintainer merges it. Nobody merges
-their own.
+their own. The description opens with a plain **Why** and **What this
+PR does**, written for a reader without the project's history (no
+internal labels there; they go in the detail below); the full layout
+is in the `pr-ready` skill, step 5.
 
 What CI runs depends on what the PR changes:
 
