@@ -1075,3 +1075,11 @@ From lightest to heaviest:
   - Not tried: listening again once the 24-hour subscription expires.
     The watch starts a new `gh event listen` when the old one exits;
     the 10-minute poll covers any gap.
+  - pr-ready (step 5) watches a hand-opened PR's CI and merge with
+    the same rule: the event only wakes the watch, which reads the PR
+    (and its checks) and decides from that read. Its watches are
+    simpler: they read `state` and `mergeable` (and, for CI, the head
+    commit), not the Safety fields; they read before each listen, not after gh's
+    attach line, with `--timeout 10m` in place of the separate poll,
+    so a result can come up to 10 minutes late; and if `gh event
+    listen` fails (an older gh), they poll every 5 minutes.
