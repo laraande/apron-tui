@@ -498,6 +498,7 @@ func (l *loop) trackListed(joined map[string]bool) {
 	}
 	for _, id := range sortedKeys(joined) {
 		l.st.noteListed(id)
+		l.st.markRecord(id) // N96: first seen at this listing, or kept
 		if l.st.readsListed && !l.isThread(id) {
 			// N96: joined since the last listing, as while disconnected.
 			l.st.joinedRead(id)
@@ -1386,6 +1387,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// title, parent and head, as a listing logs them.
 		if !slices.Contains(left, id) {
 			l.st.noteListed(id)
+			l.st.markRecord(id) // N96: a thread made while running
 		}
 	}
 	if l.listed {
@@ -1393,6 +1395,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 			// N39: a room in both joined and left is left.
 			if !slices.Contains(left, id) {
 				l.st.noteListed(id)
+				l.st.markRecord(id) // N96
 				if l.st.readsListed && !l.isThread(id) {
 					// N96: all it holds is unread. A thread is read as
 					// before: it recovers when you open it.
