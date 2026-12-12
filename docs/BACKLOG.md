@@ -1571,13 +1571,18 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   .claude/chain/worktree.py scratch <path> <rev>` (a scratch worktree
   at `<path>`, which must be under `<out>/scratch`, by a writer), then
   change the fixer prompt and its pin in `test_slice_build.mjs`.
+  The prompt's form today also lacks `--detach`, which `note_worktree`
+  needs before it takes the checkout as scratch (found in #199's
+  review): a fixer that leaves it out gets its later commands there
+  flagged.
   Compare the audit's old and new flags on every past run
   (tools-session step 4c).
 - **Why later:** the fixer's form works where GitHub is reachable,
   and the audit is a tripwire whose change wants its own PR.
 - **Done when:** the fixer prompt calls `worktree.py scratch`, the
-  audit accepts it under `<out>/scratch` only, and no past run's flags
-  change.
+  audit accepts it under `<out>/scratch` only, no past run's flags
+  change, and CLAUDE.md's slice-build clause in "To check that a test
+  fails without its fix" is dropped.
 
 ### A Kind field on every backlog entry
 
