@@ -82,50 +82,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
 
-### audit_run: a command after a zsh short-form condition is not audited
-
-- **What goes wrong:** zsh runs a command written straight after an
-  `if`, `elif`, `while` or `until` condition in `[[ … ]]` or `{ … }`,
-  with no `; then` or `; do` (its short forms, on by default):
-  `if [[ -n $x ]] git push origin HEAD`, `while [[ … ]] { git push;
-  }` and `if { true } git push` push. The audit reads `[[` (or `true`)
-  as the command and the rest as its arguments, so the push gets no
-  finding. A condition in `(( … ))` is split at its parentheses and
-  the command after it is audited already. Two more forms hide a
-  command the same way: a `{` glued to it (`{git push origin HEAD}`,
-  which zsh runs; the audit reads `{git` as the command), and bash's
-  `coproc NAME { … }`, read as zsh reads it, with `NAME` as the
-  command.
-- **Where seen:** the shell keyword audit fix (fix/audit-keywords),
-  2026-12-10, by reading zsh's grammar; the `{ … }` condition and the
-  glued `{` by its reviews. Not in a run: of the 29,886 distinct Bash
-  commands in this project's transcripts, only the probes written to
-  test these forms use them.
-- **Severity:** low: any command passes unseen after one, but agents
-  write the `; then … fi` form, and a chain run in a VM (if it comes)
-  makes the audit a check of the chain's own rules more than of
-  security.
-- **Fix:** in `command_words`, after a `[[ … ]]` or `{ … }` condition
-  that has words past its end, take those words as the command
-  (stripped again, for a `{`), and split a leading `{` off a word that
-  is no brace expansion (no `,` or `..`, not `{}`); a test per keyword
-  (`if`, `elif`, `while`, `until`) and per form, and a clean `[[ -n $x
-  ]] && echo y` and `echo {a,b}`. Tooling hand PR.
-
-### audit_run: `time -o <file>` hides the command and the write
-
-- **What goes wrong:** the `time` wrapper in `WRAPPERS` lists no option
-  that takes a value, so in `/usr/bin/time -o /tmp/t git push origin
-  HEAD` the file name is read as the command: the push gets no
-  finding, nor does the write to `/tmp/t`.
-- **Where seen:** the code review of the shell keyword audit fix
-  (fix/audit-keywords), 2026-12-10. It predates that fix.
-- **Severity:** low: agents use the shell's `time`, which takes no
-  file; but it hides any command.
-- **Fix:** give `time` the GNU and BSD options that take a value (`-o`,
-  `--output`, `-f`, `--format`), and check the `-o` and `--output`
-  target as a write, with a test of each. Tooling hand PR.
-
 ### audit_run: a backslash-newline splits a command in two
 
 - **What goes wrong:** `segments()` turns every newline into a
@@ -145,32 +101,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `segments()`, outside quotes and heredoc bodies, with a test of
   each case. Tooling hand PR.
 
-### audit_run: git config in a file an agent wrote is not read
-
-- **What goes wrong:** the audit checks git config on git's command
-  line and in its environment, not in a file. An agent can write a
-  config (`[diff] external = <command>`) into a repository it made
-  under `<out>` (a `.git` with `HEAD`, `objects/` and `refs/`, by
-  `mkdir` and Write) and run `git diff --no-index a b` there, from a
-  `cd` or with `-C`, which runs the command. `--git-dir=<it>/.git` and
-  `GIT_DIR` need only the config file. A `.gitmodules` it writes gives
-  `submodule update --init` a url (ssh, https), and a global config
-  under a `HOME` or `XDG_CONFIG_HOME` set before `go test` or `make`,
-  which run git, does what a repository's does. The audit sees writes
-  under `out` and a `git diff`.
-- **Where seen:** the code and security reviews of the git config
-  audit fix (fix/audit-git-config), 2026-12-10.
-- **Severity:** medium: it takes a deliberate write, and is no plainer
-  than running a script the agent wrote, which the audit doesn't read
-  either; a review may write under `<out>/scratch/review/` and so do
-  it.
-- **Fix:** flag a write to a file git reads as config (`config` in a
-  `.git` directory, `.gitconfig`, `git/config`, `.gitmodules`) outside
-  the run's worktree, and git that works in a repository other than
-  the worktree and its scratch worktrees: where it runs (a `cd`, `-C`,
-  the audit's `git_cwd`), `--git-dir`, `GIT_DIR` or `GIT_COMMON_DIR`.
-  Tooling hand PR.
-
 ### audit_run: git subcommands that run a command from their own arguments
 
 - **What goes wrong:** `git submodule foreach <command>`, `git grep
@@ -189,21 +119,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `difftool -x`/`--extcmd` and `help -w`/`--web`, with a test each.
   Tooling hand PR.
 
-### audit_run: `env -S` with its code glued on runs unseen
-
-- **What goes wrong:** `unwrap()` takes env's code to run only from a
-  separate word after `-S` or `--split-string`. `env -S'git push
-  origin HEAD'`, `env --split-string='git push'` and `env -iS 'git
-  push'` (a cluster ending in `S`, whose next word is skipped as the
-  option's value) leave no command and no code: the push gets no
-  finding at all.
-- **Where seen:** the code and security reviews of the env assignment
-  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
-- **Severity:** medium: unlikely by accident, but it hides any command.
-- **Fix:** in env's loop, take the rest of `-S<code>`, of a cluster
-  ending in `S` (or its next word), and of `--split-string=<code>` as
-  code, with a test each. Tooling hand PR.
-
 ### audit_run: `cd` through a wrapper is taken as a real `cd`
 
 - **What goes wrong:** `unwrap()` strips `env`, `timeout`, `nice` and
@@ -218,44 +133,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** in `_simple`, keep the cwd for `cd`/`pushd` when `given`
   started with an external wrapper (anything but `command` or
   `builtin`), with a test. Tooling hand PR.
-
-### audit_run: `export "$N=x"` still leaves git as scratch
-
-- **What goes wrong:** `export "$N=x"` and `export {GIT_DIR,X}=x` set a
-  variable the audit can't name. The first is a warning only, the
-  second nothing, and in both the git after it still counts as scratch
-  git, though the variable may be `GIT_DIR` (`N=GIT_DIR; export
-  "$N=<worktree>/.git"; git reset --hard HEAD~3` in a scratch worktree
-  passes). The env form (`env "$N=x" git …`) was fixed in
-  fix/audit-env-assignment.
-- **Where seen:** the code and security reviews of the env assignment
-  fix (fix/audit-env-assignment), 2026-12-10. It predates that fix.
-- **Severity:** medium: it lets git act on the real repository from a
-  scratch worktree with only a warning.
-- **Fix:** for an export name `UNREAD_NAME` matches, warn, and keep a
-  placeholder `GIT_*` variable in the tracked environment until the
-  agent's shell ends, so `plain_git` is false; with a test each.
-  Tooling hand PR.
-
-### audit_run: `GIT_TRACE=<path>` writes a file unseen
-
-- **What goes wrong:** `GIT_TRACE`, `GIT_TRACE2`, `GIT_TRACE_PACKET`
-  and the other trace variables set to an absolute path make git
-  create that file and append its trace to it. The write check doesn't
-  see it, so any agent, a review included, writes anywhere unflagged:
-  outside the worktree and `out`, and in it, a protected path included
-  (`GIT_TRACE=<worktree>/Makefile`). The trace echoes git's arguments,
-  so one holding newlines writes whole lines of the agent's choosing
-  (`--grep="$(printf 'x\nKEY=value\ny')"` writes the line
-  `KEY=value`).
-- **Where seen:** while writing the git config audit fix
-  (fix/audit-git-config), 2026-12-10.
-- **Severity:** medium: an append of lines the agent can choose, to
-  any file, protected ones included; it takes a deliberate command.
-- **Fix:** wherever a `GIT_TRACE*` variable is set (a test or `make`
-  may run git), take a value that is an absolute path, or
-  `af_unix:<path>` for the `GIT_TRACE2` ones, as a write target,
-  checked like a redirect's. Tooling hand PR.
 
 ### An edit of an older message in an unopened thread marks it unread
 
