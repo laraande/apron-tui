@@ -13,7 +13,7 @@ SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store 
 .PHONY: help check lint hooktest nits conform handcheck worktree pi
 
 help:
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make nits                 every nit pattern's sightings, most first; \"due\" = open at three (docs/review/)"
@@ -29,6 +29,7 @@ help:
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
 check:
+	python3 -I -B .claude/hooks/md_line_length.py origin/main
 	@files=$$(gofmt -l $$(git ls-files '*.go')); if [ -n "$$files" ]; then echo "gofmt needed:"; echo "$$files"; exit 1; fi
 	go mod tidy
 	git diff --exit-code go.mod go.sum

@@ -132,7 +132,7 @@ Then by area:
 | hand-check runner (`tools/handcheck`, `handcheck/handcheck.conf`) | `handcheck/README.md` | `go test ./tools/...`; `make handcheck` on one scenario |
 | Pages and health (`tools/pages-index`, `tools/repo-health`) | `tools/README.md` | `go test ./tools/...`; build the page once |
 | CI (`.github/`) | CLAUDE.md's CI paragraph; the workflow file | actionlint, or a dispatch run on the branch |
-| docs (top-level `*.md`, `docs/*.md`) | the guide, and the places that cite it (docs/review/STANDARDS.md, Docs) | the docs fast path: `go test ./internal/archtest` and the commands `.github/scripts/docs-only.sh origin/main HEAD` prints after `true` (full checks when it prints `false`) |
+| docs (top-level `*.md`, `docs/*.md`) | the guide, and the places that cite it (docs/review/STANDARDS.md, Docs) | the docs fast path: `go test ./internal/archtest`, the commands `.github/scripts/docs-only.sh origin/main HEAD` prints after `true`, and `python3 -I -B .claude/hooks/md_line_length.py origin/main` (full checks when `docs-only.sh` prints `false`) |
 
 Say in a few lines what the entry asks and which files the fix changes,
 then start step 4 without waiting, unless step 5 applies.
