@@ -135,7 +135,9 @@ class DocsOnlyTest(unittest.TestCase):
     def test_full_ci_docs_are_not(self):
         # README.md, and the rules the guides give agents, keep the full CI.
         for path in ("README.md", "CONTRIBUTING.md", "MAINTAINING.md",
-                     "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md"):
+                     "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md",
+                     # Test data under a planning folder: the `full` line comes first.
+                     "docs/chain/testdata/a.md", "docs/review/testdata/a.md"):
             with self.subTest(path=path):
                 self.setUp()
                 self.assertDocsOnly(False, files=[path])

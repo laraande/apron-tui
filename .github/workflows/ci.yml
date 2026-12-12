@@ -104,7 +104,7 @@ jobs:
         # The commands docs-coupled.txt (the default branch's, as the
         # classifier) gives the planning files this pull request changes,
         # such as the pages-index tests for docs/PLAN.md: one a line, each
-        # once, with no stdin.
+        # distinct command once, with no stdin.
         if: needs.changes.outputs.tests != ''
         env:
           TESTS: ${{ needs.changes.outputs.tests }}

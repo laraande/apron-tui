@@ -6,16 +6,23 @@
 # path (`*` also matches `/`), then, after spaces, what a pull request
 # changing that file runs besides archtest: `full`, the full CI, or one
 # shell command, the tests that read it. A pull request whose Markdown
-# all has commands runs each command once, in the docs job; one `full`
-# file (or a line with no command) runs the full CI. The first line that
-# matches a path is the one used. Blank lines and lines starting with #
-# are skipped.
+# is each unlisted or on a line with a command runs each distinct
+# command once, in the docs job (two commands that share a test, such as
+# docs/PLAN.md's and docs/health/*'s, both run it); one `full` file (or
+# a line with no command) runs the full CI. The first line that matches
+# a path is the one used, so the `full` catch-alls come first. Blank
+# lines and lines starting with # are skipped.
 #
 # TestCoupledCommands (internal/archtest) fails when a line names no
 # command, or when a Go package reads a doc whose command neither is
 # `full` nor names that package (./<dir>). It cannot see the Python
 # tests, so add theirs by hand; the full CI on every push to main
 # catches one that was missed.
+
+# Test data: which tests read it varies (first, so no
+# command line below shadows it).
+testdata/*              full
+*/testdata/*            full
 
 # Instructions Claude Code reads (other tooling docs, such as .github/
 # and tools/ READMEs, instruct nobody and stay docs-only).
@@ -43,6 +50,3 @@ docs/briefs/M2.3d2.md   python3 -I -B -m unittest discover -s .claude/chain -p t
 # of docs/review/; test_nits.py checks the real review files.
 docs/chain/*            python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
 docs/review/*           python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
-# Test data: which tests read it varies.
-testdata/*              full
-*/testdata/*            full

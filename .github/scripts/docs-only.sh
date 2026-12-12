@@ -9,7 +9,7 @@
 # docs-coupled.txt (next to this script) or on one whose command is not
 # `full` (the first line that matches it counts; a line with no command
 # is `full`). Such a pull request runs internal/archtest and those
-# commands, each once, in the order of the files: ci.yml's docs job,
+# distinct commands, each once, in the order of the files: ci.yml's docs job,
 # CodeQL skipped, and .claude/hooks/mark-ready.sh locally.
 set -eu
 if [ $# -ne 2 ]; then
