@@ -1662,11 +1662,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     (`https://link.apron.chat/#server=…`, `apron:?server=…`) as "not an
     address".
 - **Proposal:** the N116 sentence; the guard and its test dropped,
-  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`. The invite link goes with the
-  link work (M3 `o`), as #149 decided; split it into its own entry then.
+  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`. The
+  invite link goes with the link work (M3 `o`), as #149 decided; split
+  it into its own entry then.
 - **Why later:** it was to go beside the M2.4 slices; no slice took it.
 - **Done when:** N116 has the sentence, the guard and its test are
-  gone with the `\r\n` case in their place, and the invite link is built or has its own entry.
+  gone with the `\r\n` case in their place, and the invite link is
+  built or has its own entry.
 
 ### Doc cites in the chain's code, and the builder's protected list
 

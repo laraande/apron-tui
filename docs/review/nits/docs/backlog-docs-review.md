@@ -9,3 +9,4 @@
 - 7 fixed [rule-scope-names-some-kinds]: tools-session's area table had no docs row for the new `docs/<slug>` items
 - 8 fixed [list-names-rule-reads-complete]: CONTRIBUTING's claim command left out `fix/<slug>`
 - 9 fixed [backlog-item-filed-under-section]: the width entry, now "any time", still needed Ghostty measured to be done
+- 10 fixed [edited-markdown-lines-left-unwrapped]: the `/add-server` chore entry's edited Proposal and Done when lines left unwrapped
