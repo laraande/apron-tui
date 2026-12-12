@@ -117,8 +117,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `make check` (CI's checks, at CI's versions) passes before a PR opens;
   on a Mac, so does `GOOS=linux go vet ./...`. A docs-only PR
   (`.github/scripts/docs-only.sh`: only `*.md` files that
-  `docs-coupled.txt` doesn't list) runs `go test ./internal/archtest`
-  instead, as CI does; `mark-ready.sh` picks which.
+  `docs-coupled.txt` doesn't list, or lists with their tests) runs
+  `go test ./internal/archtest` and those tests instead, as CI does;
+  `mark-ready.sh` picks which.
 - Sign-in conformance: `make conform` (needs uv) before every PR; it runs
   the tests only if the branch changes the sign-in paths. What it checks,
   the expected result, and what to do on a failure: `docs/CONFORMANCE.md`.

@@ -26,8 +26,9 @@ concurrency:
 
 jobs:
   # A docs-only pull request (.github/scripts/docs-only.sh: every changed
-  # file a *.md that no test outside internal/archtest reads) runs the docs
-  # job alone; everything else runs test, lint, vulncheck and build. The
+  # file a *.md that no test outside internal/archtest reads, or one that
+  # docs-coupled.txt gives the commands of the tests that read it) runs the
+  # docs job alone; everything else runs test, lint, vulncheck and build. The
   # ruleset requires ci-ok, which passes when every job of the chosen path
   # passed: a matrix job skipped by its `if` reports its unexpanded name
   # (`test (${{ matrix.os }})`), so the named jobs cannot be required.
@@ -35,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
+      tests: ${{ steps.classify.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -51,22 +53,35 @@ jobs:
         # come from the default branch, never from the pull request (which
         # could edit them), and the change is measured from that branch, so
         # a pull request retargeted later (an `edited` event, which runs
-        # nothing) was already judged against it. Anything but `true` from
-        # the script (an error included) runs the full CI.
+        # nothing) was already judged against it. Anything but `true` on
+        # the script's first line (an error included) runs the full CI.
+        # The lines after it, the tests of the planning files the pull
+        # request changes (docs-coupled.txt), are the tests output, which
+        # ci.yml's docs job runs.
         run: |
           docs_only=false
+          tests=
           if [ "$EVENT" = pull_request ]; then
             base="origin/$DEFAULT_BRANCH"
             dir="$RUNNER_TEMP/docs-only"
             mkdir -p "$dir"
             if git show "$base:.github/scripts/docs-only.sh" > "$dir/docs-only.sh" &&
               git show "$base:.github/scripts/docs-coupled.txt" > "$dir/docs-coupled.txt" &&
-              out=$(sh "$dir/docs-only.sh" "$base" "$HEAD_SHA") && [ "$out" = true ]; then
+              out=$(sh "$dir/docs-only.sh" "$base" "$HEAD_SHA") &&
+              [ "$(printf '%s\n' "$out" | sed -n 1p)" = true ]; then
               docs_only=true
+              tests=$(printf '%s\n' "$out" | sed 1d)
             fi
           fi
           echo "docs-only: $docs_only"
+          if [ -n "$tests" ]; then printf 'tests:\n%s\n' "$tests"; fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          delim="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          {
+            echo "tests<<$delim"
+            if [ -n "$tests" ]; then printf '%s\n' "$tests"; fi
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
 
   docs:
     needs: changes
@@ -85,6 +100,24 @@ jobs:
         # sign-in paths of docs/CONFORMANCE.md, and that docs-coupled.txt
         # lists every doc another test reads.
         run: go test ./internal/archtest
+      - name: tests that read the changed docs
+        # The commands docs-coupled.txt (the default branch's, as the
+        # classifier) gives the planning files this pull request changes,
+        # such as the pages-index tests for docs/PLAN.md: one a line, each
+        # distinct command once, with no stdin.
+        if: needs.changes.outputs.tests != ''
+        env:
+          TESTS: ${{ needs.changes.outputs.tests }}
+        run: |
+          while IFS= read -r cmd; do
+            if [ -n "$cmd" ]; then
+              echo "::group::$cmd"
+              sh -c "$cmd" </dev/null
+              echo "::endgroup::"
+            fi
+          done <<EOF
+          $TESTS
+          EOF
 
   ci-ok:
     # The one check the ruleset requires (with CodeQL's codeql-ok). It runs

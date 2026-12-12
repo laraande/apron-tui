@@ -1,35 +1,52 @@
-# Markdown paths that are not docs-only: a pull request that changes one
-# runs the full CI, as code does (.github/scripts/docs-only.sh). Every
-# other *.md runs only internal/archtest (ci.yml's docs job).
+# Markdown paths a test outside internal/archtest reads, or that must
+# run the full CI (.github/scripts/docs-only.sh). Every other *.md runs
+# only internal/archtest (ci.yml's docs job).
 #
-# One shell case pattern a line, matched against the repo-relative path;
-# `*` also matches `/`. Blank lines and lines starting with # are skipped.
+# One line each: a shell case pattern, matched against the repo-relative
+# path (`*` also matches `/`), then, after spaces, what a pull request
+# changing that file runs besides archtest: `full`, the full CI, or one
+# shell command, the tests that read it. A pull request whose Markdown
+# is each unlisted or on a line with a command runs each distinct
+# command once, in the docs job (two commands that share a test, such as
+# docs/PLAN.md's and docs/health/*'s, both run it); one `full` file (or
+# a line with no command) runs the full CI. The first line that matches
+# a path is the one used, so the `full` catch-alls come first. Blank
+# lines and lines starting with # are skipped.
+#
+# TestCoupledCommands (internal/archtest) fails when a line names no
+# command, or when a Go package reads a doc whose command neither is
+# `full` nor names that package (./<dir>). It cannot see the Python
+# tests, so add theirs by hand; the full CI on every push to main
+# catches one that was missed.
+
+# Test data: which tests read it varies (first, so no
+# command line below shadows it).
+testdata/*              full
+*/testdata/*            full
 
 # Instructions Claude Code reads (other tooling docs, such as .github/
 # and tools/ READMEs, instruct nobody and stay docs-only).
-CLAUDE.md
-*/CLAUDE.md
-.claude/*
+CLAUDE.md               full
+*/CLAUDE.md             full
+.claude/*               full
 # The guides: how work is claimed, reviewed and merged (agents follow
 # them, and push-gate.py protects them as it does .claude/).
-CONTRIBUTING.md
-MAINTAINING.md
+CONTRIBUTING.md         full
+MAINTAINING.md          full
 
 # Read by a test outside internal/archtest. TestCoupledDocsListed
 # (internal/archtest) fails when a Go file names a repo .md file, or a
-# directory holding one, that no line here matches. It cannot see the
-# Python tests, so add theirs by hand; the full CI on every push to main
-# catches one that was missed.
-README.md
-docs/PLAN.md
-docs/TERMINALS.md
-docs/health/*
-docs/journal/*
-# Python: .claude/chain/test_proposals.py checks the real ledger,
-# test_nits.py the real review files, and test_check_validation.py
-# prepares a run from a real brief.
-docs/chain/*
-docs/review/*
-docs/briefs/M2.3d2.md
-testdata/*
-*/testdata/*
+# directory holding one, that no line here matches.
+# README.md: the user guide (TestReadmeSettings) keeps the full CI.
+README.md               full
+docs/TERMINALS.md       go test ./internal/ui
+# docs/PLAN.md: also test_check_validation.py, which prepares a run from
+# the real plan and docs/briefs/M2.3d2.md.
+docs/PLAN.md            go test ./tools/pages-index && python3 -I -B -m unittest discover -s .claude/chain -p test_check_validation.py
+docs/health/*           go test ./tools/pages-index
+docs/journal/*          go test ./tools/pages-index
+docs/briefs/M2.3d2.md   python3 -I -B -m unittest discover -s .claude/chain -p test_check_validation.py
+# test_proposals.py checks the real ledger, which names the nit patterns
+# of docs/review/; test_nits.py checks the real review files.
+docs/chain/*            python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
+docs/review/*           python3 -I -B -m unittest discover -s .claude/chain -p test_proposals.py && python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py

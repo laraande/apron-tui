@@ -1389,14 +1389,16 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 ### Docs that tests read, generated or checked as docs
 
-- **What:** a docs-only pull request runs only `internal/archtest` in CI
-  (`.github/scripts/docs-only.sh`), so every doc another test reads is
-  listed in `.github/scripts/docs-coupled.txt` and gets the full CI:
-  README.md (`TestReadmeSettings`), docs/TERMINALS.md
+- **What:** a docs-only pull request runs `internal/archtest` in CI
+  (`.github/scripts/docs-only.sh`), plus the tests of each doc listed
+  in `.github/scripts/docs-coupled.txt` that it changes (or the full
+  CI, for a `full` line such as README.md), so every doc another test
+  reads is listed there: README.md
+  (`TestReadmeSettings`), docs/TERMINALS.md
   (`TestTerminalsDoc`), docs/PLAN.md and docs/journal/ (pages-index's
   `TestRealPlan`, `TestRealNotes`), docs/health/, docs/chain/
-  (test_proposals.py), and docs/briefs/M2.3d2.md
-  (test_check_validation.py). These docs and their tests depend on each other:
+  (test_proposals.py), docs/review/ (test_nits.py), and
+  docs/briefs/M2.3d2.md (test_check_validation.py). These docs and their tests depend on each other:
   an edit to the doc can break a test in another package.
 - **Proposal:** for each, either generate the part a test checks (the
   recordings table of TERMINALS.md and README's settings keys, written
@@ -1408,28 +1410,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** decided 2026-12-11 with the docs CI fast path, which
   ships with the list; the refactor touches `internal/ui`,
   `internal/config` and `tools/pages-index`.
-- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/` and
-  test data, and `TestCoupledDocsListed` still passes.
-
-### Planning files run only the tests that read them
-
-- **What:** a pull request that changes only Markdown, but a file some
-  test reads (`docs/PLAN.md`, `docs/chain/`, `docs/review/`), runs
-  the full CI (tests on both arches, lint, vulncheck, builds, CodeQL,
-  about 3 minutes) though only one or two tests read what changed.
-- **Proposal:** give each pattern in `.github/scripts/docs-coupled.txt`
-  the test command that reads it (`docs/PLAN.md`: the pages-index,
-  repo-health and render tests; the ledgers: their Python tests), and
-  have CI's docs job run the commands of the files a PR changes, with
-  archtest; `ci-ok` counts it as now. `CLAUDE.md`, `.claude/` and
-  `README.md` keep the full CI. An interim step to "Docs that tests
-  read, generated or checked as docs" (above), which removes the need
-  once done.
-- **Why later:** low priority: it saves about 2 minutes on a
-  planning-only PR, and fewer PRs touch shared files once nits move.
-- **Done when:** a PR changing only `docs/PLAN.md` runs only the tests
-  that read it and archtest, and a test checks that every coupled
-  pattern names a command.
+- **Done when:** docs-coupled.txt lists only CLAUDE.md, `.claude/`,
+  CONTRIBUTING.md, MAINTAINING.md and test data (the `full` lines that
+  no test reads), and `TestCoupledDocsListed` and `TestCoupledCommands` still
+  pass.
 
 ### The slice-build fixer makes its scratch checkout with worktree.py
 

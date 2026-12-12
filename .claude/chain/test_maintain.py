@@ -16,10 +16,10 @@ NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
 DAY = 86400
 
 COUPLED = """# comment
-CLAUDE.md
-.claude/*
-docs/PLAN.md
-docs/review/*
+CLAUDE.md full
+.claude/*	full
+docs/PLAN.md   go test ./tools/pages-index
+docs/review/*  python3 -I -B -m unittest discover -s .claude/chain -p test_nits.py
 """
 
 BACKLOG = """# Backlog

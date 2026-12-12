@@ -55,9 +55,42 @@ func TestCoupledDocsListed(t *testing.T) {
 	}
 }
 
+// TestCoupledCommands fails when a line of docs-coupled.txt names no
+// command, or when a Go package reads a doc whose line (the first that
+// matches it, as docs-only.sh takes) neither runs the full CI nor names
+// the package (./<dir>) in its command: a docs-only pull request changing
+// that doc would skip the test that reads it.
+func TestCoupledCommands(t *testing.T) {
+	files := sourceFiles(t)
+	list, err := os.ReadFile(filepath.Join(repoRoot(t), coupledList))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := coupledLines(t, string(list))
+	for _, l := range lines {
+		if l.command == "" {
+			t.Errorf("%s: %q names no command (the tests that read it, or full)", coupledList, l.pattern)
+		}
+	}
+	for _, r := range docReads(t, files) {
+		pkg := "./" + path.Dir(r.pos.Filename)
+		for _, md := range r.docs {
+			i := slices.IndexFunc(lines, func(l coupledLine) bool { return l.re.MatchString(md) })
+			if i < 0 {
+				continue // TestCoupledDocsListed reports it
+			}
+			l := lines[i]
+			if l.command != "full" && !slices.Contains(strings.Fields(l.command), pkg) {
+				t.Errorf("%s: %q reads %s, but its line in %s (%s) runs %q, which does not name %s",
+					r.pos, r.lit, md, coupledList, l.pattern, l.command, pkg)
+			}
+		}
+	}
+}
+
 // TestCoupledPatterns pins the translation of the shell case patterns.
 func TestCoupledPatterns(t *testing.T) {
-	ps := coupledPatterns(t, "# c\n\n  README.md  \ndocs/chain/*\n*/testdata/*\na?.md\n")
+	ps := coupledPatterns(t, "# c\n\n  README.md  full \ndocs/chain/*\tmake hooktest\n*/testdata/*\na?.md go test ./x\n")
 	match := func(p string) bool {
 		return slices.ContainsFunc(ps, func(re *regexp.Regexp) bool { return re.MatchString(p) })
 	}
@@ -66,9 +99,20 @@ func TestCoupledPatterns(t *testing.T) {
 			t.Errorf("%s: not matched", p)
 		}
 	}
-	for _, p := range []string{"docs/README.md", "README.mdx", "docs/chainx/a.md", "testdata/a.md", "abc.md", "a.md", "# c"} {
+	for _, p := range []string{"docs/README.md", "README.mdx", "docs/chainx/a.md", "testdata/a.md", "abc.md", "a.md", "# c",
+		"README.md  full", "full", "make"} {
 		if match(p) {
 			t.Errorf("%s: matched", p)
+		}
+	}
+	got := coupledLines(t, "README.md  full \ndocs/chain/*\tmake  hooktest\n*/testdata/*\n")
+	want := [][2]string{{"README.md", "full"}, {"docs/chain/*", "make  hooktest"}, {"*/testdata/*", ""}}
+	if len(got) != len(want) {
+		t.Fatalf("%d lines, want %d: %v", len(got), len(want), got)
+	}
+	for i, l := range got {
+		if [2]string{l.pattern, l.command} != want[i] {
+			t.Errorf("line %d: %q %q, want %q", i, l.pattern, l.command, want[i])
 		}
 	}
 }
@@ -86,16 +130,29 @@ func TestPathLike(t *testing.T) {
 	}
 }
 
-// coupledPatterns turns each pattern line of docs-coupled.txt (trimmed;
-// blank and # lines skipped, as docs-only.sh does) into an anchored
-// regexp where * matches any run, / included, and ? one character.
-func coupledPatterns(t *testing.T, list string) []*regexp.Regexp {
+// coupledLine is one line of docs-coupled.txt: a shell case pattern, as
+// an anchored regexp where * matches any run, / included, and ? one
+// character, and the command that the rest of the line gives (trimmed;
+// "full" for the full CI).
+type coupledLine struct {
+	pattern, command string
+	re               *regexp.Regexp
+}
+
+// coupledLines parses docs-coupled.txt as docs-only.sh does: each line
+// trimmed, blank and # lines skipped, the pattern up to the first space
+// or tab.
+func coupledLines(t *testing.T, list string) []coupledLine {
 	t.Helper()
-	var out []*regexp.Regexp
+	var out []coupledLine
 	for line := range strings.Lines(list) {
-		p := strings.TrimSpace(line)
-		if p == "" || strings.HasPrefix(p, "#") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
 			continue
+		}
+		p, cmd := line, ""
+		if i := strings.IndexAny(line, " \t"); i >= 0 {
+			p, cmd = line[:i], strings.TrimSpace(line[i:])
 		}
 		if strings.ContainsAny(p, `[]\`) {
 			t.Fatalf("%s: %q: only * and ? are supported", coupledList, p)
@@ -103,10 +160,20 @@ func coupledPatterns(t *testing.T, list string) []*regexp.Regexp {
 		re := regexp.QuoteMeta(p)
 		re = strings.ReplaceAll(re, `\*`, `.*`)
 		re = strings.ReplaceAll(re, `\?`, `.`)
-		out = append(out, regexp.MustCompile("^"+re+"$"))
+		out = append(out, coupledLine{p, cmd, regexp.MustCompile("^" + re + "$")})
 	}
 	if len(out) == 0 {
 		t.Fatalf("%s: no patterns", coupledList)
+	}
+	return out
+}
+
+// coupledPatterns is the patterns of coupledLines.
+func coupledPatterns(t *testing.T, list string) []*regexp.Regexp {
+	t.Helper()
+	var out []*regexp.Regexp
+	for _, l := range coupledLines(t, list) {
+		out = append(out, l.re)
 	}
 	return out
 }

@@ -104,6 +104,11 @@ class DocsOnlyTest(unittest.TestCase):
         self.repo.change(**change)
         self.assertEqual(self.classify(), "true" if want else "false", change)
 
+    def assertRuns(self, commands, **change):
+        """The change is docs-only, and runs these test commands (in order)."""
+        self.repo.change(**change)
+        self.assertEqual(self.classify().split("\n"), ["true", *commands], change)
+
     def test_docs_only_changes(self):
         self.assertDocsOnly(True, files=["docs/BACKLOG.md", "docs/new.md", "docs/sub/x.md"], remove=["NOTES.md"])
 
@@ -127,19 +132,34 @@ class DocsOnlyTest(unittest.TestCase):
                 self.setUp()
                 self.assertDocsOnly(False, files=[path])
 
-    def test_docs_read_by_tests_are_not(self):
-        for path in ("README.md", "docs/PLAN.md", "docs/TERMINALS.md", "docs/health/2026-12-04-m2.2.md", "docs/journal/x.md",
-                     "docs/chain/nits.md", "docs/chain/proposals.md", "docs/briefs/M2.3d2.md",
-                     # read by test_nits.py, and the rules the guides give agents
-                     "docs/review/STANDARDS.md", "docs/review/nits/fix/x.md", "docs/review/patterns/a.md",
-                     "CONTRIBUTING.md", "MAINTAINING.md",
-                     "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md"):
+    def test_full_ci_docs_are_not(self):
+        # README.md, and the rules the guides give agents, keep the full CI.
+        for path in ("README.md", "CONTRIBUTING.md", "MAINTAINING.md",
+                     "testdata/a.md", "tools/repo-health/testdata/notes.md", "internal/ui/testdata/x/y.md",
+                     # Test data under a planning folder: the `full` line comes first.
+                     "docs/chain/testdata/a.md", "docs/review/testdata/a.md"):
             with self.subTest(path=path):
                 self.setUp()
                 self.assertDocsOnly(False, files=[path])
 
-    def test_deleting_a_coupled_doc_is_not(self):
-        self.assertDocsOnly(False, remove=["docs/TERMINALS.md"])
+    def test_planning_files_run_the_tests_that_read_them(self):
+        cmds = list_commands()
+        for path, pattern in (("docs/PLAN.md", "docs/PLAN.md"), ("docs/TERMINALS.md", "docs/TERMINALS.md"),
+                              ("docs/health/2026-12-04-m2.2.md", "docs/health/*"), ("docs/journal/x.md", "docs/journal/*"),
+                              ("docs/chain/nits.md", "docs/chain/*"), ("docs/chain/proposals.md", "docs/chain/*"),
+                              ("docs/briefs/M2.3d2.md", "docs/briefs/M2.3d2.md"),
+                              ("docs/review/STANDARDS.md", "docs/review/*"), ("docs/review/nits/fix/x.md", "docs/review/*"),
+                              ("docs/review/patterns/a.md", "docs/review/*")):
+            with self.subTest(path=path):
+                self.setUp()
+                self.assertNotIn(cmds[pattern], ("", "full"))
+                self.assertRuns([cmds[pattern]], files=[path, "docs/BACKLOG.md"])
+
+    def test_deleting_a_planning_file_runs_its_tests(self):
+        self.assertRuns([list_commands()["docs/TERMINALS.md"]], remove=["docs/TERMINALS.md"])
+
+    def test_deleting_a_full_ci_doc_is_not(self):
+        self.assertDocsOnly(False, remove=["README.md"])
 
     def test_rename_counts_both_sides(self):
         # Without --no-renames, a.go -> a.md would list only a.md.
@@ -174,6 +194,45 @@ class DocsOnlyTest(unittest.TestCase):
                 self.assertEqual(r.stdout, "")
                 self.assertIn("docs-only.sh", r.stderr)
 
+    def with_list(self, text):
+        """docs-only.sh in a folder of its own (outside the repo), next to this docs-coupled.txt."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = tmp.name
+        shutil.copy(DOCS_ONLY, d)
+        with open(os.path.join(d, "docs-coupled.txt"), "w") as f:
+            f.write(text)
+        return os.path.join(d, "docs-only.sh")
+
+    def classify_with(self, text, files):
+        script = self.with_list(text)
+        self.repo.write({p: "x %s\n" % p for p in files})
+        self.repo.commit("change")
+        r = subprocess.run([script, self.repo.base, "HEAD"], cwd=self.repo.root, env=self.repo.env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    LIST = ("# comment\n\n  FULL.md   full\nnocmd.md\na/x.md full\na/*  cmd-a\n"
+            "b/*\tcmd b 'two words'  \nc/*  cmd-a\n")
+
+    def test_commands_once_each_in_file_order(self):
+        self.assertEqual(self.classify_with(self.LIST, ["b/z.md", "c/y.md", "a/w.md", "other.md"]),
+                         ["true", "cmd-a", "cmd b 'two words'"])
+
+    def test_a_doc_no_line_lists_runs_nothing_more(self):
+        self.assertEqual(self.classify_with(self.LIST, ["other.md"]), ["true"])
+
+    def test_full_or_no_command_runs_the_full_ci(self):
+        for files in (["FULL.md"], ["nocmd.md"], ["a/w.md", "FULL.md"], ["a/w.md", "main.go"]):
+            with self.subTest(files=files):
+                self.setUp()
+                self.assertEqual(self.classify_with(self.LIST, files), ["false"])
+
+    def test_the_first_matching_line_wins(self):
+        # a/x.md is `full` above `a/*`.
+        self.assertEqual(self.classify_with(self.LIST, ["a/x.md"]), ["false"])
+
     def test_missing_pattern_file_exits_2(self):
         d = os.path.join(self.tmp.name, "bin")
         os.mkdir(d)
@@ -183,6 +242,17 @@ class DocsOnlyTest(unittest.TestCase):
                            cwd=self.repo.root, env=self.repo.env, capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn("docs-coupled.txt", r.stderr)
+
+
+def list_commands():
+    """The real docs-coupled.txt: pattern -> command (the rest of its line)."""
+    out = {}
+    for line in read(os.path.join(SCRIPTS, "docs-coupled.txt")).splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            pat, *cmd = re.split(r"\s+", line, maxsplit=1)
+            out.setdefault(pat, cmd[0] if cmd else "")
+    return out
 
 
 def step_run(workflow, marker):
@@ -204,6 +274,27 @@ def changes_job(workflow):
     text = read(os.path.join(REPO, ".github", "workflows", workflow))
     m = re.search(r"^  changes:\n(?:(?:    .*)?\n)+", text, re.M)
     return m.group(0)
+
+
+def parse_outputs(text):
+    """A $GITHUB_OUTPUT file: name=value lines and name<<DELIM blocks."""
+    out, lines = {}, text.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if "<<" in line and ("=" not in line or line.index("<<") < line.index("=")):
+            name, delim = line.split("<<", 1)
+            body = []
+            while lines[i] != delim:
+                body.append(lines[i])
+                i += 1
+            i += 1
+            out[name] = "\n".join(body)
+        elif "=" in line:
+            name, value = line.split("=", 1)
+            out[name] = value
+    return out
 
 
 def classify_step(workflow):
@@ -256,6 +347,30 @@ class GateTest(unittest.TestCase):
                 self.assertFalse(self.gate("codeql.yml", **{**docs, "CHANGES": bad}))
 
 
+class DocsTestsStepTest(unittest.TestCase):
+    """ci.yml's docs job runs each command of the changes job's tests output."""
+
+    STEP = "- name: tests that read the changed docs"
+
+    def run_step(self, tests):
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "log")
+            r = subprocess.run(["bash", "-e", "-c", step_run("ci.yml", self.STEP)], cwd=d,
+                               env={**clean_env(), "TESTS": tests.replace("LOG", log)}, capture_output=True, text=True)
+            return r.returncode, (read(log).splitlines() if os.path.exists(log) else [])
+
+    def test_runs_each_command(self):
+        self.assertEqual(self.run_step("echo 'one two' >> LOG\necho three >> LOG"), (0, ["one two", "three"]))
+
+    def test_a_failing_command_fails_the_step(self):
+        code, ran = self.run_step("false\necho after >> LOG")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(ran, [])
+
+    def test_no_commands(self):
+        self.assertEqual(self.run_step(""), (0, []))
+
+
 class ClassifyStepTest(unittest.TestCase):
     """The changes job's classify step, in ci.yml and codeql.yml, run on scratch repos.
 
@@ -281,7 +396,7 @@ class ClassifyStepTest(unittest.TestCase):
         self.temp = os.path.join(self.tmp.name, "runner")
         os.mkdir(self.temp)
 
-    def classify(self, workflow="ci.yml", event="pull_request"):
+    def classify(self, workflow="ci.yml", event="pull_request", outputs=False):
         out = os.path.join(self.tmp.name, "output")
         open(out, "w").close()
         env = {**self.repo.env, "EVENT": event, "DEFAULT_BRANCH": "main", "HEAD_SHA": self.repo.rev("HEAD"),
@@ -289,7 +404,24 @@ class ClassifyStepTest(unittest.TestCase):
         r = subprocess.run(["bash", "-e", "-c", classify_step(workflow)], cwd=self.repo.root, env=env,
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+        if outputs:
+            return parse_outputs(read(out))
         return re.findall(r"^docs_only=(.*)$", read(out), re.M)
+
+    def test_tests_output(self):
+        # main's list gives docs/TERMINALS.md two commands' worth of line.
+        self.repo.git("switch", "-q", "main")
+        self.repo.write({".github/scripts/docs-coupled.txt":
+                         "docs/TERMINALS.md  go test ./internal/ui && echo 'a b'\ndocs/chain/*  make hooktest\n"})
+        self.repo.commit("list")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.repo.git("switch", "-q", "-C", "work")
+        self.repo.change(files=["docs/TERMINALS.md", "docs/chain/nits.md", "docs/BACKLOG.md"])
+        self.assertEqual(self.classify(outputs=True),
+                         {"docs_only": "true", "tests": "go test ./internal/ui && echo 'a b'\nmake hooktest"})
+        self.repo.change(files=["main.go"])
+        self.assertEqual(self.classify(outputs=True), {"docs_only": "false", "tests": ""})
+        self.assertEqual(self.classify(outputs=True, event="push"), {"docs_only": "false", "tests": ""})
 
     def test_both_workflows_classify_alike(self):
         # The whole changes job (checkout, env, step), not only the script.
@@ -375,6 +507,36 @@ class MarkReadyTest(unittest.TestCase):
         self.assertEqual(calls, ["go GOOS= test ./internal/archtest"])
         self.assertEqual(marked, self.repo.rev("HEAD"))
         self.assertIn("docs-only", r.stdout)
+
+    def use_list(self, text):
+        self.repo.write({".github/scripts/docs-coupled.txt": text})
+        self.repo.commit("list")
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def test_planning_branch_runs_archtest_and_its_tests(self):
+        self.use_list("docs/PLAN.md  go test ./tools/x\ndocs/chain/*  make hooktest\nREADME.md full\n")
+        self.repo.change(files=["docs/PLAN.md", "docs/chain/nits.md"])
+        r, calls, marked = self.mark()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, ["go GOOS= test ./internal/archtest", "go GOOS= test ./tools/x", "make GOOS= hooktest"])
+        self.assertEqual(marked, self.repo.rev("HEAD"))
+        self.assertIn("go test ./tools/x", r.stdout)
+
+    def test_failing_planning_test_marks_nothing(self):
+        self.use_list("docs/PLAN.md  make hooktest && go test ./tools/x\n")
+        self.repo.change(files=["docs/PLAN.md"])
+        r, calls, marked = self.mark(FAIL_GO="1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(calls, ["go GOOS= test ./internal/archtest"])
+        self.assertIsNone(marked)
+        os.remove(self.log)
+        # archtest passes, the list's own go test fails
+        with open(os.path.join(self.bin, "go"), "w") as f:
+            f.write('#!/bin/sh\necho "go $*" >> "%s"\n[ "$2" = ./internal/archtest ]\n' % self.log)
+        r, calls, marked = self.mark()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(calls, ["go test ./internal/archtest", "make GOOS= hooktest", "go test ./tools/x"])
+        self.assertIsNone(marked)
 
     def test_other_branch_runs_make_check(self):
         self.repo.change(files=["docs/BACKLOG.md", "main.go"])

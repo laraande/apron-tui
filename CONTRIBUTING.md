@@ -203,11 +203,12 @@ What CI runs depends on what the PR changes:
 | The PR changes | CI runs | About |
 |---|---|---|
 | Only Markdown that `docs-coupled.txt` doesn't list (`docs/BACKLOG.md`, most docs) | `go test ./internal/archtest` | under a minute |
-| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, `docs/review/`) | only the tests that read them *(planned; today the full CI)* | under a minute |
+| Planning files that tests read (`docs/PLAN.md`, `docs/chain/`, `docs/review/`), alone or with the Markdown above | archtest and the tests that read those files | under a minute |
 | Anything else, including `CLAUDE.md`, `.claude/` and `README.md` | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
 
 Which file needs which tests is listed in
-`.github/scripts/docs-coupled.txt`. Two checks are required to merge:
+`.github/scripts/docs-coupled.txt`: each line a path pattern and the
+command of the tests that read it, or `full`. Two checks are required to merge:
 `ci-ok` and `codeql-ok`. Each passes when everything that ran passed;
 work that didn't need to run counts as passed.
 
@@ -276,7 +277,7 @@ entries in `docs/BACKLOG.md` (each removed when done), worked with the
 
    From phase 2 it reads Linear's Triage and Needs decision views
    instead.
-4. **Planning files run only the tests that read them** *(planned, low priority)*:
+4. **Planning files run only the tests that read them** *(done)*:
    `docs-coupled.txt` names a test command for each file, and CI's docs
    job runs those instead of the full CI.
 
