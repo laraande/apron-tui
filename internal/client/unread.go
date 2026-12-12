@@ -128,10 +128,14 @@ type MarkAsk struct {
 // Marked answers a MarkRead, after the Unread events of the rooms it
 // changed: Rooms holds each room whose R moved or whose edited mentions
 // were cleared, with its R now. A room already read to its newest message,
-// with nothing unread, is not in it.
+// with nothing unread, is not in it. Cleared names the rooms of Rooms that
+// showed a mark (an unread count or an edited mention): what the status
+// bar counts (K2 of PR #206's code review); a room whose R moved only past
+// posts of yours is in Rooms, to be saved, and not in Cleared.
 type Marked struct {
-	ID    uint64
-	Rooms map[string]store.LogID
+	ID      uint64
+	Rooms   map[string]store.LogID
+	Cleared map[string]bool
 }
 
 func (Marked) event() {}
@@ -177,14 +181,17 @@ func (s *Session) takeMarks() []MarkAsk {
 func (s *Session) applyMarks(st *sessionState) []Marked {
 	var out []Marked
 	for _, a := range s.takeMarks() {
-		mk := Marked{ID: a.ID, Rooms: map[string]store.LogID{}}
+		mk := Marked{ID: a.ID, Rooms: map[string]store.LogID{}, Cleared: map[string]bool{}}
 		rooms := []string{a.Room}
 		if a.All {
 			rooms = slices.Sorted(maps.Keys(st.reads))
 		}
 		for _, room := range rooms {
-			if r, ok := st.markRead(room); ok {
+			if r, cleared, ok := st.markRead(room); ok {
 				mk.Rooms[room] = r
+				if cleared {
+					mk.Cleared[room] = true
+				}
 			}
 		}
 		out = append(out, mk)
@@ -193,21 +200,23 @@ func (s *Session) applyMarks(st *sessionState) []Marked {
 }
 
 // markRead marks one room read to the newest message the store holds for
-// it (MarkRead), and logs it with why "mark"; false when there was
-// nothing to mark.
-func (st *sessionState) markRead(room string) (store.LogID, bool) {
+// it (MarkRead), and logs it with why "mark"; cleared when the room
+// showed a mark (an unread count or an edited mention); false when there
+// was nothing to mark.
+func (st *sessionState) markRead(room string) (to store.LogID, cleared, ok bool) {
 	rs := st.reads[room]
 	if rs == nil {
-		return 0, false
+		return 0, false, false
 	}
-	to := max(rs.r, st.store.Newest(room))
-	if to == rs.r && rs.count == 0 && len(rs.edited) == 0 {
-		return 0, false
+	to = max(rs.r, st.store.Newest(room))
+	cleared = rs.count > 0 || len(rs.edited) > 0
+	if to == rs.r && !cleared {
+		return 0, false, false
 	}
 	st.note("r-read", "room", room, "from", rs.r, "to", to, "why", "mark", "count", rs.count, "edited", len(rs.edited))
 	rs.read(to)
 	clear(rs.edited)
-	return to, true
+	return to, cleared, true
 }
 
 // takeEdited returns the edited messages drawn since the last call.

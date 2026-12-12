@@ -156,3 +156,27 @@ func TestMarkReadReportsDropped(t *testing.T) {
 		t.Error("an ask after the loop took the others was dropped")
 	}
 }
+
+// K2 of PR #206's code review (the user, 2026-12-11): a room that showed
+// no mark, R behind its newest message only by a post of yours, still
+// has R moved and saved (in Rooms), but is not in Cleared: `/read` there
+// says `nothing unread` and `/read all` does not count it.
+func TestMarkReadClearedOnlyWithMark(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("message", from("110", "a", "ada"))
+		c.Notify("message", from("120", "b", "bob"))
+		markEvents(h)
+		h.s.MarkRead(MarkAsk{ID: 9, All: true})
+		_, marks, _ := markEvents(h)
+		if len(marks) != 1 {
+			t.Fatalf("Marked %+v", marks)
+		}
+		if marks[0].Rooms["a"] != 110 || marks[0].Rooms["b"] != 120 {
+			t.Errorf("Rooms %+v, want both rooms' R saved", marks[0].Rooms)
+		}
+		if !maps.Equal(marks[0].Cleared, map[string]bool{"b": true}) {
+			t.Errorf("Cleared %+v, want only the room that showed a mark", marks[0].Cleared)
+		}
+	})
+}

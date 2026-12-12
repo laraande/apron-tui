@@ -75,7 +75,7 @@ func TestMarkReadOnRows(t *testing.T) {
 			if len(*pages) != before || m.paneOf(m.cur).view.Load != load {
 				t.Errorf("m changed the page load: asks %+v", (*pages)[before:])
 			}
-			feed(m, serverMsg{0, client.Marked{ID: rec.asks[0].ID, Rooms: map[string]store.LogID{"g": 42}}})
+			feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{"g": 42})})
 			if got := noticeText(m); got != "marked read" {
 				t.Errorf("notice %q", got)
 			}
@@ -124,15 +124,23 @@ func TestMarkReadCommand(t *testing.T) {
 	if got := noticeText(m); got != "nothing unread" {
 		t.Errorf("nothing changed: notice %q", got)
 	}
+	// K2: R moved only past posts of yours: saved, and nothing unread.
+	keys(m, typed("/read")...)
+	keys(m, "enter")
+	feed(m, serverMsg{0, client.Marked{ID: rec.asks[1].ID, Rooms: map[string]store.LogID{cur.id: 5}}})
+	if got := noticeText(m); got != "nothing unread" || m.servers[0].savedRead[cur.id] != 5 {
+		t.Errorf("no mark shown: notice %q, saved %v", got, m.servers[0].savedRead)
+	}
+	rec.asks = rec.asks[:1]
 	keys(m, typed("/read")...)
 	keys(m, "enter")
 	keys(m, typed("/read")...)
 	keys(m, "enter")
-	feed(m, serverMsg{0, client.Marked{ID: rec.asks[1].ID, Rooms: map[string]store.LogID{cur.id: 7}}})
+	feed(m, serverMsg{0, marked(rec.asks[1].ID, map[string]store.LogID{cur.id: 7})})
 	if m.notice != nil || m.servers[0].savedRead[cur.id] != 7 {
 		t.Errorf("an earlier answer: notice %q, saved %v", noticeText(m), m.servers[0].savedRead)
 	}
-	feed(m, serverMsg{0, client.Marked{ID: rec.asks[2].ID, Rooms: map[string]store.LogID{cur.id: 9}}})
+	feed(m, serverMsg{0, marked(rec.asks[2].ID, map[string]store.LogID{cur.id: 9})})
 	if got := noticeText(m); got != "marked read" || m.servers[0].savedRead[cur.id] != 9 {
 		t.Errorf("notice %q, saved %v", got, m.servers[0].savedRead)
 	}
@@ -162,11 +170,11 @@ func TestMarkReadAllCommand(t *testing.T) {
 			t.Fatalf("asks %+v", rec.asks)
 		}
 		// Another server's answer is not this ask's.
-		feed(m, serverMsg{1, client.Marked{ID: rec.asks[0].ID, Rooms: map[string]store.LogID{"rm-4f2a91": 3}}})
+		feed(m, serverMsg{1, marked(rec.asks[0].ID, map[string]store.LogID{"rm-4f2a91": 3})})
 		if m.notice != nil {
 			t.Errorf("another server's answer said %q", noticeText(m))
 		}
-		feed(m, serverMsg{0, client.Marked{ID: rec.asks[0].ID, Rooms: tc.rooms}})
+		feed(m, serverMsg{0, marked(rec.asks[0].ID, tc.rooms)})
 		if got := noticeText(m); got != tc.want {
 			t.Errorf("notice %q, want %q", got, tc.want)
 		}
@@ -245,7 +253,7 @@ func TestMarkReadNotAttended(t *testing.T) {
 		t.Fatalf("attended %v, asks %+v", m.attended(), rec.asks)
 	}
 	st.sets = nil
-	feed(m, serverMsg{0, client.Marked{ID: rec.asks[0].ID, Rooms: map[string]store.LogID{"g": 900, "o": 800}}})
+	feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{"g": 900, "o": 800})})
 	if !slices.Equal(st.sets, []string{"read ada g 900", "read ada o 800"}) {
 		t.Errorf("saved %v", st.sets)
 	}
@@ -260,7 +268,7 @@ func TestMarkReadSanitizesServer(t *testing.T) {
 		rec := recordMarks(m)
 		keys(m, typed("/read all")...)
 		keys(m, "enter")
-		feed(m, serverMsg{0, client.Marked{ID: rec.asks[0].ID, Rooms: map[string]store.LogID{"general": 5, "dm": 7}}})
+		feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{"general": 5, "dm": 7})})
 		return m
 	}
 	plain := screen(run(""))
@@ -293,7 +301,7 @@ func TestMarkReadKeepsDivider(t *testing.T) {
 	asks := recordMarks(m)
 	m.markRead(false)
 	newest := store.LogID(recs[4].id)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}}, serverMsg{0, client.Marked{ID: asks.asks[0].ID, Rooms: map[string]store.LogID{"g": newest}}})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}}, serverMsg{0, marked(asks.asks[0].ID, map[string]store.LogID{"g": newest})})
 	if got := readOf(m, "g"); got.r != newest || got.unread != 0 || got.mentions != 0 || got.edited != 0 {
 		t.Errorf("after the mark: %+v", got)
 	}
@@ -382,8 +390,17 @@ func TestMarkReadDroppedNotWaited(t *testing.T) {
 	if len(rec.asks) != 2 || len(m.draft) != 0 {
 		t.Fatalf("asks %+v, draft %q", rec.asks, string(m.draft))
 	}
-	feed(m, serverMsg{0, client.Marked{ID: rec.asks[0].ID, Rooms: map[string]store.LogID{cur.id: 9}}})
+	feed(m, serverMsg{0, marked(rec.asks[0].ID, map[string]store.LogID{cur.id: 9})})
 	if got := noticeText(m); got != "marked read" || m.servers[0].savedRead[cur.id] != 9 {
 		t.Errorf("notice %q, saved %v", got, m.servers[0].savedRead)
 	}
+}
+
+// marked is the session's answer to a mark whose rooms all showed a mark.
+func marked(id uint64, rooms map[string]store.LogID) client.Marked {
+	cleared := map[string]bool{}
+	for room := range rooms {
+		cleared[room] = true
+	}
+	return client.Marked{ID: id, Rooms: rooms, Cleared: cleared}
 }

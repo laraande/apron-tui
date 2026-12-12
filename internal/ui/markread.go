@@ -67,7 +67,8 @@ func (m *Shell) markRead(all bool) tea.Cmd {
 // has its R saved to state.json (B8), and the answer to the latest ask
 // is said in the status bar: `marked read`, `marked read: N rooms on
 // <server>` with the server named as its heading names it, or `nothing
-// unread` when no room changed (B5, B6).
+// unread` when no room showed a mark (B5, B6; K2 of PR #206's code review:
+// a room whose R moved only past posts of yours is saved, not counted).
 func (m *Shell) markedEvent(i int, ev client.Marked) tea.Cmd {
 	s := &m.servers[i]
 	for _, room := range slices.Sorted(maps.Keys(ev.Rooms)) {
@@ -78,8 +79,8 @@ func (m *Shell) markedEvent(i int, ev client.Marked) tea.Cmd {
 	}
 	ask := m.marking
 	m.marking = markAsk{}
-	n := 0 // the rooms the UI lists: the session may hold an R for another
-	for room := range ev.Rooms {
+	n := 0 // the rooms the UI lists that showed a mark (K2): the session may hold an R for another
+	for room := range ev.Cleared {
 		if s.rooms[room] != nil {
 			n++
 		}
