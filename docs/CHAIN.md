@@ -131,7 +131,8 @@ worktree under `<out>/scratch/gates-<pre|post>-base`, detached at
 within a 9-minute deadline of its own (under the runner's 10, so it
 always cleans up; past it, a stop that says so).
 Red there too, the run stops ("base <sha> fails <check>: fix on main
-first"), with no fixer round; green there, the fixer gets the red gates
+first", or, when `origin/main` passes it already, the planner rebases:
+"Starting the workflow"), with no fixer round; green there, the fixer gets the red gates
 as before. A red `handcheck` alone runs nothing on base: its scenarios
 are the branch's. After the fold (`gates post`), a red gate stops the
 run either way; the base re-run only says whose it is.
@@ -173,7 +174,7 @@ flowchart TD
 
     build -.->|needs a decision| stop(["Return stopped, with the reason<br/>(the fixups folded first,<br/>once the findings are settled)"])
     gates1 -.->|red again after<br/>its fix round| stop
-    onbase -.->|yes: fix on main first| stop
+    onbase -.->|yes: fix on main first,<br/>or rebase if main passes| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
     fix -.->|a brief decision to change,<br/>or a security finding left| stop
     fixR -.->|a brief decision to change| stop
@@ -345,8 +346,11 @@ its target had appended there too, so it no longer folded. M2.4a1 hit
 the same, and main moved 13 commits that day.
 
 - **Only the planner rebases** a slice or fix branch: before a
-  slice-build run, and once in pr-ready (step 4), before the PR opens.
-  Never during a run, and
+  slice-build run only when the run can't go on against its base (a
+  fold conflict onto `origin/main`, or a check red on base that main has
+  fixed: "Starting the workflow"; main merely moving is no reason, R84),
+  and once in
+  pr-ready (step 4), before the PR opens. Never during a run, and
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
@@ -384,6 +388,21 @@ the same, and main moved 13 commits that day.
   branch set back. The next `rebase.py` replays the resolution and
   reports the file as changed (`rerere`, `changed`), for the planner to
   check and accept.
+- **`docs/BACKLOG.md` merges with git's union driver** (`.gitattributes`,
+  R84): every docs PR appends at the end of a section, and two such
+  appends conflicted in two of M2.4b's five rebases in one day. With
+  `merge=union` git keeps both sides' lines instead, in a local rebase
+  and in a local merge of main alike (GitHub's PR page reportedly still
+  shows such a conflict; unverified). Two appends come out whole, but
+  the blank line between them is lost (`test_backlog_union.py` pins the
+  shape). What it does not catch, without a conflict: two edits of the
+  same lines are kept both (`TestBacklogKinds` fails only on a doubled
+  Kind line, `TestBacklogFields` only on a missing field), and an entry
+  main removed comes back when the branch edited it. `rebase.py`'s
+  changed-lines check shows such a change at a rebase; a merge of main
+  has no such check, so after one the planner reads the branch's own
+  `docs/BACKLOG.md` changes against main (`git diff HEAD^2 HEAD --
+  docs/BACKLOG.md`): only its own entries should show.
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The
@@ -1071,18 +1090,29 @@ From lightest to heaviest:
     worktree: "/Users/<you>/github/laraande/apron-tui-m2.3e",
     brief: "/Users/<you>/github/laraande/apron-tui-m2.3e/docs/briefs/M2.3e.md",
     briefCommit: "<the brief commit's SHA>",
-    base: "origin/main",
+    base: "<git merge-base origin/main <briefCommit>>",
     out: "<the session scratchpad>/slice-build-m2.3e" }
   ```
 
   A fix adds `kind: "fix"`, with `row: "fix-<slug>"` and its brief
   (Fixes, above).
 
-  Before the run, the planner rebases the branch with `rebase.py`
-  (Rebasing a branch, above), and may pass as `base` the `onto` SHA it
-  printed: `origin/main` works only while main hasn't moved past the
-  branch (`prepare` refuses a base the brief commit isn't above), and the
-  SHA keeps the run going against its base if main moves meanwhile.
+  `base` is the branch's own base, a SHA:
+  `git merge-base origin/main <briefCommit>`, or after a `rebase.py`, the
+  `onto` it printed. Not `origin/main`, which works only until main moves
+  past the branch (`prepare` refuses a base the brief commit isn't
+  above). The planner does not rebase before a run because main moved
+  (R84: M2.4b was rebased five times in one day, each time a new
+  arguments object and another go). The preflight rehearses the fold
+  onto `origin/main` (Rebasing a branch, above): when main has merely
+  moved, the run goes on against `base`. The planner rebases with
+  `rebase.py` in two cases only: the preflight stops on a fold
+  conflict; or a check is red on the branch's base but green on
+  `origin/main`, a vulnerability or a gate main has fixed since (the
+  pre-run govulncheck below, or a run that stopped with "base ...
+  fails ...: fix on main first"). To see it green there, the planner
+  runs the check in a scratch worktree at `origin/main` (`python3 -I -B
+  .claude/chain/worktree.py scratch <dir> origin/main`).
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps
@@ -1090,26 +1120,24 @@ From lightest to heaviest:
   on the user's explicit go; after a brief change, `briefCommit` is that
   change's commit (Safety).
 
-  Right before starting it, after the go, the planner checks main has
-  not moved and is not red, in the slice's worktree:
+  Right before starting it, after the go, the planner checks govulncheck
+  is clean, in the slice's worktree:
 
   ```sh
-  git fetch -q origin && git merge-base --is-ancestor origin/main <briefCommit>
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # the Makefile's GOVULNCHECK
   ```
 
-  If main moved (the first command fails), the planner rebases the
-  branch onto `origin/main` and shows the user the whole arguments
-  object again, with the new `briefCommit` (and the new `base`, when it
-  is a SHA), for a go; main merges several PRs a day, and a moved base
-  stops the preflight (two runs of one fix did). A go given before the
-  rebase, even one that says "use the new SHA", does not cover the new
-  values: the planner shows them and waits for a new go. Nothing checks
-  this yet: the preflight's runner runs its command without weighing it
-  (M2.4a3's first run refused on its own judgment, which the runner's
-  prompt now rules out). If govulncheck
-  finds something, the run does not start: a vulnerability is fixed on
-  main first, whatever branch it shows on. The same before a rerun.
+  If govulncheck finds something, the run does not start: a
+  vulnerability is fixed on main first, whatever branch it shows on;
+  when main has it fixed already (govulncheck clean on `origin/main`),
+  the planner rebases the branch. The same before a rerun.
+
+  After a rebase (either case above), the planner shows
+  the user the whole arguments object again, with the new `base` and
+  `briefCommit`, for a go. A go given before the rebase, even one that
+  says "use the new SHA", does not cover the new values: the planner
+  shows them and waits for a new go. Nothing checks this yet: the
+  preflight's runner runs its command without weighing it.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event

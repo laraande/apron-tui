@@ -6,8 +6,11 @@ Usage:
   rebase.py --worktree DIR --scratch DIR [--onto REV] [--no-fetch yes]
             [--accept-changed yes] [--dry-run yes]
 
-Only the planner runs it, by hand: before a slice-build run, and once
-before pr-ready; never during a run, never an agent. A branch with an
+Only the planner runs it, by hand: before a slice-build run that
+can't go on against its base (a fold conflict onto origin/main, or a
+check red on base that main has fixed: docs/CHAIN.md, "Starting the
+workflow"), and once before
+pr-ready; never during a run, never an agent. A branch with an
 upstream (pushed: a claim, a draft or an open PR) is refused: once
 pushed, merge main in, and only if it conflicts (CONTRIBUTING.md).
 

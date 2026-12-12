@@ -90,7 +90,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
   commits.
 - Following main: a slice or fix branch is rebased only by the planner,
   with `.claude/chain/rebase.py` (docs/CHAIN.md, "Rebasing a branch"):
-  before a slice-build run and once in pr-ready (step 4, before the PR opens), never during a run,
+  before a slice-build run only when the run can't go on against its base (docs/CHAIN.md, "Starting the workflow": a fold conflict, or a check red on base that main has fixed), and once in pr-ready (step 4, before the PR opens), never during a run,
   never by an agent. Before the PR opens, rebase; after it opens, merge
   main in only when it conflicts (GitHub doesn't require an up-to-date
   branch, and each update reruns CI).

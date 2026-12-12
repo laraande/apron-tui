@@ -144,8 +144,8 @@ def pin(worktree, rel, base, brief_commit, head):
             and not is_ancestor(worktree, brief_commit, base):
         # Neither contains the other: main moved after the branch was cut
         # (wf_06fc09b9-684, a PR merged in between).
-        raise UsageError("base moved: %s is not an ancestor of the brief commit %s: rebase the branch onto "
-                         "the base (origin/main) and pass the rebased brief commit; or the brief commit is "
+        raise UsageError("base moved: %s is not an ancestor of the brief commit %s: pass the branch's own "
+                         "base (git merge-base origin/main <brief commit>) instead; or the brief commit is "
                          "another branch's" % (base[:12], brief_commit[:12]))
     if brief_commit == base or not is_ancestor(worktree, base, brief_commit):
         raise UsageError("--brief-commit %s is not a commit of the branch after base" % brief_commit[:12])

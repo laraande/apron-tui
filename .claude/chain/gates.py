@@ -51,7 +51,8 @@ SERVER=<the checkout's absolute path>, or 1 with why.
 branch: in a scratch worktree at --scratch (under the run's out),
 detached at base, its submodule fetched, GIT_* cleared, removed
 afterwards. A check red there too is not the branch's to fix: the
-workflow stops ("fix on main first") instead of starting a fixer. Only
+workflow stops ("fix on main first"; or, when origin/main passes
+already, the planner rebases) instead of starting a fixer. Only
 make check, linux vet, conform (its test, whatever changed) and cover
 can run again; a scenario is the branch's, base has none. Same report
 and stdout as above, with base for head; exit 0 base passes them all, 1

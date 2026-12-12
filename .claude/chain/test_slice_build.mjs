@@ -434,7 +434,7 @@ for (const [name, a, script, want] of cases) {
   const c = cmds.base || ''
   if (!c.startsWith("cd '/w/wt' || exit 3; ")) probs.push('base: not in the worktree')
   if (!c.includes("/.claude/chain/gates.py' --worktree '/w/wt' --base " + B + " --out '" + OUT + "/gates-pre-base' --on-base 'make check,cover' --scratch '" + OUT + "/scratch/gates-pre-base' --deadline 540")) probs.push('base command: ' + c)
-  if (r.status !== 'stopped' || !/^base bbbbbbb fails cover: fix on main first/.test(r.reason)) probs.push('base red: ' + r.status + ' ' + r.reason)
+  if (r.status !== 'stopped' || !/^base bbbbbbb fails cover: fix on main first; if origin\/main passes them already, the planner rebases/.test(r.reason)) probs.push('base red: ' + r.status + ' ' + r.reason)
   if (probs.length) { bad++; console.log('FAIL base re-run command', probs.join('; ')) } else console.log('ok   base re-run command')
 }
 // A fixed result's SHA is checked before the fold: hex only (it reaches a
