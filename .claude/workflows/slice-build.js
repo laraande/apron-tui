@@ -838,7 +838,10 @@ async function validate(tag, head) {
       log('check ' + tag + ': the report fails check_validation.py; the validator once more: ' + tail(problems, 300))
       continue
     }
-    if (chk.exit_code !== 0) throw new Stop(state.stage, 'the validator\'s report fails check_validation.py (exit ' + chk.exit_code + '): ' + tail(said(chk), 1500))
+    if (chk.exit_code !== 0) {
+      const why = chk.exit_code === 1 && tag === 'v2' ? await quoteError(said(chk), saved) : ''
+      throw new Stop(state.stage, (why ? why + '. ' : '') + 'the validator\'s report fails check_validation.py (exit ' + chk.exit_code + '): ' + tail(said(chk), 1500))
+    }
     const seen = parseJson(chk)
     const want = { verdict: rep.verdict, items: (rep.items || []).map(x => [x && x.id, x && x.status]), sha256: sha256(text),
       report_sha256: sha256(lastBlock(text)) }
@@ -859,8 +862,31 @@ async function validate(tag, head) {
     const miss = (rep.items || []).filter(x => x && x.status === 'missing').map(x => x.id)
     log('validator ' + tag + attempt + ' at ' + short(input.head) + ': ' + rep.verdict + ', ' + (rep.items || []).length + ' items' + (miss.length ? ', missing ' + miss.join(', ') : ''))
     if (rep.verdict === 'stop') throw new Stop(state.stage, 'protected paths changed: ' + (rep.protected || []).join(', '))
+    if (rep.verdict === 'pass') state.passed = { tag: tag + attempt, head: input.head, items: rep.items || [] }
     return rep
   }
+}
+
+// R82 (M2.4b): v2 failed, retry and all, only on items the last passing
+// validation (v1, v1b) evidenced, in files no change since touched: the
+// work is likely there and the quotes wrong. Only a clearer stop, no rerun:
+// the planner checks the quotes in the reports.
+async function quoteError(text, saved) {
+  // check_validation.py prints each problem after the --save path.
+  const lines = text.replace(/^(Error: )?Exit code 1\n/, '').split('\n').filter(l => l.trim())
+    .map(l => l.startsWith(saved + ': ') ? l.slice(saved.length + 2) : l)
+  const ids = [...new Set(lines.map(l => (/^([A-Z]+[0-9]+[a-z]?): /.exec(l) || [])[1]))]
+  if (!state.passed || !ids.length || ids.includes(undefined)) return ''
+  const before = ids.map(id => state.passed.items.find(x => x && x.id === id))
+  if (before.some(x => !x || x.status !== 'evidenced')) return ''
+  const files = [...new Set(before.flatMap(x => (x.evidence || []).map(e => String((e && e.where) || '').replace(/:[0-9]+$/, ''))))]
+  if (!files.length || files.some(f => !/^[A-Za-z0-9._@+\/-]+$/.test(f) || f.startsWith('-'))) return ''
+  const r = await run('files since v1', CD + CLEAN_GIT + 'git diff --no-renames --name-only ' + state.passed.head + ' HEAD -- ' + files.map(sq).join(' '))
+  if (r.exit_code !== 0 || said(r).trim()) return ''
+  const was = state.passed.tag
+  return 'validator quote error: v2 fails ' + ids.join(', ') + ', which ' + was + ' passed at ' + short(state.passed.head) + ', and no change since ' +
+    'touched ' + files.join(', ') + ': the work is likely there; compare the quotes in ' + OUT + '/v2/report*.txt with ' + OUT + '/' +
+    was.replace(/ retry$/, '') + '/report*.txt'
 }
 
 const FINDINGS_SCHEMA = {

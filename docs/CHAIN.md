@@ -100,7 +100,10 @@ checked as fully as the first; the log and the run's report name the
 items the retry changed, since a validator told the exact problems can
 swap in evidence that only fits the check. A second failure, an answer
 `check` can't find or can't read (exit 2), or a sha256 that differs is
-a stop.
+a stop. At Final, a second failure only on items the last passing
+validation evidenced, in files no change since touched (a runner's
+`git diff --name-only`), stops as "validator quote error": the work is
+likely there, the quotes wrong (M2.4b); the planner compares the reports.
 
 `gates.py` runs every check against `base`, not `main` (the `make`
 targets compare against `main`, which a branch cut from an older commit

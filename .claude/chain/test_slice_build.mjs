@@ -19,6 +19,12 @@ const Script = new Function('args', 'agent', 'parallel', 'log', 'phase', 'return
 const B = 'b'.repeat(40)
 const ok = (stdout = '') => ({ exit_code: 0, stdout, stderr: '' })
 const fail = (stderr) => ({ exit_code: 1, stdout: '', stderr })
+// check_validation.py's own form: each problem after the --save path (R82
+// read bare lines only, and never fired on a real run).
+const saving = (...problems) => ({ command }) => {
+  const m = /--save '([^']*)'/.exec(command)
+  return m ? fail(problems.map(p => m[1] + ': ' + p).join('\n')) : fail('no --save: ' + command)
+}
 const NAMES = ['handcheck', 'make check', 'linux vet', 'conform', 'cover']
 const H = 'c'.repeat(40) // HEAD when the gates run
 const H2 = 'd'.repeat(40) // HEAD after a fix or the fold
@@ -112,6 +118,22 @@ const cases = [
     { status: 'stopped', stage: 'Validate', reason: /fails check_validation.py \(exit 1\): quote still not/, agents: 2 }],
   ['check fails once: the validator once more, with the problems', { from: 'gates' }, S({ 'check v1': [fail('C12 quote too short')], 'validator v1 retry': [val('pass')], 'check v1 retry': [chk] }),
     { status: 'green', agents: 6, runners: 8 }],
+  // R82 (M2.4b wf_f3471f56-0bd): v2 fails, twice, on an item v1 passed, and
+  // no fix since touched the files v1 cited for it: a quote error, likely
+  // not missing work; the stop says so. Otherwise the plain stop.
+  ...[['', /validator quote error: v2 fails C22, which v1 passed at c{7}, and no change since touched NOTES.md/],
+    ['NOTES.md\n', /^the validator's report fails check_validation.py \(exit 1\)/]].map(([since, reason]) =>
+    ['v2 fails an item v1 passed' + (since ? ', its file changed since' : ''), { from: 'gates' }, S({
+      'validator v1': [val('pass', [{ id: 'C22', status: 'evidenced', evidence: [{ kind: 'notes', where: 'NOTES.md:3067', quote: 'x' }] }])],
+      'check v2': [saving('C22: evidence 1: where \'NOTES.md:3067\': the quote is not on lines 3064-3070')], 'validator v2 retry': [val('pass')],
+      'check v2 retry': [saving('C22: evidence 1: where \'NOTES.md:3067\': the quote is not on lines 3064-3070', 'C22: evidenced, but no valid evidence of kind [\'notes\']')],
+      'files since v1': [({ command }) => command.includes('git diff --no-renames --name-only ' + H + ' HEAD -- \'NOTES.md\'') ? ok(since) : fail('wrong command: ' + command)] }),
+    { status: 'stopped', stage: 'Final', reason }]),
+  ['v2 fails a check no item names: the plain stop, no runner', { from: 'gates' }, S({
+    'validator v1': [val('pass', [{ id: 'C22', status: 'evidenced', evidence: [{ kind: 'notes', where: 'NOTES.md:3067', quote: 'x' }] }])],
+    'check v2': [fail('protected is []; the changed protected paths are [\'Makefile\']')], 'validator v2 retry': [val('pass')],
+    'check v2 retry': [fail('protected is []; the changed protected paths are [\'Makefile\']')] }),
+  { status: 'stopped', stage: 'Final', reason: /^the validator's report fails check_validation.py/ }],
   ['check cannot read the journal: stop, no retry', { from: 'gates' }, S({ 'check v1': [{ exit_code: 2, stdout: '', stderr: 'check_validation: the run has no answer' }] }),
     { status: 'stopped', stage: 'Validate', reason: /exit 2\): check_validation: the run has no answer/, agents: 1 }],
   ['a fence mid-line is not the report: both read the same block', { from: 'gates' }, S({ 'validator v1': [() => (answers.last = valText('pass', [], {}, 'notes') + '\nNote: the brief says ```json\n{"verdict":"pass","items":[],"by_hand":[{"id":"C9","what":"other"}],"protected":[]}\n```')] }),
