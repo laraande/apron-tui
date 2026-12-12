@@ -171,10 +171,12 @@ gap, records, test, nit) and impact, not by the reviewer's label
   write no file: the Reviews `Nits:` line carries them, and the next
   chain-sweep writes them in.
 - Everything else is **deferred**, with a one-line why. Each deferred
-  bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` line, or a
-  row in PLAN's fix lane, in this PR's docs commit.
+  bug becomes a small fix/ PR candidate: a `docs/BACKLOG.md` entry
+  under Bugs (its first line `- **Kind:** bug`, the BACKLOG intro), or
+  a row in PLAN's fix lane, in this PR's docs commit.
 - A question the brief doesn't settle: take the simplest interim
-  answer, record it (NOTES entry and Tracker row, or a BACKLOG item),
+  answer, record it (NOTES entry and Tracker row, or a BACKLOG item
+  with its Kind line),
   and ask the user once, before the PR opens, with any questions a
   slice-build run returned.
 - A finding not fixed and not deferred (not a bug): write down why.

@@ -16,7 +16,8 @@ Five lists:
 2. Backlog PRs waiting to be accepted: a `docs(backlog)` title, or
    docs/BACKLOG.md as the only file.
 3. Entries waiting on a decision: "(the user decides)" in the title, or
-   a **Fix** that starts "the user decides", with the question: that
+   a **Fix** that starts "the user decides", each with its section and
+   **Kind** (bug, feature, enhancement, chore), and the question: that
    Fix, else the entry's What, and any field named for a decision
    ("Also decide").
 4. Nit patterns due (open at three sightings, nits.py) and the open
@@ -184,9 +185,9 @@ def _entries(text):
 
 
 def decides(text):
-    """(section, title, [(field, text)]) of each entry waiting on the user's decision:
-    its Fix when that starts "the user decides", else its What, then each field whose
-    name says decide or decision ("Also decide")."""
+    """(section, title, kind, [(field, text)]) of each entry waiting on the user's decision:
+    its Kind (None without one), and its Fix when that starts "the user decides", else
+    its What, then each field whose name says decide or decision ("Also decide")."""
     out = []
     for section, title, fields in _entries(text):
         fix = fields.get("Fix", "")
@@ -199,7 +200,7 @@ def decides(text):
             what = "What" if "What" in fields else "What goes wrong"
             q = [(what, fields[what])] if what in fields else []
         q += [(k, v) for k, v in fields.items() if k != "Fix" and re.search(r"\bdecid|\bdecision", k, re.I)]
-        out.append((section, title, q))
+        out.append((section, title, fields.get("Kind") or None, q))
     return out
 
 
@@ -355,8 +356,8 @@ def report(run, snap, now, days):
     d = decides(backlog)
     if not d:
         print("   none")
-    for section, title, q in d:
-        print("   %s (%s)" % (c(title, 90), c(section or "-", 40)))
+    for section, title, kind, q in d:
+        print("   %s (%s, %s)" % (c(title, 90), c(section or "-", 40), c(kind or "no kind", 20)))
         for k, v in q:
             print("      %s: %s" % (c(k, 30), c(v, 160)))
 

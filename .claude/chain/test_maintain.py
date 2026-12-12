@@ -35,6 +35,7 @@ Intro.
 
 ### `tail --save` refuses to replace a guest
 
+- **Kind:** bug
 - **What goes wrong:** it refuses.
 - **Fix:** the user decides whether `tail --save` follows `login` here. If so, a test.
 
@@ -42,6 +43,7 @@ Intro.
 
 ### Name the binary (the user decides)
 
+- **Kind:** chore
 - **What:** `apron-tui` is long to type.
 - **Candidates:** smock, pinny.
 - **Why later, and a decision:** decide before the first release, since folders move.
@@ -196,16 +198,16 @@ text
 
     def test_decides_lists_title_and_fix_entries_with_their_question(self):
         got = maintain.decides(BACKLOG)
-        self.assertEqual([(s, t) for s, t, _ in got], [
-            ("Bugs", "`tail --save` refuses to replace a guest"),
-            ("Before the first release", "Name the binary (the user decides)"),
-            ("Any time", "Clickable URLs (the user decides)"),
+        self.assertEqual([(s, t, k) for s, t, k, _ in got], [
+            ("Bugs", "`tail --save` refuses to replace a guest", "bug"),
+            ("Before the first release", "Name the binary (the user decides)", "chore"),
+            ("Any time", "Clickable URLs (the user decides)", None),  # no Kind: None, never a guess
         ])
-        self.assertEqual([k for k, _ in got[0][2]], ["Fix"])
-        self.assertTrue(got[0][2][0][1].startswith("the user decides whether"))
-        self.assertEqual(got[1][2], [("What", "`apron-tui` is long to type."),
+        self.assertEqual([k for k, _ in got[0][3]], ["Fix"])
+        self.assertTrue(got[0][3][0][1].startswith("the user decides whether"))
+        self.assertEqual(got[1][3], [("What", "`apron-tui` is long to type."),
                                      ("Why later, and a decision", "decide before the first release, since folders move.")])
-        self.assertEqual(got[2][2], [("What", "a long URL wraps.")])
+        self.assertEqual(got[2][3], [("What", "a long URL wraps.")])
 
     def test_last_push_from_activity(self):
         events = [
@@ -335,7 +337,8 @@ class ReportTest(unittest.TestCase):
         self.assertIn("no entry found", one)
         self.assertIn("#22", out.split("2. Backlog PRs")[1].split("3. Waiting")[0])
         three = out.split("3. Waiting on your decision")[1].split("4. Due")[0]
-        self.assertIn("Name the binary", three)
+        self.assertIn("Name the binary (the user decides) (Before the first release, chore)", three)
+        self.assertIn("Clickable URLs (the user decides) (Any time, no kind)", three)
         four = out.split("4. Due patterns and open proposals")[1].split("5. Stale")[0]
         self.assertIn("T40 user-doc-keeps-claim-change", four)
         self.assertNotIn("T41", four)
