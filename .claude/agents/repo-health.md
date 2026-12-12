@@ -36,13 +36,14 @@ now and what comes next).
 5. The docs pass (README.md, "The docs pass"): find where the living
    docs have drifted from the decisions, the rules' homes and the code,
    in the three kinds the README names, one subagent per kind in
-   parallel if you can start them. A missing repo path is not a
-   finding: archtest's TestDocPathsExist catches it. Report each
-   finding; fix none.
+   parallel if you can start them. A missing path in backticks under a
+   top-level folder is not a finding (archtest's TestDocPathsExist
+   catches it); one the test can't see is (the README says which).
+   Report each finding; fix none.
 
 Write the result in the format the README gives and the newest review
 file shows (the site draws it from that shape), with every
 `Decision:` line `open`, and the docs pass's findings in its `## Docs`
-section. Prefer what is essential to the spec over clever
+section, a `- ` item each with no `###` sub-headings. Prefer what is essential to the spec over clever
 restructuring: a split that only moves code is worth it when it makes a
 path easier to follow.

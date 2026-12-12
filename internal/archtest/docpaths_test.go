@@ -23,19 +23,23 @@ import (
 // `.claude/chain/audit_run.py`), with a leading ./ dropped and a
 // trailing :line, #anchor or / ignored. A span with a pattern or a
 // placeholder in it (* ? [ { < $ ...) is not checked: it names many
-// paths or none. Lines in ``` fences are not checked: they are commands
-// and output, not references. protocol/ is the spec's submodule and is
-// not checked.
+// paths or none. Lines in code fences (``` or ~~~) are not checked:
+// they are commands and output, not references. protocol/ is the spec's
+// submodule and is not checked. A *(planned)* mark on a path that
+// exists is reported too: the doc should drop it.
 //
 // Records, never edited after the fact, are not living docs
-// (docRecords): the journal, the chain's ledgers, the nits and pattern
-// files, the dated health reviews, the mockups, and test data.
+// (docRecords, the records of pr-ready step 0): the journal, the
+// chain's ledgers, the nits and pattern files, the briefs, the
+// 2026-12-01 reviews, the dated health reviews, the mockups, and test
+// data. A brief also names the files its slice is still to make, and
+// it is the slice branch's first commit, which passes go test alone.
 
 // docRecords are the path prefixes of docs that are records, not
 // living docs. docs/health/README.md is the one living doc under
 // docs/health/ (docHealthReview tells the two apart).
 var docRecords = []string{"docs/journal/", "docs/chain/", "docs/review/nits/",
-	"docs/review/patterns/", "docs/mockups/", "protocol/"}
+	"docs/review/patterns/", "docs/briefs/", "docs/reviews/", "docs/mockups/", "protocol/"}
 
 // docHealthReview matches a dated health review, docs/health/YYYY-MM-DD-*.md.
 var docHealthReview = regexp.MustCompile(`^docs/health/\d{4}-\d{2}-\d{2}-[^/]*\.md$`)
@@ -66,33 +70,61 @@ var docPathSuffix = regexp.MustCompile(`(:\d+(-\d+)?(:\d+)?|#[^/]*)$`)
 const plannedMark = "*(planned)*"
 
 // docPathProblems returns one line per backticked repo path in text
-// (the doc at name) that is neither in exists nor marked planned. top
-// holds the top-level folders; exists holds every tracked file and
-// every folder above one, without a trailing slash.
+// (the doc at name) that is neither in exists nor marked planned, and
+// one per path marked planned that exists. top holds the top-level
+// folders; exists holds every tracked file and every folder above one,
+// without a trailing slash.
 func docPathProblems(name, text string, top, exists map[string]bool) []string {
 	var problems []string
-	fenced := false
+	fence := "" // the open fence's run of ` or ~, "" outside one
+	fenceLine := 0
 	for i, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimLeft(line, " \t>"), "```") {
-			fenced = !fenced
+		if run := fenceRun(line); run != "" {
+			switch {
+			case fence == "":
+				fence, fenceLine = run, i+1
+			case run[0] == fence[0] && len(run) >= len(fence) &&
+				strings.TrimSpace(strings.TrimLeft(strings.TrimLeft(line, " \t>"), run[:1])) == "":
+				fence = "" // a closing fence has nothing after its run
+			}
 			continue
 		}
-		if fenced {
+		if fence != "" {
 			continue
 		}
 		for _, m := range backticked.FindAllStringSubmatchIndex(line, -1) {
 			span := line[m[2]:m[3]]
 			p, ok := repoPath(span, top)
-			if !ok || exists[p] {
+			if !ok {
 				continue
 			}
-			if strings.HasPrefix(strings.TrimPrefix(line[m[1]:], " "), plannedMark) {
-				continue
+			planned := strings.HasPrefix(strings.TrimPrefix(line[m[1]:], " "), plannedMark)
+			switch {
+			case exists[p] && planned:
+				problems = append(problems, fmt.Sprintf("%s:%d: `%s` exists; drop its %s mark", name, i+1, span, plannedMark))
+			case !exists[p] && !planned:
+				problems = append(problems, fmt.Sprintf("%s:%d: `%s` does not exist; fix the path, or mark it %s", name, i+1, span, plannedMark))
 			}
-			problems = append(problems, fmt.Sprintf("%s:%d: `%s` does not exist; fix the path, or mark it %s", name, i+1, span, plannedMark))
 		}
 	}
+	if fence != "" {
+		// An unclosed fence would hide every path after it.
+		problems = append(problems, fmt.Sprintf("%s:%d: the code fence opened here never closes", name, fenceLine))
+	}
 	return problems
+}
+
+// fenceRun returns the run of three or more ` or ~ that starts line
+// (after indentation and blockquote marks), or "" when line is no fence.
+func fenceRun(line string) string {
+	l := strings.TrimLeft(line, " \t>")
+	for _, c := range "`~" {
+		run := l[:len(l)-len(strings.TrimLeft(l, string(c)))]
+		if len(run) >= 3 {
+			return run
+		}
+	}
+	return ""
 }
 
 // repoPath returns the repo path a backticked span names, cleaned, and
@@ -114,10 +146,11 @@ func repoPath(span string, top map[string]bool) (string, bool) {
 }
 
 // TestDocPathsExist fails on each backticked repo path in a living doc
-// that does not exist and is not marked *(planned)*. Existing means
-// tracked by git, or new and not ignored, so a doc and the file it
-// names can arrive in one commit. It is in archtest because a pull
-// request that changes only docs runs this package in CI.
+// that does not exist and is not marked *(planned)*, or is marked and
+// exists. Existing means tracked by git (in the index), as in CI's
+// checkout: a file not yet added fails here too, before the push. It is
+// in archtest because a pull request that changes only docs runs this
+// package in CI.
 func TestDocPathsExist(t *testing.T) {
 	root, err := gitOutput("rev-parse", "--show-toplevel")
 	if err != nil {
@@ -125,7 +158,7 @@ func TestDocPathsExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := strings.TrimSpace(string(root))
-	out, err := gitOutput("-C", dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	out, err := gitOutput("-C", dir, "ls-files", "-z", "--cached")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,6 +207,8 @@ func TestLivingDoc(t *testing.T) {
 		"docs/review/patterns/T80.md":        false,
 		"docs/review/STANDARDS.md":           true,
 		"docs/mockups/README.md":             false,
+		"docs/briefs/M2.4b.md":               false,
+		"docs/reviews/security.md":           false,
 		"tools/pages-index/testdata/x.md":    false,
 		"protocol/PROTOCOL.md":               false,
 		".claude/skills/pr-ready/SKILL.md":   true,
@@ -204,6 +239,7 @@ func TestDocPathProblems(t *testing.T) {
 		{"missing folder", "Under `docs/gone/`.", []string{"x.md:1: `docs/gone/` does not exist"}},
 		{"planned", "A new `internal/later` *(planned)* package.", nil},
 		{"planned, no space", "A new `internal/later`*(planned)*.", nil},
+		{"planned but exists", "`internal/store` *(planned)* and `internal/later` *(planned)*", []string{"x.md:1: `internal/store` exists; drop its"}},
 		{"planned elsewhere on the line", "*(planned)* `internal/later`", []string{"x.md:1: `internal/later` does not exist"}},
 		{"not a top-level folder", "In `store/x.go`, `../apron-server-go`, `~/.config/apron-tui/`.", nil},
 		{"no slash", "The `internal` folder and `go.mod`.", nil},
@@ -211,6 +247,11 @@ func TestDocPathProblems(t *testing.T) {
 		{"space in a span", "Run `go test internal/gone`.", nil},
 		{"fenced", "```sh\ngo run ./cmd/gone\n`internal/gone`\n```\nAfter `internal/gone2`.", []string{"x.md:5: `internal/gone2` does not exist"}},
 		{"indented fence", "- item\n  ```\n  `internal/gone`\n  ```\n", nil},
+		{"tilde fence", "~~~sh\n`internal/gone`\n~~~\n`internal/gone2`", []string{"x.md:4: `internal/gone2` does not exist"}},
+		{"nested fence", "````md\n```sh\n`internal/a`\n```\n`internal/b`\n````\n`internal/c`", []string{"x.md:7: `internal/c` does not exist"}},
+		{"other fence char inside", "```\n~~~\n`internal/a`\n```\n`internal/b`", []string{"x.md:5: `internal/b` does not exist"}},
+		{"unclosed fence", "`internal/a`\n````\n`internal/b`\n```", []string{"x.md:1: `internal/a` does not exist", "x.md:2: the code fence opened here never closes"}},
+		{"fence with info string doesn't close", "```\n```go\n`internal/a`\n```\n`internal/b`", []string{"x.md:5: `internal/b` does not exist"}},
 		{"two on a line", "`internal/a` and `internal/store`", []string{"x.md:1: `internal/a` does not exist"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

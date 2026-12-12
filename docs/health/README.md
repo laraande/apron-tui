@@ -80,8 +80,9 @@ The site draws a review from its markdown, so a review keeps this shape
   `- **Decision:** open`, `accepted, <where it went>` or
   `ignored: <reason>`.
 - a `## Docs` section: the docs pass's findings (below), a `- ` item
-  each, or "None found." (the reviews before the docs pass, 2026-12-11,
-  have none).
+  each with no `###` sub-headings (the site takes `###` only under
+  `## Recommendations`), or "None found." (the reviews before the docs
+  pass, 2026-12-11, have none).
 
 A file that breaks the shape is left off the site with a warning.
 
@@ -111,8 +112,9 @@ little between runs; the numbers won't.
 The docs drift from the code, the tooling and the decisions, and each
 review looks for it once, the way a backlog refinement would. It reads
 the living docs (every tracked `.md` file except the records:
-docs/journal, docs/chain, docs/review/nits and patterns, the dated
-reviews here, docs/mockups) for three kinds of drift:
+docs/journal, docs/chain, docs/review/nits and patterns, docs/briefs,
+docs/reviews, the dated reviews here, docs/mockups) for three kinds of
+drift:
 
 1. **Stale entries:** each docs/BACKLOG.md entry and docs/PLAN.md row
    against the decisions made since (merged pull requests, NOTES.md,
@@ -125,9 +127,14 @@ reviews here, docs/mockups) for three kinds of drift:
 3. **Claims about tooling:** each thing a doc says a script, hook or CI
    job does, against its code.
 
-A path that no longer exists is not a finding here: archtest's
-`TestDocPathsExist` fails on it in every pull request (a path still to
-be made is marked *(planned)* after its closing backtick).
+A missing path in backticks under a top-level folder
+(`internal/store`) is not a finding here: archtest's `TestDocPathsExist`
+fails on it in every pull request (a path still to be made is marked
+*(planned)* after its closing backtick). The test skips a path written
+without backticks (docs/CHAIN.md, Safety), a top-level file
+(`NOTES.md`), a path inside a span with a space or a pattern in it (a
+command, `<row-id>`), and one in a code block (its doc comment gives
+the full list); a missing one of those is a finding.
 
 Each finding gives the doc and line, what drifted, and the fix it
 suggests; where a restated rule drifted, the fix is usually a pointer
