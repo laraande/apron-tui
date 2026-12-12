@@ -131,7 +131,8 @@ worktree under `<out>/scratch/gates-<pre|post>-base`, detached at
 within a 9-minute deadline of its own (under the runner's 10, so it
 always cleans up; past it, a stop that says so).
 Red there too, the run stops ("base <sha> fails <check>: fix on main
-first"), with no fixer round; green there, the fixer gets the red gates
+first", or, when `origin/main` passes it already, the planner rebases:
+"Starting the workflow"), with no fixer round; green there, the fixer gets the red gates
 as before. A red `handcheck` alone runs nothing on base: its scenarios
 are the branch's. After the fold (`gates post`), a red gate stops the
 run either way; the base re-run only says whose it is.
@@ -173,7 +174,7 @@ flowchart TD
 
     build -.->|needs a decision| stop(["Return stopped, with the reason<br/>(the fixups folded first,<br/>once the findings are settled)"])
     gates1 -.->|red again after<br/>its fix round| stop
-    onbase -.->|yes: fix on main first| stop
+    onbase -.->|yes: fix on main first,<br/>or rebase if main passes| stop
     val1 -.->|missing again, or a<br/>protected path changed| stop
     fix -.->|a brief decision to change,<br/>or a security finding left| stop
     fixR -.->|a brief decision to change| stop
@@ -399,8 +400,9 @@ the same, and main moved 13 commits that day.
   Kind line, `TestBacklogFields` only on a missing field), and an entry
   main removed comes back when the branch edited it. `rebase.py`'s
   changed-lines check shows such a change at a rebase; a merge of main
-  has no such check, so after one the planner reads the merge's
-  `docs/BACKLOG.md` diff (`git diff HEAD^1 HEAD -- docs/BACKLOG.md`).
+  has no such check, so after one the planner reads the branch's own
+  `docs/BACKLOG.md` changes against main (`git diff HEAD^2 HEAD --
+  docs/BACKLOG.md`): only its own entries should show.
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The
@@ -1099,15 +1101,18 @@ From lightest to heaviest:
   `git merge-base origin/main <briefCommit>`, or after a `rebase.py`, the
   `onto` it printed. Not `origin/main`, which works only until main moves
   past the branch (`prepare` refuses a base the brief commit isn't
-  above). The planner does not rebase before a run (R84: M2.4b was
-  rebased five times in one day, each time a new arguments object and
-  another go). The preflight rehearses the fold onto `origin/main`
-  (Rebasing a branch, above): when main has merely moved, the run goes
-  on against `base`. The planner rebases with `rebase.py` in two cases
-  only: the preflight stops on a fold conflict; or a check is red on the
-  branch's base but green on `origin/main` (a vulnerability or a gate
-  main has fixed since: the pre-run govulncheck below, or a run that
-  stopped with "base ... fails ...: fix on main first").
+  above). The planner does not rebase before a run because main moved
+  (R84: M2.4b was rebased five times in one day, each time a new
+  arguments object and another go). The preflight rehearses the fold
+  onto `origin/main` (Rebasing a branch, above): when main has merely
+  moved, the run goes on against `base`. The planner rebases with
+  `rebase.py` in two cases only: the preflight stops on a fold
+  conflict; or a check is red on the branch's base but green on
+  `origin/main`, a vulnerability or a gate main has fixed since (the
+  pre-run govulncheck below, or a run that stopped with "base ...
+  fails ...: fix on main first"). To see it green there, the planner
+  runs the check in a scratch worktree at `origin/main` (`python3 -I -B
+  .claude/chain/worktree.py scratch <dir> origin/main`).
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps
