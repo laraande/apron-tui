@@ -380,6 +380,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   a test setting. A `fix/` PR through the fix lane (fix-brief); tests
   only.
 
+### audit_run: more git forms that run a program unflagged
+
+- **Kind:** bug
+- **What goes wrong:** three git spellings still run a program or open
+  a browser with no flag. `git grep -O` is matched only as
+  `--open-files-in-pager` in full, so `git grep --open=vim` passes. The
+  `rebase --exec` audit misses an attached `-x'<cmd>'`, a cluster such
+  as `-ix`, and `--ex=<cmd>`, which matters in a scratch worktree,
+  where rebase itself is allowed. `git web--browse`, `git instaweb` and
+  `git mergetool` (and `difftool` without `-x`, which runs the
+  configured tool) get only the "not in any list" warning.
+- **Where seen:** the code and security reviews of the git subcommands
+  fix (fix/audit-git-subcommands, #216), 2026-12-11. All three predate
+  it.
+- **Severity:** medium: a review or a scratch rebase can run a command
+  unseen in one plain-looking git command.
+- **Fix:** match `grep -O`'s long form by unique prefix (as `help
+  --web` is), read `rebase`'s `-x` in clusters, attached and as a
+  prefix of `--exec`, and flag `web--browse`, `instaweb`, `mergetool`
+  and a plain `difftool`, with a test each. Tooling hand PR.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
