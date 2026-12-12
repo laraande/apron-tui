@@ -149,7 +149,8 @@ func TestBacklogKindProblems(t *testing.T) {
 // intro): a bug's under "Bugs", a request's elsewhere. A request's "Why
 // later" may be "When" instead, and an entry titled "(the user decides)"
 // needs neither: what it waits for is the user. A field counts when its
-// name starts with the one needed ("Why later, and a decision").
+// name is the one needed, or that name then "," or " (" ("Why later, and
+// a decision"); "What the move changes" is another field, not What.
 var (
 	bugFields     = []string{"What goes wrong", "Where seen", "Severity", "Fix"}
 	requestFields = []string{"What", "Done when"}
@@ -166,7 +167,9 @@ func backlogFieldProblems(text string) []string {
 	var fields []string
 	fenced := false
 	has := func(want string) bool {
-		return slices.ContainsFunc(fields, func(f string) bool { return strings.HasPrefix(f, want) })
+		return slices.ContainsFunc(fields, func(f string) bool {
+			return f == want || strings.HasPrefix(f, want+",") || strings.HasPrefix(f, want+" (")
+		})
 	}
 	end := func() {
 		if title == "" {
@@ -234,6 +237,8 @@ func TestBacklogFieldProblems(t *testing.T) {
 		want       []string
 	}{
 		{"good", "# B\n\nIntro.\n\n## Bugs\n\n### A\n\n" + bug + "\n## Any time\n\n### B\n\n" + req, nil},
+		{"a longer name is another field", "## Any time\n\n### B\n\n- **Kind:** chore\n- **What the move changes:** x\n- **Why later:** y\n- **Done when:** z\n",
+			[]string{`"B": no What field`}},
 		{"no Proposal is fine", "## Any time\n\n### B\n\n- **Kind:** chore\n- **What:** x\n- **Why later:** y\n- **Done when:** z\n", nil},
 		{"When for Why later", "## Before the first release\n\n### B\n\n- **Kind:** chore\n- **What:** x\n- **When:** y\n- **Done when:** z\n", nil},
 		{"Why later with more", "## After M5\n\n### B\n\n- **Kind:** feature\n- **What:** x\n- **Why later, and a decision:** y\n- **Done when:** z\n", nil},
