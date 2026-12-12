@@ -47,8 +47,8 @@ taken when it is needed:
 
 ## Finding work
 
-The backlog is `docs/BACKLOG.md`: bugs first, then items that can be
-done any time, then items for later. Every entry there has been accepted
+The backlog is `docs/BACKLOG.md`: bugs first, then items for the first
+release, then items that can be done any time, then items for later. Every entry there has been accepted
 by the maintainer, but not every one can be worked now:
 
 - an entry titled "(the user decides)" waits for a decision of the
@@ -119,9 +119,10 @@ yourself and move it to In Progress.
 ## Adding a bug or a request
 
 Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
-inside the PR where you found it. Put it **at the end of its section**,
-so two PRs adding entries touch different lines and rarely conflict. A
-bug has **What goes wrong**, **Where seen**, **Severity** and **Fix**
+inside the PR where you found it. Put it under the section whose
+heading it fits (the BACKLOG intro says how), **at the end of that
+section**, so two PRs adding entries touch different lines and rarely
+conflict. A bug has **What goes wrong**, **Where seen**, **Severity** and **Fix**
 (the format is at the top of "Bugs"); a request has **What**,
 **Proposal**, **Why later** and **Done when**.
 
