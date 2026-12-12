@@ -1,0 +1,3 @@
+# docs/BACKLOG.md: two branches appending at the end of a section keep
+# both entries instead of conflicting (docs/CHAIN.md, "Rebasing a branch").
+docs/BACKLOG.md merge=union

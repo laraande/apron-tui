@@ -385,6 +385,14 @@ the same, and main moved 13 commits that day.
   branch set back. The next `rebase.py` replays the resolution and
   reports the file as changed (`rerere`, `changed`), for the planner to
   check and accept.
+- **`docs/BACKLOG.md` merges with git's union driver** (`.gitattributes`,
+  R84): every docs PR appends at the end of a section, and two such
+  appends conflicted in two of M2.4b's five rebases in one day. With
+  `merge=union` git keeps both sides' lines instead, in a rebase and in
+  a merge of main alike. Two edits of the same lines are kept both
+  too, without a conflict: `TestBacklogKinds` and `TestBacklogFields`
+  catch an entry that comes out broken, and `rebase.py`'s
+  changed-lines check still runs (`test_backlog_union.py`).
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The
