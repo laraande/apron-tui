@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,15 @@ import (
 // frame, then a reply per request with a notification before each, and a
 // ping before the first reply. handle answers one request.
 func fakeServer(t *testing.T, handle func(method string, params map[string]any) (any, *apronError)) string {
+	t.Helper()
+	return fakeServerConn(t, func() int { return 0 }, func(_ int, method string, params map[string]any) (any, *apronError) {
+		return handle(method, params)
+	})
+}
+
+// fakeServerConn is fakeServer with handle told which connection a
+// request came on: the number next returned when the connection opened.
+func fakeServerConn(t *testing.T, next func() int, handle func(conn int, method string, params map[string]any) (any, *apronError)) string {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Origin") != "" {
@@ -36,6 +46,7 @@ func fakeServer(t *testing.T, handle func(method string, params map[string]any) 
 		fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", wsAccept(req.Header.Get("Sec-WebSocket-Key")))
 		rw.Flush()
 		ws := &wsConn{c: c, r: rw.Reader}
+		conn := next()
 		send := func(op byte, b []byte) { serverFrame(c, op, b) }
 		send(0x1, []byte(`{"method":"server","params":{"protocol":"apron-go/10"}}`))
 		first := true
@@ -58,7 +69,7 @@ func fakeServer(t *testing.T, handle func(method string, params map[string]any) 
 				first = false
 			}
 			send(0x1, []byte(`{"method":"user","params":{}}`))
-			res, aerr := handle(f.Method, f.Params)
+			res, aerr := handle(conn, f.Method, f.Params)
 			var out []byte
 			if aerr != nil {
 				out, _ = json.Marshal(map[string]any{"id": f.ID, "error": aerr})
@@ -948,5 +959,125 @@ check "wrong"
 	}
 	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "status\n")); err == nil {
 		t.Error("status without TEXT parsed")
+	}
+}
+
+// meServer is a fake server for the client's email account and guest
+// users: it logs each request with the connection it came on (c1, c2,
+// ...), so a test sees which actor sent it, and writes each sign-in
+// code it sends to serverLog.
+func meServer(t *testing.T, serverLog string) (addr string, log func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var lines []string
+	conns := 0
+	addr = fakeServerConn(t, func() int { mu.Lock(); defer mu.Unlock(); conns++; return conns },
+		func(conn int, method string, p map[string]any) (any, *apronError) {
+			mu.Lock()
+			defer mu.Unlock()
+			b, _ := json.Marshal(p)
+			lines = append(lines, fmt.Sprintf("c%d %s %s", conn, method, b))
+			switch {
+			case method == "auth" && p["email"] != nil:
+				f, err := os.OpenFile(serverLog, os.O_APPEND|os.O_WRONLY, 0)
+				if err != nil {
+					return nil, &apronError{Code: -32603, Message: err.Error()}
+				}
+				defer f.Close()
+				fmt.Fprintf(f, "msg=\"sign-in code\" to=%s code=C1\n", p["email"])
+				return map[string]any{}, nil
+			case method == "auth" && p["token"] != nil:
+				return map[string]any{"you": map[string]any{"user_id": "u-me"}, "token": "tok"}, nil
+			case method == "auth":
+				return map[string]any{"you": map[string]any{"user_id": "u-" + fmt.Sprint(p["name"])}}, nil
+			case method == "room_set":
+				return map[string]any{"room_id": "r-" + fmt.Sprint(p["title"])}, nil
+			}
+			return map[string]any{}, nil
+		})
+	return addr, func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(lines) }
+}
+
+// meRunner is a test runner against a meServer, with a login-token
+// command that reads the token and stores nothing.
+func meRunner(t *testing.T) (*runner, func() []string) {
+	t.Helper()
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.c.vals["code-match"] = []string{"sign-in code", "code="}
+	r.c.vals["login-token"] = []string{"/bin/sh", "-c", "cat >/dev/null"}
+	r.c.vals["login-guest"] = []string{"/bin/sh", "-c", "true"}
+	r.logPath = filepath.Join(r.dir, "server.log")
+	mustWriteFile(t, r.logPath, nil, 0o600)
+	var log func() []string
+	r.address, log = meServer(t, r.logPath)
+	t.Cleanup(r.closeActors)
+	return r, log
+}
+
+// `post me` posts with the connection `me email` signed in on: one
+// sign-in for the client's account, however many posts.
+func TestPostAsMe(t *testing.T) {
+	r, log := meRunner(t)
+	for _, line := range []string{
+		"me email me@hc.test", "user bob guest Bob", `room ops by bob with me`,
+		`post me ops "from my phone"`, `room lounge by bob`, `post me lounge "joins first"`,
+		`post me ops "hi bob" mention bob`,
+	} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	want := []string{
+		`c1 auth {"email":"me@hc.test","scheme":"email"}`,
+		`c1 auth {"scheme":"email","token":"C1"}`,
+		`c2 auth {"name":"Bob","scheme":"guest"}`,
+		`c2 room_set {"title":"ops"}`, `c2 room_join {"room_id":"r-ops","user_id":"u-me"}`,
+		`c1 message {"body":{"text":"from my phone"},"room_id":"r-ops"}`,
+		`c2 room_set {"title":"lounge"}`, `c1 room_join {"room_id":"r-lounge"}`,
+		`c1 message {"body":{"text":"joins first"},"room_id":"r-lounge"}`,
+		`c1 message {"body":{"mentions":["u-Bob"],"text":"hi bob"},"room_id":"r-ops"}`,
+	}
+	if got := log(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// `room … by me` makes the room with the client's account, which is in
+// it then: a `post me` there joins nothing.
+func TestRoomByMe(t *testing.T) {
+	r, log := meRunner(t)
+	for _, line := range []string{"me email me@hc.test", `room mine by me say "first"`, `post me mine "second"`} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	want := []string{
+		`c1 room_set {"title":"mine"}`,
+		`c1 message {"body":{"text":"first"},"room_id":"r-mine"}`,
+		`c1 message {"body":{"text":"second"},"room_id":"r-mine"}`,
+	}
+	if got := log()[2:]; strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// `post me` needs the client's account signed in by email: a guest
+// account is signed in by the client itself, and none at all is a typo.
+func TestPostMeNeedsMeEmail(t *testing.T) {
+	for _, c := range []struct{ setup []string }{
+		{[]string{"user bob guest", "room ops by bob"}},
+		{[]string{"me guest", "user bob guest", "room ops by bob"}},
+	} {
+		r, _ := meRunner(t)
+		for _, line := range c.setup {
+			if err := r.do(mustParse(t, line)[0]); err != nil {
+				t.Fatalf("%s: %v", line, err)
+			}
+		}
+		for _, line := range []string{`post me ops "x"`, `room x by me`} {
+			if err := r.do(mustParse(t, line)[0]); err == nil || !strings.Contains(err.Error(), "needs `me email") {
+				t.Errorf("%v, %s: %v", c.setup, line, err)
+			}
+		}
 	}
 }

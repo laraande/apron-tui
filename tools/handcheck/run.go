@@ -367,6 +367,11 @@ func (r *runner) doUser(a []string) error {
 	return nil
 }
 
+// doMe sets up the client's account. An email account is signed in
+// here, and its connection stays open as the actor "me", so `post me`
+// and `room … by me` act as the same user on another client (one
+// sign-in: aprond emails one address at most once in 30 s). A guest
+// account is signed in by the client, so it has no actor.
 func (r *runner) doMe(a []string) error {
 	if r.meKind != "" {
 		return fmt.Errorf("the client's account is already set up")
@@ -389,11 +394,12 @@ func (r *runner) doMe(a []string) error {
 			return err
 		}
 		tok, err := act.email(a[1], r.codeFor())
-		act.close()
 		if err != nil {
+			act.close()
 			return err
 		}
 		r.meID = act.userID
+		r.actors["me"] = act
 		argv := expand(r.c.vals["login-token"], r.ph(nil))
 		cmd = exec.Command(argv[0], argv[1:]...)
 		cmd.Stdin = strings.NewReader(tok + "\n")
@@ -502,9 +508,9 @@ func logField(line, key string) string {
 
 func (r *runner) doRoom(a []string) error {
 	title, by := a[0], a[2]
-	act := r.actors[by]
-	if act == nil {
-		return fmt.Errorf("no user %s (add a user line first)", by)
+	act, err := r.actor(by)
+	if err != nil {
+		return err
 	}
 	if _, ok := r.rooms[title]; ok {
 		return fmt.Errorf("room %s is already made", title)
@@ -526,6 +532,7 @@ func (r *runner) doRoom(a []string) error {
 			switch {
 			case name == "me" && r.meID != "":
 				uid = r.meID
+				r.members[id][name] = true
 			case name == "me":
 				return fmt.Errorf("with me needs `me email …` before it: a guest account's user id is new on every start")
 			case r.actors[name] != nil:
@@ -545,10 +552,24 @@ func (r *runner) doRoom(a []string) error {
 	return nil
 }
 
+// actor is the connection a step acts as: a user, or "me" (the
+// client's email account, signed in by doMe).
+func (r *runner) actor(name string) (*actor, error) {
+	if act := r.actors[name]; act != nil {
+		return act, nil
+	}
+	if name == "me" {
+		return nil, fmt.Errorf("me needs `me email …` before it: a guest account is signed in by the client, so the runner can't act as it")
+	}
+	return nil, fmt.Errorf("no user %s (add a user line first)", name)
+}
+
+// doPost posts as a user or as me, joining the room first when the
+// poster isn't in it yet.
 func (r *runner) doPost(a []string) error {
-	act := r.actors[a[0]]
-	if act == nil {
-		return fmt.Errorf("no user %s", a[0])
+	act, err := r.actor(a[0])
+	if err != nil {
+		return err
 	}
 	id, ok := r.rooms[a[1]]
 	if !ok {
