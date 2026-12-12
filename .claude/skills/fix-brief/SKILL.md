@@ -42,6 +42,12 @@ preflight says which).
   give it a checklist item with `test` evidence, set up so the case
   reaches the new code. In the first real fix both such cases went
   untested, and dropping the fix's `!= ""` guard passed every test.
+- **The NOTES rules on the new path.** Grep NOTES.md for the rules the
+  fix's new path reaches (the entries about the records, rooms or states
+  it now handles), name each in the brief, and give each a checklist
+  item with `test` evidence. The thread-edit fix's new path reached
+  N99 (edited mentions), which no item named, and the code and spec
+  reviews each found a bug there.
 - Only `*_test.go` files and `testdata/` go in the brief's commit, never
   in a protected path (check_validation.py refuses anything else).
 
@@ -52,6 +58,13 @@ an exit code, a new warning, what happens on the error. Settle the words
 here (in Intended behavior, quoted), not in a review round: in the trial
 a reviewer found the agreed line unclear, a fix round a question at the
 brief would have saved. Internal choices stay the builder's.
+
+A start or threshold value the fix compares with (where a count starts,
+which cursor or time a record is measured against) that has more than one
+plausible source in the code is the user's choice too: name the sources,
+recommend one, and ask. The thread-edit fix measured moved-in messages
+against the thread's newest one, and both reviews found a case where
+that was wrong: a question the brief could have asked.
 
 ## 4. Write `docs/briefs/fix-<slug>.md`
 

@@ -273,7 +273,7 @@ const CONTEXT = () =>
 
 // The agents that work for long (builder, fixers, re-check) leave a line per
 // milestone in <out>/trace.log, which .claude/chain/status.py shows while
-// they run (docs/CHAIN.md, "Seeing what a run is doing"): the script's log()
+// they run (docs/CHAIN.md, "Seeing and auditing a run"): the script's log()
 // lines only reach the run's record when it ends.
 const TRACE_KINDS = 'start (you begin an item), test (its failing test, by name), proof (it fails without ' +
   'the fix), fix, commit (short SHA and subject), decision (a choice you made, or the question you stop on), ' +
@@ -440,6 +440,12 @@ const CLAIMS = 'Check each list and each general claim against the real set it c
   'behavior holds in every case the brief gives it, or names the exception; each allow-list entry or exception the ' +
   'change adds is named where its rule is stated (the docstring, the table that lists the others). '
 
+// STANDARDS.md, "Go" (patterns/wrap-edge-case-overflows): the builder writes
+// the property test with a new or changed wrap helper.
+const WRAP = 'A function you add or change that wraps or breaks text to a width gets a property test over random text ' +
+  'and widths: no line wider than the width, except what its doc comment allows, with words longer than the width, ' +
+  'the smallest width it takes and wide runes among the inputs (docs/review/STANDARDS.md, "Go"). '
+
 // R87 (patterns/doc-comment-updated-behavior-change).
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
 
@@ -467,7 +473,7 @@ const BUILD_WHAT = (i) => (FIX
     'PLAN row (' + A.row + ' in docs/PLAN.md), the mockup if the brief names one, and the code it touches. ' +
     'Follow CLAUDE.md: tests with the code (goldens, fuzz, TestNxx_ tests as it says), a handcheck/*.hc ' +
     'scenario for what the UI shows, the NOTES.md Tracker, the PLAN row set to `in review` with the ' +
-    'criteria closed (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
+    'criteria closed and its scope matching the brief\'s decisions as built (the Status cell starts with its state, then "; " and any detail, a part\'s own state in the detail), README for a new command or key, the help binding table. Commit layout: one commit ' +
     'per feature, each passing `go test ./...` alone; the Tracker may be one docs(notes) commit at the end. ') +
   // R66 (M2.4a3: N65's code had neither).
   'For each NOTES.md entry the brief cites (Nxx), name it in your summary, and give the code that implements its ' +
@@ -479,7 +485,7 @@ const BUILD_WHAT = (i) => (FIX
   'earlier commit of the branch introduced as `git commit --fixup=<sha>` of that commit (find it with `git log -L<start>,<end>:<file> ' +
   BASE + '..HEAD` or `git blame ' + BASE + '..HEAD -- <file>`), and a NOTES.md change as a fixup of the docs(notes) commit if the branch has one, never a second docs(notes) commit' +
   (FIX ? '; and never a fixup of the brief\'s commit (' + PIN + '): a change to the reproducing test is a fixup of the fix commit. ' : '. ') : '') +
-  GUIDES + CLAIMS + DOC_COMMENTS
+  GUIDES + CLAIMS + DOC_COMMENTS + WRAP
 
 async function build() {
   state.stage = 'Build'
@@ -669,7 +675,7 @@ const TRIAGE = () =>
   '`backlog`, or `none`. A question about a case the brief doesn\'t settle doesn\'t stop the run: take the simplest ' +
   'interim answer, make it (with a test that pins it, if code changes), record it as a NOTES.md entry with its ' +
   'Tracker row (a spec question: the next free N number) or a docs/BACKLOG.md item (a product or UX question; its first line `- **Kind:** <kind>`, ' +
-  'bug only under Bugs: the BACKLOG intro), ' +
+  'bug only under Bugs, then the fields its kind needs: the BACKLOG intro), ' +
   'commit that as a fixup too, and return `deferred_question` with the question (and its options), the interim ' +
   'answer, the record and the fixup. ' + LIMIT + LABELS + 'Return `needs_decision` only when a fix would change one of the brief\'s ' +
   'agreed decisions (B1, B2, ...), the brief itself, or a protected path, or for a fold conflict (below): the run stops for it. '

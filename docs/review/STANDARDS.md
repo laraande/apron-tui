@@ -14,12 +14,13 @@ example (no such rule or check exists):
 A pattern reaches this file when the maintainer accepts it (`make nits`
 marks a pattern `due` at three sightings); its file's status becomes
 `adopted <date>: STANDARDS.md` (with the check, if one was added). A
-pattern whose fix is a line in the build chain's prompts becomes a chain
-proposal (docs/chain/proposals.md) instead.
+pattern whose only fix is a line in the build chain's prompts becomes a
+chain proposal (docs/chain/proposals.md) instead; a rule here may also
+reach the chain's builder as a prompt line, named in its "Checked by".
 
 ## Go
 
-None adopted yet.
+- A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the slice-build builder prompt says it; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
 
 ## Tests
 
@@ -27,13 +28,16 @@ None adopted yet.
 
 ## Scripts and hooks
 
-None adopted yet.
+- A script that acts on remote state (a branch on origin, a pull request) asks for it fresh: from the remote's refs right after a `git fetch --prune`, or from `git ls-remote` or `gh`. Where it reads local refs without a fetch, it says so and how to refresh them. Checked by: none (tools-session step 4b; a reviewer looks for it). (patterns/local-copy-remote-state-taken, adopted 2026-12-12)
+- A script that parses git's output takes paths from its `-z` form, never from text lines, and its tests feed it a path with a space, a binary change and a mode-only change. Checked by: none (tools-session step 4b; a reviewer looks for it). (patterns/git-output-parsed-text-handles, adopted 2026-12-12)
 
 ## Docs
 
 - A BACKLOG item goes under the section whose heading it fits: only bugs go under "Bugs", and an item tied to the first release, to the phone reaching the Pi, or to after M5 goes in that section, not under "Any time (small, independent of the milestones)". Checked by: archtest TestBacklogKinds for "Bugs" (a bug outside it, or another Kind in it); none for the other sections (the BACKLOG intro says it; a reviewer looks for it). (patterns/backlog-item-filed-under-section, adopted 2026-12-11)
+- A BACKLOG entry has the fields the BACKLOG intro lists for its section, whoever writes it (a person, a skill, the fixer). Checked by: archtest TestBacklogFields. (patterns/new-backlog-item-without-fields, adopted 2026-12-12)
 - A change to how something behaves updates, in the same PR, every guide that describes the old behavior (the guides and the records left alone: pr-ready step 0): grep them for its old wording and names. Checked by: none (pr-ready step 0 and the slice-build builder grep before the reviews; a reviewer greps again, and the fixer fixes it whatever its kind). (patterns/user-doc-keeps-claim-change, adopted 2026-12-11)
+- A guide points to a rule's home (CLAUDE.md, a skill, the BACKLOG intro, this file) instead of restating it. A restatement kept for its reader (a skill an agent reads alone) is checked against its home in every PR that changes either. Checked by: none (a reviewer greps the rule's home for what the guide says). (patterns/guide-restates-rule-claude-md, adopted 2026-12-12)
 
 ## Skills
 
-None adopted yet.
+- A skill, doc or prompt that sends its reader to a section names the section as its heading or item reads, in quotes after the file (`docs/CHAIN.md, "Safety"`), and a renamed section takes every reference with it. Checked by: archtest TestDocSectionsExist for quoted names in the living docs and in the scripts and prompts under `.claude/`; TestDocPathsExist for the backticked paths; none for a name without quotes (a reviewer looks for it). (patterns/skill-names-doc-section-repo, adopted 2026-12-12)

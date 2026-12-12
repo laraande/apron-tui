@@ -64,9 +64,11 @@ Stop-and-ask on it:
 - every state the code has for that thing: read the type and its fields
   (`client.State`, a `server`'s fields in `internal/ui/shell.go`), and
   give each its outcome;
-- for each deferred effect, what ends it (the event it waits for,
-  sign-out, close, typing, a time limit) and what happens if it comes
-  due while help, a popup or a status-bar question is on top;
+- for each deferred effect (a follow, a retry, a placement waiting for
+  data: a selection set when a later view arrives), what ends it (the
+  event it waits for, sign-out, close, typing, a time limit) and what
+  happens if it comes due while help, a popup or a status-bar question
+  is on top;
 - for each server wait or limit the slice handles (`retry_after`, a rate
   limit, a page cap), what a user action during it does: queued,
   dropped, or the wait shown;
@@ -82,6 +84,41 @@ Two of M2.3f's runs stopped on these (a new server's other states; then
 when following its first room ends, and what it does under an overlay),
 and M2.4a1's spec review on a page cap against DESIGN 6.4 step 7 and a
 load asked during a server wait; all could have been asked at the brief.
+
+Then go through each decision with this checklist before the check-in,
+and put what it turns up to the user with the rest:
+
+- **Its own examples.** A decision with a rule and examples (a key list,
+  named cases): apply the rule to each example. Where they disagree, one
+  of them changes, the user's call (M2.4a3's B13: the rule and its key
+  list said different things).
+- **The earlier slices' tests.** Grep the tests of earlier slices for
+  what the decision changes. Name each test that pins the old behavior,
+  in the decision or Code, and say the builder may change it (M2.4a3's
+  B5 changed what three M2.4a2 ask-list tests pinned, and the builder
+  stopped on them).
+- **An ask again after a failure.** A decision on what asks again after
+  a failure says whether that ask also restarts any effect another
+  decision starts with it (M2.4a3: B7's ask and B6's keep-up).
+- **A user's choice kept.** A decision keeping a user's choice against
+  a later automatic change ("only if the user has not moved it") lists
+  what counts as the user's choice: which keys, a key that changes
+  nothing, a view change without a selection change, entering the mode
+  (M2.4h).
+- **"The same as".** A decision saying one behavior is the same as
+  another lists where the two differ in what they cause (the view, the
+  read cursor, the scroll, the focus), and settles each (M2.4h's B2:
+  the same selected row, but not the same view or read state).
+- **Rules over row kinds.** A rule over row kinds names each kind's
+  position bound (between the read cursor and the newest message, or
+  after it), and the Scope says the same as the Decisions (M2.4b's B1
+  and its Scope disagreed).
+- **Cases for Stop and ask.** For each case Stop and ask would name
+  ("a row kind or state the rule doesn't cover"), check whether it can
+  happen (the store, the client). Each that can is a question for the
+  user now, and its answer a decision; only what nobody foresaw stays
+  in Stop and ask (M2.4b's run stopped on two named cases, both
+  reachable, each a one-line decision).
 
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").
@@ -132,7 +169,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with the criteria closed | row | plan |
+| C4 | The PLAN row is `in review`, with the criteria closed, and its scope matches the Decisions | row | plan |
 
 ## Stop and ask
 
@@ -183,7 +220,10 @@ Rules for the parts:
     `readme` (README.md, for a command, flag or file), `design` (a
     DESIGN.md change), `by-hand <what>` (a PR checkbox the validator
     can only see listed, for what no test or scenario can drive, and for
-    what only the PR description can show). Name a test only when it
+    what only the PR description can show; check each against what the
+    screen it runs on accepts: the welcome screen's input takes a server
+    address, so a `/read` typed there is no command, as M2.4b's C15
+    found). Name a test only when it
     exists or the name is decided; a prefix only when no test on main
     already matches it (`TestN79_*` would match old pins and prove
     nothing); otherwise the kind alone.
@@ -191,7 +231,10 @@ Rules for the parts:
     cites a range of the brief's decisions (`B1–B11` goes stale when B12
     is added). A single id next to the rule it set is fine.
   - Always: a `plan` item (the slice's PLAN row: `in review` and the
-    criteria closed, never the PR: slice-build runs before the PR exists,
+    criteria closed, and its scope matching the Decisions as built, a
+    decision that narrows, widens or moves part of the scope changing
+    the row's text (a part moved to another slice goes into that row
+    too, as docs/PLAN.md, "Keeping it current" says); never the PR: slice-build runs before the PR exists,
     and pr-ready adds its number; the row becomes done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never

@@ -127,11 +127,8 @@ Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
 inside the PR where you found it. Put it under the section whose
 heading it fits (the BACKLOG intro says how), **at the end of that
 section**, so two PRs adding entries touch different lines and rarely
-conflict. Every entry starts with a **Kind** line: `bug`, `feature`,
-`enhancement` or `chore` (the BACKLOG intro says which). A bug then has
-**What goes wrong**, **Where seen**, **Severity** and **Fix** (the
-format is at the top of "Bugs"); a request has **What**, **Proposal**,
-**Why later** and **Done when**.
+conflict. Every entry starts with a **Kind** line, then the fields
+its kind needs; the BACKLOG intro lists both, and archtest checks them.
 
 A PR that changes only `docs/BACKLOG.md` takes CI's fast path
 (archtest alone, under a minute).
@@ -166,8 +163,9 @@ The loop:
    maintainer accepts or declines it (MAINTAINING.md).
 5. **Adopt.** An accepted pattern becomes a check where one can catch it
    (archtest, lint, a test), and a line in `STANDARDS.md` either way. If
-   the fix is a line in the build chain's prompts, it goes to the chain's
-   proposals instead.
+   the fix is only a line in the build chain's prompts, it goes to the
+   chain's proposals instead; a `STANDARDS.md` rule may also be given to
+   the chain's builder as a prompt line, named in its "Checked by".
 
 `docs/review/` is protected like `docs/chain/`: a run of
 the build chain may not change it, so an agent can't weaken a standard

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""What a slice-build run is doing (docs/CHAIN.md, "Seeing what a run is
-doing"), for the watcher and for you in any terminal. Read only.
+"""What a slice-build run is doing (docs/CHAIN.md, "Seeing and auditing
+a run"), for the watcher and for you in any terminal. Read only.
 
     status.py [<out>] [--run wf_<id>] [--trace N] [--json] [--projects DIR]
 

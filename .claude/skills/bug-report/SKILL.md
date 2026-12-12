@@ -75,6 +75,14 @@ In this order, stopping once the cause is clear:
 If the bug touches reconnects, history or snapshots, ask the
 spec-architect, as CLAUDE.md says.
 
+Before you explain, check each cause you will name against the code
+that set the field, not the field alone (a divider that "ignored" a
+saved cursor uses it only when it is lower), and each route a record
+took (live, a history page, a recovery) against the run's lines around
+it (snapshots in the first turn after Live, beside the other rooms'
+first recoveries, came with a recovery, not live). The first report
+from this skill named both wrongly.
+
 ## 3. Explain
 
 A few plain sentences: what happened, why, and how sure you are:
@@ -101,7 +109,8 @@ bug and the thread-edit bug both show a wrong divider).
   section: a `###` title saying what goes wrong, then `- **Kind:**
   bug` (the line `TestBacklogKinds` checks), **What goes
   wrong**, **Where seen**, **Severity**, **Fix** (with its route: fix
-  lane for `internal/` and `cmd/`, a hand PR for tooling). It goes at
+  lane for `internal/` and `cmd/`, a hand PR for tooling; the fields
+  `TestBacklogFields` checks). It goes at
   the end of the Bugs section, never in the middle: two PRs that each
   add one at the end conflict only in their last lines, and the order
   shows which came first.

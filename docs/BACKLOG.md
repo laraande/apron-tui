@@ -22,6 +22,15 @@ when the first line under an entry's title is not its Kind line, when an
 entry has two, when the Kind is unknown, on a `bug` outside "Bugs", and
 on another Kind under it.
 
+The fields after the Kind, each a top-level `- **Name:**` line: a bug
+has **What goes wrong**, **Where seen**, **Severity** and **Fix** (the
+format at the top of "Bugs"); any other entry has **What**, **Why
+later** (or **When**, for an entry waiting on a date or another item)
+and **Done when**, and usually a **Proposal**. An entry titled "(the
+user decides)" needs no Why later: it waits for the user. Other fields
+may follow. `TestBacklogFields` (`internal/archtest`) fails on an entry
+without the fields its section needs.
+
 ## Bugs
 
 Known bugs not yet fixed, one entry each: `- **Kind:** bug`, then what
@@ -1622,25 +1631,21 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   gone with the `\r\n` case in their place, and the invite link is
   built or has its own entry.
 
-### Doc cites in the chain's code, and the builder's protected list
+### The builder's protected list
 
 - **Kind:** chore
-- **What:** four code comments cite docs/CHAIN.md sections that no
-  longer exist, "Auditing a run" and "Seeing what a run is doing": the
-  section is now "Seeing and auditing a run" (`.claude/chain/audit_run.py`,
-  `runlog.py` and `status.py` docstrings, and a comment in
-  `.claude/workflows/slice-build.js`). And the builder's prompt in
-  slice-build.js lists the protected paths without `.mcp.json` and
-  `CLAUDE.local.md`, which the push gate (`.claude/hooks/push-gate.py`)
-  and the validator refuse: a builder that writes one stops the run
-  without having been told.
-- **Proposal:** fix the four cites; give the builder the full list, or
-  only a pointer to docs/CHAIN.md, "Safety".
+- **What:** the builder's prompt in `.claude/workflows/slice-build.js`
+  lists the protected paths without `.mcp.json` and `CLAUDE.local.md`,
+  which the push gate (`.claude/hooks/push-gate.py`) and the validator
+  refuse: a builder that writes one stops the run without having been
+  told. (The stale CHAIN.md cites this entry also listed were fixed in
+  #221, and archtest `TestDocSectionsExist` now catches them.)
+- **Proposal:** give the builder the full list, or only a pointer to
+  docs/CHAIN.md, "Safety".
 - **Why later:** the docs review's PR (2026-12-11) changes Markdown
   only, and these are protected paths: a tooling hand PR.
-- **Done when:** no file cites a CHAIN.md heading that doesn't exist,
-  and the builder's prompt names every path the push gate protects (or
-  points to the list).
+- **Done when:** the builder's prompt names every path the push gate
+  protects (or points to the list).
 
 ### The preflight checks the workflow's arguments against the approved ones
 
@@ -1710,6 +1715,27 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   it, and #220 was otherwise ready; ranked with the other queued items.
 - **Done when:** pr-ready step 3 and its review briefs carry the rules,
   and docs/CHAIN.md's Labels bullet says pr-ready uses them too.
+
+### Property tests for the wrap helpers
+
+- **Kind:** chore
+- **What:** the helpers that wrap text to a width have example tests
+  only: `wrap` (`internal/ui/keys.go`), `wrapFirst`
+  (`internal/ui/outbox.go`), `breakAt` and `wrapWords`
+  (`internal/ui/states.go`), `wrapWords` (`internal/config/settings.go`)
+  and `wrapList` (`cmd/apron-tui/check.go`). #172 found a word longer
+  than the width pushing a line past it in one such helper. The
+  renderer's wrap is covered: `FuzzBody` checks each line's width.
+- **Proposal:** one property test per helper, over random text and
+  widths: no line wider than the width, except what its doc comment
+  allows (a long word alone on its line), with long words, the smallest
+  width it takes and wide runes among the inputs (docs/review/STANDARDS.md,
+  "Go"). A helper the test breaks gets its fix in the same PR, with the
+  failing case as a table test.
+- **Why later:** no overflow is known in them today; new helpers get
+  the test as they are written (docs/review/STANDARDS.md, "Go"), so these can wait for
+  the slice or fix that next changes their file.
+- **Done when:** each helper listed has a property test that passes.
 
 ## When the phone can reach the Pi
 
@@ -1870,6 +1896,12 @@ legacy-safe set (docs/DESIGN.md §8.3).
     to the user in the session.
 - **Builds on:** the `bug-report` skill and "Agent skills for the CLI"
   (reading a room, and posting, which needs M5).
+- **Why later:** posting in a room needs M5, and "Agent skills for the
+  CLI" comes first.
+- **Done when:** a new thread in the chosen room starts a `bug-report`
+  session that replies in that thread with only that the report was
+  taken and the draft PR's link; nothing posted in the room accepts an
+  entry or starts a fix; the listener pushes only within its own limit.
 
 ### Save an attachment to disk (the user decides)
 
