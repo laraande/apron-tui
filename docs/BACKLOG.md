@@ -7,6 +7,11 @@ picked up, it becomes a PR like any other: tests, reviews, NOTES.md.
 Distribution through Homebrew core and apt is after M5; release binaries
 and a Homebrew tap come earlier, with the first release (below).
 
+File an item under the section whose heading it fits: only bugs go
+under "Bugs", and an item tied to the first release, to the phone
+reaching the Pi, or to after M5 goes in that section, not under "Any
+time".
+
 ## Bugs
 
 Known bugs not yet fixed, one entry each: what goes wrong, where it was
@@ -1510,6 +1515,54 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   across a break; a work-bound test lays out a `maxDraft` draft with and
   without spaces in one pass; and DESIGN's input section says the draft
   wraps at word breaks.
+
+### Nit decisions made and written in the chain sweep
+
+- **What:** a due nit pattern (`make nits`, three sightings) costs its
+  own PR and its own session: chain-sweep lists it and asks which to
+  take into a PR, but writes no decision, so accepting T73 took a
+  separate docs PR (#201) and a fresh session for its pr-ready. The
+  handoff skill also sends a small docs PR to a fresh session for
+  pr-ready, a rule meant for code. Decided by the user, 2026-12-11.
+- **Proposal:** chain-sweep asks accept or decline for each due pattern
+  during the sweep, and writes the result on the sweep's branch: the
+  pattern's `Status` line, and for an adoption that is only docs (a
+  `STANDARDS.md` rule and a doc line, like T73) those lines too, in a
+  `docs(review)` commit that goes out with the sweep's PR. An adoption
+  that needs a check, a skill or a prompt change (T43's archtest, T10's
+  builder line) becomes a ledger row or a tooling item here, applied in
+  a later tools PR. handoff runs pr-ready on a docs-only PR in the same
+  session; the fresh session stays for code.
+- **Why later:** a tooling PR (`.claude/skills/chain-sweep`,
+  `.claude/skills/handoff`, MAINTAINING.md "Standards and proposals").
+- **Done when:** a sweep with a due pattern ends with the decision
+  written in its PR and no separate PR or session for it, and a handoff
+  after a docs-only commit runs pr-ready without a new session.
+
+### BACKLOG sections by kind: Bugs, Features, Enhancements, Chores
+
+- **What:** BACKLOG's sections sort items by when they can be done
+  (before the first release, any time, when the phone can reach the Pi,
+  after M5), so "Any time" holds most of the file with features,
+  enhancements and tooling chores mixed together, and an item's kind
+  shows only in its text. Asked for by the user, 2026-12-11.
+- **Proposal:** four sections by kind: **Bugs** (something broken),
+  **Features** (a new capability), **Enhancements** (an improvement to
+  an existing one) and **Chores** (tooling, CI, docs and repo upkeep).
+  Each entry gets a `**When:**` field with its timing (any time, before
+  the first release, when the phone can reach the Pi, after M5), which
+  replaces the timing sections. Update what reads the sections: the
+  tools-session skill's list (it hides the after-M5 and phone items),
+  `maintain` and `test_maintain.py`, CONTRIBUTING ("Finding work",
+  "Adding a bug or a request"), MAINTAINING ("Intake"), and the
+  STANDARDS.md Docs rule and BACKLOG intro line adopted from T73 ("the
+  section whose heading it fits" becomes the kind section, with the
+  timing in the When field).
+- **Why later:** a tooling PR (`.claude/skills/`, `.claude/chain/`) that
+  moves every entry; it waits for a session of its own.
+- **Done when:** every entry sits under its kind and has a When field;
+  tools-session filters on When; the guides and the T73 rule describe
+  the new layout; `test_maintain.py` passes against it.
 
 ## When the phone can reach the Pi
 
