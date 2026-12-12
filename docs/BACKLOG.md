@@ -122,24 +122,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `segments()`, outside quotes and heredoc bodies, with a test of
   each case. Tooling hand PR.
 
-### audit_run: git subcommands that run a command from their own arguments
-
-- **Kind:** bug
-- **What goes wrong:** `git submodule foreach <command>` and `git help
-  --web` (a browser) run a program the audit neither flags nor reads:
-  `submodule foreach` passes for every role. `git difftool -x
-  <command>` (`--extcmd`) gets only a warning, as a subcommand in no
-  list. (`git grep -O`, also found then, is flagged since #173.)
-- **Where seen:** the git config audit fix (fix/audit-git-config),
-  2026-12-10: `submodule foreach` while writing it, the rest by its
-  code review.
-- **Severity:** medium: a review can run any command unseen in one
-  plain-looking git command.
-- **Fix:** audit `submodule foreach`'s command as `rebase --exec`'s is
-  (like `sh -c`'s), and flag `difftool -x`/`--extcmd` and
-  `help -w`/`--web`, with a test each.
-  Tooling hand PR.
-
 ### audit_run: `cd` through a wrapper is taken as a real `cd`
 
 - **Kind:** bug

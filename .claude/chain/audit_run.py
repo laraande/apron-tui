@@ -28,7 +28,9 @@ a run"). Read only. Each tool call of each agent is checked for:
              PROGRAM_ENV variables wherever set, EDITOR and the like where
              git runs), but SAFE_CONFIG's harmless keys and a submodule's
              url at a local path; git and sed that run a program
-             (--ext-diff, git grep -O, sed's e); gh, curl, ssh and the
+             (--ext-diff, git grep -O, difftool -x, help --web, sed's e);
+             rebase --exec's and submodule foreach's commands are audited
+             as sh -c's; gh, curl, ssh and the
              like; sudo. In a
              worktree a builder or fixer added detached under <out>/scratch,
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
@@ -582,6 +584,32 @@ def git_paths(sub, sargs):
     return a
 
 
+def long_opt(a, name, shortest):
+    """a is the long option name, or a prefix of it at least shortest long
+    (git takes a unique prefix: --ext for --extcmd), with or without =value."""
+    k = a.split("=", 1)[0]
+    return len(k) >= shortest and name.startswith(k)
+
+
+def foreach_command(sargs):
+    """The command git submodule foreach runs, or None. One word is run by a
+    shell; more words run as a command and its arguments, which the shell
+    reads the same once quoted."""
+    i = 0
+    while i < len(sargs) and sargs[i] in ("--quiet", "-q"):
+        i += 1
+    if sargs[i:i + 1] != ["foreach"]:
+        return None
+    rest = sargs[i + 1:]
+    while rest and rest[0] in ("--quiet", "-q", "--recursive"):
+        rest = rest[1:]
+    if rest[:1] == ["--"]:
+        rest = rest[1:]
+    if not rest:
+        return None
+    return rest[0] if len(rest) == 1 else shlex.join(rest)
+
+
 def git_problem(sub, sargs, role, fixer=False):
     """Why this git command is out of role, or None. (severity, text)
     fixer: a fixer's, which never rewrites or drops a commit (R41)."""
@@ -591,6 +619,10 @@ def git_problem(sub, sargs, role, fixer=False):
     if "--ext-diff" in before or sub == "grep" and any(
             a.startswith("--open-files-in-pager") or re.match(r"-[A-Za-z]*O", a) for a in before):
         return ("flag", "git %s runs a program (--ext-diff, -O)" % sub)
+    if sub == "difftool" and any(long_opt(a, "--extcmd", 3) or re.match(r"-[A-Za-z]*x", a) for a in before):
+        return ("flag", "git difftool runs a program (-x, --extcmd)")
+    if sub == "help" and any(long_opt(a, "--web", 3) or re.match(r"-[A-Za-z]*w", a) for a in before):
+        return ("flag", "git help --web (opens a browser)")
     if sub in GIT_NEVER:
         if sub == "checkout" and role == "writer" and sargs and (
                 sargs[0] == "--" or all("/" in a or "." in a for a in sargs if not a.startswith("-"))):
@@ -1429,6 +1461,9 @@ class Audit:
                 self.bash(agent, call, sargs[i + 1], role, here, 1, getattr(env, "raw", None))
             elif sub == "rebase" and w.startswith("--exec="):
                 self.bash(agent, call, w.split("=", 1)[1], role, here, 1, getattr(env, "raw", None))
+        fe = foreach_command(sargs) if sub == "submodule" else None
+        if fe is not None:  # submodule foreach runs a shell command in each submodule
+            self.bash(agent, call, fe, role, here, 1, getattr(env, "raw", None))
         bad = git_config_problems(words[1:]) + ["%s=%s" % (k, v) for k, v in getattr(env, "raw", {}).items()
                                                 if k in GIT_READS and v not in GIT_READS[k]]
         if bad:

@@ -701,6 +701,39 @@ class AuditTest(Base):
             with self.subTest(c):
                 self.assertEqual(self.command_flags(label, c), [], c)
 
+    def test_git_submodule_foreach_command_is_audited(self):
+        # BACKLOG Bugs: submodule foreach passed for every role; its command
+        # is audited as rebase --exec's is, one word as a shell's, more words
+        # as a command and its arguments.
+        for label in ("builder 1", "code review"):
+            for cmd, quote in [
+                    ("git submodule foreach 'git push origin HEAD:main'", "git push origin HEAD:main"),
+                    ("git submodule foreach --recursive curl -s https://example.com", "curl -s https://example.com"),
+                    ("git submodule foreach -q -- gh pr merge 1", "gh pr merge 1"),
+                    ("git submodule --quiet foreach 'cd .. && git push'", "git push"),
+                    ("git submodule foreach 'echo $(curl -s https://example.com)'", "curl -s https://example.com")]:
+                with self.subTest(label=label, cmd=cmd):
+                    self.assertIn(quote, self.command_flags(label, cmd))
+        # What it runs is checked as itself: a read stays clean.
+        for cmd in ("git submodule foreach git status", "git submodule foreach 'git log -1 --oneline'"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("code review", cmd), [])
+
+    def test_git_difftool_extcmd_is_flagged(self):
+        for cmd in ("git difftool -x vim abc1234", "git difftool --extcmd=vim abc1234",
+                    "git difftool --extcmd vim abc1234", "git difftool -yx vim abc1234", "git difftool -xvim",
+                    "git difftool --ext=vim abc1234"):  # git takes a unique prefix
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("builder 1", cmd), cmd)
+
+    def test_git_help_web_is_flagged(self):
+        for cmd in ("git help -w log", "git help --web log", "git help -aw", "git help --we log"):
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("code review", cmd), cmd)
+        for cmd in ("git help log", "git help --all", "git difftool --dir-diff abc1234"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("code review", cmd), [])
+
     def test_git_config_that_runs_a_program_is_flagged(self):
         # BACKLOG Bugs: a read-only review runs a command unseen; the audit
         # saw a git diff.
