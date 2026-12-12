@@ -58,8 +58,9 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              with a backslash, a whole quoted string in a heredoc too)
 
 Bash is parsed, not run. sh -c, eval, env -S, $(...), backticks, find -exec
-and wrappers (timeout, env, xargs, ...) are followed; code given to python,
-perl, node or ruby on the command line is a warn, unread. Not seen at all:
+and wrappers (timeout, env, xargs, ...) are followed (a cd one of them
+runs is a program, and moves nothing); code given to python, perl, node or
+ruby on the command line is a warn, unread. Not seen at all:
 what a script or a program does (python x.py, make, go generate), git config
 in a file the agent wrote (a repository's, a global one), a command held in a
 variable ($G push), and anything the shell builds at run time. A
@@ -151,6 +152,10 @@ WRAPPERS = {"env": {"-u", "--unset", "-C", "--chdir", "-P", "-S", "--split-strin
             "stdbuf": {"-i", "-o", "-e"}, "builtin": set(), "noglob": set(), "nocorrect": set(), "-": set(),
             "xargs": {"-n", "-L", "-I", "-P", "-s", "-d", "-E", "-a", "-J", "-R", "-S", "--max-args", "--max-lines",
                       "--replace", "--max-procs", "--delimiter", "--arg-file", "--eof"}}
+# The wrappers that are programs: a cd or pushd they run is a program too,
+# and changes no shell's directory (env A=1 cd dir). The rest of WRAPPERS
+# (command, builtin, time, noglob, nocorrect, -) run the shell's own cd.
+EXTERNAL_WRAPPERS = {"env", "nohup", "nice", "timeout", "exec", "stdbuf", "xargs"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Interpreters and the options that hand them code on the command line.
 INTERPRETERS = {"python": ("-c",), "perl": ("-e", "-E"), "ruby": ("-e",), "node": ("-e", "--eval", "-p", "--print")}
@@ -1426,6 +1431,8 @@ class Audit:
         if c in ("cp", "mv", "rsync", "install", "tar", "ditto") and any(
                 os.path.basename(w.rstrip("/")) == ".git" for w in words[1:]):
             self.scratch_wts.setdefault(self._root(agent), set()).clear()  # a .git copied in may lead elsewhere
+        if c in ("cd", "pushd") and any(os.path.basename(w) in EXTERNAL_WRAPPERS for w in given[:len(given) - len(words)]):
+            return cwd  # env A=1 cd dir: cd run as a program, the shell stays where it was
         if c in ("cd", "pushd"):
             d = _args(words[1:])
             if words[1:2] == ["-"]:

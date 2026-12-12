@@ -588,6 +588,21 @@ class AuditTest(Base):
         self.assertEqual(self.flags("command"), [])
         self.assertEqual(self.flags("command", "warn"), [])
 
+    def test_cd_under_an_external_wrapper_keeps_the_cwd(self):
+        # BACKLOG "audit_run: `cd` through a wrapper is taken as a real `cd`":
+        # env, timeout, nice and the other external wrappers run cd as a
+        # program, which changes no shell's directory, so the rebase after
+        # it runs in the worktree, not in scratch. command and builtin, and
+        # the shell's own time, noglob, nocorrect and -, run the shell's cd.
+        S, w = self.out + "/scratch", self.wt
+        add = "cd %s && git worktree add -q --detach %s/wt HEAD" % (w, S)
+        external = ["env A=1 cd", 'env "$X" cd', "timeout 5 cd", "nice -n 1 cd", "nohup cd", "stdbuf -o0 cd",
+                    "env pushd"]
+        shell = ["command cd", "builtin cd", "time cd", "noglob cd", "nocorrect cd", "- cd"]
+        self.worker("fixer reviews", add, *["cd %s; %s %s/wt; git rebase main" % (w, p, S) for p in external + shell])
+        got = sorted({x["call"] for x in self.flags("command") if "rebase" in x["quote"]})
+        self.assertEqual(got, list(range(2, 2 + len(external))), self.flags("command"))
+
     def test_scratch_worktree_keeps_shared_refs_out_of_role(self):
         # Only a worktree added detached under <out>/scratch is scratch, and
         # only for history it alone holds: refs it shares stay flagged.
