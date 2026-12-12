@@ -216,6 +216,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
+| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback |
+| N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
+| N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
+| N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3148,6 +3152,107 @@ request only, every request of its method, or everything from the user
   own `retry_after`, which the client honors in that room.
 - Code and tests: `internal/client/paging.go` (`loadWaiting`, `track.loadUntil`);
   `TestN119_WaitHoldsItsRoomOnly`.
+
+### N120. When the read cursor is held back at rows not loaded (§4.6)
+
+§4.6 lets a client keep a read cursor, and design §4.5 says `R` never
+moves across content that is not loaded. Neither says which rows of a
+room's view stand for content not loaded after `R`, nor what a room with
+no message at `R` does. This is ours: the spec leaves reading to the
+client.
+
+- Question (ours): which rows hold `R` back, and when is a room held?
+- Interim (M2.4b; the user, 2026-12-11 and 2026-12-12): `R` is held back
+  while the room's view has, after the message at `R`, a gap row whose
+  range ends after `R`, the older row with `R` below the oldest message
+  loaded, or a failure row at C with C at or after `R` (a row at C sits
+  after the message at C), and only while the room's newest message is
+  above `R`. It follows the view's rows, on screen or not, not the
+  client's lower-bound flag. Not held: a discarded row (nothing can be
+  loaded), a failure row at the top (no tip), a direct room's no-history
+  and memory rows (no row to press `m` on), and a room whose `R` is 0 (a
+  room joined while running, N96: no message at `R`; drawing its newest
+  message reads it, as the web client does). While held, `R` does not
+  move at all; once the parts join, it moves as N97 says. The status bar
+  says why, and `/read` or `m` on the row marks the room read on purpose
+  (design §4.5). The older row compares `R` with the oldest message
+  item, not the segment's lower end, so it can hold a room with nothing
+  missing: N123.
+- Code and tests: `internal/ui/unread.go` (`heldBack`, `readCurrent`),
+  `internal/ui/view.go` (`heldHint`); `TestN120_HeldBehindGap`,
+  `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`,
+  `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`,
+  `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`,
+  `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`,
+  `TestN120_HeldHint`, `TestHeldHintGolden`.
+
+### N121. A gap or failure row after the room's newest message (§4.6)
+
+N120's rule (brief B1) holds `R` at "a failure row placed after `R`",
+which taken literally includes a row that also lies after the room's
+newest message: a failed room whose tip C is its newest message, or a gap
+with no message of the room after it (only edits or reactions). `R`
+moving to the newest message then crosses nothing that is not loaded,
+but the room stayed unread with the hint `unread messages above are not
+loaded` until `/read`. The brief's scope and design §4.5 (before M2.4b)
+say the row lies "between the message at `R` and the newest". This is
+ours: the spec leaves reading to the client.
+
+- Question (ours): does a row after the newest message hold `R`? (a)
+  No: only a row before the newest message holds it; (b) yes, as B1
+  reads literally, until `/read` or `m`.
+- Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a). A
+  gap or failure row holds `R` only when it lies before the room's
+  newest message: `heldBack` counts gap and failure rows only there; the
+  older row is always above it.
+- Code and tests: `internal/ui/unread.go` (`heldBack`);
+  `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld`.
+
+### N122. A failed room marked read past its tip C (§4.3.5, §4.6)
+
+In failed mode C does not move while live records apply. `/read` or `m`
+on a failed room's failure row sets `R` to the newest message, above C,
+so the failure row lies above `R` and N120's rule no longer holds that
+room. If the connection then drops and comes back without a recovery
+(a room failed for size, N13, stays failed), messages sent meanwhile
+are never delivered and leave no row; the next live message drawn moves
+`R` across them. The same happens when a trim drops a failed room's
+messages above C after `R` passed C. Before M3.x the effect is local
+(no `read_message_id` is sent); after it, it would mark unseen messages
+read on the server.
+
+- Question (ours): (a) accept it and state the limit; (b) hold a failed
+  room again once it reconnects or is trimmed after the mark (a
+  session-side flag, or the failure row re-keyed to the new `R`); (c)
+  another rule.
+- Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a), a
+  known limit, no code change: the view's rows cannot tell a live
+  message after an outage from one before it. Decide again before M3.x
+  sends `read_message_id`.
+- Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged);
+  `TestN122_FailedMarkedPastCNotHeld`.
+
+### N123. The older row holding a room with nothing missing (§4.6)
+
+N120 holds `R` at the older row while `R` is below the oldest message
+loaded. `heldBack` compares `R` with the oldest message item, not the
+oldest segment's lower end (the older row carries none). A room whose
+segment starts right after `R`, or whose message at `R` is not an item
+(moved, or folded into a removed-account row), is held though nothing
+between `R` and the newest message is missing; the status bar says
+messages above are not loaded, until `/read` or `m`. Found by the M2.4b
+code and spec reviews (C3, P3). This is ours: the spec leaves reading to
+the client.
+
+- Question (ours): (a) accept the false hold: it is conservative, never
+  reads across a hole, and `/read` or `m` releases it; (b) give the
+  older row the segment's lower end, so `heldBack` holds only when `R`
+  is below it; (c) another rule.
+- Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a), no
+  code change: the older row compares `R` with the oldest loaded
+  message, a conservative hold that `/read` or `m` releases.
+- Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged);
+  `TestN123_OlderRowHoldsWithNothingMissing`.
 
 ## Closed
 
