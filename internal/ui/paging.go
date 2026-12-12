@@ -147,9 +147,10 @@ func (m *Shell) waitInView() bool {
 	return false
 }
 
-// loadable reports a selected gap or older row that loads.
+// loadable reports a selected gap or older row that loads: not an older
+// row at the memory limit (slice M2.4c B5), whose ask would be dropped.
 func (it *item) loadable() bool {
-	return it.local != nil && it.local.load && (it.local.kind == store.RowGap || it.local.kind == store.RowOlder)
+	return it.local != nil && it.local.load && !it.local.limit && (it.local.kind == store.RowGap || it.local.kind == store.RowOlder)
 }
 
 // selItem is the selected item, or nil.
@@ -426,14 +427,15 @@ func (m *Shell) fail(r rowRef) {
 }
 
 // viewChanged reports whether view b differs from a in what the pane
-// shows: its rows, its mode or its page load. A view sent again unchanged
+// shows: its rows, its mode, its page load or the memory limit of its
+// older row. A view sent again unchanged
 // (a watch starting, say) is no change, so an ask the session dropped is
 // not repeated on it (B14, at the memory limit).
 func viewChanged(a, b *client.RoomView) bool {
 	if a == nil || b == nil {
 		return a != b
 	}
-	if a.Mode != b.Mode || len(a.Rows) != len(b.Rows) || (a.Load == nil) != (b.Load == nil) {
+	if a.Mode != b.Mode || a.OlderLimit != b.OlderLimit || len(a.Rows) != len(b.Rows) || (a.Load == nil) != (b.Load == nil) {
 		return true
 	}
 	if x, y := a.Load, b.Load; x != nil && (x.Row != y.Row || x.Older != y.Older || x.Failed != y.Failed ||

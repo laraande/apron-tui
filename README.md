@@ -271,7 +271,9 @@ replies, reactions and commands come in the next versions. What it has:
   stops keeping history, both rows say `not available` and load
   nothing, a `history unavailable` row no longer offers `R retry`, and
   after a reconnect each room says `reconnected; messages sent meanwhile
-  are not available`.
+  are not available`. When a room holds as many messages as apron-tui
+  keeps, its top row says `earlier messages · memory limit reached` and
+  loads nothing while that lasts.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the

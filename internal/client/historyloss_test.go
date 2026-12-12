@@ -6,6 +6,7 @@ import (
 	"testing/synctest"
 
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
 // Slice M2.4c B3 (docs/DESIGN.md §4.4): once a later server frame drops
@@ -37,4 +38,33 @@ func TestNoHistoryRowAfterHistoryGoes(t *testing.T) {
 			t.Errorf("mode %v rows %v, want Covered %v", mode, kinds, want)
 		}
 	})
+}
+
+// Slice M2.4c B5: the RoomView says when the store refuses older pages of
+// the room (store.CanLoadOlder false), so the UI asks nothing at its older
+// row; with room to grow it does not.
+func TestRoomViewOlderLimit(t *testing.T) {
+	for _, limited := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			srv := fakeserver.StartMem(t)
+			h := start(t, srv, func(cfg *Config) {
+				if limited {
+					cfg.Limits = store.Limits{RoomMessages: 2, RoomMessagesMax: 2}
+				}
+			})
+			c := srv.Accept()
+			connect(t, c, listing(roomRec("a", "1000", "1")), nil)
+			hr := c.Take("history", `{"room_id":"a","before":"1000"}`)
+			c.Reply(hr.ID, page("801", "1000", true, "1000", "1", m("900", "900", "a"), m("950", "950", "a"), m("1000", "1000", "a")))
+			synctest.Wait()
+			h.s.Watch("a")
+			vs := views(h)
+			if len(vs) == 0 {
+				t.Fatal("no view")
+			}
+			if got := vs[len(vs)-1].OlderLimit; got != limited {
+				t.Errorf("limited %v: OlderLimit %v", limited, got)
+			}
+		})
+	}
 }

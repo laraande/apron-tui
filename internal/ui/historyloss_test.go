@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
@@ -213,6 +214,110 @@ func TestHistoryLossGolden(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := statesShell(Options{}, tc.w, tc.h, tc.v)
+			feed(m, dark)
+			golden.RequireEqual(t, screen(m))
+		})
+	}
+}
+
+// limited is v with the store refusing older pages (B5).
+func limited(v client.RoomView) client.RoomView {
+	v.OlderLimit = true
+	return v
+}
+
+const atLimit = "··· earlier messages · memory limit reached ···"
+
+// C8, B5: a tracked room's older row at the memory limit reads `memory
+// limit reached`, dim; a move onto it, Enter and the load ahead ask
+// nothing; m marks the room read; once the store allows older pages it
+// reads `scroll up to load` again and loads.
+func TestOlderRowAtMemoryLimit(t *testing.T) {
+	m, asks := pagingShell(160, 40, limited(olderView()))
+	if got := rowText(m, "earlier messages"); got != atLimit {
+		t.Errorf("row %q, want %q", got, atLimit)
+	}
+	if row := screenRowStyled(m, "earlier messages"); strings.Contains(row, "\x1b[33m") {
+		t.Errorf("in the warning color: %q", row)
+	}
+	keys(m, "esc", "k") // the load ahead: the older row is in view
+	keys(m, "k", "enter", "g", "up", "enter")
+	if selKind(m) != store.RowOlder || len(*asks) != 0 {
+		t.Fatalf("selected %v, asks %+v", selKind(m), *asks)
+	}
+	rec := recordMarks(m)
+	keys(m, "m")
+	if len(rec.asks) != 1 || rec.asks[0].Room != "g" {
+		t.Errorf("m: marks %+v", rec.asks)
+	}
+	// The store allows older pages again: the a2 words, and it loads.
+	feed(m, serverMsg{0, olderView()})
+	if got := rowText(m, "earlier messages"); got != "··· earlier messages · scroll up to load ···" {
+		t.Errorf("after the limit: row %q", got)
+	}
+	keys(m, "enter")
+	if len(*asks) != 1 || !(*asks)[0].older {
+		t.Errorf("after the limit: asks %+v", *asks)
+	}
+}
+
+// C8, B5, N120: the older row at the memory limit still holds R.
+func TestN120_HeldBehindOlderRowAtLimit(t *testing.T) {
+	r := store.LogID(gapRecs()[1].id) // 08:00: not loaded
+	m := heldShell(100, 40, limited(olderView()), r, 2)
+	assertHeld(t, m, r, 2)
+}
+
+// C9, B5: the older row's words in order: not tracked or failed, `not
+// available`; a load in flight (or held through a wait), its loading
+// words; at the limit, `memory limit reached`, also over a failed load;
+// otherwise a2/a3's.
+func TestOlderRowWordsOrder(t *testing.T) {
+	failedOlder := stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 9, 0)), store.LogID(at(0, 9, 45)))
+		st.SetFailed("g", true)
+	}, gapRecs()[2:]...)
+	withLoad := func(v client.RoomView, ld *client.PageLoad) client.RoomView {
+		v.Load = ld
+		return v
+	}
+	for _, tc := range []struct {
+		name string
+		v    client.RoomView
+		want string
+	}{
+		{"untracked at the limit", limited(gapView(false, nil)), "··· earlier messages · not available ···"},
+		{"failed at the limit", limited(failedOlder), "··· earlier messages · not available ···"},
+		{"loading at the limit", limited(withLoad(olderView(), olderLoad(false, 0))), "··· loading earlier messages… ···"},
+		{"held at the limit", limited(withLoad(olderView(), olderLoad(false, 12*time.Second))), "··· loading earlier messages in 12s (the server asked to wait) ···"},
+		{"failed load at the limit", limited(withLoad(olderView(), olderLoad(true, 0))), atLimit},
+		{"failed wait at the limit", limited(withLoad(olderView(), olderLoad(true, 12*time.Second))), atLimit},
+		{"at the limit", limited(olderView()), atLimit},
+		{"idle", olderView(), "··· earlier messages · scroll up to load ···"},
+		{"failed load", withLoad(olderView(), olderLoad(true, 0)), "··· could not load earlier messages: the server refused a history request: db down · Enter to retry ···"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := statesShell(Options{}, 160, 40, tc.v)
+			if got := rowText(m, "earlier messages"); got != tc.want {
+				t.Errorf("row %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// B5 [UX-4]: the older row at the memory limit.
+func TestOlderLimitGolden(t *testing.T) {
+	dark := tea.BackgroundColorMsg{Color: color.RGBA{0x16, 0x18, 0x1b, 0xff}}
+	for _, tc := range []struct {
+		name string
+		w, h int
+	}{
+		{"older-limit72", 72, 24},
+		{"older-limit44", 44, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := statesShell(Options{}, tc.w, tc.h, limited(olderView()))
 			feed(m, dark)
 			golden.RequireEqual(t, screen(m))
 		})

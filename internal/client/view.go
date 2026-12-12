@@ -30,6 +30,11 @@ type RoomView struct {
 	// Load is the room's page load in flight, or the last one, which
 	// failed, while its row is among Rows; nil for none (paging.go).
 	Load *PageLoad
+	// OlderLimit is true while the store refuses older pages of the room
+	// (store.CanLoadOlder false: the memory limit, docs/DESIGN.md §4.6):
+	// its older row reads `memory limit reached` and asks nothing, as
+	// LoadOlder would drop the ask (slice M2.4c B5).
+	OlderLimit bool
 }
 
 // ViewRow is a row of a RoomView: a store row, and for a message what its
@@ -149,6 +154,7 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 	if !st.unlisted {
 		v = roomView(st.store, room, st.userID)
 		v.Load = st.loadView(room, v.Rows)
+		v.OlderLimit = !st.store.CanLoadOlder(room)
 	}
 	if st.view.seed == (maphash.Seed{}) {
 		st.view.seed = maphash.MakeSeed()
@@ -249,6 +255,7 @@ func viewSum(seed maphash.Seed, v RoomView) uint64 {
 	}
 	n(uint64(v.Mode))
 	str(v.You)
+	flag(v.OlderLimit)
 	n(uint64(len(v.Rows)))
 	for _, r := range v.Rows {
 		n(uint64(r.Kind))

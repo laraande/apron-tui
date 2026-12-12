@@ -167,8 +167,9 @@ func (s *Store) SetJoined(roomID string, joined bool) {
 
 // CanLoadOlder reports whether a room may load older messages: false once it
 // holds RoomMessagesMax messages, or after Evict trimmed it while it was in
-// view, until it comes into view again. The UI then shows "memory limit
-// reached; older messages are not kept" (docs/DESIGN.md §4.6).
+// view, until it comes into view again. The room's older row then reads
+// "earlier messages · memory limit reached" and asks nothing
+// (docs/DESIGN.md §4.6, slice M2.4c B5).
 func (s *Store) CanLoadOlder(roomID string) bool {
 	r := s.rooms[roomID]
 	return (r == nil || !r.limited) && len(s.homed[roomID]) < s.lim.RoomMessagesMax
@@ -179,8 +180,8 @@ type EvictReport struct {
 	Trimmed []string // rooms whose old end was trimmed, sorted
 	Dropped []string // rooms whose record was dropped, sorted
 	// ViewLimited is true when the room in view had to be trimmed: loading
-	// older stops (CanLoadOlder) with the notice "memory limit reached;
-	// older messages are not kept".
+	// older stops (CanLoadOlder), and its older row says "memory limit
+	// reached".
 	ViewLimited bool
 	// Over is true when the store is still past RecordBytes after every
 	// step (N38): what is left is not evictable without breaking I1, such

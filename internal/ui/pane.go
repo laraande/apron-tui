@@ -412,6 +412,15 @@ func (p *paneData) build(youID, youName string) {
 					load: r.Loadable && p.view.Mode != store.Failed}
 				if l.load {
 					l.page = pageOf(p.view, r.Row)
+					if r.Kind == store.RowOlder && p.view.OlderLimit {
+						// Slice M2.4c B5: at the memory limit the older row
+						// asks nothing; a failed load's retry would be
+						// dropped, so its failure gives way to the limit.
+						l.limit = true
+						if l.page != nil && l.page.Failed {
+							l.page = nil
+						}
+					}
 				}
 				p.items = append(p.items, item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
 					row: r, retrying: p.retrying && r.Kind == store.RowFailure, local: l})

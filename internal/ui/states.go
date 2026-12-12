@@ -35,6 +35,10 @@ type localRow struct {
 	// (history gone): a gap row reads `not available` and the failure row
 	// offers no R (slice M2.4c B2, B4).
 	tracked bool
+	// limit: RowOlder of a tracked room whose store refuses older pages
+	// (client.RoomView.OlderLimit): it reads `memory limit reached` and
+	// asks nothing (slice M2.4c B5).
+	limit bool
 	// page is the view's page load of a RowGap or RowOlder (paging.go).
 	page *client.PageLoad
 }
@@ -234,8 +238,13 @@ func (m *Shell) localText(it *item) string {
 	sep := m.glyphs().sep
 	switch l.kind {
 	case store.RowOlder:
+		// Slice M2.4c B5's order: not tracked or failed; a load in
+		// flight; the memory limit (over a failed load); then a2/a3.
 		if !l.load {
 			return "earlier messages" + sep + "not available"
+		}
+		if l.limit && l.page == nil {
+			return "earlier messages" + sep + "memory limit reached"
 		}
 		return m.loadText(l, "")
 	case store.RowStart:
