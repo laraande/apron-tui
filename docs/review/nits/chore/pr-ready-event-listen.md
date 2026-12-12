@@ -7,3 +7,5 @@
 - 5 fixed [local-copy-remote-state-taken]: the CI watch compared the PR's head with the local HEAD, so a commit made after the push left it waiting forever
 - 6 fixed [doc-generalizes-over-list-some]: CHAIN.md said both pr-ready watches read the head commit; only the CI watch does
 - 7 fixed [setup-read-failure-misreported]: a failed first read of the PR's URL left it empty for the whole watch, reported as an older gh
+- 8 fixed [exception-not-named-with-rule]: the read of the PR's URL before each loop kept its stderr, and the step didn't say why it is the one read left out
+- 9 fixed [reflowed-paragraph-left-over-long]: the edited step 5 paragraph left one line past the wrap
