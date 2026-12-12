@@ -302,3 +302,25 @@ func TestN128_ViewPartShownByLogHidesUntilGapLoads(t *testing.T) {
 		t.Errorf("gap loaded: rows %s", rowsString(rows))
 	}
 }
+
+// N129 (the M2.4c spec review, P3): reading down through a middle trim's
+// gap piles up messages below keep, which the count path never trims
+// (only those above hi are cut): at RoomMessagesMax the two parts meet,
+// nothing lies between them, and the interim rule drops the view. Interim
+// (a): accepted, as B8 words it.
+func TestN129_ReadingDownThroughGapFallsBackToInterim(t *testing.T) {
+	s := New(Config{History: true, Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 4, RoomMessagesMax: 20}})
+	s.SetTracked("v", true)
+	s.Cover("v", 1, 21)
+	s.Cover("v", 97, 100)
+	s.SetView("v", 15, 21, false)
+	fill(s, "v", 1, 21)
+	fill(s, "v", 97, 100)
+	rep := s.Evict()
+	if got := ids(s, "v"); got != "97 98 99 100" {
+		t.Errorf("v = %q", got)
+	}
+	if !rep.ViewLimited || s.CanLoadOlder("v") {
+		t.Errorf("%+v, CanLoadOlder %v", rep, s.CanLoadOlder("v"))
+	}
+}

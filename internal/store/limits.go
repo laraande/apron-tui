@@ -445,7 +445,8 @@ const (
 // More than MaxSegments segments after the cut: those wholly older than
 // keep are trimmed first (Trim to keep, B8). It reports middleNo, and
 // trims nothing, where the interim rule runs: another room or mode, no hi,
-// nothing between the parts, or still too many segments; middleWait while
+// nothing between the parts (N129: also once reading down through the gap
+// piled up messages below keep), or still too many segments; middleWait while
 // a recovery or page load of the room runs (B9).
 func (s *Store) trimMiddle(roomID string, n int) middle {
 	r, v := s.rooms[roomID], s.view

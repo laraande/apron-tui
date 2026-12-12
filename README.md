@@ -278,9 +278,9 @@ replies, reactions and commands come in the next versions. What it has:
   once its history is unavailable). Left scrolled far back in a busy room
   on a server that keeps history, apron-tui keeps what you are reading
   and the newest messages, and drops those between as a `not loaded: …`
-  row that loads again when you scroll down to it; elsewhere (no history
-  on the server, or a room whose history failed) the older messages go,
-  and the view moves to the oldest message kept.
+  row that loads again when you scroll down to it; otherwise (for
+  example, no history on the server, or a room whose history failed) the
+  older messages go, and the view moves to the oldest message kept.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the
