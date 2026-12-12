@@ -68,9 +68,11 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Severity:** low. Refusing is the safe side, the warning says what
   happened, and `--replace` gets past it; but the new token is lost at
   exit if the user doesn't notice.
-- **Fix:** the user decides whether `tail --save` follows `login` here
-  (`Signed` treats a tokenless guest as replaceable). If so, a test with
-  a stored tokenless guest, with and without `--replace`. Fix lane.
+- **Fix:** `tail --save` follows `login` here (decided by the user,
+  2026-12-10): `Signed` treats a stored guest without a token as
+  replaceable, and still refuses a guest with a token without
+  `--replace`. Tests with a stored tokenless guest and a guest with a
+  token, with and without `--replace`. Fix lane.
 
 ### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
 
