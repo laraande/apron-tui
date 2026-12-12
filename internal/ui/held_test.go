@@ -397,3 +397,34 @@ func TestN123_OlderRowHoldsWithNothingMissing(t *testing.T) {
 	}
 	assertHeld(t, m, r, 2)
 }
+
+// K1 of PR #206's code review: the long held hint leaves no room on the
+// right, so a warning hint there (here the lone-\n one) was dropped. The
+// held hint takes its short form when the long one would push the first
+// hint that fits out.
+func TestHeldHintLeavesRoomForWarnings(t *testing.T) {
+	r := store.LogID(gapRecs()[1].id)
+	m := heldShell(80, 40, gapView(true, nil), r, 2)
+	m.lfHint = true
+	lines := strings.Split(plainScreen(m), "\n")
+	status := lines[len(lines)-1]
+	if !strings.Contains(status, "/set return lf") {
+		t.Errorf("the held hint pushed the warning out:\n%q", status)
+	}
+	if !strings.Contains(status, "not loaded above") {
+		t.Errorf("no short held hint beside the warning:\n%q", status)
+	}
+}
+
+// K1: in selection mode the selected row's keys stay beside the held
+// hint, in its short form when the long one leaves them no room.
+func TestHeldHintLeavesRoomForSelectionKeys(t *testing.T) {
+	r := store.LogID(gapRecs()[1].id)
+	m := heldShell(80, 40, gapView(true, nil), r, 2)
+	keys(m, "esc")
+	lines := strings.Split(plainScreen(m), "\n")
+	status := lines[len(lines)-1]
+	if !strings.Contains(status, "SELECT") || !strings.Contains(status, "not loaded above") || strings.HasSuffix(status, "   ") {
+		t.Errorf("want the short held hint and the row's keys:\n%q", status)
+	}
+}

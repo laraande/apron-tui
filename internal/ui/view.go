@@ -798,9 +798,11 @@ func (m *Shell) status(w int) line {
 	}
 	var items []sanitize.Safe
 	var hint string
-	var hints []string       // in place of hint: the first that fits
-	var reason sanitize.Safe // why the server is not connected (N79)
-	itemSt := stPlain        // the held hint's style (B9); a notice has its own
+	var hints []string                                               // in place of hint: the first that fits
+	var reason sanitize.Safe                                         // why the server is not connected (N79)
+	itemSt := stPlain                                                // the held hint's style (B9); a notice has its own
+	held := false                                                    // the held hint is in items[0] (N120, B9)
+	heldShort := sanitize.Line("not loaded above" + g.sep + "/read") // its short form
 	if m.welcome {
 		items = append(items, sanitize.Line("no servers"))
 		hint = "Ctrl+C quits"
@@ -899,9 +901,10 @@ func (m *Shell) status(w int) line {
 			// does not fit (below, once the pause's width is known).
 			text := "unread messages above are not loaded" + g.sep + "/read marks this room read"
 			if w < 60 {
-				text = "not loaded above" + g.sep + "/read"
+				text = heldShort.String()
 			}
 			items, reason, itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, stWarn
+			held = true
 		}
 	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
@@ -926,7 +929,7 @@ func (m *Shell) status(w int) line {
 	if n := m.notice; (n != nil || itemSt != stPlain) && !m.welcome {
 		room := w - badge.text.Width() - 1 - pausedW
 		if n == nil && items[0].Width() > room {
-			items[0] = sanitize.Line("not loaded above" + g.sep + "/read") // the held hint's short form
+			items[0] = heldShort
 		}
 		if items[0].Width() > room {
 			items[0] = sanitize.Fit(items[0], max(room, 0))
@@ -967,12 +970,22 @@ func (m *Shell) status(w int) line {
 		hints = []string{hint}
 	}
 	n, withHint := len(items), false
-	for _, h := range hints {
-		hint = h
-		if need(n, true)+reasonWidth(reason, sepW) <= w {
-			withHint = true
-			break
+	fitHint := func() {
+		for _, h := range hints {
+			hint = h
+			if need(n, true)+reasonWidth(reason, sepW) <= w {
+				withHint = true
+				break
+			}
 		}
+	}
+	fitHint()
+	if held && !withHint && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShort.Width() {
+		// A warning, or the selected row's keys, is worth more than the
+		// held hint's long form: the short one leaves it room (K1 of PR
+		// #206's code review).
+		items[0] = heldShort
+		fitHint()
 	}
 	for n > 0 && need(n, false) > w {
 		n--
