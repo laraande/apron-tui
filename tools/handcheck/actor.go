@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -156,7 +157,8 @@ func (a *actor) guest(display string) error {
 // rate-limited (-32002, spec 1.1). email then waits the error's
 // data.retry_after (30 s when it gives none) and asks again, at most
 // emailTries times in all; a wait longer than maxEmailWait (aprond's
-// hourly limit) fails at once with the server's error.
+// hourly limit) fails at once. Either way the error is the server's,
+// with why the runner stopped.
 func (a *actor) email(addr string, code func(addr string) (string, error)) (string, error) {
 	for try := 1; ; try++ {
 		_, err := a.call("auth", map[string]any{"scheme": "email", "email": addr})
@@ -164,12 +166,15 @@ func (a *actor) email(addr string, code func(addr string) (string, error)) (stri
 			break
 		}
 		var ae *apronError
-		if try == emailTries || !errors.As(err, &ae) || ae.Code != codeRateLimited {
+		if !errors.As(err, &ae) || ae.Code != codeRateLimited {
 			return "", err
+		}
+		if try == emailTries {
+			return "", fmt.Errorf("%w (gave up after %d tries)", err, try)
 		}
 		d := ae.retryAfter(defaultEmailWait)
 		if d > maxEmailWait {
-			return "", err
+			return "", fmt.Errorf("%w (not waiting %s: over %s)", err, d, maxEmailWait)
 		}
 		a.wait(d, ae.Message)
 	}
@@ -195,9 +200,10 @@ const (
 	maxEmailWait     = time.Minute
 )
 
-// retryAfter is data.retry_after as a duration, or def when the error
-// carries no positive whole number of seconds there. A huge one stays
-// huge (clamped), so a caller's limit still refuses it.
+// retryAfter is data.retry_after as a duration, rounded up to whole
+// seconds (spec 1.1 allows a fraction), or def when the error carries
+// no positive number of seconds there. A huge one stays huge (clamped),
+// so a caller's limit still refuses it.
 func (e *apronError) retryAfter(def time.Duration) time.Duration {
 	var d struct {
 		RetryAfter json.Number `json:"retry_after"`
@@ -205,11 +211,11 @@ func (e *apronError) retryAfter(def time.Duration) time.Duration {
 	if json.Unmarshal(e.Data, &d) != nil {
 		return def
 	}
-	n, err := d.RetryAfter.Int64()
-	if err != nil || n <= 0 {
+	f, err := d.RetryAfter.Float64()
+	if (err != nil && !math.IsInf(f, 1)) || !(f > 0) { // too big to parse is +Inf, clamped below
 		return def
 	}
-	return time.Duration(min(n, 1<<31)) * time.Second // clamped: no overflow
+	return time.Duration(min(math.Ceil(f), 1<<31)) * time.Second // clamped: no overflow
 }
 
 // wait pauses a sign-in for d, saying why through a.pause when set.

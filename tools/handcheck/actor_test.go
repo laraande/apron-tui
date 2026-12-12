@@ -70,8 +70,21 @@ func TestEmailWaitsOutTheResendLimit(t *testing.T) {
 	}
 }
 
+// spec 1.1 gives retry_after in seconds, not only whole ones: a
+// fraction is waited out, rounded up to the next second.
+func TestEmailWaitsAFractionalRetryAfter(t *testing.T) {
+	addr, _ := emailServer(t, resendRefusal(`{"retry_after":6.2}`))
+	a, waits := emailActor(t, addr)
+	if _, err := a.email("me@hc.test", code); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(*waits) != "[7s]" {
+		t.Errorf("waits %v, want [7s]", *waits)
+	}
+}
+
 func TestEmailWaitsThirtySecondsWithoutRetryAfter(t *testing.T) {
-	for _, data := range []string{"", `{}`, `{"retry_after":"soon"}`, `{"retry_after":0}`, `[1]`} {
+	for _, data := range []string{"", `{}`, `{"retry_after":"soon"}`, `{"retry_after":0}`, `{"retry_after":-2.5}`, `[1]`} {
 		addr, _ := emailServer(t, resendRefusal(data))
 		a, waits := emailActor(t, addr)
 		if _, err := a.email("me@hc.test", code); err != nil {
@@ -88,8 +101,8 @@ func TestEmailGivesUpAfterThreeTries(t *testing.T) {
 	addr, requests := emailServer(t, r, r, r, r)
 	a, waits := emailActor(t, addr)
 	_, err := a.email("me@hc.test", code)
-	if err == nil || !strings.Contains(err.Error(), "just sent") {
-		t.Errorf("err = %v, want the server's refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "just sent") || !strings.Contains(err.Error(), "gave up after 3 tries") {
+		t.Errorf("err = %v, want the server's refusal and that the runner gave up", err)
 	}
 	if len(*waits) != 2 || requests() != 3 {
 		t.Errorf("waits %v, code requests %d; want 2 waits, 3 requests", *waits, requests())
@@ -99,12 +112,12 @@ func TestEmailGivesUpAfterThreeTries(t *testing.T) {
 // aprond's hourly limit asks for a wait far longer than a scenario
 // should sit through: fail at once and say why.
 func TestEmailDoesNotWaitALongRetryAfter(t *testing.T) {
-	for _, data := range []string{`{"retry_after":61}`, `{"retry_after":3000}`, `{"retry_after":99999999999999}`} {
+	for _, data := range []string{`{"retry_after":61}`, `{"retry_after":60.5}`, `{"retry_after":3000}`, `{"retry_after":3000.5}`, `{"retry_after":99999999999999}`, `{"retry_after":1e300}`, `{"retry_after":1e400}`} {
 		addr, requests := emailServer(t, resendRefusal(data))
 		a, waits := emailActor(t, addr)
 		_, err := a.email("me@hc.test", code)
-		if err == nil || !strings.Contains(err.Error(), "just sent") {
-			t.Errorf("data %s: err = %v, want the server's refusal", data, err)
+		if err == nil || !strings.Contains(err.Error(), "just sent") || !strings.Contains(err.Error(), "not waiting") {
+			t.Errorf("data %s: err = %v, want the server's refusal and why the runner did not wait", data, err)
 		}
 		if len(*waits) != 0 || requests() != 1 {
 			t.Errorf("data %s: waits %v, code requests %d; want none, 1", data, *waits, requests())
