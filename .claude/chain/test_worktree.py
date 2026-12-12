@@ -138,6 +138,19 @@ class TestAdd(unittest.TestCase):
             self.assertIn("exists", err)
             self.assertEqual(run(r.top, "git", "branch", "--list", "chore/y"), "")
 
+    def test_add_refuses_a_branch_that_exists_on_origin(self):
+        # Claimed from another machine (CONTRIBUTING, "Saying you're on it"):
+        # a new branch of that name from origin/main would diverge from it.
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(os.path.realpath(d))
+            run(r.top, "git", "push", "-q", "origin", "main:fix/claimed")
+            run(r.top, "git", "fetch", "-q", "origin")
+            code, _, err = r.main("add", "fix/claimed", os.path.join(r.d, "wt"))
+            self.assertEqual(code, 1)
+            self.assertIn("origin", err)
+            self.assertFalse(os.path.exists(os.path.join(r.d, "wt")))
+            self.assertEqual(run(r.top, "git", "branch", "--list", "fix/claimed"), "")
+
     def test_add_refuses_a_bad_branch_name(self):
         with tempfile.TemporaryDirectory() as d:
             r = Repo(os.path.realpath(d))

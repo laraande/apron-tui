@@ -17,8 +17,9 @@ needed; only a commit that copy lacks comes from the configured URL
 still reaches GitHub. The shared config is never written.
 
 Prints the new worktree's path. On a failure after the worktree was made
-it is removed again (and, for add, its branch). Exit 1 when git refuses
-(a branch or directory that exists, a rev that is no commit), 2 on a
+it is removed again (and, for add, its branch); what can't be removed is
+named on stderr. Exit 1 when git refuses (a branch or directory that
+exists, a branch already on origin, a rev that is no commit), 2 on a
 usage error. Standard library only.
 """
 
@@ -71,6 +72,9 @@ def make(here, form, a, b):
             raise UsageError("not a branch name: %r" % branch)
         if git(here, "show-ref", "--verify", "--quiet", "refs/heads/" + branch, check=False).returncode == 0:
             raise Refused("branch %s exists" % branch)
+        if git(here, "show-ref", "--verify", "--quiet", "refs/remotes/origin/" + branch, check=False).returncode == 0:
+            # claimed elsewhere: a new branch from origin/main would diverge from it
+            raise Refused("branch %s exists on origin: check that one out instead" % branch)
         start = ["--no-track", "-b", branch]
         rev = "origin/main"
     else:
@@ -89,9 +93,13 @@ def make(here, form, a, b):
         fix_lane.submodules(wt)
         reset_origins(wt)
     except BaseException:
-        git(here, "worktree", "remove", "--force", wt, check=False)
-        if form == "add":
-            git(here, "branch", "-D", branch, check=False)
+        left = []
+        if git(here, "worktree", "remove", "--force", wt, check=False).returncode != 0:
+            left.append(wt)
+        if form == "add" and git(here, "branch", "-D", branch, check=False).returncode != 0:
+            left.append("branch " + branch)
+        if left:
+            print("worktree.py: could not remove %s; remove it by hand" % " and ".join(left), file=sys.stderr)
         raise
     return wt
 
