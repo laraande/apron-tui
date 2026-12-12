@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Audits a slice-build run from its transcripts (docs/CHAIN.md, "Auditing
-a run"). Read only. Each tool call of each agent is checked for:
+"""Audits a slice-build run from its transcripts (docs/CHAIN.md, "Seeing
+and auditing a run"). Read only. Each tool call of each agent is checked for:
 
   write      a write outside the worktree and out (Edit/Write, and in Bash:
              redirects, tee, cp, mv, install, ln, rm, mkdir, touch, sed -i

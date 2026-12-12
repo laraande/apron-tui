@@ -2,5 +2,5 @@
 
 - T-number: T43
 - Prevented by: an archtest: each quoted CHAIN.md section name and repo path in `.claude/skills/` exists
-- Status: open
+- Status: adopted 2026-12-12: archtest TestDocSectionsExist, STANDARDS.md
 - Seen before the move: #180

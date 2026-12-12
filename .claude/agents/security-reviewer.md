@@ -82,7 +82,7 @@ which they override. In particular, in scope here:
   normalized server address, never a title).
 - Private data in what the branch adds, code, docs or PR text: tokens,
   credentials, private server addresses, machine names (hostnames),
-  session ids, claude.ai URLs (docs/CHAIN.md, "Nothing private";
+  session ids, claude.ai URLs (docs/CHAIN.md, "Nothing private in what the chain writes";
   MAINTAINING.md).
 - A wrong security claim in the docs (a README or DESIGN line that says
   something is sanitized, redacted or refused when it isn't).

@@ -36,4 +36,4 @@ None adopted yet.
 
 ## Skills
 
-None adopted yet.
+- A skill, doc or prompt that sends its reader to a section names the section as its heading or item reads, in quotes after the file (`docs/CHAIN.md, "Safety"`), and a renamed section takes every reference with it. Checked by: archtest TestDocSectionsExist for quoted names in the living docs and in the scripts and prompts under `.claude/`; TestDocPathsExist for the backticked paths; none for a name without quotes (a reviewer looks for it). (patterns/skill-names-doc-section-repo, adopted 2026-12-12)

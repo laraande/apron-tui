@@ -33,7 +33,7 @@ now and what comes next).
 4. Write the verdict (refactor now, at a named boundary, or leave it), at
    most 6 ranked recommendations, and a short "not worth doing" list, each
    with its reason.
-5. The docs pass (README.md, "The docs pass"): find where the living
+5. The docs pass (docs/health/README.md, "The docs pass"): find where the living
    docs have drifted from the decisions, the rules' homes and the code,
    in the three kinds the README names, one subagent per kind in
    parallel if you can start them. A missing path in backticks under a
