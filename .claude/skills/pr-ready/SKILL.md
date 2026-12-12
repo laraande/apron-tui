@@ -308,16 +308,20 @@ gap, records, test, nit) and impact, not by the reviewer's label
   again; events before it attaches are lost, so `--timeout 10m` reads
   again at least every 10 minutes (a result can come that late). If
   `gh event listen` is missing or fails (an older gh), the loop says so
-  and polls every 5 minutes. Each block stands alone (a new Bash call
-  has a new shell): run it in the worktree with `<n>` replaced by the
-  PR number.
+  and polls every 5 minutes. The reads in the loop send stderr to
+  `/dev/null`: gh prints a 7-line hint there on every `gh pr view` of
+  an open PR, and a failed read already means wait. The read of the
+  URL before the loop keeps its stderr, the only clue when the PR
+  can't be read at all. Each block stands alone (a new Bash call has
+  a new shell): run it in the worktree with `<n>` replaced by the PR
+  number.
 
   ```sh
   n=<n>; ev=com.github.pull_request; head=$(git rev-parse '@{u}')
   until url=$(gh pr view $n --json url -q .url); do sleep 60; done
   q='length>0 and all(.[];.bucket!="pending") and any(.[];.name=="ci-ok") and any(.[];.name=="codeql-ok")'
   while :; do
-    s=$(gh pr view $n --json state,mergeable,headRefOid -q '.state+" "+.mergeable+" "+.headRefOid')
+    s=$(gh pr view $n --json state,mergeable,headRefOid -q '.state+" "+.mergeable+" "+.headRefOid' 2>/dev/null)
     case $s in
       MERGED*|CLOSED*|"OPEN CONFLICTING"*) break ;;
       "OPEN "*" $head") [ "$(gh pr checks $n --json name,bucket -q "$q" 2>/dev/null)" = true ] && break ;;
@@ -343,7 +347,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   n=<n>; ev=com.github.pull_request
   until url=$(gh pr view $n --json url -q .url); do sleep 60; done
   while :; do
-    s=$(gh pr view $n --json state,mergeable -q '.state+" "+.mergeable')
+    s=$(gh pr view $n --json state,mergeable -q '.state+" "+.mergeable' 2>/dev/null)
     case $s in MERGED*|CLOSED*|*CONFLICTING) break ;; esac
     gh event listen --resource "$url" --event $ev.state.changed.v1,$ev.merge_conflict.v1 --timeout 10m >/dev/null; r=$?
     [ $r -eq 0 ] || [ $r -eq 8 ] || { echo "gh event listen failed ($r): polling"; sleep 300; }
