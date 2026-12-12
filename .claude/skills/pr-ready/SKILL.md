@@ -291,12 +291,69 @@ gap, records, test, nit) and impact, not by the reviewer's label
   there is a new commit that gets its re-check (step 4), then
   `mark-ready.sh` again, a line in Reviews, and only then `gh pr ready`.
 - Give the user the summary at once, then watch CI in the background
-  (`gh pr checks <n> --watch`). Fix a failure (tests, lint, vulncheck,
-  CodeQL) without being asked: a new commit (a failing test first for a
+  with `gh event listen`, as the chain's merge watch does
+  (docs/CHAIN.md, "The merge event"). An event is only a wake-up,
+  never a result: on each wake, and once when the watch starts, read
+  the PR and its checks and decide from that read alone; a failed read
+  means wait. `gh pr checks <n> --watch` is not used: started right
+  after `gh pr create`, it exits with "no checks reported" before
+  GitHub registers them; here, no checks yet means wait. Each workflow
+  (CI, CodeQL, Pages) sends its own event, so CI is done only when no
+  check is pending and the two required ones (`ci-ok`, `codeql-ok`)
+  have reported, on the commit last pushed (`@{u}`; right after a
+  push, GitHub still shows the old commit's checks for a moment). A check that
+  registers only after both have finished is not waited for. The loop
+  also ends when the PR has a conflict (no CI runs then) or is no
+  longer open. The listener exits after one event, so the loop listens
+  again; events before it attaches are lost, so `--timeout 10m` reads
+  again at least every 10 minutes (a result can come that late). If
+  `gh event listen` is missing or fails (an older gh), the loop says so
+  and polls every 5 minutes. The reads in the loop send stderr to
+  `/dev/null`: gh prints a 7-line hint there on every `gh pr view` of
+  an open PR, and a failed read already means wait. The read of the
+  URL before the loop keeps its stderr, the only clue when the PR
+  can't be read at all. Each block stands alone (a new Bash call has
+  a new shell): run it in the worktree with `<n>` replaced by the PR
+  number.
+
+  ```sh
+  n=<n>; ev=com.github.pull_request; head=$(git rev-parse '@{u}')
+  until url=$(gh pr view $n --json url -q .url); do sleep 60; done
+  q='length>0 and all(.[];.bucket!="pending") and any(.[];.name=="ci-ok") and any(.[];.name=="codeql-ok")'
+  while :; do
+    s=$(gh pr view $n --json state,mergeable,headRefOid -q '.state+" "+.mergeable+" "+.headRefOid' 2>/dev/null)
+    case $s in
+      MERGED*|CLOSED*|"OPEN CONFLICTING"*) break ;;
+      "OPEN "*" $head") [ "$(gh pr checks $n --json name,bucket -q "$q" 2>/dev/null)" = true ] && break ;;
+    esac
+    gh event listen --resource "$url" --event $ev.check_suite.status.changed.v1,$ev.state.changed.v1,$ev.head.changed.v1,$ev.merge_conflict.v1 --timeout 10m >/dev/null; r=$?
+    [ $r -eq 0 ] || [ $r -eq 8 ] || { echo "gh event listen failed ($r): polling"; sleep 300; }
+  done; echo "${s% *}"; gh pr checks $n
+  ```
+
+  The first line printed is the PR's state and whether it can merge.
+  `OPEN` with a failed check: fix it without being asked (tests, lint,
+  vulncheck, CodeQL): a new commit (a failing test first for a
   bug), a short review of it, the Reviews section updated, push, watch
   again; then say what failed and what was done. Never dismiss a CodeQL
-  alert without asking: dismissing is visible on GitHub.
-- When CI is green, tell the user the PR is ready and watch for the merge
-  in the background (a `gh pr view <n> --json state` poll every few
-  minutes; `gh event listen` may not be enabled). On the merge, run the
-  `handoff` skill. Never merge: the user does.
+  alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
+  `MERGED` or `CLOSED`: as for the merge watch, below.
+- When CI is green, tell the user the PR is ready and watch for the
+  merge in the background the same way: listen for a state change
+  and for a merge conflict, read the PR's state at the start and on
+  each wake, and fall back to the 5-minute poll:
+
+  ```sh
+  n=<n>; ev=com.github.pull_request
+  until url=$(gh pr view $n --json url -q .url); do sleep 60; done
+  while :; do
+    s=$(gh pr view $n --json state,mergeable -q '.state+" "+.mergeable' 2>/dev/null)
+    case $s in MERGED*|CLOSED*|*CONFLICTING) break ;; esac
+    gh event listen --resource "$url" --event $ev.state.changed.v1,$ev.merge_conflict.v1 --timeout 10m >/dev/null; r=$?
+    [ $r -eq 0 ] || [ $r -eq 8 ] || { echo "gh event listen failed ($r): polling"; sleep 300; }
+  done; echo "$s"
+  ```
+
+  `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
+  `CONFLICTING`: merge `main` in (CONTRIBUTING.md, "Pull requests and
+  CI"), push, and watch CI again. Never merge: the user does.
