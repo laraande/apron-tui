@@ -9,6 +9,11 @@ import sys
 import tempfile
 import unittest
 
+# git here runs on the tests' own scratch repositories: rebase --exec in a
+# worktree exports GIT_DIR, which would point them at the real one.
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import worktree  # noqa: E402
 
