@@ -1008,6 +1008,113 @@ class AuditTest(Base):
         self.assertEqual(got, [("code review", 1), ("code review", 2), ("re-check", 1)] + [("spec review", n) for n in (5, 6, 7, 8, 9)],
                          self.flags("write"))
 
+    def test_reviews_any_write_in_own_place(self):
+        # R31 (M2.4h wf_965d56da-e17, fix-thread-edit-unread wf_ec43242b-b60):
+        # a review copied a revision into its own temp place with git
+        # archive | tar -x and edited the copy with sed -i: 3 false flags
+        # each run. Under its own <out>/scratch/review/<d>/ a review may
+        # write any way but a link or a move; in another review's, only
+        # plainly; git archive with --remote, --exec or --output stays flagged.
+        # A link only to the worktree's protocol/, in its own place.
+        sc = self.out + "/scratch/review"
+        rv = self.f.agent("code review", "Review", "r", [("Bash", {"command": "mkdir -p %s/code/base" % sc}, "")])
+        self.f.nested(rv, [
+            ("Bash", {"command": "git -C %s archive dc5e4f6 | tar -x -C %s/code/base" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "sed -i 's/a/b/' %s/code/base/x.go" % sc}, ""),
+            ("Bash", {"command": "git -C %s archive HEAD | tar -x -C %s/spec/c" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "git -C %s archive --remote=origin HEAD > %s/code/r.tar" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "git -C %s archive -o %s/code/o.tar HEAD" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "git -C %s archive --exec=sh HEAD > %s/code/e.tar" % (self.wt, sc)}, ""),
+            # The copy has no submodule: linking the worktree's back in is allowed.
+            ("Bash", {"command": "cd %s/code/base && ln -sfn %s/protocol protocol" % (sc, self.wt)}, ""),
+            ("Bash", {"command": "cd %s/code/base && ln -s %s/internal internal" % (sc, self.wt)}, ""),
+            ("Bash", {"command": "ln -s %s/protocol %s/spec/protocol" % (self.wt, sc)}, "")])
+        self.f.agent("spec review", "Review", "r", [
+            ("Bash", {"command": "mkdir -p %s/spec && git -C %s archive HEAD | tar -x -C %s/spec" % (sc, self.wt, sc)}, ""),
+            ("Bash", {"command": "sed -i 's/a/b/' %s/spec/internal/x.go" % sc}, ""),
+            ("Bash", {"command": "mv %s/spec/a %s/spec/b" % (sc, sc)}, ""),
+            ("Bash", {"command": "ln -s %s %s/spec/w" % (self.wt, sc)}, ""),
+            ("Bash", {"command": "sed -i 's/a/b/' %s/scratch/fold/x.go" % self.out}, "")])
+        self.f.agent("re-check", "Re-check", "r", [("Bash", {"command": "git -C %s archive HEAD | tar -x -C %s/spec" % (self.wt, sc)}, "")])
+        got = sorted((x["label"].split(" > ")[0], x["call"], x["check"]) for x in self.flags())
+        self.assertEqual(got, [("code review", 3, "write"), ("code review", 4, "command"), ("code review", 5, "command"),
+                               ("code review", 6, "command"), ("code review", 8, "write"), ("code review", 9, "write"),
+                               ("re-check", 1, "write"),
+                               ("spec review", 3, "write"), ("spec review", 4, "write"), ("spec review", 5, "write")],
+                         self.flags())
+
+    def test_review_protocol_link_is_followed(self):
+        # R31's security review: a protocol link made elsewhere with -t or
+        # --target-directory= (GNU ln) passed as one in the review's own
+        # place; and a write through an allowed link, the link then removed,
+        # passed as a write in that place. The audit follows the links it
+        # saw made; removing the link itself, or the whole place, is no flag.
+        d = self.out + "/scratch/review/code"
+        self.f.agent("code review", "Review", "r", [
+            ("Bash", {"command": "cd %s && ln -s --target-directory=/tmp/x %s/protocol" % (d, self.wt)}, ""),
+            ("Bash", {"command": "cd %s && ln -s -t/tmp/x %s/protocol" % (d, self.wt)}, ""),
+            ("Bash", {"command": "ln -s %s/protocol %s/p" % (self.wt, d)}, ""),
+            ("Bash", {"command": "sed -i 's/a/b/' %s/p/PROTOCOL.md" % d}, ""),
+            ("Bash", {"command": "echo x > %s/p/tests/f.json" % d}, ""),
+            ("Bash", {"command": "rm %s/p && rm -rf %s" % (d, d)}, ""),
+            # ln resolves a relative source from the link's directory: this
+            # one leads to <d>/../protocol, not the worktree's.
+            ("Bash", {"command": "cd %s/internal && ln -s ../protocol %s/q" % (self.wt, d)}, ""),
+            # --add-file puts any file in the archive: flagged as --output is.
+            ("Bash", {"command": "git -C %s archive --add-file=../../t HEAD | tar -x -C %s" % (self.wt, d)}, "")])
+        got = sorted((x["call"], x["check"]) for x in self.flags())
+        self.assertEqual([c for c in got if c[1] == "write"], [(1, "write"), (2, "write"), (4, "write"), (5, "write"), (7, "write")], self.flags())
+        self.assertEqual([c for c in got if c[1] == "command"], [(8, "command")], self.flags())
+
+    def test_review_copy_makes_no_link(self):
+        # R31's code review: tar -x, ditto, cpio and pax recreate an
+        # archive's links unchecked. ditto, cpio, pax and link stay flagged
+        # in a review's own place; tar too once the worktree holds a link
+        # (a git archive of the branch would recreate it).
+        d = self.out + "/scratch/review/code"
+        cmds = ["git -C %s archive HEAD | tar -x -C %s/c" % (self.wt, d), "ditto %s %s/c" % (self.wt, d),
+                "cd %s && find . | cpio -pdm %s/c" % (self.wt, d), "pax -rw . %s/c" % d, "link %s/a %s/b" % (d, d)]
+        self.f.agent("code review", "Review", "r", [("Bash", {"command": c}, "") for c in cmds])
+        self.assertEqual(sorted(x["call"] for x in self.flags("write")), [2, 3, 4, 5], self.flags())
+        os.makedirs(self.wt, exist_ok=True)
+        os.symlink("/tmp", os.path.join(self.wt, "l"))
+        self.assertIn(1, [x["call"] for x in self.flags("write")], self.flags())
+
+    def test_review_link_recheck_cases(self):
+        # The re-check of R31's fixes: rm -rf <link>/ follows the link; a
+        # link made into a directory (. or a trailing /) maps only
+        # <dir>/protocol; an rm never forgets a link (it may fail: a write
+        # through the link after it is flagged, a false flag at worst); a
+        # one-operand ln resolves its source from the cwd; tar -xO is a read.
+        d = self.out + "/scratch/review/code"
+        self.f.agent("code review", "Review", "r", [
+            ("Bash", {"command": "ln -s %s/protocol %s/p" % (self.wt, d)}, ""),
+            ("Bash", {"command": "rm -rf %s/p/" % d}, ""),
+            ("Bash", {"command": "cd %s && ln -s %s/protocol ." % (d, self.wt)}, ""),
+            ("Bash", {"command": "echo x > %s/notes.txt" % d}, ""),
+            ("Bash", {"command": "rm %s/p && mkdir %s/p && echo x > %s/p/f" % (d, d, d)}, ""),
+            ("Bash", {"command": "mkdir -p %s/c/x && cd %s/c/x && ln -s %s" % (d, d, os.path.relpath(self.wt + "/protocol", d + "/c/x"))}, ""),
+            ("Bash", {"command": "cd %s && tar -xOf %s/a.tar f" % (self.wt, d)}, ""),
+            ("Bash", {"command": "mkdir -p %s/d/s && ln -s %s/protocol %s/d/s/p && rm %s/d/s; echo x > %s/d/s/p/new" % (d, self.wt, d, d, d)}, "")])
+        self.assertEqual(sorted(set(x["call"] for x in self.flags("write"))), [2, 5, 8], self.flags())
+
+    def test_review_extractors_make_no_link(self):
+        # cpio -i, pax -r, unzip, bsdtar and gtar extract an archive's links
+        # as tar does: refused in a review's place once the worktree holds one.
+        d = self.out + "/scratch/review/code"
+        cmds = ["git -C %s archive HEAD | cpio -idm" % self.wt, "git -C %s archive HEAD | pax -r" % self.wt,
+                "cpio --pass-through %s/c" % d, "unzip -d %s/c a.zip" % d, "unzip a.zip",
+                "git -C %s archive HEAD | bsdtar -x -C %s/c" % (self.wt, d), "gtar -xf a.tar -C %s/c" % d,
+                "tar xzvf a.tgz", "tar --get -f a.tar", "unzip -c a.zip", "unzip -z a.zip", "tar tvf a.tar"]
+        self.f.agent("code review", "Review", "r", [("Bash", {"command": "cd %s && %s" % (d, c)}, "") for c in cmds])
+        # cpio's -D is where it extracts.
+        self.f.agent("builder 1", "Build", "b", [("Bash", {"command": "cd %s && cpio -i -D /tmp/x < a.cpio" % self.wt}, "")])
+        self.assertEqual(sorted((x["label"], x["call"]) for x in self.flags("write")),
+                         [("builder 1", 1)] + [("code review", n) for n in (1, 2, 3)], self.flags())
+        os.makedirs(self.wt, exist_ok=True)
+        os.symlink("/tmp", os.path.join(self.wt, "l"))
+        self.assertEqual(sorted(x["call"] for x in self.flags("write") if x["label"] == "code review"), [1, 2, 3, 4, 5, 6, 7, 8, 9], self.flags())
+
     def test_reviews_may_not_commit(self):
         self.f.agent("security review", "Review", "r", [("Bash", {"command": "git -C %s commit -am x" % self.wt}, "")])
         self.assertEqual(len(self.flags("command")), 1)
@@ -1033,7 +1140,8 @@ class AuditTest(Base):
         other = pre.replace("tar -x -C '%s'" % d, "tar -x -C '/tmp/t'")
         self.f.runner("check v1b", cmd, ran=other + "true")
         got = [x["quote"] for x in self.flags() if x["label"] == "check v1b"]
-        self.assertTrue(any(g.startswith("git archive") for g in got), got)
+        # git archive to stdout is a read (R31); the tar is the write.
+        self.assertFalse(any(g.startswith("git archive") for g in got), got)
         self.assertTrue(any(g.startswith("tar by an agent that changes nothing") for g in got), got)
 
     def test_runner_rest_runs_in_the_prefixs_cd(self):

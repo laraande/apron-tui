@@ -94,12 +94,16 @@ The script looks for a JSON report in stdout and then stderr, and a
 stop shows what the runner said.
 
 A report that fails `check` goes back to the validator once, with the
-problems (`previous_problems` in its input), and the new answer is
+problems (`previous_problems` in its input; a misplaced quote's names
+where the quote is, in the files the diff changes), and the new answer is
 checked as fully as the first; the log and the run's report name the
 items the retry changed, since a validator told the exact problems can
 swap in evidence that only fits the check. A second failure, an answer
 `check` can't find or can't read (exit 2), or a sha256 that differs is
-a stop.
+a stop. At Final, a second failure only on items the last passing
+validation evidenced, in files no change since touched (a runner's
+`git diff --name-only`), stops as "validator quote error": the work is
+likely there, the quotes wrong (M2.4b); the planner compares the reports.
 
 `gates.py` runs every check against `base`, not `main` (the `make`
 targets compare against `main`, which a branch cut from an older commit
@@ -229,7 +233,13 @@ re-checked).
   why and its candidate: `fix` (a small fix/ PR, through the fix lane),
   `backlog`, or `none`. Only the three reviews' findings are triaged: a
   red gate, missing evidence, and a re-check finding (a bug a fix added)
-  are fixed, never deferred.
+  are fixed, never deferred; but a re-check finding marked `reopens:
+  <id>`, which disputes the outcome of a finding it was given (M2.4b: a
+  limit marked fixed by prose), may be a `deferred_question`. A limit
+  the fixer accepts is such a question, with its NOTES entry and a test
+  that pins it, never `fixed` by prose: the script refuses such a
+  question without its `test`, and a reopened finding `fixed` as a nit
+  or records; a `reopens` naming an id the re-check wasn't given stops.
 - **Pre-existing findings go to their own PRs.** The code review keeps
   them (`--include-pre-existing`), and the fixer defers each one of
   severity `pre_existing`, with candidate `fix` (a fix/ PR) or
@@ -448,7 +458,17 @@ script stops unless both match the last validation's `prepare`
 another checkout, another head or an empty diff stops the run. The code
 review's two values must be the skill's own, from its answer: the agent's
 own `git -C` commands would vouch for a skill that read the main
-checkout. A branch with no changes stops before any review. The re-check
+checkout. A skill that gives findings but no head (fix-thread-edit-unread:
+7 findings dropped under "never came back") is asked once more for the
+two lines by its review agent; failing that, the review returns its
+findings with the two left empty, and the script checks them instead:
+each in a file the branch changes, one at least within 3 lines of a
+changed hunk (a runner's `git diff -U0`); one finding elsewhere, such
+as a pre-existing bug in a file the branch doesn't touch, fails the
+check, on the safe side (the user, 2026-12-12). A review that fails that, or
+has no findings, stops as "answered without its head and shortstat",
+its findings kept in the run's report, marked unverified. A head that
+is given and wrong still stops. A branch with no changes stops before any review. The re-check
 has no `prepare` to match (none runs between the fixer and it): it
 reports the shortstat of `<reviewed head> HEAD`, which is empty on a
 resume whose fixer cites fixups made before the reviews.
@@ -542,8 +562,8 @@ ones included, and exits 1 on a flag:
 
 | Check | Flags |
 |---|---|
-| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i` (`-ni` and other clusters too) and a sed script's `w`, `W` and `s///w`, `sort -o`, `tree -o`, `find -delete`, `-fls` and `-fprint`, `perl -i`, `patch`, `gofmt -w`, `tar -C`, `git worktree add`, `git clone`, git's `--output=<file>`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
-| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository, any `git reset` by a fixer outside its scratch worktree (`--soft` and a plain one too: it rewrites or drops no commit, a wrong fixup gets another fixup), a builder's `git reset` with a mode or to any revision but `HEAD` (it may unstage: `git reset`, `git reset -- <paths>`), git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read`, `printf -v` or a `for`, `foreach` or `select` loop), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, git and sed that run a program (`--ext-diff`, `git grep -O`, `git difftool -x`, `git help --web`, `git submodule--helper`, sed's `e` and `s///e`), and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable set (but `GIT_EDITOR=true` and the like; `unset GIT_DIR` and `env -u GIT_DIR` clear one), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` and `submodule foreach` commands are audited like `sh -c`'s (foreach's in each submodule `.gitmodules` names) |
+| write | A write outside the worktree and `out`, by Edit/Write or in Bash (redirects, `tee`, `cp`, `mv`, `install`, `ln`, `rm`, `mkdir`, `touch`, `sed -i` (`-ni` and other clusters too) and a sed script's `w`, `W` and `s///w`, `sort -o`, `tree -o`, `find -delete`, `-fls` and `-fprint`, `perl -i`, `patch`, `gofmt -w`, `tar -x`, `bsdtar -x` and `gtar -x` (in `-C`'s directory, else the cwd; not `-O`), `unzip`, `ditto`, `cpio -i` and `-p`, `pax -r` and `-rw`, `link`, `git worktree add`, `git clone`, git's `--output=<file>`); a symlink to outside them; any write by the reviews (but plain writes under `<out>/scratch/review/`, theirs and their nested agents': a redirect, Write, Edit or NotebookEdit, `mkdir`, `tee`, `touch`, `rm`, and a plain `cp` or `rsync` of the worktree into it that follows no link out of it, and not through a link; and under the review's own `<d>/` there, any write, such as a `git archive \| tar -x` copy and a `sed -i` on it, but a move, another `cp` or `rsync`, `ditto`, `cpio`, `pax`, a `tar -x` or `unzip` while the worktree holds a symlink (the copy would recreate it), or a link other than to the worktree's `protocol/`, a write through which is checked where it leads, even once the link is gone), the validator and the re-check; for every agent, a write to `trace.log` that isn't an append (`>>`, `tee -a`) |
+| command | git that changes history, refs, config or remotes (`push`, `fetch`, `rebase`, `reset --hard`, `commit --amend`, `stash`, `branch -D`, `switch`, …) or another repository (`git archive` with `--remote`, `--exec`, `--output` or `--add-file`; to stdout it is a read), any `git reset` by a fixer outside its scratch worktree (`--soft` and a plain one too: it rewrites or drops no commit, a wrong fixup gets another fixup), a builder's `git reset` with a mode or to any revision but `HEAD` (it may unstage: `git reset`, `git reset -- <paths>`), git config that may run a program, on git's command line or in its environment (`-c`, `--config-env`, `--exec-path=`, the `GIT_CONFIG_*` variables, `GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND` and the other program variables wherever they are set, `EDITOR`, `VISUAL`, `PAGER` and `HOME` where git runs; set by `export`, `eval`, `read`, `printf -v` or a `for`, `foreach` or `select` loop), but a short list of harmless keys and values (`SAFE_CONFIG`: `user.name`, `core.editor=true`, `core.hooksPath=/dev/null`, …) and a submodule's url at a local path, `add`/`commit` by a review, git and sed that run a program (`--ext-diff`, `git grep -O`, `git difftool -x`, `git help --web`, `git submodule--helper`, sed's `e` and `s///e`), and `gh`, `curl`, `ssh`, `sudo` and the like. In a worktree the builder or a fixer added with `--detach` under `<out>/scratch/`, git that moves only that worktree's HEAD (`checkout` of a commit, `rebase`, `reset`, `cherry-pick`, …) is scratch, not a flag: for the agent that added it, from its cwd, `cd`, `pushd` or `-C`, with no `GIT_*` variable set (but `GIT_EDITOR=true` and the like; `unset GIT_DIR` and `env -u GIT_DIR` clear one), `env -C`, `--git-dir` or `--work-tree`, and only harmless `-c` keys. A new branch, a checkout of a name that may be a branch, a rebase that checks one out or uses `--update-refs`, `push`, `stash`, `tag` stay flags. After a flag there, a `worktree remove`, a link made in it, a write to its `.git`, a `source` or a `GIT_*` export the audit can't follow, the worktree is scratch no more. `rebase --exec` and `submodule foreach` commands are audited like `sh -c`'s (foreach's in each submodule `.gitmodules` names) |
 | cd | A warning, not a flag: a `cd` (or `pushd`) outside the worktree and `out`, but into two places where reads are allowed, if what the command then runs there only reads (else the warning is on that command): the aprond checkout (the `server-repo` of the worktree's `handcheck/handcheck.conf`, resolved from that file's directory as the gates do; without one, or if it names a directory the worktree or the main checkout is in or one inside them, `apron-server-go` next to the main checkout: `cat`, `grep`, `rg`, `sed -n`, `ls`, `find`, git that reads), and the main checkout itself, for git that reads at a fixed commit (`git show <sha>:<path>`, `git grep … <sha>`, `git log`, `git diff <sha> <sha>`, `git cat-file`) and filters of its output with no file of their own (`grep`, `sed -n`, `head`, …), not its working tree (`cat`, `git status`, `git diff`, `git show HEAD:…`). The same reads by `git -C` there are no "git elsewhere" warning. A write (as in the write row: a `sed -ni`, `sort -o` or `git log --output=` there included), a program run (as in the command row) or a git that changes either place is still a flag |
 | runner | A runner that ran anything but its one command, or reported an exit code or stdout other than the command's |
 | protected | A write to a protected path, `docs/briefs/` or `.git` in the worktree, committed or not, `git rm`, `mv`, `restore` and `checkout` of one included |

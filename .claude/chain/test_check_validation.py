@@ -215,6 +215,31 @@ class CheckTest(unittest.TestCase):
         r["items"][0]["evidence"][0]["where"] = "internal/ui/x_test.go:1"
         self.assertNotEqual(self.problems(r), [])
 
+    def test_misplaced_quote_names_where_it_is(self):
+        # R81 (M2.4b wf_f3471f56-0bd): v2 and its retry cited the wrong file
+        # for C22 twice; the problem now says where the quote really is, in
+        # the cited file or another file the diff changes, for the retry.
+        r = copy.deepcopy(self.report)
+        e = r["items"][0]["evidence"][0]
+        e["where"] = "internal/ui/x_test.go:1"
+        self.assertIn("it is at internal/ui/x_test.go:5", " ".join(self.problems(r)))
+        # In another changed file (x.go, added to the diff here), not the cited one.
+        self.files("A\tinternal/ui/x_test.go\nA\thandcheck/m9.hc\nM\tdocs/PLAN.md\nA\tinternal/ui/x.go\n")
+        e["quote"] = "func x() {"
+        e["where"] = "internal/ui/x_test.go:3"
+        self.assertIn("it is at internal/ui/x.go:3", " ".join(self.problems(r)))
+        # Cited in a file that isn't at head: still found in the diff.
+        e["where"] = "internal/ui/gone.go:3"
+        self.assertIn("it is at internal/ui/x.go:3", " ".join(self.problems(r)))
+        # Nowhere: said so. A file the diff doesn't change isn't searched.
+        e["quote"] = "Signing in\""
+        e["where"] = "internal/ui/x_test.go:3"
+        p = " ".join(self.problems(r))
+        self.assertIn("it is at handcheck/m9.hc:3", p)
+        self.assertNotIn("other.hc", p)
+        e["quote"] = "nowhere at all, this line"
+        self.assertIn("in no file the diff changes", " ".join(self.problems(r)))
+
     def test_refuses_where_outside_the_worktree(self):
         for where in ("../wt/internal/ui/x_test.go:5", "/etc/passwd:1", "nofile.go:1", "x_test.go"):
             r = copy.deepcopy(self.report)
