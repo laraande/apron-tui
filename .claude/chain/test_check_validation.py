@@ -807,8 +807,8 @@ class PrepareTest(unittest.TestCase):
         self.commit("other.txt", "merged meanwhile\n")
         moved = subprocess.run(["git", "-C", self.wt, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         sh(self.wt, "git", "switch", "-q", "main")
-        with self.assertRaisesRegex(cv.UsageError, "^base moved: %s is not an ancestor of the brief commit .*: rebase the "
-                                    "branch onto the base \\(origin/main\\) .*; or the brief commit is another branch's$" % moved[:12]):
+        with self.assertRaisesRegex(cv.UsageError, "^base moved: %s is not an ancestor of the brief commit .*: pass the "
+                                    "branch's own base \\(git merge-base origin/main <brief commit>\\) instead; or the brief commit is another branch's$" % moved[:12]):
             self.prepare(base=moved)
 
     def test_pin_brief_must_be_in_the_worktree(self):

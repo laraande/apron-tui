@@ -27,7 +27,9 @@ export const meta = {
 //   briefCommit  the commit the user agreed the brief at (the branch's first,
 //                or the commit of the latest brief change; a fix's holds its
 //                red reproducing test too, which the fold moves into the fix)
-//   base         what the branch is cut from (origin/main or a SHA)
+//   base         what the branch is cut from: a SHA, its merge-base with
+//                origin/main or rebase.py's onto (origin/main works only
+//                until main moves; docs/CHAIN.md, "Starting the workflow")
 //   out          absolute path prefix for the run's scratch directory: the
 //                preflight makes <out>-<UTC time>-<6 random characters> (a
 //                rerun needs no new path) and prints it; the parent must exist

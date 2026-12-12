@@ -345,8 +345,9 @@ its target had appended there too, so it no longer folded. M2.4a1 hit
 the same, and main moved 13 commits that day.
 
 - **Only the planner rebases** a slice or fix branch: before a
-  slice-build run, and once in pr-ready (step 4), before the PR opens.
-  Never during a run, and
+  slice-build run only when the preflight's fold onto `origin/main`
+  conflicts (below; main merely moving is no reason, R84), and once in
+  pr-ready (step 4), before the PR opens. Never during a run, and
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
@@ -1078,11 +1079,16 @@ From lightest to heaviest:
   A fix adds `kind: "fix"`, with `row: "fix-<slug>"` and its brief
   (Fixes, above).
 
-  Before the run, the planner rebases the branch with `rebase.py`
-  (Rebasing a branch, above), and may pass as `base` the `onto` SHA it
-  printed: `origin/main` works only while main hasn't moved past the
-  branch (`prepare` refuses a base the brief commit isn't above), and the
-  SHA keeps the run going against its base if main moves meanwhile.
+  `base` is the branch's own base, a SHA:
+  `git merge-base origin/main <briefCommit>`, or after a `rebase.py`, the
+  `onto` it printed. Not `origin/main`, which works only until main moves
+  past the branch (`prepare` refuses a base the brief commit isn't
+  above). The planner does not rebase before a run (R84: M2.4b was
+  rebased five times in one day, each time a new arguments object and
+  another go). The preflight rehearses the fold onto `origin/main`
+  (Rebasing a branch, above): when main has merely moved, the run goes
+  on against `base`; on a conflict it stops, and only then does the
+  planner rebase with `rebase.py`.
 
   `out` is a path prefix: the preflight makes
   `<out>-<UTC time>-<6 random characters>` and prints it, so a rerun keeps
@@ -1090,26 +1096,23 @@ From lightest to heaviest:
   on the user's explicit go; after a brief change, `briefCommit` is that
   change's commit (Safety).
 
-  Right before starting it, after the go, the planner checks main has
-  not moved and is not red, in the slice's worktree:
+  Right before starting it, after the go, the planner checks the code
+  is not red, in the slice's worktree:
 
   ```sh
-  git fetch -q origin && git merge-base --is-ancestor origin/main <briefCommit>
   go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # the Makefile's GOVULNCHECK
   ```
 
-  If main moved (the first command fails), the planner rebases the
-  branch onto `origin/main` and shows the user the whole arguments
-  object again, with the new `briefCommit` (and the new `base`, when it
-  is a SHA), for a go; main merges several PRs a day, and a moved base
-  stops the preflight (two runs of one fix did). A go given before the
-  rebase, even one that says "use the new SHA", does not cover the new
-  values: the planner shows them and waits for a new go. Nothing checks
-  this yet: the preflight's runner runs its command without weighing it
-  (M2.4a3's first run refused on its own judgment, which the runner's
-  prompt now rules out). If govulncheck
-  finds something, the run does not start: a vulnerability is fixed on
-  main first, whatever branch it shows on. The same before a rerun.
+  If govulncheck finds something, the run does not start: a
+  vulnerability is fixed on main first, whatever branch it shows on. The
+  same before a rerun.
+
+  After a rebase (a fold conflict at the preflight), the planner shows
+  the user the whole arguments object again, with the new `base` and
+  `briefCommit`, for a go. A go given before the rebase, even one that
+  says "use the new SHA", does not cover the new values: the planner
+  shows them and waits for a new go. Nothing checks this yet: the
+  preflight's runner runs its command without weighing it.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on
   throwaway PRs #132 and #133 into a `chain-test` base branch).
   `gh event listen --resource <PR URL> --event
