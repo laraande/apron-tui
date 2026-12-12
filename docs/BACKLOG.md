@@ -813,23 +813,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** a runner change, in its own tooling PR.
 - **Done when:** fix-thread-edit-unread's hand check is a scenario.
 
-### A `post me` step in hand-check scenarios
-
-- **Kind:** chore
-- **What:** a scenario that needs a message from the client's own
-  account, posted from somewhere else (the own-message divider,
-  fix/own-message-divider), signs in a second time with the same
-  address (`me email A`, then `user mine email A`). aprond emails one
-  address at most once in 30 s, so the second sign-in waits that out
-  (chore/handcheck-email-retry), and each such scenario is 30 s slower.
-- **Proposal:** `doMe` keeps its `me` actor open (it closes it after
-  storing the token now), and `post me ROOM TEXT` posts with it: one
-  sign-in, no wait.
-- **Why later:** the retry unblocked the own-message divider's hand
-  check; this is the cleaner, faster form, in its own runner PR.
-- **Done when:** handcheck/own-message-divider.hc posts with `post me`
-  and runs without a 30 s wait.
-
 ### N3's interim answer says R is kept
 
 - **Kind:** chore
@@ -1847,6 +1830,23 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   switch-keeps-mode, raw-controls-source-test, ledger-in-repo,
   golangci-lint-decisions) and any others it finds, with the user
   deciding each one.
+
+### A `post me` step in hand-check scenarios
+
+- **Kind:** chore
+- **What:** a scenario that needs a message from the client's own
+  account, posted from somewhere else (the own-message divider,
+  fix/own-message-divider), signs in a second time with the same
+  address (`me email A`, then `user mine email A`). aprond emails one
+  address at most once in 30 s, so the second sign-in waits that out
+  (chore/handcheck-email-retry), and each such scenario is 30 s slower.
+- **Proposal:** `doMe` keeps its `me` actor open (it closes it as soon
+  as it has the token now), and `post me ROOM TEXT` posts with it: one
+  sign-in, no wait.
+- **Why later:** the retry unblocked the own-message divider's hand
+  check; this is the cleaner, faster form, in its own runner PR.
+- **Done when:** handcheck/own-message-divider.hc posts with `post me`
+  and runs without a 30 s wait.
 
 ## When the phone can reach the Pi
 
