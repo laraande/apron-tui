@@ -1,8 +1,9 @@
 # Running the chain in a sealed box
 
 A decision page, 2026-12-11. **Status: decided (2026-12-11).** The
-decisions are at the end. Nothing is built yet: the first steps are in
-I7.
+decisions are at the end. Staged path step 1, the result check, is
+built (`.claude/chain/result_check.py`); steps 2 and 3 wait for the
+trial.
 
 ## Why
 
@@ -151,6 +152,15 @@ Notes:
    (CHAIN.md, Safety: hooks are advisory once code runs). It becomes
    complete in step 2, when the porter, which holds the only GitHub
    credential, runs it.
+   **Built:** `.claude/chain/result_check.py` (CHAIN.md, Safety, "The
+   result check"). Decided with the user (2026-12-11): limits of 25
+   commits, 5,000 changed lines and 1 MiB a file, binary files only
+   under `testdata/`; files that act on checkout are refused, not
+   reported, and stay off the protected list (Dependabot bumps
+   `lint/go.mod`); the brief pin runs when publishing and in the
+   porter, not in the push gate, which doesn't know the agreed commit;
+   only `m<N>/` and `fix/` branches, under the same name on GitHub.
+   The porter adds the check that the branch is the run's row.
 2. **The box, with a shared clone.** Run the planner in a VM with no
    GitHub credential and the egress allowlist, with a standalone clone
    of the slice's branch shared in. A linked worktree can't be shared

@@ -280,6 +280,41 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: a command draft with a line break is refused with
   a warning, the draft kept, for every local command.
 
+### `make check` can pass on a cached archtest result
+
+- **What goes wrong:** `internal/archtest` lists the files it scans
+  with `git ls-files`, run as a subprocess, and Go's test cache doesn't
+  track what a subprocess reads. When a branch changes only non-Go
+  files (a `.py`, `.md`, a script), `make check` and `mark-ready.sh`
+  can reuse an earlier pass: a raw bidi character in a new Python file
+  passed `make check` locally and failed `go test -count=1`.
+- **Where seen:** pr-ready of the result-check PR (2026-12-11): the
+  checks agent's uncached `go test -cover` caught it; CI, which starts
+  with no cache, would have too.
+- **Severity:** low: CI catches it, but after the PR opens, and the
+  `mark-ready.sh` record claims a pass that wasn't run.
+- **Fix:** run the archtest package with `-count=1` in `make check`
+  (and the docs fast path), or have the test read a file the cache
+  tracks. A hand PR (Makefile, `.claude/hooks/`).
+
+### The push gate trusts the local `origin/main`
+
+- **What goes wrong:** while the chain runs, the push gate measures a
+  branch from `merge-base(origin/main, branch)` and accepts merges of
+  `origin/main`'s commits, reading the local `refs/remotes/origin/main`.
+  Code running in the worktree can move that ref (`git update-ref`),
+  so a commit with forbidden content set as "main" is never checked.
+- **Where seen:** the code review of the result-check PR (2026-12-11,
+  deferred C5); not seen in a run.
+- **Severity:** low today: code that can run git in the worktree can
+  equally rewrite its config or hooks, which CHAIN.md already says
+  hooks can't stop; it matters once the porter of the sealed box (step
+  2) runs the check.
+- **Fix:** the porter computes base and mainline from its own fetch of
+  GitHub's `main`; or the gate compares the local ref with `git
+  ls-remote origin refs/heads/main` and refuses when they differ. A hand
+  PR (`.claude/`), with step 2.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

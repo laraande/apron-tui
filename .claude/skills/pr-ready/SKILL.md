@@ -268,6 +268,17 @@ gap, records, test, nit) and impact, not by the reviewer's label
   claude.ai URLs. Fix what it finds in the file. Each later edit of
   the body (preview links, a Reviews line after a records commit or a
   CI fix) gets the same read of the lines it adds.
+- In a session running the chain (`APRON_CHAIN=1`), run the result
+  check with the brief pin before the push, from the main checkout's
+  copy (never the worktree's: that copy is the branch's code), with the
+  worktree as `--repo`: `cd <main checkout> && python3 -I -B
+  .claude/chain/result_check.py --repo <worktree> --base <base> --head
+  <branch> --mainline origin/main --branch <branch> --brief
+  docs/briefs/<row-id>.md --brief-commit <briefCommit>`, with the run's
+  `base` and `briefCommit`, or after `rebase.py`, the `onto` and
+  `brief_commit` its JSON gave (not `origin/main`, which a later fetch
+  may have moved past `onto`). It prints nothing when it passes; a
+  problem is a stop (docs/CHAIN.md, Safety).
 - Push with `git push -u origin <branch>`, then `gh pr create` (or,
   for a PR opened earlier as a draft, a mockup's or a claim's,
   `gh pr edit --title '<type>(<scope>): <description>' --body-file`
