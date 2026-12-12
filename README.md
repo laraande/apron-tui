@@ -759,8 +759,13 @@ make check        # most of CI's checks (make help lists the targets)
 ```
 
 `make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race`,
-golangci-lint, govulncheck and the hook tests. Only CI runs actionlint,
-`GOOS=darwin go vet`, the cross-builds and CodeQL.
+golangci-lint, govulncheck and the hook tests, and checks that the `.md`
+lines the branch adds since `origin/main` (committed, or edits to
+tracked files) fit in 80 columns; CI doesn't. Tables, code blocks,
+headings, lines with a URL and a few files are exempt
+(docs/review/STANDARDS.md, Docs). It needs an `origin/main` ref, read
+without a fetch: `git fetch origin main` first. Only CI runs
+actionlint, `GOOS=darwin go vet`, the cross-builds and CodeQL.
 
 To check a pull request by hand, run `make handcheck PR=<number>` inside
 rex: it builds and runs the pull request's code (so only for pull requests

@@ -66,11 +66,13 @@ The checks (step 2.1) run for every kind. **Docs fast path:** when
 changed file a `*.md` that `.github/scripts/docs-coupled.txt` does not
 list, or lists with the command of the tests that read it, such as
 docs/PLAN.md; the files it marks `full`, such as CLAUDE.md, `.claude/`,
-CONTRIBUTING.md and README.md, are not docs-only), the
-checks are `go test ./internal/archtest` and the commands on the lines
-after `true`, as CI's `docs` job and `mark-ready.sh` run; skip `make
-check` and the coverage (`make conform` finds no sign-in change and
-runs nothing). A docs PR that touches a `full` file gets the full checks.
+CONTRIBUTING.md and README.md, are not docs-only), the checks are
+`go test ./internal/archtest`, the commands on the lines after `true`
+(what CI's `docs` job runs) and `python3 -I -B
+.claude/hooks/md_line_length.py origin/main` (not in CI), as
+`mark-ready.sh` runs them; skip `make check` and the coverage (`make
+conform` finds no sign-in change and runs nothing). A docs PR that
+touches a `full` file gets the full checks.
 
 ## 1. Hand check (code PRs)
 
@@ -218,7 +220,8 @@ gap, records, test, nit) and impact, not by the reviewer's label
   the hand check (step 1) again too, before the PR opens.
 - When everything is green and the tree is clean, run
   `.claude/hooks/mark-ready.sh` in the worktree. It runs `make check` (on
-  a docs-only branch, the docs fast path) once more and records the
+  a docs-only branch, the docs fast path) once more, and on both the
+  check that added `.md` lines fit in 80 columns, and records the
   commit. The hook refuses `gh pr create` and
   `gh pr ready` for a commit without that record; run them as
   `cd <worktree> && gh pr ...` so it checks the right worktree.

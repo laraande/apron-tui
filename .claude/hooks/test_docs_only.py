@@ -472,6 +472,7 @@ class MarkReadyTest(unittest.TestCase):
         for name in ("docs-only.sh", "docs-coupled.txt"):
             files[".github/scripts/" + name] = read(os.path.join(SCRIPTS, name))
         files[".claude/hooks/mark-ready.sh"] = read(MARK_READY)
+        files[".claude/hooks/md_line_length.py"] = read(os.path.join(HERE, "md_line_length.py"))
         self.repo = Repo(root, {})
         self.repo.git("switch", "-q", "main")
         self.repo.write(files)
@@ -549,12 +550,36 @@ class MarkReadyTest(unittest.TestCase):
         self.assertEqual(marked, self.repo.rev("HEAD"))
 
     def test_classifier_error_runs_make_check(self):
-        # No origin/main: docs-only.sh exits 2, so mark-ready falls back.
-        self.repo.change(files=["docs/BACKLOG.md"])
-        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
+        # No docs-coupled.txt: docs-only.sh exits 2, so mark-ready falls back.
+        self.repo.change(files=["docs/BACKLOG.md"], remove=[".github/scripts/docs-coupled.txt"])
         r, calls, _ = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
+
+    def test_no_origin_main_marks_nothing(self):
+        # The line-length check needs the base to know the added lines.
+        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
+        r, calls, marked = self.mark()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is origin/main a ref?", r.stderr)
+        self.assertEqual(calls, [])
+        self.assertIsNone(marked)
+
+    def test_a_long_added_md_line_marks_nothing_on_either_path(self):
+        long = "word " * 20 + "\n"
+        for files in ({"docs/BACKLOG.md": long}, {"docs/BACKLOG.md": long, "main.go": "package x\n"}):
+            with self.subTest(files=sorted(files)):
+                self.repo.git("reset", "-q", "--hard", "origin/main")
+                if os.path.exists(self.log):
+                    os.remove(self.log)
+                self.repo.write(files)
+                self.repo.commit("long")
+                r, calls, marked = self.mark()
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("docs/BACKLOG.md:1: 100 columns", r.stdout)
+                self.assertEqual(calls, [])
+                self.assertIsNone(marked)
 
     def test_failing_archtest_marks_nothing(self):
         self.repo.change(files=["docs/BACKLOG.md"])

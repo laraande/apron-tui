@@ -1,7 +1,8 @@
 #!/bin/sh
 # Records that this worktree's HEAD passed `make check` (on a docs-only
 # branch, go test ./internal/archtest and the commands docs-coupled.txt
-# gives the planning files it changes) with a clean tree,
+# gives the planning files it changes) and the line-length check of
+# added .md lines (md_line_length.py, on both paths) with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
 # Run by the pr-ready skill after the reviews' fixes are folded in.
 set -eu
@@ -11,6 +12,10 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 	exit 1
 fi
 head=$(git rev-parse HEAD)
+# Here for both paths, as the docs path skips make check (which runs it
+# too); no CI step runs it.
+echo "mark-ready: added .md lines within 80 columns"
+python3 -I -B .claude/hooks/md_line_length.py origin/main
 # A docs-only branch (.github/scripts/docs-only.sh against origin/main:
 # `true`, then the test commands of the planning files it changes) runs
 # what CI's docs job runs; anything else, or a classifier error, runs
