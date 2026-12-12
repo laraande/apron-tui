@@ -18,7 +18,9 @@ then `bug` (something broken: only under "Bugs", and every entry there),
 existing one) or `chore` (tooling, CI, tests, refactors, docs and repo
 upkeep). The sections say when an entry can be worked; the Kind says
 what kind of work it is. `TestBacklogKinds` (`internal/archtest`) fails
-on an entry without a known Kind.
+when the first line under an entry's title is not its Kind line, when an
+entry has two, when the Kind is unknown, on a `bug` outside "Bugs", and
+on another Kind under it.
 
 ## Bugs
 
@@ -123,20 +125,19 @@ the entry itself. An entry is removed in the PR that fixes it.
 ### audit_run: git subcommands that run a command from their own arguments
 
 - **Kind:** bug
-- **What goes wrong:** `git submodule foreach <command>`, `git grep
-  -O<command>` (`--open-files-in-pager`) and `git help --web` (a
-  browser) run a program the audit neither flags nor reads:
-  `submodule foreach` passes for every role, and `grep` is a read a
-  review may run. `git difftool -x <command>` (`--extcmd`) gets only a
-  warning, as a subcommand in no list.
+- **What goes wrong:** `git submodule foreach <command>` and `git help
+  --web` (a browser) run a program the audit neither flags nor reads:
+  `submodule foreach` passes for every role. `git difftool -x
+  <command>` (`--extcmd`) gets only a warning, as a subcommand in no
+  list. (`git grep -O`, also found then, is flagged since #173.)
 - **Where seen:** the git config audit fix (fix/audit-git-config),
   2026-12-10: `submodule foreach` while writing it, the rest by its
   code review.
 - **Severity:** medium: a review can run any command unseen in one
   plain-looking git command.
 - **Fix:** audit `submodule foreach`'s command as `rebase --exec`'s is
-  (like `sh -c`'s), and flag `grep -O`/`--open-files-in-pager`,
-  `difftool -x`/`--extcmd` and `help -w`/`--web`, with a test each.
+  (like `sh -c`'s), and flag `difftool -x`/`--extcmd` and
+  `help -w`/`--web`, with a test each.
   Tooling hand PR.
 
 ### audit_run: `cd` through a wrapper is taken as a real `cd`
@@ -204,8 +205,9 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Severity:** low: a misplaced divider; counts and messages are right.
 - **Fix:** fix lane: the divider goes no earlier than your newest message
   between the saved cursor and `R`, and the log's `divider` line says
-  which message moved it (new NOTES N119). The brief and the red test
-  (`TestN119_OwnMessageMovesDivider`) are committed, unpushed, on
+  which message moved it (new NOTES N124; N119 is taken since #172).
+  The brief and the red test (named for N119 there, to be renumbered
+  N124 before the run: `TestN124_OwnMessageMovesDivider`) are committed, unpushed, on
   `fix/own-message-divider`. Not in it: a message from someone else
   before one of yours that came live still counts as unread (the
   client's count; read-cursor sync is M3.x).
@@ -316,6 +318,30 @@ the entry itself. An entry is removed in the PR that fixes it.
   GitHub's `main`; or the gate compares the local ref with `git
   ls-remote origin refs/heads/main` and refuses when they differ. A hand
   PR (`.claude/`), with step 2.
+
+### A hand-check scenario's `include` can read any file
+
+- **Kind:** bug
+- **What goes wrong:** `include <path>` in a hand-check scenario takes
+  any path: an absolute one is used as it is, and a relative one is
+  joined to the scenario's folder, `../` included
+  (`parseFileDepth`, tools/handcheck/script.go). Nothing checks
+  `filepath.IsLocal` or opens it through an `os.Root`, so a pull
+  request's scenario can make the runner read a file outside
+  `handcheck/` (a symlink too). Its lines run as steps, and a parse
+  error quotes the path and a line's first word, which go into the
+  report that `make handcheck` publishes. docs/HANDCHECK.md
+  ("Untrusted input") plans the check for its pull request 3.
+- **Where seen:** the backlog and docs review (2026-12-11, finding
+  C27), in the code; not seen in a run.
+- **Severity:** low today: scenarios are repo files a reviewer reads in
+  the pull request, and only the author's Mac runs them. It becomes
+  medium once a runner checks other people's pull requests (the Pi
+  runner, HANDCHECK.md pull request 5).
+- **Fix:** an `include` path must pass `filepath.IsLocal` and is opened
+  through an `os.Root` on the scenarios folder; a parse error never
+  quotes another file's contents. Tests with an absolute path, a `../`
+  path and a symlink out. Tooling hand PR (`tools/`).
 
 ## Before the first release
 
@@ -430,6 +456,22 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   and checksums, and the Pi and the Mac install it from the release and the
   tap, with README saying how.
 
+### Our glyphs with `RUNEWIDTH_EASTASIAN`
+
+- **Kind:** enhancement
+- **What:** with `RUNEWIDTH_EASTASIAN=1` (East Asian Ambiguous as wide,
+  read by Bubble Tea and by the client's width table alike), the rule and
+  box glyphs (`─`, `│`, `┼`, `▏`, `…`, `›`, `·`) are 2 cells, and rows
+  built with them (the rules, the help box, the render tables and gutter)
+  are wider than the screen. The renderer counted them so before the
+  width table changed too; the goldens show it now. A known limit, not
+  a bug: the variable is measured, never answered, and the fix is new
+  support for it.
+- **Proposal:** use the ASCII glyphs when the variable is set, as
+  `--ascii` does.
+- **When:** before the first release.
+- **Done when:** the UI and render goldens pass with the variable set.
+
 ## Any time (small, independent of the milestones)
 
 ### Reconnect soon after the network comes back
@@ -499,21 +541,19 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Hand-check reports on Pages, and an independent runner
 
 - **Kind:** chore
-- **What:** a hand check (`make handcheck PR=<n>`) writes its report to
-  the local cache, and with #75 can post its results on the pull
-  request as a text comment; the styled report and screens stay
-  on the machine that ran it, and only the author's machine runs it.
-- **Proposal:** docs/HANDCHECK.md: first a recording of each run, stepped
-  through frame by frame on the report page; then publishing from the Mac
-  to this repository's `gh-pages` under `handcheck/pr-<n>/`, with
-  a link to the page in the comment; a
-  `run.json` with all a run needs to be repeated; later a check run per
-  runner from a GitHub App per runner, and a runner on the Pi that
+- **What:** a hand check (`make handcheck PR=<n>`) records each run
+  frame by frame and publishes the report from the Mac to `gh-pages`
+  under `handcheck/pr-<n>/`, with one comment per pull request linking
+  to it (docs/HANDCHECK.md pull requests 1 and 2, done in #77–#83,
+  with #89 and #91 after). Only
+  the author's machine runs it, and a published run can't yet be
+  repeated from its `run.json`.
+- **Proposal:** docs/HANDCHECK.md, the pull requests left: 3, a
+  `run.json` with all a run needs to be repeated; 4, a check run per
+  runner from a GitHub App per runner; 5, a runner on the Pi that
   re-checks open pull requests in a container with no token, no private
-  files, and no network beyond its own server while the client runs. Five
-  pull requests, listed there.
-- **Why later:** the recording (pull request 1 in docs/HANDCHECK.md)
-  comes first; open questions in
+  files, and no network beyond its own server while the client runs.
+- **Why later:** open questions in
   docs/HANDCHECK.md (who holds write access once the Apps publish, which
   pull requests the Pi runs).
 - **Done when:** a pull request shows a `handcheck (pi)` check from the
@@ -747,7 +787,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   delay, §8.3 keys that always arrive, §4.5 focus and recent input, §8.11
   `notify_passthrough = "tmux"`), but tmux is not one of the tested
   terminals in `docs/TERMINALS.md`.
-- **Proposal:** a `keys --record` recording of tmux inside Ghostty,
+- **Proposal:** a `keys --record` recording of tmux inside rex (the
+  first pick was Ghostty, which waits until after M5: "Ghostty
+  compatibility"),
   replayed in CI; a hand check of OSC 52 copy (`set-clipboard`), focus
   events (`focus-events`), extended keys (`extended-keys`), mouse, and
   notifications; README setup lines for those options; possibly detect
@@ -792,7 +834,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `layoutStart` and `layoutAround` (selection mode's scrolling) size
   their windows from `itemRows`.
 - **Why later:** a UX improvement found in use, after the M2.2d mockup
-  chose no gap; the M2.3 slices come first. Mockup first, as a new file
+  chose no gap; the M2.3 slices it waited for are done (#149), so it
+  waits for the user to pick when. Mockup first, as a new file
   (the M2.2d mockup is merged and stays as it is).
 - **Done when:** the messages of a group are a blank row apart, without
   the gutter, in the pane and selection goldens (phone width included),
@@ -857,28 +900,17 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the layout made it and can move a rule. Without the mode, the
   stand-ins keep rows aligned by dropping letters (`สำ` as `ส`).
   Ghostty, Terminal.app and LXTerminal are not measured yet, for these
-  or for the emoji of the table there.
+  or for the emoji of the table there. A known limit, not a bug: the
+  width table does what it was built to do, and the fix is new width
+  support for these scripts.
 - **Proposal:** measure them with the script in docs/TERMINALS.md. Then
   choose: stand-ins for these clusters in every mode (rows aligned,
   letters dropped), or a width table that follows the terminal (the
   renderer's would still disagree), or accept it for these scripts.
-- **When:** before M2.2d draws message text.
+- **When:** any time (M2.2d, which it waited for, is done); Ghostty's
+  measurement waits for "Ghostty compatibility" (after M5).
 - **Done when:** the four terminals are measured and the choice is
   pinned by a test.
-
-### Our glyphs with `RUNEWIDTH_EASTASIAN`
-
-- **Kind:** enhancement
-- **What:** with `RUNEWIDTH_EASTASIAN=1` (East Asian Ambiguous as wide,
-  read by Bubble Tea and by the client's width table alike), the rule and
-  box glyphs (`─`, `│`, `┼`, `▏`, `…`, `›`, `·`) are 2 cells, and rows
-  built with them (the rules, the help box, the render tables and gutter)
-  are wider than the screen. The renderer counted them so before the
-  width table changed too; the goldens show it now.
-- **Proposal:** use the ASCII glyphs when the variable is set, as
-  `--ascii` does.
-- **When:** any time; before the first release.
-- **Done when:** the UI and render goldens pass with the variable set.
 
 ### Room order in the sidebar
 
@@ -950,8 +982,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   mockup, 2026-12-03). Single bindings in the config still override the
   profile.
 - **Why later:** the user chose to backlog it during the M2.2b mockup
-  review (2026-12-03); the default table comes first (M2.2b), and the input
-  editing keys come in M2.3.
+  review (2026-12-03). The default table (M2.2b, #47) and the input
+  editing keys (M2.3, #116) it waited for are done; that choice alone
+  holds it.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
   recording-script check; README lists the profiles; a profile is chosen
@@ -1148,7 +1181,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** `--print` writes the template and touches no file, with
   a test; README's `apron-tui config` section has it.
 
-### Change settings on the Preferences screen
+### Change settings on the Preferences screen (the user decides)
 
 - **Kind:** feature
 - **What:** slice h4 of M2.2, deferred by the user: change a setting in
@@ -1204,7 +1237,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the plan page as they did while it was current, with a test on a
   fixture PLAN.md, and the M2.2 history table goes back to `**a**` cells.
 
-### Trim the per-call context floor
+### Trim the per-call context floor (the user decides)
 
 - **Kind:** chore
 - **What:** every call of every session starts with about 78k tokens of
@@ -1249,157 +1282,28 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   reaches a session as before (tried once); the change and how to undo
   it are written here.
 
-### A planner, builder and validator chain for each slice
+### A planner, builder and validator chain for each slice (the user decides)
 
 - **Kind:** chore
-- **What:** each slice now takes the user at every hand-off: agreeing
-  the mockup, clearing the session, pasting the next prompt, watching
-  `pr-ready`, and starting the next slice after the merge. Sessions that
-  did the mockup and the code together ran a median main-session
-  context of 191k to 257k per call (M2.3 b1, a, c), against a 194k
-  baseline for Dec 1–8; the b2 mockup alone, 177k (all measured with the
-  `session-usage` skill, 2026-12-08 and 09). The user wants the manual
-  steps down to UX decisions and the merge (2026-12-09).
-- **Proposal** (agreed in outline 2026-12-09, after the M2.3b2 mockup):
-  1. **Planner**, an interactive session (Opus): the PLAN row, the
-     mockup, the decisions. It writes the build brief and an
-     **acceptance checklist** (one item per agreed decision, each smaller
-     choice and each §12 criterion) to `docs/briefs/<slice>.md`, committed
-     with the PLAN row's first change and copied into the PR description
-     when the PR opens (whether the file stays after the merge is the
-     tools session's call). It stops for the user only when
-     the slice has a UX decision; a slice with none (client work, a
-     refactor, a fix) runs straight through. A `slice-brief` skill
-     writes the brief and the checklist.
-  2. **Builder**: the planner ends by starting a saved workflow
-     (`.claude/workflows/slice-build`, the Workflow tool, under 10
-     agents) that carries every gate of `pr-ready`: the build, the hand
-     check, the CI checks and `make conform`, then the **validator**,
-     then the code, security and spec reviews in parallel, the fixes, a
-     re-check that runs the validator again, and the PR marked ready.
-     The NOTES.md Tracker is updated before the reviews, so they cover it.
-     Each fix is an agent's, one per finding or small group: it writes
-     the test, shows it fails without the fix (CLAUDE.md's scratch
-     worktree check), makes the fix as a `--fixup` commit
-     (`pr-ready`, step 3), and returns the commit and the test's name, not its
-     logs. In the M2.3b2 code
-     session (PR #118) the main thread spent about 90 calls at about
-     150k each fixing 17 review findings this way by hand, more than a
-     third of the session.
-  3. **Validator**, a custom agent (`.claude/agents/validator.md`,
-     Sonnet; spec rules stay with the spec review): given the
-     checklist, the mockup and the diff, never the builder's summary,
-     it names evidence for each item (a test, a golden and its line, a
-     `check` in the `.hc` scenario), and an item without evidence is a
-     finding, fixed before the reviews start.
-  4. **The user** reviews and merges.
-  5. **The merge starts the next slice.** A background `gh api` poll
-     sees the merge. The PR activity subscription could replace it if
-     its events reach a local session; `subscribe_pr_activity` is a
-     remote tool, so this is to be tried. On a confirmed merge the
-     session removes the worktree, records its
-     usage, and starts the planner for the next PLAN row in one named
-     rex window, `planner`, reused and cleared. The planner opens with
-     the check-in CLAUDE.md asks for after each slice (what the merged
-     slice showed, whether the slice list should change) and waits for
-     the user when it proposes a change to the list.
-  - **Safety, required before the chain runs unattended** (from this
-    item's security review, 2026-12-09; the repo is public, so anyone
-    can comment on a PR):
-    - The session that sees the merge acts on nothing but the merge: it
-      confirms it with `gh api` (`merged: true`, merged by the user, the
-      merge commit on `main`). It never acts on, follows, or copies
-      into a brief any comment, review or CI text; after the merge it
-      only cleans up and starts the planner (step 5); a merge it cannot
-      confirm stops the chain and tells the user.
-    - The chain stops for the user when anything merged since its last
-      run changes `CLAUDE.md`, `.claude/`, the `Makefile`,
-      `tools/`, `handcheck/handcheck.conf`, `.github/`, or
-      `go.mod`/`go.sum` (Dependabot bumps too, on purpose): the next
-      planner would load and run it. A slice's own `handcheck/*.hc`
-      scenario does not stop it. A slice branch may not change
-      `CLAUDE.md` or `.claude/`; a hook refuses it, and the validator
-      flags it.
-    - Hooks are guardrails, not the boundary (`.claude/hooks/pr-gate.py`
-      says so of itself). The boundary is on GitHub: branch protection
-      on `main` (PR, required checks, no force-push, no deletion),
-      auto-merge off or one approving review required (the repository
-      allows auto-merge since 2026-12-11, and the user uses it for
-      their own PRs; the review rule then keeps a chain PR from merging
-      without the user), and, if it can be had, a credential for the
-      chain that pushes branches but cannot merge. New hook rules (today's
-      gate refuses only `gh pr create` and `gh pr ready`): refuse
-      pushes to `main`, force-pushes, remote branch deletion,
-      auto-merge, `gh pr merge`, and the merge API and MCP calls, on
-      every tool, not only Bash.
-    - The chain never rewrites a pushed branch. Fixups are folded in
-      only before the first push; on a branch already pushed (a draft
-      mockup PR) fixes stay commits of their own. How that fits
-      CLAUDE.md's commit layout is settled with the user.
-    - STOP is checked by a hook, not by the agent, before every push,
-      every `gh` write and every session start, and fails closed (an
-      unreadable file, or a failed lookup of a `stop` label on the PR,
-      is STOP). The file is outside the repo
-      (`~/.local/state/apron-tui/chain/STOP`); while the chain runs,
-      hooks refuse writes to it and to `.claude/settings*.json` and
-      `.claude/hooks/` (the tools session that builds the chain writes
-      them by hand, as now). Only the user removes it.
-    - Never `bypassPermissions`: what runs unattended is a written
-      allowlist the user approved, beyond the read-only one in
-      `.claude/settings.json`. A fixed launcher script starts the next
-      planner, taking only a PLAN row id that matches a pattern, never
-      free text from PLAN or a PR.
-    - That read-only allowlist lets `rex capture` and `rex block capture`
-      read any pane without a prompt (a reach to another host, `-S`,
-      still prompts). Before
-      the chain runs unattended, its capture rules are narrowed to the
-      hand-check window: a pane may show a sign-in code or a token, and
-      chat text from a server is untrusted input.
-    - Briefs, checklists, workflow arguments and PR text carry no
-      tokens, credentials, private server addresses, session ids or
-      claude.ai URLs; the token count each PR gives is a number. The
-      security review checks the PR body as well as the diff.
-    - The workflow marks a PR ready only through
-      `.claude/hooks/mark-ready.sh` and the PR gate; a step that fails
-      or is skipped stops the chain.
-    - The chain stops at an increment boundary (the next increment's
-      slice list needs the user) and when a PR is closed without a
-      merge.
-  - What only the user can check (the phone, Ghostty, LXTerminal on the
-    Pi) moves to one list at the end of each increment, as PLAN already
-    does for the phone and Terminal.app in M2.3. Whether the Pi's check
-    can be scripted over `rex -S` is to be tried.
-  - Not used: cloud sessions and cloud scheduled tasks (the hand check
-    needs aprond and rex on the Mac), and a headless planner (it may
-    stop for the user).
-- **Why later:** for the tools session, after M2.3b2 merges, so that
-  slice d is the first to run through it. The PR steps and the review
-  table are now in the `pr-ready` skill (2026-12-09): the workflow takes
-  them from there, so they live in one place. Read the Workflow authoring reference (the
-  `workflow-authoring` skill). The merge event was tried on throwaway
-  PRs on 2026-12-09: the result is in docs/CHAIN.md, Open points.
-- **Done when:**
-  - one slice goes from the planner's hand-off to a ready PR with no
-    input from the user, permission prompts included (the session
-    transcript shows it);
-  - the planner session's median main context per call is under 150k,
-    and no agent of the workflow passes 200k (the `session-usage`
-    skill shows it; M2.3b2's code session: median 178k, max 367k);
-  - the PR lists the validator's evidence for each checklist item;
-  - a merge starts the next planner, which stops at the check-in;
-  - a STOP file and a `stop` label each halt the chain at the next
-    hand-off, and the hooks refuse a merge and a force-push (tried once
-    each);
-  - each Safety item above is in place: branch protection, and
-    auto-merge off or the ruleset's approving review (seen in the repo
-    settings); a PR closed without a merge, and a change to `.claude/`
-    merged since the last run, each stop the chain (tried once each); a
-    pushed branch is never rewritten (the hook tried once);
-  - how fixes on a pushed branch fit CLAUDE.md's commit layout is
-    decided with the user and written in CLAUDE.md;
-  - CLAUDE.md's gates (slice list agreed, mockup agreed, check in after
-    each slice) say when the chain stops for the user, each changed
-    line approved by the user.
+- **What:** stages 1 and 2 of the chain are built (docs/CHAIN.md,
+  "Stages"): the push gate (#131), `slice-brief` (#135), the validator
+  (#136), the slice-build workflow (#138), the trace and audit (#140)
+  and the `main` ruleset (#190). The user still starts each run and
+  merges each PR. Left is stage 3, the unattended part: the merge
+  watch, the launcher, `chain-stop.py` and the allowlist, so that a
+  merge starts the next slice's planner.
+- **Proposal:** docs/CHAIN.md, "Stages" (stage 3), "What runs
+  unattended" and "Safety": every Safety item is in place before stage
+  3, the chain's own GitHub identity included.
+- **Why later:** docs/CHAIN.md says to decide after stage 2, from slice
+  e's `session-usage` against the 194k baseline and the quality of the
+  fixers' work: go on to stage 3, or keep starting each run by hand and
+  leave stage 3 for later or drop it. The user decides.
+- **Done when:** the user has decided; if stage 3 is built, one slice
+  goes from the merge of the one before to a ready PR with no input from
+  the user but its UX decisions, a STOP file and a `stop` label each
+  halt the chain at the next hand-off (tried once each), and every
+  Safety item in docs/CHAIN.md is in place.
 
 ### An animated timeline of a slice-build run
 
@@ -1493,8 +1397,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   trial), a light mode with a lower agent cap, the launcher and
   publishing without a PLAN row. The "Bugs" section is in place
   (2026-12-10, above).
-- **Why later:** the rest needs a BACKLOG item to try it on, and the
-  fix lane's first workflow run.
+- **Why later:** the fix half is done: the fix lane's first workflow
+  run built #170 (fix/save-keeps-passkey, merged 2026-12-11) from
+  docs/briefs/fix-save-keeps-passkey.md. The rest (`kind: 'backlog'`,
+  the light mode, the launcher, publishing without a PLAN row) needs a
+  BACKLOG item to try it on.
 - **Done when:** a bug fix and a BACKLOG item have each gone through
   the workflow to a merged PR, with the user doing only the brief
   agreement and the merge, and each run has its retro.
@@ -1507,8 +1414,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   each named steps when it is next changed, in that PR:
   - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
     `setting` closure a method, and the file and change lines at the
-    top one step; with "Change settings on the Preferences screen"
-    (above), or M2.4e if the server panel reuses the setting rows.
+    top one step; with "Change settings on the Preferences screen (the
+    user decides)" (above), or M2.4e if the server panel reuses the setting rows.
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
     narrow fallback, the grid; when `render` is next changed.
   - `(*Shell).roomEvent` (rooms.go, 63): the long cases (`RoomsListed`,
@@ -1684,6 +1591,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   which touched every entry and the guides that describe them. The review
   and its fixes are a docs PR on a `docs/` branch; the archtest and the
   repo-health change a tooling PR on a `chore/` branch.
+- **Status:** the review ran on 2026-12-11 and its fixes are the
+  `docs/backlog-docs-review` PR. Left: the path archtest and the
+  repo-health docs pass, on a `chore/` branch.
 - **Done when:** one review has run and its findings are fixed or
   decided, the path archtest passes, and the repo-health agent and
   docs/health/README.md include the docs pass.
@@ -1706,6 +1616,102 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Options:** (a) keep the interim; (b) show the hint after the state
   and name, cut first; (c) show it in the hints' slot on the right.
 - **Done when:** the user picks one; DESIGN §4.5 and the test follow.
+
+### Follow-ups from `/add-server` (#149)
+
+- **Kind:** chore
+- **What:** #149's reviews left four small items, planned in docs/PLAN.md
+  as one `fix/` PR beside M2.4 and not yet done:
+  - `<title> is already listed` names the server by its title only
+    (`internal/ui/signin.go`); spec 3.1 says to show its address with
+    it: `<title> (<host>) is already listed`.
+  - NOTES N116 has no sentence that a link's `server=` must ask before
+    it adds a server.
+  - The `Ctrl+J` guard in `confirmKey` and its test
+    `TestAddServerCRLFDoesNotAnswer` never run as meant: since #145
+    every question that Return opens ignores keys for its first 500 ms,
+    so the test reaches the guard only with an impossible timing.
+  - `/add-server` refuses a pasted invite link
+    (`https://link.apron.chat/#server=…`, `apron:?server=…`) as "not an
+    address".
+- **Proposal:** the host in the `already listed` text, with its golden;
+  the N116 sentence; the guard and its test dropped, with a `\r\n` case
+  in `TestN79_AddServerQuestionsSettle`. The invite link goes with the
+  link work (M3 `o`), as #149 decided; split it into its own entry then.
+- **Why later:** it was to go beside the M2.4 slices; no slice took it.
+- **Done when:** the `already listed` text names the host, N116 has the
+  sentence, the guard and its test are gone with the `\r\n` case in
+  their place, and the invite link is built or has its own entry.
+
+### Doc cites in the chain's code, and the builder's protected list
+
+- **Kind:** chore
+- **What:** four code comments cite docs/CHAIN.md sections that no
+  longer exist, "Auditing a run" and "Seeing what a run is doing": the
+  section is now "Seeing and auditing a run" (`.claude/chain/audit_run.py`,
+  `runlog.py` and `status.py` docstrings, and a comment in
+  `.claude/workflows/slice-build.js`). And the builder's prompt in
+  slice-build.js lists the protected paths without `.mcp.json` and
+  `CLAUDE.local.md`, which the push gate (`.claude/hooks/push-gate.py`)
+  and the validator refuse: a builder that writes one stops the run
+  without having been told.
+- **Proposal:** fix the four cites; give the builder the full list, or
+  only a pointer to docs/CHAIN.md, "Safety".
+- **Why later:** the docs review's PR (2026-12-11) changes Markdown
+  only, and these are protected paths: a tooling hand PR.
+- **Done when:** no file cites a CHAIN.md heading that doesn't exist,
+  and the builder's prompt names every path the push gate protects (or
+  points to the list).
+
+### The preflight checks the workflow's arguments against the approved ones
+
+- **Kind:** chore
+- **What:** docs/CHAIN.md says the planner shows the workflow's
+  arguments again and gets a new go when they change, but nothing
+  checks it: the preflight's runner (`.claude/workflows/slice-build.js`)
+  is told not to weigh whether the run should go. M2.4a3's first run
+  was refused by a runner's own judgment, which the prompt now rules
+  out.
+- **Proposal:** the preflight compares the arguments with the ones the
+  user approved (written where the run can read them but not change
+  them) and refuses a difference, naming it.
+- **Why later:** found by the docs review (2026-12-11, C3); the planner's
+  rule holds until then. Tooling hand PR.
+- **Done when:** a run started with arguments that differ from the
+  approved ones stops at the preflight, with a test.
+
+### `make check` closer to CI's checks
+
+- **Kind:** chore
+- **What:** `make check` runs gofmt, tidy, vet, `go test -race`,
+  golangci-lint, govulncheck and the hook tests, but CI also runs
+  actionlint,
+  `GOOS=darwin go vet ./...`, the four cross-builds and CodeQL. A branch
+  can pass `make check` and fail CI.
+- **Proposal:** add actionlint, the darwin vet and the cross-builds to
+  `make check` (CodeQL stays CI-only), or say in the Makefile's help and
+  README which checks stay CI-only.
+- **Why later:** found by the docs review (2026-12-11, C16); the docs
+  now say what `make check` skips. Tooling hand PR (Makefile).
+- **Done when:** `make check` runs every CI check that can run locally,
+  or the help and README name the ones it skips.
+
+### `apron-tui` hard-coded in `tools/`
+
+- **Kind:** chore
+- **What:** tools/README.md says anything specific to apron-tui is a
+  flag or an input file, not a constant, but three places hard-code
+  it: the hand check's `status` step accepts only a record whose app is
+  `apron-tui` (`statusHolds`, tools/handcheck/run.go), and the
+  breadcrumbs of the hand-check pages (tools/handcheck/crumbs.go) and
+  of the Pages index (tools/pages-index/crumbs.go) name the site
+  `apron-tui`.
+- **Proposal:** the app's name in `handcheck/handcheck.conf`, and the
+  site's name a flag of each tool (or read from the same file).
+- **Why later:** found by the docs review (2026-12-11, C25); it matters
+  only once a tool is used for another repository.
+- **Done when:** `grep -rn '"apron-tui"' tools/` finds no constant
+  outside tests, and the tools' tests set the name.
 
 ## When the phone can reach the Pi
 
@@ -1867,7 +1873,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Builds on:** the `bug-report` skill and "Agent skills for the CLI"
   (reading a room, and posting, which needs M5).
 
-### Save an attachment to disk
+### Save an attachment to disk (the user decides)
 
 - **Kind:** feature
 - **What:** a key on an `upload` card (and `apron-tui get <link>`) that
@@ -1926,7 +1932,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Done when:** a server keeps it; it is set here and seen in the web
   client, and set there and seen here.
 
-### Image previews in the terminal
+### Image previews in the terminal (the user decides)
 
 - **Kind:** feature
 - **What:** show `og.image` (the server's thumbnail) inside the message
@@ -1936,8 +1942,9 @@ legacy-safe set (docs/DESIGN.md §8.3).
   coarse half-block picture. Only `og.image` on the server's origin
   (spec 4.8.1), never the file itself, with a size and decode budget.
 - **Why later:** it fetches media, which DESIGN §9.5 rules out today, so it
-  needs the same decision as saving to disk; rex on the phone may support
-  no graphics protocol; and image decoding is new attack surface on the Pi
+  needs the same decision as saving to disk ("Save an attachment to
+  disk (the user decides)": one decision for both); rex on the phone
+  may support no graphics protocol; and image decoding is new attack surface on the Pi
   (decoders in the standard library only, with size limits).
 - **Done when:** decided on a mockup; previews show in the terminals of
   the matrix that support them and nothing breaks in the others; a

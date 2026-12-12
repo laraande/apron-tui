@@ -8,7 +8,9 @@ are not part of apron-tui.
   requests and workflow runs and the notes in `docs/journal` (the front
   page has the last week in full, and a page a month under `journal/`
   keeps every day in full); the plan,
-  from `docs/PLAN.md`; and the list of every mockup in `docs/mockups`.
+  from `docs/PLAN.md`; the list of every mockup in `docs/mockups`; and
+  on `main`, the repo's health page (`health.html`, from the numbers
+  `repo-health` keeps) with a page for each review in `docs/health`.
   Each page has a breadcrumb trail, and the site's copy of each mockup
   gets one as a bar after `<body>`; the files in `docs/mockups` are left
   as they are.
@@ -18,6 +20,11 @@ are not part of apron-tui.
   accounts, rooms and messages, runs the client in rex panes, and checks
   what they show. The project file `handcheck/handcheck.conf` holds what
   is specific to apron-tui and aprond.
+
+- `repo-health`: measures a checkout the way `docs/health/README.md`
+  says (lines by type, tests per line, clones and complexity) and writes
+  one day's numbers as JSON, for the health page
+  (`.github/scripts/health-measure.sh` runs it).
 
 A tool may move to a module of its own and serve other projects, so:
 

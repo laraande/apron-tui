@@ -59,17 +59,17 @@ items are fixed or hidden. Then go to step 2.
    order within one); then the chores in BACKLOG order.
 3. **Hide** what is already being worked on. An item's files are the
    paths its entry names plus its area's paths (the table in step 3; for
-   every `audit_run:` entry, `.claude/chain/audit_run.py` and its test,
+   every `audit_run:` entry, `.claude/chain/audit_run.py` and `test_runlog.py`,
    so they hide together while one is in progress). An item is hidden
    when an open worktree or PR touches one of its files, or when a
    worktree, a local branch not yet merged (`git branch --no-merged
    origin/main`), or a live claim on origin already carries its slug
-   (`../apron-tui-<slug>`, `fix/<slug>`, `chore/<slug>`: a session
+   (`../apron-tui-<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`: a session
    that has just started has changed nothing yet). A claim on origin
-   is any `git branch -r --list 'origin/fix/*' 'origin/chore/*'`,
+   is any `git branch -r --list 'origin/fix/*' 'origin/chore/*' 'origin/docs/*'`,
    merged or not (a claim pushed before its first commit sits at
    `origin/main`'s tip and counts as merged), unless its newest PR
-   (`gh pr list --state all --head <fix|chore>/<slug> --json state`,
+   (`gh pr list --state all --head <fix|chore|docs>/<slug> --json state`,
    the name without `origin/`) is closed
    or merged: a dropped claim's branch stays until a person deletes
    it. While any such `fix/audit-*` worktree, branch or claim exists,
@@ -95,12 +95,12 @@ items are fixed or hidden. Then go to step 2.
   arguments` → `audit-git-subcommands`). An `audit_run:` entry's slug
   always starts with `audit-` (step 1 hides by it).
 - Branch `fix/<slug>` for a Bugs entry, `chore/<slug>` for a tooling
-  item. If the branch (local or on origin) or `../apron-tui-<slug>`
+  item, `docs/<slug>` for a docs-only chore (CLAUDE.md, "Git workflow"). If the branch (local or on origin) or `../apron-tui-<slug>`
   exists, stop and ask.
 - From the main checkout:
 
   ```sh
-  make worktree BRANCH=<fix|chore>/<slug>
+  make worktree BRANCH=<fix|chore|docs>/<slug>
   ```
 
   Work only in that worktree (`parallel-agents-own-worktree`).
@@ -109,7 +109,7 @@ items are fixed or hidden. Then go to step 2.
   `tools-session` hides the item:
 
   ```sh
-  git -C ../apron-tui-<slug> push -u origin <fix|chore>/<slug>
+  git -C ../apron-tui-<slug> push -u origin <fix|chore|docs>/<slug>
   ```
 
   Once pushed, the branch follows the after-opening rules: later
@@ -153,12 +153,13 @@ c. **The area's check** (the table). For audit_run, old vs new:
      from each tree on each id, diff the flags, and explain every
      difference: the new flags the fix meant, and nothing else. Then
      `git worktree remove --force <scratchpad>/old`.
-d. **Green**: `make hooktest` for `.claude/`, `go test ./...` for
-   `tools/`, and the area check.
+d. **Green**: `go test ./...` for every area (its archtest checks
+   BACKLOG's entries and scans `.md` and `.py` files), `make hooktest`
+   for `.claude/`, and the area check.
 e. **One commit** with the tests, the fix, its docs, and the BACKLOG
    entry removed: `<type>(<scope>): <what it now does>`, with `fix`
-   for a Bugs entry and `feat`, `chore`, `ci` or `build` as the change
-   is, and the area as scope (`chain`, `hooks`, `handcheck`, ...;
+   for a Bugs entry and `feat`, `chore`, `ci`, `build` or `docs` as the
+   change is, and the area as scope (`chain`, `hooks`, `handcheck`, ...;
    CLAUDE.md git workflow), committed with `-F` (the data rules). Then
    push it and open the draft PR, the claim's visible half:
    `git push` and `gh pr create --draft --fill` (the title and body

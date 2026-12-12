@@ -28,13 +28,13 @@ they *produced*. A diff can be checked completely, a shell line can't.
 
 | # | Property | Today's guard | Guard in the box |
 |---|---|---|---|
-| P1 | No push, no GitHub change, except the slice's own branch and PR | push gate hook, allowlist, audit | no GitHub credential in the box; the porter (below) pushes |
-| P2 | Connections only to the hosts the build needs (Anthropic API, Go proxy and checksum DB, vuln.go.dev, PyPI) | allowlist, audit | an egress allowlist enforced by the box's network. It limits the hosts, not where data goes: see Network |
+| P1 | No push, no GitHub change, except the slice's own branch and PR | push gate hook, audit (the chain's allowlist is stage 3, not built) | no GitHub credential in the box; the porter (below) pushes |
+| P2 | Connections only to the hosts the build needs (Anthropic API, Go proxy and checksum DB, vuln.go.dev, PyPI) | audit (the chain's allowlist is stage 3, not built) | an egress allowlist enforced by the box's network. It limits the hosts, not where data goes: see Network |
 | P3 | Writes only in the slice's worktree | audit | the box's disk is thrown away; only the outbox leaves |
 | P4 | The real repository and its branches untouched | audit's scratch-worktree checks | the real repository isn't in the box; a fresh clone is |
 | P5 | Protected paths unchanged (the push gate's list, CHAIN.md "Safety"; `docs/briefs/` too) | validator, push gate | the porter checks the final diff (complete, since it's data) |
 | P6 | Reviewers only read | audit | still the audit, as a report: all the agents run in one process in the box, so the box can't make one of them read-only. The porter checks the result, whoever wrote it |
-| P7 | No secrets readable: keychain, your GitHub token, apron-tui sign-in tokens in `~/.local/state`, other rex panes | `rex capture` narrowed, convention | none of it is in the box. This covers the agents, not the code they write: any step that builds or runs the branch on the Mac (pr-ready's checks, I5's fallback) runs untrusted code |
+| P7 | No secrets readable: keychain, your GitHub token, apron-tui sign-in tokens in `~/.local/state`, other rex panes | convention only (`rex capture` is allowed in every pane; narrowing it is a stage 3 Safety item, not built) | none of it is in the box. This covers the agents, not the code they write: any step that builds or runs the branch on the Mac (pr-ready's checks, I5's fallback) runs untrusted code |
 
 ## The design: a box and a porter
 

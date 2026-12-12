@@ -26,10 +26,10 @@ flowchart TD
     wf -->|green| publish["Planner publishes<br/>mark-ready.sh, push,<br/>gh pr create, PR number<br/>in the PLAN row, watch CI"]
     wf -.->|stopped| stop1(["Stop: tell the user why"])
     publish --> review(["User reviews and merges"])
-    review --> watch["Merge watch<br/>gh event listen + 10 min poll"]
+    review --> watch["Merge watch (stage 3)<br/>gh event listen + 10 min poll"]
     watch --> confirm{"gh api: merged,<br/>by you, authored by<br/>the chain, on main?"}
     confirm -.->|no, or closed<br/>without merge| stop2(["Stop: tell the user why"])
-    confirm -->|yes| launch{"launch.sh #lt;row-id#gt;<br/>(origin/main's copy)<br/>row agreed in PLAN,<br/>protected paths unchanged,<br/>no STOP?"}
+    confirm -->|yes| launch{"launch.sh #lt;row-id#gt; (stage 3)<br/>(origin/main's copy)<br/>row agreed in PLAN,<br/>protected paths unchanged,<br/>no STOP?"}
     launch -.->|no| stop3(["Stop: tell the user why"])
     launch -->|yes: next PLAN row| planner
 ```
@@ -40,8 +40,8 @@ flowchart TD
 once: a second failure stops the run. A run starts at most 17 agents
 (up to 3 builders, the validator up to 6 times, 3 reviews, up to 4 fixer
 runs, 1 re-check: 17 with every fix round and every validator retry);
-past that it stops. The BACKLOG item's "under 10" counted roles, not
-runs.
+past that it stops. The BACKLOG item's earlier "under 10" counted
+roles, not runs.
 
 **Agents only where there is something to judge** (building,
 validating, reviewing, fixing); everything else is a script with exit
@@ -60,7 +60,8 @@ stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
 18, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
-moved, and the fold runner prepares the last one. A clean run uses 7;
+moved (a rerun from the gates), and the fold runner prepares the last
+one. A clean run uses 8 (7 for a rerun from the gates);
 one with every fix round, 12 (a red gate is run again on base first),
 and 15 with every validator retry too, one more when it stops after
 the reviews (the review mark, below), one more when the gates are red
@@ -177,10 +178,10 @@ flowchart TD
     gates2 -.->|no| stop
 ```
 
-Every push and `gh` write also passes the hooks below, and every chain
-session start passes the launcher's and the SessionStart hook's checks.
-STOP, a `stop` label, or a failed lookup ends the chain at the next
-hand-off.
+Every push and `gh` write also passes the push gate (Hooks, below).
+In stage 3, not built yet, every chain session start would also pass the
+launcher's and `chain-stop.py`'s checks, and STOP, a `stop` label, or a
+failed lookup would end the chain at the next hand-off.
 
 #### Triage, questions and the review mark
 
@@ -221,7 +222,7 @@ re-checked).
   is deferred with its why; every review nit, whatever its outcome,
   names its pattern (Nit patterns, below). A records fix (a
   comment, NOTES, a Tracker row) needs no test either. In Go code, unless the reviewer's
-  label calls it minor (nit, minor, low, style), a nit or records fix of
+  label calls it minor (Nit patterns, below), a nit or records fix of
   a review finding says in its proof why it has no test, for the
   re-check to judge; a fix after the re-check, which nothing checks
   again, needs its test there. Everything else is `deferred`, with a one-line
@@ -263,7 +264,7 @@ re-checked).
   worded, with no interim answer) and `nits` (id, source, severity, outcome, pattern, file,
   summary, fixup), a deferred nit in both. The planner asks the questions before pr-ready; pr-ready's
   PR description lists the deferred findings, and each deferred bug
-  becomes a BACKLOG entry under Bugs or a row in PLAN's fix lane.
+  becomes a BACKLOG entry under Bugs.
 - **The fixer aims each fixup at the commit that introduced the lines it
   changes** (`git log -L`, `git blame`), never just the first commit
   (M2.4a1: three fixups all aimed at commit 1). **The fold is rehearsed
@@ -322,7 +323,8 @@ its target had appended there too, so it no longer folded. M2.4a1 hit
 the same, and main moved 13 commits that day.
 
 - **Only the planner rebases** a slice or fix branch: before a
-  slice-build run, and once before pr-ready. Never during a run, and
+  slice-build run, and once in pr-ready (step 4), before the PR opens.
+  Never during a run, and
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
@@ -345,8 +347,8 @@ the same, and main moved 13 commits that day.
   can't resolve, on a red commit, and on a file whose changes differ
   (`changed`). `--dry-run yes` moves nothing. `--accept-changed yes`
   moves the branch despite a changed file, once the planner has looked
-  at the file. A branch that was pushed (an upstream, or the branch on
-  `origin`, even with its upstream unset) is refused. The JSON it prints
+  at the file. A branch that was pushed (an upstream other than `main`, or the
+  branch on `origin`, even with its upstream unset) is refused. The JSON it prints
   has `old_head`: `git reset --keep <old_head>` undoes it.
 - **A fix branch** (its first commit adds `docs/briefs/fix-<slug>.md`)
   whose brief commit still holds the reproducing test: that commit is
@@ -408,16 +410,16 @@ the same, and main moved 13 commits that day.
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every chain push; the planner runs it before publishing (Safety) |
-| Chain hook | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
-| Launcher | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
-| Allowlist | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |
-| STOP file | `~/.local/state/apron-tui/chain/STOP` | Outside the repo; you remove it (a convention: see Safety) |
+| Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
+| Launcher (stage 3, not built yet) | `.claude/chain/launch.sh`, run from `origin/main`'s copy in the main checkout, never a worktree's | Starts the next planner in the rex window `planner`, as `claude --settings .claude/chain/settings.json` with `APRON_CHAIN=1` |
+| Allowlist (stage 3, not built yet) | `.claude/chain/settings.json` | Exact commands that run without a prompt while the chain runs, approved by the user |
+| STOP file (stage 3, not built yet) | `~/.local/state/apron-tui/chain/STOP` | Outside the repo; you remove it (a convention: see Safety). Nothing reads it before `chain-stop.py` |
 
 ### The workflow's agents
 
 | # | Agent | Gets | Returns |
 |---|---|---|---|
-| 1 | Builder (Opus, Sonnet for a fix; once per commit for slices over ~400 lines) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
+| 1 | Builder (Opus, Sonnet for a fix; for a slice over ~400 lines of non-test code, up to 3 runs of about 400 lines each) | brief path, worktree, PLAN row; it may read the aprond checkout read-only (the path `handcheck/handcheck.conf`'s `server-repo` names, which the preflight's `gates.py --check-env` prints: `../apron-server-go`), as evidence only (the spec is normative: a disagreement is a NOTES.md question), and writes there nothing; in docs/DESIGN.md it names the slice and its brief, never a range of decision ids; it fixes the guides its change makes false (STANDARDS.md, Docs) | commit SHAs, a summary, and the commits that carry each checklist item's evidence; the by-hand items it expects to fail as worded (`expected_to_fail`, item and why), and the guide claims it made false in paths it may not change (`stale_guides`, file and claim), which the run adds to its questions without stopping; or "needs a decision" |
 | 2 | Gates (`gates.py`, run by a runner; not an agent) | worktree, `base` | pass, fail or skipped per check, result lines; the failures, coverage and full logs in the run's `out` (`gates.json`) |
 | 3 | Validator (Sonnet; Read, Grep and Glob only) | checklist, mockup, `main...HEAD` diff and changed paths, never the builder's summary | evidence per item, or a finding for each item without any; the protected paths changed |
 | 4–6 | Code review (Opus, `code-review` at `high` with `--include-nits --include-pre-existing`: on Opus the skill otherwise leaves both out, and the triage settles them), security review (`security-reviewer`, Opus: the built-in skill's criteria, the diff read from the worktree), spec review (`spec-architect`, Fable) | as in `pr-ready` step 2 but with no PR description, which pr-ready step 5 has read before the PR opens; and a temp place, `<out>/scratch/review/<code\|security\|spec>/`, for them and the agents they start | findings |
@@ -644,7 +646,7 @@ slice always takes the review table's strictest row (increment or slice).
 |---|---|---|
 | Plan, mockup, decisions | Interactive session (Opus) | Same, plus a written brief and checklist |
 | Build | Main session (Opus), with you there | Builder agent (Opus), working from the brief |
-| Hand check, CI checks, conform | Agent (Sonnet) | Same: Gates agent (Sonnet) |
+| Hand check, CI checks, conform | Agent (Sonnet) | `gates.py`, run by a runner (Haiku); not an agent |
 | Checklist against the diff | Not done | **New:** Validator (Sonnet), before the reviews and again at the end |
 | Code review | Opus, `high` | Same |
 | Security review | Opus | Same |
@@ -689,7 +691,7 @@ gates opening a PR, this one what reaches GitHub):
   command that mentions push or merge as a word, or an MCP tool that may
   merge, push or delete a branch, and lets every other call through, so a
   broken gate doesn't stop all work. Its message names the reason.
-- **While `APRON_CHAIN=1`**, `chain-stop.py`, at session start and before
+- **Stage 3, not built yet:** while `APRON_CHAIN=1`, `chain-stop.py`, at session start and before
   every push and `gh` write: STOP is set when the file exists, or when
   checking it fails for any reason but "no such file"; and the branch's
   PR is stopped when it has a `stop` label or the label lookup fails ("no
@@ -713,9 +715,9 @@ slices through the workflow.
   A fixer agent starts fresh and reads only the finding and its code. The
   chain adds the validator (twice a run), a second gates run, and agents
   re-reading files a live session would have open. Expected net: fewer
-  tokens per slice, mostly from the fixes. No step moves to a cheaper
-  model; the only Sonnet steps are the checks (Sonnet today) and the new
-  validator.
+  tokens per slice, mostly from the fixes. The checks move to a cheaper
+  model: `gates.py`, run by a Haiku runner. The only Sonnet steps are the
+  new validator and, for a fix, the builder and the fixer (Fixes, above).
 - **Time.** Per slice, shorter wall-clock: no waiting between the steps
   for a clear, a pasted prompt or a new session. Up front, longer: the
   pieces are several tooling PRs, so the first payoff is slice e (stage
@@ -759,8 +761,8 @@ without it.
 decisions are settled; slice e is the first through the workflow (stage
 2), so d2 doesn't wait for the tooling. The first unattended run (stage
 3) can only be an M2.4 slice once M2.4's slice list is agreed. The
-BACKLOG item's "slice d is the first" is out of date; it is updated
-when the chain is built.
+BACKLOG item now holds only stage 3, whose go or no-go the user
+decides.
 
 ## What runs unattended
 
@@ -901,7 +903,8 @@ review (2026-12-09).
   runs, capture is allowed only in the `handcheck` window.
 - **Nothing private in what the chain writes.** Briefs, checklists,
   workflow arguments and PR text carry no tokens, credentials, private
-  server addresses, session ids or claude.ai URLs; token counts are
+  server addresses, machine names (hostnames), session ids or claude.ai
+  URLs (MAINTAINING.md, "Decisions only the maintainer makes"); token counts are
   numbers. The security review checks the diff, and pr-ready's last
   read (step 5) checks the PR body and each later edit of it.
 - **Stops:** a step that fails or is skipped, a PR closed without a
@@ -941,8 +944,9 @@ Two parts switch on differently:
   hook in `.claude/settings.json`). It has no switch of its own. Outside
   the chain it refuses merges, pushes to `main` and remote branch
   deletion.
-- **The chain** runs only when a planner is started by the launcher.
-  Once the pieces are merged, the Safety items are in place, and you
+- **The chain** (stage 3, not built yet) runs only when a planner is
+  started by the launcher. Until then you start each workflow run
+  yourself (Starting the workflow, under Open points). Once the pieces are merged, the Safety items are in place, and you
   have approved the allowlist (`.claude/chain/settings.json`), start it
   once by hand with the next row of an agreed slice list:
   `.claude/chain/launch.sh <row-id>`. From then on it carries
@@ -955,12 +959,16 @@ Two parts switch on differently:
 
 From lightest to heaviest:
 
-1. **Pause the chain:** `mkdir -p ~/.local/state/apron-tui/chain && touch
+1. **Pause the chain:** in stage 2, by hand: stop the workflow
+   (`/workflows`) or the planner session; work in progress stays on its
+   branch, and a rerun picks it up. From stage 3 (not built yet):
+   `mkdir -p ~/.local/state/apron-tui/chain && touch
    ~/.local/state/apron-tui/chain/STOP`, or add the `stop` label to the
    open PR. The chain halts at the next hand-off (a push, opening the
    PR, starting the next planner); work in progress stays on its branch.
    To resume, delete the file or the label, then run `launch.sh` again
-   or carry on in the stopped session.
+   or carry on in the stopped session. Until `chain-stop.py` exists,
+   nothing reads the file or the label.
 2. **Stop using it:** don't run `launch.sh`, and close the `planner`
    window. Slices go back to the manual flow: build session, then
    `handoff`, then `pr-ready` in a fresh session. The push gate's
@@ -979,9 +987,8 @@ From lightest to heaviest:
 
 ## Open points
 
-- Fixes on a pushed branch: proposed, fold only commits not yet pushed;
-  after the PR opens, fixes are new commits (one CLAUDE.md line, approved
-  by the user).
+- Fixes on a pushed branch: **resolved**, see CLAUDE.md, Git workflow
+  (fixes are folded before the branch is pushed; after that, new commits).
 - `docs/briefs/<row-id>.md` after the merge: proposed, keep, unchanged,
   as with mockups; the `slice-brief` skill follows this.
 - Which slice goes first (see Stages).
@@ -1065,8 +1072,10 @@ From lightest to heaviest:
   is a SHA), for a go; main merges several PRs a day, and a moved base
   stops the preflight (two runs of one fix did). A go given before the
   rebase, even one that says "use the new SHA", does not cover the new
-  values: the preflight's runner compares the arguments with the ones
-  the user approved, and refuses a difference (M2.4a3's first run). If govulncheck
+  values: the planner shows them and waits for a new go. Nothing checks
+  this yet: the preflight's runner runs its command without weighing it
+  (M2.4a3's first run refused on its own judgment, which the runner's
+  prompt now rules out). If govulncheck
   finds something, the run does not start: a vulnerability is fixed on
   main first, whatever branch it shows on. The same before a rerun.
 - The merge event: **resolved** (trial 2026-12-09, gh 2.106.1, on

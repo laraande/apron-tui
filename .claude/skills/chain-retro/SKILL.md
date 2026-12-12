@@ -1,6 +1,6 @@
 ---
 name: chain-retro
-description: Write the retro of one slice-build workflow run (docs/CHAIN.md, "Auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain. Run by the planner after every slice-build run, green or stopped, before anything else; or when the user types /chain-retro. Proposes changes, never applies them.
+description: Write the retro of one slice-build workflow run (docs/CHAIN.md, "Seeing and auditing a run"): outcome, timeline, cost and time per model and phase, the audit's flags, and proposed changes to the chain. Run by the planner after every slice-build run, green or stopped, before anything else; or when the user types /chain-retro. Proposes changes, never applies them.
 ---
 
 # chain-retro: what one run did, cost, and should change
@@ -122,7 +122,7 @@ saying its sweep has not merged:
 cd <main checkout> && git show <branch>:docs/chain/proposals.md > <scratch>/ledger.md && python3 -I -B .claude/chain/proposals.py status --ledger <scratch>/ledger.md
 ```
 
-If it says `sweep due` (this is the 5th retro since the last sweep, or
+If it says `sweep due` (this is the 5th run since the last sweep, or
 later), end the report with it: "5 runs since the last sweep: run
 `/chain-sweep` to tally the proposals." Don't run the sweep here: it
 pushes a protected path, from a session not running the chain.

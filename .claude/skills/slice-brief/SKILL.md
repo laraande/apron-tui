@@ -205,7 +205,8 @@ Rules for the parts:
     the help item (`TestHelpListsWorkingBindings`) for every new key,
     and for a key that does something new where it already worked.
 - **Nothing private**: no tokens, credentials, claude.ai links, session
-  ids or real server addresses, written with a scheme or without one.
+  ids, machine names (hostnames) or real server addresses, written with
+  a scheme or without one.
   Example addresses only (`chat.example`, `192.0.2.1`, `localhost`). The
   brief is in a public repo. The checker's scan is best-effort (it misses
   a bare host name, for one): you check, and so does the PR's security

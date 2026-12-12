@@ -1,6 +1,8 @@
 # Hand-check reports: publishing and independent runs
 
-Status: proposal. Builds on the hand-check runner (`tools/handcheck`,
+Status: PRs 1 and 2 below are built (#77, #79, #81, #83); PR 3 on is
+still a proposal, so the checks this page gives as "PR 3, not yet built"
+are not in the runner. Builds on the hand-check runner (`tools/handcheck`,
 `make handcheck PR=<n>`, from #74), which writes a report page in the
 local cache, and on #75, which offers to post the results on the
 pull request as a comment (text only). Scenarios, checks, steps and the
@@ -191,8 +193,8 @@ fields at the top). The full set comes with pull request 3; pull request
 | Again | the command that repeats it |
 
 The **publish step adds who published it**: on the Mac, the GitHub login
-`gh` is signed in as (the comment's author; the push uses `gh` as git's
-credential helper, so both are the same account); with the App, the App's
+`gh` is signed in as (the comment's author; the push uses git's own
+credentials, which should be the same account); with the App, the App's
 name (`GET /app`, with its key). The run itself holds no token. The
 user-name and host-name checks below run before the publisher is added.
 The publish step takes the pull request number, the commit, the runner
@@ -251,16 +253,18 @@ runs (the login commands too). So:
 
 - **The runner itself comes from `main`**, never from the pull request's
   tree: the pull request's code is only what the runner builds and runs.
-- **`include` stays inside the scenarios folder**: the path must pass
+- **`include` stays inside the scenarios folder** (PR 3, not yet built):
+  the path must pass
   `filepath.IsLocal`, and is opened through an `os.Root` on the scenarios
   folder, so a symlink can't lead out. A parse error never quotes another
   file's contents.
-- **`server` steps can't change where aprond listens**: `--addr` in a
-  scenario is refused.
+- **`server` steps can't change where aprond listens** (PR 3, not yet
+  built): `--addr` in a scenario is refused.
 - **The pull request's `server-commit` must be on the server
   repository's `main`** (an ancestor of it), not any commit that happens
-  to be fetched.
-- **The client runs with a clean environment**: the login commands get
+  to be fetched (PR 3, not yet built; today only publishing checks it).
+- **The client runs with a clean environment** (PR 3, not yet built):
+  the login commands get
   only `PATH`, `HOME` (the run's), the `client-env` values and the fixed
   terminal settings, not the runner's own environment.
 - **Text from the pull request is inert wherever it is published**: in the
@@ -441,11 +445,11 @@ failing `handcheck (pi)` is a reason to look, not a lock.
 
 ## Pull requests
 
-1. **The recording** (next): frames kept as the runner captures them, and
+1. **The recording** (done, #77): frames kept as the runner captures them, and
    the frame stepper on the local report page, with the caps; a mockup
    of the stepper first. Nothing is published, so nothing is redacted
    yet.
-2. **Publishing from the Mac**: the run's page with its recording and a
+2. **Publishing from the Mac** (done: 2a #79, 2a′ #81, 2b #83): the run's page with its recording and a
    small `run.json` (the commits, the runner, the results) published to
    `handcheck/pr-<n>/…` on this repository's `gh-pages` with the
    developer's git credentials; the per-pull-request list; the comment
