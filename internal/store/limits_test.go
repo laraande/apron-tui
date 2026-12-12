@@ -85,7 +85,7 @@ func TestBytesAccounting(t *testing.T) {
 			case 6:
 				s.ApplyReactions(jsontext.Value(fmt.Sprintf(`{"log_id":"%d","message_id":"100","room_id":%q,"reactions":[{"from":{"user_id":"v%d"},"emojis":["x"]}]}`, top+LogID(step), room, rng.IntN(6))))
 			case 7:
-				s.SetView(room, 100+LogID(rng.IntN(int(top-99))), rng.IntN(2) == 0)
+				s.SetView(room, 100+LogID(rng.IntN(int(top-99))), 0, rng.IntN(2) == 0)
 				s.Evict()
 			case 8:
 				if rng.IntN(4) == 0 {
@@ -131,7 +131,7 @@ func TestEvictKeepsI1(t *testing.T) {
 				}
 				s.Cover(room, lo, hi)
 			case 3:
-				s.SetView(room, 100+LogID(rng.IntN(int(top-99))), rng.IntN(2) == 0)
+				s.SetView(room, 100+LogID(rng.IntN(int(top-99))), 0, rng.IntN(2) == 0)
 			}
 			s.Evict()
 			checkI1(t, s, recs, "a")
@@ -152,9 +152,9 @@ func TestEvictOrder(t *testing.T) {
 		fill(s, "b", 1, 5)
 		fill(s, "a", 11, 15)
 		fill(s, "v", 21, 25)
-		s.SetView("b", 0, true) // b viewed first, then a: b is least recent
-		s.SetView("a", 0, true)
-		s.SetView("v", 23, false)
+		s.SetView("b", 0, 0, true) // b viewed first, then a: b is least recent
+		s.SetView("a", 0, 0, true)
+		s.SetView("v", 23, 0, false)
 		return s
 	}
 	full := setup(1 << 30).Bytes()
@@ -196,15 +196,15 @@ func TestEvictOrder(t *testing.T) {
 	if s.CanLoadOlder("v") {
 		t.Error("CanLoadOlder after step 3")
 	}
-	s.SetView("a", 0, true)
-	s.SetView("v", 23, false)
+	s.SetView("a", 0, 0, true)
+	s.SetView("v", 23, 0, false)
 	if !s.CanLoadOlder("v") {
 		t.Error("coming back into view does not allow loading older")
 	}
 
 	// At the bottom with no keep, step 3 leaves the newest EvictKeep.
 	s = setup(1)
-	s.SetView("v", 0, true)
+	s.SetView("v", 0, 0, true)
 	if rep := s.Evict(); !rep.ViewLimited || ids(s, "v") != "24 25" {
 		t.Errorf("at the bottom: report %+v, v = %q", rep, ids(s, "v"))
 	}
@@ -250,7 +250,7 @@ func TestRoomMessageCountLimit(t *testing.T) {
 	}
 
 	s = New(Config{Limits: lim})
-	s.SetView("r", 1, false)
+	s.SetView("r", 1, 0, false)
 	fill(s, "r", 1, 20)
 	s.Evict()
 	if n := len(s.homed["r"]); n != 20 {
@@ -259,7 +259,7 @@ func TestRoomMessageCountLimit(t *testing.T) {
 	if s.CanLoadOlder("r") {
 		t.Error("CanLoadOlder at RoomMessagesMax")
 	}
-	s.SetView("r", 16, true) // back at the bottom
+	s.SetView("r", 16, 0, true) // back at the bottom
 	s.Evict()
 	if ids(s, "r") != "16 17 18 19 20" {
 		t.Errorf("at the bottom: %q", ids(s, "r"))
@@ -280,8 +280,8 @@ func TestRoomRecordLimit(t *testing.T) {
 		NotJoined: []jsontext.Value{room("n1"), room("n2"), room("n3")},
 	})
 	fill(s, "n1", 1, 1)
-	s.SetView("n2", 0, true)
-	s.SetView("n3", 0, true) // in view: stays
+	s.SetView("n2", 0, 0, true)
+	s.SetView("n3", 0, 0, true) // in view: stays
 	rep := s.Evict()
 	if fmt.Sprint(rep.Dropped) != "[n1 n2]" {
 		t.Errorf("dropped %v", rep.Dropped)
@@ -417,7 +417,7 @@ func TestEvictReportsSegmentOnlyTrim(t *testing.T) {
 	s.SetTracked("v", true)
 	s.Cover("v", 100, 200)
 	s.Cover("v", 300, 400)
-	s.SetView("v", 350, false)
+	s.SetView("v", 350, 0, false)
 	if rep := s.Evict(); !rep.ViewLimited || fmt.Sprint(s.Segments("v")) != "[{350 400}]" {
 		t.Errorf("report %+v, segments %v", rep, s.Segments("v"))
 	}
@@ -606,7 +606,7 @@ func TestN38_ScrollBackKeepsStuck(t *testing.T) {
 	for i := range 10 {
 		s.ApplyRoomList(proto.RoomListResult{Joined: []jsontext.Value{jsontext.Value(fmt.Sprintf(`{"room_id":"j%d","title":"%s"}`, i, strings.Repeat("x", 100)))}})
 	}
-	s.SetView("v", 500, false)
+	s.SetView("v", 500, 0, false)
 	s.Evict()
 	if s.stuck == 0 {
 		t.Fatal("not stuck")
@@ -625,13 +625,13 @@ func TestN38_ScrollBackKeepsStuck(t *testing.T) {
 		{200, false, true}, // away from the bottom
 	} {
 		s.stuck = 1
-		s.SetView("v", tc.keep, tc.bottom)
+		s.SetView("v", tc.keep, 0, tc.bottom)
 		if got := s.stuck == 0; got != tc.reset {
 			t.Errorf("keep %d bottom %v: reset %v", tc.keep, tc.bottom, got)
 		}
 	}
 	s.stuck = 1
-	s.SetView("w", 200, false)
+	s.SetView("w", 200, 0, false)
 	if s.stuck != 0 {
 		t.Error("another room did not reset")
 	}
@@ -642,7 +642,7 @@ func TestN38_ScrollBackKeepsStuck(t *testing.T) {
 // under it, the room keeps what the view needs.
 func TestN92_ScrolledBackCountBound(t *testing.T) {
 	s := New(Config{Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 8, RoomMessagesMax: 20}})
-	s.SetView("v", 1, false)
+	s.SetView("v", 1, 0, false)
 	fill(s, "v", 1, 20)
 	if rep := s.Evict(); len(rep.Trimmed) != 0 || len(s.homed["v"]) != 20 {
 		t.Fatalf("at RoomMessagesMax: %+v, %d kept", rep, len(s.homed["v"]))
@@ -662,7 +662,7 @@ func TestN92_ScrolledBackCountBound(t *testing.T) {
 func TestN92_ScrolledBackByteBound(t *testing.T) {
 	s := New(Config{Limits: Limits{RecordBytes: 1, EvictKeep: 3}})
 	fill(s, "v", 1, 10)
-	s.SetView("v", 0, false)
+	s.SetView("v", 0, 0, false)
 	rep := s.Evict()
 	if !rep.ViewLimited || ids(s, "v") != "8 9 10" {
 		t.Errorf("%+v, v = %q", rep, ids(s, "v"))
@@ -684,7 +684,7 @@ func TestN92_ScrolledBackTrimmedLast(t *testing.T) {
 	// d without them, so only step 4 frees enough.
 	after1 := s.Bytes() - 38*per
 	s.lim.RecordBytes = (after1 - 3*per/2) * 10 / 9
-	s.SetView("v", 0, false)
+	s.SetView("v", 0, 0, false)
 	rep := s.Evict()
 	if rep.ViewLimited || ids(s, "v") != "1 2 3 4 5 6 7 8 9 10" || len(s.homed["d"]) != 0 {
 		t.Errorf("%+v; v = %q, d holds %d", rep, ids(s, "v"), len(s.homed["d"]))

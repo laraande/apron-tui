@@ -224,6 +224,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
+| N128 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN128_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3393,6 +3394,27 @@ there before it first saw it.
   `TestN127_ProvisionalThreadThenRelisted`,
   `TestN127_RoomsAppearingEndsNoRoomsFallback`,
   `TestN127_RoomsDisappearingStartsNoRoomsFallback`.
+
+### N128. A message of the view part shown only by an edit in a middle trim's cut (D§4.4, D§4.6; N92)
+
+The store shows a message when its `message_id` or its winning `log_id`
+lies in a segment (D§4.4). A middle trim (N92's target, slice M2.4c B7)
+keeps every message of the view part, but cuts a range of the coverage.
+A message whose `message_id` lies in no remaining segment (below the
+oldest one, or in a gap) and whose winning snapshot (an edit) lies in
+the cut stays held, and counted in bytes, yet no segment shows it any
+more: it hides from the pane until the gap loads again. I1 holds (the
+cut claims nothing). Found by the M2.4c spec review.
+
+- Question (ours): (a) accept it as a known limit; (b) narrow the cut to
+  start above such a message's winning `log_id` (an edit made late moves
+  the cut near the tip, often to nothing, and the interim rule then
+  drops the whole view); (c) drop the message too, so that what is held
+  matches what shows (the gap's reload brings it back either way).
+- Interim (a), the simplest: the code stays as it is. It is met only at
+  the top of what is loaded, by an old message edited much later.
+- Code: `internal/store/limits.go` (`trimMiddle`).
+- Tests: `TestN128_ViewPartShownByLogHidesUntilGapLoads`.
 
 ## Closed
 

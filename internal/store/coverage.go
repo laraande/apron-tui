@@ -54,6 +54,25 @@ func (s *Store) Cover(roomID string, lo, hi LogID) {
 	}
 }
 
+// cut is c without [lo, hi]: a segment it falls in splits in two, and
+// segments wholly inside go (the middle trim, slice M2.4c B7).
+func (c coverage) cut(lo, hi LogID) coverage {
+	var out coverage
+	for _, g := range c {
+		if g.Hi < lo || g.Lo > hi {
+			out = append(out, g)
+			continue
+		}
+		if g.Lo < lo {
+			out = append(out, Segment{g.Lo, lo - 1})
+		}
+		if g.Hi > hi {
+			out = append(out, Segment{hi + 1, g.Hi})
+		}
+	}
+	return out
+}
+
 // ClearCoverage forgets a room's segments and keeps its records.
 func (s *Store) ClearCoverage(roomID string) {
 	if r := s.rooms[roomID]; r != nil {
@@ -146,13 +165,19 @@ func (s *Store) Trim(roomID string, x LogID) {
 func (s *Store) dropMessages(roomID string, x LogID) {
 	for id, m := range s.homed[roomID] {
 		if m.Log < x {
-			if m.Moved {
-				s.remember(id, trimmed{m.Log, roomID})
-			}
-			delete(s.homed[roomID], id)
-			delete(s.msgs, id)
-			s.bytes -= msgSize(m)
-			s.touch(roomID, id)
+			s.trimMessage(roomID, id, m)
 		}
 	}
+}
+
+// trimMessage drops message m, homed in the room, remembering it if it
+// moved (see Trim). It does not touch segments.
+func (s *Store) trimMessage(roomID string, id LogID, m *Message) {
+	if m.Moved {
+		s.remember(id, trimmed{m.Log, roomID})
+	}
+	delete(s.homed[roomID], id)
+	delete(s.msgs, id)
+	s.bytes -= msgSize(m)
+	s.touch(roomID, id)
 }

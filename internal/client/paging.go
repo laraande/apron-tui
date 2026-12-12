@@ -784,6 +784,19 @@ func (l *loop) holdLoads(tooBig bool, pending int) {
 	clear(l.pageReq)
 }
 
+// syncLoading tells the store whether a page load of the room in view
+// runs, sent or in a short retry_after wait, before each Evict: its middle
+// trim waits meanwhile, as for a recovery (SetRecovering), since a cut in
+// the segment a load extends would break it (N92, slice M2.4c B9). A load
+// held is not running; only the room in view is ever trimmed in the
+// middle.
+func (l *loop) syncLoading() {
+	if room := l.store.ViewRoom(); room != "" {
+		t := l.st.tracks[room]
+		l.store.SetLoading(room, t != nil && t.load != nil && !t.load.held())
+	}
+}
+
 // loadView is the room's PageLoad for its RoomView, when its row is among
 // rows: a load whose row went shows nothing. During the wait of a load
 // that failed on retry_after, the user's or step 7's, an ask held until

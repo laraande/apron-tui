@@ -272,8 +272,15 @@ replies, reactions and commands come in the next versions. What it has:
   nothing, a `history unavailable` row no longer offers `R retry`, and
   after a reconnect each room says `reconnected; messages sent meanwhile
   are not available`. When a room holds as many messages as apron-tui
-  keeps, its top row says `earlier messages · memory limit reached` and
-  loads nothing while that lasts.
+  keeps, or apron-tui trimmed it while you read it to stay within its
+  memory budget, its top row says `earlier messages · memory limit
+  reached` and loads nothing while that lasts (`not available` instead,
+  once its history is unavailable). Left scrolled far back in a busy room
+  on a server that keeps history, apron-tui keeps what you are reading
+  and the newest messages, and drops those between as a `not loaded: …`
+  row that loads again when you scroll down to it; elsewhere (no history
+  on the server, or a room whose history failed) the older messages go,
+  and the view moves to the oldest message kept.
 - **Help:** `?` in selection mode (or `F1`, where the terminal sends it)
   lists the keys that work now, grouped by where they work. `/` and a word
   filters the list; `Esc` clears the filter, and `Esc` or `q` closes the

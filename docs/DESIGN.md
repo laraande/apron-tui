@@ -624,7 +624,7 @@ running total per server.
 
 | Byte budget | Limit | Past it, in this order |
 |---|---|---|
-| Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` (slice M2.4c). |
+| Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` in a tracked room (an untracked or failed one's reads `not available`; slice M2.4c). Last, still over after the other steps (below), the room in view scrolled back: on a server with `history`, in covered mode, its middle goes as for the count limit, with its newest 200 kept; otherwise it is trimmed as at the bottom (N92). |
 | Kept user objects of one server | 32 MiB | 1. Drop the `ext` of users, largest first. 2. Drop users who are in no kept room and wrote no kept message. 3. Reduce the remaining ones to `user_id` and `name`. |
 | One kept user object | 64 KiB | Reduced to `user_id` and `name` (cut to the display maximum). |
 | One record | the 1 MiB read limit | A larger frame closes the connection (D§9.9). |
@@ -634,7 +634,9 @@ holds something it dropped; the "older" row or a gap row takes its place.
 Eviction never moves a room's checkpoint: the tip keeps `C` (empty if need
 be), so recovery resumes from the same position. The session
 tells the store which room is in view, the oldest message its viewport and
-one page need, and whether the pane is at the bottom. `store.Evict` runs
+one page need, the last message within two pane heights below the view
+(for the middle trim of the count row below), whether the pane is at the
+bottom, and whether a page load of it runs. `store.Evict` runs
 after each frame, **once its records are applied and its coverage is
 recorded**: never between a page and its `Cover`, or the new segment would
 claim records that eviction just dropped. In a failed room `C` does not
@@ -652,7 +654,7 @@ segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
-| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back, the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed. A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N128, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, still more than four segments, or nothing between the two parts) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
@@ -2840,8 +2842,9 @@ a page above it and a page below, so that each key renders about three
 pages however far back it is: a room scrolled back holds up to 50,000
 messages, and `g` must not render them all. The pane tells the session
 where it is scrolled (`Session.Scrolled`): at the bottom, or the oldest
-message that the view and a page above it need, which eviction then keeps
-(D§4.6).
+message that the view and a page above it need, which eviction then keeps,
+and the last message within two pane heights below the view, up to which
+a middle trim keeps (D§4.6).
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|

@@ -57,7 +57,7 @@ type ViewRow struct {
 // Each watch starts at the bottom (Scrolled).
 func (s *Session) Watch(room string) {
 	s.watchMu.Lock()
-	s.watchID, s.watchKeep, s.watchUp, s.watchNew = room, 0, false, true
+	s.watchID, s.watchKeep, s.watchHi, s.watchUp, s.watchNew = room, 0, 0, false, true
 	s.watchMu.Unlock()
 	s.poke()
 }
@@ -65,14 +65,17 @@ func (s *Session) Watch(room string) {
 // Scrolled says where the watched room's pane is scrolled, for the store's
 // eviction (docs/DESIGN.md §4.6, store.SetView): atBottom when it shows the
 // newest message, else keep is the least message_id that the view and a
-// page above it need. It never blocks; the latest call wins.
-func (s *Session) Scrolled(keep store.LogID, atBottom bool) {
+// page above it need, and hi the message_id of the last message within two
+// pane heights below the view, 0 for none: past a limit, on a server with
+// history, the store keeps keep..hi and the newest messages and drops the
+// middle (N92, slice M2.4c B7). It never blocks; the latest call wins.
+func (s *Session) Scrolled(keep, hi store.LogID, atBottom bool) {
 	if atBottom {
-		keep = 0
+		keep, hi = 0, 0
 	}
 	s.watchMu.Lock()
-	changed := s.watchKeep != keep || s.watchUp == atBottom
-	s.watchKeep, s.watchUp = keep, !atBottom
+	changed := s.watchKeep != keep || s.watchHi != hi || s.watchUp == atBottom
+	s.watchKeep, s.watchHi, s.watchUp = keep, hi, !atBottom
 	s.watchMu.Unlock()
 	if changed {
 		s.poke()
@@ -99,15 +102,15 @@ func (s *Session) watched() string {
 
 // watchPos is the watched room and where its pane is scrolled.
 type watchPos struct {
-	room string
-	keep store.LogID
-	up   bool
+	room     string
+	keep, hi store.LogID
+	up       bool
 }
 
 func (s *Session) watchPos() watchPos {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
-	return watchPos{s.watchID, s.watchKeep, s.watchUp}
+	return watchPos{s.watchID, s.watchKeep, s.watchHi, s.watchUp}
 }
 
 // takeNew reports whether Watch was called since the last takeNew.
@@ -172,8 +175,9 @@ func (s *Session) sendView(st *sessionState, emit func(Event), force bool) {
 // syncStoreView tells the store which room is in view and where its pane
 // is scrolled, for eviction (docs/DESIGN.md §4.6), when that changed: at
 // the bottom, eviction may leave the newest page; scrolled up, it keeps
-// from keep on (Scrolled). Before the first frame there is no store: the
-// next send after it tells the store.
+// from keep on, past a limit up to hi and the newest (Scrolled). Before
+// the first frame there is no store: the next send after it tells the
+// store.
 func syncStoreView(st *sessionState, w watchPos) {
 	if st.store == nil || st.view.inStore == w {
 		return
@@ -183,7 +187,7 @@ func syncStoreView(st *sessionState, w watchPos) {
 		st.store.ClearView()
 		return
 	}
-	st.store.SetView(w.room, w.keep, !w.up)
+	st.store.SetView(w.room, w.keep, w.hi, !w.up)
 }
 
 // viewChanged runs after each message (but viewDueMsg), timer, and

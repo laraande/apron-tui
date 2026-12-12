@@ -485,7 +485,7 @@ func TestScrolledReachesStore(t *testing.T) {
 		var before, after int
 		time.Sleep(ViewEvery) // a build would not wait for the coalescing
 		onLoop(h, func(l *loop) { before = l.st.view.builds })
-		h.s.Scrolled(150, false)
+		h.s.Scrolled(150, 0, false)
 		if vs := views(h); len(vs) != 0 {
 			t.Errorf("a scroll sent %d views", len(vs))
 		}
@@ -505,14 +505,14 @@ func TestScrolledReachesStore(t *testing.T) {
 		if n := held(); n <= lim.RoomMessages {
 			t.Fatalf("scrolled back, %d messages kept; want more than %d", n, lim.RoomMessages)
 		}
-		h.s.Scrolled(0, true)
+		h.s.Scrolled(0, 0, true)
 		if n := held(); n > lim.RoomMessages {
 			t.Errorf("at the bottom, %d messages kept; limit %d", n, lim.RoomMessages)
 		}
 		if pos := h.s.watchPos(); pos != (watchPos{room: "a"}) {
 			t.Errorf("at the bottom: %+v", pos)
 		}
-		h.s.Scrolled(9000, false)
+		h.s.Scrolled(9000, 0, false)
 		h.s.Watch("b")
 		if pos := h.s.watchPos(); pos != (watchPos{room: "b"}) {
 			t.Errorf("a new watch: %+v", pos)
