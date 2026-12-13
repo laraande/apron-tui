@@ -1,27 +1,27 @@
 {
  "date": "2026-12-12",
- "commit": "65b439ad1ad98b62c8ec306d7d49f8179c2c5841",
+ "commit": "c933362c03746367d6e0dc62617c0c0a8271090d",
  "lines": {
   "ci": 1265,
-  "docs": 22746,
+  "docs": 23601,
   "integration": 427,
-  "production": 28437,
-  "testdata": 8490,
+  "production": 28670,
+  "testdata": 8652,
   "testinfra": 2153,
-  "tests": 43701,
-  "tooling": 13187,
+  "tests": 44752,
+  "tooling": 13544,
   "website": 15866
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 10949,
-   "tests": 14189
+   "code": 11053,
+   "tests": 14785
   },
   {
    "path": "internal/client",
-   "code": 5767,
-   "tests": 12310
+   "code": 5778,
+   "tests": 12414
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/store",
-   "code": 1769,
-   "tests": 2618
+   "code": 1887,
+   "tests": 2969
   },
   {
    "path": "internal/auth",
@@ -99,8 +99,8 @@
    "internal/ui/switcher.go:178,183"
   ]
  ],
- "funcs": 1523,
- "avg_cyclo": 5.5,
+ "funcs": 1532,
+ "avg_cyclo": 5.54,
  "hot": [
   {
    "score": 103,
@@ -136,13 +136,19 @@
    "score": 56,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
-   "at": "internal/store/room.go:156"
+   "at": "internal/store/room.go:157"
   },
   {
    "score": 54,
    "pkg": "main",
    "func": "tailWith",
    "at": "cmd/apron-tui/tail.go:89"
+  },
+  {
+   "score": 52,
+   "pkg": "ui",
+   "func": "(*paneData).build",
+   "at": "internal/ui/pane.go:395"
   },
   {
    "score": 52,
@@ -157,26 +163,26 @@
    "at": "internal/client/unread.go:620"
   },
   {
+   "score": 44,
+   "pkg": "store",
+   "func": "(*Store).evictSteps",
+   "at": "internal/store/limits.go:322"
+  },
+  {
    "score": 42,
    "pkg": "ui",
    "func": "(*Shell).stateEvent",
-   "at": "internal/ui/states.go:93"
-  },
-  {
-   "score": 41,
-   "pkg": "store",
-   "func": "(*Store).evictSteps",
-   "at": "internal/store/limits.go:301"
+   "at": "internal/ui/states.go:102"
   }
  ],
  "biggest": [
   {
    "file": "internal/client/session.go",
-   "lines": 1615
+   "lines": 1616
   },
   {
    "file": "internal/client/recover.go",
-   "lines": 1457
+   "lines": 1458
   },
   {
    "file": "internal/ui/view.go",
@@ -184,7 +190,7 @@
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 1016
+   "lines": 1049
   },
   {
    "file": "internal/ui/shell.go",
