@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,7 +13,7 @@ import (
 // §5.1; slice M2.4d, brief docs/briefs/M2.4d.md): while it waits to
 // connect again, the time left, the short reason and `Ctrl+T now`; for a
 // server signed out or disconnected, the state's own reason in the reason
-// slot.
+// slot. /reconnect does what Ctrl+T does, from the input (B10).
 
 // signedOutWhy is the reason of a SignedOut that gave none, such as an
 // id-less denied without a message (B7).
@@ -95,4 +96,36 @@ func (m *Shell) connTick() tea.Cmd {
 	}
 	m.connTicking = true
 	return tea.Tick(time.Second, func(time.Time) tea.Msg { return connTickMsg{} })
+}
+
+// reconnectNow has every server's session connect at once, when it waits
+// to (client.Session.ReconnectNow): Ctrl+T, and /reconnect.
+func (m *Shell) reconnectNow() {
+	for i, s := range m.servers {
+		switch {
+		case m.reconnect != nil:
+			m.reconnect(i)
+		case s.session != nil:
+			s.session.ReconnectNow()
+		}
+	}
+}
+
+// reconnectLine is /reconnect (B10, B11): a local command, never sent as
+// a command, now or after M3 (N116). It runs when a server waits to
+// connect again: saved to the input history, the draft cleared, and no
+// notice, as the state changes in the status bar. With none waiting it
+// says so, and the draft stays, unsaved, as a refused /read's does; with
+// a word after it, it says it takes none.
+func (m *Shell) reconnectLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/reconnect takes nothing after it", stWarn)
+	}
+	if !slices.ContainsFunc(m.servers, func(s server) bool { return stateText(s) == client.Backoff.String() }) {
+		return m.say("no server is waiting to reconnect", stPlain)
+	}
+	m.remember(text) // it ran: saved (history.go, B1 of M2.3e)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	m.reconnectNow()
+	return nil
 }

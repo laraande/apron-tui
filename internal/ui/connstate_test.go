@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -236,5 +237,96 @@ func TestCountdownTick(t *testing.T) {
 	feed(m, connTickMsg{})
 	if m.connTicking {
 		t.Error("ticking after Backoff ended")
+	}
+}
+
+// reconnectShell is inputShell's shell with server 1 in Backoff when wait
+// is set, and the servers ReconnectNow is called on.
+func reconnectShell(t *testing.T, wait bool) (*Shell, *outbox, *[]int) {
+	t.Helper()
+	m, s := outShell(Options{}, 100, 30)
+	if wait {
+		feed(m, serverMsg{1, client.StateChanged{State: client.Backoff, Brief: "reset", Delay: 30 * time.Second}})
+	}
+	var got []int
+	m.reconnect = func(i int) { got = append(got, i) }
+	return m, s, &got
+}
+
+// B10: /reconnect asks every server's session to connect at once when one
+// waits, as Ctrl+T does: saved to the input history, the draft cleared,
+// no notice. With none waiting it says so and keeps the draft, unsaved;
+// with a word after it, it says it takes none.
+func TestReconnectCommand(t *testing.T) {
+	m, s, got := reconnectShell(t, true)
+	keys(m, typed("/reconnect")...)
+	keys(m, "enter")
+	if !slices.Equal(*got, []int{0, 1}) || len(m.draft) != 0 || m.notice != nil || len(s.posts) != 0 {
+		t.Errorf("waiting: asked %v, draft %q, notice %+v, sent %q", *got, string(m.draft), m.notice, s.texts())
+	}
+	if h := m.historyHere(); !slices.Equal(h, []string{"/reconnect"}) {
+		t.Errorf("history %q", h)
+	}
+
+	m, _, got = reconnectShell(t, false)
+	keys(m, typed("/reconnect")...)
+	keys(m, "enter")
+	if len(*got) != 0 || string(m.draft) != "/reconnect" || m.notice == nil ||
+		m.notice.text.String() != "no server is waiting to reconnect" || m.notice.st != stPlain || len(m.historyHere()) != 0 {
+		t.Errorf("none waiting: asked %v, draft %q, notice %+v, history %q", *got, string(m.draft), m.notice, m.historyHere())
+	}
+
+	m, _, got = reconnectShell(t, true)
+	keys(m, typed("/reconnect now")...)
+	keys(m, "enter")
+	if len(*got) != 0 || string(m.draft) != "/reconnect now" || m.notice == nil ||
+		m.notice.text.String() != "/reconnect takes nothing after it" || m.notice.st != stWarn || len(m.historyHere()) != 0 {
+		t.Errorf("a word after: asked %v, draft %q, notice %+v", *got, string(m.draft), m.notice)
+	}
+
+	// Ctrl+T asks the same, and stays silent when none waits.
+	m, _, got = reconnectShell(t, false)
+	keys(m, "ctrl+t")
+	if !slices.Equal(*got, []int{0, 1}) || m.notice != nil {
+		t.Errorf("Ctrl+T: asked %v, notice %+v", *got, m.notice)
+	}
+}
+
+// N116: /reconnect is local, never sent as a command or a message, in
+// any form; //reconnect sends a message.
+func TestN116_ReconnectIsLocal(t *testing.T) {
+	for _, wait := range []bool{true, false} {
+		for _, line := range []string{"/reconnect", "/reconnect now"} {
+			m, s, _ := reconnectShell(t, wait)
+			keys(m, typed(line)...)
+			keys(m, "enter")
+			if len(s.posts) != 0 {
+				t.Errorf("%q (waiting %v) sent %q", line, wait, s.texts())
+			}
+		}
+	}
+	m, s, got := reconnectShell(t, true)
+	keys(m, typed("//reconnect")...)
+	keys(m, "enter")
+	if !slices.Equal(s.texts(), []string{"/reconnect"}) || len(*got) != 0 {
+		t.Errorf("//reconnect: sent %q, asked %v", s.texts(), *got)
+	}
+}
+
+// B11: on the welcome screen /reconnect is typed as an address, as today:
+// not a valid one, so Enter runs nothing, and the line under the field
+// says why.
+func TestReconnectOnWelcomeIsAddress(t *testing.T) {
+	m := shellWith(Options{}, 72, 18, nil)
+	fa := withAccounts(m, SignInOutcome{Reason: "host not found"})
+	var got []int
+	m.reconnect = func(i int) { got = append(got, i) }
+	keys(m, typed("/reconnect")...)
+	cmd := keys(m, "enter")
+	if !m.welcome || string(m.addr) != "/reconnect" || len(got) != 0 || m.notice != nil || cmd != nil || len(fa.runs) != 0 {
+		t.Fatalf("welcome %v, addr %q, asked %v, notice %+v, cmd %v, sign-ins %+v", m.welcome, string(m.addr), got, m.notice, cmd != nil, fa.runs)
+	}
+	if !strings.Contains(screen(m), "/reconnect") {
+		t.Errorf("the field lost the address:\n%s", screen(m))
 	}
 }

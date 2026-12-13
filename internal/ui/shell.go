@@ -274,8 +274,10 @@ type Shell struct {
 	// loadTicking: a loadTickMsg is on its way (paging.go).
 	loadPage    func(i int, a loadAsk)
 	loadTicking bool
-	// connTicking: a connTickMsg is on its way (connstate.go).
+	// connTicking: a connTickMsg is on its way (connstate.go);
+	// reconnect stands in for the sessions' ReconnectNow in tests.
 	connTicking bool
+	reconnect   func(i int)
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -903,11 +905,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			return m.editRow(o), true
 		}
 	case actReconnect:
-		for _, s := range m.servers {
-			if s.session != nil {
-				s.session.ReconnectNow()
-			}
-		}
+		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
 	case actDeleteBack:
 		m.deleteBack()
 	case actHistory:

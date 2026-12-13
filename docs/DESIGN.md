@@ -2483,7 +2483,7 @@ A test walks the binding table and fails if an action has only extras.
   a draft of spaces and line breaks sends nothing. A line that starts
   with one `/` is a command: until M3 only `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (D§4.5, slice M2.4b) run, and
+  (D§4.5, slice M2.4b) and `/reconnect` (D§8.7, slice M2.4d) run, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
@@ -2493,8 +2493,8 @@ A test walks the binding table and fails if an action has only extras.
   config restores the Slack habit: `Up` opens my last message for editing.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
-  outbox (`//topic` as `//topic`), `/set return cr|lf` and `/read
-  [all]` when they ran, and
+  outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
+  [all]` and `/reconnect` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A line Enter refused (a command not sent, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
@@ -2942,7 +2942,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/members`, `/keys`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/reconnect` | Local: what `Ctrl+T` does, every server's session connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
@@ -2952,8 +2953,9 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read` or `/upload`): it goes to the server as a `command`
-request, where it reaches the server's own command of that name. One
+`/set return`, `/read`, `/reconnect` or `/upload`): it goes to the
+server as a `command` request, where it reaches the server's own
+command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
 this is the rule they follow (slice M2.3f, NOTES N116).

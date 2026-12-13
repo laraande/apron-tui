@@ -138,7 +138,8 @@ replies, reactions and commands come in the next versions. What it has:
   version, so for now such a line is not sent, and the status bar says
   so; start it with `//` to send a message that starts with `/`. The
   commands so far are `/add-server <address>` (above), `/read` and
-  `/read all` (under "Unread messages", below), and `/set return
+  `/read all` (under "Unread messages", below), `/reconnect` (as
+  `Ctrl+T`, under "Other keys"), and `/set return
   lf` (and `/set return cr`), for a
   terminal where Return makes a new line instead of sending (some phone
   keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -336,7 +337,9 @@ replies, reactions and commands come in the next versions. What it has:
   bar says so. Under 60 columns there is no sidebar: `/status` comes
   with the commands.
 - **Other keys:** `Ctrl+C` quits, `Ctrl+T` reconnects at once instead of
-  waiting, `Ctrl+L` redraws.
+  waiting, `Ctrl+L` redraws. `/reconnect` in the input does what
+  `Ctrl+T` does; when no server is waiting to reconnect it says so and
+  keeps the line.
 
 `NO_COLOR` (any value) draws without color: the mode badge is in reverse
 video. A locale that is not UTF-8 (`LANG=C`, or none set) draws ASCII
