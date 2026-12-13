@@ -234,7 +234,7 @@ type options struct {
 
 // runOne plays one scenario and writes its report.
 func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
-	steps, err := parseFile(script, o.scenarios)
+	steps, data, err := parseScenario(script, o.scenarios)
 	if err != nil {
 		return err
 	}
@@ -292,7 +292,7 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	if r.checks[0].Status == "fail" {
 		rep.Failed++
 	}
-	r.forPublish(&rep, o, script, steps, started)
+	r.forPublish(&rep, o, script, data, steps, started)
 	if p, err := writeReport(filepath.Join(r.base, "reports"), rep); err != nil {
 		fmt.Fprintln(stdout, "handcheck: the report:", err)
 	} else {

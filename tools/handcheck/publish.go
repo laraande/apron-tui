@@ -39,8 +39,10 @@ type pubOptions struct {
 }
 
 // forPublish keeps on the report what the publish step needs to draw it
-// again, redacted, and to say what was tested.
-func (r *runner) forPublish(rep *report, o options, script string, steps []step, started time.Time) {
+// again, redacted, and to say what was tested. data is the scenario as
+// parseScenario read it through the scenarios folder's root, not read
+// again from disk.
+func (r *runner) forPublish(rep *report, o options, script string, data []byte, steps []step, started time.Time) {
 	rep.start = started
 	rep.relPath = filepath.ToSlash(filepath.Base(script))
 	for _, base := range []string{o.prDir, o.checkout} {
@@ -53,10 +55,8 @@ func (r *runner) forPublish(rep *report, o options, script string, steps []step,
 			break
 		}
 	}
-	if b, err := os.ReadFile(script); err == nil {
-		h := sha256.Sum256(b)
-		rep.sha256, rep.scenarioText = hex.EncodeToString(h[:]), string(b)
-	}
+	h := sha256.Sum256(data)
+	rep.sha256, rep.scenarioText = hex.EncodeToString(h[:]), string(data)
 	for _, s := range steps {
 		rep.paused = rep.paused || s.cmd == "pause"
 	}

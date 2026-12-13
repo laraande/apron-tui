@@ -52,15 +52,22 @@ var clientCmds = map[string]bool{
 // the scenarios folder (on the command line) is the user's own: its own
 // folder is the root.
 func parseFile(path, scenarios string) ([]step, error) {
+	steps, _, err := parseScenario(path, scenarios)
+	return steps, err
+}
+
+// parseScenario is parseFile that also returns the scenario's bytes as
+// read through the root, so the report shows the file that was checked.
+func parseScenario(path, scenarios string) ([]step, []byte, error) {
 	rootDir, name := filepath.Dir(path), filepath.Base(path)
 	if scenarios != "" {
 		sa, err := filepath.Abs(scenarios)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		pa, err := filepath.Abs(path)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if rel, err := filepath.Rel(sa, pa); err == nil && filepath.IsLocal(rel) {
 			rootDir, name = scenarios, rel
@@ -68,14 +75,15 @@ func parseFile(path, scenarios string) ([]step, error) {
 	}
 	root, err := os.OpenRoot(rootDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = root.Close() }()
 	data, err := root.ReadFile(name)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return parseFileDepth(root, path, name, data, 0)
+	steps, err := parseFileDepth(root, path, name, data, 0)
+	return steps, data, err
 }
 
 // parseFileDepth parses data, the file name (a path inside root), shown

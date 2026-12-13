@@ -175,17 +175,36 @@ func TestParseFileIncludeStaysInside(t *testing.T) {
 		"linkdir/secret.hc",
 	} {
 		p := write(t, dir, "s.hc", "include \""+inc+"\"\n")
-		_, err := parseFile(p, "")
-		if err == nil {
-			t.Errorf("include %s: accepted", inc)
-			continue
+		// The same with the root on the scenario's own folder ("") and
+		// on the scenarios folder given.
+		for _, scenarios := range []string{"", dir} {
+			_, err := parseFile(p, scenarios)
+			if err == nil {
+				t.Errorf("include %s (scenarios %q): accepted", inc, scenarios)
+				continue
+			}
+			if strings.Contains(err.Error(), "topsecretword") {
+				t.Errorf("include %s (scenarios %q): the error quotes the outside file: %v", inc, scenarios, err)
+			}
+			if !strings.Contains(err.Error(), "s.hc:1: include") {
+				t.Errorf("include %s (scenarios %q): error %v, want it at s.hc:1", inc, scenarios, err)
+			}
 		}
-		if strings.Contains(err.Error(), "topsecretword") {
-			t.Errorf("include %s: the error quotes the outside file: %v", inc, err)
-		}
-		if !strings.Contains(err.Error(), "s.hc:1: include") {
-			t.Errorf("include %s: error %v, want it at s.hc:1", inc, err)
-		}
+	}
+}
+
+// parseScenario returns the scenario's bytes as read through the root,
+// which the report hashes and shows, so it never reads the file again.
+func TestParseScenarioReturnsTheBytesItChecked(t *testing.T) {
+	dir := t.TempDir()
+	body := "me guest\nstart\n"
+	p := write(t, dir, "worlds/s.hc", body)
+	steps, data, err := parseScenario(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != body || len(steps) != 2 {
+		t.Errorf("data %q, %d steps; want %q, 2 steps", data, len(steps), body)
 	}
 }
 
