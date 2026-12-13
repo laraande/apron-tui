@@ -126,8 +126,9 @@ func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return cmd
 	}
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actPrefs, actNextRoom, actPrevRoom, actRoomByNumber:
-		// Rooms do not change behind it; it does not open again.
+	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:
+		// Rooms do not change behind it; it does not open again, and
+		// the server panel does not open over it (slice M2.4e1).
 	case actScrollUp, actScrollDown, actPageUp, actPageDown:
 		// Shift+Up/Down and PgUp/PgDn scroll the overlay, never the pane
 		// under it (found by the code review).

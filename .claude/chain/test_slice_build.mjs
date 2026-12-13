@@ -266,9 +266,27 @@ const cases = [
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', runners: 9 }],
   ['on base, past its deadline: stop, saying so', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
     'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
-    { status: 'stopped', stage: 'Gates', reason: /^gates pre on base: cover past its 9-minute deadline; whether base fails it is not known/ }],
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: cover past its 9-minute deadline; whether base fails it is not known/ }],
   ['on base, gates.py did not run: stop', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])], 'gates pre on base': [{ exit_code: 2, stdout: '', stderr: 'gates: x exists' }] }),
-    { status: 'stopped', stage: 'Gates', reason: /gates pre on base: gates.py did not run \(exit 2\): gates: x exists/ }],
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); .*Base bbbbbbb could not be checked: gates.py --on-base did not run \(exit 2\): gates: x exists$/ }],
+  // M2.4e1 retro, proposal 4 (wf_769eb6e3-5f9): the head failed make check
+  // after the fold and the base run could not clone the submodule; the stop
+  // named only the base run. The head's failure comes first now.
+  ['after the fold, base could not run: the head\'s failure first', { from: 'gates' }, S({ 'gates post': [gates([], H2, { 'make check': Object.assign(check('make check', 'fail'), { result: 'exit 2' }) })],
+    'gates post on base': [{ exit_code: 2, stdout: '', stderr: "gates: git submodule: fatal: clone of 'git@github.com:shazow/apron.git' failed" }] }),
+    { status: 'stopped', stage: 'Final', reason: /^gates post: the head ddddddd fails make check \(exit 2\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: gates\.py --on-base did not run \(exit 2\): gates: git submodule: fatal: clone/ }],
+  // M2.4e1 retro, proposal 5 (R33, R46): the builder's non-test line count,
+  // from its last run, in the result; past the brief's size stop it is
+  // marked, and the run goes on.
+  ['builder past the brief\'s size stop: marked, the run goes on', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], nontest_lines: 380, size_stop: 500 }],
+    'builder 2': [{ status: 'done', commits: ['b'], nontest_lines: 642, size_stop: 500 }] }),
+    { status: 'green', size: z => z.nontest_lines === 642 && z.size_stop === 500 && z.over === true }],
+  ['builder under the size stop: not marked', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'], nontest_lines: 420, size_stop: 500 }] }),
+    { status: 'green', size: z => z.nontest_lines === 420 && z.over === false }],
+  ['brief without a size stop: the count, not marked', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'], nontest_lines: 900, size_stop: 0 }] }),
+    { status: 'green', size: z => z.nontest_lines === 900 && z.size_stop === null && z.over === false }],
+  ['builder gives no count: not marked, not a stop', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'] }] }),
+    { status: 'green', size: z => z.nontest_lines === null && z.over === false }],
   ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],
@@ -607,7 +625,8 @@ for (const [name, a, script, want] of cases) {
   const prompts = {}
   const rec = (label, result) => g => { prompts[label] = g.prompt; return result }
   const script = S({ 'gates pre': [gates(['make check'])], 'fixer gates': [rec('fixer gates', { results: [fixed('G1')] })], 'gates pre again': [gates()], 'prepare v1': [prep], ...AT2,
-    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev())] })
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev([F('nit')]))],
+    'fixer re-check': [rec('fixer re-check', { results: [fixed('R1')] })] })
   const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
@@ -621,6 +640,12 @@ for (const [name, a, script, want] of cases) {
   }
   if (fg.includes('not by the reviewer\'s label') || !fg.includes('`needs_decision`, with the question')) probs.push('fixer gates: triage rules where a gate must be fixed')
   if (fg.includes('docs/review/patterns/')) probs.push('fixer gates: nit patterns where no review ran')
+  // M2.4e1 retro, proposal 1: every fixer (re-check's included) runs the
+  // linter and the .md line check on its fixups before it returns.
+  for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg], ['fixer re-check', prompts['fixer re-check'] || '']]) {
+    if (!p.includes('Before you return, run `make lint` and `python3 -I -B .claude/hooks/md_line_length.py ' + B + '` in the worktree, and fix in a fixup what your fixups broke')) probs.push(l + ': no lint before it returns')
+    if (!p.includes('(ST1018)')) probs.push(l + ': not told about raw invisible characters')
+  }
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
     if (!p.includes('`git log -L<start>,<end>:<file> ' + B + '..HEAD`') || !p.includes('never just the first commit')) probs.push(l + ': no rule for the commit a fixup aims at')
     if (!p.includes("'" + l + "' commit 'C3' 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')
@@ -690,6 +715,11 @@ for (const [name, a, script, want] of cases) {
   // DESIGN cites the slice and its brief, never a range of decision ids.
   if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
   if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // M2.4e1 retro, proposal 5: the count, every time, by one command.
+  if (!bp.includes('`nontest_lines`, the sum of the first column `git diff --no-renames --numstat ' + B + "...HEAD -- . ':!*_test.go' ':!*/testdata/*' ':!docs/*' ':!*.md'` prints")) probs.push('builder: no non-test line count')
+  // Briefs word the stop in several ways (M2.4e1: "Stop at about 500 non-test lines"): the prompt names them.
+  for (const w of ['`size_stop`, the size stop the brief gives in non-test lines, in whatever words', '"Stop at about 500 non-test lines"', '"Size stop: past about 450 non-test lines"'])
+    if (!bp.includes(w)) probs.push('builder: size stop not read as briefs word it: ' + w)
   // STANDARDS.md, Docs (user-doc-keeps-claim-change): the builder updates the guides a change makes
   // false, and the fixer fixes a stale guide claim, never drops it as a nit.
   if (!bp.includes('grep the guides for the old behavior')) probs.push('builder: not told to update stale guides')

@@ -52,6 +52,22 @@ func (m *Shell) waitWords(at, now time.Time) string {
 	return "at " + at.In(m.zone()).Format("15:04")
 }
 
+// afterWords is how long something took, in waitWords' words: `5s`,
+// `2m 00s` (slice M2.4e1, B12). Past ten minutes, where waitWords says a
+// clock time, it goes on in minutes, `25m 10s`, and from an hour on in
+// hours, `1h 05m`.
+func (m *Shell) afterWords(d time.Duration) string {
+	now := time.Time{}
+	if d <= 10*time.Minute {
+		return m.waitWords(now.Add(d), now)
+	}
+	sec := int((d + time.Second - 1) / time.Second)
+	if sec < 3600 {
+		return fmt.Sprintf("%dm %02ds", sec/60, sec%60)
+	}
+	return fmt.Sprintf("%dh %02dm", sec/3600, sec/60%60)
+}
+
 // untilWords is `in 12s`, `in 1m 05s`, or past ten minutes `at 15:04`
 // (waitWords).
 func (m *Shell) untilWords(at, now time.Time) string {

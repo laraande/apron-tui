@@ -1,0 +1,27 @@
+ [1mExample Chat[m[2m · [mlive[2m · [m[2m1/2[m           [2m↑ more[m 
+                                            
+ [2m09:20:01  [mserver: Example Chat, apron 11   
+ [2m09:20:01  [msigned in as @alice              
+ [2m09:20:01  [mrooms listed: 2 joined           
+ [2m09:20:02  [mlive                             
+ [2m09:30:00  [mthe server closed the connection 
+           (1012 service restart: "deploy") 
+ [2m09:30:00  [m[2mnext try in 1s (09:30:01)[m        
+ [2m09:30:01  [mconnecting                       
+ [2m09:30:02  [mserver: Example Chat, apron 11   
+ [2m09:30:02  [msigned in as @alice              
+ [2m09:30:02  [mrooms listed: 2 joined           
+ [2m09:30:03  [mlive · reconnected after 3s      
+ [2m09:45:00  [mconnection lost (reset)          
+ [2m09:45:00  [m[2mnext try in 2s (09:45:02)[m        
+ [2m09:45:02  [mconnecting                       
+ [2m09:45:03  [mserver: Example Chat, apron 11   
+ [2m09:45:03  [msigned in as @alice              
+ [2m09:45:03  [mrooms listed: 2 joined           
+ [2m09:45:04  [mlive · reconnected after 4s      
+ [2m09:49:00  [mwarning: the token for           
+           chat.example was not saved: the  
+           state directory is read-only     
+ [2mg top · G end · Tab next · Esc close[m       
+[1;7m SERVER [m live[2m · [mExample Chat       [2mEsc close[m
+-- no cursor

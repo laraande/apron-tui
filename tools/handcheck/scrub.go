@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,11 +27,8 @@ type scrubber struct {
 	user    string      // the local user's name, lower case
 	home    string
 
-	public     []string        // URLs that may name the user (a repository's owner), left out of leaks
-	private    []string        // ~/.config/handcheck/private-hosts, normalized
-	privateIPs []netip.Addr    // its entries that are addresses
-	allowed    map[string]bool // hosts the scenarios name
-	privateErr error           // the private-hosts file exists but could not be read
+	public    []string // URLs that may name the user (a repository's owner), left out of leaks
+	hostRules          // the address check: the scenarios' hosts and the private-hosts file
 
 	hitSecrets map[string]bool
 	hitPaths   map[string]bool
@@ -42,11 +38,8 @@ type scrubber struct {
 type shownText struct{ where, text string }
 
 func newScrubber(o pubOptions, reps []*report) *scrubber {
-	s := &scrubber{hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}, allowed: map[string]bool{}}
+	s := &scrubber{hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}, hostRules: newHostRules(reps)}
 	for _, r := range reps {
-		for _, h := range hostsIn(r.scenarioText) {
-			s.allowed[h] = true
-		}
 		for _, v := range r.secrets {
 			if len(v) >= 4 {
 				s.secrets = append(s.secrets, v)
@@ -83,7 +76,6 @@ func newScrubber(o pubOptions, reps []*report) *scrubber {
 	if u := userName(); len(u) >= 3 {
 		s.user = strings.ToLower(u)
 	}
-	s.private, s.privateIPs, s.privateErr = readPrivateHosts(privateHostsFile())
 	return s
 }
 
@@ -542,22 +534,7 @@ func (s *scrubber) leaks(where, t string) []string {
 				break
 			}
 		}
-		for _, h := range s.private {
-			if strings.Contains(f, h) {
-				out = append(out, "a host from "+privateHostsFile()+" is in "+where)
-				break
-			}
-		}
-		if len(s.privateIPs) > 0 && hasIP(f, s.privateIPs) {
-			out = append(out, "a host from "+privateHostsFile()+" is in "+where)
-		}
 	}
-	// In the text as it is, and with wrapped rows joined (a URL cut at
-	// a row's end).
-	for _, h := range dedupe(append(hostsIn(t), hostsIn(rowBreak.ReplaceAllString(t, ""))...)) {
-		if !s.allowed[h] && !allowedHost(h) {
-			out = append(out, fmt.Sprintf("%s names a host that is not loopback, an example domain or in the scenario: %s", where, h))
-		}
-	}
+	out = append(out, s.hostRules.problems(where, t)...)
 	return dedupe(out)
 }

@@ -120,12 +120,8 @@ func (m *Shell) stateEvent(i int, ev client.Event) {
 		m.pend(pendNote{srv: i, text: ev.Text})
 	case client.ServerChanged:
 		if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
+			m.pend(pendNote{srv: i, text: versionNote(*s, ev)})
 			s.warnedVersion = ev.Server.Apron
-			name := ev.Server.Title
-			if strings.TrimSpace(name) == "" {
-				name = s.addr
-			}
-			m.pend(pendNote{srv: i, text: name + " speaks Apron v" + strconv.Itoa(ev.Server.Apron) + "; some features may not work"})
 		}
 	case client.SignedIn:
 		s.guest = ev.NewIdentity
@@ -169,6 +165,19 @@ func (m *Shell) stateEvent(i int, ev client.Event) {
 			s.lastErr = ""
 		}
 	}
+}
+
+// versionNote is the notice for a server frame of an Apron version
+// other than 10 and 11 (§3.1): shown in a room, and logged (serverlog.go).
+// The server is named as the log's `server:` line names it (slice M2.4e1,
+// B8): its title through sanitize.Ident, or with nothing visible there,
+// its address without the query, which may carry a secret.
+func versionNote(s server, ev client.ServerChanged) string {
+	name := sanitize.Ident(ev.Server.Title).String()
+	if strings.TrimSpace(name) == "" {
+		name = withoutQuery(s.addr)
+	}
+	return name + " speaks Apron v" + strconv.Itoa(ev.Server.Apron) + "; some features may not work"
 }
 
 // serverRoom is where a notice of server i without a room goes: the

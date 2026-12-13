@@ -298,6 +298,7 @@ the entry itself. An entry is removed in the PR that fixes it.
   inside an open `$(` or backquote, end the body at a line that starts
   with the word and the closer, and give a heredoc whose substitution
   closes on its own line no body.
+
 ### A failed write inside a server's `retry_after` wait skips the wait
 
 - **Kind:** bug
@@ -318,26 +319,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
 
-### The hand check's PR comment has no check for other hosts
-
-- **Kind:** bug
-- **What goes wrong:** before it posts a run's result as a comment on
-  the pull request, `tools/handcheck` checks the text for the user name
-  and this machine's names only (`checkPublic`, `comment.go`). Unlike
-  the check before publishing (`leaks`, `scrub.go`), it never looks for
-  hosts outside the scenario (`hostsIn`), nor for the hosts and
-  addresses of the private-hosts file, so a failing step's text that
-  shows `https://intranet.corp-secret.net` is posted as it is.
-- **Where seen:** the code and security reviews of the common-word host
-  name fix (#240), 2026-12-12; split out of the wrapped-domain entry
-  when #253 fixed the rest; not seen in a real comment.
-- **Severity:** low: only when a comment is posted (`COMMENT=yes`, or
-  `y` at the default `ask`), and only a run whose error or screen names
-  another private host.
-- **Fix:** have `checkPublic` run the other-host, private-hosts and
-  private-address checks `leaks` runs (one helper both call), with a
-  test for each. A hand PR (`tools/`).
-
 ### The hand check can publish part of a host's domain after `HOST`
 
 - **Kind:** bug
@@ -355,6 +336,48 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** refuse `HOST.` followed by the domain's first label or a
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
+
+### The hand check refuses an allowed URL wrapped inside its host
+
+- **Kind:** bug
+- **What goes wrong:** the address check in `tools/handcheck`
+  (`hostRules.problems`, `hosts.go`) reads hosts in the text as it is
+  and with wrapped rows joined. A screen that shows an allowed URL cut
+  at a row's end inside its host (`https://chat.exa` then `mple.com/x`)
+  yields the cut host `chat.exa` from the text as it is, which no rule
+  allows, so the published copy and, since #256, the pull request
+  comment are refused although the joined host is allowed.
+- **Where seen:** the code review of #256, 2026-12-13; not seen in a
+  real run.
+- **Severity:** low: a false refusal (nothing private leaks), only for
+  a screen that wraps a URL inside its host.
+- **Fix:** skip a host that runs to the end of a row when the joined
+  text names a longer host it starts, with a test for an allowed and a
+  refused host cut that way. A hand PR (`tools/`).
+
+### `gates.py --on-base` can run past its deadline in the submodule step
+
+- **Kind:** bug
+- **What goes wrong:** the base re-run of a red gate stops itself at its
+  `--deadline` (540 seconds, under its runner's 10 minutes) so it always
+  removes its scratch worktree. The submodule step before the checks
+  (`fix_lane.submodules`, `.claude/chain/gates.py` `on_base`) has no
+  timeout: when no local copy holds the commit and the clone from the
+  configured URL hangs, the runner kills gates.py at 10 minutes, the
+  scratch worktree and its registration stay, and the workflow sees a
+  runner timeout instead of exit 4.
+- **Where seen:** the code review of `chore/chain-e1-retro`
+  (2026-12-13), on code already in `main` (the plain `submodule update`
+  it replaced had the same gap); not seen in a run.
+- **Severity:** low: only when no local copy has the commit and the
+  network clone stalls; the scratch worktree stays registered in the
+  repository, with its directory, until `git worktree remove` or
+  `prune` (a later run makes its own, under a new out directory).
+- **Fix:** pass the time left to the submodule step (a timeout argument
+  to `fix_lane.submodules`, its git run in its own process group and
+  killed past it), counted against `--deadline`, with a test where the
+  step outlasts a short deadline and the scratch worktree is still
+  removed. A hand PR (`.claude/`).
 
 ### The gates join backslash line breaks in heredocs as bash doesn't
 
@@ -942,34 +965,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** chosen 2026-12-03 for M2.2a: the simple cap first.
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
-
-### Record the terminals again for `i`, `h`, `l`, `,`, `p` and `s`
-
-- **Kind:** chore
-- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
-  §8.2) is in the binding table since M2.2b, but the terminals were
-  recorded before the script asked for it. The script has the step
-  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
-  table test assumes `i` arrives (`assumedKeys` in
-  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
-  and `k`, which every recording delivers. `h` and `l` (the sidebar
-  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
-  and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
-  6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
-  "Type these 2 keys: 7p"; and `s` (your status on a server's heading,
-  M2.2h5): step `text7`, "Type these 2 keys: 8s". The new extra `F2` has
-  its step `f2` too.
-- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
-  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
-  the step required and remove `i` from `assumedKeys`. While at it, check
-  every binding of the table against the new recordings.
-  Ghostty's recording waits for "Ghostty compatibility" (After M5);
-  the others can be recorded before it.
-- **Why later:** the user chose to be optimistic about `i` in M2.2b
-  (2026-12-03) rather than block the slice on new recordings.
-- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
-  the steps, they are required, `assumedKeys` is empty, and
-  docs/TERMINALS.md is regenerated.
 
 ### Width of Thai and Indic clusters, and the other terminals
 
@@ -2004,6 +1999,35 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a scenario cuts the connection, sees `reconnecting in`,
   mends it and sees `reconnected`.
 
+### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s` and `S`
+
+- **Kind:** chore
+- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
+  §8.2) is in the binding table since M2.2b, but the terminals were
+  recorded before the script asked for it. The script has the step
+  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
+  table test assumes `i` arrives (`assumedKeys` in
+  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
+  and `k`, which every recording delivers. `h` and `l` (the sidebar
+  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
+  and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
+  6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
+  "Type these 2 keys: 7p"; `s` (your status on a server's heading,
+  M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
+  panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
+  `F2` and `F3` have their steps `f2` and `f3` too.
+- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
+  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
+  the step required and remove `i` from `assumedKeys`. While at it, check
+  every binding of the table against the new recordings.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5);
+  the others can be recorded before it.
+- **Why later:** the user chose to be optimistic about `i` in M2.2b
+  (2026-12-03) rather than block the slice on new recordings.
+- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
+  the steps, they are required, `assumedKeys` is empty, and
+  docs/TERMINALS.md is regenerated.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
@@ -2044,8 +2068,9 @@ legacy-safe set (docs/DESIGN.md §8.3).
   so a key it decodes differently still fails a build. Slices up to
   M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
 - **Proposal:** record Ghostty again with `apron-tui keys --record` (with
-  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`
-  and `s`" above, so that item's Ghostty recording is this one), then hand-check the whole UI in it
+  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`,
+  `s` and `S`" above, so that item's Ghostty recording is this one),
+  then hand-check the whole UI in it
   (paging and scrolling, selection, Alt+Up and Alt+Down as
   `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
   what differs as Bugs; then add it back to the per-slice hand checks in

@@ -36,9 +36,11 @@ type connWords struct {
 	// wasLive: this session reached Live; liveConn: the connection did
 	// (a re-list keeps it). dropWhy is the Brief of the Backoff that
 	// ended the last live connection, not of the failed attempts after
-	// it (B5).
+	// it (B5); dropAt is when that Backoff came, which the server log's
+	// `reconnected after` counts from (slice M2.4e1, B12).
 	wasLive, liveConn bool
 	dropWhy           string
+	dropAt            time.Time
 	// againAt is when the session went Live again, and againWhy the
 	// dropWhy then: `reconnected` for reconnectedFor from againAt (B5);
 	// zero when it did not, or a drop ended the minute.
@@ -75,7 +77,7 @@ func (s *server) connEvent(ev client.StateChanged, now time.Time) {
 		return // a re-list keeps the connection and its minute
 	}
 	if c.liveConn && ev.State == client.Backoff {
-		c.dropWhy = ev.Brief
+		c.dropWhy, c.dropAt = ev.Brief, now
 	}
 	c.liveConn, c.againAt = false, time.Time{} // a drop ends the minute
 	switch ev.State {
@@ -135,7 +137,8 @@ func (m *Shell) stateWords(s server) (st, why string) {
 	return st, ""
 }
 
-// connTick asks for the next second of the current server's wait, while
+// connTick asks for the next second of the wait of the server the status
+// bar shows (the current one, or the server panel's, slice M2.4e1), while
 // it waits with time left (B3), due when the time left reaches a whole
 // second, or for the end of its `reconnected`
 // minute (B5): also under help, a popup or a question, so that the
@@ -145,7 +148,7 @@ func (m *Shell) stateWords(s server) (st, why string) {
 // within it or the current server changes to one that waits) is
 // replaced: Update ignores it when it comes.
 func (m *Shell) connTick() tea.Cmd {
-	s := m.current()
+	s := m.barServer()
 	if !m.ticking || s == nil {
 		return nil
 	}

@@ -54,9 +54,13 @@ last). Never overwrite a file there: a second retro of a run gets `-2`. Sections
    `reason`, in plain words); the branch head; what is left for the user,
    with the result's `questions` (each with its interim answer) and its
    `deferred` findings. For a slice, the size: the brief's estimate of
-   non-test lines (its Scope) and the built figure (`git diff --stat
-   <base>...<head>` without `_test.go`, testdata and docs), so the
-   sizing rule in slice-brief can be tuned.
+   non-test lines (its Scope) and the built figure (the added lines of
+   `git diff --numstat <base>...<head>` without `_test.go`, testdata,
+   `docs/` and `.md`, the builder's own count), so the sizing rule in
+   slice-brief can be tuned. The result's `size` holds the builder's
+   count and marks it `over` past the brief's size stop: say so, and
+   whether the builder said why. A run started from the gates has no
+   `size`: count it yourself.
 2. **Timeline**: one line per agent in order: start time, label, model,
    minutes, outcome (from the log lines and the trace: findings given,
    fixed, `needs_decision`). Parallel agents marked as such. Script log

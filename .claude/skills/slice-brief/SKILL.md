@@ -85,8 +85,9 @@ when following its first room ends, and what it does under an overlay),
 and M2.4a1's spec review on a page cap against DESIGN 6.4 step 7 and a
 load asked during a server wait; all could have been asked at the brief.
 
-Then go through each decision with this checklist before the check-in,
-and put what it turns up to the user with the rest:
+Then go through each decision and each by-hand item with this checklist
+before the check-in, and put what it turns up to the user with the
+rest:
 
 - **Its own examples.** A decision with a rule and examples (a key list,
   named cases): apply the rule to each example. Where they disagree, one
@@ -119,6 +120,17 @@ and put what it turns up to the user with the rest:
   user now, and its answer a decision; only what nobody foresaw stays
   in Stop and ask (M2.4b's run stopped on two named cases, both
   reachable, each a one-line decision).
+- **A fixed text.** A decision that fixes a text on screen (a hint, a
+  label, a value) says whether that text holds in every case (such as
+  one server or several, a narrow box, a value missing). Each row of a
+  panel or table names its value in every state (M2.4e1's B4: Title
+  gave the title and `not yet`, and the untitled server's value went
+  to the reviews).
+- **What the server sends.** A by-hand item that depends on a server's
+  behavior is checked against what the local aprond actually sends
+  (its code in the checkout `handcheck/handcheck.conf` names, or a
+  run). M2.4e1's C20 expected a 1012 close on shutdown; aprond sends
+  `retry_after` and drops the connection.
 
 Never invent a decision the user didn't make, and never move a criterion
 to another slice without the user (PLAN's "Keeping it current").

@@ -75,6 +75,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	case modePrefs:
 		m.overlayPrefs(out, w, h)
 		cur = nil
+	case modeServer:
+		m.overlayServer(out, w, h)
+		cur = nil
 	}
 	if m.menu != nil {
 		m.overlayMenu(out, w, h)
@@ -142,11 +145,13 @@ func (s server) name() sanitize.Safe {
 // label is s's address as people read it, raw: drawn only through
 // sanitize. The path is escaped, as the web client's URL.pathname is: a
 // look-alike letter or a control shows as %XX, never as what it imitates.
+// An address that does not parse is shown whole but for its query, which
+// may carry a secret (slice M2.4e1, B3).
 func (s server) label() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host + strings.TrimRight(u.EscapedPath(), "/")
 	}
-	return s.addr
+	return withoutQuery(s.addr)
 }
 
 // nameIn is s's name in at most cells cells: a title cut at its end; an
@@ -170,12 +175,13 @@ func (s server) titled() bool { return sanitize.Ident(s.title).Width() > 0 }
 
 // host is the host of s's address, raw, with a port that is not the
 // default (the address is normalized): shown with a title, which a server
-// can copy. Drawn only through cutLeft.
+// can copy. Drawn only through cutLeft. An address that does not parse
+// is shown whole but for its query, as label does.
 func (s server) host() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host
 	}
-	return s.addr
+	return withoutQuery(s.addr)
 }
 
 // current is the server the status bar and the header are about: the

@@ -72,6 +72,9 @@ const (
 	actAddServer
 	// Enter on a selected gap or older row (slice M2.4a2).
 	actLoad
+	// The server panel (slice M2.4e1).
+	actServerPanel // open it
+	actServerStep  // Tab and Shift+Tab in it: the next or previous server
 )
 
 // scope is where a key has its binding.
@@ -84,6 +87,7 @@ const (
 	inSelection       // selection mode
 	inRooms           // the sidebar cursor (ROOMS, slice M2.2d4)
 	inPrefs           // the Preferences overlay (PREFS, slice M2.2h2)
+	inServer          // the server panel (SERVER, slice M2.4e1)
 )
 
 // binding is one key of an action.
@@ -195,6 +199,11 @@ var bindings = []row{
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status comes with the commands (M3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
+	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
+	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
+	// Shift+Tab in it. /log and /server come with the commands (M3).
+	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
+	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// Enter loads a selected gap or older row, and tries again after a
@@ -265,6 +274,10 @@ func lookup(key string, md mode, empty bool) action {
 				}
 			case inPrefs:
 				if md != modePrefs {
+					continue
+				}
+			case inServer:
+				if md != modeServer {
 					continue
 				}
 			case anywhere:
