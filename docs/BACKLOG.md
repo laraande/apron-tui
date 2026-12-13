@@ -300,26 +300,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
 
-### The hand check's PR comment has no check for other hosts
-
-- **Kind:** bug
-- **What goes wrong:** before it posts a run's result as a comment on
-  the pull request, `tools/handcheck` checks the text for the user name
-  and this machine's names only (`checkPublic`, `comment.go`). Unlike
-  the check before publishing (`leaks`, `scrub.go`), it never looks for
-  hosts outside the scenario (`hostsIn`), nor for the hosts and
-  addresses of the private-hosts file, so a failing step's text that
-  shows `https://intranet.corp-secret.net` is posted as it is.
-- **Where seen:** the code and security reviews of the common-word host
-  name fix (#240), 2026-12-12; split out of the wrapped-domain entry
-  when #253 fixed the rest; not seen in a real comment.
-- **Severity:** low: only when a comment is posted (`COMMENT=yes`, or
-  `y` at the default `ask`), and only a run whose error or screen names
-  another private host.
-- **Fix:** have `checkPublic` run the other-host, private-hosts and
-  private-address checks `leaks` runs (one helper both call), with a
-  test for each. A hand PR (`tools/`).
-
 ### The hand check can publish part of a host's domain after `HOST`
 
 - **Kind:** bug

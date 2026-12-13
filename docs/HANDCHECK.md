@@ -327,11 +327,13 @@ Pages is public, like the repository. Before a report leaves the machine:
   loopback, and on the Pi the run has no other network; the check is a
   backstop. A report may hold `127.0.0.1`, `::1`, `localhost`, the
   example domains of RFC 2606, and hosts that the scenario text names
-  (already public in the pull request). Besides, the publish step refuses
-  any host on a list in a local file outside the repository (where a
-  server address that must stay private can live), compared after
-  normalizing (case, zero-width characters, wrapped rows, other spellings
-  of an IP address).
+  (already public in the pull request). Publishing, and posting the
+  comment, is refused for any other host in a URL, an email address or
+  an IPv4 address, and for any host on a list in a local file outside
+  the repository (where a server address that must stay private can
+  live), compared after normalizing (case, zero-width characters,
+  wrapped rows, other spellings of an IP address, a port or a colon
+  after one); a list file that exists but can't be read refuses both.
 - **The server log**: kept in full locally; published as `log.txt` (up to
   1 MiB) with sign-in codes and tokens replaced by `…`.
 - **Screens** show whatever the pull request's client draws, so the

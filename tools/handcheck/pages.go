@@ -478,7 +478,7 @@ func (p *publication) writeManifest(o pubOptions) error {
 		return err
 	}
 	m.Comment = body
-	if err := checkPublic(runText); err != nil {
+	if err := checkPublic(runText, p.s.hostRules); err != nil {
 		m.CommentRefused = err.Error()
 	}
 	b, err := json.MarshalIndent(m, "", "  ")

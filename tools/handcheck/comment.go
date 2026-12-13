@@ -111,7 +111,7 @@ func offerComment(mode, n, site string, reps []*report, broken []scenarioErr, st
 			fmt.Fprintln(out, "comment: file://"+cp)
 		}
 	}
-	if err := checkPublic(runText); err != nil {
+	if err := checkPublic(runText, newHostRules(reps)); err != nil {
 		if mode == "yes" {
 			return fmt.Errorf("%w: %w", errNotPosted, err)
 		}
@@ -430,12 +430,14 @@ func hasWord(s, w string) bool {
 }
 
 // checkPublic refuses a comment whose text from the run still names the
-// user (as a word, in any case) or this machine (as a whole name, in any
-// case, but not in the HOST placeholder: hostLeak). As leaks does for the
-// published copy, it reads the text as forms does: without zero-width
-// characters, and also with rows joined, which joins each item of the
-// comment to the next too.
-func checkPublic(runText string) error {
+// user (as a word, in any case), this machine (as a whole name, in any
+// case, but not in the HOST placeholder: hostLeak), or a host the address
+// check refuses (hosts: one not in the scenarios, or from the
+// private-hosts file), and one when the private-hosts file can't be read.
+// As leaks does for the published copy, it reads the text as forms does:
+// without zero-width characters, and also with rows joined, which joins
+// each item of the comment to the next too.
+func checkPublic(runText string, hosts hostRules) error {
 	if u := userName(); len(u) >= 3 {
 		for _, f := range forms(runText) {
 			if hasWord(f, strings.ToLower(u)) {
@@ -445,6 +447,12 @@ func checkPublic(runText string) error {
 	}
 	if h := hostLeak(runText, hostNames()); h != "" {
 		return fmt.Errorf("the comment still names this machine (%q)%s; not posted (comment.md, on this machine, shows where)", h, plainWordHint(h))
+	}
+	if hosts.privateErr != nil {
+		return fmt.Errorf("%s could not be read, so the hosts in it can't be checked; not posted: %w", privateHostsFile(), hosts.privateErr)
+	}
+	if p := hosts.problems("the comment", runText); len(p) > 0 {
+		return fmt.Errorf("%s; not posted (comment.md, on this machine, shows where)", strings.Join(p, "; "))
 	}
 	return nil
 }

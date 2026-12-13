@@ -35,7 +35,10 @@ request, default no; `COMMENT=yes` or `COMMENT=no` answers up front, and
 with no terminal it never posts unless told to. The comment holds the
 commits tested, each check's result, and the screens each check was
 judged on, as text: no paths and no server log (it is public). It is not
-posted if it still names your user.
+posted if it still names your user or this machine, or a host the
+published copy may not name (below: one from the private-hosts file, or
+one other than loopback, the example domains, GitHub and the scenario's),
+nor while the private-hosts file can't be read.
 
 Each runner keeps one comment per pull request: the first run posts it,
 and later runs (and publishing) edit it, with the latest run's report on

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/netip"
@@ -13,11 +14,63 @@ import (
 	"strings"
 )
 
-// The address check of the copy a run would publish (docs/HANDCHECK.md,
-// "Publishing safely"): a copy may name loopback, the example and test
-// domains, GitHub and the hosts its scenarios name; any other host in a
-// URL, an email address or an IPv4 address refuses it, and so does a
-// host from the private-hosts list, however it is spelled.
+// The address check of the copy a run would publish and of its comment
+// on the pull request (docs/HANDCHECK.md, "Publishing safely"): either
+// may name loopback, the example and test domains, GitHub and the hosts
+// the run's scenarios name; any other host in a URL, an email address or
+// an IPv4 address refuses it, and so does a host from the private-hosts
+// list, however it is spelled.
+
+// hostRules are what the address check reads: the hosts the scenarios
+// name, and the private-hosts file.
+type hostRules struct {
+	allowed    map[string]bool // hosts the scenarios name
+	private    []string        // the private-hosts file, normalized
+	privateIPs []netip.Addr    // its entries that are addresses
+	privateErr error           // the file exists but could not be read
+}
+
+// newHostRules reads the address check's rules for a run's reports.
+func newHostRules(reps []*report) hostRules {
+	h := hostRules{allowed: map[string]bool{}}
+	for _, r := range reps {
+		for _, n := range hostsIn(r.scenarioText) {
+			h.allowed[n] = true
+		}
+	}
+	h.private, h.privateIPs, h.privateErr = readPrivateHosts(privateHostsFile())
+	return h
+}
+
+// problems are why t, to be made public as where, can't be by the hosts
+// it names: one from the private-hosts file (as text, or an address in
+// any spelling), or a host in a URL, an email address or an IPv4 address
+// that is not allowed (allowedHost, or named by a scenario). Each is
+// looked for in t as it is and with wrapped rows joined (a URL cut at a
+// row's end), without zero-width characters (such as the one a comment
+// puts after @). A private-hosts file that could not be read is not
+// reported here: the caller says it.
+func (h hostRules) problems(where, t string) []string {
+	var out []string
+	for _, f := range forms(t) {
+		for _, p := range h.private {
+			if strings.Contains(f, p) {
+				out = append(out, "a host from "+privateHostsFile()+" is in "+where)
+				break
+			}
+		}
+		if len(h.privateIPs) > 0 && hasIP(f, h.privateIPs) {
+			out = append(out, "a host from "+privateHostsFile()+" is in "+where)
+		}
+	}
+	t = zeroWidth.Replace(t)
+	for _, n := range dedupe(append(hostsIn(t), hostsIn(rowBreak.ReplaceAllString(t, ""))...)) {
+		if !h.allowed[n] && !allowedHost(n) {
+			out = append(out, fmt.Sprintf("%s names a host that is not loopback, an example domain or in the scenario: %s", where, n))
+		}
+	}
+	return dedupe(out)
+}
 
 // privateHostsFile is where the hosts that must never be published are
 // listed, one per line (# starts a comment). Tests replace it.
@@ -34,9 +87,10 @@ var privateHostsFile = func() string {
 }
 
 var (
-	// The host after scheme:// and any user info; punctuation and \
-	// end it (a \ before @ is not user info, as a browser reads it).
-	urlHostRE = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@"'<>\\()\[\],;!]*@)?(\[[0-9a-f:.]+\]|[^\s/:"'<>?#\[\]\\(),;!]+)`)
+	// The host after scheme:// and any user info; punctuation, \ and `
+	// end it (a \ before @ is not user info, as a browser reads it; a
+	// comment's code span or fence puts a ` after a host).
+	urlHostRE = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://(?:[^\s/@"'<>\\()\[\],;!]*@)?(\[[0-9a-f:.]+\]|[^\s/:"'<>?#\[\]\\(),;!` + "`" + `]+)`)
 	// An address's domain ends in letters: a module version
 	// (websocket@v1.8.12) is not one.
 	emailRE = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b`)
@@ -144,13 +198,21 @@ var ipToken = regexp.MustCompile(`[0-9a-fx.:]+`)
 
 // hasIP reports whether t (lower case) spells one of ips in any way: IPv4
 // in decimal, octal or hex parts or as one number, IPv6 compressed or
-// not, or IPv4 mapped into IPv6.
+// not, or IPv4 mapped into IPv6; with or without a port after it, and
+// with or without a colon after that (dial tcp 10.0.0.5:443: connect).
 func hasIP(t string, ips []netip.Addr) bool {
 	for _, tok := range ipToken.FindAllString(t, -1) {
 		tok = strings.Trim(tok, ".") // not ':': ::ffff:a00:5 starts with it
-		cands := []string{tok}
-		if m := portSuffix.FindStringIndex(tok); m != nil {
-			cands = append(cands, tok[:m[0]]) // 0x0a.0.0.5:8080
+		bases := []string{tok}
+		if b, ok := strings.CutSuffix(tok, ":"); ok {
+			bases = append(bases, b) // the address may still end in :: (fe80::)
+		}
+		var cands []string
+		for _, b := range bases {
+			cands = append(cands, b)
+			if m := portSuffix.FindStringIndex(b); m != nil {
+				cands = append(cands, b[:m[0]]) // 0x0a.0.0.5:8080
+			}
 		}
 		for _, c := range cands {
 			a, ok := parseAnyIP(c)
