@@ -34,7 +34,8 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
     never reads: --tags, --follow-tags, push.followTags (without
     --no-follow-tags), remote.*.push, push.default=matching with no
     refspec, and git -c push.*, remote.*, url.* or branch.* (which can
-    also send the push elsewhere), or any GIT_* variable, on the command.
+    also send the push elsewhere), include.* or includeIf.*, --git-dir,
+    --work-tree, or any GIT_* variable, on the command.
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -320,8 +321,10 @@ def origin_main(d):
     differs, or origin's main can't be read. ls-remote reads origin's
     fetch URL, so origin's push URLs must be that URL too (a pushurl or
     pushInsteadOf would send the push elsewhere; gate_remote checks that
-    the push goes to origin). Read once per push command, with no prompt
-    and no program from the worktree's config (uploadpack, sshCommand)."""
+    the push goes to origin). Read once per hook call, with no terminal
+    prompt and without the worktree's remote.origin.uploadpack or
+    core.sshCommand (a credential helper or askpass it sets may still
+    run)."""
     if d in _origin_main:
         return _origin_main[d]
     try:
@@ -470,9 +473,13 @@ def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
     push.followTags) and config refspecs (remote.*.push, push.default
     matching) would send others unchecked, and so would config set for
     the command alone (git -c, GIT_CONFIG_* on the command; url.* and
-    branch.* too, which can move the push off origin), which the
-    gate's own read of the config doesn't see. Not seen: a GIT_CONFIG_*
-    exported by an earlier command (hooks are advisory, docs/CHAIN.md)."""
+    branch.* too, which can move the push off origin, and include.* or
+    includeIf.*, which can read in any of them), which the gate's own
+    read of the config doesn't see. Not seen: a GIT_CONFIG_* exported by
+    an earlier command, and config an earlier part of the same Bash call
+    writes (git config, git remote set-url && git push): the gate reads
+    the config before any of the call runs (hooks are advisory,
+    docs/CHAIN.md)."""
     names = [f.split("=", 1)[0] for f in flags]
     if "--tags" in names or "--follow-tags" in names:
         block("while the chain runs, a push sends only its branch, which the result check reads; "
@@ -481,7 +488,7 @@ def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
         block("while the chain runs, %s on a push can change what git pushes, which the gate "
               "doesn't see; push without it." % git_env[0])
     for c in git_config:
-        if re.match(r"(push|remote|url|branch)\.", c, re.IGNORECASE):
+        if re.match(r"(push|remote|url|branch|include|includeif)\.", c, re.IGNORECASE):
             block("while the chain runs, git -c %s can make a push send refs the gate doesn't check, "
                   "or send it somewhere other than origin; push without it." % c.split("=", 1)[0])
     try:
@@ -584,6 +591,12 @@ def gate_git(d, args, git_env=()):
                 git_config.append(a.split("=", 1)[1])
             i += 1
     if i < len(args) and args[i] == "push":
+        other = [a for a in args[:i] if a.split("=", 1)[0] in ("--git-dir", "--work-tree")]
+        if other and chain_running():
+            # the push would use another repository's origin and config,
+            # which the gate, reading d's, doesn't check
+            block("while the chain runs, a push runs in the branch's own worktree; drop %s and cd "
+                  "into it (git push -u origin HEAD)." % other[0].split("=", 1)[0])
         gate_push(d, args[i + 1:], git_config, git_env)
 
 

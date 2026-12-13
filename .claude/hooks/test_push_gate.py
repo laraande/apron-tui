@@ -397,7 +397,7 @@ class PushGateTest(unittest.TestCase):
     def test_local_main_moved_in_chain(self):
         # Code in the worktree sets the local origin/main to a commit with
         # a protected change (m2/bad): measured from there, m2/onbad adds
-        # only code. The gate asks GitHub's main and refuses.
+        # only code. The gate asks origin's main and refuses.
         self.with_local_main("m2/bad")
         r = self.bash("git push -u origin m2/onbad", chain=True)
         self.assertRefused(r, "m2/onbad with origin/main moved onto m2/bad")
@@ -407,7 +407,7 @@ class PushGateTest(unittest.TestCase):
         self.assertAllowed(self.bash("git push -u origin m2/onbad"), "m2/onbad outside the chain")
 
     def test_local_main_stale_in_chain(self):
-        # A fetch older than GitHub's main differs too: refused, with the
+        # A fetch older than origin's main differs too: refused, with the
         # way past.
         self.with_local_main("main~1")
         r = self.bash("git push origin m2/ok", chain=True)
@@ -421,7 +421,7 @@ class PushGateTest(unittest.TestCase):
         self.assertIn("origin/main", r.stderr)
 
     def test_origin_main_lookalike_ref_in_chain(self):
-        # ls-remote's pattern matches the end of a name: a ref on GitHub
+        # ls-remote's pattern matches the end of a name: a ref on origin
         # named refs/a/refs/heads/main (listed first) is not main.
         r = self.repo
         sh(r, "git", "push", "-q", "origin", "m2/bad:refs/a/refs/heads/main")
@@ -431,7 +431,7 @@ class PushGateTest(unittest.TestCase):
         self.assertRefused(self.bash("git push origin m2/onbad", chain=True), "m2/onbad, origin/main at the look-alike")
 
     def test_origin_main_unreadable_in_chain(self):
-        # GitHub's main can't be read: the push is refused, not let
+        # origin's main can't be read: the push is refused, not let
         # through on the local ref alone.
         r = self.repo
         url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=r,
@@ -439,7 +439,7 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "remote", "set-url", "origin", os.path.join(self.tmp.name, "nowhere.git"))
         self.addCleanup(sh, r, "git", "remote", "set-url", "origin", url)
         res = self.bash("git push origin m2/ok", chain=True)
-        self.assertRefused(res, "m2/ok with GitHub's main unreadable")
+        self.assertRefused(res, "m2/ok with origin's main unreadable")
         self.assertIn("origin's main", res.stderr)
 
     def set_origin_url(self, url):
@@ -497,7 +497,12 @@ class PushGateTest(unittest.TestCase):
         for cmd in ("git push other m2/ok", "git push /tmp/x.git m2/ok", "git push --repo=origin m2/ok",
                     "git push --repo origin m2/ok", "git push $R m2/ok",
                     "git -c url./tmp/x.git.pushInsteadOf=x push origin m2/ok",
-                    "git -c branch.m2/ok.pushRemote=x push"):
+                    "git -c branch.m2/ok.pushRemote=x push",
+                    "git -c include.path=/tmp/inc push origin m2/ok",
+                    "git -c includeIf.onbranch:m2/**.path=/tmp/inc push origin m2/ok",
+                    "git --config-env=include.path=INC push origin m2/ok",
+                    "git --git-dir=/tmp/x/.git push origin m2/ok",
+                    "git --work-tree /tmp/x push origin m2/ok"):
             self.assertRefused(self.bash(cmd, branch="m2/ok", chain=True), cmd)
             self.assertAllowed(self.bash(cmd, branch="m2/ok"), cmd + " outside the chain")
         # with no remote named, the one git picks must be origin

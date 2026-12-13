@@ -781,8 +781,11 @@ gates opening a PR, this one what reaches GitHub):
   a URL, `--repo`, or picked by `pushRemote`, `pushDefault` or the
   branch's remote), and a push that would send refs it doesn't name
   (`--tags`, `--follow-tags`, `push.followTags`, `remote.*.push`,
-  `push.default=matching`, `git -c` of those or of `url.*` and
-  `branch.*`, or a `GIT_*` variable set on the push command).
+  `push.default=matching`, `git -c` of those or of `url.*`, `branch.*`,
+  `include.*` and `includeIf.*`, `--git-dir` or `--work-tree`, or a
+  `GIT_*` variable set on the push command). Config an earlier part of
+  the same Bash call writes (`git config ... && git push`) isn't seen:
+  the gate reads it before the call runs.
 - **When it can't judge a call** (input it can't read, an internal
   error, no `python3`, or `push-gate.py` failing), it refuses a Bash
   command that mentions push or merge as a word, or an MCP tool that may
