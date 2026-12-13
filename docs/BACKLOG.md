@@ -336,25 +336,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   text names a longer host it starts, with a test for an allowed and a
   refused host cut that way. A hand PR (`tools/`).
 
-### The hand check's comment refuses a public host in a build error
-
-- **Kind:** bug
-- **What goes wrong:** since #256 the pull request comment gets the
-  published copy's address check. A scenario that could not run puts
-  its error in the comment, and the allowed hosts come only from the
-  scenarios that ran, loopback, the example domains and GitHub. An
-  error naming a public host, such as a module fetch that failed
-  offline (`Get "https://proxy.golang.org/..."`), refuses the comment
-  (and with `COMMENT=yes` the run reports it as not posted).
-- **Where seen:** the code review of #256, 2026-12-13; not seen in a
-  real run.
-- **Severity:** low: a false refusal (nothing private leaks), only for
-  a run with a scenario that could not run for a network reason.
-- **Fix:** decide whether Go's module hosts (`proxy.golang.org`,
-  `sum.golang.org`) are allowed (the user decides), or show a broken
-  scenario's error without its URLs; a test either way. A hand PR
-  (`tools/`).
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
