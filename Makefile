@@ -101,9 +101,10 @@ worktree:
 # Remove a branch's worktree and the branch once its pull request has
 # merged, after the checks .claude/chain/worktree.py lists (done), or offer
 # each such worktree (prune). Run in the main checkout: worktree.py refuses
-# a linked worktree, whose copy of it is a branch's. Only the make command
-# line sets BRANCH, which reaches the script through the environment. gh
-# runs without GH_TOKEN, so it uses the keyring's sign-in (as make roi).
+# a linked worktree, whose copy of it is a branch's, and a submodule. Only
+# the make command line sets BRANCH, which reaches the script through the
+# environment. gh runs without GH_TOKEN, so it uses the keyring's sign-in
+# (as make roi).
 worktree-done: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree-done:
 	$(if $(WT_BRANCH),,$(error usage: make worktree-done BRANCH=<type>/<slug>))

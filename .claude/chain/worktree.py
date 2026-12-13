@@ -22,17 +22,19 @@ still reaches GitHub. The shared config is never written.
 `add` locks the new worktree (`git worktree lock`, the reason naming
 the Claude Code session, CLAUDE_CODE_SESSION_ID, when there is one), so
 no `done`, `prune` or `git worktree prune` removes it while its session
-works there; the handoff skill unlocks it (`git worktree unlock`) before
-`done`. A session that ends without handoff leaves the lock, which a
-person clears once they know the session is gone. `scratch` doesn't lock.
+works there; the handoff skill unlocks it (`git worktree unlock`) when
+the session ends, merged or not (the checks below still keep a worktree
+whose PR is open or that holds work). A session that ends without
+handoff leaves the lock, which a person clears once they know the
+session is gone. `scratch` doesn't lock.
 
 Prints the new worktree's path. On a failure after the worktree was made
 it is removed again (and, for add, its branch); what can't be removed is
 named on stderr.
 
 `done` and `prune` run from the main checkout, never a linked worktree
-(whose copy of this script is a branch's), and `done` never with a copy
-of this script inside the worktree it removes. A branch's worktree is
+(whose copy of this script is a branch's) or a submodule, and `done`
+never with a copy of this script inside the worktree it removes. A branch's worktree is
 removed only when every check passes (`check`):
   - the newest pull request from this repository with the branch as its
     head has merged, asked of GitHub (`gh pr list`) at the time; when gh
@@ -41,18 +43,24 @@ removed only when every check passes (`check`):
   - the local branch tip is that PR's head commit, so nothing is unpushed;
   - the tree and each submodule have no changes, untracked files counted
     (and a submodule at a commit other than the one recorded);
-  - the worktree is not locked.
-Ignored files are listed before the remove: `--force`, which the
-submodule makes git need, deletes them. Then the local branch is deleted.
+  - the worktree is not locked (a locked one is not probed at all: no
+    gh, no `git status`).
+Every `git status` runs with --no-optional-locks, so it never takes the
+index lock of a tree another session works in. Ignored files are listed
+before the remove: `--force`, which the submodule makes git need,
+deletes them. Then the local branch is deleted.
 `done` doesn't move the main checkout's `main`, since it can't tell
 whether another session works there: it prints the `git -C <main
 checkout> pull --ff-only` line when that checkout is on `main` and clean,
 otherwise why not. A step that fails after the remove is named on stderr
 with what is left. `prune` looks only at worktrees with a branch (never a
 detached scratch checkout, nor the main checkout), offers each that
-passes for removal, asking on the terminal (no terminal: nothing is
-removed), and lists the others with why it kept them; `--list` only
-lists (`maintain.py` shows the same, from `survey`).
+passes for removal, asking on the terminal (the question names the
+ignored files it deletes; no terminal: nothing is removed), checks it
+again after a yes (keeping it if anything changed, its ignored files
+included), and lists the others with why it kept them; `--list` only
+lists (`maintain.py` shows the same, from `survey`). gh runs without
+GH_TOKEN, on the keyring's sign-in, wherever it is called from.
 
 Exit 1 when git refuses (a branch or directory that exists, a branch
 already on origin, a rev that is no commit) or a check fails, or a step
@@ -89,9 +97,11 @@ def git(cwd, *args, check=True):
 
 
 def gh(here, *args):
-    """gh's stdout, run in `here`; Refused with gh's own error when it fails."""
+    """gh's stdout, run in `here` without GH_TOKEN; Refused with gh's own
+    error when it fails."""
     try:
-        r = subprocess.run(["gh", *args], cwd=here, capture_output=True, text=True, env=fix_lane.env(), timeout=60)
+        env = {k: v for k, v in fix_lane.env().items() if k != "GH_TOKEN"}  # the keyring's sign-in, as make roi
+        r = subprocess.run(["gh", *args], cwd=here, capture_output=True, text=True, env=env, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Refused("gh %s: %s" % (args[0], e))
     if r.returncode != 0:
@@ -204,17 +214,21 @@ def worktrees(here):
 
 
 def linked(here):
-    """Whether `here` is in a linked worktree (its git dir is not the common one)."""
+    """Whether `here` is in a linked worktree (its git dir is not the common
+    one) or in a submodule."""
     r = git(here, "rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir")
     own, common = (os.path.realpath(x) for x in r.stdout.split("\n")[:2])
-    return own != common
+    if own != common:
+        return True
+    # a submodule's clone has its own git dir: inside one is no main checkout either
+    return bool(git(here, "rev-parse", "--show-superproject-working-tree").stdout.strip())
 
 
 def changes(tree, sub=""):
     """(changed, ignored) paths in `tree` and, recursively, in each of its
     submodules that is checked out; paths from `git status -z`, each
     prefixed with the submodule's path."""
-    out = git(tree, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all",
+    out = git(tree, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all",
               "--ignore-submodules=none").stdout
     changed, ignored = [], []
     fields = out.split("\0")
@@ -225,7 +239,7 @@ def changes(tree, sub=""):
         if len(f) < 4:
             continue
         xy, path = f[:2], os.path.join(sub, f[3:])
-        if xy[0] in "RC":  # -z: a rename's source follows as its own field
+        if "R" in xy or "C" in xy:  # -z: a rename's source follows as its own field
             i += 1
         (ignored if xy == "!!" else changed).append(path)
     mods = git(tree, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).stdout
@@ -249,7 +263,8 @@ def check(here, entry):
     reasons, ignored, pr = [], [], None
     branch = entry["branch"]
     if entry["locked"]:
-        reasons.append("locked: %s" % entry["locked"])
+        # its session may be working there: the lock decides, nothing is probed
+        return ["locked: %s" % entry["locked"]], [], None
     try:
         changed, ignored = changes(entry["path"])
         if changed:
@@ -294,7 +309,8 @@ def survey(here):
 
 def need_main_checkout(here):
     if linked(here):
-        raise Refused("run this from the main checkout, not a linked worktree (its copy of worktree.py is a branch's)")
+        raise Refused("run this from the main checkout, not a linked worktree or a submodule "
+                      "(a worktree's copy of worktree.py is a branch's)")
 
 
 def remove(here, item):
@@ -316,7 +332,7 @@ def pull_line(here):
     on = git(main_wt, "branch", "--show-current").stdout.strip()
     if on != "main":
         return "no pull line: the main checkout %s is on %s, not main" % (main_wt, on or "a detached HEAD")
-    if git(main_wt, "status", "--porcelain", "-z", "--untracked-files=all").stdout:
+    if git(main_wt, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all").stdout:
         return "no pull line: the main checkout %s has changes" % main_wt
     return "to move main forward, if no other session works there: git -C %s pull --ff-only" % main_wt
 
@@ -355,10 +371,22 @@ def prune(here, list_only):
         if list_only:
             print("would offer %s" % what)
             continue
+        if item["ignored"]:
+            what += "; deletes its ignored files: %s" % _some(item["ignored"])
         answer = ask("remove %s? [y/N] " % what)
         if answer is None:
             print("no terminal to ask on: kept %s" % item["path"])
         elif answer.strip().lower() in ("y", "yes"):
+            # checked again: the tree may have changed while the question waited
+            entry = next((e for e in worktrees(here) if e["path"] == item["path"]
+                          and e["branch"] == item["branch"]), None)
+            again = check(here, entry) if entry else (["no longer a worktree"], [], None)
+            if not again[0] and set(again[1]) != set(item["ignored"]):
+                again = (["ignored files changed since the question: %s" % _some(again[1])],) + again[1:]
+            if again[0]:
+                print("kept %s (%s): %s" % (item["path"], item["branch"], "; ".join(again[0])))
+                continue
+            item = dict(item, ignored=again[1], pr=again[2])
             try:
                 left = remove(here, item)
             except Refused as e:
