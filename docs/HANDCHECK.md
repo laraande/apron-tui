@@ -70,8 +70,9 @@ pull request shows it in up to three places:
 
    These live at the top of this repository's `gh-pages` branch, which
    Pages serves (classic build, root folder). `pages-publish.sh` and
-   `tools/pages-index` own `mockups/`, `pr-preview/`, `data/`, `health/`
-   and the front pages (`index.html`, `plan.html`, `health.html`), and no
+   `tools/pages-index` own `mockups/`, `pr-preview/`, `data/` (with
+   `roi-push.sh`, which writes `data/roi/`), `health/` and the front
+   pages (`index.html`, `plan.html`, `health.html`, `roi.html`), and no
    run deletes a top-level folder it doesn't own, so `handcheck/` stays
    when the pull request closes (a folder under `pr-preview/pr-<n>/` would
    be deleted with the preview). A merged pull request keeps the record of
