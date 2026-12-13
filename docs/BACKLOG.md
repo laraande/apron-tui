@@ -144,42 +144,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: a command draft with a line break is refused with
   a warning, the draft kept, for every local command.
 
-### `make check` can pass on a cached archtest result
-
-- **Kind:** bug
-- **What goes wrong:** `internal/archtest` lists the files it scans
-  with `git ls-files`, run as a subprocess, and Go's test cache doesn't
-  track what a subprocess reads. When a branch changes only non-Go
-  files (a `.py`, `.md`, a script), `make check` and `mark-ready.sh`
-  can reuse an earlier pass: a raw bidi character in a new Python file
-  passed `make check` locally and failed `go test -count=1`.
-- **Where seen:** pr-ready of the result-check PR (2026-12-11): the
-  checks agent's uncached `go test -cover` caught it; CI, which starts
-  with no cache, would have too.
-- **Severity:** low: CI catches it, but after the PR opens, and the
-  `mark-ready.sh` record claims a pass that wasn't run.
-- **Fix:** run the archtest package with `-count=1` in `make check`
-  (and the docs fast path), or have the test read a file the cache
-  tracks. A hand PR (Makefile, `.claude/hooks/`).
-### The push gate trusts the local `origin/main`
-
-- **Kind:** bug
-- **What goes wrong:** while the chain runs, the push gate measures a
-  branch from `merge-base(origin/main, branch)` and accepts merges of
-  `origin/main`'s commits, reading the local `refs/remotes/origin/main`.
-  Code running in the worktree can move that ref (`git update-ref`),
-  so a commit with forbidden content set as "main" is never checked.
-- **Where seen:** the code review of the result-check PR (2026-12-11,
-  deferred C5); not seen in a run.
-- **Severity:** low today: code that can run git in the worktree can
-  equally rewrite its config or hooks, which CHAIN.md already says
-  hooks can't stop; it matters once the porter of the sealed box (step
-  2) runs the check.
-- **Fix:** the porter computes base and mainline from its own fetch of
-  GitHub's `main`; or the gate compares the local ref with `git
-  ls-remote origin refs/heads/main` and refuses when they differ. A hand
-  PR (`.claude/`), with step 2.
-
 ### "Already listed" names the server by its title only
 
 - **Kind:** bug
@@ -346,6 +310,25 @@ the entry itself. An entry is removed in the PR that fixes it.
   inside an open `$(` or backquote, end the body at a line that starts
   with the word and the closer, and give a heredoc whose substitution
   closes on its own line no body.
+### A failed write inside a server's `retry_after` wait skips the wait
+
+- **Kind:** bug
+- **What goes wrong:** when the server sends an id-less `retry_after`
+  (`Server at capacity`, 30 s) and a request write fails before the
+  read side reports the close, the connection ends as `connection lost`
+  with no wait and no short reason (`internal/client/session.go`, the
+  write-failure ends, and `identity.go`): the client reconnects at
+  once instead of waiting, and the status bar shows `connection lost`
+  rather than the server's message. The close and the dead-connection
+  ends keep both (slice M2.4d).
+- **Where seen:** the re-check of #244's fixes (2026-12-12), on code
+  already in `main`; not seen in a real run.
+- **Severity:** low: only a write that fails within the wait, before
+  the close is read; one early reconnect, which the server refuses
+  again.
+- **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
+  the close and the dead-connection ends do, with a test per path. The
+  fix lane (`internal/client`).
 
 ## Before the first release
 
@@ -1426,9 +1409,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     user decides)" (above), or M2.4e if the server panel reuses the setting rows.
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
     narrow fallback, the grid; when `render` is next changed.
-  - `(*Shell).roomEvent` (rooms.go, 63): the long cases (`RoomsListed`,
-    `SignedIn`, `StateChanged`) a method each; with M2.4d, which adds to
-    `StateChanged` (in its row of docs/PLAN.md).
+  - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
+    (`RoomsListed`, `SignedIn`, `StateChanged`) a method each.
   - `(*Store).applyDelivery` (room.go, 56): the members block moved to
     `applyMembers`; with M4's member list.
 - **Why later:** each is due with the change that next touches it, so
@@ -1579,9 +1561,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   hid `reconnecting in 5s · <server> · <reason>`, which under the
   sidebar width shows nowhere else. Found by the M2.4b code review (C2).
 - **Interim (M2.4b), the user's answer for now (2026-12-12, brief
-  M2.4b's B13):** (a). The hint shows only while the server is live;
-  while it is not connected the status bar shows its state, name and
-  reason, not the hint (`heldHint`, `TestHeldHintGivesWayToState`).
+  M2.4b's B13):** (a). The hint shows only while the server is live,
+  and not during the minute of `reconnected` (slice M2.4d, B12); while
+  it is not connected the status bar shows its state, name and reason,
+  not the hint (`heldHint`, `TestHeldHintGivesWayToState`).
 - **Options:** (a) keep the interim; (b) show the hint after the state
   and name, cut first; (c) show it in the hints' slot on the right.
 - **Done when:** the user picks one; DESIGN §4.5 and the test follow.
@@ -1908,6 +1891,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   a test of the prompt text or the check, or are declined; R18 says
   `applied #<PR>` with its cause written down (a fix, or a cause outside
   the prompt), or is declined.
+
+### A hand-check step that cuts the connection
+
+- **Kind:** chore
+- **What:** the hand-check runner (handcheck/README.md, "The scenario
+  language") starts aprond and apron-tui but cannot drop the connection
+  between them, so no scenario reaches a reconnect state: the countdown,
+  `Ctrl+T now`, `reconnected` for a minute (slice M2.4d), or a capped
+  recovery's gap rows (M2.4a1's C18, M2.4b's C23). Each is checked by
+  hand behind an `ncat` proxy.
+- **Proposal:** the runner puts a TCP proxy of its own between
+  apron-tui and aprond, with two steps: `cut` (close every connection
+  and refuse new ones) and `mend` (accept again). Maybe also `restart`
+  (aprond stopped with a 1012 close and started again on the same
+  store, which `--store memory` cannot keep).
+- **Why later:** a tooling PR; slice M2.4d checks by hand meanwhile
+  (2026-12-12).
+- **Done when:** a scenario cuts the connection, sees `reconnecting in`,
+  mends it and sees `reconnected`.
 
 ## When the phone can reach the Pi
 

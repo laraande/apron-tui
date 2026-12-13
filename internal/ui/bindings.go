@@ -108,7 +108,7 @@ type row struct {
 	help  string // the help's name for it, when not name
 	// cmdWorks marks a row whose commands work before M3's commands
 	// (commandsWork): /set return, slice M2.3a; /add-server, slice M2.3f;
-	// /read and /read all, slice M2.4b.
+	// /read and /read all, slice M2.4b; /reconnect, slice M2.4d.
 	cmdWorks bool
 }
 
@@ -195,7 +195,7 @@ var bindings = []row{
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status comes with the commands (M3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading"},
-	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true},
+	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on other rows it does nothing yet.

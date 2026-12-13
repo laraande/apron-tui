@@ -225,9 +225,11 @@ func (w *wire) lastPingErr() error {
 	return nil
 }
 
-// lostReason says why the connection ended, for an error of its read
-// (lostReason, with the last failed ping).
-func (w *wire) lostReason(err error) string { return lostReason(err, w.lastPingErr()) }
+// lostReason says why the connection ended, and its short form, for an
+// error of its read (lostReason, with the last failed ping).
+func (w *wire) lostReason(err error) (reason, brief string) {
+	return lostReason(err, w.lastPingErr())
+}
 
 // wsPing sends WebSocket pings while the server advertises no ping. The
 // pong is seen by the read loop (OnPongReceived); a ping that gets none is
@@ -278,31 +280,40 @@ func clampPing(sec float64) time.Duration {
 // socket itself, and the read then fails with net.ErrClosed, which says
 // nothing. A close reason is server text: sanitize it before display, as
 // every Reason.
-func lostReason(err, pingErr error) string {
+//
+// brief is the short form the status bar shows (StateChanged.Brief, slice
+// M2.4d): what reason holds in its parentheses, such as `1012 service
+// restart: "deploy"` or `reset`; reason itself when it has none
+// (`connection lost`).
+func lostReason(err, pingErr error) (reason, brief string) {
 	var ce websocket.CloseError
 	switch {
 	case errors.Is(err, websocket.ErrMessageTooBig):
 		// Our read limit. A 1009 close from the server is about a frame of
 		// ours, and is reported as a close below.
-		return "a frame from the server was too large"
+		return same("a frame from the server was too large")
 	case errors.As(err, &ce):
-		s := "the server closed the connection (" + closeName(ce.Code)
+		s := closeName(ce.Code)
 		if ce.Reason != "" {
 			s += ": " + strconv.Quote(ce.Reason)
 		}
-		return s + ")"
+		return "the server closed the connection (" + s + ")", s
 	}
 	if s := socketReason(err); s != "" {
-		return "connection lost (" + s + ")"
+		return "connection lost (" + s + ")", s
 	}
 	if pingErr != nil {
-		if s := socketReason(pingErr); s != "" {
-			return "connection lost (a ping could not be sent: " + s + ")"
+		s := "a ping could not be sent"
+		if r := socketReason(pingErr); r != "" {
+			s += ": " + r
 		}
-		return "connection lost (a ping could not be sent)"
+		return "connection lost (" + s + ")", s
 	}
-	return "connection lost"
+	return same("connection lost")
 }
+
+// same is a reason that is its own short form.
+func same(reason string) (string, string) { return reason, reason }
 
 // socketReason names what happened to the socket, or "".
 func socketReason(err error) string {

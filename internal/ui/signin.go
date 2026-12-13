@@ -357,7 +357,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	}
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
 	s.signedOut = srv.Session == nil && srv.Problem == ""
-	s.state = client.Idle
+	s.state, s.conn = client.Idle, connWords{}
 	// The new session is told the room in view afresh (watchCurrent).
 	s.watching, s.keep, s.up = "", 0, false
 	if s.saved == nil {
