@@ -45,7 +45,9 @@ class ApproveGateTest(unittest.TestCase):
 
     def test_refuses_inside_sh_c_and_eval(self):
         for cmd in ("sh -c 'make approve'", "bash -lc \"make approve\"", "eval 'make approve'",
-                    "zsh -c 'make approve'", "dash -c 'make approve'", "bash -c -- 'make approve'"):
+                    "zsh -c 'make approve'", "dash -c 'make approve'", "bash -c -- 'make approve'",
+                    "bash -o pipefail -c 'make approve'", "bash -O extglob -c 'make approve'",
+                    "zsh +o nomatch -c 'make approve'"):
             self.assertRefused(cmd)
 
     def test_refuses_look_alike_forms(self):
@@ -60,7 +62,9 @@ class ApproveGateTest(unittest.TestCase):
 
     def test_allows_a_script_file_and_a_message(self):
         for cmd in ("bash script.sh approve", "git commit -m 'make approve works'",
-                    "grep -n approve .claude/chain/approve.py", "sh -c 'make check'"):
+                    "grep -n approve .claude/chain/approve.py", "sh -c 'make check'",
+                    "echo make approve", "grep -n -e make -e approve Makefile", "git commit -m approve",
+                    "bash -o pipefail -c 'make check'"):
             self.assertAllowed(cmd)
 
     def test_refuses_naming_the_approved_file(self):

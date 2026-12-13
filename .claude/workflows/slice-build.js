@@ -319,7 +319,8 @@ async function preflight() {
   // the workflow"): approve.py check compares them with the run's, names
   // each difference, takes the approval (one run each) and prints the
   // sha256 of the approved ones, which must be this run's own. It runs
-  // last, so a stop on anything else keeps the approval for the rerun, and
+  // last, so a stop on anything else in the command keeps the approval
+  // for the rerun (a stop on what it printed, after it, does not), and
   // from origin/main whatever toolsRev says, so the arguments can't pick
   // the copy that checks them. The rerun after a partial relay may take
   // the approval of the out directory its first run printed (--again).

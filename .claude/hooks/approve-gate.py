@@ -8,8 +8,11 @@ exit 2:
   - Bash: a simple command with the word make (or gmake) and, after it,
     the word approve (so `xargs make approve`, `sudo make approve` and
     `find . -exec make approve ';'` too); approve.py with the word approve
-    after it; `-m approve` (the script run as a module); each of these
-    inside `sh -c`, `bash -c`, `zsh -c`, `dash -c`, `eval`, `$(...)` or
+    after it; python's `-m approve` (the script run as a module), but
+    not in echo, printf, grep, egrep, fgrep, rg, git or gh, whose words
+    are text; each of these
+    inside `sh -c`, `bash -c`, `zsh -c`, `dash -c` (options with a value,
+    such as `-o pipefail`, before it), `eval`, `$(...)` or
     backquotes, after shell keywords (`if ...; then make approve; fi`,
     `{ make approve; }`), with quotes inside a word (`make ap""prove`)
     or a backslash line break; a shell reading its script from a pipe
@@ -51,6 +54,8 @@ pr_gate = push_gate.pr_gate
 APPROVED = "chain-args-approved"  # approve.py's APPROVED, without .json
 MENTION = re.compile(r"\b(g?make|approve\.py)\b[\s\S]*\bapprove\b")
 SHELLS = ("sh", "bash", "zsh", "dash")
+# Commands whose words are text, not a command to run.
+PRINTERS = ("echo", "printf", "grep", "egrep", "fgrep", "rg", "git", "gh")
 WRITERS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 
 
@@ -67,11 +72,17 @@ def mentions(cmd):
 def script_of(words):
     """A shell's -c script (the word after the option bundle holding c),
     "" for a shell that reads its script from stdin, None for a script file."""
-    for i, a in enumerate(words[1:], 1):
-        if not a.startswith("-"):
+    i = 1
+    while i < len(words):
+        a = words[i]
+        if a in ("-o", "+o", "-O", "+O"):  # bash -o pipefail -c '...'
+            i += 2
+            continue
+        if not a.startswith(("-", "+")):
             return None
-        if not a.startswith("--") and "c" in a:
-            rest = words[i + 1:]
+        i += 1
+        if a.startswith("-") and not a.startswith("--") and "c" in a:
+            rest = words[i:]
             if rest[:1] == ["--"]:  # bash -c -- 'script'
                 rest = rest[1:]
             return rest[0] if rest else ""
@@ -85,13 +96,15 @@ def approves(words, raw, depth):
     if not words:
         return False
     names = [os.path.basename(w) for w in words]
+    if names[0] in PRINTERS:  # echo make approve, grep -e make -e approve
+        return False
     # xargs make: the target comes from stdin, so any approve in the command
     if piped and names[0] in ("make", "gmake", "approve.py") and re.search(r"\bapprove\b", raw):
         return True
     for i, n in enumerate(names):
         if n in ("make", "gmake", "approve.py") and "approve" in words[i + 1:]:
             return True
-        if n == "-m" and i + 1 < len(words) and words[i + 1] == "approve":
+        if n == "-m" and names[0].startswith("python") and i + 1 < len(words) and words[i + 1] == "approve":
             return True
     if names[0] == "eval":
         return depth < 4 and command_approves(" ".join(words[1:]), depth + 1)

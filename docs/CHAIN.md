@@ -176,7 +176,9 @@ at the fold; Rebasing a branch, below). Its very last check takes the
 user's approval of the arguments (`approve.py check`, read from
 `origin/main` whatever `toolsRev` says: the run's arguments must be the
 approved ones; Starting the workflow, below), so a stop on anything
-earlier keeps the approval for the rerun. The rerun after a partial
+earlier in the command keeps the approval for the rerun; a stop the
+workflow makes afterwards on what the command printed (a missing line,
+`ONTO=conflict`) needs a new approval. The rerun after a partial
 relay passes `--again` with the out directory the first run printed,
 and may take the approval that run took, once. The diagram leaves the
 preflight out.
