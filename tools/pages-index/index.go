@@ -380,9 +380,14 @@ var (
 	briefPath = regexp.MustCompile(`(^|[^A-Za-z0-9._/-])(docs/briefs/[A-Za-z0-9._-]+\.md)`)
 )
 
-// blobBase is the start of a link to a file of repo at ref on GitHub.
+// blobBase is the start of a link to a file of repo at the branch ref on
+// GitHub, each of ref's parts escaped for a URL path.
 func blobBase(repo, ref string) string {
-	return "https://github.com/" + repo + "/blob/" + ref + "/"
+	parts := strings.Split(ref, "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return "https://github.com/" + repo + "/blob/" + strings.Join(parts, "/") + "/"
 }
 
 // inlineLinked draws a cell as inline does and, when base (blobBase) is

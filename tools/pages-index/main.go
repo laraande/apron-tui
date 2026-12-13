@@ -38,7 +38,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
+	"unicode"
 )
 
 func main() {
@@ -56,9 +58,18 @@ func report(err error, stderr io.Writer) int {
 
 var repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
-// refName is a branch name -ref takes: the characters this repo's
-// branches use, in parts joined by "/", none of them starting with a dot.
-var refName = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$`)
+// branchName reports whether s can be the branch -ref takes: parts
+// joined by "/", none of them empty, "." or "..", and no control
+// character (git refuses each). Its other characters are escaped in the
+// links (blobBase), so any branch git allows builds its preview.
+func branchName(s string) bool {
+	for _, part := range strings.Split(s, "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return !strings.ContainsFunc(s, unicode.IsControl)
+}
 
 func run(args []string) error {
 	fs := flag.NewFlagSet("pages-index", flag.ContinueOnError)
@@ -89,7 +100,7 @@ func run(args []string) error {
 	if !repoName.MatchString(*repo) {
 		return fmt.Errorf("-repo %q is not owner/name", *repo)
 	}
-	if !refName.MatchString(*ref) {
+	if !branchName(*ref) {
 		return fmt.Errorf("-ref %q is not a branch name", *ref)
 	}
 	src, err := os.ReadFile(*planFile)

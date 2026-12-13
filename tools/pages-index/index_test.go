@@ -541,9 +541,10 @@ func TestRunErrors(t *testing.T) {
 		"missing plan": {"-site", site, "-plan", "nope.md", "-repo", "a/b"},
 		"bad prs":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-prs", "testdata/plan.md"},
 		"neg preview":  {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-preview", "-1"},
-		"bad ref":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", "a/../b"},
-		"dot ref":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", ".x"},
-		"quote ref":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", `x"y`},
+		"dotdot ref":   {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", "a/../b"},
+		"empty part":   {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", "a//b"},
+		"empty ref":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", ""},
+		"control ref":  {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", "a\nb"},
 		"extra arg":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "x"},
 		"bad runs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-runs", "testdata/plan.md"},
 		"bad jobs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-jobs", "testdata/runs.json"},
@@ -887,7 +888,7 @@ func TestPlanBoxSlices(t *testing.T) {
 
 // A preview's plan page links its briefs on -ref, the pull request's
 // branch, since a new slice's brief reaches main only with the merge;
-// without -ref, on main.
+// without -ref, on main. TestRunErrors has the names -ref refuses.
 func TestRunRef(t *testing.T) {
 	for _, c := range []struct {
 		args []string
@@ -895,6 +896,8 @@ func TestRunRef(t *testing.T) {
 	}{
 		{nil, "https://github.com/a/b/blob/main/docs/briefs/M2.2b.md"},
 		{[]string{"-preview", "7", "-ref", "m2/welcome"}, "https://github.com/a/b/blob/m2/welcome/docs/briefs/M2.2b.md"},
+		// Any branch git allows builds its preview, escaped in the link.
+		{[]string{"-preview", "7", "-ref", "fix/a+b#c%d"}, "https://github.com/a/b/blob/fix/a+b%23c%25d/docs/briefs/M2.2b.md"},
 	} {
 		site := t.TempDir()
 		args := append([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}, c.args...)
