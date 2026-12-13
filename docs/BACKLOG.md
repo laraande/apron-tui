@@ -228,37 +228,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   room whose messages after `r` are incomplete, with a test of a
   reconnect without history.
 
-### The run audit misreads where some heredocs end
-
-- **Kind:** bug
-- **What goes wrong:** `.claude/chain/audit_run.py`'s
-  `_strip_heredocs` reads two heredoc forms differently from bash, and
-  either can hide the command after the heredoc. A word quoted in part
-  (`<<E"OF"`, `<<"E"OF`, `<<E\OF`) is taken as `E`, unquoted, where
-  bash's end word is `EOF`, quoted. And a body line is compared with
-  the end word after `strip()`, so ` EOF` (a leading blank) ends the
-  heredoc, where bash ends it only at an exact `EOF` (or after leading
-  tabs, for `<<-`). In both, the lines after the audit's end are read
-  as commands: a `'` in the rest of the body opens a quote that
-  swallows a `git push` after the real end. The same happens when a
-  backslash-newline cuts a heredoc operator more than 4096 characters
-  after its `<<` (`cat <<` and 4100 continued blank lines, then
-  `EOF`): `_cut_start` looks back only that far, to keep each join
-  cheap.
-- **Where seen:** the re-checks of the line-join fix
-  (fix/audit-backslash-newline), 2026-12-12: the two word forms on code
-  already in `main`, the 4096 limit in that fix.
-- **Severity:** low. The audit is a tripwire, not the boundary
-  (docs/CHAIN.md, "Safety"), and the miss needs an agent to write such
-  a heredoc on purpose.
-- **Fix:** the end word is the whole word after `<<`, its quotes
-  removed, quoted if any part of it is; a body line ends the heredoc
-  only when it equals the word, after leading tabs are removed for
-  `<<-`. For the limit: on a cut whose text from a `<` matches the
-  start of a heredoc, keep matching from that `<` instead of rescanning
-  from it, with no limit. A test for each form, checked against bash
-  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
-
 ### Each room's first count at start rebuilds every saved cursor
 
 - **Kind:** bug
@@ -279,25 +248,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   take the map once per first recovery of an account and keep it until
   the account changes, or give the hook the room id; count the
   `NewestFrom` walk in the unread work bound.
-
-### The run audit misreads a heredoc inside a command substitution
-
-- **Kind:** bug
-- **What goes wrong:** when a heredoc opens inside `$(...)` or
-  backquotes, bash ends its body at a line that starts with the word
-  followed by the closer (`EOF)`, ``EOF` ``), and gives it no body when
-  the closer is on the opener's line (`echo $(cat <<EOF)`). The audit
-  waits for a bare `EOF` line, so it drops the commands after the real
-  end as body (`x=$(cat <<EOF` / `body` / `EOF)` / `git push`).
-- **Where seen:** the code review of `fix/audit-heredoc-ends`
-  (2026-12-13, finding 9), on code already in `main`; checked with
-  bash 3.2, not seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  form is rare in agents' commands.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): when an opener is
-  inside an open `$(` or backquote, end the body at a line that starts
-  with the word and the closer, and give a heredoc whose substitution
-  closes on its own line no body.
 
 ### A failed write inside a server's `retry_after` wait skips the wait
 
@@ -455,6 +405,67 @@ the entry itself. An entry is removed in the PR that fixes it.
   a `#` glued to a `)` has anything after its own word (as
   `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
   cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
+
+### The run audit misreads some heredoc forms in a substitution
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py`'s
+  `_strip_heredocs` reads a heredoc body as data, but in these forms
+  the commands after the real end are read as body, so a `git push`
+  there goes unseen:
+  - in bash 3.2, a `)` in the body of a heredoc inside `$(` closes the
+    `$(` (`x=$(cat <<EOF`, then `1) item`, then `git push`), where the
+    audit waits for the end word;
+  - in bash and zsh, a backquote in the body of a heredoc inside
+    backquotes closes the substitution (Markdown `code` in the body);
+  - a `$(` inside double quotes, the usual commit-message form
+    (`git commit -m "$(cat <<'EOF' ...)"`), is read as quoted text, so
+    a `"` in the message puts the audit's quote state out of step with
+    zsh's, and a later push is read as text;
+  - a command after the end line, still inside the `$(`
+    (`x=$(cat <<EOF`, `body`, `EOF`, `git push`, `)`): the first pass
+    drops the body and the end line but keeps the opener, so when
+    `lift_substitutions` hands `cat <<EOF` and the push to a nested
+    check, its second pass reads the push as body;
+  - a heredoc in code given to `eval '...'` over several lines: the
+    newlines become `;` before the code is read, so its heredoc never
+    ends where the shell ends it.
+- **Where seen:** the code review of `fix/audit-heredoc-substitution`
+  (2026-12-13, findings 4 to 6) and its re-check, on code already in
+  `main`; each checked with bash 3.2 or zsh, not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, not the
+  boundary (docs/CHAIN.md, "Safety"), and each form needs a body
+  written to hide a command.
+- **Fix:** a hand PR: in a `$(` frame, count the body's quotes and
+  parentheses as bash 3.2 does and end the substitution where they
+  close it; in a backquote frame, end it at the body's first unescaped
+  backquote; track a `$(` inside double quotes as a frame with its own
+  quote state; hand a lifted substitution on with its heredocs already
+  stripped (or keep the end line); keep an eval'd heredoc's newlines.
+  Each reading checked against bash 3.2 and zsh, both readings kept
+  where they differ.
+
+### The gates read a heredoc in `$(...)` as zsh ends it, not bash
+
+- **Kind:** bug
+- **What goes wrong:** the heredoc reader the push, PR and approve
+  gates share (`pr_gate.strip_heredocs`, `.claude/hooks/pr-gate.py`)
+  ends a body only at a line equal to its word. Inside `$(...)` or
+  backquotes, bash 3.2 ends it earlier, at a line that starts with the
+  word and the closer (`EOF)`), so in `x=$(cat <<EOF`, `body`, `EOF)`,
+  `git push origin HEAD`, `EOF`, `)` the gate drops the push as body
+  and bash runs it. zsh reads it as the gate does (and runs no push).
+- **Where seen:** merging main into `fix/audit-heredoc-substitution`
+  (2026-12-13), which fixes the same reading in the run audit; checked
+  with bash 3.2, not seen in a run.
+- **Severity:** low while agents' commands run in zsh (the Bash tool's
+  shell on macOS); medium under bash, since the gates enforce.
+- **Fix:** a hand PR (`.claude/hooks/`): read both ways as the audit
+  does since that branch (its `_strip_heredocs` with `zsh=True` and
+  without), and refuse a command when either reading shows what the
+  gate guards; or refuse (as unparsed) a heredoc opened inside `$(` or
+  a backquote whose body has a line that starts with its word and the
+  closer.
 
 ## Before the first release
 

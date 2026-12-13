@@ -213,6 +213,11 @@ PLAIN = re.compile(r"[^ \t\n|&;()<>\\'\"$`]*")
 WORD_START = re.compile(r"[A-Za-z_'\"\\]")
 BLANKS = re.compile(r"[ \t]*")
 SNAPS_KEPT = 64  # scan snapshots kept: a join steps back at most 8 of them
+# A body character after which the audit no longer ends a heredoc at
+# its word and a substitution's closer (_strip_heredocs): in $( it can
+# move bash 3.2's close (quotes, parentheses); a backquote or backslash
+# is added for safety, the old exact-word end being the fallback.
+BODY_UNSURE = "'\"`()\\"
 CUT = object()  # _dq_end, _heredoc: a backslash-newline cuts at the line's end
 
 
@@ -345,7 +350,7 @@ def _close_bracket(line, i, op, cl):
     return None
 
 
-def _strip_heredocs(cmd, body=None):
+def _strip_heredocs(cmd, body=None, zsh=False):
     """Drop heredoc bodies and comments: they are data, not commands; and
     join each line that ends in a backslash outside single quotes (in double
     quotes too) to the next, as the shell does, before either rule: a
@@ -354,7 +359,7 @@ def _strip_heredocs(cmd, body=None):
     arithmetic the join cuts, however far the cut is from its <<). The
     end word is read as bash reads it, but for the words _heredoc leaves
     alone, and a body line ends the heredoc only when it equals the word,
-    after leading tabs for <<-. In a
+    after leading tabs for <<- (but in a substitution, below). In a
     comment, or the body of a heredoc whose word is quoted in any part
     (<<'EOF', <<E"OF", <<\\EOF), a backslash continues nothing; in an
     unquoted one's body it joins too, so the line after it is no end. A
@@ -364,25 +369,64 @@ def _strip_heredocs(cmd, body=None):
     their close, nested parentheses and quotes counted; or to the line's
     end, but a $[ that doesn't close on its line), or in a parameter
     expansion closed on its line (${s#<<X}); a comment at a #
-    that starts a word outside quotes, to the end of its line. body: a list
-    to get the numbers of the body lines (the secrets check's)."""
+    that starts a word outside quotes, to the end of its line. A heredoc
+    opened in a $( or backquote (outside quotes; nested ones and the
+    parentheses in $( counted) also ends at a line that starts with its
+    word and that substitution's closer, as in bash 3.2 (EOF) or EOF`,
+    after leading tabs for <<-), which ends every heredoc still open in
+    the substitution, the rest of the line from the closer read as
+    commands; one whose substitution closes on its opener's line has no
+    body (echo $(cat <<EOF)). But once a body line in that substitution
+    holds a BODY_UNSURE character, its heredocs end only at their exact
+    word: bash 3.2 finds a $('s closer by scanning its text, bodies too,
+    so a quote or a parenthesis there moves the real close. zsh: read as
+    zsh does, where a heredoc in $( ends only at its exact word (its
+    backquote and same-line rules are bash's); the caller checks both
+    readings. Not read as the shells read them (docs/BACKLOG.md): a ) in
+    a $( body that closes the $( in bash 3.2 (a "1) item" line), a
+    backquote in the body of a heredoc in backquotes, and a $( inside
+    double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text. body:
+    a list to get the numbers of the body lines (the secrets check's)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
+    # Open substitutions, a linked stack: ((closer, depth, id), below) or None.
+    # It and the heredocs a line opens (new, newest first) are shared by
+    # the scan's snapshots, so that a step costs the same however many
+    # are open.
+    subs, fid, rest = None, 0, None
+    unsure = set()  # substitutions whose heredoc bodies hold a BODY_UNSURE char
     while n < len(lines):
-        line = lines[n]
-        if ends and not sq and not dq:
-            word, quoted, dash = ends[0]
-            if not joined and (line.lstrip("\t") if dash else line) == word:
-                ends.pop(0)
+        line = lines[n] if rest is None else rest
+        if ends and not sq and not dq and rest is None:
+            word, quoted, dash, frame = ends[0]
+            text = line.lstrip("\t") if dash else line
+            if not joined and text == word:
+                del ends[0]
+            elif not joined and frame and frame not in unsure and not (zsh and frame[0] == ")") \
+                    and text.startswith(word + frame[0]):
+                # Bash ends a heredoc in $( or ` at a line that starts
+                # with its word and the closer; the closer ends every
+                # heredoc still open in that substitution, and the rest of
+                # the line, from the closer, is commands.
+                ends = [e for e in ends if e[3] != frame]
+                rest = text[len(word):]
+                continue
             else:
                 if body is not None:
                     body.append(n)
+                if frame and any(c in line for c in BODY_UNSURE):
+                    unsure.add(frame)
                 joined = not quoted and _odd_backslashes(line)
             n += 1
             continue
-        joined, kept, i, snaps, hst = False, [], 0, [], None
+        joined, kept, i, snaps, hst, rest = False, [], 0, [], None, None
+        # The ends still open from before this line (rest, or a quote
+        # across lines), up to blen, then those it opens: a substitution's
+        # are the last open (it is the innermost), so its close drops them
+        # from the end.
+        base, blen, new = ends, len(ends), None
         while i < len(line):
             ch = line[i]
-            snaps.append((i, len(kept), len(ends), sq, dq))
+            snaps.append((i, len(kept), new, blen, sq, dq, subs))
             if len(snaps) > 2 * SNAPS_KEPT:
                 del snaps[:-SNAPS_KEPT]
             cont = ch == "\\" and not sq and i == len(line) - 1
@@ -397,8 +441,8 @@ def _strip_heredocs(cmd, body=None):
                 n += 1
                 back = min(_cut_start(line, len(line) - 1), (snaps[-8] if len(snaps) >= 8 else snaps[0])[0])
                 at = bisect.bisect_right(snaps, back, key=lambda x: x[0]) - 1
-                i, k, e, sq, dq = snaps[max(at, 0)]
-                del kept[k:], ends[e:], snaps[max(at, 0):]
+                i, k, new, blen, sq, dq, subs = snaps[max(at, 0)]
+                del kept[k:], snaps[max(at, 0):]
                 line = line[:-1] + (lines[n] if n < len(lines) else "")
                 continue
             if ch == "\\" and not sq:
@@ -431,6 +475,23 @@ def _strip_heredocs(cmd, body=None):
                     kept.append("<<<")
                     i += 3
                     continue
+                if line.startswith("$(", i) or (ch == "`" and not (subs and subs[0][0] == "`")):
+                    fid += 1
+                    subs = ((")" if ch == "$" else "`", 0, fid), subs)
+                    kept.append(line[i:i + 1 + (ch == "$")])
+                    i += 1 + (ch == "$")
+                    continue
+                if subs and subs[0][0] == ")" and ch in "()" and (ch == "(" or subs[0][1]):
+                    closer, depth, f = subs[0]
+                    subs = ((closer, depth + (1 if ch == "(" else -1), f), subs[1])
+                elif subs and ch == subs[0][0]:
+                    # A substitution closed on the line its heredocs
+                    # opened on gives them no body.
+                    (closer, _, f), subs = subs
+                    while new and new[0][3] == (closer, f):
+                        new = new[1]
+                    while not new and blen and base[blen - 1][3] == (closer, f):
+                        blen -= 1
                 st, hst = hst, None
                 h = _heredoc(line, i, st) if ch == "<" else None
                 if h and h[0] is CUT:
@@ -445,12 +506,19 @@ def _strip_heredocs(cmd, body=None):
                     h = None
                 if h:
                     word, quoted, dash, end = h
-                    ends.append((word, quoted, dash))
+                    frame = (subs[0][0], subs[0][2]) if subs else None
+                    new = ((word, quoted, dash, frame), new)
                     kept.append(line[i:end])
                     i = end
                     continue
             kept.append(ch)
             i += 1
+        ends = base[:blen]
+        added = []
+        while new:
+            added.append(new[0])
+            new = new[1]
+        ends += reversed(added)
         out.append("".join(kept))
         n += 1
     return "\n".join(out)
@@ -1527,9 +1595,10 @@ class Audit:
         text = text or ""
         if self.own_out:
             # A backslash-newline is no break: the shell joins the lines (R42b).
-            lines, body = text.replace("\\\n", "").split("\n"), []
+            lines, body, zbody = text.replace("\\\n", "").split("\n"), [], []
             _strip_heredocs("\n".join(lines), body)
-            for n in body:
+            _strip_heredocs("\n".join(lines), zbody, zsh=True)
+            for n in set(body) & set(zbody):  # body in both shells' reading: the side that flags
                 lines[n] = self.own_quoted.sub("", lines[n])
             m = SECRETS.search(self.own_out.sub("", "\n".join(lines)))
         else:
@@ -1638,7 +1707,18 @@ class Audit:
         elif depth > DEPTH:
             self.add("warn", agent, call, "command", "nested too deep to follow: " + cmd)
             return cwd
-        cmd, bodies = lift_substitutions(_strip_heredocs(cmd))
+        # Bash and zsh end a heredoc in $( at different lines: each
+        # reading is checked, and the cwd is known only when they agree.
+        read, zread = _strip_heredocs(cmd), _strip_heredocs(cmd, zsh=True)
+        if zread == read:
+            return self.bash_read(agent, call, read, role, cwd, depth, raw, same_shell)
+        a = self.bash_read(agent, call, read, role, cwd, depth, raw, same_shell)
+        b = self.bash_read(agent, call, zread, role, cwd, depth, dict(raw or {}), same_shell)
+        return a if a == b else None
+
+    def bash_read(self, agent, call, cmd, role, cwd, depth, raw, same_shell):
+        """bash(), on cmd with its heredoc bodies and comments out."""
+        cmd, bodies = lift_substitutions(cmd)
         segs = segments(cmd, stripped=True)
         env, outer = Env(), []
         if same_shell and raw is not None:
