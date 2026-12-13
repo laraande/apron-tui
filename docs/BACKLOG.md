@@ -294,26 +294,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   start of a heredoc, keep matching from that `<` instead of rescanning
   from it, with no limit. A test for each form, checked against bash
   (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
-### Hand-check scenario m2.2h3 stops at the Preferences footer
-
-- **Kind:** bug
-- **What goes wrong:** `handcheck/m2.2h3.hc` expects the Preferences
-  footer `p pauses every server; m in the sidebar mutes a room.` on one
-  screen line (line 52). Since the footer gained the status key
-  (`712e733a`, "your status on the server's heading"), it reads `s on a
-  server's heading in the sidebar sets your status; p pauses every
-  server; m in the sidebar mutes a room.` and wraps after "every" in the
-  runner's pane, so the `see` never matches. The check fails and the
-  scenario's last four checks (the pause menu, "paused" in the status
-  bar, Resume all, help) never run.
-- **Where seen:** the hand check of `chore/ui-view-split` (#237),
-  2026-12-12; the same failure on `main` (a618586f). With the line cut
-  to `m in the sidebar mutes a room.` all 9 checks pass.
-- **Severity:** low: a hand check that always fails hides the four
-  checks after it; the app is fine.
-- **Fix:** a hand PR to `handcheck/m2.2h3.hc`: `see` a part of the
-  footer that cannot wrap at the runner's width (`m in the sidebar
-  mutes a room.`).
 
 ### The hand check can publish a host's domain wrapped after its short name
 

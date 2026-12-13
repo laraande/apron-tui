@@ -49,7 +49,9 @@ check "a timed mute: For 1 hour, and Preferences lists it with its end"
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   see   "on the server"
   see   "muted rooms    #ops until"
-  see   "p pauses every server; m in the sidebar mutes a room."
+  # The wide footer (60 columns or more) wraps in the Preferences box:
+  # `see` matches one row, so look for a part of each of its rows.
+  see   "p pauses" above "m in the sidebar mutes a room."
 
 check "p pauses: the pause menu names the server, 4 pauses until you resume"
   key   p
