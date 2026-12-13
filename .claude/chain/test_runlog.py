@@ -1562,11 +1562,20 @@ class AuditTest(Base):
                         ("echo $((1 \\\n<< X))\n%s" % push, [push]),
                         # A heredoc or arithmetic cut by the join itself.
                         ("cat <\\\n<EOF\nbody %s\nEOF" % push, []),
-                        ("echo $(\\\n(1 << X))\n%s" % push, [push])]:
+                        ("echo $(\\\n(1 << X))\n%s" % push, [push]),
+                        # Cut far from the <<, or after a long prefix.
+                        ("cat <<        \\\nEOF\nit's\nEOF\n%s" % push, [push]),
+                        ("cat <<-     \\\nEOF\nit's\nEOF\n%s" % push, [push]),
+                        ('cat <<"ABCDEFGH\\\nI"\nit\'s\nABCDEFGHI\n%s' % push, [push]),
+                        ("echo hello world foo; cat <\\\n<EOF\nbody %s\nEOF" % push, []),
+                        # A "EOF" body joins nothing either; an unquoted <<-
+                        # one does.
+                        ('cat <<"EOF"\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ' % push, []),
+                        ("cat <<-EOF\nfoo\\\n\tEOF\ncat <<Z\n\tEOF\n%s\nZ" % push, [push])]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), want, c)
         # Many continuation lines cost a scan each, not a rescan of all the
-        # lines before them: 20000 take under a second (minutes rescanned).
+        # lines before them: 20000 take well under 5 s (minutes rescanned).
         import time
         t = time.monotonic()
         self.assertEqual(self.command_flags("builder 1", "echo a \\\n" * 20000 + "b\n" + push), [push])

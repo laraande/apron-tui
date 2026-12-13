@@ -83,6 +83,7 @@ Exit 0: no flags (warns may be); 1: flags; 2: no run found.
 """
 
 import argparse
+import bisect
 import importlib.util
 import itertools
 import json
@@ -204,6 +205,10 @@ def resolve(cwd, p, env=None):
 
 
 HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# What a line-join can cut in two: the start of a heredoc or here-string,
+# up to its word; and of arithmetic ($((, (( ).
+CUT_HEREDOC = re.compile(r"<<?-?[ \t]*\\?['\"]?\w*")
+CUT_BACK = 4096  # how far before a join a cut heredoc's << is looked for
 
 
 def _odd_backslashes(s):
@@ -211,12 +216,29 @@ def _odd_backslashes(s):
     return (len(s) - len(s.rstrip("\\"))) % 2 == 1
 
 
+def _cut_start(line, cut):
+    """Where a heredoc or arithmetic opener that a join at cut cuts in two
+    starts (its first < up to CUT_BACK before cut, or a run of $ and ( just
+    before it), or cut if none."""
+    start, k = cut, line.rfind("<", max(0, cut - CUT_BACK), cut)
+    if k >= 0:
+        k = k - 1 if k > 0 and line[k - 1] == "<" else k
+        if CUT_HEREDOC.fullmatch(line, k, cut):
+            start = k
+    j = cut
+    while j > max(0, cut - 3) and line[j - 1] in "$(":
+        j -= 1
+    return min(start, j)
+
+
 def _strip_heredocs(cmd, body=None):
     """Drop heredoc bodies and comments: they are data, not commands; and
     join each line that ends in a backslash outside single quotes (in double
     quotes too) to the next, as the shell does, before either rule: a
     heredoc's body starts after the joined line, and a # that a join puts
-    inside a word starts no comment. In a comment, or the body of a heredoc
+    inside a word starts no comment (nor fails to start a heredoc or
+    arithmetic the join cuts, if its << is at most CUT_BACK before the
+    join). In a comment, or the body of a heredoc
     whose word is quoted (<<'EOF', <<"EOF", <<\\EOF), a backslash continues
     nothing; in an unquoted one's body it joins too, so the line after it is
     no end. A lone backslash at the end of input is dropped. Quotes carry
@@ -241,19 +263,22 @@ def _strip_heredocs(cmd, body=None):
         while i < len(line):
             ch = line[i]
             snaps.append((i, len(kept), len(ends), sq, dq))
-            if len(snaps) > 16:
-                del snaps[:-8]
+            if len(snaps) > 2 * CUT_BACK + 16:
+                del snaps[:-(CUT_BACK + 8)]
             cont = ch == "\\" and not sq and i == len(line) - 1
             if not cont and not sq and not dq and (line.startswith("((", i) or line.startswith("$((", i)) \
-                    and "))" not in line[i:] and _odd_backslashes(line):
+                    and line.find("))", i) < 0 and _odd_backslashes(line):
                 cont = True  # arithmetic that goes on after the join
             if cont:
-                # Join the next line and scan on from a few steps back, so a
-                # << or $(( the join cuts is still seen: one scan in all, not
-                # a rescan of the joined line from its start.
+                # Join the next line and scan on from a few steps back, or
+                # from where a << or $(( the join cuts starts, so it is still
+                # seen; not from the joined line's start, which made long
+                # commands quadratic.
                 n += 1
-                i, k, e, sq, dq = snaps[-8] if len(snaps) >= 8 else snaps[0]
-                del kept[k:], ends[e:], snaps[:]
+                back = min(_cut_start(line, len(line) - 1), (snaps[-8] if len(snaps) >= 8 else snaps[0])[0])
+                at = bisect.bisect_right(snaps, back, key=lambda x: x[0]) - 1
+                i, k, e, sq, dq = snaps[max(at, 0)]
+                del kept[k:], ends[e:], snaps[max(at, 0):]
                 line = line[:-1] + (lines[n] if n < len(lines) else "")
                 continue
             if ch == "\\" and not sq:
