@@ -411,6 +411,28 @@ the entry itself. An entry is removed in the PR that fixes it.
   Each reading checked against bash 3.2 and zsh, both readings kept
   where they differ.
 
+### The gates read a heredoc in `$(...)` as zsh ends it, not bash
+
+- **Kind:** bug
+- **What goes wrong:** the heredoc reader the push, PR and approve
+  gates share (`pr_gate.strip_heredocs`, `.claude/hooks/pr-gate.py`)
+  ends a body only at a line equal to its word. Inside `$(...)` or
+  backquotes, bash 3.2 ends it earlier, at a line that starts with the
+  word and the closer (`EOF)`), so in `x=$(cat <<EOF`, `body`, `EOF)`,
+  `git push origin HEAD`, `EOF`, `)` the gate drops the push as body
+  and bash runs it. zsh reads it as the gate does (and runs no push).
+- **Where seen:** merging main into `fix/audit-heredoc-substitution`
+  (2026-12-13), which fixes the same reading in the run audit; checked
+  with bash 3.2, not seen in a run.
+- **Severity:** low while agents' commands run in zsh (the Bash tool's
+  shell on macOS); medium under bash, since the gates enforce.
+- **Fix:** a hand PR (`.claude/hooks/`): read both ways as the audit
+  does since that branch (its `_strip_heredocs` with `zsh=True` and
+  without), and refuse a command when either reading shows what the
+  gate guards; or refuse (as unparsed) a heredoc opened inside `$(` or
+  a backquote whose body has a line that starts with its word and the
+  closer.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
