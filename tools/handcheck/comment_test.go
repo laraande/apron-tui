@@ -136,7 +136,7 @@ func TestScrub(t *testing.T) {
 		t.Errorf("scrubText = %q", got)
 	}
 	if u, err := user.Current(); err == nil && len(u.Username) >= 3 {
-		if err := checkPublic("by " + strings.ToUpper(u.Username)); err == nil || !strings.Contains(err.Error(), "not posted") {
+		if err := checkPublic("by "+strings.ToUpper(u.Username), hostRules{}); err == nil || !strings.Contains(err.Error(), "not posted") {
 			t.Errorf("the username passed: %v", err)
 		}
 	}
@@ -315,16 +315,16 @@ func TestCheckPublicHostName(t *testing.T) {
 	t.Cleanup(func() { hostName, userName = orig, origUser })
 	hostName = func() (string, error) { return "build-box.lan", nil }
 	userName = func() string { return "someuser" } // not the machine's ("runner" on CI)
-	if err := checkPublic("prompt \x1b[32mBuild-Box ~ %"); err == nil || !strings.Contains(err.Error(), "names this machine") {
+	if err := checkPublic("prompt \x1b[32mBuild-Box ~ %", hostRules{}); err == nil || !strings.Contains(err.Error(), "names this machine") {
 		t.Errorf("checkPublic: %v", err)
 	}
 	// What a comment holds anyway: words that hold the name, its
 	// placeholder, the runner's name and a stock host.
-	if err := checkPublic(scrubText("on macOS, build-boxes, me@Build-Box ~ %, the Mac's runner")); err != nil {
+	if err := checkPublic(scrubText("on macOS, build-boxes, me@Build-Box ~ %, the Mac's runner"), hostRules{}); err != nil {
 		t.Errorf("checkPublic: %v", err)
 	}
 	hostName = func() (string, error) { return "Mac.localdomain", nil }
-	if err := checkPublic("the Mac's runner (mac) on macOS, me@Mac ~ %"); err != nil {
+	if err := checkPublic("the Mac's runner (mac) on macOS, me@Mac ~ %", hostRules{}); err != nil {
 		t.Errorf("checkPublic, stock host: %v", err)
 	}
 }
@@ -336,10 +336,10 @@ func TestCheckPublicHostDomainWrapped(t *testing.T) {
 	t.Cleanup(func() { hostName, userName = orig, origUser })
 	userName = func() string { return "someuser" }
 	hostName = func() (string, error) { return "build-box.corp-secret.net", nil }
-	if err := checkPublic(scrubText("[build-box.corp-\nsecret.net] ~ %")); err == nil || !strings.Contains(err.Error(), "names this machine") {
+	if err := checkPublic(scrubText("[build-box.corp-\nsecret.net] ~ %"), hostRules{}); err == nil || !strings.Contains(err.Error(), "names this machine") {
 		t.Errorf("checkPublic: %v", err)
 	}
-	if err := checkPublic(scrubText("me@build-box.corp-secret.net ~ %, me@build-box ~ %")); err != nil {
+	if err := checkPublic(scrubText("me@build-box.corp-secret.net ~ %, me@build-box ~ %"), hostRules{}); err != nil {
 		t.Errorf("checkPublic of the placeholder: %v", err)
 	}
 }
@@ -351,19 +351,19 @@ func TestCheckPublicHostNamedWithACommonWord(t *testing.T) {
 	t.Cleanup(func() { hostName, userName = orig, origUser })
 	userName = func() string { return "someuser" }
 	hostName = func() (string, error) { return "host.lan", nil }
-	if err := checkPublic(scrubText("me@host.lan ~ %, me@Host ~ %")); err != nil {
+	if err := checkPublic(scrubText("me@host.lan ~ %, me@Host ~ %"), hostRules{}); err != nil {
 		t.Errorf("checkPublic of the placeholder: %v", err)
 	}
-	if err := checkPublic("prompt host ~ %"); err == nil || !strings.Contains(err.Error(), "plain word") {
-		t.Errorf("checkPublic(host): %v", err)
+	if err := checkPublic("prompt host ~ %", hostRules{}); err == nil || !strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(host, hostRules{}): %v", err)
 	}
 	hostName = func() (string, error) { return "dev", nil }
-	if err := checkPublic("type /dev/null"); err == nil || !strings.Contains(err.Error(), "plain word") {
-		t.Errorf("checkPublic(dev): %v", err)
+	if err := checkPublic("type /dev/null", hostRules{}); err == nil || !strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(dev, hostRules{}): %v", err)
 	}
 	hostName = func() (string, error) { return "build-box", nil }
-	if err := checkPublic("prompt build-box"); err == nil || strings.Contains(err.Error(), "plain word") {
-		t.Errorf("checkPublic(build-box): %v", err)
+	if err := checkPublic("prompt build-box", hostRules{}); err == nil || strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(build-box, hostRules{}): %v", err)
 	}
 }
 
@@ -375,8 +375,127 @@ func TestCheckPublicUserNameJoinedRows(t *testing.T) {
 	userName = func() string { return "someuser" }
 	hostName = func() (string, error) { return "build-box", nil }
 	for _, in := range []string{"cd /home/some\nuser/x", "label some\u200buser"} {
-		if err := checkPublic(in); err == nil || !strings.Contains(err.Error(), "user") {
-			t.Errorf("checkPublic(%q): %v", in, err)
+		if err := checkPublic(in, hostRules{}); err == nil || !strings.Contains(err.Error(), "user") {
+			t.Errorf("checkPublic(%q, hostRules{}): %v", in, err)
 		}
+	}
+}
+
+// commentFailing is testReports with a failed step whose error says err.
+func commentFailing(err string) []*report {
+	reps := testReports()
+	reps[0].Checks[2].Steps[0].Err = err
+	reps[0].scenarioText = "check \"a\"\n  # see https://chat.scenario-host.net/ws\n"
+	return reps
+}
+
+// offerCommentPosts reports whether offerComment, told to post, posts the
+// comment for reps, and the error it gives.
+func offerCommentPosts(t *testing.T, reps []*report) (bool, error) {
+	t.Helper()
+	origPost, origInfo := postComment, runnerInfo
+	t.Cleanup(func() { postComment, runnerInfo = origPost, origInfo })
+	runnerInfo = func(string) string { return "r" }
+	posted := false
+	postComment = func(n, body string) (string, error) { posted = true; return "https://github.com/x/pull/73#c", nil }
+	err := offerComment("yes", "73", "", reps, nil, strings.NewReader(""), io.Discard)
+	return posted, err
+}
+
+// withPrivateHosts points the private-hosts file at one holding text.
+func withPrivateHosts(t *testing.T, text string) {
+	t.Helper()
+	orig := privateHostsFile
+	t.Cleanup(func() { privateHostsFile = orig })
+	p := filepath.Join(t.TempDir(), "private-hosts")
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	privateHostsFile = func() string { return p }
+}
+
+// The comment is not posted when it names a host the scenario doesn't,
+// as the published copy isn't (leaks): in a URL, an email address (as
+// the comment quotes it, with a zero-width space after @) or an IPv4
+// address. Loopback, the example domains and the scenario's own hosts
+// are posted.
+func TestCommentRefusesAnotherHost(t *testing.T) {
+	for _, c := range []struct {
+		err  string
+		post bool
+	}{
+		{"dial https://intranet.corp-secret.net/ws: refused", false},
+		{"dial https://intranet.corp-secret.\nnet/ws: refused", false}, // cut at a row end
+		{"mail admin@corp-secret.net", false},
+		{"dial 192.168.7.20:8080: refused", false},
+		{"dial https://chat.scenario-host.net/ws: refused", true},
+		{"dial http://127.0.0.1:8443 or https://chat.example.com", true},
+	} {
+		posted, err := offerCommentPosts(t, commentFailing(c.err))
+		if posted != c.post {
+			t.Errorf("%q: posted %v, want %v (%v)", c.err, posted, c.post, err)
+		}
+		if !c.post && (!errors.Is(err, errNotPosted) || !strings.Contains(err.Error(), "names a host")) {
+			t.Errorf("%q: %v", c.err, err)
+		}
+	}
+}
+
+// The comment is not posted when it names a host or an address from the
+// private-hosts file, however it is spelled, nor when that file can't be
+// read: as for the published copy.
+func TestCommentRefusesAPrivateHost(t *testing.T) {
+	withPrivateHosts(t, "# mine\nchat.secret-host.example.net\n10.0.0.5\n")
+	for _, c := range []struct {
+		err  string
+		post bool
+	}{
+		{"server Chat.Secret-Host.Example.Net is down", false},
+		{"server chat.secret-\nhost.example.net is down", false},
+		{"dial 0x0a.0.0.5:8080: refused", false},
+		{"server chat.other-host.example.net is down", true},
+	} {
+		posted, err := offerCommentPosts(t, commentFailing(c.err))
+		if posted != c.post {
+			t.Errorf("%q: posted %v, want %v (%v)", c.err, posted, c.post, err)
+		}
+		if !c.post && (!errors.Is(err, errNotPosted) || !strings.Contains(err.Error(), "private-hosts")) {
+			t.Errorf("%q: %v", c.err, err)
+		}
+	}
+	dir := t.TempDir() // a folder where the file should be
+	privateHostsFile = func() string { return dir }
+	posted, err := offerCommentPosts(t, commentFailing("not so within 6s"))
+	if posted || !errors.Is(err, errNotPosted) || !strings.Contains(err.Error(), "could not be read") {
+		t.Errorf("unreadable private-hosts: posted %v, %v", posted, err)
+	}
+}
+
+// A step's text is quoted with a zero-width space after @ (inline): the
+// address check still reads the address in it.
+func TestCommentRefusesAnAddressInAStep(t *testing.T) {
+	reps := commentFailing("not so within 6s")
+	reps[0].Checks[2].Steps[0].Step = `see "admin@corp-secret.net"`
+	posted, err := offerCommentPosts(t, reps)
+	if posted || !errors.Is(err, errNotPosted) || !strings.Contains(err.Error(), "corp-secret.net") {
+		t.Errorf("posted %v, %v", posted, err)
+	}
+}
+
+// A label is shown twice, once inside HTML (htmlCode) with < > & ' and "
+// escaped: an allowed URL in it is still read as the host it names, not
+// as a host running into the escape (chat.example.com&gt).
+func TestCommentReadsAnEscapedLabel(t *testing.T) {
+	for _, label := range []string{"shows <https://chat.example.com>", "shows 'https://chat.example.com'"} {
+		reps := commentFailing("not so within 6s")
+		reps[0].Checks[2].Label = label
+		if posted, err := offerCommentPosts(t, reps); !posted {
+			t.Errorf("%q: not posted: %v", label, err)
+		}
+	}
+	reps := commentFailing("not so within 6s")
+	reps[0].Checks[2].Label = "shows <https://intranet.corp-secret.net>"
+	if posted, err := offerCommentPosts(t, reps); posted || !strings.Contains(fmt.Sprint(err), "corp-secret.net") {
+		t.Errorf("another host in a label: posted %v, %v", posted, err)
 	}
 }

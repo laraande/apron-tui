@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,9 +14,12 @@ import (
 
 // TestMain keeps every test off GitHub: no comments yet, signed in as
 // "tester", and editing is a test's to allow. It names the machine too,
-// so that no test depends on the name of the one it runs on.
+// so that no test depends on the name of the one it runs on, and points
+// the private-hosts file at none, so that no test reads the user's.
 func TestMain(m *testing.M) {
 	hostName = func() (string, error) { return "hc-testhost.lan", nil }
+	noHosts := filepath.Join(os.TempDir(), "handcheck-test-"+strconv.Itoa(os.Getpid()), "private-hosts")
+	privateHostsFile = func() string { return noHosts }
 	listComments = func(string) ([]ghComment, error) { return nil, nil }
 	editComment = func(int64, string) (string, error) { return "", errors.New("editComment not expected") }
 	ghLogin = func() (string, error) { return "tester", nil }

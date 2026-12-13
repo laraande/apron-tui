@@ -684,6 +684,11 @@ func TestHostsIn(t *testing.T) {
 	if got != "chat.example.com fe80::1 b.test 10.0.0.1" {
 		t.Errorf("hosts %q", got)
 	}
+	// A backtick ends a host, as a comment's code span or fence puts one
+	// after it.
+	if got := strings.Join(hostsIn("see `https://Evil.example.io` and\nhttps://chat.example.com````"), " "); got != "evil.example.io chat.example.com" {
+		t.Errorf("hosts %q", got)
+	}
 }
 
 func FuzzHosts(f *testing.F) {
@@ -855,5 +860,28 @@ func TestScrubberLeaksHTMLPlaceholder(t *testing.T) {
 	}
 	if l := s.leaks("index.html", "<pre>me@&#104;ost ~ %</pre>"); len(l) != 1 {
 		t.Errorf("leaks of an escaped name: %q", l)
+	}
+}
+
+// hasIP finds an address followed by a colon, as a dial error writes it
+// (dial tcp 10.0.0.5:443: connect: ...), with or without a port, in any
+// spelling; and still an IPv6 address that ends in ::.
+func TestHasIPBeforeAColon(t *testing.T) {
+	ips := []netip.Addr{netip.MustParseAddr("10.0.0.5"), netip.MustParseAddr("fe80::")}
+	for _, s := range []string{
+		"dial tcp 10.0.0.5:443: connect: connection refused",
+		"dial 10.0.0.5: refused",
+		"dial 0x0a.0.0.5:8080: refused",
+		"peer fe80:: left",
+		"peer fe80::: left",
+	} {
+		if !hasIP(s, ips) {
+			t.Errorf("hasIP(%q) = false", s)
+		}
+	}
+	for _, s := range []string{"dial 10.0.0.6: refused", "fe80::1: up"} {
+		if hasIP(s, ips) {
+			t.Errorf("hasIP(%q) = true", s)
+		}
 	}
 }

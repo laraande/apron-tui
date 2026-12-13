@@ -340,26 +340,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
 
-### The hand check's PR comment has no check for other hosts
-
-- **Kind:** bug
-- **What goes wrong:** before it posts a run's result as a comment on
-  the pull request, `tools/handcheck` checks the text for the user name
-  and this machine's names only (`checkPublic`, `comment.go`). Unlike
-  the check before publishing (`leaks`, `scrub.go`), it never looks for
-  hosts outside the scenario (`hostsIn`), nor for the hosts and
-  addresses of the private-hosts file, so a failing step's text that
-  shows `https://intranet.corp-secret.net` is posted as it is.
-- **Where seen:** the code and security reviews of the common-word host
-  name fix (#240), 2026-12-12; split out of the wrapped-domain entry
-  when #253 fixed the rest; not seen in a real comment.
-- **Severity:** low: only when a comment is posted (`COMMENT=yes`, or
-  `y` at the default `ask`), and only a run whose error or screen names
-  another private host.
-- **Fix:** have `checkPublic` run the other-host, private-hosts and
-  private-address checks `leaks` runs (one helper both call), with a
-  test for each. A hand PR (`tools/`).
-
 ### The hand check can publish part of a host's domain after `HOST`
 
 - **Kind:** bug
@@ -377,6 +357,24 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** refuse `HOST.` followed by the domain's first label or a
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
+
+### The hand check refuses an allowed URL wrapped inside its host
+
+- **Kind:** bug
+- **What goes wrong:** the address check in `tools/handcheck`
+  (`hostRules.problems`, `hosts.go`) reads hosts in the text as it is
+  and with wrapped rows joined. A screen that shows an allowed URL cut
+  at a row's end inside its host (`https://chat.exa` then `mple.com/x`)
+  yields the cut host `chat.exa` from the text as it is, which no rule
+  allows, so the published copy and, since #256, the pull request
+  comment are refused although the joined host is allowed.
+- **Where seen:** the code review of #256, 2026-12-13; not seen in a
+  real run.
+- **Severity:** low: a false refusal (nothing private leaks), only for
+  a screen that wraps a URL inside its host.
+- **Fix:** skip a host that runs to the end of a row when the joined
+  text names a longer host it starts, with a test for an allowed and a
+  refused host cut that way. A hand PR (`tools/`).
 
 ## Before the first release
 
