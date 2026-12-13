@@ -49,10 +49,11 @@ func newHostRules(reps []*report) hostRules {
 // looked for in t as it is and with wrapped rows joined (a URL cut at a
 // row's end), without zero-width characters (such as the one a comment
 // puts after @). A host in t as it is that runs to a row's end is not
-// read when the joined text names a longer host it starts, not going on
-// with a dot: it is that host cut (https://chat.exa, then mple.com on
-// the next row), and the longer host is read in its place. A private-hosts file that could not
-// be read is not reported here: the caller says it.
+// read when the joined text names a longer host it starts, the cut not
+// next to a dot: it is that host cut (https://chat.exa, then mple.com on
+// the next row), and the longer host is read in its place. A
+// private-hosts file that could not be read is not reported here: the
+// caller says it.
 func (h hostRules) problems(where, t string) []string {
 	var out []string
 	for _, f := range forms(t) {
@@ -153,10 +154,12 @@ func hostsAt(t string) []hostAt {
 // with its rows joined) has a longer host that spelled starts and that
 // does not go on with a dot. A host that does (secret.net, then
 // .example.com on the next row) may be a whole host followed by a row
-// that starts with a dot, so it is not taken as cut: a host cut just
-// before a dot is refused by its cut part, on the safe side.
+// that starts with a dot, so it is not taken as cut, nor is one spelled
+// with a dot at its end (secret.net. ending a sentence, then
+// example.com): a host cut next to a dot is refused by its cut part, on
+// the safe side.
 func cutAtRowEnd(rest, spelled string, joined []string) bool {
-	if !strings.HasPrefix(strings.TrimLeft(rest, " "), "\n") {
+	if strings.HasSuffix(spelled, ".") || !strings.HasPrefix(strings.TrimLeft(rest, " "), "\n") {
 		return false
 	}
 	for _, j := range joined {

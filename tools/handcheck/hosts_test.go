@@ -10,7 +10,8 @@ import (
 // (chat.exa), and a refused one is still refused, by its joined host.
 // A host that ends at a row's end with nothing joined to it is read as
 // it is, and so is one the joined host goes on from with a dot (a whole
-// host, the next row starting with .example.com).
+// host, the next row starting with .example.com), or that the cut ends
+// with a dot (a whole host ending a sentence).
 func TestProblemsHostCutAtRowEnd(t *testing.T) {
 	h := hostRules{allowed: map[string]bool{"chat.scenario-host.net": true}}
 	for _, c := range []struct {
@@ -24,7 +25,10 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		{"mail admin@chat.exa\nmple.com", ""},
 		{"dial https://intranet.corp-secret.net\n", "intranet.corp-secret.net"},
 		{"dial https://intranet.corp-secret.net\n/ws", "intranet.corp-secret.net"},
-		{"dial https://chat.\nexample.com/x: refused", ""}, // cut after a dot
+		// A host cut after a dot is read as it is too: it may be a whole
+		// host ending a sentence, the next row starting with example.com.
+		{"dial https://intranet.corp-secret.net.\nexample.com/x", "intranet.corp-secret.net"},
+		{"dial https://chat.\nexample.com/x: refused", "chat"},
 		// A whole host at a row's end, the next row starting with a dot:
 		// read as it is, though the joined host is allowed.
 		{"dial https://intranet.corp-secret.net\n.example.com/x", "intranet.corp-secret.net"},
