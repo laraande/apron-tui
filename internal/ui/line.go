@@ -94,6 +94,8 @@ const (
 	stAsk // the question: bold, in the warning color
 	// The outbox's rows (slice M2.3b2).
 	stFailed // a failed post's words, mark and count: bold, red
+	// The server log (slice M2.4e1).
+	stGood // `live · reconnected after 5s`: green
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -250,6 +252,11 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(ansi.Red)
+	case stGood:
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Green)
 	case stApplied:
 		a = a.Bold()
 		if noColor {

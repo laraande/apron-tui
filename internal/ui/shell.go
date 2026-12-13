@@ -161,6 +161,14 @@ type server struct {
 	lastErr string
 	// conn is what the status bar says of the connection (connstate.go).
 	conn connWords
+	// log is the server's log (serverlog.go, slice M2.4e1), kept across
+	// its sessions; liveAt is when it last went live in this run, zero
+	// before; apron and agent are the latest server frame's (the panel's
+	// top, serverpanel.go), agent raw.
+	log    serverLog
+	liveAt time.Time
+	apron  int
+	agent  string
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled
@@ -647,6 +655,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	if msg.i < 0 || msg.i >= len(m.servers) {
 		return nil
 	}
+	m.logEvent(msg.i, msg.ev) // before the event changes what it reads
 	roomless := !m.servers[msg.i].hasRooms && len(m.servers[msg.i].rooms) == 0
 	changed := m.roomEvent(msg.i, msg.ev)
 	switch msg.ev.(type) {
@@ -670,6 +679,9 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		s.scopesKnown = false
 	case client.StateChanged:
+		if ev.State == client.Live && !s.conn.liveConn {
+			s.liveAt = m.clock()
+		}
 		s.connEvent(ev, m.clock())
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
@@ -678,6 +690,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		}
 	case client.ServerChanged:
 		s.title = ev.Server.Title
+		s.apron, s.agent = ev.Server.Apron, ev.Server.Agent
 		s.hasStatus, s.hasStatusKnown = ev.Server.HasCapability("status"), true
 		s.statusList = slices.Clone(ev.Server.Status)
 	case client.YourStatus:

@@ -36,9 +36,11 @@ type connWords struct {
 	// wasLive: this session reached Live; liveConn: the connection did
 	// (a re-list keeps it). dropWhy is the Brief of the Backoff that
 	// ended the last live connection, not of the failed attempts after
-	// it (B5).
+	// it (B5); dropAt is when that Backoff came, which the server log's
+	// `reconnected after` counts from (slice M2.4e1, B12).
 	wasLive, liveConn bool
 	dropWhy           string
+	dropAt            time.Time
 	// againAt is when the session went Live again, and againWhy the
 	// dropWhy then: `reconnected` for reconnectedFor from againAt (B5);
 	// zero when it did not, or a drop ended the minute.
@@ -75,7 +77,7 @@ func (s *server) connEvent(ev client.StateChanged, now time.Time) {
 		return // a re-list keeps the connection and its minute
 	}
 	if c.liveConn && ev.State == client.Backoff {
-		c.dropWhy = ev.Brief
+		c.dropWhy, c.dropAt = ev.Brief, now
 	}
 	c.liveConn, c.againAt = false, time.Time{} // a drop ends the minute
 	switch ev.State {

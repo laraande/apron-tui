@@ -1,0 +1,171 @@
+package ui
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// The server log (docs/DESIGN.md §8.13; slice M2.4e1, brief
+// docs/briefs/M2.4e1.md): one ring of logMax entries per server, in memory
+// only, that lasts while apron-tui runs; a new session for the same
+// server keeps it. Each connection event, warning and failed room
+// recovery is one entry, with the local time it came at. Its texts are
+// built from sanitized parts (B8): identities through sanitize.Ident,
+// reasons and warnings through serverText, the address without its query.
+// No token or code is ever in one. The server panel (serverpanel.go) draws
+// it.
+
+// logMax is how many entries a server's log keeps: the next drops the
+// oldest (B5).
+const logMax = 500
+
+// logEntry is one entry of a server's log.
+type logEntry struct {
+	at   time.Time
+	text sanitize.Safe
+	st   style // stPlain; stWarn for a connection's end; stFaint for the next try; stGood for a reconnect
+}
+
+// serverLog is a server's ring of entries, oldest first. dropped counts
+// the entries the ring dropped from its start, so that entries[i] is the
+// dropped+i'th entry ever logged: the panel keeps its place by it (B10).
+type serverLog struct {
+	entries []logEntry
+	dropped int
+}
+
+// add appends e, dropping the oldest entry past logMax.
+func (l *serverLog) add(e logEntry) {
+	l.entries = append(l.entries, e)
+	if n := len(l.entries) - logMax; n > 0 {
+		// append reallocates once the slice reaches its capacity, so the
+		// dropped entries' memory goes with the old array.
+		l.entries = l.entries[n:]
+		l.dropped += n
+	}
+}
+
+// logLine adds text to server i's log at the time now, in style st.
+func (m *Shell) logLine(i int, text string, st style) {
+	m.servers[i].log.add(logEntry{at: m.clock(), text: sanitize.Line(text), st: st})
+}
+
+// logEvent adds what server i's log says of session event ev (B6), one
+// entry per event; the Backoff that ends a connection adds two. It runs
+// before the shell applies ev, so that s.conn still says what the
+// connection was before it.
+func (m *Shell) logEvent(i int, ev client.Event) {
+	s := &m.servers[i]
+	switch ev := ev.(type) {
+	case client.StateChanged:
+		m.logState(i, ev)
+	case client.ServerChanged:
+		name := sanitize.Ident(ev.Server.Title).String()
+		if name == "" {
+			name = s.shownAddr().String()
+		}
+		m.logLine(i, "server: "+name+", apron "+strconv.Itoa(ev.Server.Apron), stPlain)
+		if ev.OtherVersion && s.warnedVersion != ev.Server.Apron {
+			// The notice states.go shows, logged as a warning.
+			m.logLine(i, "warning: "+versionNote(*s, ev), stPlain)
+		}
+	case client.SignedIn:
+		m.logLine(i, "signed in as @"+sanitize.Name("", ev.You.UserID).String(), stPlain)
+		if ev.Previous != "" && ev.Previous != ev.You.UserID && !ev.NewIdentity {
+			m.logIdentity(i, ev.You.UserID, ev.Previous)
+		}
+	case client.IdentityChanged:
+		m.logIdentity(i, ev.You.UserID, ev.Previous)
+	case client.RoomsListed:
+		if !s.conn.liveConn {
+			// A re-list on a live connection logs nothing.
+			m.logLine(i, "rooms listed: "+strconv.Itoa(len(ev.Joined))+" joined", stPlain)
+		}
+	case client.Warning:
+		m.logLine(i, "warning: "+m.serverText(ev.Text), stPlain)
+	case client.RoomRecovery:
+		if ev.Phase == client.PhaseFailed {
+			m.logLine(i, m.roomName(i, ev.RoomID).String()+": history unavailable: "+m.serverText(ev.Reason), stPlain)
+		}
+	}
+}
+
+// logIdentity logs a change of the connection's identity from old to now;
+// a user_id with nothing visible shows as `?`, as sanitize.Name gives it.
+func (m *Shell) logIdentity(i int, now, old string) {
+	m.logLine(i, "identity changed: now @"+sanitize.Name("", now).String()+" (was @"+sanitize.Name("", old).String()+")", stPlain)
+}
+
+// logState logs a new connection state (B6, B7): `connecting`; `live`,
+// or after a live connection that ended `live · reconnected after 5s`,
+// counted from the Backoff that ended it (B12); a Backoff's reason in
+// the client's own words (StateChanged.Reason), then when the next try
+// comes; `signed out:` and `disconnected:` with their reasons.
+// AwaitServer, SigningIn and a re-list's Listing log nothing.
+func (m *Shell) logState(i int, ev client.StateChanged) {
+	s := &m.servers[i]
+	now := m.clock()
+	switch ev.State {
+	case client.Connecting:
+		m.logLine(i, "connecting", stPlain)
+	case client.Live:
+		switch {
+		case s.conn.liveConn:
+			// Live again after a re-list: the connection went on.
+		case s.conn.wasLive && !s.conn.dropAt.IsZero():
+			m.logLine(i, "live"+m.glyphs().sep+"reconnected after "+m.afterWords(now.Sub(s.conn.dropAt)), stGood)
+		default:
+			m.logLine(i, "live", stPlain)
+		}
+	case client.Backoff:
+		m.logLine(i, m.serverText(ev.Reason), stWarn)
+		if ev.Delay <= 0 {
+			m.logLine(i, "next try now", stFaint)
+			break
+		}
+		at := now.Add(ev.Delay)
+		clock := at.In(m.zone()).Format("15:04:05")
+		if w := m.untilWords(at, now); strings.HasPrefix(w, "at ") {
+			// Past ten minutes untilWords says the clock time itself.
+			m.logLine(i, "next try at "+clock, stFaint)
+		} else {
+			m.logLine(i, "next try "+w+" ("+clock+")", stFaint)
+		}
+	case client.SignedOut:
+		why := m.serverText(ev.Reason)
+		if why == "" {
+			why = signedOutWhy
+		}
+		m.logLine(i, "signed out: "+why, stWarn)
+	case client.Closed:
+		text := "disconnected"
+		if why := m.serverText(ev.Reason); why != "" {
+			text += ": " + why
+		}
+		m.logLine(i, text, stWarn)
+	}
+}
+
+// shownAddr is s's address as the panel and its log show it: without its
+// query, which may carry a secret (B4, B8), through sanitize.
+func (s server) shownAddr() sanitize.Safe {
+	return sanitize.Line(withoutQuery(s.addr))
+}
+
+// withoutQuery is addr without its query (docs/DESIGN.md §8.13, as
+// debug.log and `apron-tui check` name the server); an address that does
+// not parse loses everything from its first `?`.
+func withoutQuery(addr string) string {
+	u, err := url.Parse(addr)
+	if err != nil {
+		before, _, _ := strings.Cut(addr, "?")
+		return before
+	}
+	u.RawQuery, u.ForceQuery = "", false
+	return u.String()
+}

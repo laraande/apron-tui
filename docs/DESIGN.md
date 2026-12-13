@@ -3391,6 +3391,28 @@ mockup; this is what it must cover.
   `sanitize`. No token or code is ever in it, and no room's messages: the
   only message text is the server's own notices, as they show in a room.
   It is kept in memory only; `--debug` is still the record on disk.
+- **The log as built** (slice M2.4e1, brief docs/briefs/M2.4e1.md): one
+  ring of 500 entries per server, in memory, kept across the server's
+  sessions while apron-tui runs. One entry per event, each with the local
+  time it came at: `connecting` (AwaitServer and SigningIn log nothing);
+  `server: <title>, apron <n>` on each server frame (an untitled server's
+  address without the query); `signed in as @<user_id>`; `rooms listed:
+  <n> joined` (a re-list on a live connection logs nothing); `live`, or
+  `live · reconnected after 5s` in green after a live connection ended,
+  counted from the Backoff that ended it in the status bar's duration
+  words; on a Backoff its reason in the client's own words, the same as
+  `debug.log` (`the server closed the connection (1012 service restart:
+  "deploy")`, `connection lost (reset)`), in the warning color, then `next
+  try in 2s (14:02:10)` dim (`next try now` with no wait, `next try at
+  15:04:05` past ten minutes); `signed out: <reason>` and `disconnected:
+  <reason>` in the warning color; `identity changed: now @<new> (was
+  @<old>)`; `warning: <text>` for each session warning and the other
+  Apron version's notice, which still show in a room; and `<room>: history
+  unavailable: <reason>` for a failed recovery, whose failure row stays.
+  Past ten minutes `reconnected after` goes on in minutes (`25m 10s`),
+  and from an hour on in hours (`1h 05m`). The server's notices without
+  a room, its errors without a request, a capability change and a new
+  guest identity come in the slice's later parts (M2.4e2, M2.4e3).
 - After a reconnect the status bar says so for a minute (D§5.1), so a
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
