@@ -2364,7 +2364,8 @@ never show on a server that is full, and an error has no sender.
     message is the signed-out reason (design §5.5; shown with UX-23 in
     M2.4).
 - Code: `internal/ui/states.go` (`stateEvent`, `serverRoom`), the
-  status bar and sidebar in `internal/ui/view.go`.
+  status bar in `internal/ui/statusbar.go` and the sidebar in
+  `internal/ui/sidebar.go`.
 - Tests: `TestN93_ServerErrorsReported` (client: each error but `denied`
   is a `Notice`, also before the server frame and when a close follows),
   `TestN93_ServerErrorShown` (UI: placement, the prefix, sanitized, the
@@ -3270,7 +3271,7 @@ client.
   item, not the segment's lower end, so it can hold a room with nothing
   missing: N123.
 - Code and tests: `internal/ui/unread.go` (`heldBack`, `readCurrent`),
-  `internal/ui/view.go` (`heldHint`); `TestN120_HeldBehindGap`,
+  `internal/ui/statusbar.go` (`heldHint`); `TestN120_HeldBehindGap`,
   `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`,
   `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`,
   `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`,
