@@ -349,3 +349,16 @@ func TestServerLogInvisibleUserID(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// A partial listing (a history probe's rooms, N6) is not a room_list:
+// it logs no `rooms listed:` line, even before the connection is live.
+func TestServerLogPartialListing(t *testing.T) {
+	m, _ := logShell()
+	feed(m, st(client.Connecting), st(client.Listing),
+		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g"}}, Partial: true}})
+	for _, l := range logTexts(m, 0) {
+		if strings.Contains(l, "rooms listed") {
+			t.Errorf("a partial listing logged: %q", l)
+		}
+	}
+}

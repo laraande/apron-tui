@@ -82,8 +82,10 @@ func (m *Shell) logEvent(i int, ev client.Event) {
 	case client.IdentityChanged:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
 	case client.RoomsListed:
-		if !s.conn.liveConn {
-			// A re-list on a live connection logs nothing.
+		if !s.conn.liveConn && !ev.Partial {
+			// A re-list on a live connection logs nothing, nor does a
+			// partial listing (N6): a history probe's rooms, not a
+			// room_list (§4.2.1).
 			m.logLine(i, "rooms listed: "+strconv.Itoa(len(ev.Joined))+" joined", stPlain)
 		}
 	case client.Warning:
