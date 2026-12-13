@@ -166,7 +166,9 @@ the entry itself. An entry is removed in the PR that fixes it.
   which message moved it (new NOTES N124; N119 is taken since #172).
   The brief and the red test (named for N119 there, to be renumbered
   N124 before the run: `TestN124_OwnMessageMovesDivider`) are committed, unpushed, on
-  `fix/own-message-divider`. Not in it: a message from someone else
+  `fix/own-message-divider`. Its hand-check scenario posts your own
+  message with `post me` (chore/handcheck-post-me), not a second
+  sign-in to your address. Not in it: a message from someone else
   before one of yours that came live still counts as unread (the
   client's count; read-cursor sync is M3.x).
 
