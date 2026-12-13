@@ -628,7 +628,7 @@ Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 - The notice that a server sends before `auth` on each connection (B.1)
   **replaces** the ones from the server's earlier connections in the log,
   instead of piling up, and goes to the status bar only on the server's
-  first connection in the run.
+  first connection in the run, the first it answered on (N134).
 - A logged `~server` notice whose room is not in the sidebar (A.1: it reaches
   every user "whether or not they joined it") is applied to the store. Its
   first install is logged and goes to the status bar; an edit, move or
@@ -3471,9 +3471,43 @@ mockup; this is what it must cover.
   Apron version's notice, which still show in a room; and `<room>: history
   unavailable: <reason>` for a failed recovery, whose failure row stays.
   Past ten minutes `reconnected after` goes on in minutes (`25m 10s`),
-  and from an hour on in hours (`1h 05m`). The server's notices without
-  a room, its errors without a request, a capability change and a new
-  guest identity come in the slice's later parts (M2.4e2, M2.4e3).
+  and from an hour on in hours (`1h 05m`). A capability change and a new
+  guest identity come in the slice's last part (M2.4e3).
+- **Notices and errors as built** (slice M2.4e2, brief
+  `docs/briefs/M2.4e2.md`): a notice without a room of the sidebar
+  (D§4.6) is an entry `<sender>: <text>` in the notice color; a server
+  error without a request is `server error: <message>` in the warning
+  color, logged when it comes. A welcome (a notice without a room before
+  the connection signed in) removes the welcomes of the server's earlier
+  connections, whatever their text; the welcomes of one connection all
+  stay. Scrolled up, the panel keeps its lines where they were when an
+  entry is removed; only the removed line goes.
+- **The status bar's notice** (slice M2.4e2): each server keeps its
+  latest notice without a room (a welcome only on the server's first
+  connection in the run, the first it answered on with its server frame
+  or a welcome, N134; an unlisted `~server` message's first install)
+  for one minute from arrival; a newer one replaces it and starts a new
+  minute. Opening the panel on that server (`F3`, `S`, `Tab` or
+  `Shift+Tab` onto it) clears it, and one that comes while that panel
+  is open is seen there and not kept (N133); keys and a change of state
+  do not clear it. The
+  bar shows the current server's only, so switching to another server
+  within its minute shows its notice for the time left. It is drawn in
+  the notice color after the server's name and guest mark, or while the
+  server is not live after the reason and `Ctrl+T now`, on one line. It
+  is cut first and dropped first where the width runs out, before the
+  reason, the tail and the pause; the key hint goes before it. A
+  status-bar result (10 s) or the held hint takes its place while they
+  show, and it comes back after them within its minute. It shows in
+  `INSERT`, `SELECT` and `ROOMS` only: under the help, the Preferences,
+  the panel, the switcher, the input history, a menu or a question the
+  bar is as before. Its hint replaces the mode's, longest form first:
+  `F3 log · Esc select` or `F3 log` in `INSERT`; `S log · i type` or
+  `S log` in `SELECT`; in `ROOMS` on a room of the notice's server `S log ·
+  Enter go` or `S log`, on its heading `S log · i back` or `S log`, and on
+  another server's row the usual hint. The away hint, `Return made a new
+  line?`, the outbox's `↑ retry or discard`, a menu's `Esc back` and the
+  selection mode's `R retry` and outbox-row keys win over it.
 - After a reconnect the status bar says so for a minute (D§5.1), so a
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is

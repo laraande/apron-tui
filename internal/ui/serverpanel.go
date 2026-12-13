@@ -46,7 +46,8 @@ type panelRef struct{ seq, off int }
 // openServer opens the panel (B1): in the sidebar cursor on the server of
 // the row under it, a heading or a room; otherwise on the current room's
 // server, or with no current room the first server. With no server it
-// opens nothing.
+// opens nothing. It takes that server's notice out of the status bar
+// (slice M2.4e2, B6), as Tab and Shift+Tab onto a server do.
 func (m *Shell) openServer() {
 	if len(m.servers) == 0 {
 		return
@@ -60,6 +61,7 @@ func (m *Shell) openServer() {
 	}
 	m.push(modeServer)
 	m.panelSrv, m.panelPos = i, panelPos{end: true}
+	m.clearNote(i) // slice M2.4e2, B6
 }
 
 // barServer is the server the status bar shows: the panel's while it is
@@ -84,6 +86,7 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		if n := len(m.servers); n > 1 {
 			step := map[string]int{"tab": 1, "shift+tab": n - 1}[k]
 			m.panelSrv, m.panelPos = (m.panelSrv+step)%n, panelPos{end: true}
+			m.clearNote(m.panelSrv) // slice M2.4e2, B6
 		}
 		return nil
 	}

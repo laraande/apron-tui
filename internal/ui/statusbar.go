@@ -16,7 +16,9 @@ import (
 // line comes later (M3). While a question is open, askStatus draws it
 // instead; otherwise it works in three steps: what stands on the left
 // (statusLeft), the hints of the mode on top (statusHints), and fitting
-// them into the width (fitStatus).
+// them into the width (fitStatus). A server's notice without a room
+// (slice M2.4e2, B6) comes with hints of its own (B8); where it does not
+// fit, the bar is fitted again without it, with the usual hints.
 func (m *Shell) status(w int) line {
 	top := m.top()
 	if top == modeConfirm && len(m.stack) > 1 {
@@ -33,8 +35,15 @@ func (m *Shell) status(w int) line {
 	// at the pane's rows now comes after the held hint's; that changes no
 	// hint.
 	left := m.statusLeft(w, top)
-	hints, hintSt := m.statusHints(top)
-	return m.fitStatus(w, top, badge, left, hints, hintSt)
+	note := left.note.Width() > 0
+	hints, hintSt := m.statusHints(top, note)
+	l, ok := m.fitStatus(w, top, badge, left, hints, hintSt)
+	if note && !ok {
+		left.note = sanitize.Safe{}
+		hints, hintSt = m.statusHints(top, false)
+		l, _ = m.fitStatus(w, top, badge, left, hints, hintSt)
+	}
+	return l
 }
 
 // badgeStyle is the colors of mode top's badge.
@@ -70,6 +79,11 @@ type statusParts struct {
 	// `reconnected 14:02` (B5).
 	stateWhy sanitize.Safe
 	paused   line // the outbox's count, dnd and the pause
+	// note is the server's notice without a room (slice M2.4e2, B6),
+	// after the name and guest mark, or with noteEnd after the reason
+	// and the tail, while the server is not live.
+	note    sanitize.Safe
+	noteEnd bool
 }
 
 // heldShortHint is the held hint's short form (N120, B9).
@@ -128,6 +142,12 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, stWarn
 		left.cut, left.held = true, true
 	}
+	if n := m.barNote(top); n != nil && len(left.items) > 0 {
+		// B6, B7: under a notice or the held hint it waits, and comes
+		// back after them within its minute.
+		left.note = n.text
+		left.noteEnd = stateText(*m.current()) != client.Live.String()
+	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
 	// name, never dropped before them; a notice is cut first.
 	// With dnd before it (slice M2.2h5, decision 6A), and the outbox's
@@ -145,13 +165,15 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 // statusHints is the key hint on the right of the status bar, in its
 // forms longest first (the first that fits is drawn), and its style: the
 // hints of the mode on top, or in their place the menu's, the away hint
-// or a warning. On the welcome screen, only "Ctrl+C quits".
-func (m *Shell) statusHints(top mode) ([]string, style) {
+// or a warning. On the welcome screen, only "Ctrl+C quits". With note,
+// the hints for the status bar's notice without a room (slice M2.4e2,
+// B8), which these others win over.
+func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 	g := m.glyphs()
 	if m.welcome {
 		return []string{"Ctrl+C quits"}, stFaint
 	}
-	hints := m.modeHints(top)
+	hints := m.modeHints(top, note)
 	if m.menu != nil {
 		hints = []string{"Esc back"}
 	}
@@ -172,8 +194,9 @@ func (m *Shell) statusHints(top mode) ([]string, style) {
 	return hints, hintSt
 }
 
-// modeHints is the key hint of mode top, longest first.
-func (m *Shell) modeHints(top mode) []string {
+// modeHints is the key hint of mode top, longest first; with note, the
+// hint of the status bar's notice (slice M2.4e2, B8) where top has one.
+func (m *Shell) modeHints(top mode, note bool) []string {
 	g := m.glyphs()
 	rooms := len(m.order) > 0
 	switch top {
@@ -183,9 +206,9 @@ func (m *Shell) modeHints(top mode) []string {
 		// B9, as the switcher's (slice M2.3e).
 		return []string{"Enter use" + g.sep + "Esc close"}
 	case modeSelection:
-		return m.selectionHints(g, rooms)
+		return m.selectionHints(g, rooms, note)
 	case modeRooms:
-		return m.roomsHints(g)
+		return m.roomsHints(g, note)
 	case modeHelp:
 		switch {
 		case m.filtering:
@@ -201,14 +224,20 @@ func (m *Shell) modeHints(top mode) []string {
 		// P2).
 		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
 	}
+	if note {
+		// B8: F3 opens the log anywhere.
+		return []string{"F3 log" + g.sep + "Esc select", "F3 log"}
+	}
 	if rooms {
 		return []string{"Esc select" + g.sep + "Ctrl+K rooms"}
 	}
 	return []string{"Esc select" + g.sep + "Ctrl+C quits"}
 }
 
-// selectionHints is the selection mode's key hint, longest first.
-func (m *Shell) selectionHints(g glyphs, rooms bool) []string {
+// selectionHints is the selection mode's key hint, longest first; with
+// note, the status bar notice's (slice M2.4e2, B8), which a selected
+// row's R and outbox keys win over.
+func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// selRetry before selOut, in the old order: both sync the pane's rows.
 	retry := m.selRetry()
 	if o := m.selOut(); o != nil {
@@ -219,6 +248,9 @@ func (m *Shell) selectionHints(g glyphs, rooms bool) []string {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
 		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
+	}
+	if note {
+		return []string{"S log" + g.sep + "i type", "S log"}
 	}
 	// The M2.2d mockup's hints, longest first.
 	// ← rooms came with the sidebar cursor (M2.2d4); under 60
@@ -238,7 +270,16 @@ func (m *Shell) selectionHints(g glyphs, rooms bool) []string {
 
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,
 // longest first; m where the cursor's server takes mutes (slice M2.2h3).
-func (m *Shell) roomsHints(g glyphs) []string {
+// With note, while the cursor is on a row of the notice's server, the
+// notice's (slice M2.4e2, B8): on another server's row S would open that
+// server's panel.
+func (m *Shell) roomsHints(g glyphs, note bool) []string {
+	if note && m.cursor.srv == m.currentIndex() {
+		if m.cursorHead {
+			return []string{"S log" + g.sep + "i back", "S log"}
+		}
+		return []string{"S log" + g.sep + "Enter go", "S log"}
+	}
 	mute := ""
 	if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() {
 		mute = "m mute" + g.sep
@@ -270,8 +311,13 @@ func (m *Shell) roomsHints(g glyphs) []string {
 // M2.4d) is dropped before the reason is cut. The reason of
 // `reconnected` (slice M2.4d) goes in parentheses after the state, cut
 // to the room the items and the pause leave, or left out. The hint is
-// drawn only where these reasons and the tail fit whole beside it.
-func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
+// drawn only where these reasons and the tail fit whole beside it. A
+// notice without a room (slice M2.4e2, B6) is cut first and dropped first,
+// before the reason, the tail and the pause: it gets the room they and
+// the hint leave, and the hint is drawn only where it leaves the notice
+// minReason cells (or the notice whole); ok reports whether the notice,
+// if any, was drawn.
+func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) (l line, ok bool) {
 	g := m.glyphs()
 	items := left.items
 	sepW := sanitize.Line(g.sep).Width()
@@ -304,11 +350,15 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		}
 		return t
 	}
+	noteMin := 0
+	if left.note.Width() > 0 {
+		noteMin = sepW + min(minReason, left.note.Width())
+	}
 	n, withHint := len(items), false
 	fitHint := func() {
 		for _, h := range hints {
 			hint = h
-			if need(n, true)+parenWidth(left.stateWhy)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW) <= w {
+			if need(n, true)+parenWidth(left.stateWhy)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW)+noteMin <= w {
 				withHint = true
 				break
 			}
@@ -334,7 +384,7 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 			items[0] = sanitize.Line(items[0].String() + " (" + sanitize.Fit(why, min(room, why.Width())).String() + ")")
 		}
 	}
-	l := line{badge}
+	l = line{badge}
 	for i, it := range items[:n] {
 		if i == 0 {
 			l = append(l, glyph(" ", stPlain))
@@ -343,12 +393,18 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		}
 		l = append(l, sp(it, left.itemSt))
 	}
-	if len(left.paused) > 0 && l.width()+pausedW <= w {
-		sep := glyph(g.sep, stFaint)
-		if len(l) == 1 {
-			sep = glyph(" ", stPlain)
+	afterItems := len(l)
+	whole := n == len(items) // nothing the notice goes before was dropped or cut
+	if len(left.paused) > 0 {
+		if l.width()+pausedW <= w {
+			sep := glyph(g.sep, stFaint)
+			if len(l) == 1 {
+				sep = glyph(" ", stPlain)
+			}
+			l = append(append(l, sep), left.paused...)
+		} else {
+			whole = false
 		}
-		l = append(append(l, sep), left.paused...)
 	}
 	// The reason comes last, cut to the room left: it can be long (a path),
 	// and must not push the state and the name out. `Ctrl+T now` after
@@ -357,19 +413,39 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		tail := left.tail
 		if l.width()+reasonWidth(left.reason, sepW)+reasonWidth(tail, sepW) > w {
 			tail = sanitize.Safe{}
+			whole = whole && left.tail.Width() == 0
 		}
 		if room := w - l.width() - sepW; left.reason.Width() > 0 && room >= min(minReason, left.reason.Width()) {
 			l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
+			whole = whole && room >= left.reason.Width()
+		} else if left.reason.Width() > 0 {
+			whole = false
 		}
 		if tail.Width() > 0 {
 			l = append(l, glyph(g.sep, stFaint), sp(tail, stFaint))
+		}
+	}
+	ok = left.note.Width() == 0
+	if !ok && whole {
+		room := w - l.width() - sepW
+		if withHint {
+			room -= 2 + sanitize.Line(hint).Width()
+		}
+		if room >= min(minReason, left.note.Width()) {
+			note := line{glyph(g.sep, stFaint), sp(sanitize.Fit(left.note, min(room, left.note.Width())), stNoticeText)}
+			if left.noteEnd {
+				l = append(l, note...)
+			} else {
+				l = append(l[:afterItems:afterItems], append(note, l[afterItems:]...)...)
+			}
+			ok = true
 		}
 	}
 	if withHint {
 		gap := w - l.width() - sanitize.Line(hint).Width()
 		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
 	}
-	return l.fit(w)
+	return l.fit(w), ok
 }
 
 // heldHint reports whether the status bar says why the room in view is

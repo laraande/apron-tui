@@ -164,6 +164,13 @@ type server struct {
 	// each): its welcome goes to the status bar on the first only
 	// (notices.go, slice M2.4e2 B3).
 	conns int
+	// answered is the first of those connections the server answered on
+	// (its server frame or a welcome), 0 before one: that one is the
+	// first connection of B3 (N134).
+	answered int
+	// latest is its latest notice without a room, for the status bar's
+	// minute (notices.go, slice M2.4e2 B6); nil once its panel opened.
+	latest *barNote
 	// conn is what the status bar says of the connection (connstate.go).
 	conn connWords
 	// log is the server's log (serverlog.go, slice M2.4e1), kept across
@@ -383,7 +390,8 @@ type Shell struct {
 	wasInView  bool
 	viewRef    roomRef
 	tickAt     time.Time
-	ticking    bool // Init ran: the shell runs, and ticks
+	ticking    bool      // Init ran: the shell runs, and ticks
+	noteDue    time.Time // when the noteTickMsg on its way is due (notices.go)
 
 	// The bell (bell.go): the rate rule, a ring this update owes, and how
 	// many rang (for tests).
@@ -525,6 +533,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if t := m.muteTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
+	if t := m.noteTick(); t != nil {
+		// The status bar's notice goes at its minute's end.
+		cmd = tea.Batch(cmd, t)
+	}
 	return m, cmd
 }
 
@@ -595,6 +607,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil
+		}
+	case noteTickMsg:
+		if msg.at.Equal(m.noteDue) {
+			m.noteDue = time.Time{} // Update asks for the next
 		}
 	case muteTick:
 		if msg.at.Equal(m.muteAt) {

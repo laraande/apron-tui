@@ -1,0 +1,20 @@
+insert live 100:
+[1;7m INSERT [m live[2m · [mExample Chat[2m · [m~server: restart at noon                          [2mF3 log · Esc select[m
+insert live 50:
+[1;7m INSERT [m live[2m · [mExample Chat[2m · [m~server: restart a…
+insert waiting 100:
+[1;7m INSERT [m reconnecting in 20s[2m · [mExample Chat[2m · [mconnection refused[2m · [m[2mCtrl+T now[m[2m · [m~server: re…  [2mF3 log[m
+insert waiting 50:
+[1;7m INSERT [m reconnecting in 20s[2m · [mExample Chat       
+select live 100:
+[1;7m SELECT [m live[2m · [mExample Chat[2m · [m~server: restart at noon                               [2mS log · i type[m
+select live 50:
+[1;7m SELECT [m live[2m · [mExample Chat[2m · [m~server: re…  [2mS log[m
+select waiting 100:
+[1;7m SELECT [m reconnecting in 20s[2m · [mExample Chat[2m · [mconnection refused[2m · [m[2mCtrl+T now[m[2m · [m~server: res…  [2mS log[m
+select waiting 50:
+[1;7m SELECT [m reconnecting in 20s[2m · [mExample Chat       
+rooms live 100:
+[1;7m ROOMS [m live[2m · [mExample Chat[2m · [m~server: restart at noon                              [2mS log · Enter go[m
+rooms waiting 100:
+[1;7m ROOMS [m reconnecting in 20s[2m · [mExample Chat[2m · [mconnection refused[2m · [m[2mCtrl+T now[m[2m · [m~server: rest…  [2mS log[m

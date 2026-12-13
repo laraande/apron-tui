@@ -262,7 +262,17 @@ replies, reactions and commands come in the next versions. What it has:
   `connecting` while it tries again. A signed out or disconnected server
   says why too, except one you have no account for yet. For a minute
   after a connection that was live comes back, it says
-  `reconnected 14:02 (1012 service restart)`, with why it dropped.
+  `reconnected 14:02 (1012 service restart)`, with why it dropped. An
+  error the server sends that answers nothing you asked is its reason,
+  `server error: <message>`, until the next connection starts.
+- **Notices without a room** (such as a server's welcome or
+  announcement) go to the server log, never into a room. The current
+  server's latest one shows in the status bar for a minute,
+  `~server: <text>`, with `F3 log` (or `S log`) as the hint; opening
+  that server's panel clears it, and one that comes while that panel is
+  open stays out of the status bar. A welcome shows there only on the
+  first connection in a run that the server answers; later ones replace
+  it in the log.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP`,
@@ -326,7 +336,8 @@ replies, reactions and commands come in the next versions. What it has:
   (`the server closed the connection (1012 service restart …)` for a
   restart, `connection lost (reset)` for a drop) and when the next try
   comes; a sign-out or disconnect and why; a change of account; warnings;
-  and a room whose history could not be recovered. The log keeps a
+  a room whose history could not be recovered; the server's notices
+  without a room; and its errors, `server error: <message>`. The log keeps a
   server's last 500 lines while apron-tui runs, in memory only. It opens
   on the server of the sidebar cursor's row, else the current room's,
   else the first server.

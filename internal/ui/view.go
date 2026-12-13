@@ -185,15 +185,21 @@ func (s server) host() string {
 }
 
 // current is the server the status bar and the header are about: the
-// current room's, else the first.
+// current room's, else the first (currentIndex).
 func (m *Shell) current() *server {
 	if len(m.servers) == 0 {
 		return nil
 	}
+	return &m.servers[m.currentIndex()]
+}
+
+// currentIndex is the index of the server current returns: the current
+// room's, else 0. The status bar's notice hints use it (slice M2.4e2, B8).
+func (m *Shell) currentIndex() int {
 	if m.roomOf(m.cur) != nil {
-		return &m.servers[m.cur.srv]
+		return m.cur.srv
 	}
-	return &m.servers[0]
+	return 0
 }
 
 // header is the room header of the layout without a sidebar: the current

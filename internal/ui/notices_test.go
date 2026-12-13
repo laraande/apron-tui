@@ -204,9 +204,9 @@ func panelFirstRow(m *Shell) string {
 }
 
 // C8, N22 (B4): a ~server message whose room is not in the sidebar is
-// logged on its first install as `~server: <text>`; its edit, move or
-// delete logs nothing; nothing is added to the room in view. One in a
-// room of the sidebar is not logged.
+// logged on its first install as `~server: <text>` and put in the status
+// bar; its edit, move or delete logs nothing; nothing is added to the
+// room in view. One in a room of the sidebar is not logged.
 func TestN22_UnlistedServerNoticeLogged(t *testing.T) {
 	m := paneShell(Options{}, 100, 30, sampleRecs()...)
 	// With rooms listed: a server without them learns a message's room
@@ -223,8 +223,10 @@ func TestN22_UnlistedServerNoticeLogged(t *testing.T) {
 	if !slices.Equal(got, []string{"09:50:00  ~server: maintenance tonight"}) {
 		t.Errorf("logged: %q", got)
 	}
-	if s := plainScreen(m); strings.Contains(s, "maintenance tonight") {
-		t.Errorf("shown in the room in view:\n%s", s)
+	s := plainScreen(m)
+	cut := strings.LastIndex(s, "\n")
+	if strings.Contains(s[:cut], "maintenance tonight") || !strings.Contains(s[cut:], "~server: maintenance tonight") {
+		t.Errorf("shown in the room in view, or not in the status bar:\n%s", s)
 	}
 }
 
