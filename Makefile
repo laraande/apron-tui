@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck worktree merge-drivers approve pi
+.PHONY: help check lint hooktest nits conform handcheck worktree merge-drivers approve roi pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
@@ -29,6 +29,7 @@ help:
 	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
+	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
 # archtest runs again uncached: it lists the files it scans with git
@@ -111,6 +112,27 @@ merge-drivers:
 approve: export AP_WT = $(if $(filter command line,$(origin WT)),$(WT))
 approve:
 	@python3 -I -B .claude/chain/approve.py approve $${AP_WT:+--worktree "$$AP_WT"}
+
+# The site's tooling ROI page (roi.html): tools/roi measures the last 28
+# days (today and the 27 before) from what only the maintainer's machine
+# has (Claude Code's session transcripts, the chain's retros) and the pull
+# requests, and
+# .github/scripts/roi-push.sh puts the days on gh-pages under data/roi
+# (dates and numbers only). Then the Pages workflow runs on main to redraw
+# the page; if it cannot start, the page redraws on its next run. gh runs
+# without GH_TOKEN, so it uses the keyring's sign-in. The temp directory
+# is left in $TMPDIR: it holds only the public pull request list and the
+# numbers pushed.
+ROI_ZONE := America/Los_Angeles
+roi:
+	@env -u GH_TOKEN gh auth status >/dev/null 2>&1 || { echo "make roi: gh is not signed in (env -u GH_TOKEN gh auth status); run gh auth login" >&2; exit 1; }
+	@tmp=$$(mktemp -d) && \
+	since=$$(TZ=$(ROI_ZONE) date -v-27d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '27 days ago' +%F) && \
+	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
+	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
+		-prs "$$tmp/prs.json" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
+	.github/scripts/roi-push.sh "$$tmp/roi" && \
+	{ env -u GH_TOKEN gh workflow run pages.yml --ref main || echo "make roi: warning: could not start the Pages workflow; roi.html redraws on its next run" >&2; }
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui

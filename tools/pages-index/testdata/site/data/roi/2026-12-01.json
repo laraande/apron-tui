@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-01",
+  "prs": {"product": 6, "tooling": 2, "docs": 1},
+  "tooling_fix_prs": 1,
+  "lines": {"product_code": 10, "product_test": 20, "tooling": 30, "docs": 40},
+  "cost": {"product": 40000000, "tooling": 30000000, "docs": 0},
+  "prompts": {"product": 40, "tooling": 20, "docs": 0},
+  "sessions": {"product": 1, "tooling": 1, "docs": 0},
+  "chain": {"green": 2, "decision": 0, "chain": 2}
+}

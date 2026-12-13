@@ -1,0 +1,142 @@
+[
+ {
+  "number": 1,
+  "title": "feat(ui): sidebar (M2.2c)",
+  "createdAt": "2026-12-09T10:00:00Z",
+  "mergedAt": "2026-12-10T20:00:00Z",
+  "state": "MERGED",
+  "headRefName": "m2/sidebar",
+  "files": [
+   {
+    "path": "internal/ui/sidebar.go",
+    "additions": 100,
+    "deletions": 10
+   },
+   {
+    "path": "internal/ui/sidebar_test.go",
+    "additions": 200,
+    "deletions": 0
+   },
+   {
+    "path": "internal/ui/testdata/x.golden",
+    "additions": 5,
+    "deletions": 0
+   },
+   {
+    "path": "docs/PLAN.md",
+    "additions": 2,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 2,
+  "title": "fix(hooks): glued #",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": "2026-12-11T05:00:00Z",
+  "state": "MERGED",
+  "headRefName": "fix/hooks-x",
+  "files": [
+   {
+    "path": ".claude/hooks/push-gate.py",
+    "additions": 30,
+    "deletions": 5
+   },
+   {
+    "path": "internal/archtest/x_test.go",
+    "additions": 10,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 3,
+  "title": "docs(backlog): an item",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": "2026-12-11T18:00:00Z",
+  "state": "MERGED",
+  "headRefName": "docs/backlog-x",
+  "files": [
+   {
+    "path": "docs/BACKLOG.md",
+    "additions": 20,
+    "deletions": 0
+   },
+   {
+    "path": "Makefile",
+    "additions": 1,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 4,
+  "title": "chore: still open",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": null,
+  "state": "OPEN",
+  "headRefName": "chore/open",
+  "files": [
+   {
+    "path": "tools/a.go",
+    "additions": 5,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 5,
+  "title": "feat(client, ui): small",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": "2026-12-12T18:00:00Z",
+  "state": "MERGED",
+  "headRefName": "main",
+  "files": [
+   {
+    "path": "internal/client/a.go",
+    "additions": 1,
+    "deletions": 0
+   },
+   {
+    "path": "tools/x.go",
+    "additions": 50,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 6,
+  "title": "refactor(tools): big",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": "2026-12-12T19:00:00Z",
+  "state": "MERGED",
+  "headRefName": "refactor/tools",
+  "files": [
+   {
+    "path": "internal/x.go",
+    "additions": 1,
+    "deletions": 0
+   },
+   {
+    "path": "tools/y.go",
+    "additions": 50,
+    "deletions": 0
+   }
+  ]
+ },
+ {
+  "number": 7,
+  "title": "feat(ui): too late",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "mergedAt": "2026-12-13T09:00:00Z",
+  "state": "MERGED",
+  "headRefName": "m2/late",
+  "files": [
+   {
+    "path": "internal/ui/late.go",
+    "additions": 7,
+    "deletions": 0
+   }
+  ]
+ }
+]
