@@ -1,0 +1,8 @@
+{
+  "product": ["internal/", "cmd/"],
+  "product_exclude": ["internal/archtest/"],
+  "tooling": [".claude/", "tools/", "Makefile", "internal/archtest/", "docs/CHAIN*.md", "docs/review/", "CLAUDE.md"],
+  "product_types": ["feat", "fix", "refactor", "test"],
+  "product_scopes": ["ui", "client", "apron-tui"],
+  "product_title_prefixes": ["M0", "M1"]
+}

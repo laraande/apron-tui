@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui tooling ROI</title>
+{{template "style"}}
+</head>
+<body>
+<div class="wrap">
+{{template "crumbs" .Crumbs}}
+<header class="top"><h1>Tooling ROI</h1><a class="repo" href="https://github.com/{{.Repo}}">{{.Repo}} on GitHub</a></header>
+{{- with .Roi}}
+<p class="lede">Whether the tooling pays for itself: how many product pull requests a week brings, what each costs in tokens and prompts, and how much of the spend goes to the tooling itself. The newest day measured: {{.Last}}.</p>
+<main class="roi">
+<h2>Week by week</h2>
+<div class="scroll">
+<table><thead><tr><th>Measure</th><th class="n">Target</th>{{range .Weeks}}<th class="n">{{.Label}}{{if lt .Days 7}}<br><small>{{.Days}} day{{if ne .Days 1}}s{{end}}</small>{{end}}</th>{{end}}</tr></thead><tbody>
+{{- range .Rows}}
+<tr><td>{{.Name}}</td><td class="n">{{.Target}}</td>{{range .Cells}}<td class="n{{if .Miss}} miss{{end}}">{{.Text}}</td>{{end}}</tr>
+{{- end}}
+</tbody></table>
+</div>
+<p class="key">Weeks run Monday to Sunday, newest first; a week not measured in full says how many of its days were. A value that <em class="miss">misses its target</em> is marked. "—": nothing to divide by.</p>
+<h2>The last 28 days</h2>
+{{- range .Charts}}
+<h3>{{.Title}}</h3>
+<svg class="roi-chart" viewBox="0 0 560 140" role="img" aria-label="{{.Title}}, one bar a day; hover a bar for its numbers">
+<text x="0" y="10">{{.Max}}</text>
+<line x1="0" y1="120" x2="560" y2="120"/>
+{{- range .Bars}}{{$b := .}}
+<g><title>{{.Title}}</title><rect class="hit" x="{{.X}}" y="16" width="{{.W}}" height="104"/>{{range .Segs}}<rect class="{{.Class}}" x="{{$b.X}}" y="{{.Y}}" width="{{$b.W}}" height="{{.H}}"/>{{end}}</g>
+{{- end}}
+{{- range .Ticks}}
+<text x="{{.X}}" y="136">{{.Label}}</text>
+{{- end}}
+</svg>
+<p class="key">{{range .Legend}}<i class="{{index . 0}}"></i>{{index . 1}} {{end}}</p>
+{{- end}}
+<h2>How it is measured</h2>
+<ul class="how">
+<li><b>Cost units</b> weigh a session's tokens by their price next to an input token: input + 1.25 × cache writes + 0.1 × cache reads + 5 × output, over the session and its subagents, each message once.</li>
+<li><b>A pull request's kind</b> comes from its changed lines: product when it changes the product's code or tests (<code>internal/</code> but <code>internal/archtest/</code>, <code>cmd/</code>, <code>go.mod</code>, <code>go.sum</code> and the <code>protocol</code> submodule) and those lines are at least its tooling lines, or are fewer but its title names a product scope (<code>fix(ui): …</code>); otherwise tooling (the chain, hooks, CI, tools, reviews and their docs) when its tooling lines are at least its docs lines; otherwise docs. A pull request counts on the day it merged.</li>
+<li><b>A session's kind</b> is the kind of the pull requests whose branches it names most; a session naming none is docs. A session counts, with its cost and prompts, on the day it started.</li>
+<li><b>A prompt</b> is a message the user typed, not a tool result, a <code>/clear</code>, a command's output or a notice from the harness.</li>
+<li><b>A chain run's outcome</b> is read from its retro: green when the outcome starts with "Green", stopped for a decision when it says the run needs a decision or the user, and otherwise stopped by the chain itself. A second retro of the same run is not counted again.</li>
+<li><b>Tooling PRs that fix tooling</b>: tooling pull requests whose title is a fix (<code>fix(…): …</code>, <code>fix: …</code> or <code>fix!: …</code>).</li>
+</ul>
+<p class="quiet">The numbers come from the maintainer's machine, where the session transcripts and the chain's retros are: <code>make roi</code> measures the last 28 days and adds them to the site (only dates and counts, never any text). The exact rules: <a href="https://github.com/{{$.Repo}}/blob/main/tools/roi/main.go"><code>tools/roi</code></a>.</p>
+</main>
+{{- end}}
+</div>
+</body>
+</html>

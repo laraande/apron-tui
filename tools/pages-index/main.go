@@ -8,7 +8,10 @@
 // when there are any, with the ones open pull requests propose; and on
 // main, health.html, the repo's health from the days' numbers the site
 // keeps in data/health and the reviews of -health (docs/health), with a
-// page per review in health/; and on main, a link to the hand checks
+// page per review in health/; and on main, roi.html, the tooling ROI
+// scorecard and charts, from the days' numbers that tools/roi measures on
+// the maintainer's machine and `make roi` adds to the site's data/roi
+// (no data, no page); and on main, a link to the hand checks
 // that tools/handcheck publishes under handcheck/, when there are some.
 // Every page has a breadcrumb trail, and the site's copy of each mockup gets
 // one as a bar after <body> (the files in docs/mockups are left as they
@@ -192,6 +195,13 @@ func run(args []string) error {
 			return err
 		}
 		pg.Health = buildHealth(days, reviews)
+		// The tooling ROI page: the days' numbers `make roi` adds to the
+		// site from the maintainer's machine.
+		roiDays, err := loadRoi(*site)
+		if err != nil {
+			return err
+		}
+		pg.Roi = buildRoi(roiDays)
 		pg.HandChecks = hasHandChecks(*site)
 	}
 	type file struct {
@@ -214,8 +224,9 @@ func run(args []string) error {
 	if *preview == 0 {
 		// The health pages are main's docs/health and the site's numbers
 		// as they are now: a review renamed or removed takes its page with
-		// it, and with neither there is no health page.
-		for _, p := range []string{"health", "health.html"} {
+		// it, and with neither there is no health page. The tooling ROI
+		// page, likewise, is the site's data/roi as it is now.
+		for _, p := range []string{"health", "health.html", "roi.html"} {
 			if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
 				return err
 			}
@@ -226,6 +237,9 @@ func run(args []string) error {
 		for _, r := range pg.Health.Reviews {
 			files = append(files, file{page: "review", out: filepath.Join("health", r.Name+".html"), review: r})
 		}
+	}
+	if pg.Roi != nil {
+		files = append(files, file{page: "roi", out: "roi.html"})
 	}
 	for _, f := range files {
 		pg.Review, pg.Month = f.review, f.month

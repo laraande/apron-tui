@@ -529,6 +529,7 @@ type Page struct {
 	Proposed []Proposed // main's pages only
 	Crumbs   []Crumb    // the trail of the page being drawn
 	Health   *Health    // main's pages only, when there are numbers or reviews
+	Roi      *Roi       // main's pages only, when the site has tooling ROI numbers
 	Review   *Review    // the review page being drawn
 	Month    *Month     // the journal's month page being drawn
 	// HandChecks: the site has the hand checks that tools/handcheck
@@ -547,7 +548,7 @@ func reviewLabel(r *Review) string {
 	return strings.TrimPrefix(r.Title, "Repo health review: ")
 }
 
-// render draws page name ("journal", "plan", "mockups", "health",
+// render draws page name ("journal", "plan", "mockups", "health", "roi",
 // "review" or "month") of p.
 func render(name string, p Page) ([]byte, error) {
 	p.Crumbs = trail(p.Preview, name, "")

@@ -287,30 +287,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
 
-### The gates join backslash line breaks in heredocs as bash doesn't
-
-- **Kind:** bug
-- **What goes wrong:** the push, PR and approve gates join every
-  backslash-newline before they drop heredoc bodies
-  (`pr_gate.normalize`, `push-gate.py`'s and `approve-gate.py`'s own
-  join), also in the body of a heredoc whose word is quoted, where bash
-  joins nothing. A body line ending in `\` then swallows the end line
-  (`cat <<'EOF'` / `x\` / `EOF` / `git push --force origin main` /
-  `EOF`): the gate drops the push as body, and bash runs it. And
-  pr-gate joins with a space where bash joins with nothing, so in an
-  unquoted heredoc an end line split as `E\` / `OF` is the end in
-  bash, but pr-gate reads `E OF` and drops a `gh pr create` after it.
-- **Where seen:** while fixing `fix/gates-heredoc-ends` (2026-12-13),
-  on code already in `main`; checked with push-gate.sh and bash 3.2,
-  not seen in a run. The pr-gate case: the code review of that branch.
-- **Severity:** medium: a gate that should refuse a push lets it
-  through, though only after a quoted heredoc with a body line that
-  ends in a backslash, or (pr-gate) an end line split by one.
-- **Fix:** a hand PR (`.claude/hooks/`): join backslash line breaks
-  while reading heredocs, as the audit's `_strip_heredocs` does: not in
-  a quoted heredoc's body, and in an unquoted one's with nothing
-  between, so that the joined line is the end when it equals the word.
-
 ### The gates misread a `)` that closes no group inside `$(...)`
 
 - **Kind:** bug
@@ -330,25 +306,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR (`.claude/hooks/`): track `case` … `esac` and
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
-
-### The PR gate ends a line at a `#` that shlex unquoted
-
-- **Kind:** bug
-- **What goes wrong:** `commands()` in `.claude/hooks/pr-gate.py` stops
-  reading a line at any shlex token that starts with `#` after shlex
-  took its quotes and escapes out, so `\#x` and `""#x` end the line
-  there. Bash and zsh read each as the word `#x` and run the rest:
-  `echo \#x; gh pr ready 1` and `echo ""#x; gh pr ready 1` pass the
-  gate. The push gate is not affected (its `clean()` keeps them).
-- **Where seen:** the security review of `fix/gates-glued-hash`
-  (2026-12-13), with the hook and bash and zsh; on code already in
-  `main`. Not seen in a run.
-- **Severity:** medium: a PR readied or opened before its checks, but
-  only after a quoted or escaped `#`, which agents rarely write.
-- **Fix:** a hand PR (`.claude/hooks/`): find the comment's start on
-  the raw line (`glued_hash` already finds it: return its position)
-  and cut the line there before shlex, with no `startswith("#")`
-  break, with a test for each form above.
 
 ### The gates misread `$'...'` quoting
 
@@ -474,6 +431,84 @@ the entry itself. An entry is removed in the PR that fixes it.
   them, and let an email domain match run to the row's end, with a
   test each; the dot case only if a way to tell a cut
   from a whole host appears.
+
+### The PR gate's comment rule misses some shell forms
+
+- **Kind:** bug
+- **What goes wrong:** pr-gate's `glued_hash` (`.claude/hooks/pr-gate.py`)
+  finds where a line's comment starts, and `commands()` drops the rest
+  of the line, but these forms end or skip the comment where it does
+  not: a comment inside backquotes ends at the closing backquote
+  (``echo `true #x`; gh pr ready 1``); quotes inside `"$(...)"` and
+  `"${...}"` start a new context (`echo "$(echo " #")"; gh pr ready
+  1`, `echo "${x#"} #"}"; gh pr ready 1`); and in arithmetic, a `#`
+  is no comment: `(( 1 > #x ))` in bash and zsh, `$((#x))` and
+  `(( ##a ))` in zsh. In each, bash or zsh runs the `gh` the gate
+  never sees. The second reading the gate walks (each line split whole
+  by shlex, as before the cut) misses them too.
+- **Where seen:** the code and security reviews of
+  `fix/pr-gate-shlex-hash` (2026-12-13), checked with bash and zsh; on
+  code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through; the `"$(...)"` form is the usual commit-message shape.
+- **Fix:** a hand PR (`.claude/hooks/`): in `glued_hash`, track a
+  backquote and a `$(` or `${` inside double quotes as frames, as
+  `strip_heredocs` tracks openers, and read `((` and `$((` as
+  arithmetic; or refuse as unparsed a line with a `#` inside
+  backquotes, `"$(`, `"${`, `((` or `$((` that mentions gh. A test per
+  form.
+
+### The PR gate refuses a line-start comment that holds a quote
+
+- **Kind:** bug
+- **What goes wrong:** `strip_heredocs` (`.claude/hooks/pr-gate.py`)
+  starts each line with `closed = -1`, so a `#` in the first column
+  counts as one right after a `)`, and a comment there that holds a
+  quote is refused as "a # after a )": `# it's checked` followed by a
+  `gh pr ready 1` line is refused even after the ready check passed.
+- **Where seen:** the re-check of `fix/pr-gate-shlex-hash`'s review fixes
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: it fails closed, and the command can be run without
+  the comment.
+- **Fix:** a hand PR (`.claude/hooks/`): start each line with `closed`
+  at a value no `i - 1` can take (such as `-2`), with a test.
+
+### approve-gate misses a split word in a script piped into a shell
+
+- **Kind:** bug
+- **What goes wrong:** for a shell that reads its script from a pipe
+  or a heredoc (`sh <<'EOF'`, `echo ... | sh`), approve-gate
+  (`.claude/hooks/approve-gate.py`, `approves()`) looks for approve in
+  the raw command, with no line breaks joined. So `sh <<'EOF'`,
+  `make appr\`, `ove`, `EOF` passes, and bash and zsh both run
+  `make approve`; so do `echo make ap\`, `prove | sh` and
+  `echo ap\`, `prove | xargs make` (its xargs check also reads the raw
+  text). Its docstring promises refusal for a backslash line break and
+  for a shell reading a pipe or heredoc, but not for both.
+- **Where seen:** the code and security reviews of PR #266
+  (2026-12-13), by running the hook; the same on main.
+- **Severity:** low: the gate guards against a skipped step, not an
+  attacker, and the form is unlikely by accident.
+- **Fix:** a hand PR (`.claude/hooks/`): there, check
+  `mentions(raw) or mentions(<raw with every line break joined>)`, as
+  `command_approves` does after a parse failure.
+
+### `make roi` counts a pull request of over 100 files on its first 100
+
+- **Kind:** bug
+- **What goes wrong:** `gh pr list --json files` gives at most 100 of
+  a pull request's files, so `tools/roi` counts a bigger one's lines,
+  and picks its kind, from part of them. Since #268 the tool warns on
+  stderr for each one (`roi: pull request #N lists 100 of its M
+  files`), but the numbers pushed still use the 100.
+- **Where seen:** the code review of `chore/roi-scorecard`
+  (2026-12-13): #193 has 112 changed files and lists 100.
+- **Severity:** low: few pull requests pass 100 files, and each run
+  names them.
+- **Fix:** a hand PR (`Makefile`, `tools/roi`): for each pull request
+  whose `changedFiles` is more than its listed files, `make roi` fetches
+  the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
+  and the tool reads it in place of gh's.
 
 ## Before the first release
 
@@ -2036,6 +2071,72 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
+
+### Script worktree cleanup after merge
+
+- **Kind:** chore
+- **What:** a worktree is made by a script (`make worktree`, through
+  `.claude/chain/worktree.py add`), but removed by the agent following
+  `.claude/skills/handoff/SKILL.md`, "Finish what a merge leaves": it
+  checks the tree is clean, removes the worktree (`--force` only then,
+  since the submodule makes git refuse), removes the local branch, and
+  fast-forwards the main checkout's `main` when it is on `main`, clean,
+  and no other session works there. The checks are the same each time,
+  and a forced remove of a tree that only looks clean loses work. A
+  worktree whose session ended before its PR merged has no merge watch
+  to run that step, and is left for someone to remove by hand. Asked
+  for by the user 2026-12-13, while cleaning up after #265.
+- **Proposal:**
+  1. `worktree.py done <branch>` (and `make worktree-done
+     BRANCH=<branch>`), run from the main checkout with its own copy of
+     the script (as `make merge-drivers` is), refusing to run from
+     inside the worktree it would remove. It refuses unless:
+     - the branch's PR has merged, read from GitHub at the time of the
+       check (`gh`); when `gh` fails (no auth, `GH_TOKEN` set, no
+       network) it refuses and names the error;
+     - the local branch tip is the PR's head commit as GitHub reports
+       it, so no commit is left unpushed;
+     - the tree and each submodule have no changes, untracked files
+       counted; ignored files are listed before the remove, since
+       `--force` deletes them;
+     - the worktree is not locked (`git worktree lock`, below).
+
+     Then it removes the worktree and deletes the local branch. It does
+     not fast-forward the main checkout's `main`, since it can't tell
+     whether another session works there: it prints the `git -C <main
+     checkout> pull --ff-only` line when that checkout is on `main` and
+     clean (otherwise why not), and handoff runs it after its own check.
+     A step that fails after the remove is named on stderr, with what
+     is left, and the exit is non-zero, as `add` reports a failed
+     rollback. "Finish what a merge leaves" calls it; pr-ready's merge
+     watch already runs the handoff skill on `MERGED`, so that covers
+     the sessions still running.
+  2. A lock for live sessions: `worktree.py add` locks the new worktree
+     (`git worktree lock --reason "<session>"`), and handoff unlocks it
+     before `done`; a session that ends without handoff leaves the lock,
+     which a person clears (`git worktree unlock`) once they know the
+     session is gone.
+  3. `worktree.py prune` (`make worktree-prune`): for the session-ended
+     case. It looks only at worktrees with a branch (never a detached
+     `worktree.py scratch` checkout or the main checkout), runs each
+     through the checks of 1, and removes those that pass after the user
+     confirms each one; it lists the others and why it kept them.
+     `/maintain` shows what it would offer, read only.
+
+  No Claude Code hook removes anything: the merge happens on GitHub, out
+  of any tool call's sight, and a SessionStart hook could remove a
+  worktree another session is still working in. A hook may at most
+  report what `prune` would offer.
+- **Why later:** its own tooling change, queued for the tools sessions.
+- **Done when:** `done` and `prune` exist with tests: a dirty tree, an
+  untracked file, a dirty submodule, an unpushed commit, a locked
+  worktree, an open or closed PR, `gh` failing, and a run from inside
+  the target are each refused or kept with the reason; ignored files are
+  listed; the main checkout not on `main` or dirty still removes the
+  worktree, with the reason no pull line is printed; a failure after
+  the remove is reported with what is left; scratch worktrees are never
+  offered. `worktree.py add` locks, handoff unlocks and calls `done`, and
+  `/maintain` lists what `prune` would offer.
 
 ## When the phone can reach the Pi
 

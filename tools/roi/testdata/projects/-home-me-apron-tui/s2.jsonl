@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-12-11T06:00:00Z","message":{"role":"user","content":"look at fix/hooks-x and fix/hooks-x, not m2/sidebar, on main"}}
+{"type":"assistant","timestamp":"2026-12-11T06:00:10Z","message":{"id":"msg_3","role":"assistant","usage":{"output_tokens":2},"content":[{"type":"text","text":"ok"}]}}

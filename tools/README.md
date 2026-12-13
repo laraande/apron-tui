@@ -11,7 +11,9 @@ are not part of apron-tui.
   from `docs/PLAN.md`; the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
   `repo-health` measures each day, kept on the site under
-  `data/health/`) with a page for each review in `docs/health`.
+  `data/health/`) with a page for each review in `docs/health`, and
+  the tooling ROI page (`roi.html`, from the days' numbers `roi`
+  measures, kept on the site under `data/roi/`).
   Each page has a breadcrumb trail, and the site's copy of each mockup
   gets one as a bar after `<body>`; the files in `docs/mockups` are left
   as they are.
@@ -21,6 +23,15 @@ are not part of apron-tui.
   accounts, rooms and messages, runs the client in rex panes, and checks
   what they show. The project file `handcheck/handcheck.conf` holds what
   is specific to apron-tui and aprond.
+
+- `roi`: measures, day by day, what the work cost and delivered (merged
+  pull requests and changed lines by kind, Claude Code sessions' cost
+  units and prompts by kind, chain run outcomes) and writes each day's
+  numbers as JSON, with no text from its inputs, for the tooling ROI
+  page. Its inputs, the session transcripts and the chain's retros, are
+  only on the maintainer's machine: `make roi` runs it there, with the
+  repository's paths and title rules in `.github/roi-kinds.json`, and
+  `.github/scripts/roi-push.sh` puts the days on the site.
 
 - `repo-health`: measures a checkout the way `docs/health/README.md`
   says (lines by type, tests per line, clones and complexity) and writes

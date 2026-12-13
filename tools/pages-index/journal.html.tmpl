@@ -86,6 +86,13 @@
  <p style="margin-top:8px"><a href="health.html">Repo health →</a></p>
 </section>
 {{- end}}
+{{- with .Roi}}
+<section>
+ <h2>Tooling ROI</h2>
+ <p>What each product pull request costs, and how much goes to the tooling, week by week.</p>
+ <p style="margin-top:8px"><a href="roi.html">Tooling ROI →</a></p>
+</section>
+{{- end}}
 {{- if .HandChecks}}
 <section>
  <h2>Hand checks</h2>

@@ -49,6 +49,11 @@
 #                        a preview publish writes the preview's own pages
 #                        (a pull request's tool never writes the site's
 #                        front pages)
+#
+# The site's data/ keeps what the pages are drawn from between runs:
+# data/health/ (above), data/ci-jobs.json (above) and data/roi/, the
+# tooling ROI numbers that .github/scripts/roi-push.sh pushes from the
+# maintainer's machine (`make roi`); main's tool draws roi.html from them.
 set -euo pipefail
 
 remote=${PAGES_REMOTE:-origin}

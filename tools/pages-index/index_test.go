@@ -522,7 +522,7 @@ func TestGolden(t *testing.T) {
 	for _, f := range []string{"index.html", "plan.html", "mockups/index.html",
 		"pr-preview/pr-44/index.html", "pr-preview/pr-44/plan.html", "pr-preview/pr-44/mockups/index.html",
 		"mockups/m2.2a-render.html", "pr-preview/pr-44/mockups/m2.2b-shell.html",
-		"health.html", "health/2026-12-04-m2.2.html",
+		"health.html", "health/2026-12-04-m2.2.html", "roi.html",
 		"journal/2026-12.html", "pr-preview/pr-44/journal/2026-11.html"} {
 		got, err := os.ReadFile(filepath.Join(site, f))
 		if err != nil {
