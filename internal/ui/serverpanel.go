@@ -27,8 +27,8 @@ const (
 
 // panelPos is where the panel is scrolled: at the log's end, which it
 // follows; or with row (a row of the top, seq < 0) or row off of the log
-// entry seq (serverLog.dropped counts) first on the page, so that the
-// same lines stay while entries come and go (B10).
+// entry seq (logEntry.seq) first on the page, so that the same lines stay
+// while entries come and go (B10; a welcome's removal, slice M2.4e2 B3).
 type panelPos struct {
 	end      bool
 	row      int
@@ -132,8 +132,9 @@ func (m *Shell) serverKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 }
 
 // panelTop is the page's first row, for refs and the furthest it scrolls:
-// maxTop at the end; else the row it keeps, or, once the ring dropped the
-// entry it kept, the oldest entry's first row.
+// maxTop at the end; else the row it keeps, or, once the entry it kept is
+// gone (the ring dropped it, or a welcome replaced it, slice M2.4e2 B3),
+// the first row of the next entry.
 func (m *Shell) panelTop(refs []panelRef, maxTop int) int {
 	p := m.panelPos
 	if p.end {
@@ -142,21 +143,21 @@ func (m *Shell) panelTop(refs []panelRef, maxTop int) int {
 	if p.seq < 0 {
 		return min(p.row, maxTop)
 	}
-	top, first := -1, -1
+	top, next := -1, -1
 	for i, r := range refs {
-		if r.seq < 0 {
+		if r.seq < p.seq {
 			continue
 		}
-		if first < 0 {
-			first = i
-		}
-		if r.seq > p.seq || r.seq == p.seq && r.off > p.off {
+		if r.seq > p.seq {
+			next = i
 			break
 		}
-		top = i
+		if top < 0 || r.off <= p.off {
+			top = i
+		}
 	}
 	if top < 0 {
-		top = first
+		top = next
 	}
 	if top < 0 {
 		top = maxTop
@@ -334,7 +335,7 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 	now := m.clock()
 	textW := max(w-logTimeW, 1)
 	for j, e := range s.log.entries {
-		seq := s.log.dropped + j
+		seq := e.seq
 		at := e.at.In(m.zone())
 		// A separator between days, and before the first entry when it
 		// is not today's, as the message pane draws them.

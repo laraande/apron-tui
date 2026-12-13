@@ -15,7 +15,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
-	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -157,9 +156,14 @@ type server struct {
 	// was shown for (states.go).
 	guest         bool
 	warnedVersion int
-	// lastErr is the latest server error without a request (N93), raw
-	// and prefixed, kept while the server has no room to show it in.
+	// lastErr is the latest server error without a request (N93),
+	// sanitized and prefixed: the server's reason until the next
+	// connection starts (slice M2.4e2, B5).
 	lastErr string
+	// conns counts the server's connections in this run (a Connecting
+	// each): its welcome goes to the status bar on the first only
+	// (notices.go, slice M2.4e2 B3).
+	conns int
 	// conn is what the status bar says of the connection (connstate.go).
 	conn connWords
 	// log is the server's log (serverlog.go, slice M2.4e1), kept across
@@ -352,10 +356,8 @@ type Shell struct {
 	// current room's layout, where it is scrolled and what is selected,
 	// and the notices' arrival count.
 	panes map[roomRef]*paneData
-	// held are the room-less notices of a server that has no room to show
-	// them in yet, such as the welcome before sign-in (B.1, N89).
-	held map[int][]proto.Message
-	// preAuth: the server's connection has not signed in yet.
+	// preAuth: the server's connection has not signed in yet; a notice
+	// without a room then is its welcome (notices.go, slice M2.4e2 B3).
 	preAuth map[int]bool
 	lay     *paneLayout
 	pv      paneView
@@ -680,6 +682,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.history.moveRoomless(m.servers[msg.i].addr, r.id)
 	}
 	m.paneEvent(msg.i, msg.ev)
+	m.noticeEvent(msg.i, msg.ev)
 	m.stateEvent(msg.i, msg.ev)
 	s := &m.servers[msg.i]
 	switch ev := msg.ev.(type) {

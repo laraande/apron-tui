@@ -103,7 +103,8 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		}
 		// N79, N93: N79's problem first, then the state's reason (a
 		// waiting, signed out or disconnected server's, B1, B7 of slice
-		// M2.4d), then N93's error until it is placed in a room (B8).
+		// M2.4d), then N93's error until the next connection starts (B8;
+		// slice M2.4e2, B5).
 		why := cmp.Or(s.problem, m.stateReason(*s), s.lastErr)
 		left.reason = sanitize.Line(why)
 		if m.waiting(*s) {

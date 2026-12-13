@@ -603,24 +603,37 @@ Per room, `R` is my read cursor, a `message_id`:
 | Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
 | Drafts, input history | yes | no | |
 
-Notices without a room:
+Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 
-- A notice without `room_id` (A.1) goes to a per-server notice log and to the
-  status bar, so that it shows even before any room exists.
+- A notice without `room_id` (A.1), with a `room_id` that is not a valid
+  id, or with one that is not a room of the sidebar goes to the server's
+  log (D§8.13) and to the status bar, so that it shows even before any
+  room exists. It is never put in a room, and no pane is made for it
+  (N89). Its entry is `<sender>: <text>`: the sender ID through
+  `sanitize.Ident`, the text through `sanitize.Line` (markdown shows its
+  source), or without text the embeds' labels in brackets.
 - An error from the server that replies to no request (no `id`, §1.1) is
-  shown the same way, as `server error: <message>`, the message through
-  `sanitize.Line`. The prefix is ours, so that server text under the
-  `apron-tui` mark never reads as one of the client's own notices (D§9.2).
-  It is shown also when the server then closes the connection (§1.1): the
-  close's reason is the close code and the close frame's own text, never
-  the error's message. Until the notice log (M2.4) it is a local notice
-  placed by N93. An id-less `denied` ends the session (D§5.5); its
-  message is the status bar's reason.
+  logged as `server error: <message>`, the message through
+  `sanitize.Line`. The prefix is ours, so that server text never reads as
+  one of the client's own notices (D§9.2). It is logged when it comes, so
+  it sits above the lines of a close that follows it (§1.1): the close's
+  reason is the close code and the close frame's own text, never the
+  error's message. The latest is also the server's reason, after N79's
+  problem and the state's reason, in the status bar or on its sidebar
+  row, until the next connection starts. The sidebar has no row for a
+  wait's or a close's reason, so there the error shows while the server
+  waits or is disconnected (the user, 2026-12-13). It is never put in a
+  room or the status bar's notice slot (N93). An id-less `denied` ends
+  the session (D§5.5); its message is the status bar's reason.
 - The notice that a server sends before `auth` on each connection (B.1)
-  **replaces** the one from the previous connection instead of piling up.
+  **replaces** the ones from the server's earlier connections in the log,
+  instead of piling up, and goes to the status bar only on the server's
+  first connection in the run.
 - A logged `~server` notice whose room is not in the sidebar (A.1: it reaches
-  every user "whether or not they joined it") is applied to the store, and is
-  also shown in the notice log and as a local notice in the room in view (N22).
+  every user "whether or not they joined it") is applied to the store. Its
+  first install is logged and goes to the status bar; an edit, move or
+  delete of it logs nothing, and it is not shown in the room in view
+  (N22).
 
 **No message cache on disk** (decision 2). A durable cache would have to
 follow redaction (§4.4) and retention (§4.3.3) for records that the server
@@ -729,8 +742,9 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
   alone. The sidebar heading keeps
   `signed out · Enter to sign in`.
 - The reason slot takes N79's problem first, then the state's reason
-  (waiting, signed out, disconnected), then a server error that waits
-  for a room (N93). Connecting, signing in, syncing and live give no
+  (waiting, signed out, disconnected), then the server's latest error
+  without a request, until the next connection starts (N93; slice
+  M2.4e2). Connecting, signing in, syncing and live give no
   reason of their own. Only the current server is shown: the sidebar
   has no countdown.
 
@@ -2875,7 +2889,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Event | Text | Key |
 |---|---|---|
 | Command error, permission error (`forbidden` on edit, delete, join, post) | `"/edit" refused: <message>`, the server's `message` sanitized after a prefix of ours that names the command (D§9.2). A failed command's text returns to the input. | - |
-| Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else where a room-less notice goes (D§4.6). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
+| Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else in the server log, as an error that replies to no request is (D§4.6, N93). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
 | Request timed out | `"/kick" timed out — R retry` | `R` |
 | History failure | `history unavailable: <message> — R retry`, as well as the failure row (D§4.4): the row marks where messages may be missing, the notice gives the server's reason and stays near the input. `R` works on either (M2.2e mockup). | `R` |
 | Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
@@ -4575,11 +4589,12 @@ Recovery is built and proven headless first, then the shell on top.
 - Every error the server sends reaches the user (D§4.6, D§8.5): a
   `client` fakeserver test sends errors without `id` (one followed by a
   close) and gets a `Notice` for each but `denied`; a `ui` test with the
-  fake client shows a `Notice` as `server error: <message>`, sanitized,
-  where N93 places it, with a message that imitates a client notice
-  (`now signed in as @x`); an error reply with a code the client does
-  not know, to a `message` post, fails its row with the server's message
-  (D§5.4); an id-less `denied` is the signed-out reason in the status bar.
+  fake client logs a `Notice` as `server error: <message>`, sanitized,
+  and shows it as the server's reason (N93), with a message that
+  imitates a client notice (`now signed in as @x`); an error reply
+  with a code the client does not know, to a `message` post, fails its
+  row with the server's message (D§5.4); an id-less `denied` is the
+  signed-out reason in the status bar.
 - **By hand in rex:** a 60-column split; kill the network for two minutes and
   for a day; sign in from inside the UI and cancel it; type on the phone
   keyboard; swipe to scroll and tap to select on the phone; put the phone app
