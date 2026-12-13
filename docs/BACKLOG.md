@@ -280,6 +280,46 @@ the entry itself. An entry is removed in the PR that fixes it.
   the account changes, or give the hook the room id; count the
   `NewestFrom` walk in the unread work bound.
 
+### The push and PR gates misread where some heredocs end
+
+- **Kind:** bug
+- **What goes wrong:** the gates drop heredoc bodies before looking
+  for `git push` and `gh pr` commands, with `pr_gate.HEREDOC`
+  (`.claude/hooks/pr-gate.py`, also used by `push-gate.py` and
+  `approve-gate.py`). It takes only the first plain part of the end
+  word, so for `cat <<A"B"` it drops every line up to a later line `A`,
+  past bash's real end at `AB`, and a `git push` in between is never
+  seen. The run audit reads these words as bash does since
+  `fix/audit-heredoc-ends`; the gates, which enforce, still don't.
+- **Where seen:** the code review of `fix/audit-heredoc-ends`
+  (2026-12-13, finding 6), on code already in `main`; checked with
+  bash 3.2, not seen in a run.
+- **Severity:** medium: a gate that should refuse a push lets it
+  through, though only for a word quoted in part, which agents rarely
+  write.
+- **Fix:** a hand PR (`.claude/hooks/`): read the word with the audit's
+  rules (whole word, quotes removed, exact end line, and no heredoc for
+  a word it can't read exactly), or refuse a command whose heredoc word
+  isn't plain.
+
+### The run audit misreads a heredoc inside a command substitution
+
+- **Kind:** bug
+- **What goes wrong:** when a heredoc opens inside `$(...)` or
+  backquotes, bash ends its body at a line that starts with the word
+  followed by the closer (`EOF)`, ``EOF` ``), and gives it no body when
+  the closer is on the opener's line (`echo $(cat <<EOF)`). The audit
+  waits for a bare `EOF` line, so it drops the commands after the real
+  end as body (`x=$(cat <<EOF` / `body` / `EOF)` / `git push`).
+- **Where seen:** the code review of `fix/audit-heredoc-ends`
+  (2026-12-13, finding 9), on code already in `main`; checked with
+  bash 3.2, not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, and the
+  form is rare in agents' commands.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): when an opener is
+  inside an open `$(` or backquote, end the body at a line that starts
+  with the word and the closer, and give a heredoc whose substitution
+  closes on its own line no body.
 ### A failed write inside a server's `retry_after` wait skips the wait
 
 - **Kind:** bug

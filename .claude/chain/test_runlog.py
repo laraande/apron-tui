@@ -1643,8 +1643,69 @@ class AuditTest(Base):
         self.assertLess(time.monotonic() - t, 5)
 
     def test_here_strings_and_shifts_are_not_heredocs(self):
-        self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")
-        self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view"])
+        # $[1<<2]: old-style arithmetic (and <<2, a heredoc in bash, starts
+        # none here).
+        self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view", "echo $[1<<2]\ngh pr merge 3")
+        self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view", "gh pr merge 3"])
+
+    def test_heredoc_ends_where_bash_ends_it(self):
+        # BACKLOG Bugs "The run audit misreads where some heredocs end":
+        # the end word is the whole word after <<, its quotes removed, and
+        # quoted if any part of it is; a body line ends the heredoc only
+        # when it equals the word (after leading tabs, for <<-). Each case
+        # checked with bash 3.2: the body's E or ` EOF` line is no end, so
+        # the ' in it's is body text and the push after EOF runs.
+        push = "git push origin HEAD"
+        for c in ['cat <<E"OF"\nE\nit\'s\nEOF\n%s' % push, 'cat <<"E"OF\nE\nit\'s\nEOF\n%s' % push,
+                  "cat <<E\\OF\nE\nit's\nEOF\n%s" % push, "cat <<E'O'F\nE\nit's\nEOF\n%s" % push,
+                  "cat <<END-1\nEND\nit's\nEND-1\n%s" % push,
+                  "cat <<EOF\n EOF\nit's\nEOF\n%s" % push, "cat <<EOF\nEOF \nit's\nEOF\n%s" % push,
+                  "cat <<-EOF\n EOF\nit's\n\t\tEOF\n%s" % push,
+                  # Cut by a backslash-newline more than 4096 characters
+                  # after its <<: still a heredoc, cheaply.
+                  "cat << \\\n" + " \\\n" * 4100 + "EOF\nE\nit's\nEOF\n" + push,
+                  "cat <<" + " \\\n" * 4100 + "EO\\\nF\nE\nit's\nEOF\n" + push]:
+            with self.subTest(c[:40]):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c[:40])
+        # A word quoted in part is quoted: its body joins no lines, so the
+        # first EOF ends it and the push is the second heredoc's body.
+        for c in ['cat <<E"OF"\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ' % push, "cat <<E\\OF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_heredoc_word_reading_hides_no_command(self):
+        # Bash 3.2 runs the push after each of these (checked): a << that
+        # starts no heredoc here (in backticks, arithmetic or ${...}, or a
+        # word that starts with a digit or holds an unquoted $ or backquote,
+        # whose end the audit can't read exactly) must hide no line. {{ }}:
+        # literal braces through command_flags' format.
+        push = "git push origin HEAD"
+        for c in ["x=`cat <<EOF`\necho R1\nEOF\n", "s=(1);echo $[s[0]<<2]\n", "echo $[ $[1] << 2 ]\n",
+                  "echo $[1\\\n<<2]\n", "echo $[1\n<<2]\n", "echo $(( (1+(2))<<3 ))\n", "echo $((1\n<<2))\n",
+                  "echo ${{s#<<}}\n", "echo ${{s//<</y}}\n", "echo ${{s:-<<}}\n", "echo ${{s#<<abc}}\n",
+                  "cat <<$(x)\nhi\n$(x)\n", "cat <<`a b`\nhi\n`a b`\n", "cat <<${{x:-a b}}\nhi\n${{x:-a b}}\n",
+                  "cat <<$'EOF'\nhi\nEOF\n", "cat <<a$b\nhi\na$b\n", "X=1; echo $[1<<X]\n",
+                  # Quotes in ${...} and $[...]: a } or ] in them closes
+                  # nothing, and a << after them is still inside.
+                  "x=; echo ${{x:-'}}'}}\n", "x=1; echo $[ \"$x\" << y ]\n", "echo $[ '1' << x ]\n",
+                  "x=; echo ${{x:-'a'<<EOF}}\n", "x=; echo ${{x:-\\a<<EOF}}\n",
+                  # Nested parentheses in arithmetic.
+                  "x=1; echo $(( (1+(2))<<x ))\n", "x=1; echo $(( $((1)) << x ))\n",
+                  "x=1; ((y=(x)<<x)); echo $y\n",
+                  # Open at a backslash-newline though a )) is on the line.
+                  'X=1; echo $(( $(echo "))") + \\\n2 << X ))\n', "X=1; echo $(( $((1)) + \\\n2 << X ))\n",
+                  # A ] or } in backquotes closes nothing.
+                  "X=1; echo $[ `echo 1 ]` <<X ]\n", "x=; echo ${{x:-`echo }}`<<X}}\n"]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c + push), [push], c)
+        # An opener cut by many backslash-newlines inside quoted parts costs
+        # a scan of each part, not a rescan of the word so far.
+        import time
+        for c in ["cat <<" + "'a'\\\n" * 20000, "cat <<" + "\\a\\\n" * 20000, 'cat <<"' + "a\\\n" * 20000 + '"']:
+            with self.subTest(c[:12]):
+                t = time.monotonic()
+                self.command_flags("builder 1", c + "\nbody\n" + push)
+                self.assertLess(time.monotonic() - t, 5)
 
     def test_each_call_starts_in_the_agents_cwd(self):
         # Each Bash call of a subagent starts where the agent started: a cd
