@@ -496,6 +496,9 @@ func TestScrubberHostDomainCut(t *testing.T) {
 		"[HOST.corp-\nother] ~ %",                        // the rest elsewhere
 		"HOST.corp-secret.",                              // up to the last label
 		"HOST.c",                                         // one letter of it
+		"me@HOST.corp-sec... ~ %",                        // cut with three dots
+		"HOST.corp-secret...",                            // up to the last label, three dots
+		"at HOST.corp-sec. Next",                         // a full stop after it
 	} {
 		if l := s.leaks("log.txt", in); !namesMachine(l) {
 			t.Errorf("leaks(%q): %q", in, l)
@@ -510,6 +513,30 @@ func TestScrubberHostDomainCut(t *testing.T) {
 	}
 	if l := s.leaks(s.screens[0].where, s.screens[0].text); !namesMachine(l) {
 		t.Errorf("leaks of %q: %q", s.screens[0].text, l)
+	}
+}
+
+// A domain cut short after a short name the redaction leaves (a stock
+// one, or one under 3 characters) is refused too, in any case; a part
+// that is a generic domain on its own (HOST.home, for a domain that
+// starts with home.) says nothing private and is no leak of the name
+// (the address check may refuse it on its own).
+func TestScrubberHostDomainCutHostsVary(t *testing.T) {
+	for _, c := range []struct {
+		hosts     []string
+		cut, kept string
+	}{
+		{[]string{"mac.corp-secret.net"}, "me Mac.corp-sec… ~ %", "me Mac.corp-other ~ %"},
+		{[]string{"ab.corp-secret.net"}, "me AB.corp-sec... ~ %", "see ab.lan"},
+		{[]string{"build-box.home.example.com", "build-box"}, "HOST.home.exa…", "ws://HOST.home:8080"},
+	} {
+		s := &scrubber{hosts: c.hosts, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+		if l := s.leaks("log.txt", c.cut); !namesMachine(l) {
+			t.Errorf("hosts %q: leaks(%q): %q", c.hosts, c.cut, l)
+		}
+		if l := s.leaks("log.txt", c.kept); namesMachine(l) {
+			t.Errorf("hosts %q: leaks(%q): %q", c.hosts, c.kept, l)
+		}
 	}
 }
 
