@@ -257,11 +257,12 @@ runs (the login commands too). So:
   A local run uses the runner of the checkout it starts from, and
   `make handcheck PR=<n> RUNNER=pr` runs the pull request's own runner
   on purpose; neither can be published.
-- **`include` stays inside the scenarios folder** (PR 3, not yet built):
-  the path must pass
-  `filepath.IsLocal`, and is opened through an `os.Root` on the scenarios
-  folder, so a symlink can't lead out. A parse error never quotes another
-  file's contents.
+- **`include` stays inside the scenarios folder** (the scenario's own
+  folder): the path, joined to the including file's folder, must pass
+  `filepath.IsLocal` (an absolute path is refused), and is opened through
+  an `os.Root` on the scenarios folder, so a symlink can't lead out. A
+  path that would leave is refused before it is read, so a parse error
+  never quotes another file's contents.
 - **`server` steps can't change where aprond listens** (PR 3, not yet
   built): `--addr` in a scenario is refused.
 - **The pull request's `server-commit` must be on the server
@@ -495,7 +496,7 @@ failing `handcheck (pi)` is a reason to look, not a lock.
 3. **Run metadata**: the full `run.json` (versions from `go version -m`,
    terminal settings fixed in `client-env`); `AT=<sha>` and `BASE=<sha>`;
    `-report DIR` (write the report where another machine can read it);
-   `include` opened through `os.Root`, `--addr` refused in `server`
+   `--addr` refused in `server`
    steps, the pull request's `server-commit` required on the server's
    `main`, a clean environment for the client; the retry of a failed run.
 4. **The GitHub Apps and the check run**, after open question 1 is decided

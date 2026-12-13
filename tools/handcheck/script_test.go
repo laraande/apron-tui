@@ -149,3 +149,65 @@ pause
 		t.Fatal(err)
 	}
 }
+
+// An include outside the scenarios folder (the top scenario's folder) is
+// refused before it is read: by an absolute path, by `../`, or through a
+// symlink, of a file or a folder. The refusal names the path from the
+// scenario, never a word of the outside file.
+func TestParseFileIncludeStaysInside(t *testing.T) {
+	base := t.TempDir()
+	outside := write(t, base, "outside/secret.hc", "topsecretword here\n")
+	dir := filepath.Join(base, "scenarios")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "link.hc")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(outside), filepath.Join(dir, "linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	for _, inc := range []string{
+		outside,
+		"../outside/secret.hc",
+		"worlds/../../outside/secret.hc",
+		"link.hc",
+		"linkdir/secret.hc",
+	} {
+		p := write(t, dir, "s.hc", "include \""+inc+"\"\n")
+		_, err := parseFile(p)
+		if err == nil {
+			t.Errorf("include %s: accepted", inc)
+			continue
+		}
+		if strings.Contains(err.Error(), "topsecretword") {
+			t.Errorf("include %s: the error quotes the outside file: %v", inc, err)
+		}
+		if !strings.Contains(err.Error(), "s.hc:1: include") {
+			t.Errorf("include %s: error %v, want it at s.hc:1", inc, err)
+		}
+	}
+}
+
+// A nested include is relative to the file that includes it, and may go
+// up to a shared file as long as it stays inside the scenarios folder.
+func TestParseFileNestedIncludeUpInside(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "common.hc", "me guest\n")
+	write(t, dir, "worlds/two.hc", "include ../common.hc\nuser bob guest Bob\n")
+	p := write(t, dir, "s.hc", "include worlds/two.hc\nstart\n")
+	steps, err := parseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range steps {
+		got = append(got, s.String())
+	}
+	if want := []string{"me guest", "user bob guest Bob", "start"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("steps %q, want %q", got, want)
+	}
+	if want := filepath.Join(dir, "common.hc") + ":1"; steps[0].pos != want {
+		t.Errorf("position %s, want %s", steps[0].pos, want)
+	}
+}

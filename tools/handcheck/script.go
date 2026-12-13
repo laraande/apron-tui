@@ -41,17 +41,33 @@ var clientCmds = map[string]bool{
 }
 
 // parseFile reads a scenario, with its includes, into steps.
+//
+// The scenario's folder is the scenarios folder: an include names a file
+// inside it, relative to the file that includes it, and is opened through
+// an os.Root on that folder, so neither an absolute path, `../` past the
+// folder, nor a symlink can lead out (docs/HANDCHECK.md, "Untrusted
+// input"). An include that would leave it is refused before it is read,
+// so an error never quotes a word of a file outside.
 func parseFile(path string) ([]step, error) {
-	return parseFileDepth(path, 0)
-}
-
-func parseFileDepth(path string, depth int) ([]step, error) {
-	if depth > 8 {
-		return nil, fmt.Errorf("%s: includes nest too deep", path)
-	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+	dir := filepath.Dir(path)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	return parseFileDepth(root, dir, filepath.Base(path), data, 0)
+}
+
+// parseFileDepth parses data, the file name (a path inside root, whose
+// folder on disk is dir), reading its includes through root.
+func parseFileDepth(root *os.Root, dir, name string, data []byte, depth int) ([]step, error) {
+	path := filepath.Join(dir, name)
+	if depth > 8 {
+		return nil, fmt.Errorf("%s: includes nest too deep", path)
 	}
 	var out []step
 	for i, line := range strings.Split(string(data), "\n") {
@@ -69,14 +85,19 @@ func parseFileDepth(path string, depth int) ([]step, error) {
 				return nil, fmt.Errorf("%s: include takes one path", pos)
 			}
 			p := s.args[0]
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(filepath.Dir(path), p)
+			inc := filepath.Join(filepath.Dir(name), p)
+			if filepath.IsAbs(p) || !filepath.IsLocal(inc) {
+				return nil, fmt.Errorf("%s: include %q: the path leaves the scenarios folder", pos, p)
 			}
-			inc, err := parseFileDepth(p, depth+1)
+			b, err := root.ReadFile(inc)
+			if err != nil {
+				return nil, fmt.Errorf("%s: include %q: %w", pos, p, err)
+			}
+			steps, err := parseFileDepth(root, dir, inc, b, depth+1)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, inc...)
+			out = append(out, steps...)
 			continue
 		}
 		if clientCmds[s.cmd] {

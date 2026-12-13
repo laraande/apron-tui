@@ -181,30 +181,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   ls-remote origin refs/heads/main` and refuses when they differ. A hand
   PR (`.claude/`), with step 2.
 
-### A hand-check scenario's `include` can read any file
-
-- **Kind:** bug
-- **What goes wrong:** `include <path>` in a hand-check scenario takes
-  any path: an absolute one is used as it is, and a relative one is
-  joined to the scenario's folder, `../` included
-  (`parseFileDepth`, tools/handcheck/script.go). Nothing checks
-  `filepath.IsLocal` or opens it through an `os.Root`, so a pull
-  request's scenario can make the runner read a file outside
-  `handcheck/` (a symlink too). Its lines run as steps, and a parse
-  error quotes the path and a line's first word, which go into the
-  report that `make handcheck` publishes. docs/HANDCHECK.md
-  ("Untrusted input") plans the check for its pull request 3.
-- **Where seen:** the backlog and docs review (2026-12-11, finding
-  C27), in the code; not seen in a run.
-- **Severity:** low today: scenarios are repo files a reviewer reads in
-  the pull request, and only the author's Mac runs them. It becomes
-  medium once a runner checks other people's pull requests (the Pi
-  runner, HANDCHECK.md pull request 5).
-- **Fix:** an `include` path must pass `filepath.IsLocal` and is opened
-  through an `os.Root` on the scenarios folder; a parse error never
-  quotes another file's contents. Tests with an absolute path, a `../`
-  path and a symlink out. Tooling hand PR (`tools/`).
-
 ### "Already listed" names the server by its title only
 
 - **Kind:** bug

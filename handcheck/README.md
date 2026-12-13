@@ -196,7 +196,7 @@ scenario.
 
 | Step | What it does |
 |---|---|
-| `include PATH` | the steps of another file, relative to this one (shared starting points) |
+| `include PATH` | the steps of another file, relative to this one (shared starting points); it must stay inside this folder |
 | `server ARGS...` | more aprond flags, such as `server --title "Demo" --disable-guests` |
 | `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me` and `room … by me` act as you on another client |
 | `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `by me`) |
