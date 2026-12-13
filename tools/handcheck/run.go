@@ -381,6 +381,7 @@ func (r *runner) doMe(a []string) error {
 		return err
 	}
 	var cmd *exec.Cmd
+	var me *actor
 	if a[0] == "guest" {
 		name := "Me"
 		if len(a) > 1 {
@@ -398,18 +399,32 @@ func (r *runner) doMe(a []string) error {
 			act.close()
 			return err
 		}
-		r.meID = act.userID
-		r.actors["me"] = act
 		argv := expand(r.c.vals["login-token"], r.ph(nil))
 		cmd = exec.Command(argv[0], argv[1:]...)
 		cmd.Stdin = strings.NewReader(tok + "\n")
+		me = act
 	}
 	cmd.Env = append(os.Environ(), env...)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		if me != nil {
+			me.close()
+		}
 		return fmt.Errorf("storing the account: %w\n%s", err, out)
+	}
+	if me != nil {
+		r.meID = me.userID
+		r.actors["me"] = me
 	}
 	r.meKind = a[0]
 	return nil
+}
+
+// needMeEmail is the error of a step that names me without `me email`.
+func (r *runner) needMeEmail() error {
+	if r.meKind == "guest" {
+		return fmt.Errorf("me needs `me email …` before it: a guest account is signed in by the client, with a new user id on every start")
+	}
+	return fmt.Errorf("me needs `me email …` before it")
 }
 
 // clientEnv is the client's environment, checked to point into the
@@ -534,7 +549,7 @@ func (r *runner) doRoom(a []string) error {
 				uid = r.meID
 				r.members[id][name] = true
 			case name == "me":
-				return fmt.Errorf("with me needs `me email …` before it: a guest account's user id is new on every start")
+				return r.needMeEmail()
 			case r.actors[name] != nil:
 				uid = r.actors[name].userID
 				r.members[id][name] = true
@@ -559,7 +574,7 @@ func (r *runner) actor(name string) (*actor, error) {
 		return act, nil
 	}
 	if name == "me" {
-		return nil, fmt.Errorf("me needs `me email …` before it: a guest account is signed in by the client, so the runner can't act as it")
+		return nil, r.needMeEmail()
 	}
 	return nil, fmt.Errorf("no user %s (add a user line first)", name)
 }
@@ -600,7 +615,7 @@ func (r *runner) userID(name string) (string, error) {
 	case name == "me" && r.meID != "":
 		return r.meID, nil
 	case name == "me":
-		return "", fmt.Errorf("me needs `me email …` before it: a guest account's user id is new on every start")
+		return "", r.needMeEmail()
 	case r.actors[name] != nil:
 		return r.actors[name].userID, nil
 	}

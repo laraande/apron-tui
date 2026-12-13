@@ -1021,7 +1021,7 @@ func TestPostAsMe(t *testing.T) {
 	for _, line := range []string{
 		"me email me@hc.test", "user bob guest Bob", `room ops by bob with me`,
 		`post me ops "from my phone"`, `room lounge by bob`, `post me lounge "joins first"`,
-		`post me ops "hi bob" mention bob`,
+		`post me ops "hi bob" mention bob`, `post me ops "note to self" mention me`,
 	} {
 		if err := r.do(mustParse(t, line)[0]); err != nil {
 			t.Fatalf("%s: %v", line, err)
@@ -1036,6 +1036,7 @@ func TestPostAsMe(t *testing.T) {
 		`c2 room_set {"title":"lounge"}`, `c1 room_join {"room_id":"r-lounge"}`,
 		`c1 message {"body":{"text":"joins first"},"room_id":"r-lounge"}`,
 		`c1 message {"body":{"mentions":["u-Bob"],"text":"hi bob"},"room_id":"r-ops"}`,
+		`c1 message {"body":{"mentions":["u-me"],"text":"note to self"},"room_id":"r-ops"}`,
 	}
 	if got := log(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("requests:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -1064,9 +1065,12 @@ func TestRoomByMe(t *testing.T) {
 // `post me` needs the client's account signed in by email: a guest
 // account is signed in by the client itself, and none at all is a typo.
 func TestPostMeNeedsMeEmail(t *testing.T) {
-	for _, c := range []struct{ setup []string }{
-		{[]string{"user bob guest", "room ops by bob"}},
-		{[]string{"me guest", "user bob guest", "room ops by bob"}},
+	for _, c := range []struct {
+		setup []string
+		guest bool
+	}{
+		{[]string{"user bob guest", "room ops by bob"}, false},
+		{[]string{"me guest", "user bob guest", "room ops by bob"}, true},
 	} {
 		r, _ := meRunner(t)
 		for _, line := range c.setup {
@@ -1075,9 +1079,33 @@ func TestPostMeNeedsMeEmail(t *testing.T) {
 			}
 		}
 		for _, line := range []string{`post me ops "x"`, `room x by me`} {
-			if err := r.do(mustParse(t, line)[0]); err == nil || !strings.Contains(err.Error(), "needs `me email") {
+			err := r.do(mustParse(t, line)[0])
+			if err == nil || !strings.Contains(err.Error(), "needs `me email") {
 				t.Errorf("%v, %s: %v", c.setup, line, err)
+			} else if strings.Contains(err.Error(), "guest") != c.guest {
+				t.Errorf("%v, %s: %v (names a guest account: want %v)", c.setup, line, err, c.guest)
 			}
 		}
+	}
+}
+
+// A `me email` whose token can't be stored leaves no me: no actor and
+// no user id, and a later `post me` says it needs `me email`.
+func TestMeEmailStoreFailsLeavesNoMe(t *testing.T) {
+	r, _ := meRunner(t)
+	r.c.vals["login-token"] = []string{"/bin/sh", "-c", "cat >/dev/null; exit 1"}
+	if err := r.do(mustParse(t, "me email me@hc.test")[0]); err == nil || !strings.Contains(err.Error(), "storing the account") {
+		t.Fatalf("me email: %v", err)
+	}
+	if r.actors["me"] != nil || r.meID != "" {
+		t.Errorf("me left behind: actor %v, id %q", r.actors["me"], r.meID)
+	}
+	for _, line := range []string{"user bob guest", "room ops by bob"} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	if err := r.do(mustParse(t, `post me ops "x"`)[0]); err == nil || !strings.Contains(err.Error(), "needs `me email") {
+		t.Errorf("post me: %v", err)
 	}
 }
