@@ -329,6 +329,21 @@ func TestCheckPublicHostName(t *testing.T) {
 	}
 }
 
+// The comment's check finds a full name wrapped at a row's end, whose
+// short name alone became HOST: the domain after it is refused.
+func TestCheckPublicHostDomainWrapped(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	userName = func() string { return "someuser" }
+	hostName = func() (string, error) { return "build-box.corp-secret.net", nil }
+	if err := checkPublic(scrubText("[build-box.corp-\nsecret.net] ~ %")); err == nil || !strings.Contains(err.Error(), "names this machine") {
+		t.Errorf("checkPublic: %v", err)
+	}
+	if err := checkPublic(scrubText("me@build-box.corp-secret.net ~ %, me@build-box ~ %")); err != nil {
+		t.Errorf("checkPublic of the placeholder: %v", err)
+	}
+}
+
 // The comment's check, for a machine named with a common word: the HOST
 // placeholder is no leak, and a refusal for a plain word says so.
 func TestCheckPublicHostNamedWithACommonWord(t *testing.T) {

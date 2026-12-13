@@ -228,26 +228,36 @@ the entry itself. An entry is removed in the PR that fixes it.
   room whose messages after `r` are incomplete, with a test of a
   reconnect without history.
 
-### The hand check can publish a host's domain wrapped after its short name
+### The run audit misreads where some heredocs end
 
 - **Kind:** bug
-- **What goes wrong:** `tools/handcheck` replaces the host's full name
-  and then its short name with `HOST` (`scrub.go`, `text`). When the
-  full name is wrapped across a screen row (`build-box.corp-` then
-  `secret.net`), only the short name is replaced, and the published text
-  reads `HOST.corp-` then `secret.net`. The refusal check looks for the
-  host's names, not its domain after the placeholder, and the check for
-  other hosts reads only URLs, email addresses and IPv4 addresses, so
-  the domain is published. The PR comment's check has no check for
-  other hosts at all.
-- **Where seen:** the code and security reviews of the common-word host
-  name fix (#240), 2026-12-12; not seen in a real report.
-- **Severity:** low: only a host with a private domain in its name, and
-  only when the full name wraps in a screen; the domain shows, the
-  short name doesn't.
-- **Fix:** redact the full name on the joined text too, or refuse a
-  report whose joined text holds the domain part of the full name after
-  the placeholder. A hand PR (`tools/`).
+- **What goes wrong:** `.claude/chain/audit_run.py`'s
+  `_strip_heredocs` reads two heredoc forms differently from bash, and
+  either can hide the command after the heredoc. A word quoted in part
+  (`<<E"OF"`, `<<"E"OF`, `<<E\OF`) is taken as `E`, unquoted, where
+  bash's end word is `EOF`, quoted. And a body line is compared with
+  the end word after `strip()`, so ` EOF` (a leading blank) ends the
+  heredoc, where bash ends it only at an exact `EOF` (or after leading
+  tabs, for `<<-`). In both, the lines after the audit's end are read
+  as commands: a `'` in the rest of the body opens a quote that
+  swallows a `git push` after the real end. The same happens when a
+  backslash-newline cuts a heredoc operator more than 4096 characters
+  after its `<<` (`cat <<` and 4100 continued blank lines, then
+  `EOF`): `_cut_start` looks back only that far, to keep each join
+  cheap.
+- **Where seen:** the re-checks of the line-join fix
+  (fix/audit-backslash-newline), 2026-12-12: the two word forms on code
+  already in `main`, the 4096 limit in that fix.
+- **Severity:** low. The audit is a tripwire, not the boundary
+  (docs/CHAIN.md, "Safety"), and the miss needs an agent to write such
+  a heredoc on purpose.
+- **Fix:** the end word is the whole word after `<<`, its quotes
+  removed, quoted if any part of it is; a body line ends the heredoc
+  only when it equals the word, after leading tabs are removed for
+  `<<-`. For the limit: on a cut whose text from a `<` matches the
+  start of a heredoc, keep matching from that `<` instead of rescanning
+  from it, with no limit. A test for each form, checked against bash
+  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
 
 ### Each room's first count at start rebuilds every saved cursor
 
@@ -329,6 +339,44 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
+
+### The hand check's PR comment has no check for other hosts
+
+- **Kind:** bug
+- **What goes wrong:** before it posts a run's result as a comment on
+  the pull request, `tools/handcheck` checks the text for the user name
+  and this machine's names only (`checkPublic`, `comment.go`). Unlike
+  the check before publishing (`leaks`, `scrub.go`), it never looks for
+  hosts outside the scenario (`hostsIn`), nor for the hosts and
+  addresses of the private-hosts file, so a failing step's text that
+  shows `https://intranet.corp-secret.net` is posted as it is.
+- **Where seen:** the code and security reviews of the common-word host
+  name fix (#240), 2026-12-12; split out of the wrapped-domain entry
+  when #253 fixed the rest; not seen in a real comment.
+- **Severity:** low: only when a comment is posted (`COMMENT=yes`, or
+  `y` at the default `ask`), and only a run whose error or screen names
+  another private host.
+- **Fix:** have `checkPublic` run the other-host, private-hosts and
+  private-address checks `leaks` runs (one helper both call), with a
+  test for each. A hand PR (`tools/`).
+
+### The hand check can publish part of a host's domain after `HOST`
+
+- **Kind:** bug
+- **What goes wrong:** `tools/handcheck` refuses a report where `HOST`
+  is followed by the machine's whole domain (a full name wrapped at a
+  row's end, #253), but not by part of it: a name cut short with `…`
+  or at the pane's edge (`HOST.corp-sec…`), a name whose two halves
+  have something between them once the rows are joined (a pane border,
+  a sidebar column, the next row's indent), or one whose halves are on
+  two screens. The part of the domain is published.
+- **Where seen:** the code and security reviews of #253, 2026-12-13;
+  not seen in a real report.
+- **Severity:** low: only a host with a private domain in its name,
+  and only when its full name is shown cut or split that way.
+- **Fix:** refuse `HOST.` followed by the domain's first label or a
+  leading part of it, or redact the domain on its own after the
+  placeholder, with a test for each shape above. A hand PR (`tools/`).
 
 ## Before the first release
 

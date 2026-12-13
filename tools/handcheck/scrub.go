@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -209,22 +210,54 @@ func hostIndex(s, h string, i int) int {
 // left out of each form after zero-width characters go and rows are
 // joined, so a name split next to it (MY, then HOST on the next row) is
 // still found, and a placeholder split at a row end is still skipped.
+//
+// A full name wrapped at a row's end is not whole on either row, so the
+// redaction replaces only its short name, and the domain stays after the
+// placeholder (HOST.corp- then secret.net). So each form is also read
+// with every placeholder put back as the short name, and the full name
+// found there is a leak: the whole domain is refused, not published. A
+// domain cut short (HOST.corp-sec…) is not found this way, and a generic
+// one (fullHost) is no leak.
 func hostLeak(t string, hosts []string) string {
 	t = zeroWidth.Replace(t)
+	full, short := fullHost(hosts)
 	for _, f := range []string{t, rowBreak.ReplaceAllString(t, "")} {
-		f = strings.ToLower(skipPlaceholder(f))
+		low := strings.ToLower(placeholderTo(f, " "))
 		for _, h := range hosts {
-			if hostIndex(f, h, 0) >= 0 {
+			if hostIndex(low, h, 0) >= 0 {
 				return h
 			}
+		}
+		if full != "" && hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 {
+			return full
 		}
 	}
 	return ""
 }
 
-// skipPlaceholder is t with each HOST placeholder (in capitals, as a whole
-// name) replaced by a space.
-func skipPlaceholder(t string) string {
+// genericDomains say nothing private after a host's short name: macOS
+// names a Mac name.local, home routers hand out name.lan or name.home,
+// and RFC 8375 gives home.arpa.
+var genericDomains = map[string]bool{
+	"local": true, "lan": true, "home": true, "localdomain": true,
+	"internal": true, "home.arpa": true,
+}
+
+// fullHost is the first of hosts that is a full name whose short name
+// (before the first dot) is also in hosts, in any order, and whose domain
+// is not one of genericDomains, with that short name; "" and "" if none.
+func fullHost(hosts []string) (full, short string) {
+	for _, h := range hosts {
+		if s, d, ok := strings.Cut(h, "."); ok && !genericDomains[d] && slices.Contains(hosts, s) {
+			return h, s
+		}
+	}
+	return "", ""
+}
+
+// placeholderTo is t with each HOST placeholder (in capitals, as a whole
+// name) replaced by to.
+func placeholderTo(t, to string) string {
 	var b strings.Builder
 	for k := 0; ; {
 		i := hostIndex(t, "HOST", k)
@@ -232,7 +265,7 @@ func skipPlaceholder(t string) string {
 			b.WriteString(t[k:])
 			return b.String()
 		}
-		b.WriteString(t[k:i] + " ")
+		b.WriteString(t[k:i] + to)
 		k = i + len("HOST")
 	}
 }
