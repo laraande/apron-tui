@@ -773,10 +773,19 @@ gates opening a PR, this one what reaches GitHub):
   `--force-if-includes`, `+refspec`), a push under another name or of
   a branch not named `m<N>/<slug>` or `fix/<slug>`, a push of any
   branch that fails the result check against `origin/main` (Safety),
-  or that the check can't run on, and a push that would send refs it
-  doesn't name (`--tags`, `--follow-tags`, `push.followTags`,
-  `remote.*.push`, `push.default=matching`, `git -c` of those, or a
-  `GIT_*` variable set on the push command).
+  or that the check can't run on (among them, a local `origin/main` that
+  is missing or isn't origin's `main` as `git ls-remote` reads it, which
+  code in the worktree could otherwise move; a `main` that can't be
+  read; an origin whose push URL isn't its fetch URL, `pushurl` or
+  `pushInsteadOf`; and a push to a remote other than `origin`, named,
+  a URL, `--repo`, or picked by `pushRemote`, `pushDefault` or the
+  branch's remote), and a push that would send refs it doesn't name
+  (`--tags`, `--follow-tags`, `push.followTags`, `remote.*.push`,
+  `push.default=matching`, `git -c` of those or of `url.*`, `branch.*`,
+  `include.*` and `includeIf.*`, `--git-dir` or `--work-tree`, or a
+  `GIT_*` variable set on the push command). Config an earlier part of
+  the same Bash call writes (`git config ... && git push`) isn't seen:
+  the gate reads it before the call runs.
 - **When it can't judge a call** (input it can't read, an internal
   error, no `python3`, or `push-gate.py` failing), it refuses a Bash
   command that mentions push or merge as a word, or an MCP tool that may

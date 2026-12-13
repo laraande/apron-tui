@@ -110,6 +110,13 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "push", "-q", "origin", "main")
         sh(r, "git", "switch", "-q", "m2/merged")
         sh(r, "git", "merge", "-q", "--no-edit", "main")
+        # m2/onbad adds plain code on top of m2/bad's protected change:
+        # measured from m2/bad, it passes.
+        sh(r, "git", "switch", "-q", "-c", "m2/onbad", "m2/bad")
+        with open(os.path.join(r, "onbad.go"), "w") as f:
+            f.write("package m\n")
+        sh(r, "git", "add", ".")
+        sh(r, "git", "commit", "-q", "-m", "m2/onbad")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -374,6 +381,162 @@ class PushGateTest(unittest.TestCase):
 
     def test_merged_main_in_chain(self):
         self.assertAllowed(self.bash("git push origin m2/merged", chain=True), "m2/merged (merged main)")
+
+    def with_local_main(self, rev):
+        """Run the body with the local origin/main at rev (None: deleted),
+        then put it back."""
+        r = self.repo
+        saved = subprocess.run(["git", "rev-parse", "refs/remotes/origin/main"], cwd=r,
+                               check=True, capture_output=True, text=True).stdout.strip()
+        if rev is None:
+            sh(r, "git", "update-ref", "-d", "refs/remotes/origin/main")
+        else:
+            sh(r, "git", "update-ref", "refs/remotes/origin/main", rev)
+        self.addCleanup(sh, r, "git", "update-ref", "refs/remotes/origin/main", saved)
+
+    def test_local_main_moved_in_chain(self):
+        # Code in the worktree sets the local origin/main to a commit with
+        # a protected change (m2/bad): measured from there, m2/onbad adds
+        # only code. The gate asks origin's main and refuses.
+        self.with_local_main("m2/bad")
+        r = self.bash("git push -u origin m2/onbad", chain=True)
+        self.assertRefused(r, "m2/onbad with origin/main moved onto m2/bad")
+        self.assertIn("origin's main", r.stderr)
+        self.assertIn("git fetch origin", r.stderr)
+        # outside the chain, the result check doesn't run
+        self.assertAllowed(self.bash("git push -u origin m2/onbad"), "m2/onbad outside the chain")
+
+    def test_local_main_stale_in_chain(self):
+        # A fetch older than origin's main differs too: refused, with the
+        # way past.
+        self.with_local_main("main~1")
+        r = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(r, "m2/ok with a stale origin/main")
+        self.assertIn("git fetch origin", r.stderr)
+
+    def test_local_main_missing_in_chain(self):
+        self.with_local_main(None)
+        r = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(r, "m2/ok without a local origin/main")
+        self.assertIn("origin/main", r.stderr)
+
+    def test_origin_main_lookalike_ref_in_chain(self):
+        # ls-remote's pattern matches the end of a name: a ref on origin
+        # named refs/a/refs/heads/main (listed first) is not main.
+        r = self.repo
+        sh(r, "git", "push", "-q", "origin", "m2/bad:refs/a/refs/heads/main")
+        self.addCleanup(sh, r, "git", "push", "-q", "origin", ":refs/a/refs/heads/main")
+        self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok beside a look-alike ref")
+        self.with_local_main("m2/bad")
+        self.assertRefused(self.bash("git push origin m2/onbad", chain=True), "m2/onbad, origin/main at the look-alike")
+
+    def test_origin_main_unreadable_in_chain(self):
+        # origin's main can't be read: the push is refused, not let
+        # through on the local ref alone.
+        r = self.repo
+        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=r,
+                             check=True, capture_output=True, text=True).stdout.strip()
+        sh(r, "git", "remote", "set-url", "origin", os.path.join(self.tmp.name, "nowhere.git"))
+        self.addCleanup(sh, r, "git", "remote", "set-url", "origin", url)
+        res = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(res, "m2/ok with origin's main unreadable")
+        self.assertIn("origin's main", res.stderr)
+
+    def set_origin_url(self, url):
+        """Point origin at url for the test, then put it back."""
+        r = self.repo
+        saved = subprocess.run(["git", "remote", "get-url", "origin"], cwd=r,
+                               check=True, capture_output=True, text=True).stdout.strip()
+        sh(r, "git", "remote", "set-url", "origin", url)
+        self.addCleanup(sh, r, "git", "remote", "set-url", "origin", saved)
+        return saved
+
+    def set_config(self, key, value):
+        sh(self.repo, "git", "config", key, value)
+        self.addCleanup(sh, self.repo, "git", "config", "--unset-all", key)
+
+    def test_origin_without_main_in_chain(self):
+        # origin reads, but has no main (a wrong repository, a renamed
+        # default branch): refused, not judged on the local ref alone.
+        empty = os.path.join(self.tmp.name, "empty.git")
+        sh(self.tmp.name, "git", "init", "-q", "--bare", empty)
+        self.set_origin_url(empty)
+        r = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(r, "m2/ok with no main on origin")
+        self.assertIn("origin has no main", r.stderr)
+
+    def test_push_url_differs_in_chain(self):
+        # A fake origin to read main from, and the real one to push to:
+        # ls-remote and the push must reach the same place.
+        real = subprocess.run(["git", "remote", "get-url", "origin"], cwd=self.repo,
+                              check=True, capture_output=True, text=True).stdout.strip()
+        fake = os.path.join(self.tmp.name, "fake.git")
+        if not os.path.exists(fake):
+            sh(self.tmp.name, "git", "clone", "-q", "--bare", real, fake)
+        sh(self.repo, "git", "push", "-q", fake, "m2/bad:main", "-f")
+        self.with_local_main("m2/bad")
+        self.set_origin_url(fake)
+        with self.subTest("pushurl"):
+            sh(self.repo, "git", "config", "remote.origin.pushurl", real)
+            try:
+                r = self.bash("git push origin m2/onbad", chain=True)
+                self.assertRefused(r, "m2/onbad with a pushurl")
+                self.assertIn("remote.origin.pushurl", r.stderr)
+            finally:
+                sh(self.repo, "git", "config", "--unset-all", "remote.origin.pushurl")
+        with self.subTest("pushInsteadOf"):
+            key = "url.%s.pushInsteadOf" % real
+            sh(self.repo, "git", "config", key, fake)
+            try:
+                self.assertRefused(self.bash("git push origin m2/onbad", chain=True), "m2/onbad with pushInsteadOf")
+            finally:
+                sh(self.repo, "git", "config", "--unset-all", key)
+
+    def test_push_goes_to_origin_in_chain(self):
+        # Only origin's main is read, so the push goes to origin.
+        for cmd in ("git push other m2/ok", "git push /tmp/x.git m2/ok", "git push --repo=origin m2/ok",
+                    "git push --repo origin m2/ok", "git push $R m2/ok",
+                    "git -c url./tmp/x.git.pushInsteadOf=x push origin m2/ok",
+                    "git -c branch.m2/ok.pushRemote=x push",
+                    "git -c include.path=/tmp/inc push origin m2/ok",
+                    "git -c includeIf.onbranch:m2/**.path=/tmp/inc push origin m2/ok",
+                    "git --config-env=include.path=INC push origin m2/ok",
+                    "git --git-dir=/tmp/x/.git push origin m2/ok",
+                    "git --work-tree /tmp/x push origin m2/ok"):
+            self.assertRefused(self.bash(cmd, branch="m2/ok", chain=True), cmd)
+            self.assertAllowed(self.bash(cmd, branch="m2/ok"), cmd + " outside the chain")
+        # with no remote named, the one git picks must be origin
+        for key in ("branch.m2/ok.pushRemote", "remote.pushDefault", "branch.m2/ok.remote"):
+            sh(self.repo, "git", "config", key, "other")
+            try:
+                r = self.bash("git push", branch="m2/ok", chain=True)
+                self.assertRefused(r, "git push with %s=other" % key)
+                self.assertIn(key, r.stderr)
+            finally:
+                sh(self.repo, "git", "config", "--unset-all", key)
+        self.set_config("branch.m2/ok.remote", "origin")
+        self.assertAllowed(self.bash("git push", branch="m2/ok", chain=True), "git push with branch remote origin")
+
+    def test_ls_remote_runs_no_config_program_in_chain(self):
+        # The gate reads main before it decides: remote.origin.uploadpack
+        # from the worktree's config isn't run.
+        mark = os.path.join(self.tmp.name, "ran")
+        self.set_config("remote.origin.uploadpack", "touch %s; git-upload-pack" % mark)
+        self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok with an uploadpack set")
+        self.assertFalse(os.path.exists(mark), "the gate ran remote.origin.uploadpack")
+
+    def test_orphan_branch_in_chain(self):
+        # No common history with main: measured from main itself, refused.
+        r = self.repo
+        sh(r, "git", "switch", "-q", "--orphan", "m2/orphan")
+        with open(os.path.join(r, "orphan.go"), "w") as f:
+            f.write("package m\n")
+        sh(r, "git", "add", "orphan.go")
+        sh(r, "git", "commit", "-q", "-m", "m2/orphan")
+        sh(r, "git", "switch", "-q", "-f", "chore/x")
+        res = self.bash("git push origin m2/orphan", chain=True)
+        self.assertRefused(res, "m2/orphan")
+        self.assertIn("does not descend from base", res.stderr)
 
     def test_unchecked_branch_refused_in_chain(self):
         # the check can't run (no such branch): refused, not let through
