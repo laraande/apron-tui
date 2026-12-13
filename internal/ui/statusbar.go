@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -60,7 +61,7 @@ type statusParts struct {
 	itemSt style           // the items' style: a notice's own, the held hint's (B9)
 	cut    bool            // items[0] is a notice or the held hint, cut to the room left
 	held   bool            // the held hint is in items[0] (N120, B9)
-	reason sanitize.Safe   // why the server is not connected (N79)
+	reason sanitize.Safe   // why the server is not connected (N79, B8)
 	paused line            // the outbox's count, dnd and the pause
 }
 
@@ -89,11 +90,11 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 			// without a token.
 			left.items = append(left.items, sanitize.Line("guest (new identity)"))
 		}
-		left.reason = sanitize.Line(s.problem)
-		if s.problem == "" {
-			// N93: until it is placed in a room; N79's reason first.
-			left.reason = sanitize.Line(s.lastErr)
-		}
+		// B8 (slice M2.4d): N79's reason first, then the state's (a
+		// signed out or disconnected server's, B7), then N93's error
+		// until it is placed in a room.
+		why := cmp.Or(s.problem, m.stateReason(*s), s.lastErr)
+		left.reason = sanitize.Line(why)
 	}
 	if n := m.notice; n != nil {
 		// In place of the state and the server's name (the M2.2h3

@@ -159,6 +159,8 @@ type server struct {
 	// lastErr is the latest server error without a request (N93), raw
 	// and prefixed, kept while the server has no room to show it in.
 	lastErr string
+	// conn is what the status bar says of the connection (connstate.go).
+	conn connWords
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled
@@ -655,6 +657,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		s.scopesKnown = false
 	case client.StateChanged:
+		s.connEvent(ev)
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
 		if ev.State == client.Live {
