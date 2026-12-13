@@ -318,8 +318,8 @@ def _heredoc(line, i, st=None):
 
 def _close_bracket(line, i, op, cl):
     """The index just past the cl that closes the op at line[i], or None if
-    the line ends first: nested pairs counted, and none inside quotes ('...'
-    or "...", a backslash escaping the next character outside single
+    the line ends first: nested pairs counted, and none inside quotes ('...',
+    "..." or `...`, a backslash escaping the next character outside single
     quotes)."""
     depth, j = 0, i
     while j < len(line):
@@ -327,8 +327,8 @@ def _close_bracket(line, i, op, cl):
         if ch == "\\":
             j += 2
             continue
-        if ch == "'":
-            j = line.find("'", j + 1)
+        if ch in "'`":
+            j = line.find(ch, j + 1)
             if j < 0:
                 return None
         elif ch == '"':
@@ -387,7 +387,7 @@ def _strip_heredocs(cmd, body=None):
                 del snaps[:-SNAPS_KEPT]
             cont = ch == "\\" and not sq and i == len(line) - 1
             if not cont and not sq and not dq and (line.startswith("((", i) or line.startswith("$((", i)) \
-                    and line.find("))", i) < 0 and _odd_backslashes(line):
+                    and _close_bracket(line, i + (ch == "$"), "(", ")") is None and _odd_backslashes(line):
                 cont = True  # arithmetic that goes on after the join
             if cont:
                 # Join the next line and scan on from a few steps back, or

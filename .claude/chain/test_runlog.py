@@ -1691,7 +1691,11 @@ class AuditTest(Base):
                   "x=; echo ${{x:-'a'<<EOF}}\n", "x=; echo ${{x:-\\a<<EOF}}\n",
                   # Nested parentheses in arithmetic.
                   "x=1; echo $(( (1+(2))<<x ))\n", "x=1; echo $(( $((1)) << x ))\n",
-                  "x=1; ((y=(x)<<x)); echo $y\n"]:
+                  "x=1; ((y=(x)<<x)); echo $y\n",
+                  # Open at a backslash-newline though a )) is on the line.
+                  'X=1; echo $(( $(echo "))") + \\\n2 << X ))\n', "X=1; echo $(( $((1)) + \\\n2 << X ))\n",
+                  # A ] or } in backquotes closes nothing.
+                  "X=1; echo $[ `echo 1 ]` <<X ]\n", "x=; echo ${{x:-`echo }}`<<X}}\n"]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c + push), [push], c)
         # An opener cut by many backslash-newlines inside quoted parts costs
