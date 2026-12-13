@@ -11,15 +11,20 @@ session, started by this skill's prompt. The M2.3 slices that built
 and ran `pr-ready` in one session (b1, a, c, and b2's code) ran a
 median main context of 178k to 257k per call (`session-usage-trend`
 in memory); the reviews' fixes on top of the build cost the most. Step 1
-doesn't apply then: the branch, its worktree and any draft PR stay.
+doesn't apply then, but for its unlock: the branch, its worktree and any
+draft PR stay.
 
-1. **Finish what a merge leaves.** If the branch's PR has merged:
-   - unlock the worktree (`git worktree unlock <worktree>`: `make
-     worktree` locked it for this session), then remove it and the
-     local branch from the main checkout: `make -C <main checkout>
-     worktree-done BRANCH=<branch>`. It checks GitHub for the merge,
-     that nothing is unpushed or left in the tree or its submodules,
-     and lists the ignored files it deletes (`.claude/chain/worktree.py`).
+1. **Finish what a merge leaves.** First, whatever the PR's state,
+   unlock the worktree (`git worktree unlock <worktree>`): `make
+   worktree` locked it for its session, which ends here. Unlocked,
+   `worktree-done` and `worktree-prune` still keep a worktree whose PR
+   hasn't merged or that holds unpushed or uncommitted work.
+   If the branch's PR has merged:
+   - remove the worktree and the local branch from the main checkout:
+     `make -C <main checkout> worktree-done BRANCH=<branch>`. It
+     checks GitHub for the merge, that nothing is unpushed or left in
+     the tree or its submodules, and lists the ignored files it deletes
+     (`.claude/chain/worktree.py`).
      If it refuses, it names why: fix that or say so, and never remove
      the worktree by hand.
    - If it printed a `git -C <main checkout> pull --ff-only` line, run

@@ -111,8 +111,8 @@ yourself and move it to In Progress.
    or on `origin`, is refused.
 
    The new worktree is locked (`git worktree lock`), so nothing removes
-   it while you work there. Once its PR has merged, unlock it and, from
-   the main checkout, remove it and its branch:
+   it while you work there; unlock it when your session ends. Once its
+   PR has merged, remove it and its branch from the main checkout:
 
    ```sh
    git worktree unlock ../apron-tui-<slug>
@@ -120,10 +120,11 @@ yourself and move it to In Progress.
    ```
 
    It refuses unless the PR merged (asked of GitHub), every commit is
-   pushed, and nothing is left in the tree or its submodules. `make
-   worktree-prune` offers, one at a time, every worktree that passes
-   the same checks, for a session that ended before its PR merged;
-   locked ones are kept.
+   pushed, the worktree is unlocked, and no change or untracked file is
+   left in the tree or its submodules. Ignored files are deleted with
+   it: it lists them first. `make worktree-prune` offers, one at a
+   time, every worktree that passes the same checks, naming its
+   ignored files, for a session that ended before its PR merged.
 
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
    `docs/<topic>` for docs only, `m2/<slice>` for a UI slice (the full list is in
