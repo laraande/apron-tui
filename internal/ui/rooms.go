@@ -257,27 +257,7 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 	s := &m.servers[i]
 	switch ev := ev.(type) {
 	case client.RoomsListed:
-		if ev.Partial {
-			// N6: rooms found without rooms; more may come.
-			for _, c := range ev.Joined {
-				if s.rooms[c.ID] == nil {
-					s.addRoom(newRoom(c))
-				}
-			}
-			return len(ev.Joined) > 0
-		}
-		// A full listing replaces the rooms (docs/DESIGN.md §5.2 step 6);
-		// a room that recovered once keeps its mark.
-		old := s.rooms
-		s.rooms, s.listed = map[string]*room{}, true
-		for _, c := range ev.Joined {
-			r := newRoom(c)
-			if o := old[c.ID]; o != nil {
-				r.ready, r.failed, r.read = o.ready, o.failed, o.read
-			}
-			s.addRoom(r)
-		}
-		return true
+		return s.roomsListed(ev)
 	case client.RoomsUpdated:
 		for _, c := range slices.Concat(ev.Joined, ev.Updated) {
 			o := s.rooms[c.ID]
@@ -331,17 +311,7 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 			s.untrackAll()
 		}
 	case client.SignedIn:
-		if ev.Previous != "" && ev.Previous != ev.You.UserID {
-			s.forgetRecovered()
-		}
-		if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {
-			// B15: a guest without a token is new at each connection; the
-			// input history follows the person at this terminal.
-			m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
-		}
-		s.you(ev.You)
-		s.noSave = ev.NewIdentity && !ev.TokenIssued
-		m.loadState(i, ev.Previous, false)
+		m.roomsSignedIn(i, ev)
 	case client.IdentityChanged:
 		if !ev.SameAccount {
 			s.forgetRecovered()
@@ -356,31 +326,82 @@ func (m *Shell) roomEvent(i int, ev client.Event) bool {
 		s.you(ev.You)
 		return true
 	case client.StateChanged:
-		s.live = ev.State == client.Live
-		switch ev.State {
-		case client.Live:
-			m.restoreEnds(i)
-			if !s.listed {
-				// No listing on this connection: the session tracks no
-				// room now (docs/DESIGN.md §5.2, N62).
-				s.untrackAll()
+		return m.roomsState(i, ev)
+	}
+	return false
+}
+
+// roomsListed applies a listing of s's rooms, and reports whether the
+// rooms changed.
+func (s *server) roomsListed(ev client.RoomsListed) bool {
+	if ev.Partial {
+		// N6: rooms found without rooms; more may come.
+		for _, c := range ev.Joined {
+			if s.rooms[c.ID] == nil {
+				s.addRoom(newRoom(c))
 			}
-		case client.Listing:
-		case client.SignedOut:
-			s.listed = false
-			if errors.Is(ev.Err, client.ErrAccountRemoved) {
-				// N94: the server removed the account and forgot its
-				// records (§3.3.3); its input history here goes too.
-				m.history.drop(s.addr, s.youID)
-			}
-			if len(s.rooms) > 0 {
-				s.rooms = nil
-				return true
-			}
-		default:
-			// A new connection lists again.
-			s.listed = false
 		}
+		return len(ev.Joined) > 0
+	}
+	// A full listing replaces the rooms (docs/DESIGN.md §5.2 step 6);
+	// a room that recovered once keeps its mark.
+	old := s.rooms
+	s.rooms, s.listed = map[string]*room{}, true
+	for _, c := range ev.Joined {
+		r := newRoom(c)
+		if o := old[c.ID]; o != nil {
+			r.ready, r.failed, r.read = o.ready, o.failed, o.read
+		}
+		s.addRoom(r)
+	}
+	return true
+}
+
+// roomsSignedIn applies a sign-in of server i to its rooms and its input
+// history.
+func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
+	s := &m.servers[i]
+	if ev.Previous != "" && ev.Previous != ev.You.UserID {
+		s.forgetRecovered()
+	}
+	if ev.NewIdentity && !ev.TokenIssued && ev.Previous != "" {
+		// B15: a guest without a token is new at each connection; the
+		// input history follows the person at this terminal.
+		m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
+	}
+	s.you(ev.You)
+	s.noSave = ev.NewIdentity && !ev.TokenIssued
+	m.loadState(i, ev.Previous, false)
+}
+
+// roomsState applies a new connection state of server i to its rooms,
+// and reports whether the rooms changed.
+func (m *Shell) roomsState(i int, ev client.StateChanged) bool {
+	s := &m.servers[i]
+	s.live = ev.State == client.Live
+	switch ev.State {
+	case client.Live:
+		m.restoreEnds(i)
+		if !s.listed {
+			// No listing on this connection: the session tracks no
+			// room now (docs/DESIGN.md §5.2, N62).
+			s.untrackAll()
+		}
+	case client.Listing:
+	case client.SignedOut:
+		s.listed = false
+		if errors.Is(ev.Err, client.ErrAccountRemoved) {
+			// N94: the server removed the account and forgot its
+			// records (§3.3.3); its input history here goes too.
+			m.history.drop(s.addr, s.youID)
+		}
+		if len(s.rooms) > 0 {
+			s.rooms = nil
+			return true
+		}
+	default:
+		// A new connection lists again.
+		s.listed = false
 	}
 	return false
 }

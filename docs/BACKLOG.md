@@ -1459,9 +1459,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     user decides)" (above), or M2.4e if the server panel reuses the setting rows.
   - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
     narrow fallback, the grid; when `render` is next changed.
-  - `(*Shell).roomEvent` (rooms.go, 63): the long cases (`RoomsListed`,
-    `SignedIn`, `StateChanged`) a method each; with M2.4d, which adds to
-    `StateChanged` (in its row of docs/PLAN.md).
+  - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
+    (`RoomsListed`, `SignedIn`, `StateChanged`) a method each.
   - `(*Store).applyDelivery` (room.go, 56): the members block moved to
     `applyMembers`; with M4's member list.
 - **Why later:** each is due with the change that next touches it, so
