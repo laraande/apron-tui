@@ -83,7 +83,7 @@ type Options struct {
 	Bell bool
 	// Status keeps a record of what is unread in a terminal that answers
 	// the Program Status Protocol's query (docs/DESIGN.md §8.11):
-	// "status" in config.toml's notify, the default (status.go).
+	// "status" in config.toml's notify, the default (record.go).
 	Status bool
 	// NotifyAbout is the triggers that ring (config.toml's notify_about);
 	// 0: DefaultNotifyAbout.
@@ -129,7 +129,7 @@ const (
 
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
-	// view.go).
+	// statusbar.go).
 	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY"}[m]
 }
 
@@ -188,7 +188,7 @@ type server struct {
 	restoreRead bool // the last run's room was read (state.go)
 
 	// scopes are the rooms' RoomScope, and quiet the latest Quiet: what
-	// the record in the terminal counts (status.go).
+	// the record in the terminal counts (record.go).
 	scopes map[string]client.RoomScope
 	quiet  client.Quiet
 	// scopesKnown: scopes and quiet are the server's since the latest
@@ -276,7 +276,7 @@ type Shell struct {
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
 	// layout does. Until then the view draws stand-ins for the clusters
-	// the two measures disagree on (view.go, design §9.1).
+	// the two measures disagree on (line.go, design §9.1).
 	grapheme bool
 
 	// The rooms (rooms.go): every server's rooms in sidebar order, the
@@ -367,7 +367,7 @@ type Shell struct {
 	ring  bool
 	rang  int
 
-	// The record in the terminal (status.go).
+	// The record in the terminal (record.go).
 	record statusState
 
 	// Pausing and muting (mute.go, slice M2.2h3): the open menu, the
@@ -431,7 +431,7 @@ func NewShell(servers []Server, o Options) *Shell {
 }
 
 // Init asks for the terminal's background, for the selection's tint
-// (docs/DESIGN.md §8.6), and whether it keeps records (status.go), and
+// (docs/DESIGN.md §8.6), and whether it keeps records (record.go), and
 // starts the attended timer (unread.go).
 func (m *Shell) Init() tea.Cmd {
 	m.ticking = true
