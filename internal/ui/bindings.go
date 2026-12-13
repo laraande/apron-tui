@@ -202,7 +202,7 @@ var bindings = []row{
 	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
 	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
 	// Shift+Tab in it. /log and /server come with the commands (M3).
-	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel and log"},
+	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, cmdWorks: true},
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}},

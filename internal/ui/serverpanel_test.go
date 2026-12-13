@@ -140,11 +140,17 @@ func TestServerPanelTab(t *testing.T) {
 		}
 		keys(m, "g")
 	}
+	// With one server Tab does nothing: a log that scrolls stays where it
+	// is, at its top.
 	one, _ := logShell()
+	for range 40 {
+		feed(one, serverMsg{0, client.Warning{Text: "the token was not saved"}})
+	}
 	keys(one, "f3", "g")
+	before := one.panelPos
 	keys(one, "tab")
-	if one.panelSrv != 0 || one.panelPos.end && one.panelPos.row != 0 {
-		t.Errorf("one server: server %d, %+v", one.panelSrv, one.panelPos)
+	if before.end || one.panelSrv != 0 || one.panelPos != before {
+		t.Errorf("one server: server %d, %+v, was %+v", one.panelSrv, one.panelPos, before)
 	}
 }
 

@@ -4,7 +4,7 @@
 [2m2 [m#design-reviews   │                                                          │                    
 [2m3 [m#general          │   [2mF1[m                            This help                │                    
 [2m4 [m#ops              │   [2mF2[m                            Preferences              │                    
-[2m5 [m[2m ↳ [mdeploy friday  │   [2mF3[m                            Server panel and log     │                    
+[2m5 [m[2m ↳ [mdeploy friday  │   [2mF3[m                            Server panel             │                    
 [2m6 [m[2m ↳ [mpager rota     │                                                          │                    
 [2m7 [m#random           │ [1mWhile typing[m                                             │                    
                     │   [1mEnter[m                         Send                     │                    
@@ -34,7 +34,7 @@
                     │   [1me[m                             Edit unsent message      │                    
                     │   [1m?[m                             This help                │                    
                     │   [1m,[m                             Preferences              │                    
-                    │   [1mS[m                             Server panel and log     │                    
+                    │   [1mS[m                             Server panel             │                    
                     │   [1mEnter[m                         Load the gap or earlier… │                    
                     │   [1mm[m                             Mark read past unloaded… │                    
                     │                                                          │                    

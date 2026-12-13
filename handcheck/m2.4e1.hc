@@ -26,7 +26,9 @@ check "F3 opens the panel: the top and the connection's lines"
   see   "connecting"
   see   "server: Panel check, apron 1"
   see   "signed in as @"
-  see   "rooms listed: " above "live"
+  # The log's own live line: the status bar's `live` has one space after it.
+  see   "rooms listed: " above "  live  "
+  see   "  live  " above "j/k scroll"
   see   "j/k scroll · g top · G end · Tab next · Esc close"
 
 check "Esc closes it, back to the input"
