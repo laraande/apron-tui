@@ -180,6 +180,36 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_reads_a_quoted_or_escaped_hash_as_part_of_a_word(self):
+        # shlex takes the quotes and escapes out, leaving a word that
+        # starts with #; bash and zsh read each as the word #x and run
+        # the rest of the line
+        api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
+        for cmd in (
+            "echo \\#x; " + api,
+            'echo ""#x; ' + api,
+            "echo ''#x; " + api,
+            'echo "#x"; ' + api,
+            "echo a\\ #x; " + api,
+            "echo \\#x # a comment\n" + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # a # at the start of a word, outside quotes, still starts a
+        # comment, after such a word too
+        for cmd in (
+            "echo x #" + api,
+            "echo \\#x #" + api,
+            'echo ""#x; #' + api,
+            "true;#" + api,
+            # after a redirection too: bash and zsh then stop at a syntax
+            # error, so nothing on the line runs
+            "echo >#x; " + api,
+            "cat <#x; " + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
 
 def load(name, file):
     import importlib.util

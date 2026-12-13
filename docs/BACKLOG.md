@@ -349,25 +349,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
-### The PR gate ends a line at a `#` that shlex unquoted
-
-- **Kind:** bug
-- **What goes wrong:** `commands()` in `.claude/hooks/pr-gate.py` stops
-  reading a line at any shlex token that starts with `#` after shlex
-  took its quotes and escapes out, so `\#x` and `""#x` end the line
-  there. Bash and zsh read each as the word `#x` and run the rest:
-  `echo \#x; gh pr ready 1` and `echo ""#x; gh pr ready 1` pass the
-  gate. The push gate is not affected (its `clean()` keeps them).
-- **Where seen:** the security review of `fix/gates-glued-hash`
-  (2026-12-13), with the hook and bash and zsh; on code already in
-  `main`. Not seen in a run.
-- **Severity:** medium: a PR readied or opened before its checks, but
-  only after a quoted or escaped `#`, which agents rarely write.
-- **Fix:** a hand PR (`.claude/hooks/`): find the comment's start on
-  the raw line (`glued_hash` already finds it: return its position)
-  and cut the line there before shlex, with no `startswith("#")`
-  break, with a test for each form above.
-
 ### The gates misread `$'...'` quoting
 
 - **Kind:** bug

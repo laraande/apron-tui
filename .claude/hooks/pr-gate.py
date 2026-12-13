@@ -254,9 +254,12 @@ def words_after_glued_hash(tail):
 
 
 def glued_hash(line):
-    """Raises ValueError when a # right after a ) on line, outside quotes
-    and not after an escaped \\), has anything but blanks after its own
-    word (words_after_glued_hash). Stops at the line's comment."""
+    """Returns where line's comment starts: the first # outside quotes,
+    not escaped, at the start of a word (after a blank, an operator or
+    the line's start); len(line) when it has none. Raises ValueError when
+    a # right after a ) before it, outside quotes and not after an
+    escaped \\), has anything but blanks after its own word
+    (words_after_glued_hash)."""
     quote, escaped, i = None, -1, 0
     while i < len(line):
         c = line[i]
@@ -277,25 +280,27 @@ def glued_hash(line):
             if glued and words_after_glued_hash(line[i:]):
                 raise ValueError("words after a # glued to a ), which bash may run")
             if i == 0 or line[i - 1] in " \t;&|()<>" and escaped != i - 1:
-                return  # a comment
+                return i  # a comment
         i += 1
+    return len(line)
 
 
 def commands(cmd):
-    """Splits cmd into simple commands (lists of words). A word starting
-    with # starts a comment, to the end of its line, as in sh. Raises
-    ValueError for a line with words after a # glued to a ) (glued_hash),
-    or one shlex can't split."""
+    """Splits cmd into simple commands (lists of words). A # at the start
+    of a word, outside quotes and not escaped, starts a comment, to the
+    end of its line, as in sh: the line is cut there (glued_hash) before
+    shlex, which takes the quotes and escapes out of \\#x and ""#x and
+    can't tell those words from a comment. Raises ValueError for a line
+    with words after a # glued to a ) (glued_hash), or one shlex can't
+    split."""
     out = []
     for line in cmd.split("\n"):
-        glued_hash(line)
+        line = line[: glued_hash(line)]
         lex = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
         lex.whitespace_split = True
         lex.commenters = ""
         cur = []
         for tok in lex:
-            if tok.startswith("#"):
-                break
             if tok in SEPARATORS or set(tok) <= set(";&|()"):
                 if cur:
                     out.append(cur)
