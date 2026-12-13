@@ -7,7 +7,9 @@ Claude Code does, with the hook's JSON on stdin.
 
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "approve-gate.sh")
@@ -42,8 +44,24 @@ class ApproveGateTest(unittest.TestCase):
             self.assertRefused(cmd)
 
     def test_refuses_inside_sh_c_and_eval(self):
-        for cmd in ("sh -c 'make approve'", "bash -lc \"make approve\"", "eval 'make approve'"):
+        for cmd in ("sh -c 'make approve'", "bash -lc \"make approve\"", "eval 'make approve'",
+                    "zsh -c 'make approve'", "dash -c 'make approve'", "bash -c -- 'make approve'"):
             self.assertRefused(cmd)
+
+    def test_refuses_look_alike_forms(self):
+        # STANDARDS.md, Scripts and hooks: the forms a shell runs the same.
+        for cmd in ("{ make approve; }", "if true; then make approve; fi", "for i in 1; do make approve; done",
+                    "while false; do :; done; make approve", "echo `make approve`", "echo $(make approve)",
+                    "echo make approve | sh", "printf 'make approve' | bash -s", "bash <<EOF\nmake approve\nEOF",
+                    "xargs make approve", "echo approve | xargs make", "sudo make approve", "sudo -u x make approve",
+                    "find . -maxdepth 0 -exec make approve ';'", "make ap\"\"prove", "make 'approve'",
+                    "make ap\\\nprove", "python3 -m approve approve", "(make approve)", "! make approve"):
+            self.assertRefused(cmd)
+
+    def test_allows_a_script_file_and_a_message(self):
+        for cmd in ("bash script.sh approve", "git commit -m 'make approve works'",
+                    "grep -n approve .claude/chain/approve.py", "sh -c 'make check'"):
+            self.assertAllowed(cmd)
 
     def test_refuses_naming_the_approved_file(self):
         for cmd in ("mv .git/worktrees/x/chain-args-pending.json .git/worktrees/x/chain-args-approved.json",
@@ -74,6 +92,26 @@ class ApproveGateTest(unittest.TestCase):
 
     def test_unparsable_command_mentioning_approve_is_refused(self):
         self.assertRefused("make approve 'unclosed")
+
+    def broken(self, py):
+        """approve-gate.sh in a directory whose approve-gate.py is py (None: missing)."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        shutil.copy(HOOK, d)
+        if py is not None:
+            with open(os.path.join(d, "approve-gate.py"), "w") as f:
+                f.write(py)
+        return os.path.join(d, "approve-gate.sh")
+
+    def test_a_failing_gate_refuses_only_a_mention(self):
+        for py in ("import sys; sys.exit(1)\n", None):
+            hook = self.broken(py)
+            run = lambda c: subprocess.run([hook], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": c}}),
+                                           capture_output=True, text=True)
+            r = run("make approve")
+            self.assertEqual(r.returncode, 2, py)
+            self.assertIn("approve-gate:", r.stderr)
+            self.assertEqual(run("ls").returncode, 0, py)
 
     def test_without_python3_refuses_a_mention(self):
         env = {"PATH": "/nonexistent"}
