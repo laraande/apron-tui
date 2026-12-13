@@ -510,6 +510,28 @@ the entry itself. An entry is removed in the PR that fixes it.
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
 
+### slice-build's fold can rewrite a slice's pushed claim commits
+
+- **Kind:** bug
+- **What goes wrong:** the workflow's fold (`.claude/workflows/slice-build.js`,
+  "Autosquash unpushed commits only" in docs/CHAIN.md) decides what was
+  pushed from the upstream alone. A slice claimed as a draft PR pushes
+  its PLAN edit and brief without `-u`, so a fixer's `fixup!` of the
+  pushed PLAN commit is folded in and rewrites a commit origin holds.
+  Origin's head is then no longer on the branch: `rebase.py
+  --pushed-brief yes` refuses it ("not on this branch"), and pr-ready's
+  `git push -u` is rejected as not a fast-forward. The preflight's
+  refusal text ("stage 2 runs before the first push") is stale the same
+  way.
+- **Where seen:** the code review of `chore/rebase-pushed-brief`
+  (2026-12-13, finding 5), on code already in `main`.
+- **Severity:** low: it needs a review finding blamed on the PLAN row
+  edit, and the recovery is a merge by hand.
+- **Fix:** a hand PR (`.claude/workflows/slice-build.js`): the fold
+  also reads origin's branch (`git ls-remote`), refuses a `fixup!` or
+  `amend!` of any commit origin holds, and the preflight's text names
+  the draft claim pushed without `-u`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -2137,6 +2159,22 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the remove is reported with what is left; scratch worktrees are never
   offered. `worktree.py add` locks, handoff unlocks and calls `done`, and
   `/maintain` lists what `prune` would offer.
+
+### The slice claim step in a skill
+
+- **Kind:** chore
+- **What:** a slice built by the workflow is claimed by pushing its
+  brief commit (and the PLAN row edit before it) without `-u` and
+  opening a draft PR (CONTRIBUTING.md, "Saying you're on it"), but no
+  skill says to: neither `slice-brief`, where the brief is committed,
+  nor docs/CHAIN.md "Starting the workflow". Add the step to one of
+  them (the other points to it): the push without `-u` and `gh pr
+  create --draft`.
+- **Why later:** found by the code review of `chore/rebase-pushed-brief`
+  (2026-12-13); its own tooling change, queued for the tools sessions.
+- **Done when:** the skill (or CHAIN.md) gives the claim step and its
+  commands, and says why there is no `-u` (the workflow's preflight
+  refuses a branch with an upstream).
 
 ## When the phone can reach the Pi
 
