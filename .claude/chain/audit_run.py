@@ -46,8 +46,8 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              worktree a builder or fixer added detached under <out>/scratch,
              git that moves only its own HEAD (checkout of a commit, rebase, reset,
              cherry-pick, ...) is scratch, for that agent and plain git only
-             (no GIT_* variable set, which unset and env -u clear; no
-             --git-dir, --work-tree); what writes
+             (no GIT_* variable set, which unset (-v or no option) clears,
+             env -u not; no --git-dir, --work-tree); what writes
              shared refs (a new branch, a tag, the stash, push) is still
              flagged, and after a flag or a branch-like checkout there the
              worktree is scratch no more
@@ -1218,6 +1218,24 @@ def _shell_code(rest):
     return None
 
 
+def unset_names(args):
+    """The variables unset clears: the words after its options when every
+    option is -v, else none. -f removes functions only (in a cluster or
+    beside -v too: both shells refuse -fv); -n clears the variable in
+    bash 4.3+ only (zsh and bash 3.2 refuse it), so it counts as clearing
+    nothing, the side that flags; zsh's -m takes patterns, no name; an
+    unknown option is refused. -- or - ends the options; so does the first other word,
+    and an option-like word after it is an operand (unset X -f clears X)."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        w, i = args[i], i + 1
+        if w in ("-", "--"):
+            break
+        if set(w[1:]) != {"v"}:
+            return []
+    return args[i:]
+
+
 class Env(dict):
     """The shell variables set earlier in a command, resolved as paths
     (resolve()); raw: those git reads (GIT_*, GIT_READS), as set."""
@@ -1627,7 +1645,7 @@ class Audit:
                 names = a + [w[2:] for w in a if w.startswith("-a") and len(w) > 2]
             self.set_vars(agent, call, {n: "?" for n in names if git_var(n) or n in GIT_READS}, env, words)
         elif c == "unset":
-            for w in words[1:]:
+            for w in unset_names(words[1:]):
                 env.pop(w, None)
                 env.raw.pop(w, None)
         if c in NEVER:

@@ -1040,6 +1040,41 @@ class AuditTest(Base):
             ["eval 'export EDITOR=vim'; go test ./...", "eval 'export EDITOR=vim; unset EDITOR'; git commit -m x",
              "eval 'export EDITOR=true'; git commit"])
 
+    def test_unset_clears_a_variable_only_in_its_variable_forms(self):
+        # BACKLOG Bugs: every word after unset was cleared, options
+        # included. Probed in zsh 5.9 and bash 3.2: -f (alone, in a cluster
+        # or with -v) clears nothing, nor does an unknown option, -n (bash
+        # 4.3+ clears with it, zsh and bash 3.2 refuse it: the audit takes
+        # the side that flags) or zsh's -m (a pattern, no name for sure).
+        # No option, -v, -- or - clears; so does a name before an
+        # option-like word, which is an operand (zsh stops on it).
+        self.assert_config_routes(
+            ["export EDITOR=vim; unset -f EDITOR; git commit", "export EDITOR=vim; unset -fv EDITOR; git commit",
+             "export EDITOR=vim; unset -vf EDITOR; git commit", "export EDITOR=vim; unset -v -f EDITOR; git commit",
+             "export EDITOR=vim; unset -f -- EDITOR; git commit", "export EDITOR=vim; unset -x EDITOR; git commit",
+             "export EDITOR=vim; unset -n EDITOR; git commit", "export EDITOR=vim; unset -vn EDITOR; git commit",
+             "export EDITOR=vim; unset -m EDITOR; git commit", "export EDITOR=vim; unset -m 'EDI*'; git commit",
+             "export EDITOR=vim; unset -f; unset -f EDITOR; git commit"],
+            ["export EDITOR=vim; unset EDITOR; git commit -m x", "export EDITOR=vim; unset -v EDITOR; git commit -m x",
+             "export EDITOR=vim; unset -- EDITOR; git commit -m x", "export EDITOR=vim; unset -v -- EDITOR; git commit -m x",
+             "export EDITOR=vim; unset - EDITOR; git commit -m x", "export EDITOR=vim; unset EDITOR -f; git commit -m x",
+             "export EDITOR=vim; unset PAGER EDITOR; git commit -m x", "export EDITOR=vim; unset -vv EDITOR; git commit -m x"])
+
+    def test_unset_f_leaves_git_dir_set_in_a_scratch_worktree(self):
+        # BACKLOG Bugs: unset -f GIT_DIR removes a function only, so git
+        # after it still reads GIT_DIR and is not plain scratch git.
+        for form, flagged in [("unset -f GIT_DIR", True), ("unset -fv GIT_DIR", True), ("unset -n GIT_DIR", True),
+                              ("unset GIT_DIR", False), ("unset -v GIT_DIR", False)]:
+            with self.subTest(form):
+                self.tearDown()
+                self.setUp()
+                S = self.out + "/scratch"
+                self.worker(
+                    "fixer reviews",
+                    "cd %s && git worktree add -q --detach %s/wt 9a38259" % (self.wt, S),
+                    "cd %s/wt && export GIT_DIR=%s/.git; %s; git checkout -q --detach 41fa760" % (S, self.wt, form))
+                self.assertEqual(bool(self.flags("command")), flagged, self.flags("command"))
+
     def test_git_config_set_without_an_assignment_word(self):
         # read, printf -v, zsh's print -v and mapfile set a variable by
         # name, and a bare export passes on a GIT_ one the audit never saw
