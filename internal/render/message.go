@@ -80,6 +80,26 @@ func Body(m Message, o Options) []Line {
 	return append(out, text...)
 }
 
+// Markdown renders CommonMark text with no gutter, each line at most
+// o.Width cells (less than 8 counts as 8), by the rules of Body's text:
+// sanitized, no raw HTML (a tag shows as its text), a soft line break as
+// a hard break, and text over MaxMarkdownBytes shown as written. It is
+// for text that is not a message, such as the server's description
+// (docs/DESIGN.md §8.13, slice M2.4e3): nothing can pass for a message
+// row there, so it needs no gutter. It returns nil when no line it
+// renders has text (empty text, spaces, a link reference definition, a
+// thematic break).
+func Markdown(s string, o Options) []Line {
+	lines := bodyText(s, true, o, nil)
+	g := o.glyphs()
+	for _, l := range lines {
+		if hasText(l, g) {
+			return lines
+		}
+	}
+	return nil
+}
+
 // bodyText renders a body's text behind prefix: markdown up to
 // MaxMarkdownBytes, otherwise as written, with its URLs drawn as
 // sanitize.URL gives them.
