@@ -161,7 +161,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** run the archtest package with `-count=1` in `make check`
   (and the docs fast path), or have the test read a file the cache
   tracks. A hand PR (Makefile, `.claude/hooks/`).
-
 ### The push gate trusts the local `origin/main`
 
 - **Kind:** bug
@@ -180,30 +179,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   GitHub's `main`; or the gate compares the local ref with `git
   ls-remote origin refs/heads/main` and refuses when they differ. A hand
   PR (`.claude/`), with step 2.
-
-### A hand-check scenario's `include` can read any file
-
-- **Kind:** bug
-- **What goes wrong:** `include <path>` in a hand-check scenario takes
-  any path: an absolute one is used as it is, and a relative one is
-  joined to the scenario's folder, `../` included
-  (`parseFileDepth`, tools/handcheck/script.go). Nothing checks
-  `filepath.IsLocal` or opens it through an `os.Root`, so a pull
-  request's scenario can make the runner read a file outside
-  `handcheck/` (a symlink too). Its lines run as steps, and a parse
-  error quotes the path and a line's first word, which go into the
-  report that `make handcheck` publishes. docs/HANDCHECK.md
-  ("Untrusted input") plans the check for its pull request 3.
-- **Where seen:** the backlog and docs review (2026-12-11, finding
-  C27), in the code; not seen in a run.
-- **Severity:** low today: scenarios are repo files a reviewer reads in
-  the pull request, and only the author's Mac runs them. It becomes
-  medium once a runner checks other people's pull requests (the Pi
-  runner, HANDCHECK.md pull request 5).
-- **Fix:** an `include` path must pass `filepath.IsLocal` and is opened
-  through an `os.Root` on the scenarios folder; a parse error never
-  quotes another file's contents. Tests with an absolute path, a `../`
-  path and a symlink out. Tooling hand PR (`tools/`).
 
 ### "Already listed" names the server by its title only
 
@@ -399,6 +374,31 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
+### Messages from while the app was closed get a divider but no unread mark
+
+- **Kind:** bug
+- **What goes wrong:** at start, a tracked room's first recovery counts
+  all it holds as read (`settle` in `internal/client/unread.go`), and
+  the cursor the last run saved places only the divider (`divFor` in
+  `internal/ui/state.go`). This is N96's interim answer, pinned by
+  `TestN96_SavedReadPlacesDividerOnly`: counting from the saved cursor
+  waits for M3's server read cursors. So messages posted after the saved
+  cursor while apron-tui was closed (after your own newest post there,
+  N128) show under "new messages" when you open the room, but the
+  sidebar never marks the room unread. The user decided (2026-12-12)
+  that this is a bug to fix before M3, not a rule to keep.
+- **Where seen:** 2026-12-12, #General on the public demo (aprond v11),
+  opened in a later run than the one that last read it: the run's
+  `r-set` had `"why":"first-recovery"`, `"count":0`; its `divider` had
+  `"why":"opened"`, `"unread":0`, and `"saved"` below `"r"`.
+- **Severity:** medium: the sidebar hides the messages that came
+  between runs, the main reason to look at it.
+- **Fix:** fix lane. Start a room's R at its saved cursor when that is
+  lower than what its first recovery would set, so the sidebar counts
+  those messages and the divider and the count agree. The saved cursors
+  live in `internal/ui` (`server.savedRead`), so the UI hands them to the
+  session before its rooms settle. N96 and its Tracker row change, and
+  `TestN96_SavedReadPlacesDividerOnly` with them.
 
 ## Before the first release
 
@@ -1679,23 +1679,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   only, and these are protected paths: a tooling hand PR.
 - **Done when:** the builder's prompt names every path the push gate
   protects (or points to the list).
-
-### The preflight checks the workflow's arguments against the approved ones
-
-- **Kind:** chore
-- **What:** docs/CHAIN.md says the planner shows the workflow's
-  arguments again and gets a new go when they change, but nothing
-  checks it: the preflight's runner (`.claude/workflows/slice-build.js`)
-  is told not to weigh whether the run should go. M2.4a3's first run
-  was refused by a runner's own judgment, which the prompt now rules
-  out.
-- **Proposal:** the preflight compares the arguments with the ones the
-  user approved (written where the run can read them but not change
-  them) and refuses a difference, naming it.
-- **Why later:** found by the docs review (2026-12-11, C3); the planner's
-  rule holds until then. Tooling hand PR.
-- **Done when:** a run started with arguments that differ from the
-  approved ones stops at the preflight, with a test.
 
 ### `make check` closer to CI's checks
 

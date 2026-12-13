@@ -317,7 +317,7 @@ func newTestRunner(t *testing.T, f *fakeRex) *runner {
 func mustParse(t *testing.T, body string) []step {
 	t.Helper()
 	p := write(t, t.TempDir(), "s.hc", body)
-	steps, err := parseFile(p)
+	steps, err := parseFile(p, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -957,7 +957,7 @@ check "wrong"
 	if got := f.saw("block call -s"); len(got) == 0 || !strings.Contains(got[0], "-b c1 program_status") {
 		t.Errorf("calls: %q", got)
 	}
-	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "status\n")); err == nil {
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "status\n"), ""); err == nil {
 		t.Error("status without TEXT parsed")
 	}
 }

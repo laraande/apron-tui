@@ -19,7 +19,10 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
   - git push of a branch under another name, or of one whose name is
     not m<N>/<slug> or fix/<slug>;
   - git push of any branch that fails the result check
-    (.claude/chain/result_check.py, run against origin/main): among its
+    (.claude/chain/result_check.py, run against origin/main, which must
+    be origin's main as git ls-remote reads it: a local ref that is
+    missing or differs, a main that can't be read, a push URL that isn't
+    origin's fetch URL, or a push to another remote, is refused): among its
     checks, a diff that touches a protected path (docs/CHAIN.md, Safety:
     CLAUDE.md anywhere, CLAUDE.local.md, .claude/, .mcp.json, Makefile,
     GNUmakefile, tools/, handcheck/handcheck.conf, .github/, go.mod,
@@ -30,8 +33,9 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
   - git push that would send refs it doesn't name, which the result check
     never reads: --tags, --follow-tags, push.followTags (without
     --no-follow-tags), remote.*.push, push.default=matching with no
-    refspec, and git -c push.* or remote.*, or any GIT_* variable, on
-    the command.
+    refspec, and git -c push.*, remote.*, url.* or branch.* (which can
+    also send the push elsewhere), include.* or includeIf.*, --git-dir,
+    --work-tree, or any GIT_* variable, on the command.
 The user merges PRs (CLAUDE.md); nothing here has an override.
 
 Commands are split into simple commands (quotes, comments, redirections
@@ -305,11 +309,100 @@ def result_check():
     return _result_check
 
 
+_origin_main = {}
+
+
+def origin_main(d):
+    """Origin's main, checked against the local origin/main: its commit
+    when the two agree. Code in the worktree can move the local ref (git
+    update-ref) onto a commit of its own, which the result check would
+    then take as main's and never check, so the gate reads main from
+    origin (git ls-remote) and refuses when the local ref is missing,
+    differs, or origin's main can't be read. ls-remote reads origin's
+    fetch URL, so origin's push URLs must be that URL too (a pushurl or
+    pushInsteadOf would send the push elsewhere; gate_remote checks that
+    the push goes to origin). Read once per hook call, with no terminal
+    prompt and without the worktree's remote.origin.uploadpack or
+    core.sshCommand (a credential helper or askpass it sets may still
+    run)."""
+    if d in _origin_main:
+        return _origin_main[d]
+    try:
+        local = pr_gate.git(d, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")
+    except Exception as e:
+        block("cannot read the local origin/main in %s (%s), which the result check measures the "
+              "branch from (docs/CHAIN.md, Safety); if it is missing, run git fetch origin and push "
+              "again." % (d, e))
+    try:
+        fetch = pr_gate.git(d, "remote", "get-url", "origin")
+        pushes = pr_gate.git(d, "remote", "get-url", "--push", "--all", "origin").splitlines()
+    except Exception as e:
+        block("cannot read origin's URLs in %s (%s); while the chain runs, the result check "
+              "measures the branch from origin's main." % (d, e))
+    other = [u for u in pushes if u != fetch]
+    if other or not pushes:
+        block("origin pushes to %s but is read from %s (a remote.origin.pushurl or url.*.pushInsteadOf); "
+              "while the chain runs, the gate reads main where the push goes; unset it by hand."
+              % (other[0] if other else "nothing", fetch))
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
+    try:
+        r = subprocess.run(["git", "-C", d, "ls-remote", "--upload-pack=git-upload-pack", "origin",
+                            "refs/heads/main"], capture_output=True, text=True, timeout=15, env=env)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.strip() or "exit %d" % r.returncode)
+        out = r.stdout
+    except Exception as e:
+        block("could not read origin's main (git ls-remote origin refs/heads/main: %s); while the "
+              "chain runs, the result check measures the branch from it, and a push it can't "
+              "check is refused." % e)
+    # ls-remote's pattern matches the end of a name (refs/x/refs/heads/main
+    # too): take the line for refs/heads/main itself.
+    remote = ""
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and parts[1] == "refs/heads/main":
+            remote = parts[0]
+    if not remote:
+        block("origin has no main (git ls-remote origin refs/heads/main printed nothing); while "
+              "the chain runs, the result check measures the branch from it.")
+    if remote != local:
+        block("the local origin/main (%s) is not origin's main (%s); the result check measures "
+              "the branch from main (docs/CHAIN.md, Safety); run git fetch origin and push again."
+              % (local[:12], remote[:12]))
+    _origin_main[d] = local
+    return local
+
+
+def gate_remote(d, words, has_repo):
+    """While the chain runs: the push goes to origin, whose main
+    origin_main reads. Not --repo, a URL or another remote; a push that
+    names no remote goes where git picks (branch.<b>.pushRemote,
+    remote.pushDefault, branch.<b>.remote, else origin), which must be
+    origin too."""
+    if has_repo:
+        block("while the chain runs, a push goes to origin; drop --repo (git push -u origin HEAD).")
+    if words:
+        if words[0] != "origin":
+            block("while the chain runs, a push goes to origin, whose main the result check reads; "
+                  "here it goes to %s (git push -u origin HEAD)." % shown(words[0]))
+        return
+    branch = current_branch(d)
+    for key in ("branch.%s.pushRemote" % branch, "remote.pushDefault", "branch.%s.remote" % branch):
+        r = subprocess.run(["git", "-C", d, "config", "--get", key], capture_output=True, text=True, timeout=20)
+        if r.returncode == 0:
+            name = r.stdout.strip()
+            if name != "origin":
+                block("%s is %s, so git push would go there, not to origin, whose main the result "
+                      "check reads; name it: git push -u origin HEAD." % (key, name))
+            return
+
+
 def gate_result(d, src, dst):
     """While the chain runs: the branch goes out under its own name, and
-    passes the result check (docs/CHAIN.md, Safety). Against origin/main:
+    passes the result check (docs/CHAIN.md, Safety). Against origin's
+    main, read by origin_main (the local origin/main must agree with it):
     base is where the branch left it, and a merge may bring in only
-    origin/main's commits."""
+    main's commits."""
     if unread(src) or unread(dst):
         block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
               "and while the chain runs it must pass the result check (docs/CHAIN.md, Safety); "
@@ -319,13 +412,14 @@ def gate_result(d, src, dst):
         block("while the chain runs, a branch is pushed under its own name (here %s to %s); "
               "cd into the branch's worktree and push it as HEAD (git push -u origin HEAD)."
               % (src or "a detached HEAD", dst))
+    main = origin_main(d)
     try:
         rc = result_check()
         try:
-            base = pr_gate.git(d, "merge-base", "origin/main", src)
+            base = pr_gate.git(d, "merge-base", main, src)
         except Exception:
-            base = "origin/main"  # no common history: R1 says so
-        problems = rc.check(d, src, base, mainline="origin/main", branch=dst)
+            base = main  # no common history: R1 says so
+        problems = rc.check(d, src, base, mainline=main, branch=dst)
     except Exception as e:
         block("the result check could not run on %s in %s (%s); while the chain runs, a push "
               "it can't check is refused." % (src, d, e))
@@ -378,9 +472,14 @@ def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
     so each one passes the result check. Tags (--tags, --follow-tags,
     push.followTags) and config refspecs (remote.*.push, push.default
     matching) would send others unchecked, and so would config set for
-    the command alone (git -c, GIT_CONFIG_* on the command), which the
-    gate's own read of the config doesn't see. Not seen: a GIT_CONFIG_*
-    exported by an earlier command (hooks are advisory, docs/CHAIN.md)."""
+    the command alone (git -c, GIT_CONFIG_* on the command; url.* and
+    branch.* too, which can move the push off origin, and include.* or
+    includeIf.*, which can read in any of them), which the gate's own
+    read of the config doesn't see. Not seen: a GIT_CONFIG_* exported by
+    an earlier command, and config an earlier part of the same Bash call
+    writes (git config, git remote set-url && git push): the gate reads
+    the config before any of the call runs (hooks are advisory,
+    docs/CHAIN.md)."""
     names = [f.split("=", 1)[0] for f in flags]
     if "--tags" in names or "--follow-tags" in names:
         block("while the chain runs, a push sends only its branch, which the result check reads; "
@@ -389,9 +488,9 @@ def gate_unnamed_refs(d, flags, refspecs, git_config, git_env=()):
         block("while the chain runs, %s on a push can change what git pushes, which the gate "
               "doesn't see; push without it." % git_env[0])
     for c in git_config:
-        if re.match(r"(push|remote)\.", c, re.IGNORECASE):
-            block("while the chain runs, git -c %s can make a push send refs the gate doesn't check; "
-                  "push without it." % c.split("=", 1)[0])
+        if re.match(r"(push|remote|url|branch|include|includeif)\.", c, re.IGNORECASE):
+            block("while the chain runs, git -c %s can make a push send refs the gate doesn't check, "
+                  "or send it somewhere other than origin; push without it." % c.split("=", 1)[0])
     try:
         cfg = push_config(d)
     except Exception as e:
@@ -440,6 +539,7 @@ def gate_push(d, args, git_config=(), git_env=()):
     refspecs = words if has_repo else words[1:]
     if chain_running():
         gate_unnamed_refs(d, flags, refspecs, git_config, git_env)
+        gate_remote(d, words, has_repo)
     if not refspecs:
         branch = current_branch(d)
         if branch == "main":
@@ -491,6 +591,12 @@ def gate_git(d, args, git_env=()):
                 git_config.append(a.split("=", 1)[1])
             i += 1
     if i < len(args) and args[i] == "push":
+        other = [a for a in args[:i] if a.split("=", 1)[0] in ("--git-dir", "--work-tree")]
+        if other and chain_running():
+            # the push would use another repository's origin and config,
+            # which the gate, reading d's, doesn't check
+            block("while the chain runs, a push runs in the branch's own worktree; drop %s and cd "
+                  "into it (git push -u origin HEAD)." % other[0].split("=", 1)[0])
         gate_push(d, args[i + 1:], git_config, git_env)
 
 

@@ -10,10 +10,10 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck worktree pi
+.PHONY: help check lint hooktest nits conform handcheck worktree approve pi
 
 help:
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make nits                 every nit pattern's sightings, most first; \"due\" = open at three (docs/review/)"
@@ -26,8 +26,13 @@ help:
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
+	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
+	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
+# archtest runs again uncached: it lists the files it scans with git
+# ls-files, which the test cache does not track, so the -race run's cached
+# pass can miss a new non-Go file.
 check:
 	python3 -I -B .claude/hooks/md_line_length.py origin/main
 	@files=$$(gofmt -l $$(git ls-files '*.go')); if [ -n "$$files" ]; then echo "gofmt needed:"; echo "$$files"; exit 1; fi
@@ -35,6 +40,7 @@ check:
 	git diff --exit-code go.mod go.sum
 	go vet ./...
 	go test -race ./...
+	go test -count=1 ./internal/archtest
 	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...
 	$(MAKE) --no-print-directory hooktest
@@ -84,6 +90,17 @@ worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
+
+# The user approves the slice-build arguments the planner wrote, for one
+# run (.claude/chain/approve.py; docs/CHAIN.md, "Starting the workflow").
+# Typed as `! make approve` in the main checkout (approve.py refuses a
+# linked worktree, whose copies are a branch's), so it runs as the
+# user's command: .claude/hooks/approve-gate.py refuses the usual forms
+# of it from Claude's own tools. WT
+# reaches the script through the environment, never pasted into the recipe.
+approve: export AP_WT = $(if $(filter command line,$(origin WT)),$(WT))
+approve:
+	@python3 -I -B .claude/chain/approve.py approve $${AP_WT:+--worktree "$$AP_WT"}
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui

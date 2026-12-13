@@ -41,17 +41,56 @@ var clientCmds = map[string]bool{
 }
 
 // parseFile reads a scenario, with its includes, into steps.
-func parseFile(path string) ([]step, error) {
-	return parseFileDepth(path, 0)
+//
+// scenarios is the scenarios folder on disk ("": the scenario's own
+// folder). A scenario inside it, in a subfolder too, and each include are
+// read through an os.Root on that folder, so neither an absolute path,
+// `../` past the folder, nor a symlink can lead out (docs/HANDCHECK.md,
+// "Untrusted input"). An include names a file relative to the file that
+// includes it. One that would leave is refused before it is read, so an
+// error never quotes a word of a file outside. A scenario named outside
+// the scenarios folder (on the command line) is the user's own: its own
+// folder is the root.
+func parseFile(path, scenarios string) ([]step, error) {
+	steps, _, err := parseScenario(path, scenarios)
+	return steps, err
 }
 
-func parseFileDepth(path string, depth int) ([]step, error) {
+// parseScenario is parseFile that also returns the scenario's bytes as
+// read through the root, so the report shows the file that was checked.
+func parseScenario(path, scenarios string) ([]step, []byte, error) {
+	rootDir, name := filepath.Dir(path), filepath.Base(path)
+	if scenarios != "" {
+		sa, err := filepath.Abs(scenarios)
+		if err != nil {
+			return nil, nil, err
+		}
+		pa, err := filepath.Abs(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		if rel, err := filepath.Rel(sa, pa); err == nil && filepath.IsLocal(rel) {
+			rootDir, name = scenarios, rel
+		}
+	}
+	root, err := os.OpenRoot(rootDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = root.Close() }()
+	data, err := root.ReadFile(name)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	steps, err := parseFileDepth(root, path, name, data, 0)
+	return steps, data, err
+}
+
+// parseFileDepth parses data, the file name (a path inside root), shown
+// as path in positions, reading its includes through root.
+func parseFileDepth(root *os.Root, path, name string, data []byte, depth int) ([]step, error) {
 	if depth > 8 {
 		return nil, fmt.Errorf("%s: includes nest too deep", path)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
 	}
 	var out []step
 	for i, line := range strings.Split(string(data), "\n") {
@@ -69,14 +108,19 @@ func parseFileDepth(path string, depth int) ([]step, error) {
 				return nil, fmt.Errorf("%s: include takes one path", pos)
 			}
 			p := s.args[0]
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(filepath.Dir(path), p)
+			inc := filepath.Join(filepath.Dir(name), p)
+			if filepath.IsAbs(p) || !filepath.IsLocal(inc) {
+				return nil, fmt.Errorf("%s: include %q: the path leaves the scenarios folder", pos, p)
 			}
-			inc, err := parseFileDepth(p, depth+1)
+			b, err := root.ReadFile(inc)
+			if err != nil {
+				return nil, fmt.Errorf("%s: include %q: %w", pos, p, err)
+			}
+			steps, err := parseFileDepth(root, filepath.Join(filepath.Dir(path), p), inc, b, depth+1)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, inc...)
+			out = append(out, steps...)
 			continue
 		}
 		if clientCmds[s.cmd] {
