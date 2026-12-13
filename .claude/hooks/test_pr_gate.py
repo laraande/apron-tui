@@ -204,6 +204,47 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_reads_an_ansi_c_quote(self):
+        # in $'...' a backslash escapes the next character, so $'\'' is one
+        # quoted ': a reader that closes the quote at \' opens a new one at
+        # the next ', hiding the rest of the line
+        api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
+        for cmd in (
+            "echo $'\\''; " + api + " #'",
+            "echo $'a\\'b'; " + api + " #'",
+            "echo x$'\\''#; " + api + " #'",
+            # in a $(...) the quote is read alike
+            "echo $(echo $'\\'' ); " + api + " #')",
+            # bash reads $$' as the pid and a '...' quote, zsh as the pid
+            # and a $'...' quote: refused as unparsed, as is a longer run of $
+            "echo $$'\\''; " + api + " #'",
+            "echo $$$'\\''; " + api + " #'",
+            # in "..." a $' is text: the gh after it is read
+            "echo \"$'\"; " + api + " #'\"",
+            # after an escaped $ the ' starts a '...' quote
+            "echo \\$'\\'; " + api + " #'",
+            # the gate reads the line both ways: where the reading without
+            # $'...' leaves a quote open, the line is refused as unparsed
+            "gh api repos/o/r/pulls/1 -q $'it\\'s'",
+            # in backquotes the shell takes out the \ of \\ and \$ before it
+            # reads $'...': a $' there is refused as unparsed
+            "echo `echo $'\\\\''`; gh pr ready 5 #'",
+            "echo `echo \\$'\\''`; gh pr create --fill #'",
+            # after a $( in "..." a $' is refused as unparsed
+            "gh api repos/o/r/pulls/1 -q \"$(echo $'\\'' ')' ; " + api + ")\"",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            "gh api repos/o/r/pulls/1 -q $'.title\\n'",
+            "gh api repos/o/r/pulls/1 -q $'.a\\'b' # it's a comment",
+            # in "..." with no $( before it, a $' is text
+            "gh pr create --draft --title \"a $' b\" --body x",
+            "gh api repos/o/r/pulls/1 -q \"$'\" '; " + api + " #'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
     def test_reads_a_quoted_or_escaped_hash_as_part_of_a_word(self):
         # shlex takes the quotes and escapes out, leaving a word that
         # starts with #; bash and zsh read each as the word #x and run
@@ -297,6 +338,38 @@ def load(name, file):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class AnsiCQuotesTest(unittest.TestCase):
+    """ansi_c_quotes writes each $'...' as a '...' quote of its text."""
+
+    def test_rewrite(self):
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd, want in (
+            ("echo $'\\''; gh #'", "echo ''\\'''; gh #'"),
+            ("echo $'a\\tb'", "echo 'atb'"),
+            ("echo x$'\\\\'y", "echo x'\\'y"),
+            # in '...' and a comment, and after an escaped $, a $' is left
+            # as it is
+            ("echo '$'\\''x' \\$'\\' # it's $'", "echo '$'\\''x' \\$'\\' # it's $'"),
+            # a backquote without $' in it is kept as it is
+            ("echo `echo '\\'`", "echo `echo '\\'`"),
+            # in "..." with no $( before it, a $' is text
+            ("echo \"a $'b\" $'c'", "echo \"a $'b\" 'c'"),
+            # a # inside a word starts no comment
+            ("echo a#$'\\''", "echo a#''\\'''"),
+            ("echo $(echo $'\\'' )", "echo $(echo ''\\''' )"),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(pr.ansi_c_quotes(cmd), want)
+
+    def test_refuses(self):
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd in ("echo $'abc", "echo $'\\'", "echo $'\\", "echo $$'x'", "echo $$$'x'",
+                    "echo \"$(echo $'x')\"", "echo `echo $'x'`", "echo `echo \\$'x'`"):
+            with self.subTest(cmd=cmd):
+                with self.assertRaises(ValueError):
+                    pr.ansi_c_quotes(cmd)
 
 
 class ApiMethodInStepTest(unittest.TestCase):
