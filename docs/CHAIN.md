@@ -431,11 +431,14 @@ the same, and main moved 13 commits that day.
   replaces (R84) kept both sides' lines, and went wrong without a
   conflict: a rebase brought back an entry main had removed (#232), and
   a merge of main left a removed entry's heading with no body (#244);
-  `test_backlog_merge.py` pins both shapes. `rebase.py`'s changed-lines
-  check still shows any changed entry at a rebase; after a merge of
-  main, `backlog_merge.py check` reads the merge commit and names each
-  entry where it differs from main other than by the branch's own
-  changes, and each of those changes it lost.
+  `test_backlog_merge.py` pins both shapes. The driver git runs is the
+  main checkout's copy (`make merge-drivers` writes its absolute path),
+  so a rebase in a worktree never runs a branch's changed copy; a merge
+  in the main checkout itself runs the copy checked out there.
+  `rebase.py`'s changed-lines check still shows any changed entry at a
+  rebase; after a merge of main, `backlog_merge.py check` reads the
+  merge commit and names each entry where it differs from main other
+  than by the branch's own changes, and each of those changes it lost.
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The

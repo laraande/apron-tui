@@ -94,7 +94,8 @@ worktree: merge-drivers
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
 
 # The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
-# git config, so every worktree has it (.claude/chain/backlog_merge.py).
+# git config, so every worktree has it: the main checkout's copy of
+# .claude/chain/backlog_merge.py, by absolute path, never a branch's.
 merge-drivers:
 	python3 -I -B .claude/chain/backlog_merge.py install
 

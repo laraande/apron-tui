@@ -5,6 +5,7 @@ main left a removed entry's heading with no body (#244). Each shape is
 pinned here, through real git rebases and merges."""
 
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -122,14 +123,38 @@ class RepoSetupTest(unittest.TestCase):
     def test_install_sets_driver_config(self):
         with tempfile.TemporaryDirectory() as d:
             Repo(d, BASE)
+            # The main checkout's copy, by absolute path, quoted for the
+            # shell git runs it with.
+            script = os.path.join(os.path.realpath(d), ".claude", "chain", "backlog_merge.py")
             self.assertEqual(git(d, "config", "merge.backlog.driver").strip(),
-                             "python3 -I -B .claude/chain/backlog_merge.py driver %O %A %B %L")
+                             "python3 -I -B %s driver %%O %%A %%B %%L" % shlex.quote(script))
             # A second install changes nothing and does not fail.
             r = run(d, sys.executable, "-I", "-B", ".claude/chain/backlog_merge.py", "install")
             self.assertEqual(r.returncode, 0, r.stderr)
 
 
 class DriverTest(unittest.TestCase):
+    def test_rebase_in_a_worktree_runs_the_main_checkouts_driver(self):
+        # A branch that changes its own copy of the driver: a rebase of it
+        # in a linked worktree (a path with a space) must not run that
+        # copy, only the main checkout's.
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(d, BASE)
+            git(d, "switch", "-q", "br")
+            mark = os.path.join(d, "ran")
+            r.write(".claude/chain/backlog_merge.py",
+                    "import sys\nopen(%r, 'w').close()\nsys.exit(1)\n" % mark)
+            git(d, "commit", "-q", "-am", "branch driver")
+            r.commit("br", doc([A, B, entry("Branch")]))
+            r.commit("main", doc([A, B, entry("Main")]))
+            wt = os.path.join(d, "a worktree")
+            git(d, "worktree", "add", "-q", wt, "br")
+            res = run(wt, "git", "rebase", "main")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertFalse(os.path.exists(mark), "the branch's driver ran")
+            with open(os.path.join(wt, "docs", "BACKLOG.md"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), doc([A, B, entry("Main"), entry("Branch")]))
+
     @both_ways
     def test_two_appends_merge_whole(self, d, how):
         r = Repo(d, BASE)

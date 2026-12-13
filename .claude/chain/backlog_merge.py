@@ -14,7 +14,10 @@ removal and an addition. Blocks compare without their trailing blank
 lines.
 
 `install` writes `merge.backlog.*` to this repository's git config (the
-shared one: every worktree uses it). `.gitattributes` names the driver
+shared one: every worktree uses it). The driver it names is the main
+checkout's copy of this script, by absolute path: git runs a driver in
+the working tree being merged, and a relative path would run a
+branch's own copy at its rebase. `.gitattributes` names the driver
 for docs/BACKLOG.md; in a clone that has not run `install`, git merges
 the file as any other and stops on a conflict.
 
@@ -42,11 +45,12 @@ Standard library only.
 """
 
 import os
+import shlex
 import subprocess
 import sys
 
 PATH = "docs/BACKLOG.md"
-DRIVER = "python3 -I -B .claude/chain/backlog_merge.py driver %O %A %B %L"
+DRIVER = "python3 -I -B %s driver %%O %%A %%B %%L"
 USAGE = ("usage: backlog_merge.py install | backlog_merge.py driver <base> <ours> <theirs> <marker-size>"
          " | backlog_merge.py check [<merge commit>]")
 
@@ -258,11 +262,22 @@ def check(rev):
     return problems
 
 
+def driver_command():
+    """The merge.backlog.driver value: this script in the main checkout
+    (the parent of the shared git directory), quoted for the shell git
+    runs it with."""
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    if os.path.basename(common) != ".git":
+        raise UsageError("no main checkout: the git directory is %s" % common)
+    script = os.path.join(os.path.dirname(common), ".claude", "chain", "backlog_merge.py")
+    return DRIVER % shlex.quote(script)
+
+
 def main(argv):
     try:
         if argv == ["install"]:
             git("config", "merge.backlog.name", "docs/BACKLOG.md by entry (.claude/chain/backlog_merge.py)")
-            git("config", "merge.backlog.driver", DRIVER)
+            git("config", "merge.backlog.driver", driver_command())
             return 0
         if argv[:1] == ["driver"] and len(argv) == 5:
             return driver(*argv[1:])
