@@ -136,31 +136,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `segments()`, outside quotes and heredoc bodies, with a test of
   each case. Tooling hand PR.
 
-### The divider sits above your own newer messages
-
-- **Kind:** bug
-- **What goes wrong:** after a restart, a room's "new messages" divider
-  goes where the last run read to (the saved cursor, `divFor` in
-  internal/ui/state.go), even when you posted messages after it from
-  another client (apron-web, `apron-tui pipe`). A message you wrote
-  means you read the room up to it, so what came before it shows as new.
-- **Where seen:** the first day-to-day `reads.log` (2026-12-10), a
-  friend's apron-go/11 server, #General: the saved cursor was two days
-  old, and the divider showed above seven messages, three of them yours
-  (`divider "why":"opened"` with `div` = `saved`, below `r`). NOTES N96
-  (the saved cursor places the divider only).
-- **Severity:** low: a misplaced divider; counts and messages are right.
-- **Fix:** fix lane: the divider goes no earlier than your newest message
-  between the saved cursor and `R`, and the log's `divider` line says
-  which message moved it (new NOTES N124; N119 is taken since #172).
-  The brief and the red test (named for N119 there, to be renumbered
-  N124 before the run: `TestN124_OwnMessageMovesDivider`) are committed, unpushed, on
-  `fix/own-message-divider`. Its hand-check scenario posts your own
-  message with `post me` (chore/handcheck-post-me), not a second
-  sign-in to your address. Not in it: a message from someone else
-  before one of yours that came live still counts as unread (the
-  client's count; read-cursor sync is M3.x).
-
 ### The hand check can't publish on a machine named with a common word
 
 - **Kind:** bug
