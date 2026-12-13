@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck worktree merge-drivers approve roi pi
+.PHONY: help check lint hooktest nits conform handcheck worktree worktree-done worktree-prune merge-drivers approve roi pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
@@ -26,6 +26,8 @@ help:
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
+	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
+	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove"
 	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
@@ -95,6 +97,20 @@ worktree:
 	python3 -I -B .claude/chain/backlog_merge.py install
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
+
+# Remove a branch's worktree and the branch once its pull request has
+# merged, after the checks .claude/chain/worktree.py lists (done), or offer
+# each such worktree (prune). Run in the main checkout: worktree.py refuses
+# a linked worktree, whose copy of it is a branch's. Only the make command
+# line sets BRANCH, which reaches the script through the environment. gh
+# runs without GH_TOKEN, so it uses the keyring's sign-in (as make roi).
+worktree-done: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
+worktree-done:
+	$(if $(WT_BRANCH),,$(error usage: make worktree-done BRANCH=<type>/<slug>))
+	@env -u GH_TOKEN python3 -I -B .claude/chain/worktree.py done "$$WT_BRANCH"
+
+worktree-prune:
+	@env -u GH_TOKEN python3 -I -B .claude/chain/worktree.py prune
 
 # The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
 # git config, so every worktree has it: the main checkout's copy of

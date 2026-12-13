@@ -110,6 +110,21 @@ yourself and move it to In Progress.
    `origin/main` you already have. A branch that already exists, here
    or on `origin`, is refused.
 
+   The new worktree is locked (`git worktree lock`), so nothing removes
+   it while you work there. Once its PR has merged, unlock it and, from
+   the main checkout, remove it and its branch:
+
+   ```sh
+   git worktree unlock ../apron-tui-<slug>
+   make worktree-done BRANCH=fix/<slug>
+   ```
+
+   It refuses unless the PR merged (asked of GitHub), every commit is
+   pushed, and nothing is left in the tree or its submodules. `make
+   worktree-prune` offers, one at a time, every worktree that passes
+   the same checks, for a session that ended before its PR merged;
+   locked ones are kept.
+
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
    `docs/<topic>` for docs only, `m2/<slice>` for a UI slice (the full list is in
    CLAUDE.md, "Git workflow"). Use a few words of the entry's title as

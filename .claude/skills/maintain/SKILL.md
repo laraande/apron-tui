@@ -1,6 +1,6 @@
 ---
 name: maintain
-description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; nit patterns due and open chain proposals; stale branches and draft PRs. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
+description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; nit patterns due and open chain proposals; stale branches and draft PRs; worktrees that make worktree-prune would remove. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
 ---
 
 # maintain: what waits on the maintainer
@@ -28,7 +28,7 @@ status` fails, the lists fed by GitHub say "incomplete"; say so.
 
 ## 2. Show it
 
-Show the output as it is, lists 1 to 5: it is short lines, readable on
+Show the output as it is, lists 1 to 6: it is short lines, readable on
 a phone. Don't re-sort or drop lines. Then, in at most five lines,
 what stands out, for example:
 
@@ -40,6 +40,8 @@ what stands out, for example:
   pattern's `Status` line);
 - a stale branch with a closed or merged PR: it can be deleted, by the
   user.
+- a worktree in list 6: its PR merged and nothing is left in it;
+  `make worktree-prune` in the main checkout removes it, asking first.
 
 ## 3. Stop
 

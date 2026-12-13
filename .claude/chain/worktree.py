@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Make a worktree of this repository, with its submodules, without the network.
+"""Make a worktree of this repository, with its submodules, without the
+network; remove a branch's worktree once its pull request has merged.
 
 Usage:
-  worktree.py add <branch> <dir>       a new branch from origin/main, no upstream
+  worktree.py add <branch> <dir>       a new branch from origin/main, no upstream, locked
   worktree.py scratch <dir> <rev>      a detached checkout of <rev>
+  worktree.py done <branch>            remove the branch's worktree and the branch
+  worktree.py prune [--list]           offer each branch worktree done would remove
 
 Run it from any checkout of the repository (the main one or a worktree);
 a relative <dir> is taken from the current directory. Fetch first
@@ -16,21 +19,58 @@ needed; only a commit that copy lacks comes from the configured URL
 .gitmodules, so `git submodule update --remote` in the new worktree
 still reaches GitHub. The shared config is never written.
 
+`add` locks the new worktree (`git worktree lock`, the reason naming
+the Claude Code session, CLAUDE_CODE_SESSION_ID, when there is one), so
+no `done`, `prune` or `git worktree prune` removes it while its session
+works there; the handoff skill unlocks it (`git worktree unlock`) before
+`done`. A session that ends without handoff leaves the lock, which a
+person clears once they know the session is gone. `scratch` doesn't lock.
+
 Prints the new worktree's path. On a failure after the worktree was made
 it is removed again (and, for add, its branch); what can't be removed is
-named on stderr. Exit 1 when git refuses (a branch or directory that
-exists, a branch already on origin, a rev that is no commit), 2 on a
-usage error. Standard library only.
+named on stderr.
+
+`done` and `prune` run from the main checkout, never a linked worktree
+(whose copy of this script is a branch's), and `done` never with a copy
+of this script inside the worktree it removes. A branch's worktree is
+removed only when every check passes (`check`):
+  - the newest pull request from this repository with the branch as its
+    head has merged, asked of GitHub (`gh pr list`) at the time; when gh
+    fails (no auth, a GH_TOKEN without access, no network) the check
+    fails with gh's error;
+  - the local branch tip is that PR's head commit, so nothing is unpushed;
+  - the tree and each submodule have no changes, untracked files counted
+    (and a submodule at a commit other than the one recorded);
+  - the worktree is not locked.
+Ignored files are listed before the remove: `--force`, which the
+submodule makes git need, deletes them. Then the local branch is deleted.
+`done` doesn't move the main checkout's `main`, since it can't tell
+whether another session works there: it prints the `git -C <main
+checkout> pull --ff-only` line when that checkout is on `main` and clean,
+otherwise why not. A step that fails after the remove is named on stderr
+with what is left. `prune` looks only at worktrees with a branch (never a
+detached scratch checkout, nor the main checkout), offers each that
+passes for removal, asking on the terminal (no terminal: nothing is
+removed), and lists the others with why it kept them; `--list` only
+lists (`maintain.py` shows the same, from `survey`).
+
+Exit 1 when git refuses (a branch or directory that exists, a branch
+already on origin, a rev that is no commit) or a check fails, or a step
+after a remove fails; 2 on a usage error. Standard library only.
 """
 
+import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fix_lane  # noqa: E402
 
-USAGE = "usage: worktree.py add <branch> <dir> | worktree.py scratch <dir> <rev>"
+USAGE = ("usage: worktree.py add <branch> <dir> | worktree.py scratch <dir> <rev> | "
+         "worktree.py done <branch> | worktree.py prune [--list]")
+SHOWN = 5  # paths named per kind in a reason
 
 
 class UsageError(Exception):
@@ -46,6 +86,27 @@ def git(cwd, *args, check=True):
     if check and r.returncode != 0:
         raise Refused("git %s: %s" % (args[0], (r.stderr or r.stdout).strip()))
     return r
+
+
+def gh(here, *args):
+    """gh's stdout, run in `here`; Refused with gh's own error when it fails."""
+    try:
+        r = subprocess.run(["gh", *args], cwd=here, capture_output=True, text=True, env=fix_lane.env(), timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused("gh %s: %s" % (args[0], e))
+    if r.returncode != 0:
+        raise Refused("gh %s: %s" % (args[0], (r.stderr or r.stdout).strip() or "exit %d" % r.returncode))
+    return r.stdout
+
+
+def ask(question):
+    """The user's answer on the terminal, or None when there is none."""
+    if not sys.stdin.isatty():
+        return None
+    try:
+        return input(question)
+    except EOFError:
+        return None
 
 
 def reset_origins(wt):
@@ -94,6 +155,8 @@ def make(here, form, a, b):
     try:
         fix_lane.submodules(wt)
         reset_origins(wt)
+        if form == "add":
+            git(here, "worktree", "lock", "--reason", lock_reason(), wt)
     except BaseException:
         left = []
         if git(here, "worktree", "remove", "--force", wt, check=False).returncode != 0:
@@ -106,10 +169,220 @@ def make(here, form, a, b):
     return wt
 
 
+def lock_reason():
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    who = "Claude Code session %s" % sid if sid else "a session with no Claude Code session id"
+    return "in use by %s since %s (worktree.py add); unlock once it is gone" % (who, when)
+
+
+def worktrees(here):
+    """`git worktree list --porcelain -z`, as dicts: path, head, branch
+    (short name, or None when detached), locked (reason or None), main
+    (the first entry), and bare."""
+    out = git(here, "worktree", "list", "--porcelain", "-z").stdout
+    got, cur = [], None
+    for field in out.split("\0"):
+        if not field:  # an empty field ends an entry
+            cur = None
+            continue
+        key, _, val = field.partition(" ")
+        if key == "worktree":
+            cur = {"path": val, "head": None, "branch": None, "locked": None, "main": not got, "bare": False}
+            got.append(cur)
+        elif cur is None:
+            continue
+        elif key == "HEAD":
+            cur["head"] = val
+        elif key == "branch":
+            cur["branch"] = val[len("refs/heads/"):] if val.startswith("refs/heads/") else val
+        elif key == "locked":
+            cur["locked"] = val or "no reason given"
+        elif key == "bare":
+            cur["bare"] = True
+    return got
+
+
+def linked(here):
+    """Whether `here` is in a linked worktree (its git dir is not the common one)."""
+    r = git(here, "rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir")
+    own, common = (os.path.realpath(x) for x in r.stdout.split("\n")[:2])
+    return own != common
+
+
+def changes(tree, sub=""):
+    """(changed, ignored) paths in `tree` and, recursively, in each of its
+    submodules that is checked out; paths from `git status -z`, each
+    prefixed with the submodule's path."""
+    out = git(tree, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all",
+              "--ignore-submodules=none").stdout
+    changed, ignored = [], []
+    fields = out.split("\0")
+    i = 0
+    while i < len(fields):
+        f = fields[i]
+        i += 1
+        if len(f) < 4:
+            continue
+        xy, path = f[:2], os.path.join(sub, f[3:])
+        if xy[0] in "RC":  # -z: a rename's source follows as its own field
+            i += 1
+        (ignored if xy == "!!" else changed).append(path)
+    mods = git(tree, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).stdout
+    for entry in mods.split("\0"):
+        _, _, path = entry.partition("\n")
+        if path and os.path.exists(os.path.join(tree, path, ".git")):
+            c, ig = changes(os.path.join(tree, path), os.path.join(sub, path))
+            changed += c
+            ignored += ig
+    return changed, ignored
+
+
+def _some(paths):
+    more = len(paths) - SHOWN
+    return ", ".join(paths[:SHOWN]) + (" and %d more" % more if more > 0 else "")
+
+
+def check(here, entry):
+    """Why `entry` (from worktrees) can't be removed, as a list of reasons
+    (empty: it can), its ignored files, and the merged PR's number."""
+    reasons, ignored, pr = [], [], None
+    branch = entry["branch"]
+    if entry["locked"]:
+        reasons.append("locked: %s" % entry["locked"])
+    try:
+        changed, ignored = changes(entry["path"])
+        if changed:
+            reasons.append("changes not committed: %s" % _some(changed))
+    except Refused as e:
+        reasons.append(str(e))
+    try:
+        prs = json.loads(gh(here, "pr", "list", "--state", "all", "--head=" + branch, "--limit", "50",
+                            "--json", "number,state,headRefOid,isCrossRepository"))
+        ours = [p for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")
+                and isinstance(p.get("number"), int)]
+        if not ours:
+            reasons.append("no pull request has %s as its head" % branch)
+        else:
+            newest = max(ours, key=lambda p: p["number"])
+            state = str(newest.get("state", "")).lower()
+            if state != "merged":
+                reasons.append("its pull request #%d is %s" % (newest["number"], state or "of no known state"))
+            elif newest.get("headRefOid") != entry["head"]:
+                reasons.append("the branch tip %s is not the head of #%d (%s): commits not pushed"
+                               % ((entry["head"] or "?")[:12], newest["number"], str(newest.get("headRefOid"))[:12]))
+            else:
+                pr = newest["number"]
+    except Refused as e:
+        reasons.append(str(e))
+    except ValueError as e:
+        reasons.append("gh pr list: not JSON (%s)" % e)
+    return reasons, ignored, pr
+
+
+def survey(here):
+    """Each worktree with a branch but the main checkout, with check's
+    verdict: dicts of path, branch, reasons, ignored, pr. Reads only."""
+    got = []
+    for e in worktrees(here):
+        if e["main"] or e["bare"] or not e["branch"]:
+            continue
+        reasons, ignored, pr = check(here, e)
+        got.append({"path": e["path"], "branch": e["branch"], "reasons": reasons, "ignored": ignored, "pr": pr})
+    return got
+
+
+def need_main_checkout(here):
+    if linked(here):
+        raise Refused("run this from the main checkout, not a linked worktree (its copy of worktree.py is a branch's)")
+
+
+def remove(here, item):
+    """Remove a checked worktree and its branch; return the problems after
+    the remove (empty: all done). Refused when the remove itself fails."""
+    if item["ignored"]:
+        print("ignored files in %s, deleted with it: %s" % (item["path"], _some(item["ignored"])))
+    git(here, "worktree", "remove", "--force", item["path"])
+    r = git(here, "branch", "-D", item["branch"], check=False)
+    if r.returncode != 0:
+        return ["removed %s, but branch %s is left (git branch -D: %s); delete it by hand"
+                % (item["path"], item["branch"], (r.stderr or r.stdout).strip())]
+    print("removed %s and branch %s (#%d merged)" % (item["path"], item["branch"], item["pr"]))
+    return []
+
+
+def pull_line(here):
+    main_wt = worktrees(here)[0]["path"]
+    on = git(main_wt, "branch", "--show-current").stdout.strip()
+    if on != "main":
+        return "no pull line: the main checkout %s is on %s, not main" % (main_wt, on or "a detached HEAD")
+    if git(main_wt, "status", "--porcelain", "-z", "--untracked-files=all").stdout:
+        return "no pull line: the main checkout %s has changes" % main_wt
+    return "to move main forward, if no other session works there: git -C %s pull --ff-only" % main_wt
+
+
+def done(here, branch):
+    need_main_checkout(here)
+    entry = next((e for e in worktrees(here) if e["branch"] == branch), None)
+    if entry is None:
+        raise Refused("no worktree has branch %s" % branch)
+    if entry["main"]:
+        raise Refused("%s is the main checkout's branch; done removes linked worktrees only" % branch)
+    wt = os.path.realpath(entry["path"])
+    me = os.path.realpath(__file__)
+    if me == wt or me.startswith(wt + os.sep):
+        raise Refused("this copy of worktree.py is inside %s: run the main checkout's own copy" % wt)
+    reasons, ignored, pr = check(here, entry)
+    if reasons:
+        raise Refused("kept %s:\n  " % entry["path"] + "\n  ".join(reasons))
+    left = remove(here, {"path": entry["path"], "branch": branch, "ignored": ignored, "pr": pr})
+    if left:
+        for p in left:
+            print("worktree.py: %s" % p, file=sys.stderr)
+        return 1
+    print(pull_line(here))
+    return 0
+
+
+def prune(here, list_only):
+    need_main_checkout(here)
+    failed = False
+    for item in survey(here):
+        if item["reasons"]:
+            print("kept %s (%s): %s" % (item["path"], item["branch"], "; ".join(item["reasons"])))
+            continue
+        what = "%s (%s, #%d merged)" % (item["path"], item["branch"], item["pr"])
+        if list_only:
+            print("would offer %s" % what)
+            continue
+        answer = ask("remove %s? [y/N] " % what)
+        if answer is None:
+            print("no terminal to ask on: kept %s" % item["path"])
+        elif answer.strip().lower() in ("y", "yes"):
+            try:
+                left = remove(here, item)
+            except Refused as e:
+                left = ["could not remove %s: %s" % (item["path"], e)]
+            for p in left:
+                print("worktree.py: %s" % p, file=sys.stderr)
+                failed = True
+        else:
+            print("kept %s: you said no" % item["path"])
+    return 1 if failed else 0
+
+
 def main(argv):
     try:
+        if argv[:1] == ["done"]:
+            if len(argv) != 2 or not argv[1] or argv[1].startswith("-"):
+                raise UsageError("expected done <branch>")
+            return done(os.getcwd(), argv[1])
+        if argv[:1] == ["prune"]:
+            if argv[1:] not in ([], ["--list"]):
+                raise UsageError("expected prune [--list]")
+            return prune(os.getcwd(), argv[1:] == ["--list"])
         if len(argv) != 3 or argv[0] not in ("add", "scratch"):
-            raise UsageError("expected add <branch> <dir> or scratch <dir> <rev>")
+            raise UsageError("expected add <branch> <dir>, scratch <dir> <rev>, done <branch> or prune [--list]")
         print(make(os.getcwd(), *argv))
         return 0
     except UsageError as e:

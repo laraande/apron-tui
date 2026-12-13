@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -390,6 +391,37 @@ class ReportTest(unittest.TestCase):
         self.calls = []
         self.report()
         self.assertEqual(len([a for a in self.calls if a[:2] == ["gh", "api"]]), 1)  # stops at the first failure
+
+    def test_worktrees_prune_would_offer(self):
+        got = [{"path": "/w/apron-tui-a", "branch": "chore/a", "reasons": [], "pr": 5, "ignored": []},
+               {"path": "/w/apron-tui-b", "branch": "fix/b", "reasons": ["its pull request #6 is open"], "pr": None,
+                "ignored": []},
+               {"path": "/w/apron-tui-\x1b[31mc", "branch": "chore/c", "reasons": [], "pr": 7, "ignored": []}]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = maintain.report(self.fake, self.snap, NOW, 3, lambda: got)
+        six = out.getvalue().split("6. Worktrees")[1]
+        self.assertEqual(code, 0)
+        self.assertIn("/w/apron-tui-a: chore/a, #5 merged", six)
+        self.assertNotIn("apron-tui-b", six)
+        self.assertIn("1 other branch worktree(s) kept", six)
+        self.assertNotIn("\x1b", six)
+
+    def test_worktrees_failing_is_incomplete(self):
+        for got in (None, [{"path": "/w/a", "branch": "chore/a", "reasons": ["gh pr: HTTP 401"], "pr": None,
+                            "ignored": []}]):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = maintain.report(self.fake, self.snap, NOW, 3, lambda: got)
+            self.assertEqual(code, 1)
+            self.assertIn("incomplete", out.getvalue().split("6. Worktrees")[1])
+
+    def test_main_passes_the_survey_of_this_repository(self):
+        with unittest.mock.patch.object(maintain.worktree, "survey", return_value=[]) as s:
+            self.assertEqual(maintain._worktrees(), [])
+        s.assert_called_once_with(maintain.REPO)
+        with unittest.mock.patch.object(maintain.worktree, "survey", side_effect=maintain.worktree.Refused("x")):
+            self.assertIsNone(maintain._worktrees())
 
     def test_entry_in_an_open_backlog_pr_is_found(self):
         self.open_prs[0]["body"] = "## Deferred\n\n- C1: Sidebar flickers, in a backlog PR.\n"
