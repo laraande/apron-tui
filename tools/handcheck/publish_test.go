@@ -462,6 +462,29 @@ func TestScrubberHostDomainWrapped(t *testing.T) {
 	}
 }
 
+// A wrapped full name is refused whatever the order of hosts, and when
+// hosts holds no short name (a stock one, or one under 3 characters): the
+// short name then stays on the screen, and the joined rows hold the full
+// name, while the placeholder before the domain is no leak of it.
+func TestScrubberHostDomainWrappedHostsVary(t *testing.T) {
+	for _, c := range []struct {
+		hosts         []string
+		wrapped, kept string
+	}{
+		{[]string{"build-box", "build-box.corp-secret.net"}, "HOST.corp-\nsecret.net", "HOST.lan"},
+		{[]string{"mac.corp-secret.net"}, "me Mac.corp-\nsecret.net", "HOST.corp-secret.net"},
+		{[]string{"ab.corp-secret.net"}, "me ab.corp-\nsecret.net", "HOST.corp-secret.net"},
+	} {
+		s := &scrubber{hosts: c.hosts, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+		if l := s.leaks("log.txt", c.wrapped); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+			t.Errorf("hosts %q: leaks(%q): %q", c.hosts, c.wrapped, l)
+		}
+		if l := s.leaks("log.txt", c.kept); len(l) != 0 {
+			t.Errorf("hosts %q: leaks(%q): %q", c.hosts, c.kept, l)
+		}
+	}
+}
+
 // A full name in a generic domain (macOS's name.local, a router's
 // name.lan) says nothing private after the placeholder: wrapped, it is no
 // leak of the machine's name.
