@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -214,15 +215,12 @@ func hostIndex(s, h string, i int) int {
 // redaction replaces only its short name, and the domain stays after the
 // placeholder (HOST.corp- then secret.net). So each form is also read
 // with every placeholder put back as the short name, and the full name
-// found there is a leak: the domain is refused, not published.
+// found there is a leak: the whole domain is refused, not published. A
+// domain cut short (HOST.corp-sec…) is not found this way, and a generic
+// one (fullHost) is no leak.
 func hostLeak(t string, hosts []string) string {
 	t = zeroWidth.Replace(t)
-	var full, short string
-	if len(hosts) > 1 {
-		if s, _, ok := strings.Cut(hosts[0], "."); ok && s == hosts[1] {
-			full, short = hosts[0], s
-		}
-	}
+	full, short := fullHost(hosts)
 	for _, f := range []string{t, rowBreak.ReplaceAllString(t, "")} {
 		low := strings.ToLower(placeholderTo(f, " "))
 		for _, h := range hosts {
@@ -235,6 +233,26 @@ func hostLeak(t string, hosts []string) string {
 		}
 	}
 	return ""
+}
+
+// genericDomains say nothing private after a host's short name: macOS
+// names a Mac name.local, home routers hand out name.lan or name.home,
+// and RFC 8375 gives home.arpa.
+var genericDomains = map[string]bool{
+	"local": true, "lan": true, "home": true, "localdomain": true,
+	"internal": true, "home.arpa": true,
+}
+
+// fullHost is the first of hosts that is a full name whose short name
+// (before the first dot) is also in hosts, in any order, and whose domain
+// is not one of genericDomains, with that short name; "" and "" if none.
+func fullHost(hosts []string) (full, short string) {
+	for _, h := range hosts {
+		if s, d, ok := strings.Cut(h, "."); ok && !genericDomains[d] && slices.Contains(hosts, s) {
+			return h, s
+		}
+	}
+	return "", ""
 }
 
 // placeholderTo is t with each HOST placeholder (in capitals, as a whole

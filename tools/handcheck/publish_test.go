@@ -462,6 +462,26 @@ func TestScrubberHostDomainWrapped(t *testing.T) {
 	}
 }
 
+// A full name in a generic domain (macOS's name.local, a router's
+// name.lan) says nothing private after the placeholder: wrapped, it is no
+// leak of the machine's name.
+func TestScrubberHostGenericDomainWrapped(t *testing.T) {
+	for _, d := range []string{"local", "lan", "home", "localdomain", "internal", "home.arpa"} {
+		s := &scrubber{hosts: []string{"build-box." + d, "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+		if l := s.leaks("log.txt", "[HOST."+d[:2]+"\n"+d[2:]+"] ~ %"); len(l) != 0 {
+			t.Errorf("leaks of build-box.%s wrapped: %q", d, l)
+		}
+	}
+	// Only a domain that is wholly generic: one that ends in a generic
+	// name, or holds one, can be private and is refused.
+	for _, d := range []string{"corp.local", "lan.corp-secret.net"} {
+		s := &scrubber{hosts: []string{"build-box." + d, "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+		if l := s.leaks("log.txt", "[HOST."+d[:2]+"\n"+d[2:]+"] ~ %"); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+			t.Errorf("leaks of build-box.%s wrapped: %q", d, l)
+		}
+	}
+}
+
 func TestHostNames(t *testing.T) {
 	orig := hostName
 	t.Cleanup(func() { hostName = orig })
@@ -750,10 +770,10 @@ func TestScrubberHostNamedWithACommonWord(t *testing.T) {
 			t.Errorf("leaks(%q): %q", in, l)
 		}
 	}
-	// The full name in capitals reads as the placeholder and the domain,
-	// which is the full name with its short name put back: refused as the
-	// machine's name, and by the check for hosts not in the scenario.
-	if l := s.leaks("log.txt", "me@HOST.lan\n"); len(l) != 2 || !strings.Contains(l[0], "machine's name") || !strings.Contains(l[1], "names a host") {
+	// The full name in capitals reads as the placeholder and a generic
+	// domain, no leak of the machine's name: the check for hosts not in
+	// the scenario refuses it instead.
+	if l := s.leaks("log.txt", "me@HOST.lan\n"); len(l) != 1 || !strings.Contains(l[0], "names a host") {
 		t.Errorf("leaks(HOST.lan): %q", l)
 	}
 	s.hosts = []string{"myhost"}
