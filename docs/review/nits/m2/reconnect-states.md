@@ -11,6 +11,6 @@
 - 9 fixed [doc-generalizes-over-list-some]: DESIGN 8.7 said `/reconnect` makes every server connect; only the waiting ones do
 - 10 dropped [feature-docs-land-in-later-commit]: the signed-out reason's and Brief's docs land in later commits; the branch was pushed, so its history stays
 - 11 fixed [code-implementing-notes-interim-answer]: N61's widening had no `TestN61_` test and no `// N61:` in the code
-- 12 fixed [doc-comment-updated-behavior-change]: the reason slot's narrower-reason rule now covers every reason; DESIGN 5.1 says so
+- 12 fixed [user-doc-keeps-claim-change]: DESIGN 5.1 stated the narrower-reason rule for the reconnect states only; it now says the rule covers every reason in the slot
 - 13 dropped [server-words-give-way-to-close-code]: an id-less error other than a retry_after with wait left, then a close, shows the close code (within B4 as agreed)
 - 14 dropped [error-names-one-cause-of-several]: `the server signed you out` also for an `auth` denied with an empty message, never signed in

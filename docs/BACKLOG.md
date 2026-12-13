@@ -380,6 +380,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   report whose joined text holds the domain part of the full name after
   the placeholder. A hand PR (`tools/`).
 
+### A failed write inside a server's `retry_after` wait skips the wait
+
+- **Kind:** bug
+- **What goes wrong:** when the server sends an id-less `retry_after`
+  (`Server at capacity`, 30 s) and a request write fails before the
+  read side reports the close, the connection ends as `connection lost`
+  with no wait and no short reason (`internal/client/session.go`, the
+  write-failure ends, and `identity.go`): the client reconnects at
+  once instead of waiting, and the status bar shows `connection lost`
+  rather than the server's message. The close and the dead-connection
+  ends keep both (slice M2.4d).
+- **Where seen:** the re-check of #244's fixes (2026-12-12), on code
+  already in `main`; not seen in a real run.
+- **Severity:** low: only a write that fails within the wait, before
+  the close is read; one early reconnect, which the server refuses
+  again.
+- **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
+  the close and the dead-connection ends do, with a test per path. The
+  fix lane (`internal/client`).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
