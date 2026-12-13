@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -252,7 +251,7 @@ func (m *Shell) statusResult(i int, ev client.StatusResult) tea.Cmd {
 		// A you that comes later still changes the screen.
 		return m.sayErr(name + ": no answer in 30 s.")
 	case ev.Err != nil:
-		return m.sayErr(name + ": " + errText(ev.Err, ev.RetryAfter) + ". Nothing changed.")
+		return m.sayErr(name + ": " + m.errText(ev.Err, ev.RetryAfter) + ". Nothing changed.")
 	case !ev.Echoed:
 		// Decision 5A: only a you with a status changes the screen; the
 		// request's asking notice goes, and only it.
@@ -264,22 +263,6 @@ func (m *Shell) statusResult(i int, ev client.StatusResult) tea.Cmd {
 		return m.sayErr(name + ": your status is " + statusName(ev.Got) + "; it did not keep " + statusName(ev.Asked) + ".")
 	}
 	return m.say(name+": your status is "+statusName(ev.Got)+".", stPlain)
-}
-
-// errText is a server error as a notice says it: its message through
-// sanitize, else its name or code, and a retry_after's wait.
-func errText(e *proto.Error, wait time.Duration) string {
-	msg := strings.TrimRight(sanitize.Line(e.Message).String(), ".")
-	if msg == "" {
-		msg = e.Name()
-	}
-	if msg == "" {
-		msg = "error " + strconv.FormatInt(e.Code, 10)
-	}
-	if wait > 0 {
-		msg += "; try again in " + waitText(wait)
-	}
-	return msg
 }
 
 // dndText is the status bar's dnd (decision 6A): with every server that

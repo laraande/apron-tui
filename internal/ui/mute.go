@@ -381,7 +381,7 @@ func (m *Shell) muteResult(i int, ev client.MuteResult) tea.Cmd {
 		// What comes later still changes the screen.
 		return m.sayErr(name + ": no answer in 30 s.")
 	case ev.Err != nil:
-		return m.sayErr(name + ": " + errText(ev.Err, ev.RetryAfter) + ". Nothing changed.")
+		return m.sayErr(name + ": " + m.errText(ev.Err, ev.RetryAfter) + ". Nothing changed.")
 	case !ev.Echoed:
 		// Decision 3B (N110): nothing changes on screen; its asking
 		// notice goes, and only it (found by the code review).
@@ -410,14 +410,6 @@ func (m *Shell) muteResult(i int, ev client.MuteResult) tea.Cmd {
 		}
 	}
 	return m.say(name+": "+m.roomName(i, ev.RoomID).String()+what+".", stPlain)
-}
-
-// waitText is a retry_after wait as a notice says it: "5 s", "2 min".
-func waitText(d time.Duration) string {
-	if d < 2*time.Minute {
-		return strconv.Itoa(int((d+time.Second-1)/time.Second)) + " s"
-	}
-	return strconv.Itoa(int((d+time.Minute-1)/time.Minute)) + " min"
 }
 
 // pausedText is the status bar's pause (decision 7A): with every server

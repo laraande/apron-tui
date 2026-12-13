@@ -427,12 +427,12 @@ func TestN113_RateLimitedRow(t *testing.T) {
 		d    time.Duration
 		want string
 	}{
-		{45 * time.Second, "45s"}, {1500 * time.Millisecond, "2s"}, {80 * time.Second, "1m 20s"}, {10 * time.Minute, "10m 00s"}, {22 * time.Minute, "at 14:52"},
+		{45 * time.Second, "in 45s"}, {1500 * time.Millisecond, "in 2s"}, {80 * time.Second, "in 1m 20s"}, {10 * time.Minute, "in 10m 00s"}, {22 * time.Minute, "at 14:52"},
 	} {
 		e := post(1, "x", client.Queued)
 		e.RetryAt = now.Add(tc.d)
 		o := m.outRowOf(0, e, now)
-		if o.words != "rate limited — sending again in "+tc.want || o.retry || o.keys != "x discard · e edit" {
+		if o.words != "rate limited — sending again "+tc.want || o.retry || o.keys != "x discard · e edit" {
 			t.Errorf("%v: %q, retry %v, keys %q", tc.d, o.words, o.retry, o.keys)
 		}
 	}
@@ -440,6 +440,11 @@ func TestN113_RateLimitedRow(t *testing.T) {
 	e.Failure, e.RetryAt = &client.Failure{Cause: client.RateLimited}, now.Add(80*time.Second)
 	if o := m.outRowOf(0, e, now); !o.retry || o.keys != "x discard · e edit · R in 1m 20s" {
 		t.Errorf("failed, waiting: retry %v, keys %q", o.retry, o.keys)
+	}
+	// Past ten minutes, the clock time without "in" (untilWords).
+	e.RetryAt = now.Add(22 * time.Minute)
+	if o := m.outRowOf(0, e, now); o.keys != "x discard · e edit · R at 14:52" {
+		t.Errorf("failed, waiting past ten minutes: keys %q", o.keys)
 	}
 	// The row counts down: a tick redraws it while the wait runs, also
 	// in a room switched to.
