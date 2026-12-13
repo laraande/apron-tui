@@ -117,13 +117,16 @@ func (k *Kinds) productTitle(title string) bool {
 }
 
 // PR is a pull request as `gh pr list --json
-// number,title,createdAt,mergedAt,state,headRefName,files` writes it.
+// number,title,createdAt,mergedAt,state,headRefName,changedFiles,files`
+// writes it. gh lists at most 100 of its files; ChangedFiles (0 when not
+// asked for) says how many it has.
 type PR struct {
-	Number      int    `json:"number"`
-	Title       string `json:"title"`
-	MergedAt    string `json:"mergedAt"`
-	HeadRefName string `json:"headRefName"`
-	Files       []struct {
+	Number       int    `json:"number"`
+	Title        string `json:"title"`
+	MergedAt     string `json:"mergedAt"`
+	HeadRefName  string `json:"headRefName"`
+	ChangedFiles int    `json:"changedFiles"`
+	Files        []struct {
 		Path      string `json:"path"`
 		Additions int    `json:"additions"`
 		Deletions int    `json:"deletions"`

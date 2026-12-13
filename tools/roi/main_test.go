@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -188,5 +189,33 @@ func TestRunErrors(t *testing.T) {
 	}
 	if err := run(append(args(nil), "stray"), time.Now()); err == nil {
 		t.Error("an argument: no error")
+	}
+}
+
+func TestRunWarnsOfCutFileLists(t *testing.T) {
+	// gh pr list gives at most 100 of a pull request's files; one that
+	// lists fewer than changedFiles is counted on what it lists, and said.
+	dir := t.TempDir()
+	prs := `[{"number":7,"title":"feat(ui): big","mergedAt":"2026-12-10T20:00:00Z","headRefName":"m2/big",
+	  "changedFiles":150,"files":[{"path":"internal/ui/a.go","additions":1,"deletions":0}]},
+	 {"number":8,"title":"docs: small","mergedAt":"2026-12-10T20:00:00Z","headRefName":"docs/small",
+	  "changedFiles":1,"files":[{"path":"README.md","additions":1,"deletions":0}]},
+	 {"number":9,"title":"docs: old","mergedAt":"2026-12-10T20:00:00Z","headRefName":"docs/old",
+	  "files":[{"path":"README.md","additions":1,"deletions":0}]}]`
+	if err := os.WriteFile(filepath.Join(dir, "prs.json"), []byte(prs), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var buf strings.Builder
+	old := warnings
+	warnings = &buf
+	t.Cleanup(func() { warnings = old })
+	err := run([]string{"-projects", "testdata/projects", "-match", "apron-tui", "-runs", "testdata/runs",
+		"-prs", filepath.Join(dir, "prs.json"), "-kinds", "testdata/kinds.json",
+		"-since", "2026-12-10", "-until", "2026-12-10", "-zone", "UTC", "-out", filepath.Join(dir, "roi")}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "roi: pull request #7 lists 1 of its 150 files; its kind and lines count only those\n"; buf.String() != want {
+		t.Errorf("warnings %q, want %q", buf.String(), want)
 	}
 }

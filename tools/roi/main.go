@@ -18,8 +18,10 @@
 // The inputs:
 //
 //   - -prs: `gh pr list --state all --limit 1000 --json
-//     number,title,createdAt,mergedAt,state,headRefName,files`. A merged
-//     pull request counts on the day it merged.
+//     number,title,createdAt,mergedAt,state,headRefName,changedFiles,files`.
+//     A merged pull request counts on the day it merged. gh lists at most
+//     100 of a pull request's files: one with more counts on those, and
+//     the tool says so on stderr.
 //   - -kinds: the repository's paths and title rules (Kinds; this
 //     repository's is .github/roi-kinds.json). A changed file's area is
 //     product code or product tests (a _test.go file, or under a testdata
@@ -139,13 +141,17 @@ type Day struct {
 // files.
 const maxDays = 400
 
+// warnings gets what the maintainer should know about the numbers; it is
+// never published.
+var warnings io.Writer = os.Stderr
+
 func run(args []string, now time.Time) error {
 	fs := flag.NewFlagSet("roi", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // errors come back to main
 	projects := fs.String("projects", "", "the Claude Code projects directory (~/.claude/projects)")
 	match := fs.String("match", "", "read the project directories whose name contains this")
 	runs := fs.String("runs", "", "the directory of the chain's run retros")
-	prsFile := fs.String("prs", "", "gh pr list's JSON (number,title,createdAt,mergedAt,state,headRefName,files)")
+	prsFile := fs.String("prs", "", "gh pr list's JSON (number,title,createdAt,mergedAt,state,headRefName,changedFiles,files)")
 	kindsFile := fs.String("kinds", "", "the repository's paths and title rules (JSON)")
 	since := fs.String("since", "", "the first day (YYYY-MM-DD)")
 	until := fs.String("until", "", "the last day (YYYY-MM-DD; default today)")
@@ -204,6 +210,10 @@ func run(args []string, now time.Time) error {
 	for i := range prs {
 		pr := &prs[i]
 		kind, lines := kinds.Classify(pr)
+		if pr.ChangedFiles > len(pr.Files) {
+			fmt.Fprintf(warnings, "roi: pull request #%d lists %d of its %d files; its kind and lines count only those\n",
+				pr.Number, len(pr.Files), pr.ChangedFiles)
+		}
 		if h := pr.HeadRefName; strings.ContainsAny(h, "/-") {
 			j, ok := index[h]
 			if !ok {

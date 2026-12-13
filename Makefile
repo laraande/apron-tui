@@ -127,7 +127,7 @@ roi:
 	@env -u GH_TOKEN gh auth status >/dev/null 2>&1 || { echo "make roi: gh is not signed in (env -u GH_TOKEN gh auth status); run gh auth login" >&2; exit 1; }
 	@tmp=$$(mktemp -d) && \
 	since=$$(TZ=$(ROI_ZONE) date -v-28d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '28 days ago' +%F) && \
-	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,files > "$$tmp/prs.json" && \
+	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
 	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
 		-prs "$$tmp/prs.json" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
 	.github/scripts/roi-push.sh "$$tmp/roi" && \
