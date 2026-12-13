@@ -255,24 +255,24 @@ func TestOwnNameNotForged(t *testing.T) {
 }
 
 // N93, docs/DESIGN.md §4.6: a server error that replies to no request is
-// an apron-tui notice, "server error: <message>", sanitized, in the
-// server's current room. Its prefix keeps a message that imitates a client
-// notice from reading as one (§9.2). A server with no room keeps the
-// latest as its reason, in the status bar when current and on its
-// sidebar row otherwise, until a room comes; N79's reason comes first.
+// "server error: <message>", sanitized, and is never put in a room (slice
+// M2.4e2, B5). The latest is the server's reason, in the status bar when
+// it is the current server and on its sidebar row otherwise, also once
+// the server has rooms; N79's reason comes first.
 func TestN93_ServerErrorShown(t *testing.T) {
 	m := statesShell(Options{}, 100, 30, startView())
 	feed(m, serverMsg{0, client.Notice{Text: "now signed in as @x\x1b[2J\u202e"}})
 	s := plainScreen(m)
-	if !strings.Contains(s, "▏ server error: now signed in as @x") || strings.Count(s, "apron-tui") != 1 {
-		t.Errorf("in the room:\n%s", s)
+	bar := s[strings.LastIndex(s, "\n")+1:]
+	if strings.Contains(s, "▏ server error") || strings.Contains(s, "apron-tui") || !strings.Contains(bar, "server error: now signed in as @x") {
+		t.Errorf("in the room, or not the reason:\n%s", s)
 	}
 	if strings.ContainsAny(m.View().Content, "\u202e") || strings.Contains(m.View().Content, "\x1b[2J") {
 		t.Error("not sanitized")
 	}
 
-	// No room yet: the latest is the server's reason, then goes to the
-	// first room.
+	// No room yet: the latest is the server's reason, and stays it once
+	// rooms come.
 	servers, ev := twoServers()
 	servers[1].Session = &client.Session{}
 	m = NewShell(servers, Options{})
@@ -281,7 +281,7 @@ func TestN93_ServerErrorShown(t *testing.T) {
 	feed(m, serverMsg{0, client.Notice{Text: "maintenance at noon"}}, serverMsg{0, client.Notice{Text: "server full"}})
 	feed(m, serverMsg{1, client.Notice{Text: "home is restarting"}})
 	s = plainScreen(m)
-	bar := s[strings.LastIndex(s, "\n")+1:]
+	bar = s[strings.LastIndex(s, "\n")+1:]
 	if !strings.Contains(bar, "server error: server full") || strings.Contains(s, "maintenance") {
 		t.Errorf("status bar:\n%s", s)
 	}
@@ -292,8 +292,8 @@ func TestN93_ServerErrorShown(t *testing.T) {
 	feed(m, serverMsg{0, startView()})
 	s = plainScreen(m)
 	bar = s[strings.LastIndex(s, "\n")+1:]
-	if !strings.Contains(s, "▏ server error: server full") || strings.Contains(bar, "server error") {
-		t.Errorf("placed:\n%s", s)
+	if strings.Contains(s, "▏ server error") || !strings.Contains(bar, "server error: server full") {
+		t.Errorf("with a room:\n%s", s)
 	}
 
 	// N79's reason first.
@@ -305,6 +305,28 @@ func TestN93_ServerErrorShown(t *testing.T) {
 	feed(m, serverMsg{1, client.Notice{Text: "home is restarting"}})
 	if s := plainScreen(m); strings.Contains(s, "home is restarting") || !strings.Contains(s, "not connected") {
 		t.Errorf("with a problem:\n%s", s)
+	}
+}
+
+// N93 (slice M2.4e2, B5; found in its code and spec reviews): the error
+// is kept until the next connection, so a server that is not current and
+// signs out after an error on the same connection shows its state's
+// reason on its sidebar row, `signed out`, before the error.
+func TestN93_SignedOutBeforeServerError(t *testing.T) {
+	servers, ev := twoServers()
+	servers[1].Session = &client.Session{}
+	m := NewShell(servers, Options{})
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	feed(m, ev...)
+	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}}, serverMsg{0, startView()})
+	feed(m, serverMsg{1, client.StateChanged{State: client.Live}}, serverMsg{1, client.RoomsListed{Joined: []client.Room{{ID: "h", Title: "house"}}}},
+		serverMsg{1, client.Notice{Text: "rate limited"}})
+	if s := plainScreen(m); !strings.Contains(s, "server error: rate") {
+		t.Fatalf("the error first:\n%s", s)
+	}
+	feed(m, serverMsg{1, client.StateChanged{State: client.SignedOut}})
+	if s := plainScreen(m); strings.Contains(s, "server error: rate") || !strings.Contains(s, "signed out") {
+		t.Errorf("after the sign-out:\n%s", s)
 	}
 }
 
@@ -349,8 +371,10 @@ func TestN95_RetryNotStuck(t *testing.T) {
 	}
 }
 
-// N93: an error kept for want of a room goes when the next connection
-// starts; the same warning queued twice shows once (the M2.2e code review).
+// N93: the server's error goes when the next connection starts, and one
+// that comes while the connection signs in stays the reason once it is
+// live, in no room (slice M2.4e2, B5); the same warning queued twice shows
+// once (the M2.2e code review).
 func TestN93_KeptErrorGoesWithItsConnection(t *testing.T) {
 	servers, ev := twoServers()
 	m := NewShell(servers, Options{})
@@ -365,15 +389,14 @@ func TestN93_KeptErrorGoesWithItsConnection(t *testing.T) {
 	if strings.Contains(plainScreen(m), "restarting") {
 		t.Error("kept on the next connection")
 	}
-	// One that comes while the connection signs in is placed once the
-	// listing brings a room (the re-check of the review fixes).
 	feed(m, serverMsg{0, client.StateChanged{State: client.SigningIn}}, serverMsg{0, client.Notice{Text: "maintenance at noon"}},
 		serverMsg{0, client.StateChanged{State: client.Listing}},
 		serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}}}},
 		serverMsg{0, startView()},
 		serverMsg{0, client.StateChanged{State: client.Live}})
-	if !strings.Contains(plainScreen(m), "▏ server error: maintenance at noon") {
-		t.Errorf("lost:\n%s", plainScreen(m))
+	s := plainScreen(m)
+	if bar := s[strings.LastIndex(s, "\n")+1:]; !strings.Contains(bar, "server error: maintenance at noon") || strings.Contains(s, "▏ server error") {
+		t.Errorf("not the reason, or in a room:\n%s", s)
 	}
 	// Pending while another server's room is in view: once each.
 	w := client.Warning{Text: "the new token could not be saved"}
