@@ -326,7 +326,7 @@ Pages is public, like the repository. Before a report leaves the machine:
 - **Addresses**: a hand check is set up to talk only to aprond on
   loopback, and on the Pi the run has no other network; the check is a
   backstop. A report may hold loopback addresses (`127.0.0.1`, `::1`),
-  `0.0.0.0`, `localhost`, `github.com`, the example and test domains of
+  `0.0.0.0` and `::`, `localhost`, `github.com`, the example and test domains of
   RFC 2606, and hosts that the scenario text names (already public in
   the pull request). Publishing, and posting the
   comment, is refused for any other host in a URL, an email address or
