@@ -9,3 +9,7 @@
 - 8 fixed [guide-restates-rule-claude-md]: the slice-brief skill's clause worded PLAN.md's rule differently
 - 9 fixed [skill-names-doc-section-repo]: the skill and plan.go cited "PLAN.md's format notes", which is no heading
 - 10 fixed [plan-row-scope-status-left]: row d's cut Status read item 29 as closed with its day-long check still open
+- 11 fixed [broad-guard-refuses-harmless-call]: re-check: -ref refused branch names git allows (`fix/a+b`), failing the whole preview publish
+- 12 fixed [guide-restates-rule-claude-md]: re-check: the skill, builder prompt and validator restated the rule without its "few words more" and put the 200 limit on the detail
+- 13 fixed [skill-names-doc-section-repo]: re-check: the builder prompt cited `docs/PLAN.md "Slice status"` without its comma
+- 14 fixed [case-fix-newly-reaches-test]: short review: no test had a preview branch with HTML characters, newly allowed, escaped in the link
