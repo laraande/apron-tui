@@ -1660,23 +1660,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the builder's prompt names every path the push gate
   protects (or points to the list).
 
-### The preflight checks the workflow's arguments against the approved ones
-
-- **Kind:** chore
-- **What:** docs/CHAIN.md says the planner shows the workflow's
-  arguments again and gets a new go when they change, but nothing
-  checks it: the preflight's runner (`.claude/workflows/slice-build.js`)
-  is told not to weigh whether the run should go. M2.4a3's first run
-  was refused by a runner's own judgment, which the prompt now rules
-  out.
-- **Proposal:** the preflight compares the arguments with the ones the
-  user approved (written where the run can read them but not change
-  them) and refuses a difference, naming it.
-- **Why later:** found by the docs review (2026-12-11, C3); the planner's
-  rule holds until then. Tooling hand PR.
-- **Done when:** a run started with arguments that differ from the
-  approved ones stops at the preflight, with a test.
-
 ### `make check` closer to CI's checks
 
 - **Kind:** chore
