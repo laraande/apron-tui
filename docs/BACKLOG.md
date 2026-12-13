@@ -1887,6 +1887,109 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   their rows. A PR that applies only some of them marks those rows and
   trims this entry to the rest.
 
+### slice-build: catch setup problems at preflight
+
+- **Kind:** chore
+- **What:** of the nine slice-build runs swept on 2026-12-13, three
+  stopped on a setup problem found late: a runner dropped a line of its
+  command's output, so preflight saw no OUT line; a revised brief
+  carried a header line `check_brief.py` refuses; and the planner was
+  not a rex terminal, so the hand-check gate failed, and ran a second
+  time before stopping. Each stop costs a rerun and a planner round
+  trip, the expensive part of a run.
+- **Proposal:** the ledger rows (`docs/chain/proposals.md`; the rows
+  hold the exact change):
+  - R102: each runner writes its command's stdout to a file under
+    `<out>` that the script reads, or the runner's first and last lines
+    are checked;
+  - R103: preflight fails without `REX_BLOCK` when the run needs a hand
+    check: `gates.py --check-env` gets the brief's path (a new
+    argument) and fails when the brief has `hc` evidence (on a first
+    run, the branch has no `.hc` yet) or, on a rerun, the branch has a
+    `.hc`; docs/CHAIN.md says the planner runs in a rex terminal;
+  - R104: a gate failing on the environment stops at once, with no
+    second gate run;
+  - R106: after any change to a committed brief, `check_brief.py
+    --staged` runs before the amend or commit, and before the run's
+    arguments are shown;
+  - R107: `check_brief.py` takes a `Revised: <date> (<why>)` header, a
+    decision for the user at the start (the header format is closed on
+    purpose).
+  The entry "The preflight checks the workflow's arguments against the
+  approved ones" changes the same preflight step: take the two in one
+  PR, or the second after the first.
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
+  `.claude/chain/`, `.claude/skills/`, docs/CHAIN.md); the user ranked
+  it first of the chain's reliability items, 2026-12-13.
+- **Done when:** the dropped output line can't stop a run (R102); a run
+  that needs a hand check and has no rex terminal stops at preflight
+  (R103); an environment failure at the gates stops at once with its
+  cause (R104); a brief the format refuses is caught before it is
+  committed (R106), or the header is allowed (R107); each with a test,
+  and each row says `applied #<PR>` or is declined.
+
+### slice-build: reliable hand-check evidence
+
+- **Kind:** chore
+- **What:** three of the nine runs swept on 2026-12-13 stopped on hand
+  checks, the costliest stops: each took a decision and a rerun from the
+  gates, two of them a brief change. In wf_8e39382f-d18 the builder
+  wrote off a scenario check as unreachable when an earlier scenario had
+  the path, and the fixer was asked for a test for an `hc`-only finding;
+  in wf_2d754272-4bf an item the builder expected to fail went to a
+  fixer, whose guess failed; in wf_431dcc16-56c a new scenario signed in
+  twice with one email, which aprond refuses.
+- **Proposal:** the ledger rows:
+  - R94: an item the builder returned as expected to fail, that the
+    validator finds missing, goes to the planner, not to a fixer;
+  - R95: an `hc`-only finding needs a fixup SHA and a proof, and the
+    next gates run checks it;
+  - R96: the builder greps earlier `handcheck/*.hc` for the same `see`
+    text before writing a check off;
+  - R98: a brief's `hc` item that sees a row an earlier slice's
+    automatic behavior may change names the scenario path that shows
+    it;
+  - R108: `tools/handcheck` refuses at parse time a second `me` or
+    `user` line with an email already used, naming aprond's resend
+    limit and how to post as me;
+  - R110: a new `.hc` a brief names is parsed, and its setup run once
+    against a local aprond, before the brief is committed.
+  R94, R98 and R110 are decisions for the user at the start.
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`, the
+  slice-brief and fix-brief skills, `tools/handcheck`); ranked second,
+  after the preflight item, 2026-12-13.
+- **Done when:** rows R94, R95, R96, R98, R108 and R110 say
+  `applied #<PR>` or are declined, each applied one with a test or a
+  skill line, and the next UI slice's run has no stop of these kinds
+  (or a retro says why).
+
+### slice-build: less repeated work inside a run
+
+- **Kind:** chore
+- **What:** work a run repeats or can't see, though it did not stop
+  the run: the validator wrote a NOTES reference as "N128 Tracker row",
+  which the check refuses, and failed twice (4 extra agents); the
+  builder went 11 and 12.5 minutes without a trace line, and in one run
+  wrote none past `start`; and a builder wrote around a Stop-and-ask
+  item instead of answering it, found only by the reviews.
+- **Proposal:** the ledger rows:
+  - R21: the validator writes each evidence ref as
+    `check_validation.py` takes it (a test by name, a notes item by its
+    bare ID);
+  - R18 and R97: the builder traces each checklist item as it is done
+    and at least every ~10 minutes, and R18 finds why it wrote none in
+    run wf_2245d77a-c98;
+  - R111: the builder's result answers each Stop-and-ask item with what
+    it checked and found, and the validator fails an item with no
+    answer.
+- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
+  `.claude/agents/validator.md`, `.claude/chain/check_validation.py`);
+  ranked third, 2026-12-13.
+- **Done when:** rows R21, R97 and R111 say `applied #<PR>`, each with
+  a test of the prompt text or the check, or are declined; R18 says
+  `applied #<PR>` with its cause written down (a fix, or a cause outside
+  the prompt), or is declined.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
