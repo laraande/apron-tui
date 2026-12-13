@@ -26,7 +26,7 @@ import (
 // Each choice of the mockup is in one place here, so that it can change
 // with feedback: inputShare (how far the input grows), crlfWindow, the
 // texts of notes and notices (setReturn, command), and the status bar's
-// words (the hints in view.go).
+// words (the hints in statusbar.go).
 
 // draftState is a room's draft while another room is current: its text
 // and the cursor, as runes after it.

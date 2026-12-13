@@ -49,9 +49,16 @@ class GatesTest(unittest.TestCase):
         self.answers = {}
         self.real_run = gates.run
         gates.run = self.fake_run
+        # A rex terminal, as the planner's (R103): a test without one says so.
+        self.rex = os.environ.get("REX_BLOCK")
+        os.environ["REX_BLOCK"] = "block:test"
 
     def tearDown(self):
         gates.run = self.real_run
+        if self.rex is None:
+            os.environ.pop("REX_BLOCK", None)
+        else:
+            os.environ["REX_BLOCK"] = self.rex
         self.tmp.cleanup()
 
     def fake_run(self, argv, cwd, env=None, timeout=None):
@@ -119,6 +126,41 @@ class GatesTest(unittest.TestCase):
         self.assertNotIn("make handcheck", " ".join(x[0] for x in self.calls))
         self.assertEqual(r["verdict"], "fail")
         self.assertFalse(os.path.exists(os.path.join(self.root, "apron-server-go")), "the gates made it")
+        # The environment, not the branch: the workflow stops at once (R104).
+        self.assertTrue(c["env"])
+        self.assertEqual(r["env"], ["handcheck"])
+
+    def test_a_scenario_without_a_rex_terminal_is_an_environment_failure(self):
+        # R104 (wf_2245d77a-c98): make handcheck failed on REX_BLOCK, a fixer
+        # round changed nothing, and the gates ran a second time.
+        self.server()
+        self.write("handcheck/m9.hc", "check \"y\"\n")
+        self.commit("hc")
+        for unset in ("", None):
+            with self.subTest(REX_BLOCK=unset):
+                self.calls = []
+                if unset is None:
+                    del os.environ["REX_BLOCK"]
+                else:
+                    os.environ["REX_BLOCK"] = unset
+                r = self.run_gates()
+                c = self.by_name(r)["handcheck"]
+                self.assertEqual(c["status"], "fail")
+                self.assertTrue(c["env"])
+                self.assertIn("REX_BLOCK", c["result"])
+                self.assertEqual(r["env"], ["handcheck"])
+                self.assertEqual(r["failed"], ["handcheck"])
+                self.assertNotIn("make -f Makefile handcheck", " ".join(x[0] for x in self.calls))
+                self.assertEqual(gates.short(r)["env"], ["handcheck"])
+
+    def test_a_branch_failure_is_not_the_environment(self):
+        self.server()
+        self.write("handcheck/m9.hc", "check \"y\"\n")
+        self.commit("hc")
+        self.answers["make -f Makefile handcheck"] = (1, "4 passed, 1 failed\n")
+        r = self.run_gates()
+        self.assertFalse(self.by_name(r)["handcheck"].get("env"))
+        self.assertEqual(r["env"], [])
 
     def test_a_failing_scenario_keeps_its_tail(self):
         self.server()
@@ -342,16 +384,66 @@ class GatesTest(unittest.TestCase):
             self.assertEqual(self.on_base("cover", os.path.join(self.out, "scratch", "x"))[0], 2)
         self.assertEqual(self.calls, [])
 
+    def brief(self, hc):
+        p = os.path.join(self.root, "M2.9e.md")
+        with open(p, "w") as f:
+            f.write("# M2.9e: x\n\nAgreed: 2026-12-10\n\n## Checklist\n\n| # | Item | Source | Evidence |\n|---|---|---|---|\n"
+                    "| C1 | a | b | test TestX |\n" + ("| C2 | look | b | `hc m2.9e.hc`; by-hand |\n" if hc else "| C2 | b | c | by-hand |\n"))
+        return p
+
+    def check_env(self, brief):
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            code = gates.main(["gates.py", "--worktree", self.wt, "--check-env", "--brief", brief, "--base", self.base])
+        return code, out.getvalue(), err.getvalue()
+
     def test_check_env(self):
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 1)
-        self.assertIn("apron-server-go", err.getvalue())
+        code, _, err = self.check_env(self.brief(False))
+        self.assertEqual(code, 1)
+        self.assertIn("apron-server-go", err)
         self.server()
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 0)
+        code, out, _ = self.check_env(self.brief(False))
+        self.assertEqual(code, 0)
         # The path the builder is told it may read (and the audit allows): server_repo's.
-        self.assertEqual(out.getvalue(), "SERVER=%s\n" % os.path.join(self.root, "apron-server-go"))
+        self.assertEqual(out, "SERVER=%s\n" % os.path.join(self.root, "apron-server-go"))
         self.assertEqual(self.calls, [])
+
+    def test_check_env_needs_rex_when_the_brief_has_hc_evidence(self):
+        # R103 (wf_2245d77a-c98): a first run, no .hc on the branch yet.
+        self.server()
+        del os.environ["REX_BLOCK"]
+        code, out, err = self.check_env(self.brief(True))
+        self.assertEqual(code, 1)
+        self.assertIn("REX_BLOCK", err)
+        self.assertIn("C2", err)
+        self.assertNotIn("SERVER=", out)
+        os.environ["REX_BLOCK"] = "block:x"
+        self.assertEqual(self.check_env(self.brief(True))[0], 0)
+
+    def test_check_env_needs_rex_on_a_rerun_with_a_scenario(self):
+        # A rerun: the branch has its .hc, whatever the brief's evidence says.
+        self.server()
+        self.write("handcheck/m9.hc", "check \"y\"\n")
+        self.commit("hc")
+        os.environ["REX_BLOCK"] = ""  # set but empty: no rex terminal, as handcheck reads it
+        code, _, err = self.check_env(self.brief(False))
+        self.assertEqual(code, 1)
+        self.assertIn("handcheck/m9.hc", err)
+
+    def test_check_env_without_a_hand_check_needs_no_rex(self):
+        self.server()
+        del os.environ["REX_BLOCK"]
+        self.write("internal/ui/a.go", "package ui\n// x\n")
+        self.commit("ui")
+        code, out, _ = self.check_env(self.brief(False))
+        self.assertEqual(code, 0)
+        self.assertIn("SERVER=", out)
+
+    def test_check_env_an_unreadable_brief_is_a_usage_error(self):
+        self.server()
+        code, _, err = self.check_env(os.path.join(self.root, "none.md"))
+        self.assertEqual(code, 2)
+        self.assertIn("none.md", err)
 
     def test_usage(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
@@ -360,7 +452,19 @@ class GatesTest(unittest.TestCase):
         self.assertIn("--worktree DIR --base REV --out DIR", err.getvalue())
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(gates.main(["gates.py", "--check-env"]), 2)
-        self.assertIn("--worktree DIR --check-env", err.getvalue())
+            # --brief and --base go together: the rex check needs both.
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env", "--brief", "x.md"]), 2)
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env", "--base", "HEAD"]), 2)
+        self.assertIn("--worktree DIR --check-env [--brief FILE --base REV]", err.getvalue())
+
+    def test_check_env_without_a_brief_checks_the_aprond_checkout_only(self):
+        # A workflow script older than its tools (a planner whose main is
+        # behind origin/main) still calls --check-env without them.
+        self.server()
+        os.environ["REX_BLOCK"] = ""  # tearDown restores it
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 0)
+        self.assertIn("SERVER=", out.getvalue())
 
 
 if __name__ == "__main__":

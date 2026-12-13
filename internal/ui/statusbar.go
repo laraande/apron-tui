@@ -1,0 +1,428 @@
+package ui
+
+import (
+	"strings"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// status draws the status bar: the badge (always leftmost), then by
+// priority the connection state and the server, and the key hint on the
+// right. What does not fit is dropped from the right; the hint goes first
+// (§8.1). The outbox's count is with the pause (slice M2.3a); the typing
+// line comes later (M3). While a question is open, askStatus draws it
+// instead; otherwise it works in three steps: what stands on the left
+// (statusLeft), the hints of the mode on top (statusHints), and fitting
+// them into the width (fitStatus).
+func (m *Shell) status(w int) line {
+	top := m.top()
+	if top == modeConfirm && len(m.stack) > 1 {
+		// Confirm has the badge of the mode below it (docs/DESIGN.md §8.2).
+		top = m.stack[len(m.stack)-2]
+	}
+	badge := glyph(" "+top.badge()+" ", badgeStyle(top))
+	if m.asking() {
+		return m.askStatus(w, badge)
+	}
+	// The left first: its held hint asks away() before the hints do, as
+	// before the split. On the edge of idle the first to ask decides which
+	// of them shows (found by the code review). The selection hints' look
+	// at the pane's rows now comes after the held hint's; that changes no
+	// hint.
+	left := m.statusLeft(w, top)
+	hints, hintSt := m.statusHints(top)
+	return m.fitStatus(w, top, badge, left, hints, hintSt)
+}
+
+// badgeStyle is the colors of mode top's badge.
+func badgeStyle(top mode) style {
+	switch top {
+	case modeSelection:
+		return badgeSelect
+	case modeHelp:
+		return badgeHelp
+	case modeSwitch, modeHistory:
+		// The input history's popup is the switcher's box (slice M2.3e).
+		return badgeSwitch
+	case modeRooms:
+		return badgeRooms
+	case modePrefs:
+		return badgePrefs
+	}
+	return badgeInput
+}
+
+// statusParts is what stands on the left of the status bar, after the
+// badge.
+type statusParts struct {
+	items  []sanitize.Safe // by priority: dropped from the right
+	itemSt style           // the items' style: a notice's own, the held hint's (B9)
+	cut    bool            // items[0] is a notice or the held hint, cut to the room left
+	held   bool            // the held hint is in items[0] (N120, B9)
+	reason sanitize.Safe   // why the server is not connected (N79)
+	paused line            // the outbox's count, dnd and the pause
+}
+
+// heldShortHint is the held hint's short form (N120, B9).
+func heldShortHint(g glyphs) sanitize.Safe {
+	return sanitize.Line("not loaded above" + g.sep + "/read")
+}
+
+// statusLeft works out what stands on the left of the status bar: the
+// connection state, the server's name, the guest mark and the reason; a
+// notice or the held hint in their place; and the outbox's count, dnd
+// and the pause. On the welcome screen, only "no servers".
+func (m *Shell) statusLeft(w int, top mode) statusParts {
+	g := m.glyphs()
+	left := statusParts{itemSt: stPlain}
+	if m.welcome {
+		left.items = []sanitize.Safe{sanitize.Line("no servers")}
+		return left
+	}
+	if s := m.current(); s != nil {
+		// At most Ident's 64 cells; an untitled server's host keeps its
+		// end there too (N78).
+		left.items = append(left.items, sanitize.Line(stateText(*s)), s.nameIn(sanitize.MaxIdentWidth))
+		if s.guest {
+			// D§5.1: next to the title while the account is a guest
+			// without a token.
+			left.items = append(left.items, sanitize.Line("guest (new identity)"))
+		}
+		left.reason = sanitize.Line(s.problem)
+		if s.problem == "" {
+			// N93: until it is placed in a room; N79's reason first.
+			left.reason = sanitize.Line(s.lastErr)
+		}
+	}
+	if n := m.notice; n != nil {
+		// In place of the state and the server's name (the M2.2h3
+		// mockup); the reason waits.
+		left.items, left.reason, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, n.st, true
+	} else if m.heldHint(top) {
+		// N120, B9 (slice M2.4b): why the room is not read, in the
+		// notice's place, while heldHint says so; a notice takes it.
+		// Its short form under 60 columns, or where the long one
+		// does not fit (fitStatus, once the pause's width is known).
+		text := "unread messages above are not loaded" + g.sep + "/read marks this room read"
+		if w < 60 {
+			text = heldShortHint(g).String()
+		}
+		left.items, left.reason, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, stWarn
+		left.cut, left.held = true, true
+	}
+	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
+	// name, never dropped before them; a notice is cut first.
+	// With dnd before it (slice M2.2h5, decision 6A), and the outbox's
+	// count before both (slice M2.3b2, decision 3A).
+	left.paused = m.countLine()
+	if q := m.quietText(); q != "" {
+		if len(left.paused) > 0 {
+			left.paused = append(left.paused, glyph(g.sep, stFaint))
+		}
+		left.paused = append(left.paused, glyph(q, stWarn))
+	}
+	return left
+}
+
+// statusHints is the key hint on the right of the status bar, in its
+// forms longest first (the first that fits is drawn), and its style: the
+// hints of the mode on top, or in their place the menu's, the away hint
+// or a warning. On the welcome screen, only "Ctrl+C quits".
+func (m *Shell) statusHints(top mode) ([]string, style) {
+	g := m.glyphs()
+	if m.welcome {
+		return []string{"Ctrl+C quits"}, stFaint
+	}
+	hints := m.modeHints(top)
+	if m.menu != nil {
+		hints = []string{"Esc back"}
+	}
+	hintSt := stFaint
+	if a := m.away(); a != "" {
+		// Not attended (the M2.2f mockup's decision 3A), in every mode.
+		hints, hintSt = []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a}, stWarn
+	}
+	switch {
+	case m.lfHint && top == modeInput && m.menu == nil:
+		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
+		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
+	case top == modeInput && m.menu == nil && m.outAttention():
+		// A post of this room failed or has no reply for 30 s: Up
+		// reaches it first (the M2.3b2 mockup's decision 2B).
+		hints, hintSt = []string{g.up + "retry or discard"}, stWarn
+	}
+	return hints, hintSt
+}
+
+// modeHints is the key hint of mode top, longest first.
+func (m *Shell) modeHints(top mode) []string {
+	g := m.glyphs()
+	rooms := len(m.order) > 0
+	switch top {
+	case modeSwitch:
+		return []string{"Enter go" + g.sep + "Esc close"}
+	case modeHistory:
+		// B9, as the switcher's (slice M2.3e).
+		return []string{"Enter use" + g.sep + "Esc close"}
+	case modeSelection:
+		return m.selectionHints(g, rooms)
+	case modeRooms:
+		return m.roomsHints(g)
+	case modeHelp:
+		switch {
+		case m.filtering:
+			return []string{"Enter keep" + g.sep + "Esc clear"}
+		case len(m.filter) > 0:
+			return []string{"Esc clear" + g.sep + "q close"}
+		}
+		return []string{"Esc close"}
+	case modePrefs:
+		return []string{"p pause" + g.sep + "Esc close", "Esc close"}
+	}
+	if rooms {
+		return []string{"Esc select" + g.sep + "Ctrl+K rooms"}
+	}
+	return []string{"Esc select" + g.sep + "Ctrl+C quits"}
+}
+
+// selectionHints is the selection mode's key hint, longest first.
+func (m *Shell) selectionHints(g glyphs, rooms bool) []string {
+	// selRetry before selOut, in the old order: both sync the pane's rows.
+	retry := m.selRetry()
+	if o := m.selOut(); o != nil {
+		// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
+		return []string{o.keys, o.short}
+	}
+	if retry {
+		// The M2.2e mockup: R first while a row that offers it is
+		// selected.
+		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
+	}
+	// The M2.2d mockup's hints, longest first.
+	// ← rooms came with the sidebar cursor (M2.2d4); under 60
+	// columns ← opens the switcher, so the hint stands there too.
+	// Without rooms ← does nothing, and the hint goes (the code
+	// review).
+	left := ""
+	if rooms {
+		left = g.left + " rooms" + g.sep
+	}
+	return []string{
+		"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
+		"j/k move" + g.sep + left + "? help" + g.sep + "i back",
+		"? help" + g.sep + "i back",
+	}
+}
+
+// roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,
+// longest first; m where the cursor's server takes mutes (slice M2.2h3).
+func (m *Shell) roomsHints(g glyphs) []string {
+	mute := ""
+	if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() {
+		mute = "m mute" + g.sep
+		if m.cursorHead {
+			// On a heading (slice M2.2h5).
+			mute = "s status" + g.sep
+		}
+	}
+	goHint := "Enter go" + g.sep
+	if m.cursorHead {
+		goHint = ""
+	}
+	return []string{
+		"j/k move" + g.sep + goHint + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
+		"j/k move" + g.sep + goHint + mute + "i back",
+		mute + "i back",
+		"i back",
+	}
+}
+
+// fitStatus fits the badge, the left's parts and a hint into width w:
+// the held hint takes its short form where the long one is wider than the
+// room the pause leaves, and a notice or the held hint is cut to that
+// room; the longest hint that fits is drawn, and where none fits while
+// the hint is a warning or the mode is selection, the held hint takes its
+// short form and the hints are tried again; then the items are dropped from the right until
+// they fit. The pause follows them where it fits, and the reason comes
+// last, cut to the room left.
+func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
+	g := m.glyphs()
+	items := left.items
+	sepW := sanitize.Line(g.sep).Width()
+	pausedW := 0
+	if len(left.paused) > 0 {
+		pausedW = sepW + left.paused.width()
+	}
+	if left.cut {
+		room := w - badge.text.Width() - 1 - pausedW
+		if left.held && items[0].Width() > room {
+			items[0] = heldShortHint(g)
+		}
+		if items[0].Width() > room {
+			items[0] = sanitize.Fit(items[0], max(room, 0))
+		}
+	}
+	var hint string
+	need := func(n int, withHint bool) int {
+		t := badge.text.Width() + pausedW
+		for i, it := range items[:n] {
+			t += it.Width()
+			if i == 0 {
+				t++
+			} else {
+				t += sepW
+			}
+		}
+		if withHint {
+			t += 2 + sanitize.Line(hint).Width()
+		}
+		return t
+	}
+	n, withHint := len(items), false
+	fitHint := func() {
+		for _, h := range hints {
+			hint = h
+			if need(n, true)+reasonWidth(left.reason, sepW) <= w {
+				withHint = true
+				break
+			}
+		}
+	}
+	fitHint()
+	if left.held && !withHint && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShortHint(g).Width() {
+		// A warning, or the selected row's keys, is worth more than the
+		// held hint's long form: the short one leaves it room (K1 of PR
+		// #206's code review).
+		items[0] = heldShortHint(g)
+		fitHint()
+	}
+	for n > 0 && need(n, false) > w {
+		n--
+	}
+	l := line{badge}
+	for i, it := range items[:n] {
+		if i == 0 {
+			l = append(l, glyph(" ", stPlain))
+		} else {
+			l = append(l, glyph(g.sep, stFaint))
+		}
+		l = append(l, sp(it, left.itemSt))
+	}
+	if len(left.paused) > 0 && l.width()+pausedW <= w {
+		sep := glyph(g.sep, stFaint)
+		if len(l) == 1 {
+			sep = glyph(" ", stPlain)
+		}
+		l = append(append(l, sep), left.paused...)
+	}
+	// The reason comes last, cut to the room left: it can be long (a path),
+	// and must not push the state and the name out.
+	if room := w - l.width() - sepW; left.reason.Width() > 0 && n == len(items) && room >= minReason {
+		l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
+	}
+	if withHint {
+		gap := w - l.width() - sanitize.Line(hint).Width()
+		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
+	}
+	return l.fit(w)
+}
+
+// heldHint reports whether the status bar says why the room in view is
+// not read (N120, B9): it is held back with its newest message drawn, in
+// the input or selection mode with no menu open (an overlay or a menu has
+// hints of its own), a current server, and the terminal attended: away and idle take its place. So does the server's
+// state while it is not live: the hint would hide the state, the name and
+// the reason for as long as the room stays held (the interim answer,
+// docs/BACKLOG.md "The held hint while not connected").
+func (m *Shell) heldHint(top mode) bool {
+	s := m.current()
+	return (top == modeInput || top == modeSelection) && m.menu == nil &&
+		m.away() == "" && s != nil && stateText(*s) == client.Live.String() &&
+		m.heldInView()
+}
+
+// askStatus is the status bar while a question is open (option A, agreed
+// 2026-12-09, in place of the M2.3c mockup's row over the input): the
+// badge of the mode below, the question in place of everything else on
+// the left (the state, the name, the count, the pause), bold in the
+// warning color, and its keys on the right. What does not fit goes in
+// this order: the keys (the question ends with y/N), the question's long
+// form for its short one (`, 1 may still post`, `21 lines`), then the
+// badge. A notice meanwhile (a paste left out), or else the away hint
+// (the M2.2f mockup's decision 3A, in every mode), takes the keys' place
+// and is worth more than them: the short question is tried with it
+// before it goes.
+func (m *Shell) askStatus(w int, badge seg) line {
+	g := m.glyphs()
+	c := m.confirm
+	short := c.short
+	if short == "" {
+		short = c.question
+	}
+	var says []seg // in place of the keys: a notice, or the away hint, longest first
+	if n := m.notice; n != nil {
+		says = []seg{sp(n.text, n.st)}
+	} else if a := m.away(); a != "" {
+		for _, h := range []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a} {
+			says = append(says, glyph(h, stWarn))
+		}
+	}
+	type try struct {
+		q     string
+		right *seg
+	}
+	var tries []try
+	if len(says) == 0 {
+		keys := glyph("y yes"+g.sep+"n no", stFaint)
+		tries = []try{{c.question, &keys}, {c.question, nil}, {short, nil}}
+	} else {
+		for _, q := range []string{c.question, short} {
+			for i := range says {
+				tries = append(tries, try{q, &says[i]})
+			}
+		}
+		tries = append(tries, try{c.question, nil}, try{short, nil})
+	}
+	for _, t := range tries {
+		l := line{badge, glyph(" ", stPlain), glyph(t.q, stAsk)}
+		if t.right == nil {
+			if l.width() <= w {
+				return l.fit(w)
+			}
+			continue
+		}
+		if gap := w - l.width() - t.right.text.Width(); gap >= 2 {
+			return append(l, glyph(strings.Repeat(" ", gap), stPlain), *t.right).fit(w)
+		}
+	}
+	return line{glyph(" ", stPlain), glyph(short, stAsk)}.fit(w)
+}
+
+// minReason is the fewest cells worth showing of a reason in the status
+// bar.
+const minReason = 12
+
+// reasonWidth is the width the reason adds to the status bar, separator
+// included.
+func reasonWidth(r sanitize.Safe, sepW int) int {
+	if r.Width() == 0 {
+		return 0
+	}
+	return sepW + r.Width()
+}
+
+// stateText is a server's connection state in words; the reason for "not
+// connected" is the status bar's last item.
+func stateText(s server) string {
+	switch {
+	case s.problem != "" || s.askInsecure:
+		return "not connected"
+	case s.signedOut:
+		return "signed out"
+	case s.session == nil || s.state == client.Idle:
+		// Before the session's first state: it is about to connect.
+		return client.Connecting.String()
+	}
+	return s.state.String()
+}

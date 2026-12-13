@@ -474,6 +474,34 @@ class FixBrief(Base):
         self.assertEqual(problems, [])
 
 
+class BriefChanges(Base):
+    """A brief changed after its commit (wf_cad7c54c-df4): the planner
+    revised it at a rebase, added a `Revised:` header, and committed it
+    unchecked; the preflight stopped on it."""
+
+    def test_a_revised_header_is_refused(self):
+        # R107 declined 2026-12-12: the header format stays closed; the
+        # check before the commit (R106) catches the line instead.
+        self.assertProblem(GOOD.replace("Mockup: none\n", "Mockup: none\nRevised: 2026-12-12 (N119 to N128)\n"),
+                           "unknown header line 'Revised:'")
+
+    def test_a_brief_changed_at_a_rebase_is_checked_before_its_commit(self):
+        # R106: CHAIN.md's rebase rules and the brief change procedure both
+        # run the check, before the commit and before the arguments are shown.
+        with open(os.path.join(REPO, "docs", "CHAIN.md"), encoding="utf-8") as f:
+            chain = f.read()
+        start = chain.index("### Rebasing a branch\n")
+        section = chain[start: chain.index("\n## ", start)]
+        self.assertIn("check_brief.py --staged", section)
+        self.assertIn("before the run's arguments are shown", section)
+        with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        start = skill.index("- To change the brief later")
+        step = skill[start: skill.index("```sh", start)]  # its words, before the commands
+        self.assertIn("at a rebase too", step)
+        self.assertIn("before the run's arguments are shown", step)
+
+
 class Staged(unittest.TestCase):
     """--staged: the brief's commit holds the brief alone (a fix's, its red
     test too). M2.4a3: a brief committed with its PLAN row edit stopped the
