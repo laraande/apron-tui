@@ -152,7 +152,12 @@ copy alone: the configured URL may be GitHub over SSH, which fails when
 the agent refuses; the URL only when no copy holds the commit), and
 `GIT_*` cleared, and removes it after, within a 9-minute deadline of its own
 (under the runner's 10, so it always cleans up; past it, a stop that
-says so).
+says so). When the base run can't run (an error or its deadline, not
+red), the stop names the head's failing checks first, their results and
+where their output is (`gates.json` and the `gates-*.log` files),
+then that base could not be checked and why (M2.4e1: the reason named
+only a failed submodule clone, and the head's own staticcheck failure
+was in `gates.json` alone).
 Red there too, the run stops ("base <sha> fails <check>: fix on main
 first", or, when `origin/main` passes it already, the planner rebases:
 "Starting the workflow"), with no fixer round; green there, the fixer gets the red gates

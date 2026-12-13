@@ -266,9 +266,15 @@ const cases = [
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green', runners: 9 }],
   ['on base, past its deadline: stop, saying so', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
     'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
-    { status: 'stopped', stage: 'Gates', reason: /^gates pre on base: cover past its 9-minute deadline; whether base fails it is not known/ }],
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: cover past its 9-minute deadline; whether base fails it is not known/ }],
   ['on base, gates.py did not run: stop', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])], 'gates pre on base': [{ exit_code: 2, stdout: '', stderr: 'gates: x exists' }] }),
-    { status: 'stopped', stage: 'Gates', reason: /gates pre on base: gates.py did not run \(exit 2\): gates: x exists/ }],
+    { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); .*Base bbbbbbb could not be checked: gates.py --on-base did not run \(exit 2\): gates: x exists$/ }],
+  // M2.4e1 retro, proposal 4 (wf_769eb6e3-5f9): the head failed make check
+  // after the fold and the base run could not clone the submodule; the stop
+  // named only the base run. The head's failure comes first now.
+  ['after the fold, base could not run: the head\'s failure first', { from: 'gates' }, S({ 'gates post': [gates([], H2, { 'make check': Object.assign(check('make check', 'fail'), { result: 'exit 2' }) })],
+    'gates post on base': [{ exit_code: 2, stdout: '', stderr: "gates: git submodule: fatal: clone of 'git@github.com:shazow/apron.git' failed" }] }),
+    { status: 'stopped', stage: 'Final', reason: /^gates post: the head ddddddd fails make check \(exit 2\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: gates\.py --on-base did not run \(exit 2\): gates: git submodule: fatal: clone/ }],
   ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],

@@ -652,7 +652,20 @@ const ON_BASE = ['make check', 'linux vet', 'conform', 'cover']
 // --on-base): red there too, it is not the branch's to fix, and no fixer
 // round goes to it (M2.4a2 and fix-save-keeps-passkey: a govulncheck
 // finding on main sent the fixer after what it could not fix).
-async function onBase(label, failed) {
+// When the base run can't run (an error or its deadline, not red), the stop
+// names the head's own failure first (M2.4e1 retro, proposal 4: the base
+// run's failed submodule clone was the whole reason, and the head's
+// staticcheck failure only in gates.json). gates.py's stdout carries no
+// output of the branch's commands, so the stop names where it is.
+const headFails = (label, g) => {
+  const dir = String(g.r.report || '').replace(/\/[^/]*$/, '') || OUT + '/' + label.replace(/ /g, '-')
+  return label + ': the head ' + short(g.r.head) + ' fails ' + g.failed.map(n => n + ' (' + ((g.r.checks || []).find(c => c.name === n) || {}).result + ')').join(', ') +
+    // Not a log per check: unchanged, and a check that ran no command, write none.
+    '; its output: ' + (g.r.report || dir + '/gates.json') + ' ("failure") and the gates-*.log files next to it. '
+}
+
+async function onBase(label, g0) {
+  const failed = g0.failed
   const names = failed.filter(n => ON_BASE.includes(n))
   if (!names.length) return
   const t = tools()
@@ -664,10 +677,10 @@ async function onBase(label, failed) {
   const g = parseJson(r)
   if (r.exit_code === 4 && g && g.verdict === 'timeout') {
     report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
-    throw new Stop(state.stage, label + ' on base: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
+    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
   }
   if (r.exit_code === 2 || !g || !Array.isArray(g.failed) || (r.exit_code === 0) !== (g.failed.length === 0) || (r.exit_code !== 0 && r.exit_code !== 1)) {
-    throw new Stop(state.stage, label + ' on base: gates.py did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
+    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: gates.py --on-base did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
   }
   report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
   log(label + ' on base ' + short(BASE) + ': ' + (g.checks || []).map(c => c.name + ' ' + c.status).join(', '))
@@ -1334,7 +1347,7 @@ try {
   phase('Gates')
   let g = await gates('pre', 'gates pre')
   if (g.failed.length) {
-    await onBase('gates pre', g.failed)
+    await onBase('gates pre', g)
     log('gates red: ' + g.failed.join(', ') + '; one fix round')
     state.stage = 'Fix'
     await fix('fixer gates', 'gates', (g.r.checks || []).filter(c => g.failed.includes(c.name)).map((c, i) => ({
@@ -1396,7 +1409,7 @@ try {
   if (v2.verdict !== 'pass') throw new Stop('Final', 'validator after the fold: ' + v2.verdict)
   const g2 = await gates('post', 'gates post')
   if (g2.failed.length) {
-    await onBase('gates post', g2.failed)
+    await onBase('gates post', g2)
     throw new Stop('Final', 'gates red after the fold: ' + g2.failed.join(', '))
   }
 
