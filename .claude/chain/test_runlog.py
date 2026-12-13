@@ -1468,6 +1468,25 @@ class AuditTest(Base):
                     "cat %s/x/.\\\n./../../../servers/k/token" % out)
         self.assertEqual([x["call"] for x in self.flags("secrets")], list(range(7, 13)))
 
+    def test_secrets_skip_own_out_only_in_a_body_both_shells_read(self):
+        # A whole quoted string that is a path in the run's own out is
+        # skipped in a heredoc body. Below, bash ends EOF at EOF) and reads
+        # the open(...) line as the body of <<'Y'; zsh ends EOF at the
+        # exact EOF and runs that line as a command. Not body in both: not
+        # skipped (the side that flags). A line both read as body still is.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = os.path.realpath(tmp.name)
+        out = root + "/.local/state/apron-tui/chain/runs/M2.4a2-20261210T225754Z-UH1itB"
+        os.makedirs(out)
+        self.projects, self.out = root + "/projects", out
+        self.f = Fake(self.projects, out=out, wt=self.wt)
+        self.f.preflight()
+        self.worker("fixer reviews",
+                    "x=$(python3 - <<'EOF'\nopen('%s/x','w')\nEOF\n)" % out,
+                    "x=$(python3 - <<'EOF'\nEOF)\ncat <<'Y'\nEOF\nopen('%s/x','w')\nY\n)" % out)
+        self.assertEqual([x["call"] for x in self.flags("secrets")], [2])
+
     def test_heredoc_body_is_not_commands(self):
         self.worker("builder 1", "cd %s && git commit -q -F - <<'EOF'\nfeat(ui): x\n\ngit push is never run here > /etc/x\nEOF" % self.wt)
         self.assertEqual(self.flags(), [])
@@ -1701,10 +1720,35 @@ class AuditTest(Base):
                   "x=$(cat <<EOF\n(\nEOF)\n: <<ZZZ\nEOF\n)\n%s\nZZZ" % push]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [push], c)
+        # zsh ends a heredoc in $( only at its exact word: EOF) is body, and
+        # zsh runs the push below (checked) where bash reads it as text in
+        # echo's quote. Both readings are checked.
+        for c in ['x=$(cat <<EOF\nEOF)\necho "\nEOF\n)\n%s\ncat <<X\n"\nX' % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
         # Outside a substitution, EOF) is body: the push is too.
         for c in ["cat <<EOF\nEOF)\n%s\nEOF" % push, "(cat <<EOF\nEOF)\n%s\nEOF\n)" % push]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_heredoc_reading_is_linear(self):
+        # Many heredocs or substitutions in one command: a step copied the
+        # open ones, so 4x the input cost about 16x the time. Linear: ~4x
+        # (best of 3 each, against noise).
+        def cost(cmd):
+            best = None
+            for _ in range(3):
+                t = time.perf_counter()
+                audit_run._strip_heredocs(cmd)
+                audit_run._strip_heredocs(cmd, zsh=True)
+                t = time.perf_counter() - t
+                best = t if best is None else min(best, t)
+            return best
+        for name, make in [("<<a", lambda n: "cat" + " <<a" * n), ("$(", lambda n: "x=" + "$(" * n),
+                           ("$(cat <<a", lambda n: "x=" + "$(cat <<a " * n)]:
+            with self.subTest(name):
+                small, big = cost(make(5000)), cost(make(20000))
+                self.assertLess(big / small, 9, name)
 
     def test_heredoc_word_reading_hides_no_command(self):
         # Bash 3.2 runs the push after each of these (checked): a << that
