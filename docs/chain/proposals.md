@@ -144,6 +144,15 @@
 | R141 | Fixer prompt: a finding of kind `test` names the changed test; or the script accepts a kind-`test` fix whose fixup changes only `_test.go` files (accepted 2026-12-13) | `.claude/workflows/slice-build.js` fixer, findings check | wf_3d3f2269-093 | 1 | open |
 | R142 | slice-brief "every state": a decision keyed on "the first X" (connection, page, message) says what counts when the first try fails (accepted 2026-12-13) | `.claude/skills/slice-brief/SKILL.md` | wf_3d3f2269-093 | 1 | open |
 | R143 | Code review prompt: the security rules it is given name `sanitize.Line`'s 512-cell cap, so a missing cut isn't reported where Line already bounds it (accepted 2026-12-13) | `.claude/workflows/slice-build.js` code review | wf_3d3f2269-093 | 1 | open |
+| R144 | A review line: a fix to one form of a command or read is checked against each sibling form the code handles nearby | `docs/review/STANDARDS.md`, the review prompts | patterns/fix-covers-some-sibling-forms | 5 | open |
+| R145 | A rule: two parts that compute or decide the same thing (a path, who is you) call one shared helper | `docs/review/STANDARDS.md` | patterns/two-parts-compute-same-path | 4 | open |
+| R146 | A script rule: each git call overrides, with `-c`, each setting of the repo's config that can move refs or run programs (rebase.updateRefs, core.sshCommand, core.hooksPath, core.fsmonitor, core.pager, diff.external, credential.helper, remote.<name>.uploadpack), naming the full set in the rule | `docs/review/STANDARDS.md` "Scripts and hooks" | patterns/script-git-inherits-user-config | 3 | open |
+| R147 | A script rule: each recovery step (skip, retry, continue) tests the case's own signal and stops otherwise | `docs/review/STANDARDS.md` "Scripts and hooks" | patterns/recovery-step-taken-condition-broader | 3 | open |
+| R148 | A review line: an error reached from more than one state is worded, and tested, for each | `docs/review/STANDARDS.md`, the review prompts | patterns/error-names-one-cause-of-several | 8 | open |
+| R149 | A skill line: a brief, fix or proposal names the function or spec rule a behavior must match instead of restating it (one instruction with R150) | `.claude/skills/slice-brief`, `fix-brief`, `bug-report` | patterns/proposal-restates-rule-loosely | 4 | open |
+| R150 | A skill line: a written fix names the value or state to wait for or check, so no literal reading misses the bug (one instruction with R149) | `.claude/skills/slice-brief`, `fix-brief`, `bug-report` | patterns/fix-wording-allows-reading-not-fix | 3 | open |
+| R151 | A line in bug-report and the BACKLOG intro: grep BACKLOG and the ledger for the work before adding an item, and link the two | `.claude/skills/bug-report`, `docs/BACKLOG.md` intro | patterns/two-backlog-items-plan-same | 4 | open |
+| R152 | A docs line: a change that drops tracked items (BACKLOG entries, ledger parts) lists them, their severity, and when they come back | `docs/review/STANDARDS.md` docs rules | patterns/tracked-items-removed-without-revisit | 4 | open |
 
 ## Swept
 
