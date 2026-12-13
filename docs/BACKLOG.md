@@ -269,27 +269,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
 
-### The hand check can publish a host's domain split at its dot
-
-- **Kind:** bug
-- **What goes wrong:** `tools/handcheck` refuses `HOST` followed by a
-  dot and the machine's domain, whole or any leading part of it, but
-  not the domain when a full name is split right at its dot and
-  something stands between the halves once the rows are joined (a pane
-  border, a sidebar column, the next row's indent, the next screen):
-  `HOST` then `.corp-secret.net`, or `HOST.` then `corp-secret.net`.
-  The first half holds none of the domain, and the second holds all of
-  it on its own, which no check refuses. The domain is published.
-- **Where seen:** found while fixing the cut and split domain shapes
-  (2026-12-13); not seen in a real report.
-- **Severity:** low: only a host with a private domain in its name, and
-  only when its full name is shown split at the dot that way.
-- **Fix:** refuse the machine's private domain (fullHost's, not a
-  generic one) where it stands on its own after such a split (at a
-  row's or a screen's start, after a border or an indent), with a test
-  for each shape above; an intranet URL on that domain is the address
-  check's, not this one's. A hand PR (`tools/`).
-
 ### The gates misread a `)` that closes no group inside `$(...)`
 
 - **Kind:** bug
@@ -512,6 +491,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   whose `changedFiles` is more than its listed files, `make roi` fetches
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
+
+### The hand check can publish a host's domain split at its dot
+
+- **Kind:** bug
+- **What goes wrong:** `tools/handcheck` refuses `HOST` followed by a
+  dot and the machine's domain, whole or any leading part of it, but
+  not the domain when a full name is split right at its dot and
+  something stands between the halves once the rows are joined (a pane
+  border, a sidebar column, the next row's indent, the next screen):
+  `HOST` then `.corp-secret.net`, or `HOST.` then `corp-secret.net`.
+  The first half holds none of the domain, and the second holds all of
+  it on its own, which no check refuses. The domain is published.
+- **Where seen:** found while fixing the cut and split domain shapes
+  (2026-12-13); not seen in a real report.
+- **Severity:** low: only a host with a private domain in its name, and
+  only when its full name is shown split at the dot that way.
+- **Fix:** refuse the machine's private domain (fullHost's, not a
+  generic one) where it stands on its own after such a split (at a
+  row's or a screen's start, after a border or an indent), with a test
+  for each shape above; an intranet URL on that domain is the address
+  check's, not this one's. A hand PR (`tools/`).
 
 ## Before the first release
 
