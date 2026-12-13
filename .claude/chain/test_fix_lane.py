@@ -452,27 +452,44 @@ class SubmodulesTest(unittest.TestCase):
                     fix_lane.update(d, ["submodule", "update"], time.monotonic() - 1)
             self.assertFalse(os.path.exists(pidfile))
 
+    def interrupted(self, end):
+        """update() whose wait is interrupted once the fake git's child runs;
+        returns (seconds it took, the child's pidfile)."""
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        path, pidfile = hanging_git(d)
+
+        def interrupt(self, timeout=None):
+            limit = time.monotonic() + 10
+            while not os.path.exists(pidfile):
+                if time.monotonic() > limit:
+                    raise AssertionError("the fake git never started its child")
+                time.sleep(0.02)
+            raise KeyboardInterrupt
+        real = subprocess.Popen.communicate
+        calls = []
+
+        def communicate(p, timeout=None):
+            calls.append(timeout)
+            return interrupt(p, timeout) if len(calls) == 1 else real(p, timeout=timeout)
+        start = time.monotonic()
+        with mock.patch.dict(os.environ, {"PATH": path}), mock.patch.object(subprocess.Popen, "communicate", communicate):
+            with self.assertRaises(KeyboardInterrupt):
+                fix_lane.update(d, ["submodule", "update"], end)
+        return time.monotonic() - start, pidfile
+
     def test_an_interrupt_kills_the_clone_too(self):
         # In its own process group, a Ctrl-C to the caller's group would not
-        # reach the clone: update() kills it before letting the interrupt go.
-        with tempfile.TemporaryDirectory() as d:
-            d = os.path.realpath(d)
-            path, pidfile = hanging_git(d)
+        # reach the clone: update() kills the group before letting it go.
+        _, pidfile = self.interrupted(time.monotonic() + 30)
+        self.assertTrue(gone(pidfile))
 
-            def interrupt(self, timeout=None):
-                while not os.path.exists(pidfile):
-                    time.sleep(0.02)
-                raise KeyboardInterrupt
-            real = subprocess.Popen.communicate
-            calls = []
-
-            def communicate(p, timeout=None):
-                calls.append(timeout)
-                return interrupt(p, timeout) if len(calls) == 1 else real(p, timeout=timeout)
-            with mock.patch.dict(os.environ, {"PATH": path}), mock.patch.object(subprocess.Popen, "communicate", communicate):
-                with self.assertRaises(KeyboardInterrupt):
-                    fix_lane.update(d, ["submodule", "update"], time.monotonic() + 30)
-            self.assertTrue(gone(pidfile))
+    def test_an_interrupt_without_a_deadline_goes_through_at_once(self):
+        # Without a timeout (worktree.py) the clone shares the caller's
+        # group, as before: the interrupt is not held up waiting for the
+        # clone's children, which still hold its output open.
+        took, _ = self.interrupted(None)
+        self.assertLess(took, 10)
 
 
 if __name__ == "__main__":

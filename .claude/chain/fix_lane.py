@@ -80,8 +80,8 @@ def submodules(checkout, also=(), timeout=None):
     timeout (seconds, the caller's time left: gates.py --on-base, fold.py
     rehearse): the two `submodule update` runs, the ones that clone, share
     it; each runs in its own process group, killed with it once the time
-    is up (or on an interrupt, which no longer reaches that group), and
-    TimedOut is raised. The other git commands only read local copies. Without it
+    is up, and TimedOut is raised (an interrupt, which no longer reaches
+    that group, kills it too and is raised as it is). The other git commands only read local copies. Without it
     the updates run in this process group, as before (worktree.py: an
     SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
@@ -124,8 +124,13 @@ def submodules(checkout, also=(), timeout=None):
 
 def update(checkout, args, end):
     """Run git -c protocol.file.allow=always <args> in checkout; return (exit
-    status, stderr or else stdout). end (time.monotonic(), or None): past it,
-    the command's process group is killed and TimedOut raised."""
+    status, stderr or else stdout). end (time.monotonic(), or None): the
+    command runs in its own process group, killed past end (TimedOut is
+    raised) or on any other exception, an interrupt, which is raised
+    again. Without end it shares the caller's group, which a Ctrl-C
+    reaches whole; on an exception git alone is killed and waited for
+    (not its output, which its children may hold open), as subprocess.run
+    does."""
     argv = ["git", "-C", checkout, "-c", "protocol.file.allow=always"] + list(args)
     left = None if end is None else end - time.monotonic()
     if left is not None and left <= 0:
@@ -136,15 +141,16 @@ def update(checkout, args, end):
     try:
         out, err = p.communicate(timeout=left)
     except BaseException as e:
+        if end is None:
+            p.kill()
+            p.wait()
+            raise
         # A timeout, or an interrupt (Ctrl-C), which reaches only the
         # caller's group: the clone would outlive the scratch checkout.
-        if end is not None:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass  # it ended between the timeout and the kill
-        else:
-            p.kill()
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass  # it ended between the timeout and the kill
         p.communicate()
         if isinstance(e, subprocess.TimeoutExpired):
             raise TimedOut("git submodule: past the deadline, killed")

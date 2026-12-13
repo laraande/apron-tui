@@ -182,6 +182,8 @@ class FoldTest(unittest.TestCase):
         # go test never started: the commit says which step ran out of time.
         self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"], got["commits"][0].get("submodule")),
                          (1, "timeout", "not run", "timeout"))
+        with open(self.out + "/fold-rehearsal.json") as f:
+            self.assertEqual(json.load(f)["timeout"]["step"], "submodule")
         self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertUntouched(head)
 
