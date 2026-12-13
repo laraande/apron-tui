@@ -102,11 +102,11 @@ func TestWireSilence(t *testing.T) {
 // TestWireLostReasonPing: a failed ping is kept for lostReason until a good one.
 func TestWireLostReasonPing(t *testing.T) {
 	w := &wire{}
-	if got := w.lostReason(nil); got != "connection lost" {
+	if got, _ := w.lostReason(nil); got != "connection lost" {
 		t.Fatalf("no ping failed: %q", got)
 	}
 	w.failedPing.Store(&pingFailure{&errWrite{err: context.DeadlineExceeded, timedOut: true}})
-	if got, want := w.lostReason(nil), "connection lost (a ping could not be sent: write timed out)"; got != want {
+	if got, want := first(w.lostReason(nil)), "connection lost (a ping could not be sent: write timed out)"; got != want {
 		t.Fatalf("after a failed ping: %q, want %q", got, want)
 	}
 	w.failedPing.Store(nil)

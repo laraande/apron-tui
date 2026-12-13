@@ -351,13 +351,13 @@ func (m *Shell) sendDraft() tea.Cmd {
 }
 
 // command runs a line that starts with one /. N116: the client runs only
-// /set return cr|lf, /add-server, /read and /read all itself; none
-// matches a request, so running them here departs from §4.1, which lets a
-// client handle only a command that matches one and sends the others as a
-// command. Until M3's commands the others are not sent (the mockup's
-// decision 6A), and the draft stays. /add-server is never sent, now or
-// after M3 (slice M2.3f, B9), and neither are /read and /read all (slice
-// M2.4b, B7).
+// /set return cr|lf, /add-server, /read, /read all and /reconnect itself;
+// none matches a request, so running them here departs from §4.1, which
+// lets a client handle only a command that matches one and sends the
+// others as a command. Until M3's commands the others are not sent (the
+// mockup's decision 6A), and the draft stays. /add-server is never sent,
+// now or after M3 (slice M2.3f, B9), and neither are /read and /read all
+// (slice M2.4b, B7), nor /reconnect (slice M2.4d, B10).
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
@@ -366,6 +366,10 @@ func (m *Shell) command(text string) tea.Cmd {
 	}
 	if name == "/read" {
 		return m.markLine(text, f) // markread.go
+	}
+	if name == "/reconnect" {
+		// N116: local, never sent as a command (slice M2.4d, B10).
+		return m.reconnectLine(text, f) // connstate.go
 	}
 	if name == "/set" {
 		if len(f) == 3 && f[1] == "return" && (f[2] == "cr" || f[2] == "lf") {

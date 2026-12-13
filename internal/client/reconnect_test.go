@@ -463,7 +463,7 @@ func TestDeadConnectionReconnects(t *testing.T) {
 		signIn(t, c, `{"apron":11,"auth":["guest"],"ping":5}`, "")
 		h.waitState(Live)
 		bo := h.nextBackoff()
-		if bo.Reason != "the server stopped answering" || bo.Delay != 500*time.Millisecond {
+		if bo.Reason != "the server stopped answering" || bo.Brief != bo.Reason || bo.Delay != 500*time.Millisecond {
 			t.Errorf("%+v", bo)
 		}
 		liveGuest(h, srv.Accept())

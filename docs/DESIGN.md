@@ -476,7 +476,8 @@ Per room, `R` is my read cursor, a `message_id`:
   state and the server's name; a status message (an error, `marked
   read`, a warning) and `away` or `idle` take its place while they show,
   and so does the server's state while it is not live (interim, BACKLOG
-  "The held hint while not connected").
+  "The held hint while not connected") or reads `reconnected` (D§5.1,
+  slice M2.4d).
   It names `/read`, not `m`, since `m` needs the row selected. `/read`, or
   `m` in selection mode on a selected gap, failure, or older row (in any
   state: loadable, loading, failed, waiting, not available; a load keeps
@@ -696,19 +697,63 @@ SignedOut  <── auth `denied`, or an id-less `denied` error (no automatic ret
 The status bar always shows the state and, when there is one, the reason
 (except while a question asks, D§8.2, or a result shows for 10 s, D§8.1):
 `connecting`, `signing in`, `syncing`, `live`,
-`reconnecting in 12s (connection refused) · Ctrl+T now`, `signed out · Enter to
-sign in`, plus the server's `title`. The last error also goes to the per-server
-notice log. Three additions to the state:
+`reconnecting in 12s · <title> · connection refused · Ctrl+T now`,
+`signed out · <title> · <reason>`, `disconnected · <title> · <reason>`.
+The last error also goes to the per-server notice log. The words of a
+connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
 
-- `live · no reply for 8s` as soon as any written request has waited more than
-  5 s. A half-open connection is not detected until the ping timeout, and
+- The state slot counts down to the next connection: `in 12s`,
+  `in 1m 05s`, past ten minutes `at 14:52` (a long `retry_after`), a
+  tick a second while the current server waits. With no wait, or once
+  it is over, it reads `reconnecting` alone, without `Ctrl+T now`,
+  until the dial starts a moment later: then `connecting`, with no
+  reason.
+- The reason slot holds the session's short reason (`Brief`): for a lost
+  connection what the full reason holds in its parentheses, a close's
+  `1012 service restart` or `1012 service restart: "deploy"` (the
+  server's close reason, quoted), or `reset`, `timed out`, `closed
+  without a close frame`; within the wait of an id-less `retry_after`,
+  its message (`Server at capacity`); for any other end the reason
+  itself, such as `connection refused`. The full reason goes to the logs.
+  Server text, so drawn through `sanitize` and cut at 200 characters.
+- `Ctrl+T now` stands after the reason, behind the same faint separator.
+  At narrow widths the key hint on the right goes first, then
+  `Ctrl+T now`, then the reason is cut (to 12 cells at least, else left
+  out); the countdown is never dropped before the title. A reason
+  narrower than 12 cells is drawn when it fits whole, whichever reason
+  stands in the slot.
+- A signed out or disconnected server shows its reason, every sign-out
+  reason included (an id-less `denied` among them); one with none reads
+  `the server signed you out`. A server signed out from the start (no
+  stored account) has been told no reason: `signed out · <title>`
+  alone. The sidebar heading keeps
+  `signed out · Enter to sign in`.
+- The reason slot takes N79's problem first, then the state's reason
+  (waiting, signed out, disconnected), then a server error that waits
+  for a room (N93). Connecting, signing in, syncing and live give no
+  reason of their own. Only the current server is shown: the sidebar
+  has no countdown.
+
+Three additions to the state:
+
+- `no reply` in the warning color as soon as any written request has
+  waited more than 5 s: the outbox's count after the title (slice
+  M2.3b2), not a state text, so it shows beside `reconnected` too. A
+  half-open connection is not detected until the ping timeout, and
   `live` alone over a dead link would mislead (V-UX-12).
 - `guest (new identity)` next to the title while the account is a guest
   account without a token (decision D1; D§5.7).
-- `reconnected 14:02 (1012 service restart)` for a minute after a
-  connection that was live goes live again, so a restart is noticed at the
-  time; the reason, when the server gave one, is drawn through `sanitize`.
-  The server log (D§8.13) keeps it.
+- `reconnected 14:02 (1012 service restart)` in live's place for a
+  minute after a connection that was live goes live again in the same
+  session, so a restart is noticed at the time. The time is when it went
+  live again; the reason is the short reason of the drop that ended the
+  live connection, not of the failed attempts after it, drawn through
+  `sanitize` and cut to the room the title leaves; with none,
+  `reconnected 14:02` alone. A drop during the minute ends it; a new
+  sign-in after `signed out` is a new session and shows `live`. A
+  recovery capped by the page cap adds nothing here: each room's gap row
+  says it. The held hint (N120, D§4.5) waits for the minute to end. The
+  server log (D§8.13) keeps it.
 
 ### 5.2 Connect and sign in
 
@@ -2466,7 +2511,7 @@ A test walks the binding table and fails if an action has only extras.
   a draft of spaces and line breaks sends nothing. A line that starts
   with one `/` is a command: until M3 only `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (D§4.5, slice M2.4b) run, and
+  (D§4.5, slice M2.4b) and `/reconnect` (D§8.7, slice M2.4d) run, and
   any other is not sent, the status bar saying `/topic not sent: commands
   come with M3 (// sends it)` with the draft kept (6A); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
@@ -2476,8 +2521,8 @@ A test walks the binding table and fails if an action has only extras.
   config restores the Slack habit: `Up` opens my last message for editing.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
-  outbox (`//topic` as `//topic`), `/set return cr|lf` and `/read
-  [all]` when they ran, and
+  outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
+  [all]` and `/reconnect` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A line Enter refused (a command not sent, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `x`,
@@ -2925,7 +2970,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`; only `online`, `""`, and the values in `server.status` are offered (§4.5.1) | `status` | as above |
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
-| `/members`, `/keys`, `/reconnect`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/members`, `/keys`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
+| `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
@@ -2935,8 +2981,9 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read` or `/upload`): it goes to the server as a `command`
-request, where it reaches the server's own command of that name. One
+`/set return`, `/read`, `/reconnect` or `/upload`): it goes to the
+server as a `command` request, where it reaches the server's own
+command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
 this is the rule they follow (slice M2.3f, NOTES N116).

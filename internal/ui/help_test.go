@@ -145,7 +145,7 @@ func TestHelpFilter(t *testing.T) {
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "This help",
 			"Preferences", "Load the gap or earlier messages", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Reconnect now", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
@@ -153,6 +153,8 @@ func TestHelpFilter(t *testing.T) {
 		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Load the gap or earlier messages", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
 		// m in selection and /read, /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
+		// Ctrl+T and /reconnect (slice M2.4d, B10).
+		{"/reconnect", []string{"Reconnect now"}},
 		{"pgup", []string{"Page up"}},
 		{"f2", []string{"Preferences"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},

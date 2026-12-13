@@ -23,40 +23,45 @@ import (
 )
 
 // The reason of a lost connection names the close code, or what happened
-// to the socket, so that a planned restart can be told from a drop.
+// to the socket, so that a planned restart can be told from a drop; its
+// brief is what the parentheses hold, or the reason itself (slice M2.4d).
 func TestLostReason(t *testing.T) {
 	reset := &net.OpError{Op: "read", Net: "tcp", Err: os.NewSyscallError("read", syscall.ECONNRESET)}
 	pipe := &net.OpError{Op: "write", Net: "tcp", Err: os.NewSyscallError("write", syscall.EPIPE)}
 	for _, tt := range []struct {
 		err, pingErr error
-		want         string
+		want, brief  string
 	}{
-		{websocket.CloseError{Code: websocket.StatusServiceRestart, Reason: "deploy"}, nil, `the server closed the connection (1012 service restart: "deploy")`},
-		{fmt.Errorf("read: %w", websocket.CloseError{Code: websocket.StatusGoingAway}), nil, "the server closed the connection (1001 going away)"},
-		{websocket.CloseError{Code: 4000, Reason: "bye\x1b"}, nil, `the server closed the connection (4000: "bye\x1b")`},
-		{fmt.Errorf("failed to read: %w", io.EOF), nil, "connection lost (closed without a close frame)"},
-		{io.ErrUnexpectedEOF, nil, "connection lost (closed without a close frame)"},
-		{fmt.Errorf("failed to get reader: %w", reset), nil, "connection lost (reset)"},
-		{pipe, nil, "connection lost (broken pipe)"},
-		{os.NewSyscallError("read", syscall.ETIMEDOUT), nil, "connection lost (timed out)"},
-		{errors.New("something else"), nil, "connection lost"},
-		{nil, nil, "connection lost"},
+		{websocket.CloseError{Code: websocket.StatusServiceRestart, Reason: "deploy"}, nil, `the server closed the connection (1012 service restart: "deploy")`, `1012 service restart: "deploy"`},
+		{fmt.Errorf("read: %w", websocket.CloseError{Code: websocket.StatusGoingAway}), nil, "the server closed the connection (1001 going away)", "1001 going away"},
+		{websocket.CloseError{Code: 4000, Reason: "bye\x1b"}, nil, `the server closed the connection (4000: "bye\x1b")`, `4000: "bye\x1b"`},
+		{fmt.Errorf("failed to read: %w", io.EOF), nil, "connection lost (closed without a close frame)", "closed without a close frame"},
+		{io.ErrUnexpectedEOF, nil, "connection lost (closed without a close frame)", "closed without a close frame"},
+		{fmt.Errorf("failed to get reader: %w", reset), nil, "connection lost (reset)", "reset"},
+		{pipe, nil, "connection lost (broken pipe)", "broken pipe"},
+		{os.NewSyscallError("read", syscall.ETIMEDOUT), nil, "connection lost (timed out)", "timed out"},
+		{errors.New("something else"), nil, "connection lost", "connection lost"},
+		{nil, nil, "connection lost", "connection lost"},
 		// A 1009 close from the server is about a frame of ours.
-		{websocket.CloseError{Code: websocket.StatusMessageTooBig}, nil, "the server closed the connection (1009 message too big)"},
-		{fmt.Errorf("read: %w", websocket.ErrMessageTooBig), nil, "a frame from the server was too large"},
+		{websocket.CloseError{Code: websocket.StatusMessageTooBig}, nil, "the server closed the connection (1009 message too big)", "1009 message too big"},
+		{fmt.Errorf("read: %w", websocket.ErrMessageTooBig), nil, "a frame from the server was too large", "a frame from the server was too large"},
 		// A write that timed out closed the socket: the read says nothing,
 		// the failed ping does.
-		{net.ErrClosed, fmt.Errorf("failed to write: %w", context.DeadlineExceeded), "connection lost (a ping could not be sent: write timed out)"},
-		{net.ErrClosed, pipe, "connection lost (a ping could not be sent: broken pipe)"},
-		{net.ErrClosed, errors.New("other"), "connection lost (a ping could not be sent)"},
+		{net.ErrClosed, fmt.Errorf("failed to write: %w", context.DeadlineExceeded), "connection lost (a ping could not be sent: write timed out)", "a ping could not be sent: write timed out"},
+		{net.ErrClosed, pipe, "connection lost (a ping could not be sent: broken pipe)", "a ping could not be sent: broken pipe"},
+		{net.ErrClosed, errors.New("other"), "connection lost (a ping could not be sent)", "a ping could not be sent"},
 		// What the read says comes first.
-		{reset, pipe, "connection lost (reset)"},
+		{reset, pipe, "connection lost (reset)", "reset"},
 	} {
-		if got := lostReason(tt.err, tt.pingErr); got != tt.want {
-			t.Errorf("lostReason(%v, %v) = %q; want %q", tt.err, tt.pingErr, got, tt.want)
+		got, brief := lostReason(tt.err, tt.pingErr)
+		if got != tt.want || brief != tt.brief {
+			t.Errorf("lostReason(%v, %v) = %q, %q; want %q, %q", tt.err, tt.pingErr, got, brief, tt.want, tt.brief)
 		}
 	}
 }
+
+// first is the first of two strings.
+func first(a, _ string) string { return a }
 
 // syncBuffer is a log sink for a session's goroutines.
 type syncBuffer struct {

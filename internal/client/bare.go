@@ -129,7 +129,8 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 		b.runErr = b.conn.Run(rctx)
 		if rctx.Err() == nil {
 			// docs/DESIGN.md §9.6: how the connection ended, for --debug.
-			attrs := []any{"conn_state", "disconnected", "reason", b.lostReason(b.runErr), "err", fmt.Sprint(b.runErr)}
+			reason, _ := b.lostReason(b.runErr)
+			attrs := []any{"conn_state", "disconnected", "reason", reason, "err", fmt.Sprint(b.runErr)}
 			var ce websocket.CloseError
 			if errors.As(b.runErr, &ce) {
 				attrs = append(attrs, "close_code", int(ce.Code), "close_reason", ce.Reason)
@@ -149,7 +150,8 @@ func DialBare(ctx context.Context, cfg Config) (*Bare, error) {
 	case f = <-first:
 	case <-b.done:
 		b.Close()
-		return nil, b.ended(b.lostReason(b.runErr))
+		reason, _ := b.lostReason(b.runErr)
+		return nil, b.ended(reason)
 	case <-wait.C:
 		b.Close()
 		return nil, &DialError{Reason: fmt.Sprintf("no Apron server answered within %d s", int(ServerTimeout/time.Second))}

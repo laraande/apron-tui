@@ -159,6 +159,8 @@ type server struct {
 	// lastErr is the latest server error without a request (N93), raw
 	// and prefixed, kept while the server has no room to show it in.
 	lastErr string
+	// conn is what the status bar says of the connection (connstate.go).
+	conn connWords
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled
@@ -272,6 +274,11 @@ type Shell struct {
 	// loadTicking: a loadTickMsg is on its way (paging.go).
 	loadPage    func(i int, a loadAsk)
 	loadTicking bool
+	// connDue: when the connTickMsg on its way is due, zero for none
+	// (connstate.go); reconnect stands in for the sessions'
+	// ReconnectNow in tests.
+	connDue   time.Time
+	reconnect func(i int)
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -491,6 +498,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// A server's wait counts down on a gap or older row in view.
 		cmd = tea.Batch(cmd, t)
 	}
+	if t := m.connTick(); t != nil {
+		// The current server's wait counts down in the status bar.
+		cmd = tea.Batch(cmd, t)
+	}
 	if t := m.syncStatus(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -560,6 +571,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:
 		m.loadTicking = false // Update asks for the next
+	case connTickMsg:
+		if msg.at.Equal(m.connDue) {
+			m.connDue = time.Time{} // Update asks for the next
+		}
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil
@@ -655,6 +670,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		s.scopesKnown = false
 	case client.StateChanged:
+		s.connEvent(ev, m.clock())
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
 		if ev.State == client.Live {
@@ -892,11 +908,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			return m.editRow(o), true
 		}
 	case actReconnect:
-		for _, s := range m.servers {
-			if s.session != nil {
-				s.session.ReconnectNow()
-			}
-		}
+		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
 	case actDeleteBack:
 		m.deleteBack()
 	case actHistory:
