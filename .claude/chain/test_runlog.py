@@ -855,19 +855,23 @@ class AuditTest(Base):
     def test_scratch_rebase_option_values_are_not_branches(self):
         # BACKLOG Bugs: git 2.56 takes the value of --whitespace, -C,
         # --empty, --trailer and the long valued options (by a unique
-        # prefix too: --w, --em, --t, --ont, --strategy-) from the next
-        # word; it was read as a branch, a false flag. A branch after the
-        # value is still one, and an option whose value is optional
-        # (--gpg-sign, --rebase-merges) never takes the next word.
+        # prefix too: --w, --em, --t, --o, --ont, --strategy-) from the
+        # next word; it was read as a branch, a false flag. A branch after
+        # the value is still one, and an option whose value is optional
+        # (-S/--gpg-sign, -r/--rebase-merges, alone or in a cluster) never
+        # takes the next word.
         for form, flagged in (("--whitespace fix HEAD~1", False), ("--w fix HEAD~1", False),
                               ("-C 4 HEAD~1", False), ("-qC 4 HEAD~1", False), ("-C4 HEAD~1", False),
                               ("--empty drop HEAD~1", False), ("--em drop HEAD~1", False),
                               ("--trailer 'X: y' HEAD~1", False), ("--t 'X: y' HEAD~1", False),
                               ("--ont abc1234 HEAD~1", False), ("--o abc1234 HEAD~1", False),
-                              ("--strategy-o theirs HEAD~1", False), ("--strategy ort HEAD~1", False),
+                              ("--strategy-o theirs HEAD~1", False), ("--strategy- theirs HEAD~1", False),
+                              ("--strategy ort HEAD~1", False),
                               ("--whitespace fix main chore/other", True), ("-C 4 main chore/other", True),
                               ("--t 'X: y' main chore/other", True), ("--ont abc1234 main chore/other", True),
-                              ("--gpg-sign main chore/other", True), ("--rebase-merges main chore/other", True)):
+                              ("--gpg-sign main chore/other", True), ("--rebase-merges main chore/other", True),
+                              ("-S main chore/other", True), ("-qS main chore/other", True),
+                              ("-r main chore/other", True), ("-qr main chore/other", True)):
             with self.subTest(form):
                 self.tearDown()
                 self.setUp()

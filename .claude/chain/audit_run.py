@@ -673,8 +673,8 @@ def rebase_args(sargs):
     (-ix cmd) or follow it (-mxcmd); --exec takes a unique prefix (--ex: git
     2.56's --e is ambiguous with --edit-todo and --empty), with or without
     =cmd. -Sx and -rx give -S and -r their own value. The value of a long
-    option in REBASE_LONG_VALUED (by its prefix) or of -C is not an argument,
-    attached or the next word."""
+    option in REBASE_LONG_VALUED (by its prefix) or of -C, -s or -X is not an
+    argument, attached or the next word."""
     execs, out, i = [], [], 0
     while i < len(sargs):
         w = sargs[i]
