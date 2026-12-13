@@ -486,7 +486,9 @@ def main():
     try:
         cmd = normalize(cmd)
     except ValueError as e:
-        if MENTION.search(cmd.replace("\\\n", " ")):
+        # every line break joined with nothing between, as push-gate does,
+        # so a word split by one (`gh pr rea\` then `dy`) is seen
+        if MENTION.search(re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)):
             block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
         return
     if not MENTION.search(cmd):

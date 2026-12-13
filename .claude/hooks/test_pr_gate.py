@@ -130,6 +130,12 @@ class PrGateApiTest(unittest.TestCase):
     def test_refuses_a_heredoc_it_cannot_end(self):
         for cmd in (
             'cat <<A"B"\nx\nAB\ngh \\\npr create --title t --body b\nA',
+            # an unreadable command joins its line breaks with nothing
+            # between before the wider check, so a split word is seen
+            'cat <<A"B"\nx\nAB\ngh pr cre\\\nate --fill\nA',
+            'cat <<A"B"\nx\nAB\ngh pr rea\\\ndy\nA',
+            'cat <<A"B"\nx\nAB\ng\\\nh pr ready\nA',
+            'gh pr rea\\\ndy; cat <<A"B"\nx\nA',
             "n=$((1 << k))\ngh pr ready",
             "cat <<EOF $(\ngh pr ready\n)\nEOF",
             "cat <<EOF 'x\ny'\nbody\nEOF\ngh pr ready # '",
