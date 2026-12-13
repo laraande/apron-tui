@@ -31,8 +31,8 @@ user's go, not an attacker: approve.py's own functions called from
 `python -c`, a copy of the script under another name, the target or the
 file name built at run time (`make $(echo approve)`), or Claude editing
 approve.py, the Makefile, this hook or .claude/settings.json are not seen.
-A command it cannot read or parse (a heredoc whose end word is not plain,
-pr_gate.strip_heredocs, too), or an internal error, refuses a call
+A command it cannot read or parse (a heredoc whose body it can't find
+exactly, pr_gate.strip_heredocs, too), or an internal error, refuses a call
 that mentions approve beside make or approve.py, or the approved file;
 every other call passes, so a broken gate does not stop all work.
 
@@ -129,7 +129,7 @@ def command_approves(cmd, depth=0):
         cmd = pr_gate.strip_heredocs(cmd)
         cmds = push_gate.split(push_gate.clean(cmd, inner))
     except ValueError:
-        if mentions(raw):
+        if mentions(raw) or mentions(cmd):  # cmd: its line breaks joined
             block("could not parse the command")
         return False
     if any(command_approves(t, depth + 1) for t in inner if depth < 4):

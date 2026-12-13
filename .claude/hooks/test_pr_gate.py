@@ -114,6 +114,20 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngh \\\npr create --title t --body b\nA',
+            "n=$((1 << k))\ngh pr ready",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            'cat <<A"B"\nx\nAB',
+            "git commit -m \"$(cat <<'EOF'\nfix: don't gh pr ready\nEOF\n)\"",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
     def test_allows_heredoc_mentions_without_gh_api(self):
         for cmd in (
             "git commit -q -F - <<EOF\nfix: refuse markPullRequestReadyForReview in a heredoc\nEOF",

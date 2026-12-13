@@ -14,9 +14,9 @@ The command is split into its simple commands, and `cd <dir>` before a
 gh command moves the checkout the gate looks at. Only gh as a command
 word counts, so text that mentions gh (echo, grep, a commit message,
 a heredoc body) passes. A command it cannot parse that mentions those gh
-commands is refused, and so is one with a heredoc whose end word is not
-plain (strip_heredocs), since its body can't be found exactly. gh pr create also needs the commit pushed, since
-the PR is made from the pushed branch.
+commands is refused, also when it fails only at a heredoc whose body
+can't be found exactly (strip_heredocs). gh pr create also needs the
+commit pushed, since the PR is made from the pushed branch.
 
 It guards against skipped steps, not an attacker: gh inside `bash -c`,
 `$(...)` or a subshell's own `cd`, a flag value that looks like a
@@ -57,9 +57,13 @@ def git(d, *args):
 
 
 # A heredoc opener whose end word the gates read exactly: letters, digits
-# and _, not starting with a digit, unquoted or quoted whole ('EOF',
-# "EOF"), up to a blank, an operator or the line's end.
-PLAIN_OPENER = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2(?=[ \t|&;()<>]|$)")
+# and _, not starting with a digit, unquoted, quoted whole ('EOF', "EOF")
+# or after one backslash (\EOF), up to a blank, an operator or the line's
+# end.
+_WORD = r"[A-Za-z_][A-Za-z0-9_]*"
+PLAIN_OPENER = re.compile(
+    r"<<(-?)[ \t]*(?:\\(?P<b>%s)|(?P<q>['\"]?)(?P<w>%s)(?P=q))(?=[ \t|&;()<>]|$)" % (_WORD, _WORD)
+)
 READY_MUTATION = "markpullrequestreadyforreview"
 # Same as push-gate.py's GH_FIELD, api_fields and api_method: keep them in step.
 GH_FIELD = ("-f", "-F", "--field", "--raw-field")
@@ -68,51 +72,97 @@ GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 def strip_heredocs(cmd):
     """cmd (its backslash line breaks already joined) with heredoc bodies
     dropped, keeping each opening line, its opener as `<< WORD`
-    (`cat <<EOF | gh ...`). A heredoc starts at << outside quotes, not at
-    <<<; its body starts on the next line, after the bodies of the
-    heredocs opened before it on the same line, and ends at the first
-    line equal to its word (after leading tabs, for <<-), or at the end of
-    cmd. A comment (a # that starts a word outside quotes, to the line's
-    end) opens no heredoc and no quote. Raises ValueError, for the gate's "could not parse" rule, at an
-    opener whose word isn't plain (PLAIN_OPENER): quoted in part
-    (<<A"B", <<\\EOF), with $ or a backquote, starting with a digit, or
-    none; bash reads more of those than this does, so their body can't be
-    found exactly. A << in arithmetic ($((1<<2))) or a parameter expansion
-    is refused alike."""
-    lines, out, n, sq, dq = cmd.split("\n"), [], 0, False, False
+    (`cat <<EOF | gh ...`).
+
+    A heredoc starts at << outside quotes, not at <<<; its body starts on
+    the next line, after the bodies of the heredocs opened before it on
+    the same line, and ends at the first line equal to its word (after
+    leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
+    backslash escapes the next character). A comment (a # that starts a
+    word outside quotes, to the line's end) opens no heredoc and no quote.
+
+    Raises ValueError, for the gate's "could not parse" rule, where this
+    reading may differ from bash's: at an opener whose word isn't plain
+    (PLAIN_OPENER: quoted in part as in <<A"B", with $ or a backquote,
+    starting with a digit, or none); at a heredoc with no end line, since
+    bash may end it where this doesn't (`EOF)` inside `$(...)`), and a
+    << that is no heredoc (`$((1 << n))`) would hide every later line;
+    and at an opening line that a quote, `$(` or a backquote carries on
+    to the next line, where bash starts the body later. So a << in
+    arithmetic or a parameter expansion (`$((1<<2))`, `${s#<<x}`) is
+    refused alike, unless a line equal to its word follows."""
+    # stack: the open quotes and groups, innermost last: ' (quote), $'
+    # (ANSI-C quote), " (double quote), $( (command substitution), ( and
+    # ` (backquote). Inside "..." a $( or ` starts a new command context.
+    lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
-        line, kept, ends, i = lines[n], [], [], 0
+        line, kept, ends, i, at_opener = lines[n], [], [], 0, None
         while i < len(line):
-            ch = line[i]
-            if ch == "\\" and not sq:
+            ch, top = line[i], stack[-1] if stack else ""
+            if top == "'":
+                if ch == "'":
+                    stack.pop()
+            elif ch == "\\":
                 kept.append(line[i:i + 2])
                 i += 2
                 continue
-            if ch == "'" and not dq:
-                sq = not sq
-            elif ch == '"' and not sq:
-                dq = not dq
-            elif not sq and not dq and ch == "#" and (i == 0 or line[i - 1] in " \t;&|()<>"):
+            elif top == "$'":
+                if ch == "'":
+                    stack.pop()
+            elif line.startswith("$(", i) and top != "$'":
+                stack.append("$(")
+                kept.append("$(")
+                i += 2
+                continue
+            elif ch == "`":
+                if top == "`":
+                    stack.pop()
+                else:
+                    stack.append("`")
+            elif top == '"':
+                if ch == '"':
+                    stack.pop()
+            elif ch == "'":
+                stack.append("$'" if line[i - 1:i] == "$" else "'")
+            elif ch == '"':
+                stack.append('"')
+            elif ch == "(":
+                stack.append("(")
+            elif ch == ")":
+                if top in ("$(", "("):
+                    stack.pop()
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>"):
                 kept.append(line[i:])  # a comment: its quotes and << are text
                 break
-            elif not sq and not dq and line.startswith("<<", i):
+            elif line.startswith("<<", i):
                 if line.startswith("<<<", i):
                     kept.append("<<<")
                     i += 3
                     continue
                 m = PLAIN_OPENER.match(line, i)
                 if not m:
-                    raise ValueError("a heredoc word that isn't plain (letters, digits and _, quoted whole or not at all)")
-                ends.append((m.group(3), m.group(1) == "-"))
-                kept.append("<< " + m.group(3))
+                    raise ValueError(
+                        "a heredoc word that isn't plain (letters, digits and _, quoted whole or not at all)"
+                    )
+                word = m.group("b") or m.group("w")
+                ends.append((word, m.group(1) == "-"))
+                if at_opener is None:
+                    at_opener = list(stack)
+                kept.append("<< " + word)
                 i = m.end()
                 continue
             kept.append(ch)
             i += 1
+        # bash starts the bodies after the first newline outside the quotes
+        # and groups opened since the first opener
+        if ends and stack != at_opener[:len(stack)]:
+            raise ValueError("a heredoc whose opening line a quote or $( carries on to the next line")
         out.append("".join(kept))
         n += 1
         for word, dash in ends:
-            while n < len(lines):
+            while True:
+                if n == len(lines):
+                    raise ValueError("a heredoc with no end line")
                 body = lines[n]
                 n += 1
                 if (body.lstrip("\t") if dash else body) == word:
@@ -325,7 +375,7 @@ def main():
     try:
         cmd = normalize(cmd)
     except ValueError as e:
-        if MENTION.search(cmd):
+        if MENTION.search(cmd.replace("\\\n", " ")):
             block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
         return
     if not MENTION.search(cmd):

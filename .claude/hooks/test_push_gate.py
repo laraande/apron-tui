@@ -346,6 +346,33 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertAllowed(self.bash(cmd), cmd)
 
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        # No end line (a << in arithmetic, `EOF)` that bash ends in $()),
+        # an opening line a quote, $( or ` carries on, $'...' quoting,
+        # and a # inside a word: refused, or read as bash reads them.
+        for cmd in (
+            "n=$((1 << k))\ngit push origin HEAD:main",
+            "(( a<<b ))\ngit push origin HEAD:main",
+            "x=$(cat <<EOF\nx\nEOF)\ngit push origin HEAD:main",
+            "cat <<EOF $(\ngit push origin HEAD:main\n)\nEOF",
+            "cat <<EOF `\ngit push origin HEAD:main\n`\nEOF",
+            "cat <<EOF 'x\ny'\nbody\nEOF\ngit push origin HEAD:main # '",
+            "echo $'it\\'s'\necho ' <<EOF '\ngit push origin HEAD:main\nEOF",
+            "echo $(true)#' \n: <<EOF ;'\ngit push origin HEAD:main\nEOF",
+            # a body it can't find may hide any git or gh call
+            'cat <<A"B"\nx\nAB\ngh api -XDELETE repos/o/r/git/refs/heads/main\nA',
+            "echo $((1<<2)); git push origin HEAD:main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "git commit -m \"$(cat <<'EOF'\nfix: don't git push --force origin main\nEOF\n)\"",
+            "git commit -F - <<\\EOF\ngit push --force origin main\nEOF",
+            "(cat <<EOF)\ngit push --force origin main\nEOF",
+            'cat <<A"B"\nx\nAB',
+            "echo $((1<<2))",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_refuses_api_ref_changes(self):
         for cmd in (
             "gh api -XDELETE repos/o/r/git/refs/heads/x",

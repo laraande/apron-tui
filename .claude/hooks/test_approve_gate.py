@@ -69,6 +69,12 @@ class ApproveGateTest(unittest.TestCase):
         for cmd in ("cat <<EOF\nEOF \nmake approve\nEOF", "cat <<A <<B\nx\nA\nmake approve\nB"):
             self.assertAllowed(cmd)
 
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        for cmd in ('cat <<A"B"\nx\nAB\nmake ap\\\nprove\nA', "n=$((1 << k))\nmake approve"):
+            self.assertRefused(cmd)
+        for cmd in ('cat <<A"B"\nx\nAB', "git commit -m \"$(cat <<'EOF'\nmake approve\nEOF\n)\""):
+            self.assertAllowed(cmd)
+
     def test_allows_a_script_file_and_a_message(self):
         for cmd in ("bash script.sh approve", "git commit -m 'make approve works'",
                     "grep -n approve .claude/chain/approve.py", "sh -c 'make check'",
