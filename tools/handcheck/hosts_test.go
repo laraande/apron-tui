@@ -34,6 +34,10 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		{"dial https://intranet.corp-secret.net\n.example.com/x", "intranet.corp-secret.net"},
 		// The same reading refuses an allowed host cut just before a dot.
 		{"dial https://chat\n.example.com/x", "chat"},
+		// Only the joined host at the same place counts: a longer host
+		// named elsewhere in the text doesn't make this one a cut.
+		{"https://secret.corp\nuser@x.example.com and https://secret.corporate.example.com", "secret.corp"},
+		{"https://chat.exa\nmple.com and https://chat.exa", "chat.exa"},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {

@@ -49,11 +49,15 @@ func newHostRules(reps []*report) hostRules {
 // looked for in t as it is and with wrapped rows joined (a URL cut at a
 // row's end), without zero-width characters (such as the one a comment
 // puts after @). A host in t as it is that runs to a row's end is not
-// read when the joined text names a longer host it starts, the cut not
-// next to a dot: it is that host cut (https://chat.exa, then mple.com on
-// the next row), and the longer host is read in its place. A
-// private-hosts file that could not be read is not reported here: the
-// caller says it.
+// read when the joined text names, at the same place, a longer host it
+// starts, the cut not next to a dot: it is that host cut
+// (https://chat.exa, then mple.com on the next row), and the longer host
+// is read in its place. The text alone can't tell that from a whole host
+// at a row's end followed by a row of host characters (secret.net, then
+// x.example.com): such a host is read by its joined host only, so an
+// address that must never be published belongs in the private-hosts
+// file, which is searched in every form. A private-hosts file that could
+// not be read is not reported here: the caller says it.
 func (h hostRules) problems(where, t string) []string {
 	var out []string
 	for _, f := range forms(t) {
@@ -68,10 +72,14 @@ func (h hostRules) problems(where, t string) []string {
 		}
 	}
 	t = zeroWidth.Replace(t)
-	joined := hostsIn(rowBreak.ReplaceAllString(t, ""))
-	var names []string
+	breaks := rowBreak.FindAllStringIndex(t, -1)
+	joinedAt := hostsAt(rowBreak.ReplaceAllString(t, ""))
+	var names, joined []string
+	for _, m := range joinedAt {
+		joined = append(joined, m.host)
+	}
 	for _, m := range hostsAt(t) {
-		if !cutAtRowEnd(t[m.end:], m.spelled, joined) {
+		if !cutAtRowEnd(t[m.end:], m, joinedOffset(breaks, m.start), joinedAt) {
 			names = append(names, m.host)
 		}
 	}
@@ -118,10 +126,11 @@ func hostsIn(t string) []string {
 	return dedupe(out)
 }
 
-// hostAt is a host a text names, and where in the text it ends.
+// hostAt is a host a text names, and where in the text it is.
 type hostAt struct {
 	host    string // lower case
 	spelled string // as the text spells it, lower case, trailing dots kept
+	start   int    // the first byte of spelled
 	end     int    // the byte after spelled
 }
 
@@ -133,7 +142,7 @@ func hostsAt(t string) []hostAt {
 	add := func(m []int, trim string) {
 		sp := strings.TrimLeft(strings.ToLower(t[m[0]:m[1]]), trim)
 		if h := strings.TrimRight(sp, trim); h != "" {
-			out = append(out, hostAt{h, sp, m[1]})
+			out = append(out, hostAt{h, sp, m[1] - len(sp), m[1]})
 		}
 	}
 	for _, m := range urlHostRE.FindAllStringSubmatchIndex(t, -1) {
@@ -148,22 +157,37 @@ func hostsAt(t string) []hostAt {
 	return out
 }
 
-// cutAtRowEnd reports whether a host spelled so, followed in the text
-// by rest, is a longer host cut at a row's end: rest starts with a row's
-// end (padding, then a line break), and joined (the hosts of the text
-// with its rows joined) has a longer host that spelled starts and that
-// does not go on with a dot. A host that does (secret.net, then
+// joinedOffset is where byte i of a text is once the row breaks at
+// breaks (rowBreak's matches in it) are taken out; i is not inside one.
+func joinedOffset(breaks [][]int, i int) int {
+	j := i
+	for _, b := range breaks {
+		if b[1] > i {
+			break
+		}
+		j -= b[1] - b[0]
+	}
+	return j
+}
+
+// cutAtRowEnd reports whether the host m, followed in the text by rest,
+// is a longer host cut at a row's end: rest starts with a row's end
+// (padding, then a line break), and joined (the hosts of the text with
+// its rows joined) has a host starting at at (where m starts once the
+// rows are joined) that is longer, that m starts and that does not go on
+// with a dot. A host that does (secret.net, then
 // .example.com on the next row) may be a whole host followed by a row
 // that starts with a dot, so it is not taken as cut, nor is one spelled
 // with a dot at its end (secret.net. ending a sentence, then
 // example.com): a host cut next to a dot is refused by its cut part, on
 // the safe side.
-func cutAtRowEnd(rest, spelled string, joined []string) bool {
-	if strings.HasSuffix(spelled, ".") || !strings.HasPrefix(strings.TrimLeft(rest, " "), "\n") {
+func cutAtRowEnd(rest string, m hostAt, at int, joined []hostAt) bool {
+	sp := m.spelled
+	if strings.HasSuffix(sp, ".") || !strings.HasPrefix(strings.TrimLeft(rest, " "), "\n") {
 		return false
 	}
 	for _, j := range joined {
-		if len(j) > len(spelled) && strings.HasPrefix(j, spelled) && j[len(spelled)] != '.' {
+		if j.start == at && len(j.host) > len(sp) && strings.HasPrefix(j.host, sp) && j.host[len(sp)] != '.' {
 			return true
 		}
 	}
