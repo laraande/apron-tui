@@ -117,6 +117,12 @@ class ApproveGateTest(unittest.TestCase):
         r = subprocess.run([HOOK], input='{"tool_name": "Bash", "tool_input": {"command": "make approve"', capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 
+    def test_refuses_words_after_a_hash_glued_to_a_paren(self):
+        # bash reads x=(a)#b as one word, and a quote in it runs on to the
+        # next line, so the words after it run
+        for cmd in ("x=(a)#b; make approve", "echo $(true)#\"\n\"; make approve #\""):
+            self.assertRefused(cmd)
+
     def test_unparsable_command_mentioning_approve_is_refused(self):
         self.assertRefused("make approve 'unclosed")
 

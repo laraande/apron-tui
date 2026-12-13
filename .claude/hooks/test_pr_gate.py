@@ -149,6 +149,37 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_refuses_words_after_a_hash_glued_to_a_paren(self):
+        # bash reads x=(a)#b and <(true)#b as one word, so the words after
+        # it run; a reader that takes the # as a comment would skip them
+        api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
+        for cmd in (
+            "x=(a)#b; " + api,
+            "diff <(true) <(true)#b; " + api,
+            "echo $(true)#b && " + api,
+            "(true)#b | " + api,
+            "cat >(true)#b; " + api,
+            "echo $((1))#b; " + api,
+            "echo \\)#x; x=(a)#b; " + api,
+            # a quote in the #'s own word runs on to the next line in the
+            # shell, so the words of that line run
+            "echo $(true)#'\n'; " + api + "; echo $(true)#'\necho $(true)#'",
+            # a quote ends the #'s own word
+            "echo $(true)#'a'; " + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # with nothing after its own word, the # reads the same either way;
+        # after an escaped \) it is part of a word
+        for cmd in (
+            "echo \\)#x; gh api repos/o/r/pulls/1",
+            "x=(a) #b; " + api,
+            "x=(a)#b\n" + api.replace("-X PATCH ", "").replace(" -f ready_for_review=true", ""),
+            "diff <(true) <(true)#b",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
 
 def load(name, file):
     import importlib.util

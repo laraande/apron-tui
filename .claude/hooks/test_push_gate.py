@@ -313,6 +313,43 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertRefused(self.bash(cmd), cmd)
 
+    def test_refuses_words_after_a_hash_glued_to_a_paren(self):
+        # bash reads x=(a)#b and <(true)#b as one word, so the words after
+        # it run; a reader that takes the # as a comment would skip them
+        for cmd in (
+            "x=(a)#b; git push origin HEAD:main",
+            "diff <(true) <(true)#b; git push origin HEAD:main",
+            "echo $(true)#b && git push origin HEAD:main",
+            "(true)#b | git push origin HEAD:main",
+            "cat >(true)#b; git push origin HEAD:main",
+            "echo $((1))#b; git push origin HEAD:main",
+            # guarded commands without the word push or merge
+            "x=(a)#b; gh api -X DELETE repos/o/r/git/refs/heads/feature",
+            # a quote in the #'s own word runs on to the next line in the
+            # shell, so the words of that line run
+            "echo $(true)#'\n'; git push origin HEAD:main; echo $(true)#'\necho $(true)#'",
+            "echo $(true)#\"\n\"; git push origin HEAD:main #\"",
+            "echo $((1))#\"\n\"; git push origin HEAD:main #\"",
+            "echo \\)#\"\n\"; git push origin HEAD:main #\"",
+            # an escaped blank or operator ends no word: the # is in one
+            "echo \\;#x; git push origin HEAD:main",
+            "echo \\ #x; git push origin HEAD:main",
+            "echo \\\t#x; git push origin HEAD:main",
+            "echo \\&#x; git push origin HEAD:main",
+            "echo \\|#x; git push origin HEAD:main",
+            "echo \\(#x; git push origin HEAD:main",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        # with nothing after its own word, the # reads the same either way;
+        # after an escaped \) it is part of a word
+        for cmd in (
+            "echo \\)#x; git push origin HEAD:feature",
+            "x=(a) #b; git push origin HEAD:main",
+            "x=(a)#b\ngit status",
+            "diff <(true) <(true)#b\ngit status",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_reads_heredoc_ends_as_bash_does(self):
         # The end word is the whole word, its quotes taken out; a body ends
         # only at a line equal to it (after tabs for <<-). A word the gate
