@@ -157,7 +157,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
 | N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
-| N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow` | open, interim |
+| N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList` | open, interim |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
@@ -175,7 +175,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom` | open, interim |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
@@ -189,7 +189,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
-| N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
+| N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
 | N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
@@ -212,11 +212,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedRow` | open, interim; clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_OtherUserWrittenMayHaveBeenSent` | open, interim; found in the M2.3b1 spec review, 2026-12-08; M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>` |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, and to `/read`, `/read all` in M2.4b, 2026-12-11; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, and to `/reconnect` in M2.4d, 2026-12-12; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08 |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
-| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says |
+| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`, `TestN120_HeldHintWaitsForReconnected` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says |
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
@@ -1566,9 +1566,13 @@ errors counts, or whether a reconnect the user asks for (Ctrl+T,
   wins (a `retry_after: 0` after a `retry_after: 30` is a planned restart,
   N60). A `retry_after: 0` counts as a planned restart only for a close
   within 30 s of it. A reconnect the user asks for skips the wait: the
-  user acted, as §1.1 asks after `denied`.
+  user acted, as §1.1 asks after `denied`. Since M2.4d the status bar
+  invites it during every wait with time left, a server's `retry_after`
+  among them (`reconnecting in 30s · <title> · Server at capacity ·
+  Ctrl+T now`, the error's message as the reason while its wait
+  lasts), and `/reconnect` takes the same path.
 - Tests: `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`,
-  `TestReconnectNow`.
+  `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`.
 
 ### N62. A `denied` or `unsupported` reply to `room_list` after sign-in (§1.1, §4.2.1)
 
@@ -2049,7 +2053,9 @@ first stopped the whole UI for any of them.
   `TestN79_UINoAsksAgain`;
   `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`,
   `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`,
-  `TestN79_AddServerQuestionsSettle` (M2.3f).
+  `TestN79_AddServerQuestionsSettle` (M2.3f);
+  `TestN79_ProblemBeforeStateReason` (M2.4d: the problem before the
+  reason of a waiting, signed out or disconnected server).
 
 ### N80. A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself (§4.2, §4.2.1, §4.2.2, §4.2.4)
 
@@ -2370,6 +2376,8 @@ never show on a server that is full, and an error has no sender.
   is a `Notice`, also before the server frame and when a close follows),
   `TestN93_ServerErrorShown` (UI: placement, the prefix, sanitized, the
   reason without a room, N79 first), `TestN93_KeptErrorGoesWithItsConnection`;
+  `TestN93_StateReasonBeforeServerError` (M2.4d: the reason of a
+  waiting, signed out or disconnected server before the error);
   `FuzzShellView`.
 
 ### N94. A removed account's user_id given to a new account (§3.3.1, §3.3.3; N74)
@@ -3133,15 +3141,19 @@ return cr|lf` or `/add-server` can never be reached from this client.
 - Question (upstream, clarification needed): may a client keep command
   names for its own settings, and how does a user then reach a server
   command of the same name?
-- Interim (M2.3a; widened in M2.3f, 2026-12-09, and in M2.4b,
-  2026-12-11): exactly `/set return cr`, `/set return lf`,
-  `/add-server <address>` (the sign-in to a server from inside the UI,
-  design §7.1), `/read` and `/read all` (marking read on purpose, design
-  §4.5) run locally. `/add-server`, `/read` and `/read all` are never
-  sent as a `command`, now or after M3, so a server's own `/add-server`
-  or `/read` cannot be reached from the input, as for `/upload` (design
-  §8.7); `//add-server` and `//read` send a message. Any other line
-  whose first word is `/read` says `/read or /read all`, the draft kept.
+- Interim (M2.3a; widened in M2.3f, 2026-12-09, in M2.4b,
+  2026-12-11, and in M2.4d, 2026-12-12): exactly `/set return cr`,
+  `/set return lf`, `/add-server <address>` (the sign-in to a server
+  from inside the UI, design §7.1), `/read` and `/read all` (marking
+  read on purpose, design §4.5) and `/reconnect` (what `Ctrl+T` does,
+  design §8.7) run locally. `/add-server`, `/read`, `/read all` and
+  `/reconnect` are never sent as a `command`, now or after M3, so a
+  server's own `/add-server`, `/read` or `/reconnect` cannot be reached
+  from the input, as for `/upload` (design §8.7); `//add-server`,
+  `//read` and `//reconnect` send a message. Any other line whose first
+  word is `/read` says `/read or /read all`, the draft kept; one whose
+  first word is `/reconnect` with words after it says `/reconnect takes
+  nothing after it`, the draft kept.
   `/read` matches nothing the client sends only until M3.x sends
   `activity.read_message_id` (§4.6; `activity` is a notification, not a
   request, so the bullet's "matches a request" applies to it by
@@ -3156,19 +3168,21 @@ return cr|lf` or `/add-server` can never be reached from this client.
   command runs it as Enter does (design §8.3). This is for lines the
   user types: a command that comes from a server, as a button of an
   `actions` embed (C.3), never runs a client-side command (`/add-server`,
-  `/set return`, `/read`, `/upload`). It goes to the server as a `command`
-  request, where it reaches the server's own command of that name, or as
-  the spec request it matches (`/join`, `/leave`, ...), as C.3 says
-  (design §8.7; M2.3f, 2026-12-10). No code handles `actions` embeds
-  yet (M3/M4), so nothing pins this until then.
+  `/set return`, `/read`, `/reconnect`, `/upload`). It goes to the
+  server as a `command` request, where it reaches the server's own
+  command of that name, or as the spec request it matches (`/join`,
+  `/leave`, ...), as C.3 says (design §8.7; M2.3f, 2026-12-10). No
+  code handles `actions` embeds yet (M3/M4), so nothing pins this until
+  then.
 - Observed: aprond (`3b08304`) accepts a `message` whose text starts with
   `/` (the client turns `//shrug` into `/shrug`) as a message, not a
   command, and a message with a line break as one message with `\n`
   (`handcheck/m2.3a.hc`), 2026-12-08.
 - Code and tests: `internal/ui/input.go` (`command`),
   `internal/ui/signin.go` (`addServerLine`), `internal/ui/markread.go`
-  (`markLine`); `TestN116_SetReturnAndAddServerAreLocal`,
-  `TestAddServerNeverSent`, `TestN116_ReadIsLocal`.
+  (`markLine`), `internal/ui/connstate.go` (`reconnectLine`);
+  `TestN116_SetReturnAndAddServerAreLocal`, `TestAddServerNeverSent`,
+  `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 
@@ -3281,6 +3295,8 @@ client.
   middle trim's gap hold R by the same rule
   (`TestN120_HeldBehindUntrackedFailure`,
   `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`).
+  Slice M2.4d: the hint waits for the `reconnected` minute to end
+  (`TestN120_HeldHintWaitsForReconnected`).
 
 ### N121. A gap or failure row after the room's newest message (§4.6)
 
