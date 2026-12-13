@@ -387,6 +387,27 @@ func TestReconnectCommand(t *testing.T) {
 	}
 }
 
+// N61: during a server's own id-less retry_after wait the status bar
+// still offers the skip, with the error's message as the reason, and
+// Ctrl+T and /reconnect ask for it (interim: a user's reconnect may skip
+// the wait).
+func TestN61_RetryAfterWaitOffersSkip(t *testing.T) {
+	wait := serverMsg{0, client.StateChanged{State: client.Backoff, Reason: "long", Brief: "Server at capacity",
+		Delay: 30 * time.Second, RetryAfter: 30 * time.Second}}
+	m := connShell(100, wait)
+	if got, want := statusBar(m), "reconnecting in 30s · Example Chat · Server at capacity · Ctrl+T now"; !strings.Contains(got, want) {
+		t.Errorf("status %q, want %q in it", got, want)
+	}
+	for _, in := range [][]string{{"ctrl+t"}, append(typed("/reconnect"), "enter")} {
+		m, _, got := reconnectShell(t, false)
+		feed(m, wait)
+		keys(m, in...)
+		if !slices.Contains(*got, 0) {
+			t.Errorf("%q: asked %v", in, *got)
+		}
+	}
+}
+
 // N116: /reconnect is local, never sent as a command or a message, in
 // any form; //reconnect sends a message.
 func TestN116_ReconnectIsLocal(t *testing.T) {
