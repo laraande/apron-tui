@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 244,
+  "head": "ac86b68d6c2a989a1e09209d64d5d52787b7b5b1",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "cb52abbebd195848c3210791391c2a932458cbf6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-12T23:04:34-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4d.hc",
+      "sha256": "5daa9b74d4def7e32eecabefc264448bccb15131887ad0ed77790dff07da8e4e",
+      "checks": [
+        {
+          "label": "the help lists /reconnect",
+          "result": "pass"
+        },
+        {
+          "label": "/reconnect while live says nothing waits, and keeps the line",
+          "result": "pass"
+        },
+        {
+          "label": "/reconnect with a word after it says it takes none",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=244",
+  "published_by": "laraande"
+}
