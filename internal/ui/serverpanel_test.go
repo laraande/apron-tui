@@ -335,11 +335,26 @@ func TestServerPanelTop(t *testing.T) {
 			t.Errorf("no %q:\n%s", want, s)
 		}
 	}
+	feed(m, st(client.Listing)) // a re-list keeps the live connection
+	if s := panelText(m); strings.Contains(s, "last live") {
+		t.Errorf("a re-list ended the live connection:\n%s", s)
+	}
+	feed(m, st(client.Live))
+	if s := panelText(m); !strings.Contains(s, "State         live since 09:45:04") {
+		t.Errorf("a re-list moved live since:\n%s", s)
+	}
 	*now = now.Add(time.Minute)
 	feed(m, backoffWhy(reasonReset, 5*time.Second))
-	if s := panelText(m); !strings.Contains(s, "State         reconnecting · last live 09:45:04") {
+	// `last live` is when the live connection ended, not when it began;
+	// on a later day with the day before it.
+	if s := panelText(m); !strings.Contains(s, "State         reconnecting · last live 09:51:00") {
 		t.Errorf("not live:\n%s", s)
 	}
+	*now = now.Add(24 * time.Hour)
+	if s := panelText(m); !strings.Contains(s, "State         reconnecting · last live Fri 4 Dec 09:51:00") {
+		t.Errorf("not live since yesterday:\n%s", s)
+	}
+	*now = now.Add(-24 * time.Hour)
 	feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Apron: 11}}})
 	if s := panelText(m); !strings.Contains(s, "Title         none") || !strings.Contains(s, "Protocol      apron 11 ") {
 		t.Errorf("a frame without title or agent:\n%s", s)
@@ -377,7 +392,8 @@ func TestServerPanelHidesQuery(t *testing.T) {
 }
 
 // C13, B5: each line is its local time and its text, wrapped under the
-// text; a day separator goes before an entry of another day.
+// text; a day separator goes before an entry of another day, the first
+// entry's included when it is not today's (the user, 2026-12-13).
 func TestServerPanelLines(t *testing.T) {
 	m, now := logShell()
 	m.loc = time.FixedZone("UTC+3", 3*3600)
@@ -397,8 +413,9 @@ func TestServerPanelLines(t *testing.T) {
 	if j < 0 || !strings.Contains(rows[j-1], "─ Today ─") {
 		t.Errorf("no day separator before the next day's entry:\n%s", strings.Join(rows, "\n"))
 	}
-	if strings.Contains(strings.Join(rows[:i], "\n"), "Yesterday") {
-		t.Errorf("a separator before the first entry:\n%s", strings.Join(rows, "\n"))
+	// The first entry is yesterday's: a separator goes before it too.
+	if !strings.Contains(rows[i-1], "─ Yesterday ─") {
+		t.Errorf("no separator before the first entry of another day:\n%s", strings.Join(rows, "\n"))
 	}
 }
 

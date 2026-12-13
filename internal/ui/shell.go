@@ -164,12 +164,14 @@ type server struct {
 	conn connWords
 	// log is the server's log (serverlog.go, slice M2.4e1), kept across
 	// its sessions; liveAt is when it last went live in this run, zero
-	// before; apron and agent are the latest server frame's (the panel's
+	// before, and liveEnd when that live connection ended, zero while it
+	// lasts or before; apron and agent are the latest server frame's (the panel's
 	// top, serverpanel.go), agent raw.
-	log    serverLog
-	liveAt time.Time
-	apron  int
-	agent  string
+	log     serverLog
+	liveAt  time.Time
+	liveEnd time.Time
+	apron   int
+	agent   string
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled
@@ -684,10 +686,14 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		s.scopesKnown = false
 	case client.StateChanged:
-		if ev.State == client.Live && !s.conn.liveConn {
-			s.liveAt = m.clock()
+		wasLive := s.conn.liveConn
+		if ev.State == client.Live && !wasLive {
+			s.liveAt, s.liveEnd = m.clock(), time.Time{}
 		}
 		s.connEvent(ev, m.clock())
+		if wasLive && !s.conn.liveConn {
+			s.liveEnd = m.clock()
+		}
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
 		if ev.State == client.Live {

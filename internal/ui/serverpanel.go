@@ -3,6 +3,7 @@ package ui
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -321,9 +322,10 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 	state := stateText(*s)
 	switch {
 	case state == client.Live.String() && !s.liveAt.IsZero():
-		state = "live since " + s.liveAt.In(m.zone()).Format("15:04:05")
-	case !s.liveAt.IsZero():
-		state += m.glyphs().sep + "last live " + s.liveAt.In(m.zone()).Format("15:04:05")
+		state = "live since " + m.panelStamp(s.liveAt)
+	case !s.liveEnd.IsZero() && !s.conn.liveConn:
+		// When the live connection ended, not when it began.
+		state += m.glyphs().sep + "last live " + m.panelStamp(s.liveEnd)
 	}
 	field("State", sanitize.Line(state), stPlain)
 	add(line{}, top)
@@ -333,7 +335,9 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 	for j, e := range s.log.entries {
 		seq := s.log.dropped + j
 		at := e.at.In(m.zone())
-		if j > 0 && !sameDay(at, s.log.entries[j-1].at.In(m.zone())) {
+		// A separator between days, and before the first entry when it
+		// is not today's, as the message pane draws them.
+		if j > 0 && !sameDay(at, s.log.entries[j-1].at.In(m.zone())) || j == 0 && !sameDay(at, now.In(m.zone())) {
 			add(m.daySep(at, now, w), panelRef{seq, -1})
 		}
 		for k, t := range wrapSafe(e.text, textW) {
@@ -374,4 +378,15 @@ func wrapSafe(t sanitize.Safe, w int) []sanitize.Safe {
 		out = append(out, sanitize.Line(b.String()))
 	}
 	return out
+}
+
+// panelStamp is a time of the panel's top: `15:04:05` today, with the
+// day before it on another day (`Mon 7 Dec 15:04:05`), so that a
+// connection live since an earlier day does not read as today's.
+func (m *Shell) panelStamp(t time.Time) string {
+	t = t.In(m.zone())
+	if sameDay(t, m.clock().In(m.zone())) {
+		return t.Format("15:04:05")
+	}
+	return t.Format("Mon 2 Jan 15:04:05")
 }

@@ -3417,10 +3417,13 @@ mockup; this is what it must cover.
   its query), `Title` (`not yet` before the first server frame, `none`
   after one without a title), `Protocol` (`apron 11 (apron-go/11)`, or
   `not yet`), `State` (`live since 14:21:43`, or the state then `· last
-  live 14:21:43` once it was live in this run). An entry is its local time
-  `15:04:05`, dim, two spaces and its text wrapped under the text's first
-  column; the message pane's day separator goes before an entry of
-  another day than the one before it. It opens at the log's end and
+  live 14:21:43`, when the live connection ended, once it was live in this
+  run; a time of another day has the day before it, `Mon 7 Dec
+  14:21:43`). An entry is its local time `15:04:05`, dim, two spaces and
+  its text wrapped under the text's first column; the message pane's day
+  separator goes before an entry of another day than the one before it,
+  and before the first entry when it is not today's (the user,
+  2026-12-13, on the PR's code review). It opens at the log's end and
   follows new entries there; scrolled up, the same lines stay, also when
   the ring drops entries from its start. `j`/`k`, `Up`/`Down`,
   `Shift+Up`/`Shift+Down` scroll a line, `Space`/`PgDn` and `b`/`PgUp` a
