@@ -749,3 +749,40 @@ func TestScrubberHostNamedWithACommonWord(t *testing.T) {
 		}
 	}
 }
+
+// The HOST placeholder is skipped only where the joined text holds it as
+// a whole name: a real name in capitals split at a row end or by a
+// zero-width character next to HOST is still found, a placeholder split
+// at a row end is still skipped, and skipping it joins nothing.
+func TestHostLeakJoinsBeforeSkippingPlaceholder(t *testing.T) {
+	for _, c := range []struct {
+		text  string
+		hosts []string
+		want  string
+	}{
+		{"prompt MY\nHOST ~ %", []string{"myhost"}, "myhost"},
+		{"prompt MY\u200bHOST ~ %", []string{"myhost"}, "myhost"},
+		{"prompt HOST\nBOX ~ %", []string{"hostbox"}, "hostbox"},
+		{"prompt HOST\n-1 ~ %", []string{"host-1"}, "host-1"},
+		{"prompt me@HO\nST ~ %", []string{"host"}, ""},
+		{"prompt me@HO\u200bST ~ %", []string{"host"}, ""},
+		{"a row ending my HOST\nbox and more", []string{"mybox"}, ""},
+		{"\x1b[32mHOST\x1b[0m %2FHOST\\nHOST", []string{"host"}, ""},
+	} {
+		if got := hostLeak(c.text, c.hosts); got != c.want {
+			t.Errorf("hostLeak(%q, %q) = %q, want %q", c.text, c.hosts, got, c.want)
+		}
+	}
+}
+
+// A page is unescaped before the check: an escaped placeholder is skipped
+// and an escaped name is found.
+func TestScrubberLeaksHTMLPlaceholder(t *testing.T) {
+	s := &scrubber{hosts: []string{"host"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	if l := s.leaks("index.html", "<pre>me@&#72;OST ~ %</pre>"); len(l) != 0 {
+		t.Errorf("leaks of an escaped placeholder: %q", l)
+	}
+	if l := s.leaks("index.html", "<pre>me@&#104;ost ~ %</pre>"); len(l) != 1 {
+		t.Errorf("leaks of an escaped name: %q", l)
+	}
+}

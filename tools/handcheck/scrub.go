@@ -203,21 +203,16 @@ func hostIndex(s, h string, i int) int {
 }
 
 // hostLeak is the first of hosts (this machine's names, lower case) that
-// t still holds as a whole name, as forms reads it; "" if none. The HOST
-// placeholder the redaction writes (in capitals, as a whole name) is left
-// out first: a machine named host would find itself in it.
+// t still holds as a whole name, in the ways forms reads it; "" if none.
+// The HOST placeholder the redaction writes (in capitals, as a whole name)
+// is left out first: a machine named host would find itself in it. It is
+// left out of each form after zero-width characters go and rows are
+// joined, so a name split next to it (MY, then HOST on the next row) is
+// still found, and a placeholder split at a row end is still skipped.
 func hostLeak(t string, hosts []string) string {
-	var b strings.Builder
-	for k := 0; ; {
-		i := hostIndex(t, "HOST", k)
-		if i < 0 {
-			b.WriteString(t[k:])
-			break
-		}
-		b.WriteString(t[k:i] + " ")
-		k = i + len("HOST")
-	}
-	for _, f := range forms(b.String()) {
+	t = zeroWidth.Replace(t)
+	for _, f := range []string{t, rowBreak.ReplaceAllString(t, "")} {
+		f = strings.ToLower(skipPlaceholder(f))
 		for _, h := range hosts {
 			if hostIndex(f, h, 0) >= 0 {
 				return h
@@ -225,6 +220,21 @@ func hostLeak(t string, hosts []string) string {
 		}
 	}
 	return ""
+}
+
+// skipPlaceholder is t with each HOST placeholder (in capitals, as a whole
+// name) replaced by a space.
+func skipPlaceholder(t string) string {
+	var b strings.Builder
+	for k := 0; ; {
+		i := hostIndex(t, "HOST", k)
+		if i < 0 {
+			b.WriteString(t[k:])
+			return b.String()
+		}
+		b.WriteString(t[k:i] + " ")
+		k = i + len("HOST")
+	}
 }
 
 // plainWordHint is what a refusal for host name h adds when h is a plain
