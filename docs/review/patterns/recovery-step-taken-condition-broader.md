@@ -2,5 +2,5 @@
 
 - T-number: T31
 - Prevented by: a script rule: each recovery step tests the case's own signal (rerere's output), and stops otherwise
-- Status: open
+- Status: R147
 - Seen before the move: #175

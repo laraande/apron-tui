@@ -2,5 +2,5 @@
 
 - T-number: T26
 - Prevented by: a script rule: pass `-c <setting>=false` for each git setting that can move refs or run programs, in every rebase it runs, real or rehearsed
-- Status: open
+- Status: R146
 - Seen before the move: #175, #186

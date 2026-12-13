@@ -2,5 +2,5 @@
 
 - T-number: T79
 - Prevented by: a review line: an "as X does" comparison is checked against each of X's code paths
-- Status: open
+- Status: declined 2026-12-13: covered by R86 (applied #220, each claim checked against every item it covers) (the user)
 - Seen before the move: #191
