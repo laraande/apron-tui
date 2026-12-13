@@ -238,11 +238,54 @@ def api_method(args):
     return "GET"
 
 
+GLUED_WORD = re.compile(r"#[^ \t;&|<>()]*")
+
+
+def words_after_glued_hash(tail):
+    """For tail, the rest of a line from a # written right after a ): true
+    when more words follow the #'s own word. Bash reads x=(a)#b, <(true)#b
+    and $(true)#b as one word, so those words run; after a subshell's
+    (true)#b they are a comment. The gates don't tell the forms apart, so
+    they refuse such a line as unparsed."""
+    return bool(tail[GLUED_WORD.match(tail).end():].strip())
+
+
+def glued_hash(line):
+    """Raises ValueError when a # right after a ) on line, outside quotes
+    and not after an escaped \\), has more words after its own word
+    (words_after_glued_hash). Stops at the line's comment."""
+    quote, escaped, i = None, -1, 0
+    while i < len(line):
+        c = line[i]
+        if quote == "'":
+            if c == "'":
+                quote = None
+        elif c == "\\":
+            escaped = i + 1
+            i += 2
+            continue
+        elif quote == '"':
+            if c == '"':
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "#":
+            glued = i > 0 and line[i - 1] == ")" and escaped != i - 1
+            if glued and words_after_glued_hash(line[i:]):
+                raise ValueError("words after a # glued to a ), which bash may run")
+            if i == 0 or line[i - 1] in " \t;&|()<>" and escaped != i - 1:
+                return  # a comment
+        i += 1
+
+
 def commands(cmd):
     """Splits cmd into simple commands (lists of words). A word starting
-    with # starts a comment, to the end of its line, as in sh."""
+    with # starts a comment, to the end of its line, as in sh. Raises
+    ValueError for a line with words after a # glued to a ) (glued_hash),
+    or one shlex can't split."""
     out = []
     for line in cmd.split("\n"):
+        glued_hash(line)
         lex = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
         lex.whitespace_split = True
         lex.commenters = ""

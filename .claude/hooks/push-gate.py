@@ -163,7 +163,8 @@ def substitution(cmd, i, quote=None):
 def clean(cmd, inner):
     """Turns newlines outside quotes into ';' and drops comments and
     redirections (operator and target), so a multi-line quoted string is
-    one word and `2>&1` is not read as a refspec. Each $(...), `...`,
+    one word and `2>&1` is not read as a refspec. Raises ValueError for
+    words after a # glued to a ) (pr_gate.words_after_glued_hash). Each $(...), `...`,
     <(...) and >(...) becomes the word _SUBST_ and its command is added to
     inner, to be checked on its own."""
     out, i, n, quote = [], 0, len(cmd), None
@@ -199,6 +200,10 @@ def clean(cmd, inner):
             continue
         at_word = i == 0 or cmd[i - 1] in " \t\n;&|()"
         if c == "#" and at_word:
+            end = cmd.find("\n", i)
+            tail = cmd[i:] if end < 0 else cmd[i:end]
+            if i > 0 and cmd[i - 1] == ")" and pr_gate.words_after_glued_hash(tail):
+                raise ValueError("words after a # glued to a ), which bash may run")
             while i < n and cmd[i] != "\n":
                 i += 1
             continue
