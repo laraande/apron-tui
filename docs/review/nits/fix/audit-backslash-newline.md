@@ -6,3 +6,4 @@
 - 4 fixed [regression-test-comment-names-case]: the long-input test's comment said under a second while it asserted under 5 s
 - 5 dropped [test-asserts-wall-clock]: the long-input test asserts 5 s on 20000 lines; it takes 0.4 s, and the quadratic scan it guards against took minutes
 - 6 fixed [doc-generalizes-over-list-some]: the join's comment said one scan in all, while each join still copies the line (1.8 s at 100000 lines)
+- 7 dropped [hostile-input-superlinear-cost]: `cat <<` and thousands of continued blank lines rescan up to 4096 characters per join (1.8 s per 4000 lines); the audit still finishes
