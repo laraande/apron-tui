@@ -36,9 +36,10 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              PROGRAM_ENV variables wherever set, EDITOR and the like where
              git runs), but SAFE_CONFIG's harmless keys and a submodule's
              url at a local path; git and sed that run a program
-             (--ext-diff, git grep -O, difftool, mergetool, web--browse,
-             instaweb, help --web, submodule--helper, sed's e); rebase
-             --exec's (-x attached or in a cluster too) and submodule
+             (--ext-diff, git grep -O or --open... by a prefix, difftool,
+             mergetool, web--browse, instaweb, help --web,
+             submodule--helper, sed's e); rebase --exec's (-x attached or
+             in a cluster too, --ex... by a prefix) and submodule
              foreach's commands are audited as sh -c's (foreach's in each
              submodule); gh, curl, ssh and the
              like; sudo. In a
@@ -640,9 +641,10 @@ GIT_PROGRAMS = {"difftool", "mergetool", "web--browse", "instaweb"}
 
 
 def grep_opens(a):
-    """a is git grep's -O, in a cluster too, or --open-files-in-pager by a
-    unique prefix (--op: --o is ambiguous with --or), with or without =pager."""
-    return bool(re.match(r"-[A-Za-z]*O", a)) or long_opt(a, "--open-files-in-pager", 4)
+    """a is git grep's -O, in a cluster too (after a context count: -3O), or
+    --open-files-in-pager by a unique prefix (--op: --o is ambiguous with
+    --or), with or without =pager."""
+    return bool(re.match(r"-[A-Za-z0-9]*O", a)) or long_opt(a, "--open-files-in-pager", 4)
 
 
 def long_opt(a, name, shortest):
@@ -941,7 +943,7 @@ def scratch_git_problem(sub, sargs):
             return None  # a commit (detached), or files after --
         return SCRATCH_LEFT
     if sub == "rebase":
-        if any(x == "--update-refs" or x.startswith("--update-refs=") for x in sargs):
+        if any(long_opt(x, "--update-refs", 3) for x in sargs):  # by a unique prefix too (--u)
             return ("flag", "git rebase --update-refs (moves other branches)")
         a = rebase_args(sargs)[1]
         if len(a) > 1 or a and "--root" in sargs:  # rebase [<upstream>|--root] <branch> checks the branch out
