@@ -420,8 +420,8 @@ func (m *Shell) open(w, n int) {
 	}
 	m.pv.opened = true
 	// After a restart, the divider goes where the last run read to, or
-	// after your newest message past it, though what the room held at
-	// start counts as read (state.go; N96, N128).
+	// after your newest message past it, which is where the session's
+	// count started from too (state.go; N96, N128).
 	div, own := m.divFor(r)
 	m.noteDivider("opened", r, div, own)
 	p.setDiv(div)

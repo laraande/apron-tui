@@ -355,32 +355,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   report whose joined text holds the domain part of the full name after
   the placeholder. A hand PR (`tools/`).
 
-### Messages from while the app was closed get a divider but no unread mark
-
-- **Kind:** bug
-- **What goes wrong:** at start, a tracked room's first recovery counts
-  all it holds as read (`settle` in `internal/client/unread.go`), and
-  the cursor the last run saved places only the divider (`divFor` in
-  `internal/ui/state.go`). This is N96's interim answer, pinned by
-  `TestN96_SavedReadPlacesDividerOnly`: counting from the saved cursor
-  waits for M3's server read cursors. So messages posted after the saved
-  cursor while apron-tui was closed (after your own newest post there,
-  N128) show under "new messages" when you open the room, but the
-  sidebar never marks the room unread. The user decided (2026-12-12)
-  that this is a bug to fix before M3, not a rule to keep.
-- **Where seen:** 2026-12-12, #General on the public demo (aprond v11),
-  opened in a later run than the one that last read it: the run's
-  `r-set` had `"why":"first-recovery"`, `"count":0`; its `divider` had
-  `"why":"opened"`, `"unread":0`, and `"saved"` below `"r"`.
-- **Severity:** medium: the sidebar hides the messages that came
-  between runs, the main reason to look at it.
-- **Fix:** fix lane. Start a room's R at its saved cursor when that is
-  lower than what its first recovery would set, so the sidebar counts
-  those messages and the divider and the count agree. The saved cursors
-  live in `internal/ui` (`server.savedRead`), so the UI hands them to the
-  session before its rooms settle. N96 and its Tracker row change, and
-  `TestN96_SavedReadPlacesDividerOnly` with them.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

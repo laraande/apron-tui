@@ -266,8 +266,18 @@ func TestN53_UISignInNeverAdopts(t *testing.T) {
 		t.Fatalf("sign-in: %v, %+v", err, c.Outcome())
 	}
 	conn.ExpectClosed()
-	if s := a.connect(srv.URL, false); s.Session == nil || len(r.cfgs) != 1 || r.cfgs[0].Credentials == nil {
-		t.Errorf("connect: %+v, configs %+v", s, r.cfgs)
+	s := a.connect(srv.URL, false)
+	if s.Session == nil || len(r.cfgs) != 1 || r.cfgs[0].Credentials == nil {
+		t.Fatalf("connect: %+v, configs %+v", s, r.cfgs)
+	}
+	// N96 (F6): the session made here takes the read cursors of the state
+	// it shares with the UI, as at start.
+	if s.State == nil || r.cfgs[0].SavedReads == nil {
+		t.Fatalf("connect: state %v, SavedReads set %v", s.State, r.cfgs[0].SavedReads != nil)
+	}
+	s.State.SetRead("g1", "g", 120)
+	if got := r.cfgs[0].SavedReads("g1"); got["g"] != 120 || len(got) != 1 {
+		t.Errorf("g1's cursors %v, want g at 120", got)
 	}
 }
 

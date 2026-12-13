@@ -1,6 +1,7 @@
 package client
 
 import (
+	"log/slog"
 	"slices"
 	"strconv"
 	"testing"
@@ -1247,4 +1248,496 @@ func TestN127_RoomsDisappearingStartsNoRoomsFallback(t *testing.T) {
 			t.Errorf("room after rooms disappeared: %+v, want R 0 and 1 unread", u)
 		}
 	})
+}
+
+// N96 (changed 2026-12-12, fix-closed-app-unread): a tracked room's
+// first recovery starts R at the cursor the last run saved
+// (Config.SavedReads) when that is lower than the room's newest message,
+// raised to your own newest message after it (N128): messages that came
+// while apron-tui was closed count as unread, as the divider shows them.
+// They ring nothing: a first recovery rings nothing. No saved cursor, or
+// one at or above the newest message, starts R as before; a saved cursor
+// below the oldest message held counts what is held, as a lower bound.
+// Each room has its own ids, k*1000 + 80 to 120 (one id in two rooms
+// would be a move, §4.4).
+func TestN96_SavedReadStartsCount(t *testing.T) {
+	rooms := []string{"a", "b", "c", "d", "e"}
+	id := func(room string, n int) store.LogID {
+		return store.LogID(slices.Index(rooms, room)*1000 + n)
+	}
+	str := func(room string, n int) string { return strconv.Itoa(int(id(room, n))) }
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) {
+			c.SavedReads = func(user string) map[string]store.LogID {
+				if user != "ada" {
+					return nil
+				}
+				return map[string]store.LogID{"a": id("a", 90), "b": id("b", 90), "d": id("d", 130), "e": id("e", 50)}
+			}
+		})
+		c := srv.Accept()
+		var recs []string
+		for _, room := range rooms {
+			recs = append(recs, roomRec(room, str(room, 120), "1"))
+		}
+		connect(t, c, listing(recs...), nil)
+		for _, room := range rooms {
+			hr := c.Take("history", `{"room_id":"`+room+`"}`)
+			own := "bob"
+			if room == "b" {
+				own = "ada" // your post from another client, after the saved cursor
+			}
+			// e's page has more before it: its count is a lower bound.
+			c.Reply(hr.ID, page(str(room, 80), str(room, 120), room == "e", str(room, 120), "1",
+				from(str(room, 80), room, "bob"), from(str(room, 90), room, "bob"), from(str(room, 100), room, own),
+				from(str(room, 110), room, "bob", "ada"), from(str(room, 120), room, "bob")))
+		}
+		got := map[string]Unread{}
+		var rang []Notify
+		for {
+			synctest.Wait()
+			n := 0
+		drain:
+			for {
+				select {
+				case e := <-h.events:
+					n++
+					switch e := e.(type) {
+					case Unread:
+						e.Reset = false
+						got[e.RoomID] = e
+					case Notify:
+						rang = append(rang, e)
+					}
+				default:
+					break drain
+				}
+			}
+			if n == 0 {
+				break
+			}
+		}
+		want := map[string]Unread{
+			"a": {RoomID: "a", R: id("a", 90), Count: 3, Mentions: 1},  // from the saved cursor
+			"b": {RoomID: "b", R: id("b", 100), Count: 2, Mentions: 1}, // raised to your post (N128)
+			"c": {RoomID: "c", R: id("c", 120)},                        // no saved cursor: as before
+			"d": {RoomID: "d", R: id("d", 120)},                        // saved above the newest: as before
+			"e": {RoomID: "e", R: id("e", 50), Count: 5, Mentions: 1, Lower: true},
+		}
+		for _, room := range rooms {
+			if got[room] != want[room] {
+				t.Errorf("room %s: %+v, want %+v", room, got[room], want[room])
+			}
+		}
+		if len(rang) > 0 {
+			t.Errorf("a first recovery rang: %+v", rang)
+		}
+	})
+}
+
+// savedReads is a Config.SavedReads for tests: the cursors by user, then room.
+func savedReads(by map[string]map[string]store.LogID) func(*Config) {
+	return func(c *Config) {
+		c.SavedReads = func(user string) map[string]store.LogID { return by[user] }
+	}
+}
+
+// N96 (F1, N128): the saved cursor is raised to your newest message held
+// with an id above it and at or below the R settle would use; not by one
+// at or below the cursor, or above that R; not used when it is at or above
+// that R, or absent.
+func TestN96_SavedStartRaisedToOwnMessage(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{}), userID: "ada"}
+	for _, m := range []string{from("80", "a", "bob"), from("85", "a", "ada"), from("100", "a", "ada"),
+		from("110", "a", "bob"), from("115", "a", "ada")} {
+		st.store.ApplyMessage([]byte(m))
+	}
+	tests := []struct {
+		name     string
+		saved, r store.LogID
+		want     store.LogID
+	}{
+		{"raised to your newest", 90, 110, 100},
+		{"your message below the cursor does not raise it", 100, 110, 100},
+		{"below an older one of yours", 70, 110, 100},
+		{"your message above R does not count", 90, 105, 100},
+		{"none of yours above the cursor", 101, 112, 101},
+		{"no saved cursor", 0, 110, 0},
+		{"own message just above the cursor", 84, 99, 85},
+		{"at R", 110, 110, 0},
+		{"above R", 130, 110, 0},
+	}
+	for _, tc := range tests {
+		st.savedReads = func(user string) map[string]store.LogID {
+			if user != "ada" {
+				return nil
+			}
+			return map[string]store.LogID{"a": tc.saved}
+		}
+		if got, _ := st.savedStart("a", tc.r, 0); got != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	// Your own message, deleted since: the divider goes by the pane's rows,
+	// tombstones included, so the start does too (F8).
+	del := &sessionState{store: store.New(store.Config{}), userID: "ada",
+		savedReads: func(string) map[string]store.LogID { return map[string]store.LogID{"a": 90} }}
+	for _, m := range []string{from("80", "a", "bob"), from("95", "a", "bob"), from("100", "a", "ada"),
+		`{"message_id":"100","log_id":"101","room_id":"a","from":{"user_id":"ada"},"deleted":true}`, from("110", "a", "bob")} {
+		del.store.ApplyMessage([]byte(m))
+	}
+	if got, _ := del.savedStart("a", 110, 0); got != 100 {
+		t.Errorf("your deleted message: start %d, want 100 (the tombstone is a row)", got)
+	}
+	st.savedReads = nil
+	if got, _ := st.savedStart("a", 110, 0); got != 0 {
+		t.Errorf("nil SavedReads: %d", got)
+	}
+	st.savedReads = func(string) map[string]store.LogID { return map[string]store.LogID{"a": 90} }
+	st.restarted = map[string]bool{"a": true}
+	if got, _ := st.savedStart("a", 110, 0); got != 0 {
+		t.Errorf("a restarted room took the saved cursor: %d", got)
+	}
+}
+
+// N96 (F1): a thread opened while running starts at the lower of its usual
+// R (just below the first live message) and the saved start; what came
+// live counts either way. A room that was direct and is tracked now:
+// TestN96_SavedReadWasDirect.
+func TestN96_SavedReadThreadOpened(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, savedReads(map[string]map[string]store.LogID{"ada": {"t1": 90, "t2": 1120}}))
+		// One id range per room: the same id in two rooms is a move.
+		for i, th := range []string{"t1", "t2"} {
+			c.Notify("room_update", `{"joined":[{"room_id":"`+th+`","log_id":"101","parent_room_id":"a","title":"T"}]}`)
+			c.Notify("message", from(strconv.Itoa(i*1000+110), th, "bob"))
+		}
+		unreads(h)
+		for i, th := range []string{"t1", "t2"} {
+			id := func(n int) string { return strconv.Itoa(i*1000 + n) }
+			h.s.Watch(th)
+			hr := c.Take("history", `{"room_id":"`+th+`"}`)
+			c.Reply(hr.ID, page(id(90), id(110), false, id(110), "1", from(id(90), th, "bob"), from(id(95), th, "bob", "ada"), from(id(110), th, "bob")))
+		}
+		got := unreads(h)
+		if u := got["t1"]; u != (Unread{RoomID: "t1", R: 90, Count: 2, Mentions: 1}) {
+			t.Errorf("saved below the usual R: %+v", u)
+		}
+		if u := got["t2"]; u != (Unread{RoomID: "t2", R: 1109, Count: 1}) {
+			t.Errorf("saved above the usual R: %+v", u)
+		}
+	})
+}
+
+// N96 (F1, F2): a failed first recovery starts at the saved cursor too; its
+// count is a lower bound.
+func TestN96_SavedReadFailedRecovery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"ada": {"a": 50}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 50, Lower: true}) {
+			t.Errorf("failed: %+v", u)
+		}
+	})
+}
+
+// N96 (F4): a room joined while running starts as before with a saved
+// cursor present, and a reconnect's recovery leaves R where it is.
+func TestN96_SavedReadNotForJoinOrReconnect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"ada": {"a": 90, "b": 15}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("80", "120", false, "120", "1", from("80", "a", "bob"), from("100", "a", "bob"), from("120", "a", "bob")))
+		if u := unreads(h)["a"]; u.R != 90 || u.Count != 2 {
+			t.Fatalf("first recovery: %+v", u)
+		}
+		c.Notify("room_update", `{"joined":[`+roomRec("b", "20", "1")+`]}`)
+		hr = c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "b", "bob"), from("20", "b", "bob")))
+		if u := unreads(h)["b"]; u != (Unread{RoomID: "b", Count: 2}) {
+			t.Errorf("a room joined while running: %+v", u)
+		}
+		h.s.Read("a", 120)
+		unreads(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "130", "1"), roomRec("b", "20", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("120", "130", false, "130", "1", from("120", "a", "bob"), from("130", "a", "bob")))
+		if u := unreads(h)["a"]; u.R != 120 {
+			t.Errorf("after a reconnect R %d, want 120", u.R)
+		}
+	})
+}
+
+// N96 (F5, N3): a room whose log started over in this process never takes
+// a saved cursor again; after a change to another account, rooms settle
+// from the new user_id's cursors, not the old one's.
+func TestN96_SavedReadRestartAndAccountChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{
+			"ada": {"a": 90, "b": 30}, "eve": {"a": 110, "b": 5}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1"), roomRec("b", "100", "1")), nil)
+		for _, room := range []string{"a", "b"} {
+			hr := c.Take("history", `{"room_id":"`+room+`"}`)
+			if room == "a" {
+				c.Reply(hr.ID, page("80", "120", false, "120", "1", from("80", "a", "bob"), from("100", "a", "bob"), from("120", "a", "bob")))
+			} else {
+				c.Reply(hr.ID, page("40", "100", false, "100", "1", from("40", "b", "bob"), from("100", "b", "bob")))
+			}
+		}
+		got := unreads(h)
+		if got["a"].R != 90 || got["b"].R != 30 {
+			t.Fatalf("first recoveries: %+v", got)
+		}
+		// b's log starts over: its head is below its checkpoint (N3).
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1"), roomRec("b", "50", "1")), nil)
+		hr := c.Take("history", `{"room_id":"b"}`)
+		c.Reply(hr.ID, page("40", "50", false, "50", "1", from("45", "b", "bob"), from("50", "b", "bob")))
+		waitFor[RoomRestarted](h)
+		if u := unreads(h)["b"]; u.R != 50 || u.Count != 0 {
+			t.Errorf("a restarted room took the saved cursor: %+v", u)
+		}
+		// Another account: a settles again from eve's cursor (110), not
+		// ada's (90).
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"eve"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "120", "1"), roomRec("b", "50", "1")))
+		got = unreads(h)
+		if u := got["a"]; u.R != 110 || u.Count != 1 {
+			t.Errorf("another account: %+v, want R 110 (eve's cursor), not 90", u)
+		}
+		// b's log started over in this process: eve's cursor (5) was saved
+		// against the old log and does not fit (F5).
+		if u := got["b"]; u.R != 50 || u.Count != 0 {
+			t.Errorf("another account, restarted room: %+v, want R 50, not eve's old-log 5", u)
+		}
+	})
+}
+
+// F7: the r-set line says which saved cursor set R, 0 when none did: the
+// cursor the state held, not the start your own message raised it to
+// (N128), and 0 for the account change's line.
+func TestReadLogSavedCursor(t *testing.T) {
+	var buf lockedBuf
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, func(c *Config) {
+			savedReads(map[string]map[string]store.LogID{"ada": {"a": 90, "c": 2090}})(c)
+			c.ReadLog = slog.New(slog.NewJSONHandler(&buf, nil))
+		})
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1"), roomRec("b", "1120", "1"), roomRec("c", "2120", "1")), nil)
+		for i, room := range []string{"a", "b", "c"} {
+			id := func(n int) string { return strconv.Itoa(i*1000 + n) }
+			hr := c.Take("history", `{"room_id":"`+room+`"}`)
+			own := "bob"
+			if room == "c" {
+				own = "ada" // your own message at 2100 raises the start of c
+			}
+			c.Reply(hr.ID, page(id(95), id(120), false, id(120), "1", from(id(95), room, "bob"), from(id(100), room, own), from(id(120), room, "bob")))
+		}
+		unreads(h)
+		lines := buf.lines(t)
+		if find(lines, "r-set", map[string]any{"room": "a", "why": "first-recovery", "saved": 90.0}) == nil ||
+			find(lines, "r-set", map[string]any{"room": "b", "why": "first-recovery", "saved": 0.0}) == nil ||
+			find(lines, "r-set", map[string]any{"room": "c", "why": "first-recovery", "r": 2100.0, "saved": 2090.0}) == nil {
+			t.Errorf("r-set lines without the saved cursor:\n%v", lines)
+		}
+	})
+	t.Run("account change", func(t *testing.T) {
+		var buf lockedBuf
+		st := &sessionState{rlog: slog.New(slog.NewJSONHandler(&buf, nil)),
+			reads: map[string]*readState{"t": {direct: true}}}
+		st.resetReads()
+		if find(buf.lines(t), "r-set", map[string]any{"room": "t", "why": "account-change", "saved": 0.0}) == nil {
+			t.Errorf("the account change's r-set line has no saved field:\n%v", buf.lines(t))
+		}
+	})
+}
+
+// N96 (F1): a top-level room that was direct and is tracked now (history
+// gained on a reconnect) starts at the lower of its usual R (just below the
+// first live message) and the saved start; what came live counts.
+func TestN96_SavedReadWasDirect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"guest_1": {"a": 5}}))
+		c := srv.Accept()
+		signIn(t, c, roomsServer, `{"joined":[{"room_id":"a","title":"A"}]}`)
+		h.waitState(Live)
+		c.Notify("message", from("10", "a", "bob"))
+		unreads(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		c.SendServer(histServer)
+		au := c.Expect("auth")
+		c.Reply(au.ID, `{"you":{"user_id":"guest_1"}}`)
+		rl := c.Take("room_list", "")
+		c.Reply(rl.ID, listing(roomRec("a", "20", "1")))
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("10", "20", false, "20", "1", from("10", "a", "bob"), from("20", "a", "bob")))
+		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 5, Count: 2}) {
+			t.Errorf("was-direct with a saved cursor: %+v", u)
+		}
+	})
+}
+
+// N96 (F2), N99: an edited mention of a direct thread that sits above the
+// saved cursor is counted once, by the count from R, not again by the
+// edited map (it stays there only at or below R).
+func TestN99_EditedMentionAboveSavedCursorCountsOnce(t *testing.T) {
+	t1 := `{"room_id":"t1","log_id":"101","parent_room_id":"a","title":"T","latest_log_id":"120","history_log_id":"1"}`
+	moved := `{"message_id":"50","log_id":"115","room_id":"t1","prev_room_id":"a","from":{"user_id":"bob"},"body":{"text":"moved"}}`
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"ada": {"t1": 40}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1"), t1), nil)
+		ha := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(ha.ID, page("100", "120", false, "120", "1", from("100", "a", "bob"), moved))
+		bellEvents(h)
+		c.Notify("message", edit("50", "130", "t1", "bob", "ada"))
+		bellEvents(h)
+		h.s.Watch("t1")
+		ht := c.Take("history", `{"room_id":"t1"}`)
+		c.Reply(ht.ID, page("50", "130", false, "130", "1",
+			edit("50", "130", "t1", "bob", "ada"), from("118", "t1", "bob"), from("120", "t1", "bob")))
+		_, reads := bellEvents(h)
+		if u, want := reads["t1"], (Unread{RoomID: "t1", R: 40, Count: 3, Mentions: 1}); u != want {
+			t.Errorf("opened: %+v, want %+v (the edited mention counted once)", u, want)
+		}
+	})
+}
+
+// N96 (F4): a process that saves no state keeps the file's cursor for the
+// whole run (SavedReads never changes), so a room read in this process,
+// while direct, must not go back to it when it settles: Read moves R
+// forward only.
+func TestN96_SavedReadNeverBelowThisProcessReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, savedReads(map[string]map[string]store.LogID{"ada": {"t1": 90}}))
+		c.Notify("room_update", `{"joined":[{"room_id":"t1","log_id":"101","parent_room_id":"a","title":"T"}]}`)
+		c.Notify("message", from("110", "t1", "bob"))
+		if u := unreads(h)["t1"]; u != (Unread{RoomID: "t1", Count: 1}) {
+			t.Fatalf("direct thread: %+v", u)
+		}
+		h.s.Read("t1", 110)
+		if u := unreads(h)["t1"]; u != (Unread{RoomID: "t1", R: 110}) {
+			t.Fatalf("read: %+v", u)
+		}
+		h.s.Watch("t1")
+		hr := c.Take("history", `{"room_id":"t1"}`)
+		c.Reply(hr.ID, page("90", "110", false, "110", "1", from("90", "t1", "bob"), from("95", "t1", "bob", "ada"), from("110", "t1", "bob")))
+		if u := unreads(h)["t1"]; u.R != 110 || u.Count != 0 {
+			t.Errorf("opened after a read: %+v, want R 110 and nothing unread, not the file's 90", u)
+		}
+	})
+}
+
+// N96 (F3): the retry of a first recovery that failed brings the messages
+// from between runs, which ring nothing; a recovery after it rings again.
+func TestN96_SavedReadFailedThenRetryRingsNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"ada": {"a": 50}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "100", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.ReplyError(hr.ID, -32603, "db down")
+		bellEvents(h)
+		h.s.Retry("a")
+		hr = c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("80", "100", false, "100", "1", from("80", "a", "bob"), from("90", "a", "bob", "ada"), from("100", "a", "bob")))
+		rings, reads := bellEvents(h)
+		if len(rings) != 0 {
+			t.Errorf("the retry rang for messages from between runs: %+v", rings)
+		}
+		if u := reads["a"]; u != (Unread{RoomID: "a", R: 50, Count: 3, Mentions: 1}) {
+			t.Errorf("after the retry: %+v", u)
+		}
+		// A later recovery (a reconnect) rings for what it brings.
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("101", "120", false, "120", "1", from("110", "a", "bob", "ada")))
+		rings, _ = bellEvents(h)
+		if len(rings) != 1 || rings[0].Why&WhyMention == 0 {
+			t.Errorf("a reconnect's recovery: %+v, want one mention ring", rings)
+		}
+	})
+}
+
+// N131: a saved cursor below the first page of a room's first recovery
+// gives a lower bound; the fill for unread counts (D§6.4 step 7) pages back
+// to it only from a recovery after the first, since R is not set when the
+// first one completes. Interim: no fill request at the first recovery.
+func TestN131_SavedCursorBelowFirstPageIsNotFilledAtStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"ada": {"a": 50}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("80", "120", true, "120", "1", from("80", "a", "bob"), from("100", "a", "bob"), from("120", "a", "bob")))
+		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 50, Count: 3, Lower: true}) {
+			t.Errorf("first recovery: %+v", u)
+		}
+		noRequest(t, c, "history")
+	})
+}
+
+// N132: the session takes the cursors of its user_id at settle; the same
+// account under a new user_id (N70) has none until the UI copies the old
+// one's, which may be after the first recovery settles. Interim: no copy
+// is waited for, and a room settles at its newest message.
+func TestN132_NewUserIDHasNoSavedCursorsYet(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, savedReads(map[string]map[string]store.LogID{"old_id": {"a": 90}}))
+		c := srv.Accept()
+		connect(t, c, listing(roomRec("a", "120", "1")), nil)
+		hr := c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("80", "120", false, "120", "1", from("80", "a", "bob"), from("100", "a", "bob"), from("120", "a", "bob")))
+		if u := unreads(h)["a"]; u != (Unread{RoomID: "a", R: 120}) {
+			t.Errorf("a user_id with no saved cursors: %+v", u)
+		}
+	})
+}
+
+// N96 (F1): moving a provisional watermark up to the room's record (N127)
+// is not a Read or a mark: it must not floor the saved start (readTo), or
+// a thread opened after a closed-app gap would skip what came meanwhile.
+func TestN96_RecordMoveDoesNotFloorSavedStart(t *testing.T) {
+	st, _, _, rec, rd := provState(t, store.Limits{})
+	rec("150", "T")
+	st.markRecord("t9")
+	if r, _ := rd(); r != 150 {
+		t.Fatalf("R %d after its record, want 150", r)
+	}
+	if got := st.reads["t9"].readTo; got != 0 {
+		t.Errorf("readTo %d after a record move, want 0", got)
+	}
 }

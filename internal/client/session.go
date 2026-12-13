@@ -92,6 +92,15 @@ type Config struct {
 	// an empty tip [C0+1, C0] and waits for its recovery, which pages
 	// forward from C0+1 without a cap (G7). Read only; nil for none.
 	Positions map[string]map[string]proto.LogID
+	// SavedReads gives the read cursor the last run saved for each of the
+	// user's rooms (message_ids, by room_id), or nil: the UI's saved state
+	// (docs/DESIGN.md §4.5; N96, changed 2026-12-12). A tracked room's R
+	// starts there, not at its newest message, when the cursor is lower,
+	// so what came while apron-tui was closed counts as unread; it rings
+	// nothing. Called from the session's goroutine, at each first
+	// recovery's settle, with the current user_id; it must be safe to call
+	// then and read only. nil for none (tail and the other commands).
+	SavedReads func(userID string) map[string]store.LogID
 	// Checkpoints: emit CheckpointMoved when a tracked room's C moves, so
 	// the caller can save it (docs/DESIGN.md §6.2).
 	Checkpoints bool
@@ -302,6 +311,11 @@ type sessionState struct {
 	// no record names a room), so a room has no mark (N127).
 	noRooms bool
 	joined  map[string]bool
+	// savedReads is Config.SavedReads; restarted holds the rooms whose log
+	// started over in this process, which never take a saved cursor again
+	// (N96, N3).
+	savedReads func(userID string) map[string]store.LogID
+	restarted  map[string]bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go). status is your
 	// chosen status whole, statusKnown whether the server sent one
@@ -412,7 +426,7 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 	defer s.ended.Store(true)
 	defer close(s.events)
-	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog}
+	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedReads: s.cfg.SavedReads}
 	s.st = st
 	s.runCtx = ctx
 	var bo backoff
