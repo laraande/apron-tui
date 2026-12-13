@@ -28,7 +28,9 @@ type Increment struct {
 }
 
 // Slice is a row of the table under "## Now: <increment>", or of a done
-// increment's table kept under its Done subsection ("### M2.2: ..."). Its Status
+// increment's table kept under its Done subsection ("### M2.2: ..."). Its
+// Letter is the slice's letter, or a letter and digits for a sub-slice
+// with a row of its own (d4, added after d's parts d1 to d3). Its Status
 // cell starts with a short state, then "; " and any detail: the page shows
 // the state where a status fits and the detail only on the plan page.
 type Slice struct {
@@ -52,7 +54,7 @@ var (
 	incCell   = regexp.MustCompile(`^\*\*(M[0-9]+(?:\.[0-9x]+)?)\*\*$`)
 	prCell    = regexp.MustCompile(`^#([0-9]+)$`)
 	prRef     = regexp.MustCompile(`#([0-9]+)`)
-	sliceCell = regexp.MustCompile(`^\*\*([a-z])\*\* (.+)$`)
+	sliceCell = regexp.MustCompile(`^\*\*([a-z][0-9]*)\*\* (.+)$`)
 	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.[0-9]+)?)\b`)
 	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.[0-9]+)?)(?::|$)`)
 	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.[0-9]+)?[a-z]?[0-9]*\b`)

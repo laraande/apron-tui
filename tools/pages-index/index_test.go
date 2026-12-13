@@ -191,6 +191,35 @@ func TestParsePlanStatusWarning(t *testing.T) {
 	}
 }
 
+// A sub-slice row (**d4**, added after d's parts d1–d3) is a slice of its
+// own, and its mockup links to it, not to d; a mockup of one of d's
+// parts, which have no row, links to d.
+func TestSubSliceMockups(t *testing.T) {
+	src := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M2.2** | UI | run it | done |\n\n" +
+		"## Done\n\n### M2.2: the UI\n\n| Slice | Scope | §12 criteria | Status | PR |\n|---|---|---|---|---|\n" +
+		"| **d** pane | pane | P1 | done; d1 to d3 | #61, #60 |\n| **d4** sidebar cursor | cursor | none | done | #67 |\n"
+	p, err := ParsePlan(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sl := p.Increments[0].Slices
+	if len(sl) != 2 || sl[1].Letter != "d4" || sl[1].Name != "sidebar cursor" || fmt.Sprint(sl[1].PRs) != "[67]" {
+		t.Fatalf("M2.2 slices: %+v", sl)
+	}
+	loose := attachMockups(p, []string{"m2.2d-pane.html", "m2.2d2-part.html", "m2.2d4-sidebar-cursor.html"})
+	if len(loose) != 0 || strings.Join(sl[0].Mockups, ",") != "m2.2d-pane.html,m2.2d2-part.html" ||
+		strings.Join(sl[1].Mockups, ",") != "m2.2d4-sidebar-cursor.html" {
+		t.Errorf("loose %q, d %q, d4 %q", loose, sl[0].Mockups, sl[1].Mockups)
+	}
+	var got []string
+	for _, m := range mockupList(p, loose) {
+		got = append(got, m.File+" "+m.ID)
+	}
+	if want := "m2.2d-pane.html M2.2d,m2.2d2-part.html M2.2d,m2.2d4-sidebar-cursor.html M2.2d4"; strings.Join(got, ",") != want {
+		t.Errorf("mockup list %q, want %q", got, want)
+	}
+}
+
 func TestParsePlanErrors(t *testing.T) {
 	head := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M1.1** | a | b | done |\n"
 	for name, src := range map[string]string{
