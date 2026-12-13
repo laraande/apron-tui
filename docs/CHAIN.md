@@ -57,7 +57,7 @@ rehearsal, the fold) is run
 by a **runner** (Haiku, low effort): it runs the one command it is given
 and returns its exit code and output, and an exit code other than 0 is a
 stop (for `gates.py`, 1 is a red gate). Runners have their own cap of
-18, outside the 17. Each starts with the session's context, about
+19, outside the 17. Each starts with the session's context, about
 50–80k tokens (trial 1), so the workflow uses as few as it can: the
 preflight's `prepare` serves the first validation when HEAD hasn't
 moved (a rerun from the gates), and the fold runner prepares the last
@@ -97,8 +97,10 @@ stop shows what the runner said. The preflight's output starts with a
 runner dropped the first line, then the `OUT` line, and the run
 stopped). A dropped first line drops only the begin line. Lines missing
 and an end line missing are the relay's doing: the preflight runs once
-more, in a new `<out>` directory, and a second partial relay is a stop.
-Both ends there and a line missing is a stop at once.
+more, as `preflight again`, in a new `<out>` directory, and a second
+partial relay is a stop. Both ends there and a line it must print
+missing is a stop at once (an optional one, `REVIEWED`, missing means a
+full review).
 
 A report that fails `check` goes back to the validator once, with the
 problems (`previous_problems` in its input; a misplaced quote's names
@@ -121,9 +123,11 @@ sign-in path changed, and `go test -cover`. Only `handcheck` and
 missing aprond checkout is a fail, and so is a hand check with no rex
 terminal (`REX_BLOCK` unset or empty). The preflight checks both
 (`gates.py --check-env --brief <brief> --base <base>`) before any agent
-starts: the rex terminal only when the run needs a hand check, that is
-when the brief has an item with `hc` evidence (a first run, before the
-branch has a `.hc`) or the branch adds or changes a `.hc` (a rerun).
+starts: the rex terminal only when the run may need a hand check, that
+is when the brief has an item with `hc` evidence (a first run, before
+the branch has a `.hc`; on the safe side, since the gate skips a
+scenario base already has, unchanged) or the branch adds or changes a
+`.hc` (a rerun).
 At the gates, a check red on the environment (the report's `env`)
 stops the run at once with its cause, with no fixer round and no second
 gate run: no change to the branch can fix it (R104). If the branch changes
@@ -158,8 +162,10 @@ run's own `out` directory
 (`<args.out>-<UTC time>-<6 random characters>`, so a rerun needs no new
 path; the script has no clock), fetches `origin/main`
 (a ref any worktree can move with `git update-ref`), notes the commit of
-the chain's scripts there (never the branch's, which the builder writes)
-and pins the brief (Safety). Every later runner takes the scripts afresh
+the chain's scripts there (never the branch's, which the builder writes),
+checks the aprond checkout and, when the run may need a hand check, a
+rex terminal (`gates.py --check-env`, above), and pins the brief
+(Safety). Every later runner takes the scripts afresh
 from that commit into a new directory and runs them from there, so a
 copy an agent or the branch's code changed is never run. Last, the
 preflight counts the `fixup!`, `amend!` and `squash!` commits an
@@ -426,7 +432,7 @@ the same, and main moved 13 commits that day.
   it): a full review.
 - **A brief changed at a rebase** (a decision reworded, a NOTES number
   moved) is a brief change like any other (slice-brief's procedure):
-  `check_brief.py --staged` runs on it before the amend or commit, and
+  `check_brief.py --staged` runs on it before its commit, and
   before the run's arguments are shown (R106: a `Revised:` header line,
   committed unchecked, stopped a run at the preflight). The header
   format stays closed: such a note goes in the brief's Scope (a fix's

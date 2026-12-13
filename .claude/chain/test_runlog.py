@@ -99,7 +99,7 @@ class Fake:
                  ("StructuredOutput", {"exit_code": 0, "stdout": "PINNED=ok\n", "stderr": ""}, "ok")]
         return self.agent("preflight", "Preflight", RUNNER % cmd, calls, model="claude-haiku-5-5", **kw)
 
-    def made_preflight(self, prefix, made, said=None, ran=None):
+    def made_preflight(self, prefix, made, said=None, ran=None, label="preflight"):
         """A preflight as slice-build.js writes it now: mktemp makes out
         under the prefix, and the command prints OUT=<it>."""
         cmd = ("cd '%s' || exit 3; git fetch -q origin main && O=$(mktemp -d '%s-'\"$(date -u +%%Y%%m%%dT%%H%%M%%SZ)-XXXXXX\") "
@@ -108,7 +108,7 @@ class Fake:
         out = "OUT=%s\nPINNED=ok\n" % made
         calls = [("Bash", {"command": ran(cmd) if ran else cmd}, out, False, out),
                  ("StructuredOutput", said or {"exit_code": 0, "stdout": out, "stderr": ""}, "ok")]
-        return self.agent("preflight", "Preflight", RUNNER % cmd, calls, model="claude-haiku-5-5")
+        return self.agent(label, "Preflight", RUNNER % cmd, calls, model="claude-haiku-5-5")
 
     def runner(self, label, cmd, ran=None, said=None, real_exit=0, out="x\n", extra=()):
         ran = cmd if ran is None else ran
@@ -175,6 +175,32 @@ class RunlogTest(Base):
         self.f.made_preflight(self.out, self.out + "-20261210T034400Z-AAAAAA")
         self.f.made_preflight(self.out, self.out + "-20261210T035000Z-BBBBBB")
         self.assertEqual(runlog.Run(self.f.dir).out, self.out + "-20261210T035000Z-BBBBBB")
+
+    def test_a_preflight_run_again_counts_twice_and_its_out_is_the_runs(self):
+        # R102: a preflight the runner relayed in part runs once more, as
+        # "preflight again", in its own out: a second runner, not a resume.
+        self.f.made_preflight(self.out, self.out + "-20261210T034400Z-AAAAAA")
+        self.f.made_preflight(self.out, self.out + "-20261210T034401Z-BBBBBB", label="preflight again")
+        r = runlog.Run(self.f.dir)
+        self.assertEqual((r.out, r.worktree, r.row, r.counts()), (self.out + "-20261210T034401Z-BBBBBB", self.wt, "M2.3e", (0, 2)))
+
+    def test_a_preflight_run_again_that_made_no_out_keeps_the_first_out(self):
+        # The second run stopped before mktemp: the first one's out is the run's.
+        self.f.made_preflight(self.out, self.out + "-20261210T034400Z-AAAAAA")
+        self.f.agent("preflight again", "Preflight", RUNNER % "x", [("Bash", {"command": "x"}, "fatal", True, "")],
+                     model="claude-haiku-5-5")
+        self.assertEqual(runlog.Run(self.f.dir).out, self.out + "-20261210T034400Z-AAAAAA")
+
+    def test_runner_cap_matches_the_workflow_and_chain_md(self):
+        # The cap holds the worst case CHAIN.md adds up, the preflight's
+        # second run included (R102).
+        with open(os.path.join(HERE, "..", "workflows", "slice-build.js"), encoding="utf-8") as f:
+            js = f.read()
+        with open(os.path.join(HERE, "..", "..", "docs", "CHAIN.md"), encoding="utf-8") as f:
+            chain = f.read()
+        self.assertEqual(runlog.MAX_RUNNERS, 19)
+        self.assertIn("const MAX_RUNNERS = 19 ", js)
+        self.assertIn("Runners have their own cap of\n19,", chain)
 
     def test_made_out_when_the_runner_changed_the_command(self):
         made = self.out + "-20261210T034400Z-Ab3x9Z"

@@ -146,15 +146,17 @@ const cases = [
   ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ ...AT2, 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
-  ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.'), ok('I did not run it again.')] }),
+  ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')], 'preflight again': [ok('I did not run it again.')] }),
     { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*relayed only part of its output, twice.*the runner said: I did not run it again/, runners: 2 }],
   // R102 (M2.4c wf_d2a22016-424): the runner relayed the command's stdout
   // without its first line, the OUT line. The begin line goes first now:
   // a dropped first line drops only it.
   ['preflight relayed without its first line goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('PREFLIGHT=begin\n', ''))] }), { status: 'green', runners: 7 }],
   // Lines missing and an end line missing: the relay, not the command; the preflight runs once more.
-  ['preflight relayed in part: run once more', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('PINNED=ok'))), pre] }), { status: 'green', runners: 8 }],
-  ['preflight relayed in part twice: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^OUT=.*\n/m, '').replace('PREFLIGHT=begin\n', '')), ok(preText.replace('PREFLIGHT=end\n', '').replace(/^BASE=.*\n/m, ''))] }),
+  ['preflight relayed in part: run once more', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('PINNED=ok')))], 'preflight again': [pre] }), { status: 'green', runners: 8 }],
+  // The tail dropped (MAIN, ONTO and the end line): the relay too, so once more.
+  ['preflight relayed without its tail: run once more', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('MAIN=')))], 'preflight again': [pre] }), { status: 'green', runners: 8 }],
+  ['preflight relayed in part twice: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^OUT=.*\n/m, '').replace('PREFLIGHT=begin\n', ''))], 'preflight again': [ok(preText.replace('PREFLIGHT=end\n', '').replace(/^BASE=.*\n/m, ''))] }),
     { status: 'stopped', stage: 'Preflight', reason: /relayed only part of its output, twice/, runners: 2 }],
   // Both ends relayed but a line missing: the command did not print it, no second run.
   ['preflight whole but a line missing: stop, no second run', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^BASE=.*\n/m, ''))] }),

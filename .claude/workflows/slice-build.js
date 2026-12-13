@@ -42,7 +42,7 @@ export const meta = {
 //   script       trials only: scripted results instead of agents (trial 0)
 
 const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
-const MAX_RUNNERS = 18 // runlog.py's MAX_RUNNERS too
+const MAX_RUNNERS = 19 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
@@ -366,6 +366,9 @@ async function preflight() {
     const suffix = made.slice(A.out.length)
     kv.whole = SHA.test(kv.BASE || '') && SHA.test(kv.TOOLS || '') && !!kv.BRANCH && kv.PINNED === 'ok' && (!FIX || kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved')) &&
       made.startsWith(A.out) && /^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)
+    // Every line the preflight must print, the tail's too: a relay that
+    // drops MAIN, ONTO and the end line is a partial relay as well.
+    kv.all = kv.whole && SHA.test(kv.MAIN || '') && ['ok', 'conflict'].includes(kv.ONTO) && PATH.test(kv.SERVER || '') && /^[0-9]+$/.test(kv.FIXUPS || '')
     kv.ends = said(r).split('\n').map(l => l.trim()).filter(l => l === PRE_BEGIN || l === PRE_END)
     return kv
   }
@@ -373,10 +376,11 @@ async function preflight() {
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   let kv = read(r)
   let again = false
-  if (!kv.whole && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END))) {
+  if (!kv.all && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END))) {
     log('preflight: the runner relayed only part of its output; running it once more')
     again = true
-    r = await run('preflight', cmd)
+    // Its own label: a second runner, not a resume of the first (runlog.py).
+    r = await run('preflight again', cmd)
     if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
     kv = read(r)
   }
