@@ -387,10 +387,11 @@ func TestReconnectCommand(t *testing.T) {
 	}
 }
 
-// N61: during a server's own id-less retry_after wait the status bar
-// still offers the skip, with the error's message as the reason, and
-// Ctrl+T and /reconnect ask for it (interim: a user's reconnect may skip
-// the wait).
+// N61: during a server's own id-less retry_after wait (to the UI, a
+// Backoff whose short reason is the server's message) the status bar
+// still offers the skip, and /reconnect asks for it (interim: a user's
+// reconnect may skip the wait). Ctrl+T asks whatever the state; the
+// session decides.
 func TestN61_RetryAfterWaitOffersSkip(t *testing.T) {
 	wait := serverMsg{0, client.StateChanged{State: client.Backoff, Reason: "long", Brief: "Server at capacity",
 		Delay: 30 * time.Second, RetryAfter: 30 * time.Second}}
