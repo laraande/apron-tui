@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Plan is what the index shows from docs/PLAN.md: the increments with
@@ -13,9 +14,10 @@ import (
 type Plan struct {
 	Increments []*Increment
 	Other      []PR
-	// Warnings are the slice Status cells that start with no state: the
-	// page still builds, with the cell's start as the state, and the
-	// test on the real plan fails on them.
+	// Warnings are the slice Status cells that start with no state or
+	// run past statusMax runes: the page still builds (with the cell's
+	// start as the state, for the first), and the test on the real plan
+	// fails on them.
 	Warnings []string
 }
 
@@ -32,7 +34,8 @@ type Increment struct {
 // Letter is the slice's letter, or a letter and digits for a sub-slice
 // with a row of its own (d4, added after d's parts d1 to d3). Its Status
 // cell starts with a short state, then "; " and any detail: the page shows
-// the state where a status fits and the detail only on the plan page.
+// the state where a status fits and the detail only on the plan page, as
+// a short list (detailLines).
 type Slice struct {
 	Letter, Name, Scope, Status string
 	Detail                      string
@@ -168,9 +171,14 @@ func ParsePlan(src string) (*Plan, error) {
 	return p, nil
 }
 
+// statusMax is the most runes a slice's Status cell may hold: its state,
+// its brief's path and the criteria it closes by id, with the detail in
+// the brief (PLAN.md's format notes).
+const statusMax = 200
+
 // slice reads the slice row cells, line n of the file, whose first cell
-// matches sliceCell. A Status cell that starts with no state adds a
-// warning to p.
+// matches sliceCell. A Status cell that starts with no state, or runs
+// past statusMax runes, adds a warning to p.
 func (p *Plan) slice(n int, cells []string) (*Slice, error) {
 	m := sliceCell.FindStringSubmatch(cells[0])
 	if len(cells) != 5 {
@@ -181,6 +189,10 @@ func (p *Plan) slice(n int, cells []string) (*Slice, error) {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("line %d: slice %s's status %q: start it with one of %s, then \"; \" and any detail",
 			n, m[1], clip(cells[3], 40), strings.Join(sliceStates, ", ")))
 		state, detail = clip(state, 20), status(cells[3])
+	}
+	if runes := utf8.RuneCountInString(cells[3]); runes > statusMax {
+		p.Warnings = append(p.Warnings, fmt.Sprintf("line %d: slice %s's status is %d characters, over %d: keep its state, its brief's path and the criteria it closes, and leave the detail to the brief",
+			n, m[1], runes, statusMax))
 	}
 	s := &Slice{Letter: m[1], Name: m[2], Scope: cells[1], Status: state, Detail: detail}
 	for _, r := range prRef.FindAllStringSubmatch(cells[4], -1) {

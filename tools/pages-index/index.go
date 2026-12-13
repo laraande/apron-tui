@@ -370,17 +370,38 @@ func htmlFiles(dir string) ([]string, error) {
 
 // inline draws a PLAN.md cell: `code` spans and **bold**, everything
 // else as text. html/template escapes the text parts.
-func inline(s string) template.HTML {
+func inline(s string) template.HTML { return inlineLinked(s, "") }
+
+// briefPath is a slice brief's path in a PLAN.md cell.
+var briefPath = regexp.MustCompile(`docs/briefs/[A-Za-z0-9._-]+\.md`)
+
+// inlineLinked draws a cell as inline does and, when repo is set, makes
+// each brief's path (a code span that is one, or one in the text) a link
+// to the file on repo's main branch on GitHub.
+func inlineLinked(s, repo string) template.HTML {
+	link := func(path, label string) string {
+		if repo == "" {
+			return label
+		}
+		href := template.HTMLEscapeString("https://github.com/" + repo + "/blob/main/" + path)
+		return `<a href="` + href + `">` + label + "</a>"
+	}
 	var b strings.Builder
 	parts := strings.Split(s, "`")
 	for i, part := range parts {
 		esc := template.HTMLEscapeString(part)
 		switch {
 		case i%2 == 1 && i < len(parts)-1:
-			b.WriteString("<code>" + esc + "</code>")
+			code := "<code>" + esc + "</code>"
+			if briefPath.FindString(part) == part {
+				code = link(part, code)
+			}
+			b.WriteString(code)
 		case i%2 == 1:
 			b.WriteString("`" + esc) // an unclosed backtick is text
 		default:
+			// A path holds no character the escape changes.
+			esc = briefPath.ReplaceAllStringFunc(esc, func(p string) string { return link(p, p) })
 			bold := strings.Split(esc, "**")
 			for j, x := range bold {
 				if j%2 == 1 && j < len(bold)-1 {
@@ -395,6 +416,31 @@ func inline(s string) template.HTML {
 		}
 	}
 	return template.HTML(b.String()) // #nosec G203 -- every part above is escaped
+}
+
+// detailLines is a slice's detail as the plan page's short list: split
+// at each "; " outside a code span, empty parts dropped, each part drawn
+// by inlineLinked with repo.
+func detailLines(repo, s string) []template.HTML {
+	var out []template.HTML
+	add := func(part string) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, inlineLinked(part, repo))
+		}
+	}
+	code, start := false, 0
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '`':
+			code = !code
+		case !code && strings.HasPrefix(s[i:], "; "):
+			add(s[start:i])
+			start = i + 2
+			i++
+		}
+	}
+	add(s[start:])
+	return out
 }
 
 // statusClass maps a status to the page's badge style.
@@ -419,6 +465,7 @@ var pages = template.Must(template.New("").Funcs(funcs("")).ParseFS(tmplFS, "*.t
 func funcs(repo string) template.FuncMap {
 	return template.FuncMap{
 		"inline":      inline,
+		"detail":      func(s string) []template.HTML { return detailLines(repo, s) },
 		"thousands":   thousands,
 		"reviewLabel": reviewLabel,
 		"class":       statusClass,

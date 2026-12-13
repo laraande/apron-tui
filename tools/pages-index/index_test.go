@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"html/template"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,6 +189,66 @@ func TestParsePlanStatusWarning(t *testing.T) {
 	}
 	if s := p.Increments[0].Slices[0]; s.Status != "a1 done" || s.Detail != "a1 done; a2 in review" {
 		t.Errorf("slice: %+v", s)
+	}
+}
+
+// A Status cell past statusMax runes warns, so that the real plan's test
+// fails on it: the detail belongs in the brief. The limit counts runes,
+// not bytes, and a cell at the limit passes.
+func TestParsePlanStatusTooLong(t *testing.T) {
+	row := func(cell string) string {
+		return "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M1.1** | a | b | in progress |\n" +
+			"## Now: M1.1\n| **a** x | y | z | " + cell + " | |\n"
+	}
+	head := "in review; brief `docs/briefs/M1.1a.md`; closes "
+	atLimit := head + strings.Repeat("é", statusMax-len([]rune(head)))
+	for _, c := range []struct {
+		cell string
+		warn bool
+	}{
+		{atLimit, false},
+		{atLimit + "é", true},
+	} {
+		p, err := ParsePlan(row(c.cell))
+		if err != nil {
+			t.Fatal(err)
+		}
+		warned := len(p.Warnings) == 1 && strings.Contains(p.Warnings[0], "slice a's status is")
+		if warned != c.warn || (!c.warn && len(p.Warnings) != 0) {
+			t.Errorf("%d runes: warnings %q, want a length warning: %v", len([]rune(c.cell)), p.Warnings, c.warn)
+		}
+	}
+}
+
+// A slice's detail is a short list: split at each "; " outside a code
+// span, each part drawn as inline draws a cell, and a brief's path, in a
+// code span or not, a link to the file on GitHub. Text stays escaped.
+func TestDetailLines(t *testing.T) {
+	for _, c := range []struct {
+		detail string
+		want   []template.HTML
+	}{
+		{"brief `docs/briefs/M2.4d.md`; closes [UX-23], item 30", []template.HTML{
+			`brief <a href="https://github.com/o/r/blob/main/docs/briefs/M2.4d.md"><code>docs/briefs/M2.4d.md</code></a>`,
+			`closes [UX-23], item 30`,
+		}},
+		{"brief docs/briefs/M2.4e1.md; e2 **next**", []template.HTML{
+			`brief <a href="https://github.com/o/r/blob/main/docs/briefs/M2.4e1.md">docs/briefs/M2.4e1.md</a>`,
+			`e2 <b>next</b>`,
+		}},
+		// No split inside a code span; a path elsewhere is not a brief.
+		{"the key `a; b`; see `docs/DESIGN.md`", []template.HTML{
+			`the key <code>a; b</code>`,
+			`see <code>docs/DESIGN.md</code>`,
+		}},
+		{"<script>x</script>;no space; ", []template.HTML{
+			`&lt;script&gt;x&lt;/script&gt;;no space`,
+		}},
+	} {
+		got := detailLines("o/r", c.detail)
+		if fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Errorf("detailLines(%q):\n got %q\nwant %q", c.detail, got, c.want)
+		}
 	}
 }
 

@@ -250,7 +250,9 @@ Rules for the parts:
     and pr-ready adds its number; the row becomes done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never
-    `a1 done; a2 in review`); an `hc` item when the
+    `a1 done; a2 in review`; the detail is the brief's path and the
+    criteria closed by id, the cell at most 200 characters, with what
+    was built in the brief: docs/PLAN.md's format notes); an `hc` item when the
     slice changes what the UI shows (CLAUDE.md, Testing standard); a
     `by-hand` item when the row asks for a check by hand; a hostile-data
     item ([S-M11]) for every new path server bytes take to the screen,
