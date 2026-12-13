@@ -317,16 +317,31 @@ def _heredoc(line, i, st=None):
 
 
 def _close_bracket(line, i, op, cl):
-    """The index just past the cl that closes the op at line[i] (nested
-    pairs counted, quotes not), or None if the line ends first."""
-    depth = 0
-    for j in range(i, len(line)):
-        if line[j] == op:
+    """The index just past the cl that closes the op at line[i], or None if
+    the line ends first: nested pairs counted, and none inside quotes ('...'
+    or "...", a backslash escaping the next character outside single
+    quotes)."""
+    depth, j = 0, i
+    while j < len(line):
+        ch = line[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "'":
+            j = line.find("'", j + 1)
+            if j < 0:
+                return None
+        elif ch == '"':
+            j = _dq_end(line, j + 1)
+            if j is None or j is CUT:
+                return None
+        elif ch == op:
             depth += 1
-        elif line[j] == cl:
+        elif ch == cl:
             depth -= 1
             if depth == 0:
                 return j + 1
+        j += 1
     return None
 
 
@@ -345,9 +360,10 @@ def _strip_heredocs(cmd, body=None):
     unquoted one's body it joins too, so the line after it is no end. A
     lone backslash at the end of input is dropped. Quotes carry from line
     to line; a heredoc starts at << outside quotes, not at a here-string
-    (<<<), a shift in arithmetic ($((1<<X)), ((x<<X)), or $[1<<X] closed
-    on its line), or in a parameter expansion closed on its line
-    (${s#<<X}); a comment at a #
+    (<<<), a shift in arithmetic ($((1<<X)), ((x<<X)) and $[1<<X], to
+    their close, nested parentheses and quotes counted; or to the line's
+    end, but a $[ that doesn't close on its line), or in a parameter
+    expansion closed on its line (${s#<<X}); a comment at a #
     that starts a word outside quotes, to the end of its line. body: a list
     to get the numbers of the body lines (the secrets check's)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
@@ -397,18 +413,17 @@ def _strip_heredocs(cmd, body=None):
                 if ch == "#" and (i == 0 or line[i - 1] in " \t;&|()<>"):
                     break
                 if line.startswith("((", i) or line.startswith("$((", i):
-                    j = line.find("))", i)
-                    j = len(line) if j < 0 else j + 2
+                    j = _close_bracket(line, i + (ch == "$"), "(", ")")
+                    j = len(line) if j is None else j
                     kept.append(line[i:j])
                     i = j
                     continue
                 if line.startswith("$[", i) or line.startswith("${", i):
                     # Old-style arithmetic, whose << is a shift, or a
                     # parameter expansion, where << is text; one not closed
-                    # on its line, or with a quote or backslash in it (which
-                    # its close may be inside), is scanned as usual.
+                    # on its line is scanned as usual.
                     j = _close_bracket(line, i + 1, line[i + 1], "]" if line[i + 1] == "[" else "}")
-                    if j is not None and not any(q in line[i:j] for q in "'\"\\"):
+                    if j is not None:
                         kept.append(line[i:j])
                         i = j
                         continue

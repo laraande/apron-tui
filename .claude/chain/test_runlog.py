@@ -1685,8 +1685,13 @@ class AuditTest(Base):
                   "echo ${{s#<<}}\n", "echo ${{s//<</y}}\n", "echo ${{s:-<<}}\n", "echo ${{s#<<abc}}\n",
                   "cat <<$(x)\nhi\n$(x)\n", "cat <<`a b`\nhi\n`a b`\n", "cat <<${{x:-a b}}\nhi\n${{x:-a b}}\n",
                   "cat <<$'EOF'\nhi\nEOF\n", "cat <<a$b\nhi\na$b\n", "X=1; echo $[1<<X]\n",
-                  # A quote in ${...} is scanned: its } closes nothing.
-                  "x=; echo ${{x:-'}}'}}\n"]:
+                  # Quotes in ${...} and $[...]: a } or ] in them closes
+                  # nothing, and a << after them is still inside.
+                  "x=; echo ${{x:-'}}'}}\n", "x=1; echo $[ \"$x\" << y ]\n", "echo $[ '1' << x ]\n",
+                  "x=; echo ${{x:-'a'<<EOF}}\n", "x=; echo ${{x:-\\a<<EOF}}\n",
+                  # Nested parentheses in arithmetic.
+                  "x=1; echo $(( (1+(2))<<x ))\n", "x=1; echo $(( $((1)) << x ))\n",
+                  "x=1; ((y=(x)<<x)); echo $y\n"]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c + push), [push], c)
         # An opener cut by many backslash-newlines inside quoted parts costs
