@@ -74,8 +74,8 @@ base fails one, 2 a usage error, 4 the --deadline (default 540 seconds,
 under its runner's 10 minutes) came first: the running check's process
 group is killed, it and the rest are `timeout` (timed_out), and the
 scratch worktree is still removed. The submodule clone counts against
-the deadline too: past it, the clone is killed and every check is a
-`timeout`, not run.
+the deadline too: past it, the clone is killed, every check is a
+`timeout`, not run, and the report says submodule: timeout.
 """
 
 import importlib.util
@@ -386,6 +386,7 @@ def on_base(worktree, base, out, scratch, names, deadline=540.0):
             ready = True
         except fix_lane.TimedOut:
             ready = False
+            report["submodule"] = "timeout"
         except fix_lane.Refused as e:
             raise UsageError(str(e))
         env = {"PYTHONPYCACHEPREFIX": os.path.join(out, "pycache"), "GOWORK": "off", "GOFLAGS": "-mod=readonly"}
@@ -428,7 +429,7 @@ def short(report):
     for c in report["checks"]:
         result = c["result"] if c["name"] != "unchanged" else "see the report"
         checks.append({"name": c["name"], "status": c["status"], "result": result[:300], "changed": len(c["changed"])})
-    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "env", "timed_out", "report") if k in report}
+    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "env", "timed_out", "submodule", "report") if k in report}
     s["checks"] = checks
     return s
 

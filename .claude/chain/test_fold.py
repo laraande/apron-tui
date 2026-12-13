@@ -169,7 +169,8 @@ class FoldTest(unittest.TestCase):
     def test_a_deadline_stops_the_submodule_step_and_still_cleans_up(self):
         # Found while fixing gates.py --on-base's submodule step: the
         # update before each commit's go test ran outside the deadline, so
-        # a stalled clone left the worktree and branch to the runner's kill.
+        # a submodule update that hangs left the worktree and branch to the
+        # runner's kill.
         self.write("pkg/b.go", "package pkg\n")
         self.commit("feat: b")
         head = self.rev("HEAD")
@@ -178,7 +179,9 @@ class FoldTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PATH": path}):
             code, got, _ = self.rehearse("--deadline", "2")
         self.assertLess(time.monotonic() - start, 20)
-        self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"]), (1, "timeout", "timeout"))
+        # go test never started: the commit says which step ran out of time.
+        self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"], got["commits"][0].get("submodule")),
+                         (1, "timeout", "not run", "timeout"))
         self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertUntouched(head)
 

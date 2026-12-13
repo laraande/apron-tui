@@ -476,6 +476,7 @@ class GatesTest(unittest.TestCase):
         got = json.loads(stdout.getvalue())
         self.assertEqual((code, got["verdict"], got["failed"], got["timed_out"]), (4, "timeout", [], ["make check", "cover"]))
         self.assertEqual({c["result"] for c in got["checks"]}, {"not run: the submodule step passed the deadline"})
+        self.assertEqual(got.get("submodule"), "timeout")  # the workflow's stop names the step
         self.assertEqual(self.calls, [])
         self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertFalse(os.path.exists(scratch))

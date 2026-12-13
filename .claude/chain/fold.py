@@ -24,11 +24,12 @@ no test move, no tree check (main may have moved), no go test (each commit
 --deadline (default 540) stops it in time, before its runner's own
 timeout would kill it before the cleanup: verdict timeout. It covers the
 submodule update before each commit's go test too (a stalled clone is
-killed): that commit is a timeout.
+killed): that commit's go test is not run and it says submodule: timeout.
 
 Prints one JSON object: verdict (ok, conflict, fail, timeout), commits
 (each short SHA of the folded commit, its original's, and pass, fail,
-timeout or not run), and
+timeout or not run; submodule: timeout when its submodule update ran out
+of time), and
 the report path. Never prints what a commit or go test printed, which the
 runner would relay: the report file holds the failing commit's subject and
 the tail of its go test output, for the planner. Go runs with GOWORK=off
@@ -116,8 +117,8 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
             try:
                 fix_lane.submodules(scratch, timeout=max(0.1, end - time.monotonic()))
             except fix_lane.TimedOut:
-                out["verdict"] = out["commits"][i]["go_test"] = "timeout"
-                detail["timeout"] = {"sha": c, "was": before[i], "deadline": deadline}
+                out["verdict"] = out["commits"][i]["submodule"] = "timeout"
+                detail["timeout"] = {"sha": c, "was": before[i], "deadline": deadline, "step": "submodule"}
                 break
             # Its own process group: at the deadline the test binaries go
             # too, not only go.
