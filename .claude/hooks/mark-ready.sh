@@ -1,6 +1,6 @@
 #!/bin/sh
 # Records that this worktree's HEAD passed `make check` (on a docs-only
-# branch, go test ./internal/archtest and the commands docs-coupled.txt
+# branch, go test -count=1 ./internal/archtest and the commands docs-coupled.txt
 # gives the planning files it changes) and the line-length check of
 # added .md lines (md_line_length.py, on both paths) with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
@@ -22,8 +22,10 @@ python3 -I -B .claude/hooks/md_line_length.py origin/main
 # make check.
 out=$(.github/scripts/docs-only.sh origin/main HEAD 2>/dev/null || true)
 if [ "$(printf '%s\n' "$out" | sed -n 1p)" = true ]; then
-	echo "mark-ready: docs-only branch: go test ./internal/archtest, as CI's docs job"
-	go test ./internal/archtest
+	echo "mark-ready: docs-only branch: go test -count=1 ./internal/archtest (CI's docs job leaves out -count=1: its cache starts empty)"
+	# Uncached: archtest lists its files with git ls-files, which the test
+	# cache does not track, and this branch changes only non-Go files.
+	go test -count=1 ./internal/archtest
 	# Each command without stdin, so none reads the list's lines.
 	while IFS= read -r cmd; do
 		if [ -n "$cmd" ]; then
@@ -33,7 +35,7 @@ if [ "$(printf '%s\n' "$out" | sed -n 1p)" = true ]; then
 	done <<EOF
 $(printf '%s\n' "$out" | sed 1d)
 EOF
-	what="go test ./internal/archtest and the tests of the changed docs (docs-only)"
+	what="go test -count=1 ./internal/archtest and the tests of the changed docs (docs-only)"
 else
 	make check
 	if [ "$(uname -s)" = Darwin ]; then
