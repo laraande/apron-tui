@@ -431,23 +431,48 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (plan, self.rev("HEAD~2")))
 
-    def test_a_pushed_fix_brief_with_its_red_test_counts_as_pre_build(self):
+    def test_a_pushed_fix_branch_is_refused(self):
+        # A fix branch stays unpushed until its fold (fix-brief): the flag
+        # is for slices, and a fix brief's commit carries code (its test).
         pin = self.fix_branch()
         self.push_to_origin(pin)
         self.on_main("README", "one\ntwo\nthree\nfour\n")
-        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
-        self.assertEqual((code, got["verdict"], got["red"]), (0, "ok", {"TestTwo": "fails"}), err)
-        self.assertIn(" origin %s:refs/heads/m2/x" % got["brief_commit"], got["push"])
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("fix branch", err)
+        self.assertClean()
 
-    def test_a_dry_run_prints_the_push_and_moves_nothing(self):
+    def test_a_dry_run_has_no_push_and_moves_nothing(self):
+        # Code review: a run that doesn't move the branch prints no push,
+        # since its rebased commits are not the ones an applied run makes.
         _, brief = self.built_on_a_pushed_brief()
         self.push_to_origin(brief)
         old = self.rev("HEAD")
         self.on_main("README", "one\ntwo\nthree\nfour\n")
         code, got, err = self.run_it("--pushed-brief", "yes", "--dry-run", "yes", fetch=True)
         self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", False), err)
-        self.assertIn("--force-with-lease=refs/heads/m2/x:%s " % brief, got["push"])
+        self.assertEqual((got["remote_head"], got["push"]), (brief, None))
         self.assertEqual(self.rev("HEAD"), old)
+
+    def test_a_changed_verdict_has_no_push(self):
+        # A PLAN conflict with main that rerere resolves makes "changed":
+        # the branch stays, so there is no push to run.
+        plan, brief = self.built_on_a_pushed_brief()
+        self.push_to_origin(brief)
+        sh(self.wt, "git", "config", "rerere.enabled", "true")
+        m = self.on_main("docs/PLAN.md", "| d |\n", "main adds a row")
+        # Teach rerere the resolution with a throwaway merge.
+        sh(self.wt, "git", "switch", "-q", "--detach", plan)
+        r = subprocess.run(["git", "merge", "-q", "--no-edit", m], cwd=self.wt, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.write("docs/PLAN.md", "| d |\n| e3 |\n")
+        sh(self.wt, "git", "add", "docs/PLAN.md")
+        sh(self.wt, "git", "rerere")
+        sh(self.wt, "git", "merge", "--abort")
+        sh(self.wt, "git", "switch", "-q", "m2/x")
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual((code, got["verdict"], got["applied"]), (1, "changed", False), err)
+        self.assertIsNone(got["push"])
 
     def test_an_unpushed_branch_with_the_flag_has_no_push(self):
         self.built_on_a_pushed_brief()
@@ -491,6 +516,7 @@ class RebaseTest(unittest.TestCase):
             code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
             self.assertEqual(code, 2, err)
             self.assertIn("upstream", err)
+            self.assertIn("git branch --unset-upstream", err)  # not a hint that loops back here
             sh(self.wt, "git", "branch", "-q", "--unset-upstream")
         with self.subTest("--pushed-brief takes yes"):
             with contextlib.redirect_stderr(io.StringIO()):
@@ -536,6 +562,51 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual((code, got["verdict"]), (0, "ok"), err)
         self.assertEqual(self.subjects("main..HEAD"), ["docs(plan): e3 row", "docs(briefs): M2.9a"])
         self.assertIn(" origin %s:refs/heads/m2/x" % self.rev("HEAD"), got["push"])
+
+    def test_a_pushed_fixup_is_refused(self):
+        # Code review: origin holds the PLAN edit, the brief and a fixup of
+        # the PLAN edit; the fold squashes it, so origin's third commit has
+        # no counterpart and the built commit would take its place.
+        plan, brief = self.built_on_a_pushed_brief()
+        sh(self.wt, "git", "reset", "-q", "--hard", brief)
+        self.write("docs/PLAN.md", "| e3 | b |\n")
+        fx = self.commit("", fixup=plan)
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        bare = self.push_to_origin(fx)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        old = self.rev("HEAD")
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("fixup", err)
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertEqual(sh(bare, "git", "rev-parse", "refs/heads/m2/x").strip(), fx)
+        self.assertClean()
+
+    def test_a_fixup_that_brings_code_into_a_pushed_commit_is_refused(self):
+        # Code review: a local fixup of the pushed PLAN edit that adds code
+        # folds the code into a commit the push would send.
+        plan, brief = self.built_on_a_pushed_brief()
+        self.push_to_origin(brief)
+        self.write("pkg/c.go", "package pkg\n")
+        self.commit("", fixup=plan)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        old = self.rev("HEAD")
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("not only the PLAN edit and the brief", err)
+        self.assertEqual(self.rev("HEAD"), old)
+        self.assertClean()
+
+    def test_a_pushed_empty_commit_is_built(self):
+        _, brief = self.built_on_a_pushed_brief()
+        sh(self.wt, "git", "reset", "-q", "--hard", brief)
+        empty = self.commit("chore: empty")
+        self.push_to_origin(empty)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 2, err)
+        self.assertIn("built commit", err)
 
     def test_update_refs_in_the_users_config_moves_no_other_branch(self):
         self.branch_with_a_fixup()
