@@ -11,7 +11,9 @@ What is done, what is being built now, and what comes next, measured against
 **Keeping it current.** Before an increment that is built in slices starts,
 its agreed slice list goes into "Now". Each slice PR updates its own row and
 the "Design coverage" lines of the criteria it closes. When the last slice
-merges, the increment moves to "Done" and the next one is sliced. A session
+merges, the increment moves to "Done", its slice table under a
+`### <increment>: ...` heading there with its cells as they were, and the
+next one is sliced. A session
 that starts a slice sets its status to `in progress (<branch>)` first, so
 other sessions and agents can see that it is taken. A criterion
 that moves to another slice is moved, never dropped, and "Changes" records it.
@@ -31,8 +33,11 @@ browser. The site (https://laraande.github.io/apron-tui/) opens on the
 project journal, built by `tools/pages-index` from GitHub's pull requests
 and workflow runs and the notes in `docs/journal`; its plan page is built
 from this file: keep the tables' shape (a test reads them), put the slice
-table of the increment being built under `## Now: <increment>`, name a mockup `m<increment><slice>-<words>.html` so it is linked
-from its row, and write the increment of work that was not in the plan in
+table of the increment being built under `## Now: <increment>` (and a done
+increment's under its `### <increment>: ...` heading in Done), name a
+mockup `m<increment><slice>-<words>.html` so it is linked from its row (a
+sub-slice with a row of its own, `**d4**`, takes its own mockups,
+`m2.2d4-...`), and write the increment of work that was not in the plan in
 parentheses, `(fix)` or `(M1.3e follow-up)`. Every mockup, merged work's
 included, is listed at `/mockups/`; `index.html` there is that list, and
 the Pages workflow refuses a mockup by that name. Hand checks in every
