@@ -190,6 +190,7 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `text5` |  | not recorded | not recorded | not recorded |
 | `text6` |  | not recorded | not recorded | not recorded |
 | `text7` |  | not recorded | not recorded | not recorded |
+| `text8` |  | not recorded | not recorded | not recorded |
 | `shift+enter` |  | ✓ | ✓ | → alt+enter |
 | `alt+enter` |  | ✓ | ✓ | ✓ |
 | `alt+x` |  | ✓ | ✓ | ✓ |
@@ -205,6 +206,7 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `home` |  | ✓ | ✓ | ✓ |
 | `end` |  | ✓ | ✓ | ✓ |
 | `f2` |  | not recorded | not recorded | not recorded |
+| `f3` |  | not recorded | not recorded | not recorded |
 | `paste` |  | ✓ | ✓ | ✓ |
 | `focus` |  | ✓ | ✓ | ✓ |
 | `wheel` |  | ✓ | ✓ | ✓ |

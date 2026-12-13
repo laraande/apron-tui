@@ -87,6 +87,8 @@ var keySteps = []keyStep{
 	{"text6", "Type these 2 keys: 7p", stepText, []string{"7p"}, false},
 	// s (your status on a server's heading, M2.2h5), assumed like i.
 	{"text7", "Type these 2 keys: 8s", stepText, []string{"8s"}, false},
+	// S (the server panel, M2.4e1), assumed like i.
+	{"text8", "Type these 2 keys: 9S", stepText, []string{"9S"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},
@@ -103,6 +105,7 @@ var keySteps = []keyStep{
 	{"home", "Press Home (fn+Left on a Mac laptop)", stepKey, []string{"home"}, false},
 	{"end", "Press End (fn+Right on a Mac laptop)", stepKey, []string{"end"}, false},
 	{"f2", "Press F2 (fn+F2 on a Mac laptop)", stepKey, []string{"f2"}, false},
+	{"f3", "Press F3 (fn+F3 on a Mac laptop)", stepKey, []string{"f3"}, false},
 	{"paste", "Paste two lines of any text (saved as x's, never the text). Clipboard empty? Copy two lines from any window, then paste here", stepPaste, nil, false},
 	{"focus", "Switch to another window or app, then back", stepFocus, nil, false},
 	{"wheel", "Scroll with the mouse wheel or trackpad (or swipe)", stepWheel, nil, false},
