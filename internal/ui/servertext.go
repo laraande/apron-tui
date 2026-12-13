@@ -5,26 +5,36 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // How the UI words a server's text and a server's wait (repo health review
-// 2026-12-10, #6): one cut for a server's message, wherever it is shown,
-// and one shape for a retry_after wait: `45s`, `1m 20s`, `at 14:52`.
+// 2026-12-10, #6): one cut for a server's message in a failed post, a
+// failed page load, and a status or mute error (a server's error with no
+// request, client.Notice, is sanitized but not cut: states.go), and one
+// shape for a retry_after wait: `45s`, `1m 20s`, `at 14:52`.
 
 // serverTextMax is how many characters of a server's message are shown.
 const serverTextMax = 200
 
 // serverText is a server's message as the UI shows it: through
-// sanitize.Line first (§3.5.2, §5.4), then cut at serverTextMax
-// characters, the last of them an ellipsis. A failed post, a failed page
-// load, and a status or mute error show their server text through it.
+// sanitize.Line first (§3.5.2, §5.4), then cut to serverTextMax
+// characters, the ellipsis among them (`…`, or ASCII's `...`). A failed
+// post, a failed page load, and a status or mute error show their server
+// text through it.
 func (m *Shell) serverText(s string) string {
-	t := sanitize.Line(s).String()
+	return m.cutText(sanitize.Line(s).String())
+}
+
+// cutText cuts sanitized text to serverTextMax characters, ending in the
+// ellipsis when it was cut.
+func (m *Shell) cutText(t string) string {
 	if r := []rune(t); len(r) > serverTextMax {
-		return string(r[:serverTextMax-1]) + m.glyphs().ell
+		ell := m.glyphs().ell
+		return string(r[:serverTextMax-utf8.RuneCountInString(ell)]) + ell
 	}
 	return t
 }
@@ -56,7 +66,8 @@ func (m *Shell) untilWords(at, now time.Time) string {
 // text, else its name or code, and a retry_after's wait from now, as the
 // paging rows say it: `try again in 5s`, `in 2m 00s`, `at 14:52`.
 func (m *Shell) errText(e *proto.Error, wait time.Duration) string {
-	msg := strings.TrimRight(m.serverText(e.Message), ".")
+	// The trailing dots go before the cut, so that ASCII's `...` stays.
+	msg := m.cutText(strings.TrimRight(sanitize.Line(e.Message).String(), "."))
 	if msg == "" {
 		msg = e.Name()
 	}
