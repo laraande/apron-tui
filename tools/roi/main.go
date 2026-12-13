@@ -60,7 +60,7 @@
 //	{
 //	  "date": "2026-12-10",
 //	  "prs": {"product": 3, "tooling": 2, "docs": 1},   merged pull requests by kind
-//	  "tooling_fix_prs": 1,                             tooling ones whose title starts with "fix"
+//	  "tooling_fix_prs": 1,                             tooling ones whose title is a fix ("fix(…): …")
 //	  "lines": {"product_code": 410, "product_test": 900, "tooling": 120, "docs": 40},
 //	                                                    changed lines (additions + deletions) of
 //	                                                    the merged pull requests, by area
@@ -81,6 +81,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -145,6 +146,10 @@ const maxDays = 400
 // warnings gets what the maintainer should know about the numbers; it is
 // never published.
 var warnings io.Writer = os.Stderr
+
+// fixTitle is a fix's title: the type fix, with a scope, a ! or a colon
+// next ("fix(hooks): …", "fix!: …"), not a word such as "fixtures".
+var fixTitle = regexp.MustCompile(`^fix[(!:]`)
 
 func run(args []string, now time.Time) error {
 	fs := flag.NewFlagSet("roi", flag.ContinueOnError)
@@ -237,7 +242,7 @@ func run(args []string, now time.Time) error {
 			continue
 		}
 		d.PRs.add(kind, 1)
-		if kind == Tooling && strings.HasPrefix(strings.ToLower(pr.Title), "fix") {
+		if kind == Tooling && fixTitle.MatchString(pr.Title) {
 			d.ToolingFixPRs++
 		}
 		d.Lines.ProductCode += lines[ProductCode]

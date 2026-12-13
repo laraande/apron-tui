@@ -209,7 +209,7 @@ td.miss{padding:5px 8px}
 <li><b>A session's kind</b> is the kind of the pull requests whose branches it names most; a session naming none is docs. A session counts, with its cost and prompts, on the day it started.</li>
 <li><b>A prompt</b> is a message the user typed, not a tool result, a <code>/clear</code>, a command's output or a notice from the harness.</li>
 <li><b>A chain run's outcome</b> is read from its retro: green when the outcome starts with "Green", stopped for a decision when it says the run needs a decision or the user, and otherwise stopped by the chain itself. A second retro of the same run is not counted again.</li>
-<li><b>Tooling PRs that fix tooling</b>: tooling pull requests whose title starts with <code>fix</code>.</li>
+<li><b>Tooling PRs that fix tooling</b>: tooling pull requests whose title is a fix (<code>fix(…): …</code>, <code>fix: …</code> or <code>fix!: …</code>).</li>
 </ul>
 <p class="quiet">The numbers come from the maintainer's machine, where the session transcripts and the chain's retros are: <code>make roi</code> measures the last 28 days and adds them to the site (only dates and counts, never any text). The exact rules: <a href="https://github.com/laraande/apron-tui/blob/main/tools/roi/main.go"><code>tools/roi</code></a>.</p>
 </main>

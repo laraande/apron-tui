@@ -219,3 +219,14 @@ func TestRunWarnsOfCutFileLists(t *testing.T) {
 		t.Errorf("warnings %q, want %q", buf.String(), want)
 	}
 }
+
+func TestFixTitle(t *testing.T) {
+	for title, want := range map[string]bool{
+		"fix(hooks): x": true, "fix: x": true, "fix!: x": true,
+		"fixtures: x": false, "Fix(hooks): x": false, "feat(hooks): fix x": false,
+	} {
+		if got := fixTitle.MatchString(title); got != want {
+			t.Errorf("%q: %v, want %v", title, got, want)
+		}
+	}
+}
