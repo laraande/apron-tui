@@ -193,14 +193,18 @@ replies, reactions and commands come in the next versions. What it has:
   stays unread, and the status bar says `unread messages above are not
   loaded · /read marks this room read` until you load them or mark it
   read.
-  What a room holds when apron-tui starts counts as read: for now
-  apron-tui keeps its own read marks, and only messages that arrive while
-  it runs are unread. On a server with rooms, an edit of an older
-  message, or older messages moved into a thread, does not make a room
-  unread (on one without, an edit of an older message counts). It
-  remembers where you read to, so after a restart a room opens with the
-  `new messages` rule where you left off, though the room is not marked
-  unread. A room you are added to while it runs is unread in full.
+  apron-tui keeps its own read marks and saves where you read to in each
+  room: messages that came while apron-tui was closed count as unread, in
+  rooms with history (a thread counts them once you open it), except
+  those before a message of yours posted from another client, which
+  count as read. A room it has no saved mark for counts what it holds at
+  start as read.
+  Messages that arrive while it runs are unread. On a server with rooms,
+  an edit of an older message, or older messages moved into a thread,
+  does not make a room unread (on one without, an edit of an older
+  message counts). After a restart a room opens with the `new messages`
+  rule where you left off, and shows the mark for what came since. A room
+  you are added to while it runs is unread in full.
   When someone edits a message you have read so that it mentions you,
   the room shows the mention again and opens at that message, which
   stays unread until it has been on screen.

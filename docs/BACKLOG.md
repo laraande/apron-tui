@@ -225,25 +225,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   a test setting. A `fix/` PR through the fix lane (fix-brief); tests
   only.
 
-### The run audit reads `unset -f` as clearing a variable
-
-- **Kind:** bug
-- **What goes wrong:** `.claude/chain/audit_run.py`, at its `unset`
-  branch, drops every word after `unset` from the environment it
-  tracks, options included. So `unset -f GIT_DIR`, which removes only a
-  shell function, counts as clearing `GIT_DIR`, and git run after it in
-  a scratch worktree is taken as plain scratch git, unflagged.
-- **Where seen:** the code review of the PR that adopted the
-  shell-builtin test rule (docs/review/STANDARDS.md, "Scripts and
-  hooks"), 2026-12-12, on code already in `main`.
-- **Severity:** low. The audit is a tripwire, not the boundary
-  (docs/CHAIN.md, "Safety"), and the miss needs an agent to export a
-  `GIT_*` variable and then hide it on purpose.
-- **Fix:** `-f` clears nothing; `-v`, `-n` or no option clears the
-  named variable (bash; zsh's `-m` takes a pattern, so it names no
-  variable for sure); a test for each form
-  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
-
 ### A gap row at the memory limit offers a load that does nothing
 
 - **Kind:** bug
@@ -313,26 +294,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   start of a heredoc, keep matching from that `<` instead of rescanning
   from it, with no limit. A test for each form, checked against bash
   (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
-### Hand-check scenario m2.2h3 stops at the Preferences footer
-
-- **Kind:** bug
-- **What goes wrong:** `handcheck/m2.2h3.hc` expects the Preferences
-  footer `p pauses every server; m in the sidebar mutes a room.` on one
-  screen line (line 52). Since the footer gained the status key
-  (`712e733a`, "your status on the server's heading"), it reads `s on a
-  server's heading in the sidebar sets your status; p pauses every
-  server; m in the sidebar mutes a room.` and wraps after "every" in the
-  runner's pane, so the `see` never matches. The check fails and the
-  scenario's last four checks (the pause menu, "paused" in the status
-  bar, Resume all, help) never run.
-- **Where seen:** the hand check of `chore/ui-view-split` (#237),
-  2026-12-12; the same failure on `main` (a618586f). With the line cut
-  to `m in the sidebar mutes a room.` all 9 checks pass.
-- **Severity:** low: a hand check that always fails hides the four
-  checks after it; the app is fine.
-- **Fix:** a hand PR to `handcheck/m2.2h3.hc`: `see` a part of the
-  footer that cannot wrap at the runner's width (`m in the sidebar
-  mutes a room.`).
 
 ### The hand check can publish a host's domain wrapped after its short name
 
@@ -355,6 +316,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   report whose joined text holds the domain part of the full name after
   the placeholder. A hand PR (`tools/`).
 
+### Each room's first count at start rebuilds every saved cursor
+
+- **Kind:** bug
+- **What goes wrong:** when a tracked room settles at its first
+  recovery, the session calls `Config.SavedReads`, which
+  (`cmd/apron-tui/ui.go`, through `uiState.Reads` in `state.go`) takes
+  the state's lock and builds a new map of every saved room for the
+  user, parsing and checking each cursor, only for the one room that
+  settles. At start every tracked room settles, so the work is rooms x
+  rooms on the session goroutine (400 rooms: 160,000 parses). The
+  raise to your own newest message (`NewestFrom`) then walks the room's
+  messages outside the unread work count.
+- **Where seen:** the code review of the closed-app unread fix
+  (fix/closed-app-unread), 2026-12-12; not measured on the Pi.
+- **Severity:** low: a slower start with many rooms, most of all on the
+  Pi; counts are right.
+- **Fix:** fix lane, after a Pi measurement at start with many rooms:
+  take the map once per first recovery of an account and keep it until
+  the account changes, or give the hook the room id; count the
+  `NewestFrom` walk in the unread work bound.
+
 ### A failed write inside a server's `retry_after` wait skips the wait
 
 - **Kind:** bug
@@ -374,31 +356,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** end those paths with `l.retryLeft()` and `l.retryBrief`, as
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
-### Messages from while the app was closed get a divider but no unread mark
-
-- **Kind:** bug
-- **What goes wrong:** at start, a tracked room's first recovery counts
-  all it holds as read (`settle` in `internal/client/unread.go`), and
-  the cursor the last run saved places only the divider (`divFor` in
-  `internal/ui/state.go`). This is N96's interim answer, pinned by
-  `TestN96_SavedReadPlacesDividerOnly`: counting from the saved cursor
-  waits for M3's server read cursors. So messages posted after the saved
-  cursor while apron-tui was closed (after your own newest post there,
-  N128) show under "new messages" when you open the room, but the
-  sidebar never marks the room unread. The user decided (2026-12-12)
-  that this is a bug to fix before M3, not a rule to keep.
-- **Where seen:** 2026-12-12, #General on the public demo (aprond v11),
-  opened in a later run than the one that last read it: the run's
-  `r-set` had `"why":"first-recovery"`, `"count":0`; its `divider` had
-  `"why":"opened"`, `"unread":0`, and `"saved"` below `"r"`.
-- **Severity:** medium: the sidebar hides the messages that came
-  between runs, the main reason to look at it.
-- **Fix:** fix lane. Start a room's R at its saved cursor when that is
-  lower than what its first recovery would set, so the sidebar counts
-  those messages and the divider and the count agree. The saved cursors
-  live in `internal/ui` (`server.savedRead`), so the UI hands them to the
-  session before its rooms settle. N96 and its Tracker row change, and
-  `TestN96_SavedReadPlacesDividerOnly` with them.
 
 ## Before the first release
 

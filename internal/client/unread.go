@@ -8,11 +8,11 @@ import (
 )
 
 // Read cursors and unread counts (docs/DESIGN.md §4.5; slice M2.2f1). The
-// session keeps each room's read cursor R, here in memory only: M3.x reads
-// and sends the server's (activity), and M2.2f3 saves it for the divider
-// after a restart. The UI says when a room is read (Read); the session
-// counts what the store holds after R, and sends the counts as Unread
-// events when they change.
+// session keeps each room's read cursor R in memory: M3.x reads and sends
+// the server's (activity); M2.2f3 saves it, and a tracked room's R starts
+// at the cursor the last run saved (Config.SavedReads, N96). The UI says
+// when a room is read (Read); the session counts what the store holds
+// after R, and sends the counts as Unread events when they change.
 
 // Unread is a room's read cursor and what is unread after it. It is sent
 // when one of them changes, and once a room's R is known: for a tracked
@@ -60,6 +60,9 @@ type readState struct {
 	// settles it again (N96). joined: settled as a room joined while
 	// running, at 0 (joinedRead).
 	direct, joined bool
+	// readTo is the newest message a Read or a mark moved R to in this
+	// process, 0 for none: the saved start never goes below it (N96, F4).
+	readTo store.LogID
 	// sent is the Unread last sent; none before the first (hasSent).
 	sent    Unread
 	hasSent bool
@@ -77,6 +80,10 @@ type readState struct {
 	// ended: it rings once for what it holds (the user's decision in the
 	// M2.2f2 review).
 	joinRing bool
+	// savedRetry: the room settled from a saved cursor after its first
+	// recovery failed, so the recovery that ends it holds what came while
+	// apron-tui was closed, which rings nothing (N96, F3).
+	savedRetry bool
 }
 
 // Read says that the room is read up to message id (docs/DESIGN.md §4.5):
@@ -214,7 +221,7 @@ func (st *sessionState) markRead(room string) (to store.LogID, cleared, ok bool)
 		return 0, false, false
 	}
 	st.note("r-read", "room", room, "from", rs.r, "to", to, "why", "mark", "count", rs.count, "edited", len(rs.edited))
-	rs.read(to)
+	rs.userRead(to)
 	clear(rs.edited)
 	return to, cleared, true
 }
@@ -241,13 +248,19 @@ func (s *Session) takeReads() map[string]store.LogID {
 // why says what set it, for the read-state log, with more of the log
 // line's fields in more.
 func (st *sessionState) newRead(room string, r store.LogID, direct bool, why string, more ...any) *readState {
+	return st.setRead(room, r, direct, why, 0, more...)
+}
+
+// setRead is newRead for a room whose R a saved cursor may have set:
+// saved is that cursor, 0 for none, and goes in the log line (F7).
+func (st *sessionState) setRead(room string, r store.LogID, direct bool, why string, saved store.LogID, more ...any) *readState {
 	if st.reads == nil {
 		st.reads = map[string]*readState{}
 	}
 	rs := &readState{r: r, direct: direct}
 	st.reads[room] = rs
 	st.recount(room, rs, true)
-	st.note("r-set", append([]any{"room", room, "r", r, "why", why, "direct", direct, "count", rs.count, "mentions", rs.mentions}, more...)...)
+	st.note("r-set", append([]any{"room", room, "r", r, "why", why, "direct", direct, "count", rs.count, "mentions", rs.mentions, "saved", saved}, more...)...)
 	return rs
 }
 
@@ -344,6 +357,8 @@ func (st *sessionState) update(room string, rs *readState, id store.LogID) {
 // read moves R to id: what is at or below it no longer counts. A room
 // joined while running that was read is no longer a join (found by the
 // re-check of the review fixes). Edited mentions stay until drawn (N99).
+// It does not set readTo: only a Read or a mark does (userRead), not a
+// watermark moved up to the room's record (markRecord, N127).
 func (rs *readState) read(id store.LogID) {
 	rs.r, rs.joined = id, false
 	for k := range rs.counted {
@@ -351,6 +366,13 @@ func (rs *readState) read(id store.LogID) {
 			rs.drop(k)
 		}
 	}
+}
+
+// userRead is read for a Read or a mark: it also records readTo, the floor
+// of the saved start (N96, F4).
+func (rs *readState) userRead(id store.LogID) {
+	rs.read(id)
+	rs.readTo = max(rs.readTo, id)
 }
 
 // forgetRead forgets the room's R: the user left it, the account changed,
@@ -366,6 +388,12 @@ func (st *sessionState) forgetRead(room, why string) {
 // A room joined while running and not read since stays a join, its first
 // recovery having failed or not (found by the code review).
 func (st *sessionState) restartRead(room string) {
+	// N96, F5: the old log's ids do not fit the new one, so the saved
+	// cursor is not taken again in this process.
+	if st.restarted == nil {
+		st.restarted = map[string]bool{}
+	}
+	st.restarted[room] = true
 	delete(st.marks, room) // N96: taken again when the room is next first seen (F5)
 	delete(st.provisional, room)
 	if rs := st.reads[room]; rs != nil && rs.joined {
@@ -531,12 +559,15 @@ func (st *sessionState) resetReads() {
 	clear(st.provisional)
 	clear(st.joined)
 	clear(st.listedRooms)
+	// st.restarted stays: the log is the server's, not the account's, and
+	// the new account's cursor for a restarted room was saved against the
+	// old log (N96, F5).
 	tracked := 0
 	for _, room := range slices.Sorted(maps.Keys(st.reads)) {
 		if st.reads[room].direct {
 			st.reads[room] = &readState{direct: true, counted: map[store.LogID]forYou{}}
 			st.readsYou = "" // count again for the new user_id
-			st.note("r-set", "room", room, "r", 0, "why", "account-change", "direct", true)
+			st.note("r-set", "room", room, "r", 0, "why", "account-change", "direct", true, "saved", 0)
 		} else {
 			delete(st.reads, room)
 			tracked++
@@ -555,7 +586,8 @@ func (st *sessionState) resetReads() {
 // count (found by the spec review). A room that was direct, and has
 // messages that came live unread, keeps them unread: R goes just below
 // the oldest of them. A room joined while running (joinedRead) starts at
-// 0, or at what was read of it while direct.
+// 0, or at what was read of it while direct. R goes lower, to the cursor
+// the last run saved, when there is one below it (savedStart).
 func (st *sessionState) settle(room string) {
 	rs := st.reads[room]
 	// N99: the edited mentions of a direct room stay when it is settled,
@@ -565,8 +597,15 @@ func (st *sessionState) settle(room string) {
 		edited = rs.edited
 	}
 	keep := func(nrs *readState) {
-		if len(edited) > 0 {
-			nrs.edited = edited
+		// Only those at or below R: one above it, as a saved cursor can
+		// leave one, is counted by the count from R (F2).
+		for id := range edited {
+			if id <= nrs.r {
+				if nrs.edited == nil {
+					nrs.edited = map[store.LogID]bool{}
+				}
+				nrs.edited[id] = true
+			}
 		}
 	}
 	if st.joined[room] {
@@ -608,7 +647,43 @@ func (st *sessionState) settle(room string) {
 	} else if rs != nil {
 		r = max(r, rs.r)
 	}
-	keep(st.newRead(room, r, false, why, "failed", failed))
+	// N96 (changed 2026-12-12): what the last run saved as read starts the
+	// count, so messages that came while apron-tui was closed are unread.
+	var readTo store.LogID
+	if rs != nil {
+		readTo = rs.readTo
+	}
+	start, saved := st.savedStart(room, r, readTo)
+	if start > 0 {
+		r = start
+	}
+	nrs := st.setRead(room, r, false, why, saved, "failed", failed)
+	nrs.savedRetry = failed && saved > 0
+	keep(nrs)
+}
+
+// savedStart is where a saved cursor starts the room's count below r (the
+// R settle would use otherwise), or 0 for none, and the cursor itself
+// (what the log line says, F7): the cursor the UI's saved state gives for
+// the room, raised to your newest message held with an id above it and at
+// or below r (N128). None (0, 0) when there is no saved cursor, the start
+// would not be below r, or the room's log started over in this process
+// (N96, N3). The start is never below readTo, what a Read or a mark moved the
+// room's R to in this process: a process that saves no state keeps the
+// file's cursor for the whole run (F4).
+func (st *sessionState) savedStart(room string, r, readTo store.LogID) (start, saved store.LogID) {
+	if st.savedReads == nil || st.userID == "" || st.restarted[room] {
+		return 0, 0
+	}
+	sv := st.savedReads(st.userID)[room]
+	if sv <= 0 || sv >= r {
+		return 0, 0
+	}
+	start = max(sv, readTo, st.store.NewestFrom(room, st.userID, sv, r))
+	if start >= r {
+		return 0, 0
+	}
+	return start, sv
 }
 
 // syncUnread applies the reads the UI made, counts again what changed,
@@ -643,7 +718,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	for room, id := range s.takeReads() {
 		if rs := st.reads[room]; rs != nil && id > rs.r {
 			st.note("r-read", "room", room, "from", rs.r, "to", id)
-			rs.read(id)
+			rs.userRead(id)
 		}
 	}
 	marked := s.applyMarks(st)
@@ -723,9 +798,10 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 // after a reconnect, ended with more mentions, or more messages, counted
 // than when it started (docs/DESIGN.md §8.11): its records do not ring one
 // by one. A first recovery rings nothing, what it brings being read
-// (N96), but for a room joined while running, whose first load rings
-// once for what it holds (the user's decisions in the M2.2f2 review). A
-// room whose recovery stopped without ending (it lost its track: a
+// (N96), nor does the retry of a first recovery that failed, for a room
+// that settled from a saved cursor (F3); but a room joined while running
+// has a first load that rings once for what it holds (the user's
+// decisions in the M2.2f2 review). A room whose recovery stopped without ending (it lost its track: a
 // connection without history or without a listing) ends it there: a stale
 // start would ring later for what rang live (found by the reviews).
 func (st *sessionState) missed(emit func(Event)) {
@@ -741,7 +817,13 @@ func (st *sessionState) missed(emit func(Event)) {
 		case t == nil || t.phase == PhaseLive || t.phase == PhaseFailed:
 			if rs.recovering {
 				rs.recovering = false
-				st.ringMissed(room, rs, rs.recMentions, rs.recCount, emit)
+				if rs.savedRetry {
+					// The retry of a failed first recovery (F3): it
+					// rings nothing, and ends the case once it is live.
+					rs.savedRetry = t == nil || t.phase != PhaseLive
+				} else {
+					st.ringMissed(room, rs, rs.recMentions, rs.recCount, emit)
+				}
 			}
 		case !rs.recovering:
 			rs.recovering, rs.recMentions, rs.recCount = true, rs.mentions, rs.count

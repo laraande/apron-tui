@@ -506,9 +506,11 @@ Per room, `R` is my read cursor, a `message_id`:
 - When no `R` is known for a room (a new account, and a server that keeps no
   cursors), there is nothing to hold back: the first attended view of the
   room's newest message sets `R`. Until M3.x reads the server's cursor, no
-  room has an `R` at start (N96): what a tracked room holds after its first
-  recovery of the process counts as read, so `R` starts at its newest
-  message; a direct room starts at its watermark (fix-thread-edit-unread): the
+  room has an `R` from the server at start (N96): a tracked room's `R`
+  starts at the cursor the last run saved when that is below its newest
+  message (below), and otherwise what it holds after its first recovery
+  of the process counts as read, so `R` starts at its newest message; a
+  direct room starts at its watermark (fix-thread-edit-unread): the
   newest position known when the session first sees it (its
   `latest_log_id`, or the newest message held when that is greater), fixed
   then, so what it held then, and an edit or a move of such a message
@@ -520,11 +522,21 @@ Per room, `R` is my read cursor, a `message_id`:
   membership change, or a later listing that names a room the account's
   listings and joins have not named, as after a reconnect) starts at `R`
   0: all it holds counts as unread. M2.2f3 saves `R` (state.json's
-  `read`, D§6.2) to place the divider after a restart, not to count: a
-  room opens with the divider after the saved `R` when that is below the
-  `R` it starts at, or after your newest message past it that the pane
-  holds (N128: you posted it from another client, so you read up to it;
-  the count does not change), and once its newest message is drawn in view, the
+  `read`, D§6.2). Since fix-closed-app-unread (the user's decision,
+  2026-12-12) the saved `R` also starts the count: a tracked room's `R`
+  starts at the lower of the `R` above and the saved one, raised to your
+  newest message after it that the room holds and that is at or below the
+  `R` above (N128: you posted it from another client, so you read up to
+  it); messages that came while apron-tui was closed count as unread, as
+  a lower bound when the room does not hold all of them. Config.SavedReads
+  gives the UI's saved cursors to the session; it is not set for `tail`.
+  A room whose log started over in this process (N3) never takes a saved
+  cursor again, and an account change takes the new user_id's. Settling
+  from a saved cursor rings nothing, as a first recovery rings nothing.
+  The divider keeps its rule: a room opens with it after the saved `R`
+  when that is below the `R` the session has, or after your newest
+  message past it that the pane holds (N128); with `R` at the saved
+  start, it sits at `R`. Once its newest message is drawn in view, the
   saved `R` moves there, though `R` itself does not move.
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view

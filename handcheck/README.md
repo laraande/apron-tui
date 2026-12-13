@@ -208,10 +208,10 @@ scenario.
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
 | `type TEXT` | types text as it is, in one write: `type "a\nb\n"` is what a terminal without bracketed paste sends for a paste |
-| `see TEXT` | the pane shows TEXT |
+| `see TEXT` | the pane shows TEXT on one row: text that wraps at the pane's width never matches |
 | `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
 | `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |
-| `see-not TEXT` | the pane does not show TEXT, and still does not a second later |
+| `see-not TEXT` | the pane does not show TEXT on one row, and still does not a second later |
 | `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
 | `status TEXT`, `status none` | the terminal holds apron-tui's program status record (OSC 7501, id `unread`, as `rex block call program_status` shows it): done, from apron-tui, saying TEXT; or none (waits to be sure, as `see-not`) |
 | `pause` | waits for Enter, to look at the panes |

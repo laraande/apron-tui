@@ -192,10 +192,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
-| N96 | Where the read cursor starts without a saved or server cursor | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerOnly`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
+| N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered` | open, interim; revisit with M3 |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1) |
@@ -227,6 +227,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
 | N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N130 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN130_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
+| N131 | A saved cursor below a room's first page: no fill at start | ours | M2 | `TestN131_SavedCursorBelowFirstPageIsNotFilledAtStart` | open, interim; found in the fix-closed-app-unread reviews, 2026-12-13; (a) a known limit |
+| N132 | The saved cursors of a user_id the UI has not copied yet | ours | M2 | `TestN132_NewUserIDHasNoSavedCursorsYet` | open, interim; found in the fix-closed-app-unread reviews, 2026-12-13; (a) a known limit |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2428,7 +2430,8 @@ the end of the wait, recovers the room by itself. The row said
 ### N96. Where the read cursor starts without a saved or server cursor (design §4.5; §4.6)
 
 Until M3.x reads and sends the server's read cursor (`activity`, §4.6),
-apron-tui keeps `R` itself, in memory. At each start no room has one.
+apron-tui keeps `R` itself, in memory. At each start no room has one from
+the server; the cursor the last run saved starts a tracked room's (below).
 Design §4.5 says what moves a missing `R` (the first attended view of the
 newest message), not what counts as unread before that. Counting the whole
 history would mark every room unread at each start; counting nothing would
@@ -2469,10 +2472,23 @@ hide what arrives while the program starts.
   after the change gets its watermark from the new listing. A change of user_id on the same account (N70) counts
   again for the new one only: your messages under the old one count as
   unread after `R`. A message moved in (§4.4) with an id at or below `R`
-  is not unread. M2.2f3 saves `R` for the divider after a restart, not
-  for counting: counting from the saved `read` waits for M3's read cursor
-  sync, as the web client counts from a read position only where the
-  server keeps cursors (§4.6). A room that no record has named when its first
+  is not unread. M2.2f3 saves `R` (state.json's `read`). Changed by the
+  user on 2026-12-12 (fix-closed-app-unread): the saved cursor starts the
+  count as well as placing the divider. A tracked room's `R` starts at the
+  lower of the `R` above and the saved one (`Config.SavedReads`, the UI's
+  saved state for the signed-in user_id), raised to your newest message
+  after it at or below the `R` above (N128). Messages that came while
+  apron-tui was closed count as unread, as a lower bound when the room
+  does not hold all of them; settling rings nothing (a first recovery
+  rings nothing; nor does the retry of a failed first recovery). The start
+  is never below what a Read or a mark moved the room's `R` to in this
+  process (an instance that saves nothing keeps the file's cursor for the
+  whole run). A room whose log restarted (N3) in this process never takes
+  a saved cursor again, an account change included; an account change
+  takes the new user_id's for the other rooms.
+  The earlier interim, "counting waits for M3's read cursor sync", is
+  dropped; M3 still reads the server's cursor (§4.6). A room that no
+  record has named when its first
   change is counted (a thread whose moved snapshots come in its parent's
   history, §4.3.1 and §4.4, with no listing or `updated` before; N127)
   takes its watermark then: the newest message held, as the web client
@@ -2511,9 +2527,10 @@ hide what arrives while the program starts.
   gap), it does not run, and the count stays a lower bound until the user
   loads the gap (the user, 2026-12-10; `TestFillStopsAtGap`).
 - Since M2.2f3 the UI saves `R` in state.json (`read`), and the next
-  start places a room's divider after it without counting: the room opens
-  with `new messages` where the last run read to, and no mark. Once its
-  newest message is drawn in view, the saved `R` moves there.
+  start places a room's divider after it: the room opens with `new
+  messages` where the last run read to. Since fix-closed-app-unread the
+  session counts from it too (above), so the room shows its mark. Once
+  its newest message is drawn in view, the saved `R` moves there.
 - Evidence for the revisit: the read-state log (`reads.log`, README
   "Files") records each `R` set and why, what a direct room counts, each
   divider placed and each cursor saved, across runs.
@@ -2538,7 +2555,16 @@ hide what arrives while the program starts.
   `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`,
   `TestN96_LeftUntrackedRoomForgetsR`,
   `TestN96_JoinedRoomReadThenRestartedIsRead`,
-  `TestN96_SavedReadPlacesDividerOnly` (ui), `TestFillForUnread`
+  `TestN96_SavedReadPlacesDividerAndMark` (ui),
+  `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`,
+  `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`,
+  `TestN96_SavedReadFailedRecovery`,
+  `TestN96_SavedReadFailedThenRetryRingsNothing`,
+  `TestN96_SavedReadNeverBelowThisProcessReads`,
+  `TestN96_SavedReadNotForJoinOrReconnect`,
+  `TestN96_SavedReadRestartAndAccountChange`,
+  `TestN96_UISessionGetsSavedReads` (cmd), `TestReadLogSavedCursor`,
+  `TestFillForUnread`
   (`joined`, `none`: the step 7 target), `TestFillStopsAtGap`,
   `TestN96_DirectRoomEditOfOlderMessageIsRead`,
   `TestN96_DirectStartMovedOlderMessageIsRead`,
@@ -2640,6 +2666,7 @@ mention of me is not counted, and is not shown as a mention.
   `TestN99_LateSelectionEndsWithOnlyEditedMention`,
   `TestN99_ReadKeepsEditedMentionCount` (ui),
   `TestN99_EditedMentionInDirectRoomSurvivesOpening`,
+  `TestN99_EditedMentionAboveSavedCursorCountsOnce`,
   `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`,
   `TestN99_EditedMentionAsFirstChangeOfDirectRoom`,
   `TestN99_EditedMentionSurvivesSettleJoined`,
@@ -2671,8 +2698,9 @@ that was away for a while rings for when it comes back.
   apply, and the chosen triggers (`notify_about`) decide (replies stay
   out: their target may not be held). The first load of a room joined
   while running rings once for what it holds (N96 counts it all unread).
-  The first load of a room at start rings nothing: it counts as read
-  (N96). A recovery cut short by losing its track (a connection without
+  The first load of a room at start rings nothing: it counts as read,
+  or as unread from the saved cursor (N96), and rings nothing either way.
+  A recovery cut short by losing its track (a connection without
   history or without a listing) ends there, so that it does not ring
   later for what rang live meanwhile (found by the reviews). Pause, `dnd`
   and room mutes that the server sends silence these too (§4.5).
@@ -3520,6 +3548,45 @@ M2.4c spec review.
   messages read downward in one room without reaching the bottom.
 - Code: `internal/store/limits.go` (`trimMiddle`).
 - Tests: `TestN130_ReadingDownThroughGapFallsBackToInterim`.
+
+### N131. A saved cursor below a room's first page: no fill at start (D§6.4 step 7)
+
+The fill for unread counts (step 7) pages back to `R + 1` so that a count
+is exact, for a room whose `R` is known when its recovery completes. At a
+room's first recovery of the process `R` is not set yet (`settle` runs
+after it), and `Config.SavedReads` is not consulted by the fill, so a
+saved cursor below the first page gives a lower bound (`Lower`, the
+`(n+)` mark) and no older page is requested; a recovery after the first
+(a reconnect) pages back to the cursor, and the count becomes exact then.
+Found in the fix-closed-app-unread spec and code reviews, 2026-12-13.
+
+- Question (ours): (a) accept it: the first recovery after a start does
+  not fill, the count is exact from the next recovery on; (b) give the fill
+  the saved start at a first recovery, as it takes `Positions` for `tail`.
+- Interim (a), the simplest. Room `e` of `TestN96_SavedReadStartsCount`
+  pins the lower bound. Option (b) changes what that test expects: the
+  user decides.
+- Code: `internal/client/paging.go` (`fillTarget`).
+- Tests: `TestN131_SavedCursorBelowFirstPageIsNotFilledAtStart`.
+
+### N132. The saved cursors of a user_id the UI has not copied yet (D§5.7 step 1; N70)
+
+The session takes the cursors of its current user_id at each settle
+(`Config.SavedReads`). The same account under a new user_id (N70) has none
+saved until the UI copies the old one's (`loadState`, on the UI's
+goroutine, when it handles the sign-in), which may come after the session's
+first recovery settles; an instance that saves nothing never copies them.
+Its rooms then start at their newest message, as before the fix, and the
+messages from between runs show no mark. Found in the fix-closed-app-unread
+code review, 2026-12-13.
+
+- Question (ours): (a) accept it, a new user_id is rare; (b) the session
+  waits for the UI's copy, or asks the old user_id's cursors too.
+- Interim (a), the simplest. The brief says to stop if N70 seems to need the
+  old user_id's cursors at settle; this takes no cursors from it.
+- Code: `internal/client/unread.go` (`savedStart`), `internal/ui/state.go`
+  (`loadState`).
+- Tests: `TestN132_NewUserIDHasNoSavedCursorsYet`.
 
 
 ## Closed

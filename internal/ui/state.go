@@ -20,8 +20,9 @@ func (s *server) note(msg string, args ...any) {
 // The saved state (docs/DESIGN.md §6.2, §8.4; slice M2.2f3): the room
 // current in the last run comes back as current, and each room's read
 // cursor places its "new messages" divider when it opens, as where you
-// read to last time. Counts start as before (N96): what a room holds at
-// start counts as read.
+// read to last time. The same cursor starts the room's count in the
+// session (Config.SavedReads, N96; fix-closed-app-unread): what came while
+// apron-tui was closed is unread.
 
 // loadState reads server i's saved state for its user, once signed in
 // (prev is the user_id before; same: the same account under a new one,
