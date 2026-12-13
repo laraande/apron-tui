@@ -10,3 +10,4 @@
 - 8 dropped [message-states-wrong-measure]: commit 2's message says 255 lines for a 250-line function (the PR description is fixed)
 - 9 fixed [refactor-reorders-calls-reading-clock]: selectionHints asked selOut before selRetry, the reverse of the old order (both sync the pane's rows)
 - 10 fixed [list-names-rule-reads-complete]: status's doc left out the open question, which askStatus draws
+- 11 dropped [reflowed-paragraph-left-over-long]: two rewrapped comments in statusbar.go (fitStatus's and heldHint's docs) have ragged lines
