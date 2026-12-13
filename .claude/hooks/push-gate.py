@@ -711,16 +711,16 @@ def gate_mcp(tool, inp):
 
 
 def gate_bash(cmd, d, depth=0):
-    # sh joins a backslash-newline with no space (pr-gate leaves one);
-    # pr_gate.normalize would join an escaped backslash too; drop heredoc
-    # bodies with its strip_heredocs, keeping the rest of each opening line
-    # (`cat <<EOF | gh pr merge 5`), and refusing as unparsed a heredoc
-    # word it can't read
-    cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+    # pr_gate.strip_heredocs joins backslash line breaks as sh does (not
+    # in a quoted heredoc's body or a comment) and drops heredoc bodies,
+    # keeping the rest of each opening line (`cat <<EOF | gh pr merge 5`),
+    # and refuses as unparsed a heredoc word it can't read
     try:
         cmd = pr_gate.strip_heredocs(cmd)
     except ValueError as e:
-        # wider than the rule below: a hidden body may hold any git or gh call
+        # wider than the rule below: a hidden body may hold any git or gh
+        # call; every line break joined, so a word split by one is seen
+        cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
         if MENTION.search(cmd) or re.search(r"\b(push|merge)\b", cmd, re.IGNORECASE):
             block("could not parse the command (%s); refusing a command that may push or merge." % e)
         return

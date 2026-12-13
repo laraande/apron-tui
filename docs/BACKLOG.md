@@ -305,30 +305,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   text names a longer host it starts, with a test for an allowed and a
   refused host cut that way. A hand PR (`tools/`).
 
-### The gates join backslash line breaks in heredocs as bash doesn't
-
-- **Kind:** bug
-- **What goes wrong:** the push, PR and approve gates join every
-  backslash-newline before they drop heredoc bodies
-  (`pr_gate.normalize`, `push-gate.py`'s and `approve-gate.py`'s own
-  join), also in the body of a heredoc whose word is quoted, where bash
-  joins nothing. A body line ending in `\` then swallows the end line
-  (`cat <<'EOF'` / `x\` / `EOF` / `git push --force origin main` /
-  `EOF`): the gate drops the push as body, and bash runs it. And
-  pr-gate joins with a space where bash joins with nothing, so in an
-  unquoted heredoc an end line split as `E\` / `OF` is the end in
-  bash, but pr-gate reads `E OF` and drops a `gh pr create` after it.
-- **Where seen:** while fixing `fix/gates-heredoc-ends` (2026-12-13),
-  on code already in `main`; checked with push-gate.sh and bash 3.2,
-  not seen in a run. The pr-gate case: the code review of that branch.
-- **Severity:** medium: a gate that should refuse a push lets it
-  through, though only after a quoted heredoc with a body line that
-  ends in a backslash, or (pr-gate) an end line split by one.
-- **Fix:** a hand PR (`.claude/hooks/`): join backslash line breaks
-  while reading heredocs, as the audit's `_strip_heredocs` does: not in
-  a quoted heredoc's body, and in an unquoted one's with nothing
-  between, so that the joined line is the end when it equals the word.
-
 ### The gates misread a `)` that closes no group inside `$(...)`
 
 - **Kind:** bug

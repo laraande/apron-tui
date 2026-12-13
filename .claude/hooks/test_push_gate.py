@@ -383,6 +383,35 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertAllowed(self.bash(cmd), cmd)
 
+    def test_joins_backslash_line_breaks_as_bash_does(self):
+        # In a quoted heredoc's body a backslash joins nothing; in an
+        # unquoted one's it joins with nothing between, and the joined
+        # line ends the body when it equals the word (<<-: the first
+        # line's tabs dropped). A comment's backslash joins nothing.
+        for cmd in (
+            "cat <<'EOF'\nx\\\nEOF\ngit push origin HEAD:main\nEOF",
+            'cat <<"EOF"\nx\\\nEOF\ngit push origin HEAD:main\nEOF',
+            "cat <<\\EOF\nx\\\nEOF\ngit push origin HEAD:main\nEOF",
+            "cat <<EOF\nE\\\nOF\ngit push origin HEAD:main\nEOF",
+            "cat <<-EOF\n\tE\\\nOF\ngit push origin HEAD:main\nEOF",
+            "cat <<EOF\nx\\\\\nEOF\ngit push origin HEAD:main\nEOF",
+            "# note \\\ngit push origin HEAD:main",
+            "git push origin HEAD:ma\\\nin",
+            # a join read before the line: it completes an opener or a $(
+            "cat <<EO\\\nF\nbody\nEOF\ngit push origin HEAD:main",
+            "x=$\\\n(git push origin HEAD:main)",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "cat <<EOF\nx\\\nEOF\ngit push --force origin main\nEOF",
+            "cat <<-EOF\n\tE\\\n\tOF\ngit push --force origin main\nEOF",
+            "echo 'a\\\nb' && cat <<EOF\ngit push --force origin main\nEOF",
+            "cat <<EO\\\nF\ngit push --force origin main\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(self.bash(cmd), cmd)
+
     def test_refuses_a_heredoc_it_cannot_end(self):
         # No end line (a << in arithmetic, `EOF)` that bash ends in $()),
         # an opening line a quote, $( or ` carries on, $'...' quoting,

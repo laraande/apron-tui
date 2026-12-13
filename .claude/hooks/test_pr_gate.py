@@ -114,6 +114,19 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_joins_backslash_line_breaks_as_bash_does(self):
+        # As push-gate: no join in a quoted heredoc's body or a comment;
+        # in an unquoted body and in commands, a join with nothing between.
+        for cmd in (
+            "cat <<'EOF'\nx\\\nEOF\ngh pr ready\nEOF",
+            "cat <<EOF\nE\\\nOF\ngh pr ready\nEOF",
+            "# note \\\ngh pr ready",
+            "gh pr cre\\\nate --fill",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        self.assertAllowed("cat <<EOF\nx\\\nEOF\ngh pr ready\nEOF")
+
     def test_refuses_a_heredoc_it_cannot_end(self):
         for cmd in (
             'cat <<A"B"\nx\nAB\ngh \\\npr create --title t --body b\nA',
