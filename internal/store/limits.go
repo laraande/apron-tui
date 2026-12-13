@@ -96,17 +96,21 @@ func (s *Store) Bytes() int64 { return s.bytes }
 type viewState struct {
 	set      bool
 	room     string
-	keep     LogID
+	keep, hi LogID
 	atBottom bool
 }
 
 // SetView tells the store which room's pane is in view, for eviction: keep
 // is the least message_id that the viewport and one page around it need,
-// and atBottom whether the pane shows the newest message. Keep 0 is the
-// newest EvictKeep messages at the bottom, and all of them elsewhere. The view
-// also marks the room used, for "least recently viewed" (docs/DESIGN.md
-// §4.6). A room that comes into view may load older messages again.
-func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
+// hi the message_id of the last message within two pane heights below the
+// view (0 for none), and atBottom whether the pane shows the newest
+// message. Keep 0 is the newest EvictKeep messages at the bottom, and all
+// of them elsewhere. Scrolled back past a limit, a room on a server with
+// history keeps the messages from keep to hi and its newest, and drops the
+// middle (trimMiddle; N92, slice M2.4c B7). The view also marks the room
+// used, for "least recently viewed" (docs/DESIGN.md §4.6). A room that
+// comes into view may load older messages again.
+func (s *Store) SetView(roomID string, keep, hi LogID, atBottom bool) {
 	r := s.room(roomID)
 	if !s.view.set || s.view.room != roomID {
 		r.limited = false
@@ -116,7 +120,7 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 	}
 	s.clock++
 	r.used = s.clock
-	s.view = viewState{set: true, room: roomID, keep: keep, atBottom: atBottom}
+	s.view = viewState{set: true, room: roomID, keep: keep, hi: hi, atBottom: atBottom}
 	if atBottom {
 		s.grown[roomID] = true // the count limit applies again
 	}
@@ -126,7 +130,9 @@ func (s *Store) SetView(roomID string, keep LogID, atBottom bool) {
 // old one kept: another room, the bottom, or a higher keep (keep 0 away
 // from the bottom keeps all). Scrolling back keeps more, and does not
 // start a stuck store's passes again (found by the M2.2d3 spec review:
-// every scroll key ran all the steps).
+// every scroll key ran all the steps); nor does a lower hi, though the
+// middle trim of step 5 may then cut more: that waits until the budget
+// grew by a further 1/64 (N38).
 func freesMore(old viewState, room string, keep LogID, atBottom bool) bool {
 	switch {
 	case !old.set || old.room != room || old.atBottom != atBottom:
@@ -167,8 +173,9 @@ func (s *Store) SetJoined(roomID string, joined bool) {
 
 // CanLoadOlder reports whether a room may load older messages: false once it
 // holds RoomMessagesMax messages, or after Evict trimmed it while it was in
-// view, until it comes into view again. The UI then shows "memory limit
-// reached; older messages are not kept" (docs/DESIGN.md §4.6).
+// view, until it comes into view again. The room's older row then reads
+// "earlier messages · memory limit reached" and asks nothing
+// (docs/DESIGN.md §4.6, slice M2.4c B5).
 func (s *Store) CanLoadOlder(roomID string) bool {
 	r := s.rooms[roomID]
 	return (r == nil || !r.limited) && len(s.homed[roomID]) < s.lim.RoomMessagesMax
@@ -179,8 +186,8 @@ type EvictReport struct {
 	Trimmed []string // rooms whose old end was trimmed, sorted
 	Dropped []string // rooms whose record was dropped, sorted
 	// ViewLimited is true when the room in view had to be trimmed: loading
-	// older stops (CanLoadOlder) with the notice "memory limit reached;
-	// older messages are not kept".
+	// older stops (CanLoadOlder), and its older row says "memory limit
+	// reached".
 	ViewLimited bool
 	// Over is true when the store is still past RecordBytes after every
 	// step (N38): what is left is not evictable without breaking I1, such
@@ -197,7 +204,8 @@ type EvictReport struct {
 //
 //   - a room past RoomMessages is trimmed to RoomMessagesKeep, when its
 //     pane is at the bottom or not in view, or past RoomMessagesMax when
-//     it is scrolled back (N92);
+//     it is scrolled back: there, on a server with history, the middle
+//     goes (trimMiddle), else it is trimmed as at the bottom (N92);
 //   - past Rooms rooms, rooms that are not joined, not tracked, and not in
 //     view go entirely, least recently viewed first;
 //   - past RecordBytes: 1. rooms not in view, least recently viewed first,
@@ -207,7 +215,8 @@ type EvictReport struct {
 //     messages that are not loaded and that lie in no segment go, then the
 //     messages of rooms in direct mode that are not in view (session
 //     scrollback; a room that is not joined goes entirely); 5. the room in
-//     view scrolled back, as at the bottom (N92). The steps stop
+//     view scrolled back: its middle (trimMiddle), else as at the bottom
+//     (N92). The steps stop
 //     at 9/10 of the budget, so the next frames do not start again. When a
 //     pass ends still over (EvictReport.Over, N38), the next passes skip the
 //     budget until it grew by a further 1/64, so a stuck store does not
@@ -236,6 +245,18 @@ func (s *Store) evictCounts(rep *EvictReport) {
 		back := s.inView(id) && !s.view.atBottom
 		if back && len(s.homed[id]) <= s.lim.RoomMessagesMax {
 			continue // scrolled back: kept, up to RoomMessagesMax
+		}
+		if back {
+			// N92: past RoomMessagesMax scrolled back, the middle goes on a
+			// server with history (slice M2.4c); else the interim rule.
+			switch s.trimMiddle(id, s.lim.RoomMessagesKeep) {
+			case middleWait:
+				continue // B9: tried again at the next Evict, still grown
+			case middleDone:
+				delete(s.grown, id)
+				rep.Trimmed = append(rep.Trimmed, id)
+				continue
+			}
 		}
 		delete(s.grown, id)
 		if len(s.homed[id]) > s.lim.RoomMessages && s.trimNewest(id, s.lim.RoomMessagesKeep) {
@@ -380,9 +401,119 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 	// process without bound. Last: what is being read goes only when
 	// nothing else frees enough (found by the re-check of the M2.2d3
 	// fixes).
-	if over() && s.view.set && !s.view.atBottom && s.trimNewest(s.view.room, s.lim.EvictKeep) {
-		s.viewLimited(rep)
+	// On a server with history its middle goes, the view kept (N92's
+	// target, slice M2.4c B6); while its recovery or a page load runs,
+	// nothing, and the pass reports Over (B9, N38).
+	if !over() || !s.view.set || s.view.atBottom {
+		return
 	}
+	switch s.trimMiddle(s.view.room, s.lim.EvictKeep) {
+	case middleDone:
+		rep.Trimmed = append(rep.Trimmed, s.view.room)
+	case middleNo:
+		if s.trimNewest(s.view.room, s.lim.EvictKeep) {
+			s.viewLimited(rep)
+		}
+	}
+}
+
+// middle is what trimMiddle did.
+type middle int
+
+const (
+	middleNo   middle = iota // not for this room: the interim rule runs (N92)
+	middleWait               // a recovery or page load runs: nothing trimmed (B9)
+	middleDone               // the middle went
+)
+
+// trimMiddle is N92's target (slice M2.4c B6–B8): the room in view,
+// scrolled back, in covered mode on a server with history (tracked, not
+// failed), keeps its view part, the messages with message_id from keep to
+// the view's hi, and its newest n messages by winning log_id (trimNewest's
+// order), and drops what lies between: every message homed in the room
+// with message_id above hi and winning log_id in the cut, with the
+// reaction sets in the room's log there of messages it no longer holds,
+// and the marks there. The coverage loses the cut range, as an ordinary gap
+// row that loads again (DESIGN §6.4 LoadGap): the segment it falls in
+// splits, segments wholly inside go. A message of the view part stays with
+// its sets though its snapshot or a set lies in the cut: the cut claims
+// nothing, so I1 holds. N129: one shown only by its winning log_id, in the
+// cut (its message_id in no segment left), hides until the gap loads
+// again, a known limit. The cut stops below C, so the tip keeps its Hi;
+// it does not set limited.
+//
+// More than MaxSegments segments after the cut: those wholly older than
+// keep are trimmed first (Trim to keep, B8). It reports middleNo, and
+// trims nothing, where the interim rule runs: another room or mode, no hi,
+// nothing between the parts (N130: also once reading down through the gap
+// piled up messages below keep), or still too many segments; middleWait while
+// a recovery or page load of the room runs (B9).
+func (s *Store) trimMiddle(roomID string, n int) middle {
+	r, v := s.rooms[roomID], s.view
+	if r == nil || !s.inView(roomID) || v.atBottom || !s.cfg.History || !r.mode.tracked || r.mode.failed ||
+		len(r.cov) == 0 || v.hi == 0 || v.hi < v.keep {
+		return middleNo
+	}
+	if r.recovering || r.loading {
+		return middleWait
+	}
+	hm := s.homed[roomID]
+	if len(hm) <= n {
+		return middleNo
+	}
+	logs := make([]LogID, 0, len(hm))
+	for _, m := range hm {
+		logs = append(logs, m.Log)
+	}
+	slices.SortFunc(logs, func(a, b LogID) int { return cmp.Compare(b, a) })
+	// The newest part is above logs[n] (trimNewest); the cut ends below
+	// it, and below C.
+	lo, hi := v.hi+1, min(logs[n], r.cov[len(r.cov)-1].Hi-1)
+	cut := func(id LogID, m *Message) bool { return id > v.hi && m.Log >= lo && m.Log <= hi }
+	between := false
+	for id, m := range hm {
+		between = between || cut(id, m)
+	}
+	if lo > hi || !between {
+		return middleNo // the parts meet: nothing between them
+	}
+	cov := r.cov.cut(lo, hi)
+	old := len(cov) > MaxSegments
+	if old {
+		kept := 0
+		for _, g := range cov {
+			if g.Hi >= v.keep {
+				kept++
+			}
+		}
+		if kept > MaxSegments {
+			return middleNo
+		}
+		s.Trim(roomID, v.keep) // B8: the older row takes their place
+	}
+	for id, m := range hm {
+		if cut(id, m) {
+			s.trimMessage(roomID, id, m)
+		}
+	}
+	for id, st := range s.reax {
+		if s.msgs[id] != nil {
+			continue // a message held keeps its sets
+		}
+		for uid, set := range st.sets {
+			if set.room == roomID && set.log >= lo && set.log <= hi {
+				delete(st.sets, uid)
+				s.bytes -= set.size
+			}
+		}
+		if len(st.sets) == 0 {
+			delete(s.reax, id)
+			s.bytes -= st.size()
+		}
+	}
+	r.dropMarks(func(m Row) bool { return m.key.pos >= lo && m.key.pos <= hi })
+	r.cov = r.cov.cut(lo, hi)
+	return middleDone
 }
 
 // viewLimited reports a trim of the room in view: loading older stops.
@@ -505,6 +636,17 @@ func (s *Store) dropMembers(r *room) {
 		s.bytes -= ms.size
 	}
 	r.list, r.listSet, r.listPos, r.listBytes, r.mships = nil, false, 0, 0, nil
+}
+
+// SetLoading records whether a page load of the room runs (sent, or in
+// a short retry_after wait): the middle trim waits meanwhile (N92, slice
+// M2.4c B9), since a load extends a segment page by page and a cut in
+// that segment between two pages would break it. The session sets it for
+// the room in view before each Evict.
+func (s *Store) SetLoading(roomID string, loading bool) {
+	if r := s.rooms[roomID]; r != nil {
+		r.loading = loading
+	}
 }
 
 // SetRecovering records whether a recovery of the room is running

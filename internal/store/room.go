@@ -34,6 +34,7 @@ type room struct {
 	limited bool   // Evict trimmed it in view: no loading older (CanLoadOlder)
 
 	recovering bool // a recovery runs (SetRecovering)
+	loading    bool // a page load runs (SetLoading)
 }
 
 type membership struct {

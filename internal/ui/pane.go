@@ -182,6 +182,13 @@ func (m *Shell) paneEvent(i int, ev client.Event) {
 	case client.RoomView:
 		ref := roomRef{i, ev.RoomID}
 		p := m.paneOf(ref)
+		if failureUntracked(&ev) {
+			// Slice M2.4c B2: nothing retries an untracked room, and no
+			// result will come for a retry it had running: its failure's
+			// notice (`— R retry`) and retrying mark go, also for a room
+			// that had no segment (Direct, no failure row).
+			p.dropFailure()
+		}
 		if ref == m.cur && m.pv.ref == ref {
 			m.pv.viewed = true // M2.4h: a lower bound ends the late selection (waitsLate)
 			m.noteLoad(&ev)    // M2.4a3 B7
@@ -367,6 +374,22 @@ func (m *Shell) prunePanes(i int) {
 	}
 }
 
+// failureUntracked reports whether a failure of v's room can no longer be
+// retried: v holds the failure row of a room that is not tracked (its
+// Loadable false), or the room is Direct (not tracked, no segment, so no
+// failure row; slice M2.4c B1, B2).
+func failureUntracked(v *client.RoomView) bool {
+	if v.Mode == store.Direct {
+		return true
+	}
+	for _, r := range v.Rows {
+		if r.Kind == store.RowFailure {
+			return !r.Loadable
+		}
+	}
+	return false
+}
+
 // build makes p's items from its view and notices, parsing each snapshot
 // once, and drops what no item uses from the caches.
 func (p *paneData) build(youID, youName string) {
@@ -385,9 +408,19 @@ func (p *paneData) build(youID, youName string) {
 				sub++
 				// A failed room loads no page until R brings it back, and a
 				// load it kept from before the failure is not drawn.
-				l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, load: r.Loadable && p.view.Mode != store.Failed}
+				l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, tracked: r.Loadable,
+					load: r.Loadable && p.view.Mode != store.Failed}
 				if l.load {
 					l.page = pageOf(p.view, r.Row)
+					if r.Kind == store.RowOlder && p.view.OlderLimit {
+						// Slice M2.4c B5: at the memory limit the older row
+						// asks nothing; a failed load's retry would be
+						// dropped, so its failure gives way to the limit.
+						l.limit = true
+						if l.page != nil && l.page.Failed {
+							l.page = nil
+						}
+					}
 				}
 				p.items = append(p.items, item{key: itemKey{before, 0, sub}, at: time.UnixMilli(int64(before)),
 					row: r, retrying: p.retrying && r.Kind == store.RowFailure, local: l})

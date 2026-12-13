@@ -151,7 +151,8 @@ type Session struct {
 	watchMu   sync.Mutex
 	watchID   string
 	watchKeep store.LogID
-	watchUp   bool // scrolled up: not at the bottom
+	watchHi   store.LogID // the last message_id two pane heights below the view
+	watchUp   bool        // scrolled up: not at the bottom
 	watchNew  bool
 	watchPoke chan struct{}
 	// The rooms read since the loop last took them (Read, unread.go);

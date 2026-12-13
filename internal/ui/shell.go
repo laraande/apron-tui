@@ -161,11 +161,11 @@ type server struct {
 	lastErr string
 
 	// watching is the room its session watches (pane.go); "" for none.
-	// keep and up are where its pane was last said to be scrolled
+	// keep, hi and up are where its pane was last said to be scrolled
 	// (select.go, client.Session.Scrolled); each watch starts at the
 	// bottom.
 	watching string
-	keep     store.LogID
+	keep, hi store.LogID
 	up       bool
 
 	// The joined rooms (rooms.go).
@@ -597,7 +597,7 @@ func (m *Shell) watchCurrent() {
 			want = m.restore.id
 		}
 		if s.watching != want {
-			s.watching, s.keep, s.up = want, 0, false
+			s.watching, s.keep, s.hi, s.up = want, 0, 0, false
 			if s.session != nil {
 				s.session.Watch(want)
 			}
@@ -620,10 +620,10 @@ func (m *Shell) scrolled() {
 		// eviction drop what is being read (found by the spec review).
 		return
 	}
-	keep, bottom := m.storeView()
-	if keep != s.keep || bottom == s.up {
-		s.keep, s.up = keep, !bottom
-		s.session.Scrolled(keep, bottom)
+	keep, hi, bottom := m.storeView()
+	if keep != s.keep || hi != s.hi || bottom == s.up {
+		s.keep, s.hi, s.up = keep, hi, !bottom
+		s.session.Scrolled(keep, hi, bottom)
 	}
 }
 

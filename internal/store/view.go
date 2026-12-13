@@ -17,8 +17,11 @@ const (
 	Loading
 	// Covered: at least one segment, and the last recovery did not fail.
 	Covered
-	// Failed: tracked, and the last recovery failed. Covered rows plus every
-	// delivered message above C, under a failure row at C.
+	// Failed: the last recovery failed, and the room is tracked or has a
+	// segment. Covered rows plus every delivered message above C, under a
+	// failure row at C. A failed room that is untracked with its segments
+	// kept (history gone, no longer listed) stays Failed: its failure row
+	// is the only mark of the hole above C (slice M2.4c B1).
 	Failed
 )
 
@@ -33,7 +36,7 @@ const (
 	RowStart             // the oldest segment reached the floor
 	RowDiscarded         // the room was cleared for a moved floor
 	RowFailure           // failed mode: at C (From), or at the top (From == 0)
-	RowNoHistory         // direct mode: a reconnect without history
+	RowNoHistory         // a room not tracked: a reconnect without history
 	// RowRemoved stands for Count messages of an account the server
 	// removed, where they were (ForgetUser, N74).
 	RowRemoved
@@ -56,8 +59,10 @@ type Row struct {
 	// From, To: RowGap, the range not loaded. RowFailure: From is C, or 0
 	// when the room has no tip (the row is then at the top).
 	From, To LogID
-	// Loadable is true on RowGap and RowOlder when the room is tracked; when
-	// history went away they read "not available" (docs/DESIGN.md §4.4).
+	// Loadable is true on RowGap, RowOlder and RowFailure when the room is
+	// tracked; when history went away the gap and older rows read "not
+	// available", and the failure row offers no retry (docs/DESIGN.md
+	// §4.4).
 	Loadable bool
 	// Count is RowRemoved's number of messages.
 	Count int
@@ -85,10 +90,16 @@ const maxMarks = 32
 // SetTracked records whether a room is tracked: the server has history and
 // the room is joined (or a joined thread that was opened) (docs/DESIGN.md
 // §6.3). The session owns it: it clears it when the room is left or history
-// goes away (§5.6).
+// goes away (§5.6). A room that becomes tracked drops its no-history
+// marks: the recovery that follows loads what they stood for, or marks what
+// is missing with its own rows (slice M2.4c B11).
 func (s *Store) SetTracked(roomID string, tracked bool) {
 	if r := s.rooms[roomID]; r != nil || tracked {
-		s.room(roomID).mode.tracked = tracked
+		r := s.room(roomID)
+		r.mode.tracked = tracked
+		if tracked {
+			r.dropMarks(func(m Row) bool { return m.Kind == RowNoHistory })
+		}
 	}
 	if !tracked {
 		s.roomsStuck = 0 // the room may go now
@@ -168,13 +179,15 @@ func (r *room) addMark(row Row) {
 	r.mode.marks = slices.Delete(r.mode.marks, i, i+1)
 }
 
-// Mode returns the display mode of a room.
+// Mode returns the display mode of a room. A failed room stays Failed once
+// untracked while it has a segment (slice M2.4c B1); with none it is
+// Direct.
 func (s *Store) Mode(roomID string) Mode {
 	r := s.rooms[roomID]
 	switch {
 	case r == nil || !r.mode.tracked && len(r.cov) == 0:
 		return Direct
-	case r.mode.tracked && r.mode.failed:
+	case r.mode.failed:
 		return Failed
 	case len(r.cov) == 0:
 		return Loading
@@ -218,14 +231,16 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	}
 	if r != nil {
 		for _, m := range r.mode.marks {
-			// The no-history row belongs to direct mode (docs/DESIGN.md §4.4).
-			if m.Kind != RowNoHistory || mode == Direct {
+			// The no-history row shows in a room that is not tracked, in
+			// any mode (docs/DESIGN.md §4.4, slice M2.4c B3): a tracked one
+			// recovers what it stood for.
+			if m.Kind != RowNoHistory || !r.mode.tracked {
 				rows = append(rows, m)
 			}
 		}
 	}
 	if mode == Failed {
-		rows = append(rows, Row{Kind: RowFailure, From: c, key: rowKey{c, 2}})
+		rows = append(rows, Row{Kind: RowFailure, From: c, Loadable: r.mode.tracked, key: rowKey{c, 2}})
 	}
 	if mode == Direct && r != nil && r.mode.memory {
 		rows = append(rows, Row{Kind: RowMemory})

@@ -336,9 +336,9 @@ are three, and a room is always in exactly one:
 
 | Mode | The room is in it when | Shown | Rows added |
 |---|---|---|---|
-| **Covered** | It has at least one segment, and its last recovery did not fail. | A message whose `message_id` **or** whose winning snapshot's `log_id` lies in a segment. For this test the tip has no upper end, so live records and recovery pages show as they arrive. | Gap, older, start, discarded |
+| **Covered** | It has at least one segment, and its last recovery did not fail. | A message whose `message_id` **or** whose winning snapshot's `log_id` lies in a segment. For this test the tip has no upper end, so live records and recovery pages show as they arrive. | Gap, older, start, discarded; "No history" once not tracked (slice M2.4c) |
 | **Direct** | It has no segment and is not tracked: every room on a server without `history`, a room learned from messages (no `rooms`), a room or thread that is not joined. | **Every delivered message homed in the room.** The pane is whatever arrived in this process: session-only scrollback (§4). | "No history", at each reconnect |
-| **Failed** | It is tracked and its last recovery failed (phase `failed`, D§6.5), until a later recovery completes. | What the covered rule shows, **plus every delivered message whose winning `log_id` is above `C`**. When there is no tip (the first recovery failed), every delivered message. | A **failure row** at the position of `C` (at the top when there is no tip), and the rows of covered mode below `C` |
+| **Failed** | Its last recovery failed (phase `failed`, D§6.5), until a later recovery completes, and it is tracked or has a segment: a failed room untracked with its segments kept (`history` gone, no longer listed, past the Rooms limit) stays failed (slice M2.4c, `docs/briefs/M2.4c.md`, B1). | What the covered rule shows, **plus every delivered message whose winning `log_id` is above `C`**. When there is no tip (the first recovery failed), every delivered message. | A **failure row** at the position of `C` (at the top when there is no tip), and the rows of covered mode below `C` |
 
 - A tracked room that has not finished a first recovery, and has not failed
   one, shows `loading…` in place of the pane.
@@ -356,7 +356,16 @@ are three, and a room is always in exactly one:
   recovery hit the page cap, the hole is an ordinary gap row.
 - When `history` disappears from a later `server` frame (D§5.6), a room keeps
   its segments for display, with the tip open, so what is shown stays. Its
-  gap and older rows then say `not available`, and cannot be loaded.
+  gap and older rows then say `not available`, and cannot be loaded. A room
+  whose last recovery failed stays in failed mode while it has a segment:
+  its failure row is the only mark of the hole above `C`. It loses ` · R
+  retry`, as nothing can retry it, and still holds `R` (N120) (slice M2.4c,
+  `docs/briefs/M2.4c.md`).
+- The no-history row shows in every room that is not tracked, in any mode,
+  so a room that kept its segments after `history` went says what a
+  reconnect missed. A room that becomes tracked again drops its no-history
+  marks: its recovery loads what they stood for, or marks what is missing
+  with its own rows (slice M2.4c, `docs/briefs/M2.4c.md`).
 - Rows are ordered by numeric `message_id`. A local row that marks a position
   in the log (gap, failure, discarded, no-history) sits at that `log_id`
   compared with the `message_id`s around it (§2.1: both are times on one
@@ -375,12 +384,12 @@ server's notices (M2.2e mockup):
 
 | Row | Where | Action |
 |---|---|---|
-| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until `R` brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized. | Selectable. `Enter` or scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above; `Enter` tries again after a failure. `m` marks the room read (D§4.5). |
-| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure. `m` marks the room read (D§4.5). |
+| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until `R` brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2); in a room that is not tracked (`history` gone): `··· 14:02 – 16:40 · not available · messages above may be out of date ···`, and nothing loads (slice M2.4c) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized. | Selectable. `Enter` or scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above; `Enter` tries again after a failure. `m` marks the room read (D§4.5). |
+| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2); at the memory limit (the store refuses older pages, D§4.6), dim: `··· earlier messages · memory limit reached ···`, also over a failed load, until the room comes into view anew or a trim brings it under the limit; a load in flight keeps its loading words (slice M2.4c) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Enter`, which tries again after a failure; at the memory limit neither asks. `m` marks the room read (D§4.5). |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
-| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5); `m` marks the room read (D§4.5). |
-| **No history** `··· reconnected; messages sent meanwhile are not available ···` | Direct mode on a server without `history`: after the newest message that the room showed at each reconnect. | - |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · R retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · R retry ···`); in a room that is not tracked (`history` gone), without ` · R retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `R` runs `Recover` (D§6.5), in a tracked room only; `m` marks the room read (D§4.5). |
+| **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`: after the newest message that the room showed at each reconnect (slice M2.4c). | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
 | **Removed account** `··· 3 messages from a removed account ···` | One row for each run of messages of another account the server removed, where they were, without the name (N74). | - |
@@ -617,7 +626,7 @@ running total per server.
 
 | Byte budget | Limit | Past it, in this order |
 |---|---|---|
-| Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops with the notice `memory limit reached; older messages are not kept`. |
+| Records of one server (messages, reaction sets, memberships, room records) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` in a tracked room (an untracked or failed one's reads `not available`; slice M2.4c). Last, still over after the other steps (below), the room in view scrolled back: on a server with `history`, in covered mode, its middle goes as for the count limit, with its newest 200 kept; otherwise it is trimmed as at the bottom (N92). |
 | Kept user objects of one server | 32 MiB | 1. Drop the `ext` of users, largest first. 2. Drop users who are in no kept room and wrote no kept message. 3. Reduce the remaining ones to `user_id` and `name`. |
 | One kept user object | 64 KiB | Reduced to `user_id` and `name` (cut to the display maximum). |
 | One record | the 1 MiB read limit | A larger frame closes the connection (D§9.9). |
@@ -627,7 +636,9 @@ holds something it dropped; the "older" row or a gap row takes its place.
 Eviction never moves a room's checkpoint: the tip keeps `C` (empty if need
 be), so recovery resumes from the same position. The session
 tells the store which room is in view, the oldest message its viewport and
-one page need, and whether the pane is at the bottom. `store.Evict` runs
+one page need, the last message within two pane heights below the view
+(for the middle trim of the count row below), whether the pane is at the
+bottom, and whether a page load of it runs. `store.Evict` runs
 after each frame, **once its records are applied and its coverage is
 recorded**: never between a page and its `Cover`, or the new segment would
 claim records that eviction just dropped. In a failed room `C` does not
@@ -645,7 +656,7 @@ segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
-| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops with a notice. Past either, also from messages that kept coming while scrolled back, the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
@@ -2833,8 +2844,9 @@ a page above it and a page below, so that each key renders about three
 pages however far back it is: a room scrolled back holds up to 50,000
 messages, and `g` must not render them all. The pane tells the session
 where it is scrolled (`Session.Scrolled`): at the bottom, or the oldest
-message that the view and a page above it need, which eviction then keeps
-(D§4.6).
+message that the view and a page above it need, which eviction then keeps,
+and the last message within two pane heights below the view, up to which
+a middle trim keeps (D§4.6).
 
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|

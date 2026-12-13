@@ -175,19 +175,38 @@ func (m *Shell) covers(c *paneLayout, n int) bool {
 }
 
 // storeView is where the pane is scrolled, for the store's eviction
-// (client.Session.Scrolled): at the bottom, or the least message_id that
-// the view and a page above it need.
-func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
+// (client.Session.Scrolled): at the bottom, or keep, the least message_id
+// that the view and a page above it need, and hi, the message_id of the
+// last message within two pane heights below the view (0 for none), so
+// that a middle trim leaves its gap row past the load ahead's one pane
+// height (N92, slice M2.4c B7).
+func (m *Shell) storeView() (keep, hi store.LogID, atBottom bool) {
 	w, n := m.paneSize()
 	items := m.items()
 	if (!m.selecting() && !m.pv.held) || m.pv.bottom || w <= 0 || n <= 0 || len(items) == 0 {
-		return 0, true
+		return 0, 0, true
 	}
 	c := m.viewLayout(w, n)
 	if len(c.first) != len(items) {
-		return 0, true
+		return 0, 0, true
 	}
-	from := max(m.paneTop(c, n)-n, 0)
+	top := m.paneTop(c, n)
+	limit := top + 3*n - 1 // the view's last row, and two pane heights
+	if c.end < len(items) && len(c.rows) <= limit && m.pv.anchored {
+		// The cached window may hold one page below the view (covers): lay
+		// out two, as viewLayout does from the anchor.
+		d := m.pv.delta
+		c = m.layoutAround(w, index(items, m.pv.anchor), 2*n+max(-d, 0), 3*n+max(d, 0))
+		top = m.paneTop(c, n)
+		limit = top + 3*n - 1
+	}
+	for k := min(c.end, len(items)) - 1; k >= 0; k-- {
+		if f := c.first[k]; items[k].message() && f >= 0 && f <= limit {
+			hi = items[k].key.id
+			break
+		}
+	}
+	from := max(top-n, 0)
 	for k, f := range c.first {
 		if items[k].block() {
 			continue // a state row's key is the message before it, or 0; an outbox row's is past them
@@ -198,10 +217,10 @@ func (m *Shell) storeView() (keep store.LogID, atBottom bool) {
 			// message_id at least as large, so every log_id is too (§2.2).
 			// A message that came after it with a smaller id sorts above
 			// it, outside what is kept for the view.
-			return items[k].key.id, false
+			return items[k].key.id, hi, false
 		}
 	}
-	return 0, true
+	return 0, 0, true
 }
 
 // items are the current room's items, built from its latest view.

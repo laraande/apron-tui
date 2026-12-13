@@ -171,13 +171,13 @@ func TestPagingRowTexts(t *testing.T) {
 			}
 		})
 	}
-	// Without history the older row is not available (C3), and the gap
-	// row keeps its words until M2.4c.
+	// Without history the older row is not available (C3), and so is the
+	// gap row (slice M2.4c B4).
 	m := statesShell(Options{}, 160, 40, gapView(false, nil))
 	if got := rowText(m, "earlier messages"); got != "··· earlier messages · not available ···" {
 		t.Errorf("older row without history %q", got)
 	}
-	if got := rowText(m, "not loaded"); got != "··· not loaded: 08:02 – 09:10 · messages above may be out of date ···" {
+	if got := rowText(m, "08:02"); got != "··· 08:02 – 09:10 · not available · messages above may be out of date ···" {
 		t.Errorf("gap row without history %q", got)
 	}
 }

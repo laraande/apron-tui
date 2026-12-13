@@ -188,7 +188,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
-| N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept` | open, interim |
+| N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
@@ -216,7 +216,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
-| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback |
+| N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says |
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld` | open, interim; found in the M2.4b spec review, 2026-12-12; (a) decided by the user, 2026-12-12, a known limit; decide again before M3.x sends `read_message_id` |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
@@ -225,6 +225,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
+| N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
+| N130 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN130_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2312,7 +2314,27 @@ spec review).
   to (D§6.4 `LoadGap`). That needs a trim in the middle of a room that
   keeps I1 and C. Without `history` the middle cannot come back, so the
   interim rule stays.
-- Tests: `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`.
+- Target built (slice M2.4c, `docs/briefs/M2.4c.md`): in a covered room
+  on a server with `history`, past `RoomMessagesMax` or at the byte
+  budget's last step, the store keeps the messages from the view's `keep`
+  up to `hi`, the last message within two pane heights below the view
+  (past the load ahead's one pane height), and the newest 4 000 (or
+  `EvictKeep`), and drops the middle as an ordinary gap row; C does not
+  move. Loading older stays allowed after a middle trim at the count
+  limit; at the byte budget, its step 3 (the room in view trimmed to
+  what the viewport needs) may already have stopped it, and the older
+  row then reads `memory limit reached`. It waits while a recovery or page
+  load of the room runs, and keeps the four-segment cap by trimming the
+  segments older than `keep` first. The interim rule stays for direct and
+  failed rooms, a server without `history`, a pane that gives no `hi`
+  (or one below `keep`), a cut that would still leave more than four
+  segments, and two parts with nothing between them (N130).
+- Tests: `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`,
+  `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`,
+  `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`,
+  `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`,
+  `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`,
+  `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim`.
 
 ### N93. Where a server error without a request is shown before the notice log (§1.1; N43, N89)
 
@@ -3253,7 +3275,11 @@ client.
   `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`,
   `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`,
   `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`,
-  `TestN120_HeldHint`, `TestHeldHintGolden`.
+  `TestN120_HeldHint`, `TestHeldHintGolden`. Slice M2.4c: the failure row
+  of a room whose history went, the older row at the memory limit, and a
+  middle trim's gap hold R by the same rule
+  (`TestN120_HeldBehindUntrackedFailure`,
+  `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`).
 
 ### N121. A gap or failure row after the room's newest message (§4.6)
 
@@ -3434,6 +3460,47 @@ the divider stayed above it.
   `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`,
   `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`,
   `TestReadLogDividerOwn`.
+
+### N129. A message of the view part shown only by an edit in a middle trim's cut (D§4.4, D§4.6; N92)
+
+The store shows a message when its `message_id` or its winning `log_id`
+lies in a segment (D§4.4). A middle trim (N92's target, slice M2.4c B7)
+keeps every message of the view part, but cuts a range of the coverage.
+A message whose `message_id` lies in no remaining segment (below the
+oldest one, or in a gap) and whose winning snapshot (an edit) lies in
+the cut stays held, and counted in bytes, yet no segment shows it any
+more: it hides from the pane until the gap loads again. I1 holds (the
+cut claims nothing). Found by the M2.4c spec review.
+
+- Question (ours): (a) accept it as a known limit; (b) narrow the cut to
+  start above such a message's winning `log_id` (an edit made late moves
+  the cut near the tip, often to nothing, and the interim rule then
+  drops the whole view); (c) drop the message too, so that what is held
+  matches what shows (the gap's reload brings it back either way).
+- Interim (a), the simplest: the code stays as it is. It is met only at
+  the top of what is loaded, by an old message edited much later.
+- Code: `internal/store/limits.go` (`trimMiddle`).
+- Tests: `TestN129_ViewPartShownByLogHidesUntilGapLoads`.
+
+### N130. Reading down through a middle trim's gap until the count limit (D§4.6; N92)
+
+A middle trim (N92's target, slice M2.4c B6–B8) cuts only messages with
+`message_id` above the view's `hi`. Scrolling up, what piles up lies above
+`hi` and is cut. Reading down through the gap (loaded from above, B10),
+what piles up lies below `keep`, and the count path has no trim to `keep`
+(the byte budget's step 3 has one). At `RoomMessagesMax` nothing lies
+between the two parts, so the interim rule runs: the room is trimmed as
+at the bottom, the view goes, and loading older stops. Found by the
+M2.4c spec review.
+
+- Question (ours): (a) accept it, as B8 words it ("nothing lies between
+  them to cut": the interim rule); (b) trim the segments older than
+  `keep` first, as B8 does for the segment cap, and cut again.
+- Interim (a), the simplest: the code stays as it is. It needs 50 000
+  messages read downward in one room without reaching the bottom.
+- Code: `internal/store/limits.go` (`trimMiddle`).
+- Tests: `TestN130_ReadingDownThroughGapFallsBackToInterim`.
+
 
 ## Closed
 

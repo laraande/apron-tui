@@ -31,6 +31,14 @@ type localRow struct {
 	to    store.LogID
 	count int  // RowRemoved
 	load  bool // RowGap, RowOlder: Loadable, and the room not failed (no page loads until R brings it back)
+	// tracked is the row's Loadable: false once the room is not tracked
+	// (history gone): a gap row reads `not available` and the failure row
+	// offers no R (slice M2.4c B2, B4).
+	tracked bool
+	// limit: RowOlder of a tracked room whose store refuses older pages
+	// (client.RoomView.OlderLimit): it reads `memory limit reached` and
+	// asks nothing (slice M2.4c B5).
+	limit bool
 	// page is the view's page load of a RowGap or RowOlder (paging.go).
 	page *client.PageLoad
 }
@@ -78,7 +86,8 @@ func (m *Shell) addOwn(ref roomRef, text string, retry, last bool) {
 	p.dirty = true
 }
 
-// dropFailure takes away a room's failure notice and its retrying mark.
+// dropFailure takes away a room's failure notice and its retrying mark:
+// on its recovery's result, or once the room is not tracked (B2).
 func (p *paneData) dropFailure() {
 	n := len(p.own)
 	p.own = slices.DeleteFunc(p.own, func(o ownNote) bool { return o.retry })
@@ -229,8 +238,13 @@ func (m *Shell) localText(it *item) string {
 	sep := m.glyphs().sep
 	switch l.kind {
 	case store.RowOlder:
+		// Slice M2.4c B5's order: not tracked or failed; a load in
+		// flight; the memory limit (over a failed load); then a2/a3.
 		if !l.load {
 			return "earlier messages" + sep + "not available"
+		}
+		if l.limit && l.page == nil {
+			return "earlier messages" + sep + "memory limit reached"
 		}
 		return m.loadText(l, "")
 	case store.RowStart:
@@ -238,13 +252,16 @@ func (m *Shell) localText(it *item) string {
 	case store.RowDiscarded:
 		return "earlier messages are no longer kept by the server"
 	case store.RowFailure:
-		if it.retrying {
+		retry := sep + "R retry"
+		if !l.tracked {
+			retry = "" // B2: untracked, nothing retries it
+		} else if it.retrying {
 			return "retrying the history" + m.glyphs().ell
 		}
 		if l.from == 0 {
-			return "history unavailable: earlier messages are not loaded" + sep + "R retry"
+			return "history unavailable: earlier messages are not loaded" + retry
 		}
-		return "history unavailable: messages after " + time.UnixMilli(int64(l.from)).In(m.zone()).Format("15:04") + " may be missing" + sep + "R retry"
+		return "history unavailable: messages after " + time.UnixMilli(int64(l.from)).In(m.zone()).Format("15:04") + " may be missing" + retry
 	case store.RowNoHistory:
 		return "reconnected; messages sent meanwhile are not available"
 	case store.RowNoHistoryTop:
@@ -263,8 +280,11 @@ func (m *Shell) localText(it *item) string {
 		if l.load {
 			return m.loadText(l, span)
 		}
-		// One that cannot load says what is missing (its `not available`
-		// is M2.4c).
+		if !l.tracked {
+			// B4: history went away; nothing will load it.
+			return span + sep + "not available" + sep + "messages above may be out of date"
+		}
+		// A tracked failed room's: nothing loads until R brings it back.
 		return "not loaded: " + span + sep + "messages above may be out of date"
 	}
 	return ""
@@ -402,7 +422,8 @@ func (m *Shell) selectedLocal(l line, first bool) line {
 	return out
 }
 
-// selRetry reports whether the selected item offers R: a failure row or
+// selRetry reports whether the selected item offers R: a failure row of a
+// tracked room (an untracked one has nothing to retry, slice M2.4c B2) or
 // a failure's notice.
 func (m *Shell) selRetry() bool {
 	items := m.items()
@@ -410,7 +431,7 @@ func (m *Shell) selRetry() bool {
 		return false
 	}
 	it := &items[index(items, m.pv.sel)]
-	return it.key == m.pv.sel && !it.retrying && (it.retry || it.local != nil && it.local.kind == store.RowFailure)
+	return it.key == m.pv.sel && !it.retrying && (it.retry || it.local != nil && it.local.kind == store.RowFailure && it.local.tracked)
 }
 
 // retry is R (docs/DESIGN.md §8.6): on a selected failure row or a
