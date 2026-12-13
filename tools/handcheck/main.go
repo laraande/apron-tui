@@ -128,7 +128,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	o := options{checkout: checkout, ref: *ref, stepMode: *stepMode, prDir: prDir,
 		timeout: *timeout, cols: cols, rows: rows, session: *session, window: *window}
+	o.scenarios = filepath.Join(checkout, filepath.FromSlash(*folder))
 	if prCopy != "" {
+		o.scenarios = prCopy
 		o.conf = func(string) (*conf, error) {
 			return prConf(filepath.Join(checkout, filepath.FromSlash(*folder), "handcheck.conf"), filepath.Join(prCopy, "handcheck.conf"))
 		}
@@ -227,11 +229,12 @@ type options struct {
 	session, window string
 	reports         *[]*report // each scenario's report is added here
 	prDir           string     // the folder holding the pull request's copy of the scenarios ("": none)
+	scenarios       string     // the scenarios folder on disk, the root of includes ("": the scenario's own folder)
 }
 
 // runOne plays one scenario and writes its report.
 func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
-	steps, err := parseFile(script)
+	steps, err := parseFile(script, o.scenarios)
 	if err != nil {
 		return err
 	}

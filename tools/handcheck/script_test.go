@@ -75,7 +75,7 @@ func TestParseFileIncludesAndPanes(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "worlds/two.hc", "user bob guest Bob\nroom ops by bob with me say \"hi\"\n")
 	p := write(t, dir, "s.hc", "me email me@x.test\ninclude worlds/two.hc\ncheck \"one\"\n  start on 2\n  see \"hi\" on 2\n  key ctrl+k\n")
-	steps, err := parseFile(p)
+	steps, err := parseFile(p, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestParseFileErrors(t *testing.T) {
 		{"see \"open\n", "unclosed quote"},
 	} {
 		p := write(t, dir, "s.hc", c.body)
-		_, err := parseFile(p)
+		_, err := parseFile(p, "")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: error %v, want it to say %q", c.body, err, c.want)
 		}
@@ -145,7 +145,7 @@ see "a" in reverse on 3
 row "#ops" has "●"
 pause
 `)
-	if _, err := parseFile(p); err != nil {
+	if _, err := parseFile(p, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -175,7 +175,7 @@ func TestParseFileIncludeStaysInside(t *testing.T) {
 		"linkdir/secret.hc",
 	} {
 		p := write(t, dir, "s.hc", "include \""+inc+"\"\n")
-		_, err := parseFile(p)
+		_, err := parseFile(p, "")
 		if err == nil {
 			t.Errorf("include %s: accepted", inc)
 			continue
@@ -196,7 +196,7 @@ func TestParseFileNestedIncludeUpInside(t *testing.T) {
 	write(t, dir, "common.hc", "me guest\n")
 	write(t, dir, "worlds/two.hc", "include ../common.hc\nuser bob guest Bob\n")
 	p := write(t, dir, "s.hc", "include worlds/two.hc\nstart\n")
-	steps, err := parseFile(p)
+	steps, err := parseFile(p, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,5 +209,69 @@ func TestParseFileNestedIncludeUpInside(t *testing.T) {
 	}
 	if want := filepath.Join(dir, "common.hc") + ":1"; steps[0].pos != want {
 		t.Errorf("position %s, want %s", steps[0].pos, want)
+	}
+}
+
+// A scenario in a subfolder of the scenarios folder is run as a scenario
+// too (scenarioFiles keeps every .hc under it), and its include may go up
+// to a shared file in the scenarios folder.
+func TestParseFileSubfolderScenarioIncludesUp(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "common.hc", "me guest\n")
+	p := write(t, dir, "worlds/two.hc", "include ../common.hc\nstart\n")
+	steps, err := parseFile(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range steps {
+		got = append(got, s.String())
+	}
+	if want := []string{"me guest", "start"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("steps %q, want %q", got, want)
+	}
+	// Past the scenarios folder is still refused, from a subfolder too.
+	write(t, filepath.Dir(dir), "secret.hc", "topsecretword\n")
+	p = write(t, dir, "worlds/out.hc", "include ../../secret.hc\n")
+	if _, err := parseFile(p, dir); err == nil || strings.Contains(err.Error(), "topsecretword") {
+		t.Errorf("include past the scenarios folder from a subfolder: %v", err)
+	}
+}
+
+// The scenario itself, in the scenarios folder, is read through the same
+// root: a scenario that is a symlink out is refused without quoting the
+// outside file.
+func TestParseFileScenarioSymlinkOut(t *testing.T) {
+	base := t.TempDir()
+	outside := write(t, base, "outside/secret.hc", "topsecretword here\n")
+	dir := filepath.Join(base, "scenarios")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "evil.hc")
+	if err := os.Symlink(outside, p); err != nil {
+		t.Fatal(err)
+	}
+	_, err := parseFile(p, dir)
+	if err == nil || strings.Contains(err.Error(), "topsecretword") {
+		t.Errorf("scenario symlinked out: %v", err)
+	}
+}
+
+// A relative symlink to a file inside the scenarios folder still works as
+// an include.
+func TestParseFileIncludeSymlinkInside(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "shared/base.hc", "me guest\n")
+	if err := os.Symlink(filepath.Join("shared", "base.hc"), filepath.Join(dir, "base.hc")); err != nil {
+		t.Fatal(err)
+	}
+	p := write(t, dir, "s.hc", "include base.hc\nstart\n")
+	steps, err := parseFile(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != 2 || steps[0].String() != "me guest" {
+		t.Errorf("steps %v, want me guest, start", steps)
 	}
 }

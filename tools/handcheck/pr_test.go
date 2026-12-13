@@ -236,7 +236,7 @@ func TestUnknownCommandIsErrUnknownCommand(t *testing.T) {
 	if err := os.WriteFile(p, []byte("check \"a\"\n  start\n  frobnicate\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := parseFile(p)
+	_, err := parseFile(p, "")
 	if !errors.Is(err, errUnknownCommand) || !strings.Contains(err.Error(), "x.hc:3: frobnicate: unknown command") {
 		t.Errorf("err %v", err)
 	}
