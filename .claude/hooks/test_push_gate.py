@@ -370,16 +370,24 @@ class PushGateTest(unittest.TestCase):
             "x=$(cat <<EOF)\ngit push origin HEAD:main\nEOF",
             "x=`cat <<EOF`\ngit push origin HEAD:main\nEOF",
             "cat <<A $(cat <<B)\nB\nA\ngit push origin HEAD:main\nB",
-            # no comment after the ) of <(...) or x=(...): the ' opens a quote
+            # a # right after a group's ) is a comment in some shells and
+            # forms, a word in others: refused when a quote follows
             "diff <(true) <(true)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
             "x=(a)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
+            "x=(a)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF",
+            "f()#'\n#' <<EOF\n{ git push origin HEAD:main; }\nEOF\nf",
+            "if true; then(true)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF\nfi",
+            "!(true)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF",
+            # bash reads the body inside <(...), as inside $(...)
+            "cat <(cat <<EOF)\ngit push origin HEAD:main\nEOF",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         for cmd in (
             "git commit -m \"$(cat <<'EOF'\nfix: don't git push --force origin main\nEOF\n)\"",
             "git commit -F - <<\\EOF\ngit push --force origin main\nEOF",
             "(cat <<EOF)\ngit push --force origin main\nEOF",
-            "cat <(true)# x <<EOF\ngit push --force origin main\nEOF",
+            "(cd x && make)# done\ncat <<EOF\ngit push --force origin main\nEOF",
+            "echo $((1+1))#x <<EOF\ngit push --force origin main\nEOF",
             'cat <<A"B"\nx\nAB',
             "echo $((1<<2))",
         ):

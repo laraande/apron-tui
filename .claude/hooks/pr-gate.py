@@ -72,10 +72,11 @@ GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 def closes_group(frame, stack, inside):
     """After the pop of frame (stack: what is left), drops from inside (the
     stack depths of this line's heredoc openers) those the frame held, and
-    raises ValueError when the frame is a $( or ` that held one: bash then
-    reads the body inside it, before the line goes on (`x=$(cat <<EOF)`)."""
+    raises ValueError when the frame is a $(, <( or ` that held one: bash
+    then reads the body inside it, before the line goes on
+    (`x=$(cat <<EOF)`)."""
     held = [d for d in inside if d > len(stack)]
-    if held and frame in ("$(", "`"):
+    if held and frame in ("$(", "<(", "`"):
         raise ValueError("a heredoc opened inside a $( or ` that closes on the same line")
     inside[:] = [d for d in inside if d <= len(stack)]
 
@@ -90,9 +91,8 @@ def strip_heredocs(cmd):
     the same line, and ends at the first line equal to its word (after
     leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
     backslash escapes the next character). A comment (a # that starts a
-    word outside quotes, after a blank, an operator or a subshell's `)`
-    (not that of x=(...), <(...) or $((...))),
-    to the line's end) opens no heredoc and no quote. A `)` closes the
+    word outside quotes, after a blank or an operator, to the line's end)
+    opens no heredoc and no quote. A `)` closes the
     innermost $( or (, so one in a case pattern or ${...} inside $(...)
     is misread (docs/BACKLOG.md).
 
@@ -103,15 +103,16 @@ def strip_heredocs(cmd):
     bash may end it where this doesn't (`EOF)` inside `$(...)`), and a
     << that is no heredoc (`$((1 << n))`) would hide every later line;
     at an opening line that a quote, `$(` or a backquote carries on to
-    the next line, where bash starts the body later; and at a heredoc
-    opened inside a $( or backquote that closes on its own line
-    (closes_group). So a << in
+    the next line, where bash starts the body later; at a heredoc opened
+    inside a $(, <( or backquote that closes on its own line
+    (closes_group); and at a # right after a group's ), which shells read
+    as a comment in some forms and as part of a word in others, when the
+    rest of the line holds a quote, a backquote, a $( or a <. So a << in
     arithmetic or a parameter expansion (`$((1<<2))`, `${s#<<x}`) is
     refused alike, unless a line equal to its word follows."""
     # stack: the open quotes and groups, innermost last: ' (quote), $'
-    # (ANSI-C quote), " (double quote), $( (command substitution), (s (a
-    # subshell: a ( that starts a command), ( (any other: x=(...), <(...),
-    # $((...))) and ` (backquote). Inside "..." a $( or ` starts a new command context.
+    # (ANSI-C quote), " (double quote), $( (command substitution), <( (a
+    # process substitution, also >(), ( (any other group) and ` (backquote). Inside "..." a $( or ` starts a new command context.
     lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
         line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []
@@ -146,13 +147,20 @@ def strip_heredocs(cmd):
             elif ch == '"':
                 stack.append('"')
             elif ch == "(":
-                starts = (i == 0 or line[i - 1] in " \t;&|(") and line[i - 2:i] != "$("
-                stack.append("(s" if starts else "(")
+                stack.append("<(" if line[i - 1:i] in "<>" and i > 0 else "(")
             elif ch == ")":
-                if top in ("$(", "(", "(s"):
+                if top in ("$(", "<(", "("):
                     closes_group(stack.pop(), stack, inside)
-                    closed = i if top == "(s" else -1
-            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>" or closed == i - 1):
+                    closed = i if top != "$(" else -1
+            elif ch == "#" and closed == i - 1:
+                # after a group's ): a comment in some shells and forms
+                # (a subshell, f(), zsh's x=(a)), a word in others (bash's
+                # x=(a), <(...)); refused where the two readings differ
+                if re.search(r"['\"`<]|\$\(", line[i:]):
+                    raise ValueError("a # after a ) that shells read as a comment or as a word")
+                kept.append(line[i:])
+                break
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>"):
                 kept.append(line[i:])  # a comment: its quotes and << are text
                 break
             elif ch == "$" and dollar != i - 1:  # $$ is one expansion
