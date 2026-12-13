@@ -13,7 +13,7 @@ SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store 
 .PHONY: help check lint hooktest nits conform handcheck worktree approve pi
 
 help:
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make nits                 every nit pattern's sightings, most first; \"due\" = open at three (docs/review/)"
@@ -30,6 +30,9 @@ help:
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
+# archtest runs again uncached: it lists the files it scans with git
+# ls-files, which the test cache does not track, so the -race run's cached
+# pass can miss a new non-Go file.
 check:
 	python3 -I -B .claude/hooks/md_line_length.py origin/main
 	@files=$$(gofmt -l $$(git ls-files '*.go')); if [ -n "$$files" ]; then echo "gofmt needed:"; echo "$$files"; exit 1; fi
@@ -37,8 +40,6 @@ check:
 	git diff --exit-code go.mod go.sum
 	go vet ./...
 	go test -race ./...
-	# archtest lists the files it scans with git ls-files, which the test
-	# cache does not track: a cached pass can miss a new non-Go file.
 	go test -count=1 ./internal/archtest
 	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...
