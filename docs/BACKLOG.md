@@ -131,22 +131,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `segments()`, outside quotes and heredoc bodies, with a test of
   each case. Tooling hand PR.
 
-### audit_run: `cd` through a wrapper is taken as a real `cd`
-
-- **Kind:** bug
-- **What goes wrong:** `unwrap()` strips `env`, `timeout`, `nice` and
-  the other external wrappers, and `_simple` then follows the `cd`
-  under them, though a `cd` run as a program changes no shell's
-  directory. `env A=1 cd <scratch worktree>; git rebase main` audits
-  the rebase as in scratch, unflagged, while it runs in the worktree.
-- **Where seen:** the code review of the env assignment fix
-  (fix/audit-env-assignment), 2026-12-10. It predates that fix (that
-  fix adds the spelling `env "$X" cd dir`).
-- **Severity:** medium: it lets a branch move pass as scratch.
-- **Fix:** in `_simple`, keep the cwd for `cd`/`pushd` when `given`
-  started with an external wrapper (anything but `command` or
-  `builtin`), with a test. Tooling hand PR.
-
 ### The divider sits above your own newer messages
 
 - **Kind:** bug

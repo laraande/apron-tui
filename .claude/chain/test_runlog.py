@@ -588,6 +588,32 @@ class AuditTest(Base):
         self.assertEqual(self.flags("command"), [])
         self.assertEqual(self.flags("command", "warn"), [])
 
+    def test_cd_under_an_external_wrapper_keeps_the_cwd(self):
+        # env, timeout, nice and the other external wrappers run cd as a
+        # program, which changes no shell's directory, so the rebase after
+        # it runs in the worktree, not in scratch; so does a wrapper given
+        # as a path. command cd moves in bash but runs /usr/bin/cd in zsh,
+        # and bash runs /usr/bin/time for a time after another word: the cwd
+        # is unknown, and the rebase flagged; so is it after an option to
+        # time, builtin, noglob or -, which zsh runs as the command (bash
+        # moves for time -p and builtin --). builtin, the shell's own time
+        # and zsh's noglob, nocorrect and - with no option run the shell's
+        # cd, and so does a cd after an assignment alone, though its value
+        # names a wrapper.
+        S, w = self.out + "/scratch", self.wt
+        add = "cd %s && git worktree add -q --detach %s/wt HEAD" % (w, S)
+        external = ["env A=1 cd", 'env "$X" cd', "timeout 5 cd", "nice -n 1 cd", "nohup cd", "stdbuf -o0 cd",
+                    "env pushd", "exec cd", "echo | xargs cd", "/usr/bin/time cd", "builtin /usr/bin/env cd"]
+        unknown = ["command cd", "A=1 command cd", "command -v cd", "A=1 time cd", "command time cd",
+                   "noglob command cd", "time -p cd", "time -- cd", "time -p -- cd", "builtin -- cd",
+                   "noglob -x cd", "- -x cd", "time -p builtin cd"]
+        shell = ["builtin cd", "time cd", "noglob cd", "nocorrect cd", "- cd", "X=/usr/bin/env cd",
+                 "T=a/nice builtin cd", "noglob builtin cd"]
+        self.worker("fixer reviews", add,
+                    *["cd %s; %s %s/wt; git rebase main" % (w, p, S) for p in external + unknown + shell])
+        got = sorted({x["call"] for x in self.flags("command") if "rebase" in x["quote"]})
+        self.assertEqual(got, list(range(2, 2 + len(external) + len(unknown))), self.flags("command"))
+
     def test_scratch_worktree_keeps_shared_refs_out_of_role(self):
         # Only a worktree added detached under <out>/scratch is scratch, and
         # only for history it alone holds: refs it shares stay flagged.

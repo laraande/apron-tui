@@ -611,7 +611,11 @@ an exotic spelling is declined, pointing there. It follows `sh -c`,
 `eval`, `env -S` (a separate word after it), `$(...)`, backticks, `find -exec`, wrappers
 (`timeout`, `env`, `xargs`, `builtin`, …) and the shell keywords and
 zsh words before a command (`do`, `then`, `{`, `} always {`, `!`,
-`time -p --`, `noglob`, `repeat <n>`, …), but not zsh's short-form
+`time -p --`, `noglob`, `repeat <n>`, …), a `cd` among them only when
+it is the shell's own (a `cd` under `env`, `nohup`, `nice`, `timeout`,
+`exec`, `stdbuf` or `xargs` moves nothing, and where one under `command`,
+or after an option such as `time -p`, ends is not followed: zsh runs
+`/usr/bin/cd`, or the option as the command), but not zsh's short-form
 conditions (`if [[ … ]] git push`), a `{` glued to a command, `env
 -S` with its code glued on (`env -S'git push'`, `--split-string=`,
 `env -iS`), `time -o <file>` (the command and the write), or what `GIT_TRACE=<path>`
