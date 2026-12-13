@@ -325,6 +325,23 @@ the entry itself. An entry is removed in the PR that fixes it.
   `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
   cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
 
+### The run audit misreads `$'...'` quoting
+
+- **Kind:** bug
+- **What goes wrong:** `segments()` in `.claude/chain/audit_run.py`
+  splits with shlex, which reads `$'\''` as `$` and a `'...'` quote
+  that closes at `\'`, so the rest of the line is one word: in
+  `echo $'\''; git push origin HEAD:main #'` the audit sees only the
+  `echo`. The gates read `$'...'` since `fix/gates-dollar-quote`.
+- **Where seen:** the code review of `fix/gates-dollar-quote`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, and the
+  push gate refuses these lines during it.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): split
+  `pr_gate.ansi_c_quotes(cmd)` as well when the line holds `$'`, and
+  flag a line it can't read (a `ValueError`), with `test_runlog.py`
+  cases.
+
 ### The run audit misreads some heredoc forms in a substitution
 
 - **Kind:** bug
@@ -490,26 +507,51 @@ the entry itself. An entry is removed in the PR that fixes it.
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
 
-### The push and PR gates miss a command name with quotes in it
+### The gates miss a word with quotes or escapes in it
 
 - **Kind:** bug
 - **What goes wrong:** push-gate looks for the words `git` or `gh`
   (`MENTION`) before it reads a command, and pr-gate for `gh` followed
   by `pr create`, `pr ready` or `api`, both in the text as written. A
-  quote or backslash inside the name hides it from that look, while
-  the shell takes it out: `gi''t push origin HEAD:main` passes the push
-  gate, `g''h pr ready 5` the PR gate. The approve gate already looks
-  at the text with its quotes taken out as well (`mentions`), so
-  `ma''ke approve` is refused.
+  quote or backslash inside a word hides it from that look, while the
+  shell takes it out: `gi''t push origin HEAD:main` passes the push
+  gate, `g''h pr ready 5` and `gh pr rea''dy 5` the PR gate. The
+  approve gate has no such look before it splits the command (shlex
+  takes the quotes out), so `ma''ke approve` is refused. And no gate
+  decodes the escapes in `$'...'` (`pr_gate.ansi_c_quotes` drops the
+  backslash), so a name built from them passes every gate:
+  `$'\x67it' push origin HEAD:main`, `gh pr $'\x72eady' 5`,
+  `make $'appr\x6fve'`.
 - **Where seen:** `fix/gates-dollar-quote` (2026-12-13), by hand with
-  each gate; on code already in `main`. Not seen in a run.
+  each gate and in its code review; on code already in `main`. Not
+  seen in a run.
 - **Severity:** medium: a gate that should refuse lets the command
-  through, but only with a quote or backslash written into the name.
-- **Fix:** a hand PR (`.claude/hooks/`): in push-gate and pr-gate, look
-  for `MENTION` in the text as written and with its quotes and
-  backslashes taken out, as approve-gate's `mentions` does, and read a
-  command word with its quotes taken out (shlex does) as `git` or `gh`.
-  A test per gate.
+  through, but only with a quote, backslash or escape written into a
+  word.
+- **Fix:** a hand PR (`.claude/hooks/`): decode the escapes of `$'...'`
+  in `ansi_c_quotes` (`\xHH`, `\NNN`, `\uHHHH`, `\cX` and the
+  one-letter ones), keeping its re-quoting of `'`; look for `MENTION`
+  (and pr-gate's words) in the text as written and in the decoded,
+  unquoted reading; and read each word with its quotes taken out
+  (shlex does). A test per gate.
+
+### The gates take a `#` in a `[[ =~ ]]` group for a comment
+
+- **Kind:** bug
+- **What goes wrong:** in `[[ x =~ (#'') ]]` the `#` is part of the
+  regex, not a comment, but pr-gate's `glued_hash` and shlex, and
+  push-gate's `clean()`, take it as one and drop the rest of the line:
+  `[[ x =~ (#'') ]]; gh pr create --fill` passes the PR gate, and the
+  same with `git push origin HEAD:main` the push gate. bash and zsh run
+  the second command.
+- **Where seen:** the security review of `fix/gates-dollar-quote`
+  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
+  seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only after a `[[ =~ ]]` with a `#` after a `(`.
+- **Fix:** a hand PR (`.claude/hooks/`): refuse as unparsed a line
+  holding `=~` whose readings cut a comment inside the `[[ ]]`, or read
+  a `#` after `(` inside `[[ ]]` as a word. A test per gate.
 
 ## Before the first release
 
