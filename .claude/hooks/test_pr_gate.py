@@ -158,12 +158,21 @@ class PrGateApiTest(unittest.TestCase):
             "diff <(true) <(true)#b; " + api,
             "echo $(true)#b && " + api,
             "(true)#b | " + api,
+            "cat >(true)#b; " + api,
+            "echo $((1))#b; " + api,
             "echo \\)#x; x=(a)#b; " + api,
+            # a quote in the #'s own word runs on to the next line in the
+            # shell, so the words of that line run
+            "echo $(true)#'\n'; " + api + "; echo $(true)#'\necho $(true)#'",
+            # a quote ends the #'s own word
+            "echo $(true)#'a'; " + api,
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
-        # with nothing after its own word, the # reads the same either way
+        # with nothing after its own word, the # reads the same either way;
+        # after an escaped \) it is part of a word
         for cmd in (
+            "echo \\)#x; gh api repos/o/r/pulls/1",
             "x=(a) #b; " + api,
             "x=(a)#b\n" + api.replace("-X PATCH ", "").replace(" -f ready_for_review=true", ""),
             "diff <(true) <(true)#b",

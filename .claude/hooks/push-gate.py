@@ -163,11 +163,12 @@ def substitution(cmd, i, quote=None):
 def clean(cmd, inner):
     """Turns newlines outside quotes into ';' and drops comments and
     redirections (operator and target), so a multi-line quoted string is
-    one word and `2>&1` is not read as a refspec. Raises ValueError for
-    words after a # glued to a ) (pr_gate.words_after_glued_hash). Each $(...), `...`,
+    one word and `2>&1` is not read as a refspec. Each $(...), `...`,
     <(...) and >(...) becomes the word _SUBST_ and its command is added to
-    inner, to be checked on its own."""
-    out, i, n, quote = [], 0, len(cmd), None
+    inner, to be checked on its own. A # starts a comment only at a word's
+    start, not after an escaped character. Raises ValueError for words
+    after a # glued to an unescaped ) (pr_gate.words_after_glued_hash)."""
+    out, i, n, quote, escaped = [], 0, len(cmd), None, -1
     while i < n:
         c = cmd[i]
         if quote != "'":
@@ -185,6 +186,7 @@ def clean(cmd, inner):
             continue
         if c == "\\" and i + 1 < n:
             out.append(cmd[i:i + 2])
+            escaped = i + 1
             i += 2
             continue
         if quote == '"':
@@ -198,7 +200,8 @@ def clean(cmd, inner):
             out.append(c)
             i += 1
             continue
-        at_word = i == 0 or cmd[i - 1] in " \t\n;&|()"
+        # an escaped blank or operator ends no word (\;#x is one word)
+        at_word = i == 0 or cmd[i - 1] in " \t\n;&|()" and escaped != i - 1
         if c == "#" and at_word:
             end = cmd.find("\n", i)
             tail = cmd[i:] if end < 0 else cmd[i:end]
@@ -727,9 +730,10 @@ def gate_bash(cmd, d, depth=0):
     try:
         cmds = split(clean(cmd, inner))
     except ValueError:
-        if re.search(r"\b(push|merge)\b", cmd, re.IGNORECASE):
-            block("could not parse the command; refusing a command that may push or merge.")
-        return
+        # any git or gh command (MENTION matched above): the gate also
+        # guards gh api ref writes and deletes, which name neither push
+        # nor merge
+        block("could not parse the command; refusing a git or gh command that may push, merge or change a ref.")
     for text in inner if depth < 4 else []:
         gate_bash(text, d, depth + 1)
     for words in cmds:

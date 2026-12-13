@@ -238,22 +238,25 @@ def api_method(args):
     return "GET"
 
 
-GLUED_WORD = re.compile(r"#[^ \t;&|<>()]*")
+GLUED_WORD = re.compile(r"#[^ \t;&|<>()'\"`\\$]*")
 
 
 def words_after_glued_hash(tail):
     """For tail, the rest of a line from a # written right after a ): true
-    when more words follow the #'s own word. Bash reads x=(a)#b, <(true)#b
-    and $(true)#b as one word, so those words run; after a subshell's
+    when anything but blanks follows the #'s own word, its plain characters
+    up to a blank or an operator. Bash reads x=(a)#b, <(true)#b and
+    $(true)#b as one word, so the words after it run; after a subshell's
     (true)#b they are a comment. The gates don't tell the forms apart, so
-    they refuse such a line as unparsed."""
+    they refuse such a line as unparsed. A quote, backslash, backquote or
+    $ ends the own word too, so it counts as what follows: a quote there
+    runs on to the next line in the shell."""
     return bool(tail[GLUED_WORD.match(tail).end():].strip())
 
 
 def glued_hash(line):
     """Raises ValueError when a # right after a ) on line, outside quotes
-    and not after an escaped \\), has more words after its own word
-    (words_after_glued_hash). Stops at the line's comment."""
+    and not after an escaped \\), has anything but blanks after its own
+    word (words_after_glued_hash). Stops at the line's comment."""
     quote, escaped, i = None, -1, 0
     while i < len(line):
         c = line[i]
