@@ -208,8 +208,11 @@ func hostIndex(s, h string, i int) int {
 // placeholder (HOST.corp- then secret.net). So each form is also read
 // with every placeholder put back as the short name, and the full name
 // found there is a leak: the whole domain is refused, not published. A
-// domain cut short (HOST.corp-sec…) is not found this way, and a generic
-// one (fullHost) is no leak.
+// domain cut short (HOST.corp-sec…, at the pane's edge) or split with
+// something between its halves (a pane border, a sidebar column, an
+// indent, the next screen) is not found that way, so a placeholder
+// followed by a dot and a leading part of the domain (domainCut) is a
+// leak too. A generic domain (fullHost) is no leak.
 func hostLeak(t string, hosts []string) string {
 	t = zeroWidth.Replace(t)
 	full, short := fullHost(hosts)
@@ -220,11 +223,39 @@ func hostLeak(t string, hosts []string) string {
 				return h
 			}
 		}
-		if full != "" && hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 {
+		if full != "" && (hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 || domainCut(f, full[len(short)+1:])) {
 			return full
 		}
 	}
 	return ""
+}
+
+// domainCut reports whether t holds a HOST placeholder (in capitals, as a
+// whole name) followed by a dot and a leading part of domain (lower
+// case): the name characters after the dot, in any case, are not empty
+// and start domain. Another domain, even one that starts the same
+// (HOST.corp-other), is not.
+func domainCut(t, domain string) bool {
+	for k := 0; ; {
+		i := hostIndex(t, "HOST", k)
+		if i < 0 {
+			return false
+		}
+		k = i + len("HOST")
+		rest, ok := strings.CutPrefix(t[k:], ".")
+		if !ok {
+			continue
+		}
+		n := strings.IndexFunc(rest, func(r rune) bool {
+			return r != '-' && r != '.' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		})
+		if n < 0 {
+			n = len(rest)
+		}
+		if part := strings.ToLower(rest[:n]); part != "" && strings.HasPrefix(domain, part) {
+			return true
+		}
+	}
 }
 
 // genericDomains say nothing private after a host's short name: macOS

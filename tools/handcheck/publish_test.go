@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -468,13 +469,54 @@ func TestScrubberHostDomainWrapped(t *testing.T) {
 			t.Errorf("leaks(%q): %q", in, l)
 		}
 	}
-	// The placeholder with part of the domain, another domain, or the
-	// domain without the placeholder before it is no leak of the name.
-	for _, in := range []string{"[HOST.corp-\nother] ~ %", "HOST.corp-secret.network", "HOST.lan", "see corp-secret.net", "XHOST.corp-secret.net"} {
+	// The placeholder with another domain, even one that starts the same,
+	// nothing after the dot, or the domain without the placeholder before
+	// it is no leak of the name.
+	for _, in := range []string{"[HOST.corp-other] ~ %", "HOST.corp-secret.network", "HOST.lan", "at HOST. Next", "see corp-secret.net", "XHOST.corp-secret.net"} {
 		if l := s.leaks("log.txt", in); len(l) != 0 {
 			t.Errorf("leaks(%q): %q", in, l)
 		}
 	}
+}
+
+// A domain cut short or split after the placeholder still names the
+// machine: HOST. followed by a leading part of the domain is refused,
+// on each screen on its own, in each shape: cut with … or at the pane's
+// edge, its halves with a pane border, a sidebar column or an indent
+// between them once the rows are joined, or on two screens.
+func TestScrubberHostDomainCut(t *testing.T) {
+	s := &scrubber{hosts: []string{"build-box.corp-secret.net", "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	for _, in := range []string{
+		"me@HOST.corp-sec… ~ %",                          // cut with …
+		"me@HOST.CORP-Sec… ~ %",                          // in any case
+		"[me@HOST.corp-sec\nnext row",                    // cut at the pane's edge
+		"[HOST.corp-  │ room\n│ secret.net] ~ %",         // a pane border between
+		"│ #general  HOST.corp-\n│ #random   secret.net", // a sidebar column
+		"[HOST.corp-\n    secret.net] ~ %",               // the next row's indent
+		"[HOST.corp-\nother] ~ %",                        // the rest elsewhere
+		"HOST.corp-secret.",                              // up to the last label
+		"HOST.c",                                         // one letter of it
+	} {
+		if l := s.leaks("log.txt", in); !namesMachine(l) {
+			t.Errorf("leaks(%q): %q", in, l)
+		}
+	}
+	// Two screens: the first ends with the first half, the second starts
+	// with the rest; the first is refused on its own.
+	s.redraw(`<div style="white-space: pre;">[build-box.corp-</div>`, "screen 1 of x.hc")
+	s.redraw(`<div style="white-space: pre;">secret.net] ~ %</div>`, "screen 2 of x.hc")
+	if len(s.screens) != 2 {
+		t.Fatalf("screens: %q", s.screens)
+	}
+	if l := s.leaks(s.screens[0].where, s.screens[0].text); !namesMachine(l) {
+		t.Errorf("leaks of %q: %q", s.screens[0].text, l)
+	}
+}
+
+// namesMachine: one of leaks is the refusal of this machine's name (an
+// address check may refuse the same text too).
+func namesMachine(leaks []string) bool {
+	return slices.ContainsFunc(leaks, func(l string) bool { return strings.Contains(l, "machine's name") })
 }
 
 // A wrapped full name is refused whatever the order of hosts, and when
