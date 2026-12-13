@@ -7,10 +7,14 @@
 #   roi-push.sh <dir>
 #
 # Every entry of <dir> must be a regular file named YYYY-MM-DD.json (no
-# symlink, no directory) holding a JSON object whose only text is its own
-# date: the site is public, and the numbers must never carry a title, a
-# branch name, a prompt or a path. Anything else refuses the whole push.
-# A day already on the site is replaced; the site's other days stay.
+# symlink, no directory) holding one JSON object whose only text is its
+# own date and the tool's own keys (the list in `keys` below; a key
+# tools/roi adds goes there too, and test_roi_push.py fails until it
+# does), with no key twice: the site is public, and the numbers must
+# never carry a title, a branch name, a prompt or a path. Anything else
+# refuses the whole push. What goes up is jq's own copy of the object,
+# never the file's bytes. A day already on the site is replaced; the
+# site's other days stay.
 #
 # It works in a worktree of its own under a temp directory, never in the
 # checkout it runs from, on gh-pages as fetched from the remote right then.
@@ -39,6 +43,10 @@ if ! command -v jq >/dev/null; then
 fi
 src=$(cd "$src" && pwd)
 
+# The keys tools/roi writes (its Day type), at any depth.
+keys='["date","prs","tooling_fix_prs","lines","cost","prompts","sessions","chain",
+"product","tooling","docs","product_code","product_test","green","decision"]'
+
 names=()
 while IFS= read -r -d '' f; do
 	name=${f##*/}
@@ -47,9 +55,19 @@ while IFS= read -r -d '' f; do
 		exit 1
 	fi
 	day=${name%.json}
-	# Its only string is its date: the keys are the tool's, every value
-	# but the date a number.
-	if ! jq -e --arg d "$day" 'type == "object" and .date == $d and ([.. | strings] == [$d])' "$f" >/dev/null 2>&1; then
+	# One object; its only string value is its date and every key is
+	# the tool's. jq keeps the last of a key given twice, so a key twice
+	# is caught apart: --stream gives every leaf, duplicates included.
+	ok=$(jq -s --arg d "$day" --argjson keys "$keys" '
+		length == 1 and (.[0] | type == "object" and .date == $d
+			and ([.. | strings] == [$d])
+			and ([paths | .[] | strings] - $keys == []))' "$f" 2>/dev/null) || ok=false
+	if [ "$ok" = true ]; then
+		leaves=$(jq -c --stream 'select(length == 2) | .[0]' "$f" | wc -l)
+		parsed=$(jq -c 'paths(type != "object" and type != "array" or length == 0)' "$f" | wc -l)
+		[ "$leaves" -eq "$parsed" ] || ok=false
+	fi
+	if [ "$ok" != true ]; then
 		echo "$0: refusing '$f': not that day's numbers, or it holds text" >&2
 		exit 1
 	fi
@@ -92,7 +110,7 @@ for attempt in 1 2 3 4 5; do
 
 	mkdir -p "$site/data/roi"
 	for name in "${names[@]}"; do
-		cp "$src/$name" "$site/data/roi/$name"
+		jq . "$src/$name" >"$site/data/roi/$name"
 	done
 	git -C "$site" add -- data/roi
 	if git -C "$site" diff --cached --quiet; then

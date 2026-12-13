@@ -82,7 +82,7 @@ class RoiPush(unittest.TestCase):
                                                "data/roi/2026-12-02.json", "index.html"])
         self.assertEqual(self.remote_log()[0], "roi data 2026-12-01..2026-12-02")
         got = self.git(self.remote, "show", "gh-pages:data/roi/2026-12-02.json")
-        self.assertEqual(got, day("2026-12-02"))
+        self.assertEqual(json.loads(got), json.loads(day("2026-12-02")))
         # The checkout is left as it was: no worktree, no change.
         self.assertEqual(self.git(self.checkout, "status", "--porcelain"), "")
         self.assertEqual(len(self.git(self.checkout, "worktree", "list").splitlines()), 1)
@@ -148,11 +148,39 @@ class RoiPush(unittest.TestCase):
             "no date": json.dumps({"prs": {}}),
             "an array": json.dumps(["2026-12-01"]),
             "not json": "{",
+            "a text key": day("2026-12-01", **{"feat(ui): secret title": 1}),
+            "a nested text key": day("2026-12-01", prs={"m2/sidebar": 1}),
+            "a duplicate date": '{"date": "a prompt", "date": "2026-12-01"}',
+            "two values": '"a prompt" ' + day("2026-12-01"),
         }.items():
             with self.subTest(name):
                 self.write(self.src, {"2026-12-01.json": body})
                 err = self.refused()
                 self.assertIn("holds text", err)
+
+    def test_the_tools_own_days_pass(self):
+        # The key list in roi-push.sh must hold every key tools/roi writes.
+        if not shutil.which("go"):
+            self.skipTest("needs go")
+        data = os.path.join(REPO, "tools", "roi", "testdata")
+        subprocess.run(["go", "run", "./tools/roi", "-projects", os.path.join(data, "projects"),
+                        "-match", "apron-tui", "-runs", os.path.join(data, "runs"),
+                        "-prs", os.path.join(data, "prs.json"),
+                        "-kinds", os.path.join(data, "kinds.json"), "-since", "2026-12-09",
+                        "-until", "2026-12-12", "-zone", "America/Los_Angeles", "-out", self.src],
+                       cwd=REPO, check=True, capture_output=True, text=True)
+        r = self.push()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("data/roi/2026-12-10.json", self.remote_files())
+
+    def test_publishes_what_it_checked(self):
+        # jq's own output goes up, not the file's bytes: the file's own
+        # spacing doesn't reach the site.
+        self.write(self.src, {"2026-12-01.json": '{"tooling_fix_prs":0,  "date":"2026-12-01"}'})
+        r = self.push()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.git(self.remote, "show", "gh-pages:data/roi/2026-12-01.json")
+        self.assertEqual(body, '{\n  "tooling_fix_prs": 0,\n  "date": "2026-12-01"\n}\n')
 
     def test_refuses_nothing(self):
         err = self.refused()
