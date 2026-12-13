@@ -380,6 +380,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   a quoted heredoc's body, and in an unquoted one's with nothing
   between, so that the joined line is the end when it equals the word.
 
+### The gates misread a `)` that closes no group inside `$(...)`
+
+- **Kind:** bug
+- **What goes wrong:** the heredoc reader the push, PR and approve
+  gates share (`pr_gate.strip_heredocs`, `.claude/hooks/pr-gate.py`)
+  takes each `)` as the end of the innermost `$(` or `(`, so a case
+  pattern's `)` or one in `${x%)}` inside `$(...)` closes the `$(`
+  early. In `echo "$(case a in a) echo " <<EOF ";; esac)"`, then
+  `git push origin HEAD:main`, then `EOF`, the gate sees a heredoc
+  and drops the push; zsh (and bash 5) run it.
+- **Where seen:** the re-check of `fix/gates-heredoc-ends`
+  (2026-12-13), with push-gate.sh and zsh; the old pattern dropped it
+  too. Not seen in a run.
+- **Severity:** low: a gate that should refuse a push lets it through,
+  but only for a case statement inside `$(...)` with a quoted `<<` in
+  it, which agents don't write.
+- **Fix:** a hand PR (`.claude/hooks/`): track `case` … `esac` and
+  `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
+  a line where a `)` closes a `$(` that holds `case` or `${`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
