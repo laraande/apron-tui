@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 241,
+  "head": "2f65905c0e1c3e896dea2320f4b6b400fefc36a1",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "056778b9e7c19a49f8a5589345a0bed90752b1f5",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-12T19:43:51-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/pre-d2.hc",
+      "sha256": "a7ba8fa424923564e39d81861d7dfcbde33c98f28b5f6f31ef44e9030b0104b6",
+      "checks": [
+        {
+          "label": "a mute, once the server sends it back",
+          "result": "pass"
+        },
+        {
+          "label": "quick mutes past the server's limit: its wait in the new words",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=241",
+  "published_by": "laraande"
+}
