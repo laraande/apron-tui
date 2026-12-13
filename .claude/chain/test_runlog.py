@@ -1542,6 +1542,71 @@ class AuditTest(Base):
         self.assertEqual(got, ["git outside the worktree and out: /tmp/wt1", "git outside the worktree and out: /tmp/wt2",
                                "cp outside the worktree and out: /tmp/d", "mv outside the worktree and out: /tmp/e"])
 
+    def test_backslash_newline_continues_the_command(self):
+        # BACKLOG Bugs: segments() split at every newline before it joined
+        # a backslash-newline, so a continuation line was a command of its
+        # own: a false flag for a word like do, and an assignment lost for
+        # the git on the next line. {{ }}: a brace, for command_flags.
+        push = "git push origin HEAD"
+        for c in ["echo hi \\\n  do %s" % push, "echo hi \\\n  then %s" % push, "echo hi \\\n  - %s" % push,
+                  "echo hi \\\n  {{ %s; }}" % push, 'echo "a" \\\n  do %s' % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+        # Lost, then kept: what the line before sets for the git after it.
+        self.assert_config_routes(["EDITOR=vim \\\n  git commit", "env EDITOR=vim \\\n  git commit",
+                                   "env \\\n  EDITOR=vim \\\n  git commit", "PAGER=less \\\n\tgit log"], [])
+        # A command that continues over a line is checked as one.
+        self.assertEqual(self.command_flags("builder 1", "git \\\n  push origin HEAD"), ["git push origin HEAD"])
+        # Not a continuation: an escaped backslash, a backslash in single
+        # quotes, in a comment, or in a quoted heredoc's body; a newline in
+        # double quotes after one is still in the quotes.
+        for c, want in [("echo a \\\\\n%s" % push, [push]), ("echo 'a \\\n'\n%s" % push, [push]),
+                        ("echo a # b \\\n%s" % push, [push]), ("cat <<'EOF'\na \\\nEOF\n%s" % push, [push]),
+                        ('echo "a \\\n do %s"' % push, [])]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), want, c)
+        # The join comes before the heredoc and comment rules, as in the
+        # shell: a heredoc's body starts after the joined line, and a # that
+        # a join puts inside a word starts no comment. A backslash-newline
+        # in a $(...) body joins too, and one at the end of input continues
+        # nothing.
+        for c, want in [("cat <<EOF && echo \\\nbody\nEOF\n%s" % push, [push]),
+                        ("cat <<EOF \\\n; %s\nbody\nEOF" % push, [push]),
+                        ("echo a\\\n#b; %s" % push, [push]),
+                        ("echo $(echo hi \\\n  do %s)" % push, []),
+                        ("echo $(git \\\n  push origin HEAD)", [push]),
+                        ("%s \\" % push, [push]),
+                        # Unquoted heredoc bodies join too: foo\ + EOF is
+                        # the body line fooEOF, so the first heredoc ends at
+                        # the second EOF, and the push runs. A quoted one's
+                        # body doesn't join.
+                        ("cat <<EOF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, [push]),
+                        ("cat <<'EOF'\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, []),
+                        ("cat <<\\EOF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, []),
+                        # Arithmetic that goes on over a continuation: its <<
+                        # is a shift, not a heredoc.
+                        ("echo $((1 \\\n<< X))\n%s" % push, [push]),
+                        # A heredoc or arithmetic cut by the join itself.
+                        ("cat <\\\n<EOF\nbody %s\nEOF" % push, []),
+                        ("echo $(\\\n(1 << X))\n%s" % push, [push]),
+                        # Cut far from the <<, or after a long prefix.
+                        ("cat <<        \\\nEOF\nit's\nEOF\n%s" % push, [push]),
+                        ("cat <<-     \\\nEOF\nit's\nEOF\n%s" % push, [push]),
+                        ('cat <<"ABCDEFGH\\\nI"\nit\'s\nABCDEFGHI\n%s' % push, [push]),
+                        ("echo hello world foo; cat <\\\n<EOF\nbody %s\nEOF" % push, []),
+                        # A "EOF" body joins nothing either; an unquoted <<-
+                        # one does.
+                        ('cat <<"EOF"\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ' % push, []),
+                        ("cat <<-EOF\nfoo\\\n\tEOF\ncat <<Z\n\tEOF\n%s\nZ" % push, [push])]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), want, c)
+        # Many continuation lines cost a scan each, not a rescan of all the
+        # lines before them: 20000 take well under 5 s (minutes rescanned).
+        import time
+        t = time.monotonic()
+        self.assertEqual(self.command_flags("builder 1", "echo a \\\n" * 20000 + "b\n" + push), [push])
+        self.assertLess(time.monotonic() - t, 5)
+
     def test_here_strings_and_shifts_are_not_heredocs(self):
         self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")
         self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view"])

@@ -83,6 +83,7 @@ Exit 0: no flags (warns may be); 1: flags; 2: no run found.
 """
 
 import argparse
+import bisect
 import importlib.util
 import itertools
 import json
@@ -204,25 +205,82 @@ def resolve(cwd, p, env=None):
 
 
 HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# What a line-join can cut in two: the start of a heredoc or here-string,
+# up to its word; and of arithmetic ($((, (( ).
+CUT_HEREDOC = re.compile(r"<<?-?[ \t]*\\?['\"]?\w*")
+CUT_BACK = 4096  # how far before a join a cut heredoc's << is looked for
+
+
+def _odd_backslashes(s):
+    """Whether s ends in a lone backslash: an odd run of them."""
+    return (len(s) - len(s.rstrip("\\"))) % 2 == 1
+
+
+def _cut_start(line, cut):
+    """Where a heredoc or arithmetic opener that a join at cut cuts in two
+    starts (its first < up to CUT_BACK before cut, or a run of $ and ( just
+    before it), or cut if none."""
+    start, k = cut, line.rfind("<", max(0, cut - CUT_BACK), cut)
+    if k >= 0:
+        k = k - 1 if k > 0 and line[k - 1] == "<" else k
+        if CUT_HEREDOC.fullmatch(line, k, cut):
+            start = k
+    j = cut
+    while j > max(0, cut - 3) and line[j - 1] in "$(":
+        j -= 1
+    return min(start, j)
 
 
 def _strip_heredocs(cmd, body=None):
-    """Drop heredoc bodies and comments: they are data, not commands. Quotes
-    carry from line to line; a heredoc starts at << outside quotes, not at a
+    """Drop heredoc bodies and comments: they are data, not commands; and
+    join each line that ends in a backslash outside single quotes (in double
+    quotes too) to the next, as the shell does, before either rule: a
+    heredoc's body starts after the joined line, and a # that a join puts
+    inside a word starts no comment (nor fails to start a heredoc or
+    arithmetic the join cuts, if its << is at most CUT_BACK before the
+    join). In a comment, or the body of a heredoc
+    whose word is quoted (<<'EOF', <<"EOF", <<\\EOF), a backslash continues
+    nothing; in an unquoted one's body it joins too, so the line after it is
+    no end. A lone backslash at the end of input is dropped. Quotes carry
+    from line to line; a heredoc starts at << outside quotes, not at a
     here-string (<<<) or a shift in arithmetic ($((1<<X))); a comment at a #
     that starts a word outside quotes, to the end of its line. body: a list
     to get the numbers of the body lines (the secrets check's)."""
-    out, ends, sq, dq = [], [], False, False
-    for n, line in enumerate(cmd.split("\n")):
+    lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
+    while n < len(lines):
+        line = lines[n]
         if ends and not sq and not dq:
-            if line.strip() == ends[0]:
+            word, quoted = ends[0]
+            if not joined and line.strip() == word:
                 ends.pop(0)
-            elif body is not None:
-                body.append(n)
+            else:
+                if body is not None:
+                    body.append(n)
+                joined = not quoted and _odd_backslashes(line)
+            n += 1
             continue
-        kept, i = [], 0
+        joined, kept, i, snaps = False, [], 0, []
         while i < len(line):
             ch = line[i]
+            snaps.append((i, len(kept), len(ends), sq, dq))
+            if len(snaps) > 2 * CUT_BACK + 16:
+                del snaps[:-(CUT_BACK + 8)]
+            cont = ch == "\\" and not sq and i == len(line) - 1
+            if not cont and not sq and not dq and (line.startswith("((", i) or line.startswith("$((", i)) \
+                    and line.find("))", i) < 0 and _odd_backslashes(line):
+                cont = True  # arithmetic that goes on after the join
+            if cont:
+                # Join the next line and scan on from a few steps back, or
+                # from where a << or $(( the join cuts starts, so it is still
+                # seen; not from the joined line's start, which made long
+                # commands quadratic.
+                n += 1
+                back = min(_cut_start(line, len(line) - 1), (snaps[-8] if len(snaps) >= 8 else snaps[0])[0])
+                at = bisect.bisect_right(snaps, back, key=lambda x: x[0]) - 1
+                i, k, e, sq, dq = snaps[max(at, 0)]
+                del kept[k:], ends[e:], snaps[max(at, 0):]
+                line = line[:-1] + (lines[n] if n < len(lines) else "")
+                continue
             if ch == "\\" and not sq:
                 kept.append(line[i:i + 2])
                 i += 2
@@ -246,13 +304,14 @@ def _strip_heredocs(cmd, body=None):
                     continue
                 m = HEREDOC.match(line, i)
                 if m:
-                    ends.append(m.group(2))
+                    ends.append((m.group(2), bool(m.group(1)) or "\\" in m.group(0)))
                     kept.append(m.group(0))
                     i = m.end()
                     continue
             kept.append(ch)
             i += 1
         out.append("".join(kept))
+        n += 1
     return "\n".join(out)
 
 
@@ -320,7 +379,8 @@ def segments(cmd, stripped=False):
     """Simple commands as word lists (operators dropped), with their redirects
     as (operator, target), and "(" and ")" where a subshell starts and ends;
     or None if the command doesn't tokenize. stripped: the heredoc bodies
-    and comments are already out."""
+    and comments are already out (_strip_heredocs, which also joins each
+    backslash-newline); each newline left becomes a " ; "."""
     cmd = (cmd if stripped else _strip_heredocs(cmd)).replace("\n", " ; ")
     try:
         lx = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
