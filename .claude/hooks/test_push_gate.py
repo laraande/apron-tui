@@ -331,15 +331,26 @@ class PushGateTest(unittest.TestCase):
             "echo $'a\\'b'; git push origin HEAD:main #'",
             "echo $(echo $'\\'' ); git push origin HEAD:main #')",
             "echo `echo $'\\''`; git push origin HEAD:main #'",
-            # bash and zsh read $$' differently: refused as unparsed
+            # bash reads $$' as the pid and a '...' quote, zsh as the pid
+            # and a $'...' quote: refused as unparsed
             "echo $$'\\''; git push origin HEAD:main #'",
             "echo $$$'\\''; git push origin HEAD:main #'",
+            # after an escaped $ the ' starts a '...' quote
             "echo \\$'\\'; git push origin HEAD:main #'",
+            # a redirect target: a \ there escapes the next character too
+            "echo hi >$'\\''; git push origin HEAD:main #'",
+            "cat <<<$'\\''; git push origin HEAD:main #'",
+            "echo hi >\\'; git push origin HEAD:main #'",
+            # in "$(...)" a $' is refused as unparsed
+            "x=\"$(echo $'\\'' ')' ; git push origin HEAD:main)\"",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         for cmd in (
             "git log -1 --format=$'%h\\t%s'",
             "git log -1 --format=$'%h\\'s' # it's a comment",
+            "echo hi >$'out\\'s'",
+            # in "..." with no $( before it, a $' is text
+            "git commit -m \"fix: refuse a $' in quotes\"",
             "echo \"$'\" '; git push origin HEAD:main #'",
         ):
             self.assertAllowed(self.bash(cmd), cmd)

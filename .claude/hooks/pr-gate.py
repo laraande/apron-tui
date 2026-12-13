@@ -360,10 +360,13 @@ def ansi_c_quotes(cmd):
     or the start, not after an escaped one) starts a comment, to the end
     of its line, whose text is kept as it is.
 
-    Raises ValueError at a $'...' left open, and at a quote after $$ or a
+    Raises ValueError at a $'...' left open; at a quote after $$ or a
     longer run of $, which bash reads as the pid $$ and a '...' quote and
-    zsh as $ and a $'...' quote."""
-    out, i, n, quote, escaped = [], 0, len(cmd), None, -1
+    zsh as the pid and a $'...' quote; and at a $' after a $( in "...",
+    or in backquotes, which this reading doesn't follow: a "$(...)"
+    starts new quoting (with no $( before it, a $' in "..." is text, kept
+    as it is), and in backquotes \\\\ and \\$ lose their \\ first."""
+    out, i, n, quote, escaped, opened = [], 0, len(cmd), None, -1, 0
     while i < n:
         c = cmd[i]
         if quote == "'":
@@ -374,11 +377,22 @@ def ansi_c_quotes(cmd):
             escaped = i + 1
             i += 2
             continue
+        elif c == "`":
+            j = i + 1
+            while j < n and cmd[j] != "`":
+                j += 2 if cmd[j] == "\\" else 1
+            if "$'" in cmd[i:j]:
+                raise ValueError("a $' in backquotes, where \\\\ and \\$ change before it is read")
+            out.append(cmd[i:j + 1])
+            i = j + 1
+            continue
         elif quote == '"':
             if c == '"':
                 quote = None
+            elif cmd.startswith("$'", i) and "$(" in cmd[opened:i]:
+                raise ValueError("a $' in \"...\", which a \"$(...)\" in it may read as a quote")
         elif c in "'\"":
-            quote = c
+            quote, opened = c, i
         elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|()<>" and escaped != i - 1):
             end = cmd.find("\n", i)
             end = n if end < 0 else end
@@ -447,7 +461,8 @@ def commands(cmd, cut=True):
     shlex, which takes the quotes and escapes out of \\#x and ""#x and
     can't tell those words from a comment. With cut false, each line is
     read whole instead, ending at a token starting with #, as before the
-    cut: glued_hash misreads some quoting (backquotes, the quotes
+    cut: glued_hash misreads some quoting ($'...', which gh_calls also
+    reads through ansi_c_quotes; backquotes, the quotes
     inside "$(...)" and "${...}") and takes a # after < or > in (( ))
     for a comment, where the whole reading reads on (gh_calls walks
     both). Raises ValueError for a line with words after a # glued to a

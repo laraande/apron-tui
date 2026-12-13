@@ -133,9 +133,13 @@ class ApproveGateTest(unittest.TestCase):
         # in $'...' a backslash escapes the next character, so $'\'' is one
         # quoted ': a reader that closes it at \' hides the rest of the line
         for cmd in ("echo $'\\''; make approve #'", "echo $(echo $'\\'' ); make approve #')",
-                    "echo $$'\\''; make approve #'"):
+                    "echo $$'\\''; make approve #'", "echo hi >$'\\''; make approve #'",
+                    # in "$(...)" a $' is refused as unparsed
+                    "x=\"$(echo $'\\'' ')' ; make approve)\""):
             self.assertRefused(cmd)
-        for cmd in ("make test MSG=$'approve\\t'", "echo \"$'\" '; make approve #'"):
+        # in "..." with no $( before it, a $' is text
+        for cmd in ("make test MSG=$'approve\\t'", "git commit -m \"approve a $' in quotes\"",
+                    "echo \"$'\" '; make approve #'"):
             self.assertAllowed(cmd)
 
     def test_refuses_words_after_a_hash_glued_to_a_paren(self):

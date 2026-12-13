@@ -54,6 +54,9 @@ When it cannot judge a call (input it cannot read or parse, an internal
 error, or push-gate.sh finding no python3 or this file failing), it
 refuses the call only if it is a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a branch;
+a Bash command it can't split (a quote left open, a quote after $$, a
+$' after a $( in "..." or in backquotes) is refused if it names git or
+gh;
 a heredoc whose body it can't find exactly, or a << it takes for one
 (`$((1<<4))`, pr_gate.strip_heredocs), also refuses one that names git
 or gh. Every other call passes, so a
@@ -219,10 +222,14 @@ def clean(cmd, inner):
             i = m.end()
             while i < n and cmd[i] in " \t":
                 i += 1
-            # the target: one word, quotes included
+            # the target: one word, quotes included; outside '...' a \
+            # escapes the next character
             q = None
             while i < n:
                 ch = cmd[i]
+                if ch == "\\" and q != "'":
+                    i += 2
+                    continue
                 if q:
                     if ch == q:
                         q = None

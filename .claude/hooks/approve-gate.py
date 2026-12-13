@@ -132,7 +132,7 @@ def command_approves(cmd, depth=0):
         if mentions(raw) or mentions(joined):  # joined: every line break
             block("could not parse the command")
         return False
-    if any(command_approves(t, depth + 1) for t in inner if depth < 4):
+    if any(command_approves(t, depth + 1) for t in dict.fromkeys(inner) if depth < 4):
         return True
     return any(approves(w, raw, depth) for w in cmds)
 
