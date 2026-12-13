@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 260,
+  "head": "692a68b9966cb9a388f54b738b676382c9ffa2af",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "9dd5ba514248937a3ce9148ed99c83188ab9a299",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-13T12:11:28-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4e2.hc",
+      "sha256": "3ee55973d08111846413a5bceba3efde24d49d22ded0177f95c32315723d786f",
+      "checks": [
+        {
+          "label": "No notice without a room: the status bar keeps its usual hint",
+          "result": "pass"
+        },
+        {
+          "label": "F3's log has the connection's lines and no notice or error",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=260",
+  "published_by": "laraande"
+}
