@@ -280,28 +280,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   the account changes, or give the hook the room id; count the
   `NewestFrom` walk in the unread work bound.
 
-### The push and PR gates misread where some heredocs end
-
-- **Kind:** bug
-- **What goes wrong:** the gates drop heredoc bodies before looking
-  for `git push` and `gh pr` commands, with `pr_gate.HEREDOC`
-  (`.claude/hooks/pr-gate.py`, also used by `push-gate.py` and
-  `approve-gate.py`). It takes only the first plain part of the end
-  word, so for `cat <<A"B"` it drops every line up to a later line `A`,
-  past bash's real end at `AB`, and a `git push` in between is never
-  seen. The run audit reads these words as bash does since
-  `fix/audit-heredoc-ends`; the gates, which enforce, still don't.
-- **Where seen:** the code review of `fix/audit-heredoc-ends`
-  (2026-12-13, finding 6), on code already in `main`; checked with
-  bash 3.2, not seen in a run.
-- **Severity:** medium: a gate that should refuse a push lets it
-  through, though only for a word quoted in part, which agents rarely
-  write.
-- **Fix:** a hand PR (`.claude/hooks/`): read the word with the audit's
-  rules (whole word, quotes removed, exact end line, and no heredoc for
-  a word it can't read exactly), or refuse a command whose heredoc word
-  isn't plain.
-
 ### The run audit misreads a heredoc inside a command substitution
 
 - **Kind:** bug
@@ -377,6 +355,27 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** refuse `HOST.` followed by the domain's first label or a
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
+
+### The gates join a backslash line break in a quoted heredoc's body
+
+- **Kind:** bug
+- **What goes wrong:** the push, PR and approve gates join every
+  backslash-newline before they drop heredoc bodies
+  (`pr_gate.normalize`, `push-gate.py`'s and `approve-gate.py`'s own
+  join), also in the body of a heredoc whose word is quoted, where bash
+  joins nothing. A body line ending in `\` then swallows the end line
+  (`cat <<'EOF'` / `x\` / `EOF` / `git push --force origin main` /
+  `EOF`): the gate drops the push as body, and bash runs it.
+- **Where seen:** while fixing `fix/gates-heredoc-ends` (2026-12-13),
+  on code already in `main`; checked with push-gate.sh and bash 3.2,
+  not seen in a run.
+- **Severity:** medium: a gate that should refuse a push lets it
+  through, though only after a quoted heredoc with a body line that
+  ends in a backslash.
+- **Fix:** a hand PR (`.claude/hooks/`): join backslash line breaks
+  while reading heredocs, as the audit's `_strip_heredocs` does: not in
+  a quoted heredoc's body, and in an unquoted one's so that the next
+  line is no end.
 
 ## Before the first release
 

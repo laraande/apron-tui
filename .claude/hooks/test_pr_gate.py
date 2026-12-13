@@ -97,6 +97,23 @@ class PrGateApiTest(unittest.TestCase):
         self.assertRefused("cat <<EOF | gh pr create --body-file -\nbody\nEOF")
         self.assertRefused("cat <<'EOF' | gh pr create --body-file - && echo done\nbody\nEOF")
 
+    def test_reads_heredoc_ends_as_bash_does(self):
+        # A word quoted in part is refused; a body ends only at a line
+        # equal to its word, so gh after the real end is seen, and gh
+        # before it is body.
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngh pr create --title t --body b\nA',
+            "cat <<EOF\n EOF\nit's\nEOF\ngh pr ready\n'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            "cat <<EOF\nEOF \ngh pr ready\nEOF",
+            "cat <<A <<B\nx\nA\ngh pr ready\nB",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
     def test_allows_heredoc_mentions_without_gh_api(self):
         for cmd in (
             "git commit -q -F - <<EOF\nfix: refuse markPullRequestReadyForReview in a heredoc\nEOF",

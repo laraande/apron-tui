@@ -14,7 +14,8 @@ The command is split into its simple commands, and `cd <dir>` before a
 gh command moves the checkout the gate looks at. Only gh as a command
 word counts, so text that mentions gh (echo, grep, a commit message,
 a heredoc body) passes. A command it cannot parse that mentions those gh
-commands is refused. gh pr create also needs the commit pushed, since
+commands is refused, and so is one with a heredoc whose end word is not
+plain (strip_heredocs), since its body can't be found exactly. gh pr create also needs the commit pushed, since
 the PR is made from the pushed branch.
 
 It guards against skipped steps, not an attacker: gh inside `bash -c`,
@@ -55,19 +56,74 @@ def git(d, *args):
     return r.stdout.strip()
 
 
-HEREDOC = re.compile(
-    r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.DOTALL
-)
+# A heredoc opener whose end word the gates read exactly: letters, digits
+# and _, not starting with a digit, unquoted or quoted whole ('EOF',
+# "EOF"), up to a blank, an operator or the line's end.
+PLAIN_OPENER = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2(?=[ \t|&;()<>]|$)")
 READY_MUTATION = "markpullrequestreadyforreview"
 # Same as push-gate.py's GH_FIELD, api_fields and api_method: keep them in step.
 GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 
 
+def strip_heredocs(cmd):
+    """cmd (its backslash line breaks already joined) with heredoc bodies
+    dropped, keeping each opening line, its opener as `<< WORD`
+    (`cat <<EOF | gh ...`). A heredoc starts at << outside quotes, not at
+    <<<; its body starts on the next line, after the bodies of the
+    heredocs opened before it on the same line, and ends at the first
+    line equal to its word (after leading tabs, for <<-), or at the end of
+    cmd. A comment (a # that starts a word outside quotes, to the line's
+    end) opens no heredoc and no quote. Raises ValueError, for the gate's "could not parse" rule, at an
+    opener whose word isn't plain (PLAIN_OPENER): quoted in part
+    (<<A"B", <<\\EOF), with $ or a backquote, starting with a digit, or
+    none; bash reads more of those than this does, so their body can't be
+    found exactly. A << in arithmetic ($((1<<2))) or a parameter expansion
+    is refused alike."""
+    lines, out, n, sq, dq = cmd.split("\n"), [], 0, False, False
+    while n < len(lines):
+        line, kept, ends, i = lines[n], [], [], 0
+        while i < len(line):
+            ch = line[i]
+            if ch == "\\" and not sq:
+                kept.append(line[i:i + 2])
+                i += 2
+                continue
+            if ch == "'" and not dq:
+                sq = not sq
+            elif ch == '"' and not sq:
+                dq = not dq
+            elif not sq and not dq and ch == "#" and (i == 0 or line[i - 1] in " \t;&|()<>"):
+                kept.append(line[i:])  # a comment: its quotes and << are text
+                break
+            elif not sq and not dq and line.startswith("<<", i):
+                if line.startswith("<<<", i):
+                    kept.append("<<<")
+                    i += 3
+                    continue
+                m = PLAIN_OPENER.match(line, i)
+                if not m:
+                    raise ValueError("a heredoc word that isn't plain (letters, digits and _, quoted whole or not at all)")
+                ends.append((m.group(3), m.group(1) == "-"))
+                kept.append("<< " + m.group(3))
+                i = m.end()
+                continue
+            kept.append(ch)
+            i += 1
+        out.append("".join(kept))
+        n += 1
+        for word, dash in ends:
+            while n < len(lines):
+                body = lines[n]
+                n += 1
+                if (body.lstrip("\t") if dash else body) == word:
+                    break
+    return "\n".join(out)
+
+
 def normalize(cmd):
-    """Joins backslash line breaks and drops heredoc bodies, keeping the
-    rest of each opening line (`cat <<EOF | gh ...`)."""
-    cmd = cmd.replace("\\\n", " ")
-    return HEREDOC.sub(lambda m: "<< " + m.group(2) + m.group(3), cmd)
+    """Joins backslash line breaks and drops heredoc bodies (strip_heredocs,
+    which raises ValueError for a heredoc word it can't read)."""
+    return strip_heredocs(cmd.replace("\\\n", " "))
 
 
 def api_fields(args):
@@ -266,7 +322,12 @@ def main():
         return
     # sh joins a backslash-newline with nothing between, even inside a word.
     mutation_in_command = READY_MUTATION in cmd.replace("\\\n", "").lower()
-    cmd = normalize(cmd)
+    try:
+        cmd = normalize(cmd)
+    except ValueError as e:
+        if MENTION.search(cmd):
+            block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
+        return
     if not MENTION.search(cmd):
         return
     try:

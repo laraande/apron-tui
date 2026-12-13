@@ -313,6 +313,39 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertRefused(self.bash(cmd), cmd)
 
+    def test_reads_heredoc_ends_as_bash_does(self):
+        # The end word is the whole word, its quotes taken out; a body ends
+        # only at a line equal to it (after tabs for <<-). A word the gate
+        # can't read exactly (quoted in part, $, a digit) is refused, as a
+        # command it can't parse. it's: a quote that, read as commands,
+        # would swallow the push after the real end.
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngit push origin HEAD:main\nA',
+            'cat <<"A"B\nx\nAB\ngit push origin HEAD:main\nA',
+            "cat <<A\\B\nx\nAB\ngit push origin HEAD:main\nA",
+            "cat <<'A'B\nx\nAB\ngit push origin HEAD:main\nA",
+            "cat <<A$B\nx\ngit push origin HEAD:main\nA",
+            "cat <<2\nx\n2\ngit push origin HEAD:main",
+            "cat <<EOF\n EOF\nit's\nEOF\ngit push origin HEAD:main\n'",
+            "cat <<EOF\nEOF \nit's\nEOF\ngit push origin HEAD:main\n'",
+            "cat <<-EOF\n  EOF\nit's\n\tEOF\ngit push origin HEAD:main\n'",
+            "cat <<A <<B\nA\nit's\nB\ngit push origin HEAD:main\n'",
+            "cat <<EOF;git push origin HEAD:main\nx\nEOF",
+            "cat <<EOF\nEOF\ngit push origin HEAD:main\nEOF",
+            # A quote in a comment opens nothing: the heredoc is still read.
+            "# don't\ncat <<EOF\nit's\nEOF\ngit push origin HEAD:main\necho '",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "cat <<EOF\nx\nEOF \ngit push --force origin main\nEOF",
+            "cat <<-EOF\n\tgit push --force origin main\n\tEOF",
+            "cat <<A <<B\nx\nA\ngit push --force origin main\nB",
+            "echo 'a <<b' && cat <<\"EOF\"\ngit push --force origin main\nEOF",
+            "cat << 'EOF' # see <<A\"B\"\ngit push --force origin main\nEOF",
+            "cat <<- EOF\n\tgit push --force origin main\n\t\tEOF",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_refuses_api_ref_changes(self):
         for cmd in (
             "gh api -XDELETE repos/o/r/git/refs/heads/x",

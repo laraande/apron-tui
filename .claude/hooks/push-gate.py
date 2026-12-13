@@ -50,8 +50,9 @@ destination is refused on main, and its source while the chain runs,
 and the message names the way past. GitHub's ruleset on main is the
 boundary (docs/CHAIN.md).
 
-When it cannot judge a call (input it cannot read, an internal error, or
-push-gate.sh finding no python3 or this file failing), it refuses the
+When it cannot judge a call (input it cannot read or parse, a heredoc
+whose end word is not plain (pr_gate.strip_heredocs), an internal error,
+or push-gate.sh finding no python3 or this file failing), it refuses the
 call only if it is a Bash command that mentions push or merge as a word,
 or an MCP tool that may merge, push or delete a branch; every other call
 passes, so a broken gate does not stop
@@ -703,10 +704,16 @@ def gate_mcp(tool, inp):
 def gate_bash(cmd, d, depth=0):
     # sh joins a backslash-newline with no space (pr-gate leaves one);
     # pr_gate.normalize would join an escaped backslash too; drop heredoc
-    # bodies with its pattern, keeping the rest of each opening line
-    # (`cat <<EOF | gh pr merge 5`)
+    # bodies with its strip_heredocs, keeping the rest of each opening line
+    # (`cat <<EOF | gh pr merge 5`), and refusing as unparsed a heredoc
+    # word it can't read
     cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
-    cmd = pr_gate.HEREDOC.sub(lambda m: "<< " + m.group(2) + m.group(3), cmd)
+    try:
+        cmd = pr_gate.strip_heredocs(cmd)
+    except ValueError as e:
+        if re.search(r"\b(push|merge)\b", cmd, re.IGNORECASE):
+            block("could not parse the command (%s); refusing a command that may push or merge." % e)
+        return
     if not MENTION.search(cmd):
         return
     inner = []
