@@ -1776,6 +1776,39 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   golangci-lint-decisions) and any others it finds, with the user
   deciding each one.
 
+### Fewer repeated checks and reviews in pr-ready
+
+- **Kind:** chore
+- **What:** two steps of the `pr-ready` skill spend tokens on work done
+  twice.
+
+  - After the review fixes, step 4 reruns the checks agent (step 2.1),
+    and then `mark-ready.sh` runs `make check` once more. Only the
+    Linux vet and `make conform` are not repeated by `mark-ready.sh`.
+  - Step 2.2 has the code review agent invoke the `code-review` skill,
+    which takes its diff from the agent's working directory, not the
+    worktree. On #231 it read the main checkout, found an empty diff,
+    and the agent then reviewed the worktree itself: one review paid
+    for twice.
+- **Proposal:**
+
+  - Step 4: drop the checks agent rerun; after the fold, run
+    `GOOS=linux go vet ./...` and `make conform` (when the branch
+    changes sign-in paths) beside `mark-ready.sh`, which covers
+    `make check`.
+  - Step 2.2: have the agent review `main...HEAD` in the worktree at
+    the table's depth itself, with the skill's criteria written into
+    the brief, instead of invoking the skill; or call the skill only
+    once its diff can be pointed at a worktree.
+- **Why later:** found reviewing the token use of the #231 session
+  (2026-12-13): about 0.5M tokens of 13.8M. Not urgent; the larger
+  cost there was running `pr-ready` without clearing the build
+  session first, which the `handoff` skill already says to do.
+- **Done when:** `pr-ready` step 4 no longer reruns the checks agent
+  and names what still runs beside `mark-ready.sh`; step 2.2 no longer
+  depends on the skill's working directory; one PR has gone through
+  the changed steps.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
