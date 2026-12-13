@@ -1271,26 +1271,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   for each setting, a value out of bounds, and a missing table (the
   defaults); a test that an eviction reaches the UI log.
 
-### Slice links on the plan page for finished increments
-
-- **Kind:** chore
-- **What:** the Pages plan page links each mockup (`m<increment><slice>-*.html`)
-  from its slice row, but only for the slice table under `## Now:`. Once an
-  increment is done its slice table moves to Done, and its mockups show
-  only as plain "mockup" links on the increment, with no slice name; on
-  `/mockups/` they are listed without the slice. First seen when M2.2
-  moved to Done (2026-12-08), whose 14 mockups lost their slice links.
-  `TestRealPlan` also counts slice-style rows anywhere in the file, so the
-  history table's cells had to be renamed `**M2.2a** render` to pass.
-- **Proposal:** `tools/pages-index` reads slice tables under a Done
-  subsection too (`### M2.2: ...`), with the cells as they were
-  (`**a** render`), and links each mockup to its slice there.
-- **Why later:** cosmetic; the mockups stay reachable from the
-  increment and from `/mockups/`.
-- **Done when:** a finished increment's slices and their mockups show on
-  the plan page as they did while it was current, with a test on a
-  fixture PLAN.md, and the M2.2 history table goes back to `**a**` cells.
-
 ### Trim the per-call context floor (the user decides)
 
 - **Kind:** chore

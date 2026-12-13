@@ -26,6 +26,13 @@
 | #35 | (fix) | a fix | none |
 | #36 | (fix, ahead of M2.2) | early | none |
 
+The slice table, kept as it stood when M2.1 was done:
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** backoff | `internal/client` | B1 | done | #31 |
+| **d** limits | memory | I2c | done; d1 and d2 | #33, #34 |
+
 ### Other work
 
 | PR | What landed |
