@@ -313,6 +313,91 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertRefused(self.bash(cmd), cmd)
 
+    def test_reads_heredoc_ends_as_bash_does(self):
+        # The end word is the whole word, its quotes taken out; a body ends
+        # only at a line equal to it (after tabs for <<-). A word the gate
+        # can't read exactly (quoted in part, $, a digit) is refused, as a
+        # command it can't parse. it's: a quote that, read as commands,
+        # would swallow the push after the real end.
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngit push origin HEAD:main\nA',
+            'cat <<"A"B\nx\nAB\ngit push origin HEAD:main\nA',
+            "cat <<A\\B\nx\nAB\ngit push origin HEAD:main\nA",
+            "cat <<'A'B\nx\nAB\ngit push origin HEAD:main\nA",
+            "cat <<A$B\nx\ngit push origin HEAD:main\nA",
+            "cat <<2\nx\n2\ngit push origin HEAD:main",
+            "cat <<EOF\n EOF\nit's\nEOF\ngit push origin HEAD:main\n'",
+            "cat <<EOF\nEOF \nit's\nEOF\ngit push origin HEAD:main\n'",
+            "cat <<-EOF\n  EOF\nit's\n\tEOF\ngit push origin HEAD:main\n'",
+            "cat <<A <<B\nA\nit's\nB\ngit push origin HEAD:main\n'",
+            "cat <<EOF;git push origin HEAD:main\nx\nEOF",
+            "cat <<EOF\nEOF\ngit push origin HEAD:main\nEOF",
+            # A quote in a comment opens nothing: the heredoc is still read.
+            "# don't\ncat <<EOF\nit's\nEOF\ngit push origin HEAD:main\necho '",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "cat <<EOF\nx\nEOF \ngit push --force origin main\nEOF",
+            "cat <<-EOF\n\tgit push --force origin main\n\tEOF",
+            "cat <<A <<B\nx\nA\ngit push --force origin main\nB",
+            "echo 'a <<b' && cat <<\"EOF\"\ngit push --force origin main\nEOF",
+            "cat << 'EOF' # see <<A\"B\"\ngit push --force origin main\nEOF",
+            "cat <<- EOF\n\tgit push --force origin main\n\t\tEOF",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        # No end line (a << in arithmetic, `EOF)` that bash ends in $()),
+        # an opening line a quote, $( or ` carries on, $'...' quoting,
+        # and a # inside a word: refused, or read as bash reads them.
+        for cmd in (
+            "n=$((1 << k))\ngit push origin HEAD:main",
+            "(( a<<b ))\ngit push origin HEAD:main",
+            "x=$(cat <<EOF\nx\nEOF)\ngit push origin HEAD:main",
+            "cat <<EOF $(\ngit push origin HEAD:main\n)\nEOF",
+            "cat <<EOF `\ngit push origin HEAD:main\n`\nEOF",
+            "cat <<EOF 'x\ny'\nbody\nEOF\ngit push origin HEAD:main # '",
+            "echo $'it\\'s'\necho ' <<EOF '\ngit push origin HEAD:main\nEOF",
+            "echo $(true)#' \n: <<EOF ;'\ngit push origin HEAD:main\nEOF",
+            # a body it can't find may hide any git or gh call
+            'cat <<A"B"\nx\nAB\ngh api -XDELETE repos/o/r/git/refs/heads/main\nA',
+            "echo $((1<<2)); git push origin HEAD:main",
+            # a # after a subshell's ) is a comment; \$' and $$' are no $'
+            "(cd /tmp && true)# done <<EOF\ngit push origin HEAD:main\nEOF",
+            "echo \\$'x\\' ' <<EOF #'\ngit push origin HEAD:main\nEOF",
+            "echo $$'\\' ' <<EOF #'\ngit push origin HEAD:main\nEOF",
+            # bash reads the body inside the $( or `, before the next line
+            "x=$(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            "x=`cat <<EOF`\ngit push origin HEAD:main\nEOF",
+            "cat <<A $(cat <<B)\nB\nA\ngit push origin HEAD:main\nB",
+            # a # right after a group's ) is a comment in some shells and
+            # forms, a word in others: refused when a quote follows
+            "diff <(true) <(true)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
+            "x=(a)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
+            "x=(a)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF",
+            "f()#'\n#' <<EOF\n{ git push origin HEAD:main; }\nEOF\nf",
+            "if true; then(true)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF\nfi",
+            "!(true)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF",
+            # bash reads the body inside <(...), as inside $(...)
+            "cat <(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            "cat >(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            # zsh: a comment, so no heredoc; bash: one
+            "x=(a)#b <<EOF\ngit push origin HEAD:main\nEOF",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "git commit -m \"$(cat <<'EOF'\nfix: don't git push --force origin main\nEOF\n)\"",
+            "git commit -F - <<\\EOF\ngit push --force origin main\nEOF",
+            "(cat <<EOF)\ngit push --force origin main\nEOF",
+            "(cd x && make)# done\ncat <<EOF\ngit push --force origin main\nEOF",
+            "echo $((1+1))#x <<EOF\ngit push --force origin main\nEOF",
+            # with nothing the two readings differ on after it, a comment
+            "diff <(a) <(b)#x\ncat <<EOF\ngit push --force origin main\nEOF",
+            'cat <<A"B"\nx\nAB',
+            "echo $((1<<2))",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_refuses_api_ref_changes(self):
         for cmd in (
             "gh api -XDELETE repos/o/r/git/refs/heads/x",
