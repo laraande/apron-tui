@@ -81,10 +81,34 @@ def closes_group(frame, stack, inside):
     inside[:] = [d for d in inside if d <= len(stack)]
 
 
+# A backslash at a line's end, escaped or not, so the count is an upper
+# bound (strip_heredocs joins each line ending in a lone one to the next,
+# reading the joined line again, so their number is bounded).
+BREAK = re.compile(r"\\\n")
+MAX_JOINS = 1000
+
+
+def odd_backslashes(s):
+    """Whether s ends in a lone backslash: an odd run of them."""
+    return (len(s) - len(s.rstrip("\\"))) % 2 == 1
+
+
 def strip_heredocs(cmd):
-    """cmd (its backslash line breaks already joined) with heredoc bodies
+    """cmd with its backslash line breaks joined and heredoc bodies
     dropped, keeping each opening line, its opener as `<< WORD`
     (`cat <<EOF | gh ...`).
+
+    A line ending in an odd run of backslashes is joined to the next with
+    nothing between, as sh does, before the line is read: but not in a
+    '...' quote (in $'...' it is, as zsh does) or a comment, nor in the
+    body of a heredoc whose word is quoted (<<'EOF', <<"EOF", <<\\EOF).
+    In an unquoted heredoc's body the joined line is the one compared with
+    the word, so `E\\` then `OF` ends a <<EOF body, and the line after
+    `x\\` is no end. For <<-, bash drops the joined line's leading tabs and
+    zsh the first line's before the join; where the two readings end the
+    body differently (`\\` then a tab and `EOF`), this raises ValueError.
+    So does a command with more than MAX_JOINS backslash line breaks,
+    since each join reads its line again.
 
     A heredoc starts at << outside quotes, not at <<<; its body starts on
     the next line, after the bodies of the heredocs opened before it on
@@ -113,9 +137,13 @@ def strip_heredocs(cmd):
     # stack: the open quotes and groups, innermost last: ' (quote), $'
     # (ANSI-C quote), " (double quote), $( (command substitution), <( (a
     # process substitution, also >(), ( (any other group) and ` (backquote). Inside "..." a $( or ` starts a new command context.
+    if len(BREAK.findall(cmd)) > MAX_JOINS:
+        # each join reads its line again from the start: bound the work
+        raise ValueError("more than %d backslash line breaks" % MAX_JOINS)
     lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
         line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []
+        stack0, join, unread = list(stack), False, None
         dollar = closed = -1  # where a $ starts an expansion; a ( group ends
         while i < len(line):
             ch, top = line[i], stack[-1] if stack else ""
@@ -123,6 +151,9 @@ def strip_heredocs(cmd):
                 if ch == "'":
                     stack.pop()
             elif ch == "\\":
+                if i == len(line) - 1 and n + 1 < len(lines):
+                    join = True  # outside '...' and comments (they break first)
+                    break
                 kept.append(line[i:i + 2])
                 i += 2
                 continue
@@ -172,11 +203,15 @@ def strip_heredocs(cmd):
                     continue
                 m = PLAIN_OPENER.match(line, i)
                 if not m:
-                    raise ValueError(
-                        "a heredoc word that isn't plain (letters, digits and _, quoted whole or not at all)"
-                    )
+                    unread = "a heredoc word that isn't plain (letters, digits and _, quoted whole or not at all)"
+                    if not odd_backslashes(line) or n + 1 == len(lines):
+                        raise ValueError(unread)
+                    # a join at the line's end may complete it (<<EO\ then F)
+                    kept.append("<<")
+                    i += 2
+                    continue
                 word = m.group("b") or m.group("w")
-                ends.append((word, m.group(1) == "-"))
+                ends.append((word, m.group(1) == "-", bool(m.group("b") or m.group("q"))))
                 if at_opener is None:
                     at_opener = list(stack)
                 inside.append(len(stack))
@@ -185,27 +220,48 @@ def strip_heredocs(cmd):
                 continue
             kept.append(ch)
             i += 1
+        if join:
+            # read the joined line again from its start, so that what the
+            # join puts together ($\ then (, <<EO\ then F) is read whole
+            lines[n:n + 2] = [line[:-1] + lines[n + 1]]
+            stack[:] = stack0
+            continue
+        if unread:
+            raise ValueError(unread)
         # bash starts the bodies after the first newline outside the quotes
         # and groups opened since the first opener
         if ends and stack != at_opener[:len(stack)]:
             raise ValueError("a heredoc whose opening line a quote or $( carries on to the next line")
         out.append("".join(kept))
         n += 1
-        for word, dash in ends:
+        for word, dash, quoted in ends:
             while True:
                 if n == len(lines):
                     raise ValueError("a heredoc with no end line")
-                body = lines[n]
+                raw = lines[n]
                 n += 1
-                if (body.lstrip("\t") if dash else body) == word:
+                while not quoted and odd_backslashes(raw) and n < len(lines):
+                    raw = raw[:-1] + "\n" + lines[n]
+                    n += 1
+                body = raw.replace("\n", "")
+                if dash:
+                    # bash joins and then drops the tabs; zsh drops the
+                    # first line's tabs and then joins
+                    first, _, rest = raw.partition("\n")
+                    zsh = first.lstrip("\t") + rest.replace("\n", "")
+                    body = body.lstrip("\t")
+                    if (body == word) != (zsh == word):
+                        raise ValueError("a <<- body line that bash and zsh end differently")
+                if body == word:
                     break
     return "\n".join(out)
 
 
 def normalize(cmd):
-    """Joins backslash line breaks and drops heredoc bodies (strip_heredocs,
-    which raises ValueError for a heredoc word it can't read)."""
-    return strip_heredocs(cmd.replace("\\\n", " "))
+    """Joins backslash line breaks and drops heredoc bodies, as sh reads
+    them (strip_heredocs, which raises ValueError for a heredoc word it
+    can't read)."""
+    return strip_heredocs(cmd)
 
 
 def api_fields(args):
@@ -504,7 +560,12 @@ def main():
     try:
         cmd = normalize(cmd)
     except ValueError as e:
-        if MENTION.search(cmd.replace("\\\n", " ")):
+        # the raw text, and every line break joined with nothing between, as
+        # push-gate does: the join shows a word split by one (`gh pr rea\`
+        # then `dy`), the raw text a line after a comment's `\`, which joins
+        # nothing (`# x\` then `gh pr ready` would read `xgh`)
+        joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+        if MENTION.search(cmd) or MENTION.search(joined):
             block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
         return
     if not MENTION.search(cmd):

@@ -287,30 +287,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
 
-### The gates join backslash line breaks in heredocs as bash doesn't
-
-- **Kind:** bug
-- **What goes wrong:** the push, PR and approve gates join every
-  backslash-newline before they drop heredoc bodies
-  (`pr_gate.normalize`, `push-gate.py`'s and `approve-gate.py`'s own
-  join), also in the body of a heredoc whose word is quoted, where bash
-  joins nothing. A body line ending in `\` then swallows the end line
-  (`cat <<'EOF'` / `x\` / `EOF` / `git push --force origin main` /
-  `EOF`): the gate drops the push as body, and bash runs it. And
-  pr-gate joins with a space where bash joins with nothing, so in an
-  unquoted heredoc an end line split as `E\` / `OF` is the end in
-  bash, but pr-gate reads `E OF` and drops a `gh pr create` after it.
-- **Where seen:** while fixing `fix/gates-heredoc-ends` (2026-12-13),
-  on code already in `main`; checked with push-gate.sh and bash 3.2,
-  not seen in a run. The pr-gate case: the code review of that branch.
-- **Severity:** medium: a gate that should refuse a push lets it
-  through, though only after a quoted heredoc with a body line that
-  ends in a backslash, or (pr-gate) an end line split by one.
-- **Fix:** a hand PR (`.claude/hooks/`): join backslash line breaks
-  while reading heredocs, as the audit's `_strip_heredocs` does: not in
-  a quoted heredoc's body, and in an unquoted one's with nothing
-  between, so that the joined line is the end when it equals the word.
-
 ### The gates misread a `)` that closes no group inside `$(...)`
 
 - **Kind:** bug
@@ -496,6 +472,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   the comment.
 - **Fix:** a hand PR (`.claude/hooks/`): start each line with `closed`
   at a value no `i - 1` can take (such as `-2`), with a test.
+
+### approve-gate misses a split word in a script piped into a shell
+
+- **Kind:** bug
+- **What goes wrong:** for a shell that reads its script from a pipe
+  or a heredoc (`sh <<'EOF'`, `echo ... | sh`), approve-gate
+  (`.claude/hooks/approve-gate.py`, `approves()`) looks for approve in
+  the raw command, with no line breaks joined. So `sh <<'EOF'`,
+  `make appr\`, `ove`, `EOF` passes, and bash and zsh both run
+  `make approve`; so do `echo make ap\`, `prove | sh` and
+  `echo ap\`, `prove | xargs make` (its xargs check also reads the raw
+  text). Its docstring promises refusal for a backslash line break and
+  for a shell reading a pipe or heredoc, but not for both.
+- **Where seen:** the code and security reviews of PR #266
+  (2026-12-13), by running the hook; the same on main.
+- **Severity:** low: the gate guards against a skipped step, not an
+  attacker, and the form is unlikely by accident.
+- **Fix:** a hand PR (`.claude/hooks/`): there, check
+  `mentions(raw) or mentions(<raw with every line break joined>)`, as
+  `command_approves` does after a parse failure.
 
 ## Before the first release
 

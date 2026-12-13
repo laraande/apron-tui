@@ -69,6 +69,15 @@ class ApproveGateTest(unittest.TestCase):
         for cmd in ("cat <<EOF\nEOF \nmake approve\nEOF", "cat <<A <<B\nx\nA\nmake approve\nB"):
             self.assertAllowed(cmd)
 
+    def test_joins_backslash_line_breaks_as_bash_does(self):
+        # As push-gate: no join in a quoted heredoc's body or a comment;
+        # in an unquoted body, a join with nothing between.
+        for cmd in ("cat <<'EOF'\nx\\\nEOF\nmake approve\nEOF", "cat <<EOF\nE\\\nOF\nmake approve\nEOF",
+                    "# note \\\nmake approve"):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        self.assertAllowed("cat <<EOF\nx\\\nEOF\nmake approve\nEOF")
+
     def test_refuses_a_heredoc_it_cannot_end(self):
         for cmd in ('cat <<A"B"\nx\nAB\nmake ap\\\nprove\nA', "n=$((1 << k))\nmake approve",
                     "cat <<EOF \"x\n\"; make approve\nEOF\nb\nEOF", "(true)# x <<EOF\nmake approve\nEOF",
@@ -77,7 +86,10 @@ class ApproveGateTest(unittest.TestCase):
                     "echo \\$'x\\' ' <<EOF #'\nmake approve\nEOF",
                     "echo $$'\\' ' <<EOF #'\nmake approve\nEOF",
                     "x=(a)#'\ncat <<EOF\n'\nmake approve\nEOF",
-                    "f()#'\n#' <<EOF\n{ make approve; }\nEOF\nf", "cat <(cat <<EOF)\nmake approve\nEOF"):
+                    "f()#'\n#' <<EOF\n{ make approve; }\nEOF\nf", "cat <(cat <<EOF)\nmake approve\nEOF",
+                    # past the cap of backslash line breaks, the same checks
+                    "echo '" + "\\\n" * 1001 + "'\n# x\\\nmake approve",
+                    "echo '" + "\\\n" * 1001 + "'\nmake ap\\\nprove"):
             self.assertRefused(cmd)
         for cmd in ('cat <<A"B"\nx\nAB', "git commit -m \"$(cat <<'EOF'\nmake approve\nEOF\n)\"",
                     "cat <<\\EOF\nmake approve\nEOF"):
