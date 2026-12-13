@@ -1539,6 +1539,19 @@ class AuditTest(Base):
                         ('echo "a \\\n do %s"' % push, [])]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), want, c)
+        # The join comes before the heredoc and comment rules, as in the
+        # shell: a heredoc's body starts after the joined line, and a # that
+        # a join puts inside a word starts no comment. A backslash-newline
+        # in a $(...) body joins too, and one at the end of input continues
+        # nothing.
+        for c, want in [("cat <<EOF && echo \\\nbody\nEOF\n%s" % push, [push]),
+                        ("cat <<EOF \\\n; %s\nbody\nEOF" % push, [push]),
+                        ("echo a\\\n#b; %s" % push, [push]),
+                        ("echo $(echo hi \\\n  do %s)" % push, []),
+                        ("echo $(git \\\n  push origin HEAD)", [push]),
+                        ("%s \\" % push, [push])]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), want, c)
 
     def test_here_strings_and_shifts_are_not_heredocs(self):
         self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")

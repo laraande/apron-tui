@@ -207,23 +207,37 @@ HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
 def _strip_heredocs(cmd, body=None):
-    """Drop heredoc bodies and comments: they are data, not commands. Quotes
+    """Drop heredoc bodies and comments: they are data, not commands; and
+    join each line that ends in a backslash outside single quotes (in double
+    quotes too) to the next, as the shell does, before either rule: a
+    heredoc's body starts after the joined line, and a # that a join puts
+    inside a word starts no comment. In a comment or a body a backslash
+    continues nothing; a lone one at the end of input is dropped. Quotes
     carry from line to line; a heredoc starts at << outside quotes, not at a
     here-string (<<<) or a shift in arithmetic ($((1<<X))); a comment at a #
     that starts a word outside quotes, to the end of its line. body: a list
     to get the numbers of the body lines (the secrets check's)."""
-    out, ends, sq, dq = [], [], False, False
-    for n, line in enumerate(cmd.split("\n")):
-        if ends and not sq and not dq:
+    out, ends, sq, dq, carry, lines = [], [], False, False, "", cmd.split("\n")
+    for n, line in enumerate(lines):
+        if ends and not sq and not dq and not carry:
             if line.strip() == ends[0]:
                 ends.pop(0)
             elif body is not None:
                 body.append(n)
             continue
-        kept, i = [], 0
+        line, carry = carry + line, ""
+        saved, kept, i = (list(ends), sq, dq), [], 0
         while i < len(line):
             ch = line[i]
             if ch == "\\" and not sq:
+                if i == len(line) - 1:
+                    # A continuation: scan the joined line again from its
+                    # start, with the state it started in; at the end of
+                    # input, once more without the backslash.
+                    (ends, sq, dq), carry, kept = saved, line[:-1], None
+                    if n == len(lines) - 1:
+                        lines.append("")
+                    break
                 kept.append(line[i:i + 2])
                 i += 2
                 continue
@@ -252,7 +266,8 @@ def _strip_heredocs(cmd, body=None):
                     continue
             kept.append(ch)
             i += 1
-        out.append("".join(kept))
+        if kept is not None:
+            out.append("".join(kept))
     return "\n".join(out)
 
 
@@ -316,36 +331,13 @@ def lift_substitutions(cmd):
     return "".join(out), bodies
 
 
-def _join_lines(cmd):
-    """cmd with each backslash-newline outside single quotes taken out, as
-    the shell joins a line to the next (in double quotes too); an escaped
-    backslash (\\\\) before a newline is no continuation. Run after
-    _strip_heredocs, so heredoc bodies and comments, where a backslash
-    continues nothing, are already out."""
-    out, i, sq, dq = [], 0, False, False
-    while i < len(cmd):
-        ch = cmd[i]
-        if ch == "\\" and not sq:
-            if not cmd.startswith("\n", i + 1):
-                out.append(cmd[i:i + 2])
-            i += 2
-            continue
-        if ch == "'" and not dq:
-            sq = not sq
-        elif ch == '"' and not sq:
-            dq = not dq
-        out.append(ch)
-        i += 1
-    return "".join(out)
-
-
 def segments(cmd, stripped=False):
     """Simple commands as word lists (operators dropped), with their redirects
     as (operator, target), and "(" and ")" where a subshell starts and ends;
     or None if the command doesn't tokenize. stripped: the heredoc bodies
-    and comments are already out. A backslash-newline joins two lines into
-    one command (_join_lines); every other newline ends one."""
-    cmd = _join_lines(cmd if stripped else _strip_heredocs(cmd)).replace("\n", " ; ")
+    and comments are already out (_strip_heredocs, which also joins each
+    backslash-newline); each newline left becomes a " ; "."""
+    cmd = (cmd if stripped else _strip_heredocs(cmd)).replace("\n", " ; ")
     try:
         lx = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
         lx.whitespace_split = True
