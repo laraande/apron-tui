@@ -60,6 +60,29 @@ class ApproveGateTest(unittest.TestCase):
                     "make ap\\\nprove", "python3 -m approve approve", "(make approve)", "! make approve"):
             self.assertRefused(cmd)
 
+    def test_reads_heredoc_ends_as_bash_does(self):
+        # A word quoted in part is refused when the command mentions
+        # approve; a body ends only at a line equal to its word.
+        for cmd in ('cat <<A"B"\nx\nAB\nmake approve\nA',
+                    "cat <<EOF\n EOF\nit's\nEOF\nmake approve\n'"):
+            self.assertRefused(cmd)
+        for cmd in ("cat <<EOF\nEOF \nmake approve\nEOF", "cat <<A <<B\nx\nA\nmake approve\nB"):
+            self.assertAllowed(cmd)
+
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        for cmd in ('cat <<A"B"\nx\nAB\nmake ap\\\nprove\nA', "n=$((1 << k))\nmake approve",
+                    "cat <<EOF \"x\n\"; make approve\nEOF\nb\nEOF", "(true)# x <<EOF\nmake approve\nEOF",
+                    "x=$(cat <<EOF)\nmake approve\nEOF", "x=`cat <<EOF`\nmake approve\nEOF",
+                    "cat <<A $(cat <<B)\nB\nA\nmake approve\nB",
+                    "echo \\$'x\\' ' <<EOF #'\nmake approve\nEOF",
+                    "echo $$'\\' ' <<EOF #'\nmake approve\nEOF",
+                    "x=(a)#'\ncat <<EOF\n'\nmake approve\nEOF",
+                    "f()#'\n#' <<EOF\n{ make approve; }\nEOF\nf", "cat <(cat <<EOF)\nmake approve\nEOF"):
+            self.assertRefused(cmd)
+        for cmd in ('cat <<A"B"\nx\nAB', "git commit -m \"$(cat <<'EOF'\nmake approve\nEOF\n)\"",
+                    "cat <<\\EOF\nmake approve\nEOF"):
+            self.assertAllowed(cmd)
+
     def test_allows_a_script_file_and_a_message(self):
         for cmd in ("bash script.sh approve", "git commit -m 'make approve works'",
                     "grep -n approve .claude/chain/approve.py", "sh -c 'make check'",

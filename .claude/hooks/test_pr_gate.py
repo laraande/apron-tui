@@ -97,6 +97,50 @@ class PrGateApiTest(unittest.TestCase):
         self.assertRefused("cat <<EOF | gh pr create --body-file -\nbody\nEOF")
         self.assertRefused("cat <<'EOF' | gh pr create --body-file - && echo done\nbody\nEOF")
 
+    def test_reads_heredoc_ends_as_bash_does(self):
+        # A word quoted in part is refused; a body ends only at a line
+        # equal to its word, so gh after the real end is seen, and gh
+        # before it is body.
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngh pr create --title t --body b\nA',
+            "cat <<EOF\n EOF\nit's\nEOF\ngh pr ready\n'",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            "cat <<EOF\nEOF \ngh pr ready\nEOF",
+            "cat <<A <<B\nx\nA\ngh pr ready\nB",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
+    def test_refuses_a_heredoc_it_cannot_end(self):
+        for cmd in (
+            'cat <<A"B"\nx\nAB\ngh \\\npr create --title t --body b\nA',
+            "n=$((1 << k))\ngh pr ready",
+            "cat <<EOF $(\ngh pr ready\n)\nEOF",
+            "cat <<EOF 'x\ny'\nbody\nEOF\ngh pr ready # '",
+            "(true)# x <<EOF\ngh pr ready\nEOF",
+            "x=$(cat <<EOF)\ngh pr ready\nEOF",
+            "x=`cat <<EOF`\ngh pr ready\nEOF",
+            "cat <<A $(cat <<B)\nB\nA\ngh pr ready\nB",
+            "echo \\$'x\\' ' <<EOF #'\ngh pr ready\nEOF",
+            "echo $$'\\' ' <<EOF #'\ngh pr ready\nEOF",
+            "x=(a)#'\ncat <<EOF\n'\ngh pr ready\nEOF",
+            "f()#'\n#' <<EOF\n{ gh pr ready; }\nEOF\nf",
+            "cat <(cat <<EOF)\ngh pr ready\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        for cmd in (
+            'cat <<A"B"\nx\nAB',
+            "git commit -m \"$(cat <<'EOF'\nfix: don't gh pr ready\nEOF\n)\"",
+            "git commit -F - <<\\EOF\ngh pr ready\nEOF",
+            "echo $'it\\'s' <<EOF\ngh pr ready\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+
     def test_allows_heredoc_mentions_without_gh_api(self):
         for cmd in (
             "git commit -q -F - <<EOF\nfix: refuse markPullRequestReadyForReview in a heredoc\nEOF",
