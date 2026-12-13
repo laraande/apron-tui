@@ -362,6 +362,13 @@ class PushGateTest(unittest.TestCase):
             # a body it can't find may hide any git or gh call
             'cat <<A"B"\nx\nAB\ngh api -XDELETE repos/o/r/git/refs/heads/main\nA',
             "echo $((1<<2)); git push origin HEAD:main",
+            # a # after a subshell's ) is a comment; \$' and $$' are no $'
+            "(cd /tmp && true)# done <<EOF\ngit push origin HEAD:main\nEOF",
+            "echo \\$'x\\' ' <<EOF #'\ngit push origin HEAD:main\nEOF",
+            "echo $$'\\' ' <<EOF #'\ngit push origin HEAD:main\nEOF",
+            # bash reads the body inside the $( or `, before the next line
+            "x=$(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            "x=`cat <<EOF`\ngit push origin HEAD:main\nEOF",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         for cmd in (

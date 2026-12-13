@@ -118,12 +118,18 @@ class PrGateApiTest(unittest.TestCase):
         for cmd in (
             'cat <<A"B"\nx\nAB\ngh \\\npr create --title t --body b\nA',
             "n=$((1 << k))\ngh pr ready",
+            "cat <<EOF $(\ngh pr ready\n)\nEOF",
+            "cat <<EOF 'x\ny'\nbody\nEOF\ngh pr ready # '",
+            "(true)# x <<EOF\ngh pr ready\nEOF",
+            "x=$(cat <<EOF)\ngh pr ready\nEOF",
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)
         for cmd in (
             'cat <<A"B"\nx\nAB',
             "git commit -m \"$(cat <<'EOF'\nfix: don't gh pr ready\nEOF\n)\"",
+            "git commit -F - <<\\EOF\ngh pr ready\nEOF",
+            "echo $'it\\'s' <<EOF\ngh pr ready\nEOF",
         ):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)

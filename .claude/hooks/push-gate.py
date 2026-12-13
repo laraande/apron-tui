@@ -54,8 +54,9 @@ When it cannot judge a call (input it cannot read or parse, an internal
 error, or push-gate.sh finding no python3 or this file failing), it
 refuses the call only if it is a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a branch;
-a heredoc whose body it can't find exactly (pr_gate.strip_heredocs)
-also refuses one that names git or gh. Every other call passes, so a
+a heredoc whose body it can't find exactly, or a << it takes for one
+(`$((1<<4))`, pr_gate.strip_heredocs), also refuses one that names git
+or gh. Every other call passes, so a
 broken gate does not stop all work.
 
 Run with python3 -I (see push-gate.sh), so nothing in the working

@@ -69,6 +69,14 @@ READY_MUTATION = "markpullrequestreadyforreview"
 GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 
 
+def closes_opener(stack, at_opener):
+    """Raises ValueError when the $( or ` just closed (stack, after its pop)
+    held a heredoc's opener on this line (at_opener): bash then reads the
+    body inside it, before the line goes on (`x=$(cat <<EOF)`)."""
+    if at_opener is not None and len(stack) < len(at_opener):
+        raise ValueError("a heredoc opened inside a $( or ` that closes on the same line")
+
+
 def strip_heredocs(cmd):
     """cmd (its backslash line breaks already joined) with heredoc bodies
     dropped, keeping each opening line, its opener as `<< WORD`
@@ -79,7 +87,10 @@ def strip_heredocs(cmd):
     the same line, and ends at the first line equal to its word (after
     leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
     backslash escapes the next character). A comment (a # that starts a
-    word outside quotes, to the line's end) opens no heredoc and no quote.
+    word outside quotes, after a blank, an operator or a subshell's `)`,
+    to the line's end) opens no heredoc and no quote. A `)` closes the
+    innermost $( or (, so one in a case pattern or ${...} inside $(...)
+    is misread (docs/BACKLOG.md).
 
     Raises ValueError, for the gate's "could not parse" rule, where this
     reading may differ from bash's: at an opener whose word isn't plain
@@ -87,8 +98,10 @@ def strip_heredocs(cmd):
     starting with a digit, or none); at a heredoc with no end line, since
     bash may end it where this doesn't (`EOF)` inside `$(...)`), and a
     << that is no heredoc (`$((1 << n))`) would hide every later line;
-    and at an opening line that a quote, `$(` or a backquote carries on
-    to the next line, where bash starts the body later. So a << in
+    at an opening line that a quote, `$(` or a backquote carries on to
+    the next line, where bash starts the body later; and at a heredoc
+    opened inside a $( or backquote that closes on its own line
+    (closes_opener). So a << in
     arithmetic or a parameter expansion (`$((1<<2))`, `${s#<<x}`) is
     refused alike, unless a line equal to its word follows."""
     # stack: the open quotes and groups, innermost last: ' (quote), $'
@@ -97,6 +110,7 @@ def strip_heredocs(cmd):
     lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
         line, kept, ends, i, at_opener = lines[n], [], [], 0, None
+        dollar = closed = -1  # where a $ starts an expansion; a ( group ends
         while i < len(line):
             ch, top = line[i], stack[-1] if stack else ""
             if top == "'":
@@ -117,13 +131,14 @@ def strip_heredocs(cmd):
             elif ch == "`":
                 if top == "`":
                     stack.pop()
+                    closes_opener(stack, at_opener)
                 else:
                     stack.append("`")
             elif top == '"':
                 if ch == '"':
                     stack.pop()
             elif ch == "'":
-                stack.append("$'" if line[i - 1:i] == "$" else "'")
+                stack.append("$'" if dollar == i - 1 else "'")
             elif ch == '"':
                 stack.append('"')
             elif ch == "(":
@@ -131,9 +146,14 @@ def strip_heredocs(cmd):
             elif ch == ")":
                 if top in ("$(", "("):
                     stack.pop()
-            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>"):
+                    if top == "$(":
+                        closes_opener(stack, at_opener)
+                    closed = i if top == "(" else -1
+            elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>" or closed == i - 1):
                 kept.append(line[i:])  # a comment: its quotes and << are text
                 break
+            elif ch == "$" and dollar != i - 1:  # $$ is one expansion
+                dollar = i
             elif line.startswith("<<", i):
                 if line.startswith("<<<", i):
                     kept.append("<<<")
