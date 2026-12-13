@@ -404,6 +404,28 @@ the entry itself. An entry is removed in the PR that fixes it.
   words follow it, or split such a word as bash does, with a test for
   each form above in both gates.
 
+### The hand check refuses an allowed URL cut next to a dot at a row's end
+
+- **Kind:** bug
+- **What goes wrong:** the address check in `tools/handcheck`
+  (`hostRules.problems`, `cutAtRowEnd` in `hosts.go`) reads an allowed
+  host cut at a row's end by its joined host, but not when the cut is
+  next to a dot (`https://chat.` or `https://chat`, then
+  `example.com/x` or `.example.com/x` on the next row), nor when the
+  row ends with `\r\n` or a tab before the line break (`rowBreak` in
+  `scrub.go` joins only spaces then `\n`). There the cut part (`chat`)
+  is read on its own and refused, so the published copy and the pull
+  request comment are refused although the joined host is allowed.
+  The dot case is kept on purpose: a whole host ending a row next to a
+  dot (`secret.net.`, then `example.com`) looks the same.
+- **Where seen:** the reviews of #263, 2026-12-13; not seen in a real
+  run.
+- **Severity:** low: a false refusal (nothing private leaks).
+- **Fix:** a hand PR (`tools/`): widen `rowBreak` and the row-end test
+  together to `[ \t]*\r?\n` if screens or comment text can carry
+  them, with a test each; the dot case only if a way to tell a cut
+  from a whole host appears.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
