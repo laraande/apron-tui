@@ -898,6 +898,8 @@ func TestRunRef(t *testing.T) {
 		{[]string{"-preview", "7", "-ref", "m2/welcome"}, "https://github.com/a/b/blob/m2/welcome/docs/briefs/M2.2b.md"},
 		// Any branch git allows builds its preview, escaped in the link.
 		{[]string{"-preview", "7", "-ref", "fix/a+b#c%d"}, "https://github.com/a/b/blob/fix/a+b%23c%25d/docs/briefs/M2.2b.md"},
+		// & passes the path escape, so the page's HTML escape takes it.
+		{[]string{"-preview", "7", "-ref", `fix/a&b"c<d`}, "https://github.com/a/b/blob/fix/a&amp;b%22c%3Cd/docs/briefs/M2.2b.md"},
 	} {
 		site := t.TempDir()
 		args := append([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}, c.args...)
