@@ -1643,8 +1643,8 @@ class AuditTest(Base):
         self.assertLess(time.monotonic() - t, 5)
 
     def test_here_strings_and_shifts_are_not_heredocs(self):
-        # $[1<<2]: old-style arithmetic, once a word could start with a
-        # digit (<<2 is a heredoc in bash).
+        # $[1<<2]: old-style arithmetic (and <<2, a heredoc in bash, starts
+        # none here).
         self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view", "echo $[1<<2]\ngh pr merge 3")
         self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view", "gh pr merge 3"])
 
@@ -1672,6 +1672,31 @@ class AuditTest(Base):
         for c in ['cat <<E"OF"\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ' % push, "cat <<E\\OF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [], c)
+
+    def test_heredoc_word_reading_hides_no_command(self):
+        # Bash 3.2 runs the push after each of these (checked): a << that
+        # starts no heredoc here (in backticks, arithmetic or ${...}, or a
+        # word that starts with a digit or holds an unquoted $ or backquote,
+        # whose end the audit can't read exactly) must hide no line. {{ }}:
+        # literal braces through command_flags' format.
+        push = "git push origin HEAD"
+        for c in ["x=`cat <<EOF`\necho R1\nEOF\n", "s=(1);echo $[s[0]<<2]\n", "echo $[ $[1] << 2 ]\n",
+                  "echo $[1\\\n<<2]\n", "echo $[1\n<<2]\n", "echo $(( (1+(2))<<3 ))\n", "echo $((1\n<<2))\n",
+                  "echo ${{s#<<}}\n", "echo ${{s//<</y}}\n", "echo ${{s:-<<}}\n", "echo ${{s#<<abc}}\n",
+                  "cat <<$(x)\nhi\n$(x)\n", "cat <<`a b`\nhi\n`a b`\n", "cat <<${{x:-a b}}\nhi\n${{x:-a b}}\n",
+                  "cat <<$'EOF'\nhi\nEOF\n", "cat <<a$b\nhi\na$b\n", "X=1; echo $[1<<X]\n",
+                  # A quote in ${...} is scanned: its } closes nothing.
+                  "x=; echo ${{x:-'}}'}}\n"]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c + push), [push], c)
+        # An opener cut by many backslash-newlines inside quoted parts costs
+        # a scan of each part, not a rescan of the word so far.
+        import time
+        for c in ["cat <<" + "'a'\\\n" * 20000, "cat <<" + "\\a\\\n" * 20000, 'cat <<"' + "a\\\n" * 20000 + '"']:
+            with self.subTest(c[:12]):
+                t = time.monotonic()
+                self.command_flags("builder 1", c + "\nbody\n" + push)
+                self.assertLess(time.monotonic() - t, 5)
 
     def test_each_call_starts_in_the_agents_cwd(self):
         # Each Bash call of a subagent starts where the agent started: a cd

@@ -205,12 +205,15 @@ def resolve(cwd, p, env=None):
 
 
 # A heredoc word stops at an unquoted blank or operator (bash's
-# metacharacters); PLAIN is a run of word characters that need no unquoting.
+# metacharacters); PLAIN is a run of word characters that need no unquoting
+# and are no $ or backquote (which _heredoc refuses). WORD_START: what a
+# word may start with here (bash also takes a digit, $ or backquote).
 WORD_STOP = " \t\n|&;()<>"
-PLAIN = re.compile(r"[^ \t\n|&;()<>\\'\"]*")
+PLAIN = re.compile(r"[^ \t\n|&;()<>\\'\"$`]*")
+WORD_START = re.compile(r"[A-Za-z_'\"\\]")
 BLANKS = re.compile(r"[ \t]*")
 SNAPS_KEPT = 64  # scan snapshots kept: a join steps back at most 8 of them
-CUT = "cut"  # _heredoc: a backslash-newline cuts the opener at the line's end
+CUT = object()  # _dq_end, _heredoc: a backslash-newline cuts at the line's end
 
 
 def _odd_backslashes(s):
@@ -244,30 +247,54 @@ def _dq_end(line, j):
     return None
 
 
-def _heredoc(line, i):
+def _heredoc(line, i, st=None):
     """The heredoc whose << is at line[i], as bash reads it: (word, quoted,
     dash, end), with word the whole word after << (and blanks), up to an
     unquoted blank or operator, its quotes and backslashes removed; quoted
-    if any part of it is; dash for <<-; end the index just past it. CUT when
-    a backslash-newline (outside single quotes) ends the line inside the
-    opener: the caller joins the next line and reads again from i, with no
-    limit on how far the cut is from the <<. None for no heredoc: a lone <,
-    no word, or a quote the line doesn't close."""
-    if line.startswith("<\\", i) and i + 2 == len(line):
-        return CUT
-    if not line.startswith("<<", i):
-        return None
-    j = i + 2
-    if line.startswith("\\", j) and j + 1 == len(line):
-        return CUT
-    dash = line.startswith("-", j)
-    j = BLANKS.match(line, j + dash).end()
-    word, quoted, start = [], False, j
-    while j < len(line) and line[j] not in WORD_STOP:
+    if any part of it is; dash for <<-; end the index just past it.
+    (CUT, st) when a backslash-newline (outside single quotes) ends the
+    line inside the opener: the caller joins the next line and calls again
+    with st, which goes on from the cut (or from i, for st None), with no
+    limit on how far the cut is from the <<, and no rescan of the word so
+    far. None for no heredoc: a lone <, no word, a quote the line doesn't
+    close, and a word bash may read but this doesn't read exactly, so that
+    it hides no line: one that starts with no letter, _, quote or backslash
+    (<<2, <<$(x), <<}), or holds an unquoted $ or backquote (<<a$b,
+    x=`cat <<EOF`). st: (j, word, quoted, dash, start, dq), dq the index of
+    the " of a double-quoted part the cut is in, or None."""
+    if st is None:
+        if line.startswith("<\\", i) and i + 2 == len(line):
+            return CUT, None
+        if not line.startswith("<<", i):
+            return None
+        j = i + 2
+        if line.startswith("\\", j) and j + 1 == len(line):
+            return CUT, None
+        dash = line.startswith("-", j)
+        j = BLANKS.match(line, j + dash).end()
+        word, quoted, start, dq = [], False, j, None
+    else:
+        j, word, quoted, dash, start, dq = st
+        if j == start:  # cut in the blanks before the word
+            j = start = BLANKS.match(line, j).end()
+    while True:
+        if dq is not None:
+            k = _dq_end(line, j)
+            if k is None:
+                return None
+            if k is CUT:
+                return CUT, (len(line) - 1, word, quoted, dash, start, dq)
+            word.append(re.sub(r'\\([$`"\\])', r"\1", line[dq + 1:k]))
+            quoted, j, dq = True, k + 1, None
+            continue
+        if j >= len(line) or line[j] in WORD_STOP:
+            break
         ch = line[j]
+        if j == start and not WORD_START.match(ch):
+            return None
         if ch == "\\":
             if j == len(line) - 1:
-                return CUT
+                return CUT, (j, word, quoted, dash, start, None)
             word.append(line[j + 1])
             quoted, j = True, j + 2
         elif ch == "'":
@@ -277,11 +304,9 @@ def _heredoc(line, i):
             word.append(line[j + 1:k])
             quoted, j = True, k + 1
         elif ch == '"':
-            k = _dq_end(line, j + 1)
-            if k is None or k == CUT:
-                return k
-            word.append(re.sub(r'\\([$`"\\])', r"\1", line[j + 1:k]))
-            quoted, j = True, k + 1
+            dq, j = j, j + 1
+        elif ch in "$`":
+            return None
         else:
             k = PLAIN.match(line, j).end()
             word.append(line[j:k])
@@ -291,6 +316,20 @@ def _heredoc(line, i):
     return "".join(word), quoted, dash, j
 
 
+def _close_bracket(line, i, op, cl):
+    """The index just past the cl that closes the op at line[i] (nested
+    pairs counted, quotes not), or None if the line ends first."""
+    depth = 0
+    for j in range(i, len(line)):
+        if line[j] == op:
+            depth += 1
+        elif line[j] == cl:
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return None
+
+
 def _strip_heredocs(cmd, body=None):
     """Drop heredoc bodies and comments: they are data, not commands; and
     join each line that ends in a backslash outside single quotes (in double
@@ -298,14 +337,17 @@ def _strip_heredocs(cmd, body=None):
     heredoc's body starts after the joined line, and a # that a join puts
     inside a word starts no comment (nor fails to start a heredoc or
     arithmetic the join cuts, however far the cut is from its <<). The
-    end word is read as bash reads it (_heredoc), and a body line ends the
-    heredoc only when it equals the word, after leading tabs for <<-. In a
+    end word is read as bash reads it, but for the words _heredoc leaves
+    alone, and a body line ends the heredoc only when it equals the word,
+    after leading tabs for <<-. In a
     comment, or the body of a heredoc whose word is quoted in any part
     (<<'EOF', <<E"OF", <<\\EOF), a backslash continues nothing; in an
     unquoted one's body it joins too, so the line after it is no end. A
     lone backslash at the end of input is dropped. Quotes carry from line
     to line; a heredoc starts at << outside quotes, not at a here-string
-    (<<<) or a shift in arithmetic ($((1<<X)), $[1<<2]); a comment at a #
+    (<<<), a shift in arithmetic ($((1<<X)), ((x<<X)), or $[1<<X] closed
+    on its line), or in a parameter expansion closed on its line
+    (${s#<<X}); a comment at a #
     that starts a word outside quotes, to the end of its line. body: a list
     to get the numbers of the body lines (the secrets check's)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
@@ -321,7 +363,7 @@ def _strip_heredocs(cmd, body=None):
                 joined = not quoted and _odd_backslashes(line)
             n += 1
             continue
-        joined, kept, i, snaps = False, [], 0, []
+        joined, kept, i, snaps, hst = False, [], 0, [], None
         while i < len(line):
             ch = line[i]
             snaps.append((i, len(kept), len(ends), sq, dq))
@@ -360,27 +402,33 @@ def _strip_heredocs(cmd, body=None):
                     kept.append(line[i:j])
                     i = j
                     continue
-                if line.startswith("$[", i):
-                    # Old-style arithmetic: its << is a shift (and <<2 a
-                    # heredoc word to _heredoc).
-                    j = line.find("]", i)
-                    j = len(line) if j < 0 else j + 1
-                    kept.append(line[i:j])
-                    i = j
-                    continue
+                if line.startswith("$[", i) or line.startswith("${", i):
+                    # Old-style arithmetic, whose << is a shift, or a
+                    # parameter expansion, where << is text; one not closed
+                    # on its line, or with a quote or backslash in it (which
+                    # its close may be inside), is scanned as usual.
+                    j = _close_bracket(line, i + 1, line[i + 1], "]" if line[i + 1] == "[" else "}")
+                    if j is not None and not any(q in line[i:j] for q in "'\"\\"):
+                        kept.append(line[i:j])
+                        i = j
+                        continue
                 if line.startswith("<<<", i):
                     kept.append("<<<")
                     i += 3
                     continue
-                h = _heredoc(line, i) if ch == "<" else None
-                if h == CUT and n + 1 < len(lines):
-                    # A join cuts the opener: join here and read it again
-                    # from its <, however long it grows.
-                    n += 1
-                    line = line[:-1] + lines[n]
-                    snaps.pop()
-                    continue
-                if h and h != CUT:
+                st, hst = hst, None
+                h = _heredoc(line, i, st) if ch == "<" else None
+                if h and h[0] is CUT:
+                    if n + 1 < len(lines):
+                        # A join cuts the opener: join here and read on
+                        # from the cut, however long the opener grows.
+                        n += 1
+                        line = line[:-1] + lines[n]
+                        snaps.pop()
+                        hst = h[1]
+                        continue
+                    h = None
+                if h:
                     word, quoted, dash, end = h
                     ends.append((word, quoted, dash))
                     kept.append(line[i:end])
