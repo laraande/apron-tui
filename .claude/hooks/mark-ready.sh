@@ -22,7 +22,7 @@ python3 -I -B .claude/hooks/md_line_length.py origin/main
 # make check.
 out=$(.github/scripts/docs-only.sh origin/main HEAD 2>/dev/null || true)
 if [ "$(printf '%s\n' "$out" | sed -n 1p)" = true ]; then
-	echo "mark-ready: docs-only branch: go test -count=1 ./internal/archtest, as CI's docs job"
+	echo "mark-ready: docs-only branch: go test -count=1 ./internal/archtest (CI's docs job leaves out -count=1: its cache starts empty)"
 	# Uncached: archtest lists its files with git ls-files, which the test
 	# cache does not track, and this branch changes only non-Go files.
 	go test -count=1 ./internal/archtest

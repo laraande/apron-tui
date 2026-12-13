@@ -548,7 +548,7 @@ class MarkReadyTest(unittest.TestCase):
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
-        self.assertNotIn("go GOOS= test -count=1 ./internal/archtest", calls)
+        self.assertFalse([c for c in calls if "./internal/archtest" in c], calls)
         if os.uname().sysname == "Darwin":
             self.assertEqual(calls[1:], ["go GOOS=linux vet ./..."])
         self.assertEqual(marked, self.repo.rev("HEAD"))
