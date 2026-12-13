@@ -3,7 +3,7 @@ export const meta = {
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
   whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
-    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
+    { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main, a rex terminal if a hand check is due; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
     { title: 'Gates', detail: 'handcheck, make check, linux vet, conform, cover (gates.py); a red check run again on base: red there too, a stop' },
     { title: 'Validate', detail: 'check_validation.py prepare, validator, check' },
@@ -42,7 +42,7 @@ export const meta = {
 //   script       trials only: scripted results instead of agents (trial 0)
 
 const MAX_AGENTS = 17 // runlog.py's MAX_AGENTS too
-const MAX_RUNNERS = 18 // runlog.py's MAX_RUNNERS too
+const MAX_RUNNERS = 19 // runlog.py's MAX_RUNNERS too
 const MAX_BUILDS = 3
 const MAX_PROBLEMS = 3000 // characters of check's problems sent back to the validator
 // Nits a run fixes, in a batch, without a failing-first test each (about 15
@@ -294,10 +294,20 @@ const TRACE = (label, scratch) =>
   '\' commit \'C3\' \'a1b2c3d feat(ui): pane state rows\' >> ' + sq(OUT + '/trace.log') + '`.'
 
 // ---- steps --------------------------------------------------------------------
+// The preflight's output starts and ends with a line of its own (R102,
+// M2.4c wf_d2a22016-424: the runner relayed the stdout without its first
+// line, then the OUT line, and the run stopped). A dropped first line now
+// drops only the begin line; lines missing with an end missing are the
+// relay's doing, and the preflight runs once more (a new out directory;
+// runlog.py takes the last preflight's). Both ends there and a line
+// missing: the command did not print it, a stop.
+const PRE_BEGIN = 'PREFLIGHT=begin'
+const PRE_END = 'PREFLIGHT=end'
+
 async function preflight() {
   state.stage = 'Preflight'
   phase('Preflight')
-  const cmd = CD + CLEAN_GIT +
+  const cmd = CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
@@ -312,7 +322,9 @@ async function preflight() {
     'O=$(mktemp -d ' + sq(A.out + '-') + '"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX") && echo "OUT=$O" && ' +
     'mkdir "$O/tools" && ' +
     'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
-    'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env && ' +
+    // The aprond checkout, and a rex terminal when the run needs a hand
+    // check (R103: the brief's hc evidence, or a rerun's .hc).
+    'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env --brief ' + sq(A.brief) + ' --base "$B" && ' +
     'echo "BRANCH=$b" && echo "BASE=$B" && echo "TOOLS=$T" && ' +
     // A rerun: the fixups an earlier run left (a stop folds them; the
     // rehearsal onto origin/main below checks they fold).
@@ -343,24 +355,45 @@ async function preflight() {
     ' && M=$(git rev-parse --verify "origin/main^{commit}") && echo "MAIN=$M" && ' +
     '{ python3 -I -B "$O/tools/.claude/chain/fold.py" rehearse --worktree ' + sq(W) + ' --base "$M" --scratch "$O/scratch/fold-main" ' +
     '--report "$O/fold-main.json" --conflicts-only yes >/dev/null; e=$?; case $e in 0) echo "ONTO=ok";; 1) echo "ONTO=conflict";; ' +
-    '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; }'
-  const r = await run('preflight', cmd)
+    '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; } && echo "' + PRE_END + '"'
+  const read = r => {
+    const kv = {}
+    for (const line of said(r).split('\n')) {
+      const m = /^([A-Z]+)=(.*)$/.exec(line.trim())
+      if (m) kv[m[1]] = m[2]
+    }
+    const made = kv.OUT || ''
+    const suffix = made.slice(A.out.length)
+    kv.whole = SHA.test(kv.BASE || '') && SHA.test(kv.TOOLS || '') && !!kv.BRANCH && kv.PINNED === 'ok' && (!FIX || kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved')) &&
+      made.startsWith(A.out) && /^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)
+    // Every line the preflight must print, the tail's too: a relay that
+    // drops MAIN, ONTO and the end line is a partial relay as well.
+    kv.all = kv.whole && SHA.test(kv.MAIN || '') && ['ok', 'conflict'].includes(kv.ONTO) && PATH.test(kv.SERVER || '') && /^[0-9]+$/.test(kv.FIXUPS || '')
+    kv.ends = said(r).split('\n').map(l => l.trim()).filter(l => l === PRE_BEGIN || l === PRE_END)
+    return kv
+  }
+  let r = await run('preflight', cmd)
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
-  const kv = {}
-  for (const line of said(r).split('\n')) {
-    const m = /^([A-Z]+)=(.*)$/.exec(line.trim())
-    if (m) kv[m[1]] = m[2]
+  let kv = read(r)
+  let again = false
+  if (!kv.all && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END))) {
+    log('preflight: the runner relayed only part of its output; running it once more')
+    again = true
+    // Its own label: a second runner, not a resume of the first (runlog.py).
+    r = await run('preflight again', cmd)
+    if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
+    kv = read(r)
   }
   const made = kv.OUT || ''
-  const suffix = made.slice(A.out.length)
-  if (!SHA.test(kv.BASE || '') || !SHA.test(kv.TOOLS || '') || !kv.BRANCH || kv.PINNED !== 'ok' || (FIX && !(kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved'))) || !made.startsWith(A.out) ||
-    !/^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)) {
+  // Each stop on a missing line says when the relay cut the output twice.
+  const twice = again && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END)) ? ' (the runner relayed only part of its output, twice)' : ''
+  if (!kv.whole) {
     throw new Stop('Preflight', 'preflight printed no ' + (FIX ? 'OUT, BASE, TOOLS, BRANCH, PINNED or RED' : 'OUT, BASE, TOOLS, BRANCH or PINNED') +
-      ' line; the runner said: ' + tail(said(r), 1500))
+      ' line' + twice + '; the runner said: ' + tail(said(r), 1500))
   }
   OUT = made
   if (!SHA.test(kv.MAIN || '') || !['ok', 'conflict'].includes(kv.ONTO)) {
-    throw new Stop('Preflight', 'preflight printed no MAIN or ONTO line; the runner said: ' + tail(said(r), 1500))
+    throw new Stop('Preflight', 'preflight printed no MAIN or ONTO line' + twice + '; the runner said: ' + tail(said(r), 1500))
   }
   if (kv.ONTO === 'conflict') {
     throw new Stop('Preflight', 'the branch does not fold onto origin/main (' + short(kv.MAIN) + ') without a conflict (fixups out of ' +
@@ -372,9 +405,9 @@ async function preflight() {
   TOOLS = kv.TOOLS
   BRANCH = kv.BRANCH
   if (!/^[A-Za-z0-9._\/-]+$/.test(BRANCH)) throw new Stop('Preflight', 'branch name: ' + BRANCH)
-  if (!PATH.test(kv.SERVER || '')) throw new Stop('Preflight', 'preflight printed no SERVER line with an absolute path; the runner said: ' + tail(said(r), 1500))
+  if (!PATH.test(kv.SERVER || '')) throw new Stop('Preflight', 'preflight printed no SERVER line with an absolute path' + twice + '; the runner said: ' + tail(said(r), 1500))
   SERVER = kv.SERVER
-  if (!/^[0-9]+$/.test(kv.FIXUPS || '')) throw new Stop('Preflight', 'preflight printed no FIXUPS line; the runner said: ' + tail(said(r), 1500))
+  if (!/^[0-9]+$/.test(kv.FIXUPS || '')) throw new Stop('Preflight', 'preflight printed no FIXUPS line' + twice + '; the runner said: ' + tail(said(r), 1500))
   state.fixupsAtStart = Number(kv.FIXUPS)
   report.tools = TOOLS
   report.out = OUT
@@ -571,6 +604,14 @@ async function gates(when, label) {
   // The exit code and the report agree, or the runner relayed something else.
   if ((r.exit_code === 0) !== (failed.length === 0) || (r.exit_code !== 0 && r.exit_code !== 1)) {
     throw new Stop(state.stage, label + ': exit ' + r.exit_code + ' but failed ' + JSON.stringify(failed))
+  }
+  // A gate red on the environment (no rex terminal, no aprond checkout):
+  // no fix round can change it, so the run stops at once with its cause,
+  // without a fixer or a second gate run (R104, wf_2245d77a-c98).
+  const env = (Array.isArray(g.env) ? g.env : []).filter(n => failed.includes(n))
+  if (env.length) {
+    throw new Stop(state.stage, label + ': red on the environment, not the branch: ' +
+      env.map(n => n + ': ' + ((checks.find(c => c.name === n) || {}).result || 'failed')).join('; ') + ' (' + (g.report || 'gates.json') + ')')
   }
   return { r: g, failed }
 }

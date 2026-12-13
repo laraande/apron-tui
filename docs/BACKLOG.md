@@ -1887,47 +1887,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   their rows. A PR that applies only some of them marks those rows and
   trims this entry to the rest.
 
-### slice-build: catch setup problems at preflight
-
-- **Kind:** chore
-- **What:** of the nine slice-build runs swept on 2026-12-13, three
-  stopped on a setup problem found late: a runner dropped a line of its
-  command's output, so preflight saw no OUT line; a revised brief
-  carried a header line `check_brief.py` refuses; and the planner was
-  not a rex terminal, so the hand-check gate failed, and ran a second
-  time before stopping. Each stop costs a rerun and a planner round
-  trip, the expensive part of a run.
-- **Proposal:** the ledger rows (`docs/chain/proposals.md`; the rows
-  hold the exact change):
-  - R102: each runner writes its command's stdout to a file under
-    `<out>` that the script reads, or the runner's first and last lines
-    are checked;
-  - R103: preflight fails without `REX_BLOCK` when the run needs a hand
-    check: `gates.py --check-env` gets the brief's path (a new
-    argument) and fails when the brief has `hc` evidence (on a first
-    run, the branch has no `.hc` yet) or, on a rerun, the branch has a
-    `.hc`; docs/CHAIN.md says the planner runs in a rex terminal;
-  - R104: a gate failing on the environment stops at once, with no
-    second gate run;
-  - R106: after any change to a committed brief, `check_brief.py
-    --staged` runs before the amend or commit, and before the run's
-    arguments are shown;
-  - R107: `check_brief.py` takes a `Revised: <date> (<why>)` header, a
-    decision for the user at the start (the header format is closed on
-    purpose).
-  The entry "The preflight checks the workflow's arguments against the
-  approved ones" changes the same preflight step: take the two in one
-  PR, or the second after the first.
-- **Why later:** a tooling PR (`.claude/workflows/slice-build.js`,
-  `.claude/chain/`, `.claude/skills/`, docs/CHAIN.md); the user ranked
-  it first of the chain's reliability items, 2026-12-13.
-- **Done when:** the dropped output line can't stop a run (R102); a run
-  that needs a hand check and has no rex terminal stops at preflight
-  (R103); an environment failure at the gates stops at once with its
-  cause (R104); a brief the format refuses is caught before it is
-  committed (R106), or the header is allowed (R107); each with a test,
-  and each row says `applied #<PR>` or is declined.
-
 ### slice-build: reliable hand-check evidence
 
 - **Kind:** chore
