@@ -394,7 +394,8 @@ the same, and main moved 13 commits that day.
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
   Git workflow; CONTRIBUTING.md, which has the `backlog_merge.py check`
   to run after a merge that touched `docs/BACKLOG.md`). `rebase.py`
-  refuses a pushed branch.
+  refuses a pushed branch, except a slice whose draft PR's claim holds
+  only its PLAN edit and brief (`--pushed-brief yes`, below).
 - **The planner rebases with `rebase.py`**, never by hand:
 
   ```sh
@@ -416,6 +417,21 @@ the same, and main moved 13 commits that day.
   at the file. A branch that was pushed (an upstream other than `main`, or the
   branch on `origin`, even with its upstream unset) is refused. The JSON it prints
   has `old_head`: `git reset --keep <old_head>` undoes it.
+- **A slice claimed as a draft PR** (pushed without `-u` after its
+  brief commit; a fix branch stays unpushed until its fold, fix-brief)
+  is rebased with `--pushed-brief yes` when its fold conflicts onto
+  `origin/main` in one of the commits origin holds (M2.4e3 run 2: the
+  PLAN row edit against a PLAN docs PR). Merging main
+  in can't help there: the preflight's rehearsal replays the branch's
+  own commits onto `origin/main`. `rebase.py` asks origin fresh and goes
+  on only when origin holds nothing but the branch's leading pre-build
+  commits (each changes only `docs/PLAN.md` and briefs, or a fix brief
+  with its red test; no merge, nothing HEAD lacks), and refuses a rebase
+  that drops one of them. Its JSON's `push` is the
+  `git push --force-with-lease=...` that puts the rebased counterparts
+  of origin's commits there, built commits staying local; the planner
+  runs it after the user's go. The new `brief_commit` and `onto` are the
+  next run's `briefCommit` and `base`, approved again.
 - **A fix branch** (its first commit adds `docs/briefs/fix-<slug>.md`)
   whose brief commit still holds the reproducing test: that commit is
   red on purpose, so `rebase.py` runs the brief's tests there instead of
