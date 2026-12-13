@@ -43,7 +43,9 @@
 #                        pr-preview/pr-<n>/mockup-changes.json for the
 #                        site's list of proposed mockups
 #   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
-#                        PLAN.md and PAGES_NOTES_PREVIEW its docs/journal:
+#                        PLAN.md, PAGES_NOTES_PREVIEW its docs/journal and
+#                        PAGES_REF_PREVIEW its branch (the plan page's
+#                        brief links; main when unset):
 #                        a preview publish writes the preview's own pages
 #                        (a pull request's tool never writes the site's
 #                        front pages)
@@ -190,6 +192,7 @@ for attempt in 1 2 3 4 5; do
 	if [ -n "${PAGES_INDEX_PREVIEW:-}" ] && [ "$cmd" = publish ] && [[ $dir =~ ^pr-preview/pr-([0-9]+)/ ]]; then
 		notes=()
 		[ -n "${PAGES_NOTES_PREVIEW:-}" ] && notes=(-notes "$PAGES_NOTES_PREVIEW")
+		[ -n "${PAGES_REF_PREVIEW:-}" ] && notes+=(-ref "$PAGES_REF_PREVIEW")
 		"$PAGES_INDEX_PREVIEW" -site "$site" -plan "$PAGES_PLAN_PREVIEW" -preview "${BASH_REMATCH[1]}" \
 			${journal[@]+"${journal[@]}"} ${notes[@]+"${notes[@]}"} # bash 3.2: an empty array is unset
 	fi

@@ -372,18 +372,28 @@ func htmlFiles(dir string) ([]string, error) {
 // else as text. html/template escapes the text parts.
 func inline(s string) template.HTML { return inlineLinked(s, "") }
 
-// briefPath is a slice brief's path in a PLAN.md cell.
-var briefPath = regexp.MustCompile(`docs/briefs/[A-Za-z0-9._-]+\.md`)
+// briefFile is a code span that is a slice brief's path; briefPath finds
+// one in text, after a start or a character no path holds, so that a
+// longer path or a URL ending in one is not linked.
+var (
+	briefFile = regexp.MustCompile(`^docs/briefs/[A-Za-z0-9._-]+\.md$`)
+	briefPath = regexp.MustCompile(`(^|[^A-Za-z0-9._/-])(docs/briefs/[A-Za-z0-9._-]+\.md)`)
+)
 
-// inlineLinked draws a cell as inline does and, when repo is set, makes
-// each brief's path (a code span that is one, or one in the text) a link
-// to the file on repo's main branch on GitHub.
-func inlineLinked(s, repo string) template.HTML {
+// blobBase is the start of a link to a file of repo at ref on GitHub.
+func blobBase(repo, ref string) string {
+	return "https://github.com/" + repo + "/blob/" + ref + "/"
+}
+
+// inlineLinked draws a cell as inline does and, when base (blobBase) is
+// set, makes each brief's path (a code span that is one, or one in the
+// text) a link to the file under base.
+func inlineLinked(s, base string) template.HTML {
 	link := func(path, label string) string {
-		if repo == "" {
+		if base == "" {
 			return label
 		}
-		href := template.HTMLEscapeString("https://github.com/" + repo + "/blob/main/" + path)
+		href := template.HTMLEscapeString(base + path)
 		return `<a href="` + href + `">` + label + "</a>"
 	}
 	var b strings.Builder
@@ -393,7 +403,7 @@ func inlineLinked(s, repo string) template.HTML {
 		switch {
 		case i%2 == 1 && i < len(parts)-1:
 			code := "<code>" + esc + "</code>"
-			if briefPath.FindString(part) == part {
+			if briefFile.MatchString(part) {
 				code = link(part, code)
 			}
 			b.WriteString(code)
@@ -401,7 +411,10 @@ func inlineLinked(s, repo string) template.HTML {
 			b.WriteString("`" + esc) // an unclosed backtick is text
 		default:
 			// A path holds no character the escape changes.
-			esc = briefPath.ReplaceAllStringFunc(esc, func(p string) string { return link(p, p) })
+			esc = briefPath.ReplaceAllStringFunc(esc, func(m string) string {
+				sub := briefPath.FindStringSubmatch(m)
+				return sub[1] + link(sub[2], sub[2])
+			})
 			bold := strings.Split(esc, "**")
 			for j, x := range bold {
 				if j%2 == 1 && j < len(bold)-1 {
@@ -419,19 +432,20 @@ func inlineLinked(s, repo string) template.HTML {
 }
 
 // detailLines is a slice's detail as the plan page's short list: split
-// at each "; " outside a code span, empty parts dropped, each part drawn
-// by inlineLinked with repo.
-func detailLines(repo, s string) []template.HTML {
+// at each "; " outside a code span (a backtick with no closing one is
+// text, as inline draws it), empty parts dropped, each part drawn by
+// inlineLinked with base.
+func detailLines(base, s string) []template.HTML {
 	var out []template.HTML
 	add := func(part string) {
 		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, inlineLinked(part, repo))
+			out = append(out, inlineLinked(part, base))
 		}
 	}
 	code, start := false, 0
 	for i := 0; i < len(s); i++ {
 		switch {
-		case s[i] == '`':
+		case s[i] == '`' && (code || strings.IndexByte(s[i+1:], '`') >= 0):
 			code = !code
 		case !code && strings.HasPrefix(s[i:], "; "):
 			add(s[start:i])
@@ -460,12 +474,17 @@ var tmplFS embed.FS
 
 // pages are the site's pages and the mockups' bar; the functions that need the repository
 // are set for each render.
-var pages = template.Must(template.New("").Funcs(funcs("")).ParseFS(tmplFS, "*.tmpl"))
+var pages = template.Must(template.New("").Funcs(funcs("", "")).ParseFS(tmplFS, "*.tmpl"))
 
-func funcs(repo string) template.FuncMap {
+// funcs are the templates' functions for repo, with the plan page's brief
+// links on its branch ref (main when empty).
+func funcs(repo, ref string) template.FuncMap {
+	if ref == "" {
+		ref = "main"
+	}
 	return template.FuncMap{
 		"inline":      inline,
-		"detail":      func(s string) []template.HTML { return detailLines(repo, s) },
+		"detail":      func(s string) []template.HTML { return detailLines(blobBase(repo, ref), s) },
 		"thousands":   thousands,
 		"reviewLabel": reviewLabel,
 		"class":       statusClass,
@@ -494,7 +513,8 @@ func duration(d time.Duration) string {
 // Page is what the templates draw.
 type Page struct {
 	Repo     string
-	Preview  int // the pull request this page previews; 0 for main
+	Preview  int    // the pull request this page previews; 0 for main
+	Ref      string // the branch the plan page's brief links point at; main when empty
 	Plan     *Plan
 	Journal  *Journal
 	Zone     string // where the journal's days start
@@ -537,7 +557,7 @@ func render(name string, p Page) ([]byte, error) {
 		return nil, err
 	}
 	var b bytes.Buffer
-	if err := t.Funcs(funcs(p.Repo)).ExecuteTemplate(&b, name+".html.tmpl", p); err != nil {
+	if err := t.Funcs(funcs(p.Repo, p.Ref)).ExecuteTemplate(&b, name+".html.tmpl", p); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

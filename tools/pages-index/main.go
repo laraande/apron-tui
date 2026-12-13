@@ -15,7 +15,7 @@
 // are). It is repo tooling, not part of apron-tui.
 //
 //	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-health <dir>] [-zone <name>]
-//	pages-index -site <dir> -plan <PLAN.md> -preview <n> [the same]
+//	pages-index -site <dir> -plan <PLAN.md> -preview <n> [-ref <branch>] [the same]
 //
 // Without -preview it writes <dir>/index.html, <dir>/plan.html and
 // <dir>/mockups/index.html, with the mockups of <dir>/mockups and the
@@ -24,7 +24,8 @@
 // files, written by the workflow), or for a preview without one, its
 // mockups that <dir>/mockups lacks or differs from. A closed pull
 // request's leftover preview proposes nothing, when -prs lists them. With -preview n it writes them in
-// <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups.
+// <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups;
+// -ref (default main) is the branch the plan page's brief links point at.
 // The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
 // -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
@@ -55,6 +56,10 @@ func report(err error, stderr io.Writer) int {
 
 var repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
+// refName is a branch name -ref takes: the characters this repo's
+// branches use, in parts joined by "/", none of them starting with a dot.
+var refName = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$`)
+
 func run(args []string) error {
 	fs := flag.NewFlagSet("pages-index", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // errors come back to report
@@ -72,14 +77,20 @@ func run(args []string) error {
 	zone := fs.String("zone", "UTC", "the time zone of the journal's days (IANA name)")
 	preview := fs.Int("preview", 0, "write the index of this pull request's preview")
 	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the repository and pull request links")
+	// A preview's plan names its pull request's new brief, which is on
+	// main only after the merge.
+	ref := fs.String("ref", "main", "the branch the plan page's brief links point at (a preview's: its pull request's branch)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *site == "" || *planFile == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-preview <n>]")
+		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-preview <n> [-ref <branch>]]")
 	}
 	if !repoName.MatchString(*repo) {
 		return fmt.Errorf("-repo %q is not owner/name", *repo)
+	}
+	if !refName.MatchString(*ref) {
+		return fmt.Errorf("-ref %q is not a branch name", *ref)
 	}
 	src, err := os.ReadFile(*planFile)
 	if err != nil {
@@ -115,7 +126,7 @@ func run(args []string) error {
 	if data.Notes, err = loadNotes(*notesDir, loc); err != nil {
 		return err
 	}
-	pg := Page{Repo: *repo, Preview: *preview, Plan: plan, Journal: buildJournal(now, loc, plan, data), Zone: loc.String()}
+	pg := Page{Repo: *repo, Preview: *preview, Ref: *ref, Plan: plan, Journal: buildJournal(now, loc, plan, data), Zone: loc.String()}
 	dir := *site
 	if *preview > 0 {
 		dir = filepath.Join(*site, "pr-preview", fmt.Sprintf("pr-%d", *preview))

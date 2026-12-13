@@ -223,6 +223,7 @@ func TestParsePlanStatusTooLong(t *testing.T) {
 // A slice's detail is a short list: split at each "; " outside a code
 // span, each part drawn as inline draws a cell, and a brief's path, in a
 // code span or not, a link to the file on GitHub. Text stays escaped.
+// The links' branch is TestRunRef's.
 func TestDetailLines(t *testing.T) {
 	for _, c := range []struct {
 		detail string
@@ -244,8 +245,21 @@ func TestDetailLines(t *testing.T) {
 		{"<script>x</script>;no space; ", []template.HTML{
 			`&lt;script&gt;x&lt;/script&gt;;no space`,
 		}},
+		// An empty code span is no brief; a backtick with no closing one
+		// is text, so the "; " after it still splits.
+		{"a `` b; the key ` alone; closes item 9", []template.HTML{
+			`a <code></code> b`,
+			"the key ` alone",
+			`closes item 9`,
+		}},
+		// A brief's path inside a longer path or a URL is not linked.
+		{"old/docs/briefs/x.md; https://github.com/o/r/blob/abc/docs/briefs/y.md; (docs/briefs/z.md)", []template.HTML{
+			`old/docs/briefs/x.md`,
+			`https://github.com/o/r/blob/abc/docs/briefs/y.md`,
+			`(<a href="https://github.com/o/r/blob/main/docs/briefs/z.md">docs/briefs/z.md</a>)`,
+		}},
 	} {
-		got := detailLines("o/r", c.detail)
+		got := detailLines(blobBase("o/r", "main"), c.detail)
 		if fmt.Sprint(got) != fmt.Sprint(c.want) {
 			t.Errorf("detailLines(%q):\n got %q\nwant %q", c.detail, got, c.want)
 		}
@@ -527,6 +541,9 @@ func TestRunErrors(t *testing.T) {
 		"missing plan": {"-site", site, "-plan", "nope.md", "-repo", "a/b"},
 		"bad prs":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-prs", "testdata/plan.md"},
 		"neg preview":  {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-preview", "-1"},
+		"bad ref":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", "a/../b"},
+		"dot ref":      {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", ".x"},
+		"quote ref":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-ref", `x"y`},
 		"extra arg":    {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "x"},
 		"bad runs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-runs", "testdata/plan.md"},
 		"bad jobs":     {"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-jobs", "testdata/runs.json"},
@@ -864,6 +881,36 @@ func TestPlanBoxSlices(t *testing.T) {
 		}
 		if c.absent != "" && strings.Contains(string(out), `<span class="`+c.absent) {
 			t.Errorf("%s: an empty %s line", c.name, c.absent)
+		}
+	}
+}
+
+// A preview's plan page links its briefs on -ref, the pull request's
+// branch, since a new slice's brief reaches main only with the merge;
+// without -ref, on main.
+func TestRunRef(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "https://github.com/a/b/blob/main/docs/briefs/M2.2b.md"},
+		{[]string{"-preview", "7", "-ref", "m2/welcome"}, "https://github.com/a/b/blob/m2/welcome/docs/briefs/M2.2b.md"},
+	} {
+		site := t.TempDir()
+		args := append([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b"}, c.args...)
+		if err := run(args); err != nil {
+			t.Fatal(err)
+		}
+		dir := site
+		if len(c.args) > 0 {
+			dir = filepath.Join(site, "pr-preview", "pr-7")
+		}
+		b, err := os.ReadFile(filepath.Join(dir, "plan.html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `href="`+c.want+`"`) {
+			t.Errorf("%v: plan.html has no link to %s", c.args, c.want)
 		}
 	}
 }
