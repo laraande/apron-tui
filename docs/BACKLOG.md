@@ -313,6 +313,7 @@ the entry itself. An entry is removed in the PR that fixes it.
   start of a heredoc, keep matching from that `<` instead of rescanning
   from it, with no limit. A test for each form, checked against bash
   (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
+
 ### The hand check can publish a host's domain wrapped after its short name
 
 - **Kind:** bug
