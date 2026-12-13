@@ -77,7 +77,7 @@ def closes_group(frame, stack, inside):
     (`x=$(cat <<EOF)`)."""
     held = [d for d in inside if d > len(stack)]
     if held and frame in ("$(", "<(", "`"):
-        raise ValueError("a heredoc opened inside a $( or ` that closes on the same line")
+        raise ValueError("a heredoc opened inside a $(, <( or ` that closes on the same line")
     inside[:] = [d for d in inside if d <= len(stack)]
 
 
@@ -92,9 +92,9 @@ def strip_heredocs(cmd):
     leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
     backslash escapes the next character). A comment (a # that starts a
     word outside quotes, after a blank or an operator, to the line's end)
-    opens no heredoc and no quote. A `)` closes the
-    innermost $( or (, so one in a case pattern or ${...} inside $(...)
-    is misread (docs/BACKLOG.md).
+    opens no heredoc and no quote. A `)` closes the innermost $(, <( or
+    (, so one in a case pattern or ${...} inside $(...) is misread
+    (docs/BACKLOG.md).
 
     Raises ValueError, for the gate's "could not parse" rule, where this
     reading may differ from bash's: at an opener whose word isn't plain

@@ -380,6 +380,9 @@ class PushGateTest(unittest.TestCase):
             "!(true)#'\n#' <<EOF\ngit push origin HEAD:main\nEOF",
             # bash reads the body inside <(...), as inside $(...)
             "cat <(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            "cat >(cat <<EOF)\ngit push origin HEAD:main\nEOF",
+            # zsh: a comment, so no heredoc; bash: one
+            "x=(a)#b <<EOF\ngit push origin HEAD:main\nEOF",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         for cmd in (
@@ -388,6 +391,8 @@ class PushGateTest(unittest.TestCase):
             "(cat <<EOF)\ngit push --force origin main\nEOF",
             "(cd x && make)# done\ncat <<EOF\ngit push --force origin main\nEOF",
             "echo $((1+1))#x <<EOF\ngit push --force origin main\nEOF",
+            # with nothing the two readings differ on after it, a comment
+            "diff <(a) <(b)#x\ncat <<EOF\ngit push --force origin main\nEOF",
             'cat <<A"B"\nx\nAB',
             "echo $((1<<2))",
         ):
