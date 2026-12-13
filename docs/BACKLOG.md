@@ -400,6 +400,29 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
+### The gates take a `#` glued to a `)` as a comment
+
+- **Kind:** bug
+- **What goes wrong:** the push and PR gates split a command into
+  words with `shlex` (`commands()` in `.claude/hooks/pr-gate.py`, also
+  used by `push-gate.py`), which ends the line at any word that starts
+  with `#`. After a `)`, bash reads `x=(a)#b` and `<(true)#b` as one
+  word, so in `x=(a)#b; git push origin HEAD:main` or `diff <(true)
+  <(true)#b; git push origin HEAD:main` the gate skips the push and
+  bash runs it (zsh too, for the `<(...)` form). The heredoc reader
+  (`strip_heredocs`) refuses such a `#` when a quote or `<` follows;
+  the word splitter has no such rule.
+- **Where seen:** the last short review of `fix/gates-heredoc-ends`
+  (2026-12-13), with push-gate.sh, bash 3.2 and zsh; on code already
+  in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse a push lets it
+  through, but only after a `#` written right against a `)`, which
+  agents rarely write.
+- **Fix:** a hand PR (`.claude/hooks/`): in `commands()`, refuse (as
+  unparsed) a line where a `#` follows a `)` with no blank and more
+  words follow it, or split such a word as bash does, with a test for
+  each form above in both gates.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
