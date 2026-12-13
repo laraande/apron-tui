@@ -322,6 +322,28 @@ class PushGateTest(unittest.TestCase):
         ):
             self.assertRefused(self.bash(cmd), cmd)
 
+    def test_reads_an_ansi_c_quote(self):
+        # in $'...' a backslash escapes the next character, so $'\'' is one
+        # quoted ': a reader that closes the quote at \' opens a new one at
+        # the next ', hiding the rest of the line
+        for cmd in (
+            "echo $'\\''; git push origin HEAD:main #'",
+            "echo $'a\\'b'; git push origin HEAD:main #'",
+            "echo $(echo $'\\'' ); git push origin HEAD:main #')",
+            "echo `echo $'\\''`; git push origin HEAD:main #'",
+            # bash and zsh read $$' differently: refused as unparsed
+            "echo $$'\\''; git push origin HEAD:main #'",
+            "echo $$$'\\''; git push origin HEAD:main #'",
+            "echo \\$'\\'; git push origin HEAD:main #'",
+        ):
+            self.assertRefused(self.bash(cmd), cmd)
+        for cmd in (
+            "git log -1 --format=$'%h\\t%s'",
+            "git log -1 --format=$'%h\\'s' # it's a comment",
+            "echo \"$'\" '; git push origin HEAD:main #'",
+        ):
+            self.assertAllowed(self.bash(cmd), cmd)
+
     def test_refuses_words_after_a_hash_glued_to_a_paren(self):
         # bash reads x=(a)#b and <(true)#b as one word, so the words after
         # it run; a reader that takes the # as a comment would skip them

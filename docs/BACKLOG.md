@@ -307,26 +307,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
-### The gates misread `$'...'` quoting
-
-- **Kind:** bug
-- **What goes wrong:** in `$'...'` a backslash escapes the next
-  character, so `$'\''` is one quoted `'`. pr-gate's `glued_hash` and
-  shlex, and push-gate's `clean()` (also the approve gate's), close the
-  quote at `\'` and open a new one at the next `'`, which hides the
-  rest of the line: `echo $'\''; gh pr ready #'` passes the PR gate,
-  `echo $'\''; git push origin HEAD:main #'` the push gate.
-  `strip_heredocs` already tracks `$'`.
-- **Where seen:** the code review of `fix/gates-glued-hash`
-  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
-  seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through, but only after a `$'` string holding `\'`.
-- **Fix:** a hand PR (`.claude/hooks/`): read `$'...'` (a backslash
-  escapes the next character) in `glued_hash`, before shlex in
-  `commands()`, and in `clean()`; or refuse as unparsed a line with
-  `$'` that mentions gh, git, push or merge. A test per gate.
-
 ### The run audit drops the words after a `#` glued to a `)`
 
 - **Kind:** bug
@@ -509,6 +489,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   whose `changedFiles` is more than its listed files, `make roi` fetches
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
+
+### The push and PR gates miss a command name with quotes in it
+
+- **Kind:** bug
+- **What goes wrong:** push-gate looks for the words `git` or `gh`
+  (`MENTION`) before it reads a command, and pr-gate for `gh` followed
+  by `pr create`, `pr ready` or `api`, both in the text as written. A
+  quote or backslash inside the name hides it from that look, while
+  the shell takes it out: `gi''t push origin HEAD:main` passes the push
+  gate, `g''h pr ready 5` the PR gate. The approve gate already looks
+  at the text with its quotes taken out as well (`mentions`), so
+  `ma''ke approve` is refused.
+- **Where seen:** `fix/gates-dollar-quote` (2026-12-13), by hand with
+  each gate; on code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only with a quote or backslash written into the name.
+- **Fix:** a hand PR (`.claude/hooks/`): in push-gate and pr-gate, look
+  for `MENTION` in the text as written and with its quotes and
+  backslashes taken out, as approve-gate's `mentions` does, and read a
+  command word with its quotes taken out (shlex does) as `git` or `gh`.
+  A test per gate.
 
 ## Before the first release
 

@@ -126,7 +126,7 @@ def command_approves(cmd, depth=0):
     inner = []
     try:
         cmd = pr_gate.strip_heredocs(cmd)
-        cmds = push_gate.split(push_gate.clean(cmd, inner))
+        cmds = [w for r in push_gate.readings(cmd, inner) for w in r]
     except ValueError:
         joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", raw)
         if mentions(raw) or mentions(joined):  # joined: every line break

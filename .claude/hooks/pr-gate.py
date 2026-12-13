@@ -319,9 +319,10 @@ def glued_hash(line):
     glued to a ) with words after it raises first. Raises ValueError
     when a # right after a ), at or before the comment's start, outside
     quotes and not after an escaped \\), has anything but blanks after
-    its own word (words_after_glued_hash). Backquotes, $'...' and the
-    quotes inside "$(...)" and "${...}" are not read (gh_calls also
-    walks commands()' whole reading; docs/BACKLOG.md)."""
+    its own word (words_after_glued_hash). Backquotes and the quotes
+    inside "$(...)" and "${...}" are not read (gh_calls also walks
+    commands()' whole reading; docs/BACKLOG.md), nor is $'...': gh_calls
+    reads it in a reading of its own (ansi_c_quotes)."""
     quote, escaped, i = None, -1, 0
     while i < len(line):
         c = line[i]
@@ -345,6 +346,71 @@ def glued_hash(line):
                 return i  # a comment
         i += 1
     return len(line)
+
+
+def ansi_c_quotes(cmd):
+    """cmd with each $'...' outside other quotes and comments written as
+    a '...' quote of the same text, read as bash and zsh read it: in
+    $'...' a backslash escapes the next character, so $'\\'' is one quoted
+    '. glued_hash, shlex and push-gate's clean() read only '...' and
+    "...", where $'\\'' closes at \\' and opens a new quote at the next ',
+    hiding the rest of the line; the gates read cmd both ways (gh_calls,
+    push-gate's readings). The escapes are not decoded: $'\\x41' reads as
+    x41. A # that starts a word outside quotes (after a blank, an operator
+    or the start, not after an escaped one) starts a comment, to the end
+    of its line, whose text is kept as it is.
+
+    Raises ValueError at a $'...' left open, and at a quote after $$ or a
+    longer run of $, which bash reads as the pid $$ and a '...' quote and
+    zsh as $ and a $'...' quote."""
+    out, i, n, quote, escaped = [], 0, len(cmd), None, -1
+    while i < n:
+        c = cmd[i]
+        if quote == "'":
+            if c == "'":
+                quote = None
+        elif c == "\\":
+            out.append(cmd[i:i + 2])
+            escaped = i + 1
+            i += 2
+            continue
+        elif quote == '"':
+            if c == '"':
+                quote = None
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|()<>" and escaped != i - 1):
+            end = cmd.find("\n", i)
+            end = n if end < 0 else end
+            out.append(cmd[i:end])
+            i = end
+            continue
+        elif c == "$":
+            j = i
+            while j < n and cmd[j] == "$":
+                j += 1
+            if j < n and cmd[j] == "'":
+                if j - i > 1:
+                    raise ValueError("a quote after $$, which bash and zsh read differently")
+                text, j = [], j + 1
+                while j < n and cmd[j] != "'":
+                    if cmd[j] == "\\":
+                        j += 1
+                        if j == n:
+                            break
+                    text.append(cmd[j])
+                    j += 1
+                if j >= n:
+                    raise ValueError("a $'...' quote left open")
+                out.append("'" + "".join(text).replace("'", "'\\''") + "'")
+                i = j + 1
+                continue
+            out.append(cmd[i:j])
+            i = j
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def shell_words(line):
@@ -381,7 +447,7 @@ def commands(cmd, cut=True):
     shlex, which takes the quotes and escapes out of \\#x and ""#x and
     can't tell those words from a comment. With cut false, each line is
     read whole instead, ending at a token starting with #, as before the
-    cut: glued_hash misreads some quoting ($'...', backquotes, the quotes
+    cut: glued_hash misreads some quoting (backquotes, the quotes
     inside "$(...)" and "${...}") and takes a # after < or > in (( ))
     for a comment, where the whole reading reads on (gh_calls walks
     both). Raises ValueError for a line with words after a # glued to a
@@ -526,10 +592,15 @@ def gate_gh(d, args, mutation_in_command=False):
 
 def gh_calls(cmd, start):
     """Yields (directory, args) for each gh command in cmd, walking its
-    cd commands from start, in each of commands()' two readings: each
-    reading on its own, so a cd runs once in each. Raises ValueError,
-    before yielding anything, when either reading can't split cmd."""
+    cd commands from start, in each of commands()' two readings, and when
+    cmd holds a $', in both again of cmd with its $'...' quotes read
+    (ansi_c_quotes): each reading on its own, so a cd runs once in each.
+    Raises ValueError, before yielding anything, when any reading can't
+    split cmd."""
     readings = [commands(cmd, True), commands(cmd, False)]
+    if "$'" in cmd:
+        ansi = ansi_c_quotes(cmd)
+        readings += [commands(ansi, True), commands(ansi, False)]
     seen = set()
     for cmds in readings:
         d = start
