@@ -134,9 +134,10 @@ type PR struct {
 }
 
 // Classify gives pr's changed lines by area and its kind: product when it
-// changes product lines and they are at least its tooling lines, or its
-// title names product work; else tooling when its tooling lines are at
-// least its docs lines; else docs.
+// changes product lines and either they are at least its tooling lines or
+// its title names product work (a title alone, with no product lines, is
+// not enough); else tooling when its tooling lines are at least its docs
+// lines; else docs.
 func (k *Kinds) Classify(pr *PR) (Kind, [4]int) {
 	var lines [4]int
 	for _, f := range pr.Files {

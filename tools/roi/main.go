@@ -27,9 +27,10 @@
 //     product code or product tests (a _test.go file, or under a testdata
 //     directory) in the product's trees, tooling, or docs (everything
 //     else). A pull request is product work when it changes product lines
-//     and they are at least its tooling lines, or its title has a product
-//     type and scope ("fix(ui): …", any one scope of a comma list) or a
-//     product prefix ("M1 …"); otherwise tooling when its tooling lines are
+//     and they are at least its tooling lines, or, with fewer, its title
+//     has a product type and scope ("fix(ui): …", any one scope of a comma
+//     list) or a product prefix ("M1 …"); a title alone, with no product
+//     lines, is not enough. Otherwise tooling when its tooling lines are
 //     at least its docs lines; otherwise docs.
 //   - -projects and -match: the sessions are the *.jsonl files directly in
 //     each directory of -projects whose name contains -match. A session
