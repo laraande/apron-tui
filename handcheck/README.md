@@ -195,12 +195,12 @@ scenario.
 |---|---|
 | `include PATH` | the steps of another file, relative to this one (shared starting points) |
 | `server ARGS...` | more aprond flags, such as `server --title "Demo" --disable-guests` |
-| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start |
-| `me guest [NAME]` | the client's account as a guest: a new user on every start, so `with me` cannot name it |
+| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me` and `room … by me` act as you on another client |
+| `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `by me`) |
 | *(no `me`)* | first run: no servers, the welcome screen |
 | `user NAME guest [DISPLAY]`, `user NAME email ADDRESS` | another user, who posts from the runner |
-| `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. Without `with`, the room is one you have not joined |
-| `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions` |
+| `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. USER may be `me` (after `me email`): the room is made by your account. Without `with`, the room is one you have not joined, unless USER is `me` |
+| `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
@@ -222,7 +222,9 @@ An email sign-in (`me email`, `user NAME email`) that aprond refuses as
 rate-limited, as it does a second email to one address within 30 s, is
 asked again: the runner says so, waits the time aprond gives
 (`retry_after`, 30 s when it gives none) and tries up to 3 times in all.
-A wait over a minute (aprond's hourly limit) fails at once.
+A wait over a minute (aprond's hourly limit) fails at once. For a
+message of your own from another client, use `post me` rather than a
+second sign-in to your address, which waits out those 30 s.
 
 ## Writing one for a pull request
 

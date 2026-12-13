@@ -166,7 +166,9 @@ the entry itself. An entry is removed in the PR that fixes it.
   which message moved it (new NOTES N124; N119 is taken since #172).
   The brief and the red test (named for N119 there, to be renumbered
   N124 before the run: `TestN124_OwnMessageMovesDivider`) are committed, unpushed, on
-  `fix/own-message-divider`. Not in it: a message from someone else
+  `fix/own-message-divider`. Its hand-check scenario posts your own
+  message with `post me` (chore/handcheck-post-me), not a second
+  sign-in to your address. Not in it: a message from someone else
   before one of yours that came live still counts as unread (the
   client's count; read-cursor sync is M3.x).
 
@@ -1830,23 +1832,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   switch-keeps-mode, raw-controls-source-test, ledger-in-repo,
   golangci-lint-decisions) and any others it finds, with the user
   deciding each one.
-
-### A `post me` step in hand-check scenarios
-
-- **Kind:** chore
-- **What:** a scenario that needs a message from the client's own
-  account, posted from somewhere else (the own-message divider,
-  fix/own-message-divider), signs in a second time with the same
-  address (`me email A`, then `user mine email A`). aprond emails one
-  address at most once in 30 s, so the second sign-in waits that out
-  (chore/handcheck-email-retry), and each such scenario is 30 s slower.
-- **Proposal:** `doMe` keeps its `me` actor open (it closes it as soon
-  as it has the token now), and `post me ROOM TEXT` posts with it: one
-  sign-in, no wait.
-- **Why later:** the retry unblocked the own-message divider's hand
-  check; this is the cleaner, faster form, in its own runner PR.
-- **Done when:** handcheck/own-message-divider.hc posts with `post me`
-  and runs without a 30 s wait.
 
 ## When the phone can reach the Pi
 
