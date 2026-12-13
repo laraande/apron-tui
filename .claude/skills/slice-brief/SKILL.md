@@ -282,10 +282,11 @@ Rules for the parts:
   `check_brief.py --json` gives the workflow the checklist as data.
 - To change the brief later (a "needs decision" stop, or at a rebase too:
   a decision reworded, a NOTES number moved), get the user's OK on the
-  change, check it with `check_brief.py --staged` before the commit or
-  amend, and so before the run's arguments are shown (no `Revised:`
-  header: the format is closed), and commit it on its own, right after
-  the last commit that changed the brief, with the branch's later
+  change, check it with `check_brief.py --staged` before its commit
+  (the commands below serve a rebase too), and so
+  before the run's arguments are shown (no `Revised:` header: the
+  format is closed), and commit it on its own, right after the last
+  commit that changed the brief, with the branch's later
   commits replayed onto it. On top of them, the fold's autosquash would
   give it a new SHA and the run would stop. In the slice's worktree,
   with a clean tree:
