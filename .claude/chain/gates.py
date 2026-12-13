@@ -3,7 +3,7 @@
 
 Usage:
   gates.py --worktree DIR --base REV --out DIR
-  gates.py --worktree DIR --check-env
+  gates.py --worktree DIR --check-env --brief FILE --base REV
   gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]
 
 Runs, in the worktree at HEAD, the checks of the pr-ready skill (steps 1
@@ -11,8 +11,9 @@ and 2.1), each against --base, not against main:
 
   handcheck   make handcheck HC=<f> for each handcheck/*.hc that base...HEAD
               adds or changes; skipped when there is none. Needs the aprond
-              checkout handcheck.conf names (server-repo); a missing one is
-              a fail, never a skip. A scenario name other than letters,
+              checkout handcheck.conf names (server-repo) and a rex
+              terminal (REX_BLOCK set and not empty, as the runner reads
+              it); a missing one is a fail, never a skip, marked "env". A scenario name other than letters,
               digits, ".", "_" and "-" is a fail (HC= reaches a shell recipe).
   make check  make check
   linux vet   GOOS=linux go vet ./...
@@ -37,15 +38,21 @@ either is a fail of the check "unchanged".
 Each command's output goes to --out/gates-<name>.log. The full report
 goes to --out/gates.json. stdout gets a short one, for the runner that
 relays it: the verdict, the failed checks, and each check's name, status,
-result counts and number of changed paths, but no output of the branch's
-commands, which could tell the runner what to report. Exit status: 0 all
+result counts and number of changed paths, and "env", the checks that
+failed on the environment and not on the branch (the workflow stops at
+once on one, since no fix round can change it), but no output of the
+branch's commands, which could tell the runner what to report. Exit status: 0 all
 passed or skipped as allowed; 1 a check failed; 3 a protected path
 changed; 2 a usage error. It writes nothing in the worktree itself.
 Standard library only.
 
---check-env checks only what the gates need outside the worktree (the
-aprond checkout), for the workflow's preflight: exit 0 printing
-SERVER=<the checkout's absolute path>, or 1 with why.
+--check-env checks only what the gates need outside the worktree, for
+the workflow's preflight: the aprond checkout, and a rex terminal when
+the run needs a hand check, that is when the brief (--brief) has an
+item with `hc` evidence (a first run: the branch has no .hc yet) or
+base...HEAD adds or changes a handcheck/*.hc (a rerun). Exit 0 printing
+SERVER=<the checkout's absolute path>, 1 with why, 2 a usage error (a
+brief it can't read).
 
 --on-base runs the named checks again on base, after they failed on the
 branch: in a scratch worktree at --scratch (under the run's out),
@@ -83,7 +90,7 @@ FAILURE_TAIL = 40  # lines of a failing command's output kept in the report
 HC_NAME = re.compile(r"^handcheck/[A-Za-z0-9._-]+\.hc$")
 MAKE = ["make", "-f", "Makefile"]
 USAGE = "usage: gates.py --worktree DIR --base REV --out DIR"
-USAGE_ENV = "usage: gates.py --worktree DIR --check-env"
+USAGE_ENV = "usage: gates.py --worktree DIR --check-env --brief FILE --base REV"
 USAGE_BASE = "usage: gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]"
 CONFORM_TEST = ["go", "test", "-count=1", "-v", "-tags", "conformance", "-run", "TestConformance",
                 "./cmd/apron-conform-adapter"]
@@ -97,6 +104,7 @@ def _load(name, path):
 
 
 push_gate = _load("push_gate", os.path.join(CLAUDE, "hooks", "push-gate.py"))
+check_brief = _load("check_brief", os.path.join(CLAUDE, "skills", "slice-brief", "check_brief.py"))
 
 
 class UsageError(Exception):
@@ -169,8 +177,53 @@ def tail(text, lines=FAILURE_TAIL):
     return "\n".join(text.rstrip("\n").split("\n")[-lines:])
 
 
-def check(name, status, result, changed_paths=(), failure=""):
-    return {"name": name, "status": status, "result": result, "changed": list(changed_paths), "failure": failure}
+def check(name, status, result, changed_paths=(), failure="", env=False):
+    """A check's report. env: it failed on the environment (no aprond
+    checkout, no rex terminal), which no change to the branch fixes."""
+    return {"name": name, "status": status, "result": result, "changed": list(changed_paths), "failure": failure, "env": env}
+
+
+def rex_terminal():
+    """Whether this runs in a rex terminal: REX_BLOCK set and not empty,
+    as tools/handcheck reads it."""
+    return bool(os.environ.get("REX_BLOCK", ""))
+
+
+def scenarios(worktree, base):
+    """The handcheck/*.hc files base...HEAD adds or changes, that HEAD has."""
+    return [p for p in changed(worktree, base, ["handcheck/"]) if p.endswith(".hc") and os.path.isfile(os.path.join(worktree, p))]
+
+
+def hc_items(brief):
+    """The ids of the brief's checklist items with `hc` evidence."""
+    try:
+        with open(brief, encoding="utf-8") as f:
+            parts = check_brief.parse(f.read())
+    except (OSError, UnicodeDecodeError) as e:
+        raise UsageError("--brief: %s" % e)
+    col = check_brief.CHECKLIST_HEADER.index("Evidence")
+    return [it["cells"][0] for it in parts["items"]
+            if len(it["cells"]) > col and "hc" in check_brief.evidence_kinds(it["cells"][col])]
+
+
+def check_env(worktree, brief, base):
+    """--check-env: (exit status, the problem or SERVER= line)."""
+    if not REV.match(base):
+        raise UsageError("not a revision: %r" % base)
+    repo = server_repo(worktree)
+    if not os.path.isdir(repo):
+        return 1, "no aprond checkout at %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo
+    items = hc_items(brief)
+    hc = scenarios(worktree, base)
+    if (items or hc) and not rex_terminal():
+        why = []
+        if items:
+            why.append("the brief's %s %s hc evidence" % (", ".join(items), "has" if len(items) == 1 else "have"))
+        if hc:
+            why.append("the branch adds or changes %s" % ", ".join(hc))
+        return 1, ("no rex terminal (REX_BLOCK is not set): this run needs a hand check (%s); "
+                   "start it from a planner session in a rex terminal (docs/CHAIN.md, \"Starting the workflow\")" % "; ".join(why))
+    return 0, "SERVER=%s" % repo  # the path the builder may read (slice-build.js)
 
 
 def logged(out, name, text):
@@ -179,7 +232,7 @@ def logged(out, name, text):
 
 
 def gate_handcheck(worktree, base, out, env):
-    hc = [p for p in changed(worktree, base, ["handcheck/"]) if p.endswith(".hc") and os.path.isfile(os.path.join(worktree, p))]
+    hc = scenarios(worktree, base)
     if not hc:
         return check("handcheck", "skipped", "no handcheck/*.hc added or changed against base")
     odd = [p for p in hc if not HC_NAME.match(p)]
@@ -189,7 +242,10 @@ def gate_handcheck(worktree, base, out, env):
     repo = server_repo(worktree)
     if not os.path.isdir(repo):
         return check("handcheck", "fail", "the aprond checkout handcheck.conf names is missing", hc,
-                     "no directory %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo)
+                     "no directory %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo, env=True)
+    if not rex_terminal():
+        return check("handcheck", "fail", "no rex terminal: REX_BLOCK is not set", hc,
+                     "make handcheck runs its scenarios in rex panes: start the run from a rex terminal", env=True)
     results, failures = [], []
     for f in hc:
         code, text = run(MAKE + ["handcheck", "HC=" + f], worktree, env)
@@ -280,6 +336,7 @@ def gates(worktree, base, out):
         report["checks"].append(check("unchanged", "fail", "the gates left changes in the worktree: " + ", ".join(dirty[:10]),
                                       dirty))
     report["failed"] = failed(report["checks"])
+    report["env"] = [c["name"] for c in report["checks"] if c.get("env")]
     report["verdict"] = "fail" if report["failed"] else "pass"
     return report
 
@@ -341,7 +398,7 @@ def short(report):
     for c in report["checks"]:
         result = c["result"] if c["name"] != "unchanged" else "see the report"
         checks.append({"name": c["name"], "status": c["status"], "result": result[:300], "changed": len(c["changed"])})
-    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "timed_out", "report") if k in report}
+    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "env", "timed_out", "report") if k in report}
     s["checks"] = checks
     return s
 
@@ -353,22 +410,20 @@ def main(argv):
         env_only = False
         while args:
             a = args.pop(0)
-            if a in ("--worktree", "--base", "--out", "--on-base", "--scratch", "--deadline") and a[2:] not in opts and args:
+            if a in ("--worktree", "--base", "--out", "--on-base", "--scratch", "--deadline", "--brief") and a[2:] not in opts and args:
                 opts[a[2:]] = args.pop(0)
             elif a == "--check-env":
                 env_only = True
             else:
                 raise UsageError(USAGE + "\n" + USAGE_ENV + "\n" + USAGE_BASE)
         if env_only:
-            if set(opts) != {"worktree"}:
+            if set(opts) != {"worktree", "brief", "base"}:
                 raise UsageError(USAGE_ENV)
-            repo = server_repo(os.path.realpath(opts["worktree"]))
-            if not os.path.isdir(repo):
-                print("no aprond checkout at %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo,
-                      file=sys.stderr)
-                return 1
-            print("SERVER=%s" % repo)  # the path the builder may read (slice-build.js)
-            return 0
+            code, line = check_env(os.path.realpath(opts["worktree"]), opts["brief"], opts["base"])
+            print(line, file=sys.stderr if code else sys.stdout)
+            return code
+        if "brief" in opts:
+            raise UsageError(USAGE_ENV)
         out = os.path.abspath(opts.get("out", "."))
         if "on-base" in opts or "scratch" in opts:
             if set(opts) - {"deadline"} != {"worktree", "base", "out", "on-base", "scratch"}:

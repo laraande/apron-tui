@@ -48,7 +48,8 @@ const onBase = (red = []) => ({ command }) => {
 const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
-const preText = 'OUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\nMAIN=' + B + '\nONTO=ok\n'
+// The preflight's first and last lines mark the ends of its output (R102).
+const preText = 'PREFLIGHT=begin\nOUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\nMAIN=' + B + '\nONTO=ok\nPREFLIGHT=end\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -145,8 +146,23 @@ const cases = [
   ['gates red, its report relayed as stderr: to the fixer', { from: 'gates' }, S({ ...AT2, 'gates pre': [(r => ({ exit_code: 1, stdout: '', stderr: 'Exit code 1\n' + r.stdout }))(gates(['handcheck']))],
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
-  ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')] }),
-    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*the runner said: I did not run it/ }],
+  ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.'), ok('I did not run it again.')] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*relayed only part of its output, twice.*the runner said: I did not run it again/, runners: 2 }],
+  // R102 (M2.4c wf_d2a22016-424): the runner relayed the command's stdout
+  // without its first line, the OUT line. The begin line goes first now:
+  // a dropped first line drops only it.
+  ['preflight relayed without its first line goes on', { from: 'gates' }, S({ preflight: [ok(preText.replace('PREFLIGHT=begin\n', ''))] }), { status: 'green', runners: 7 }],
+  // Lines missing and an end line missing: the relay, not the command; the preflight runs once more.
+  ['preflight relayed in part: run once more', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('PINNED=ok'))), pre] }), { status: 'green', runners: 8 }],
+  ['preflight relayed in part twice: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^OUT=.*\n/m, '').replace('PREFLIGHT=begin\n', '')), ok(preText.replace('PREFLIGHT=end\n', '').replace(/^BASE=.*\n/m, ''))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /relayed only part of its output, twice/, runners: 2 }],
+  // Both ends relayed but a line missing: the command did not print it, no second run.
+  ['preflight whole but a line missing: stop, no second run', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^BASE=.*\n/m, ''))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE/, runners: 1 }],
+  // R104 (wf_2245d77a-c98): a gate red on the environment stops at once,
+  // with its cause: no fixer round, no second gate run.
+  ['gates red on the environment: stop at once', { from: 'gates' }, S({ 'gates pre': [(r => { const o = JSON.parse(r.stdout); o.env = ['handcheck']; o.checks[0].result = 'no rex terminal: REX_BLOCK is not set'; return Object.assign(r, { stdout: JSON.stringify(o) }) })(gates(['handcheck']))] }),
+    { status: 'stopped', stage: 'Gates', reason: /the environment.*handcheck: no rex terminal: REX_BLOCK is not set/, agents: 0, runners: 2 }],
   ['preflight OUT not under args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/elsewhere-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
   ['preflight OUT a path below args.out', { from: 'gates' }, S({ preflight: [ok(preText.replace(OUT, '/s/out/x-20261210T034400Z-Ab3x9Z'))] }), { status: 'stopped', stage: 'Preflight' }],
   ['bad args: out ends in a slash', { out: '/s/out/' }, S({}), { status: 'stopped', stage: 'args' }],
@@ -406,6 +422,12 @@ for (const [name, a, script, want] of cases) {
       if (!c.includes("O=$(mktemp -d '/s/out-'\"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX\") && echo \"OUT=$O\"")) probs.push('preflight: no new out directory')
       if (!/has an upstream.*git branch --unset-upstream.*make worktree BRANCH=<branch>" >&2; exit 3; \}/.test(c)) probs.push('preflight: the upstream stop does not say what to do')
       if (!c.includes('F=$(git log --no-show-signature --format=%s "$B..HEAD" -- | grep -cE \'^(fixup|amend|squash)! \' || true) && echo "FIXUPS=$F" && ')) probs.push('preflight: no count of the fixups')
+      // R102: the begin line first, the end line last.
+      if (!c.startsWith("cd '/w/wt' || exit 3; " + 'for v in') || !/; echo "PREFLIGHT=begin"; test -z/.test(c)) probs.push('preflight: no begin line first')
+      if (!/ && echo "PREFLIGHT=end"$/.test(c)) probs.push('preflight: no end line last')
+      // R103: the rex check reads the brief and the branch against base.
+      if (!c.includes("gates.py\" --worktree '/w/wt' --check-env --brief '/w/wt/docs/briefs/M2.3e.md' --base \"$B\" && ")) probs.push('preflight: check-env without the brief and base')
+      if (c.indexOf('B=$(git rev-parse') > c.indexOf('--check-env')) probs.push('preflight: check-env before base is resolved')
       continue
     }
     const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
