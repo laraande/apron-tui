@@ -64,6 +64,24 @@ func (s *Store) Newest(roomID string) LogID {
 	return newest
 }
 
+// NewestFrom is the message_id of the newest shown message in the room that
+// is from user and has an id above lo and at or below hi; 0 for none
+// (N128: your own post after a saved read cursor means you read up to it).
+// A tombstone of yours counts: the pane draws it as a row, and the divider
+// goes by the rows, as Newest does.
+func (s *Store) NewestFrom(roomID, user string, lo, hi LogID) LogID {
+	var newest LogID
+	if user == "" {
+		return 0
+	}
+	for id, m := range s.homed[roomID] {
+		if m.Delivered && m.From == user && id > lo && id <= hi {
+			newest = max(newest, id)
+		}
+	}
+	return newest
+}
+
 // Tip is the room's newest segment, whose Hi is the checkpoint C; false
 // when it has none. Unlike Segments it copies nothing.
 func (s *Store) Tip(roomID string) (Segment, bool) {

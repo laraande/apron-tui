@@ -363,3 +363,28 @@ func TestUIOpensReadLog(t *testing.T) {
 		t.Error("debug.log written without --debug")
 	}
 }
+
+// N96 (F6): the UI's session takes the read cursors the last run saved,
+// of the user it signs in as, from the server's saved state; a server
+// without a state gives none.
+func TestN96_UISessionGetsSavedReads(t *testing.T) {
+	sd, _ := storeAccount(t, "wss://a.example/", auth.Account{Scheme: "token", Token: "T", UserID: "ada"})
+	var r uiRun
+	env := uiTestEnv(t, "[[server]]\naddress = \"a.example\"\n", "", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	env.run = func(_ context.Context, _ *os.File, _ io.Writer, s []ui.Server, _ ui.Options) error {
+		if len(s) != 1 || s[0].State == nil || len(r.cfgs) != 1 || r.cfgs[0].SavedReads == nil {
+			t.Fatalf("servers %+v, configs %d", s, len(r.cfgs))
+		}
+		s[0].State.SetRead("ada", "g", 120)
+		if got := r.cfgs[0].SavedReads("ada"); got["g"] != 120 || len(got) != 1 {
+			t.Errorf("ada's cursors %v, want g at 120", got)
+		}
+		if got := r.cfgs[0].SavedReads("eve"); len(got) != 0 {
+			t.Errorf("eve's cursors %v, want none", got)
+		}
+		return nil
+	}
+	if code, stderr := uiTest(t, env); code != 0 {
+		t.Errorf("code %d, stderr %q", code, stderr)
+	}
+}

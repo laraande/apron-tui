@@ -91,11 +91,12 @@ func TestStateActiveRoomGone(t *testing.T) {
 	}
 }
 
-// docs/DESIGN.md §4.5 (slice M2.2f3): after a restart, a room opens with
-// the divider where the last run read to, though what it holds counts as
-// read (N96): no mark. Read in view, the saved cursor moves to its newest
-// message, and the next start has no divider there.
-func TestN96_SavedReadPlacesDividerOnly(t *testing.T) {
+// docs/DESIGN.md §4.5 (slice M2.2f3, fix-closed-app-unread): after a
+// restart, a room opens with the divider where the last run read to, and
+// the session counts from there (N96): the room shows its mark. Read in
+// view, the saved cursor moves to its newest message, and the next start
+// has no divider there.
+func TestN96_SavedReadPlacesDividerAndMark(t *testing.T) {
 	recs := make([]rec, 6)
 	for i := range recs {
 		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: "bob", text: "message " + string(rune('a'+i))}
@@ -103,7 +104,10 @@ func TestN96_SavedReadPlacesDividerOnly(t *testing.T) {
 	newest := store.LogID(recs[5].id)
 	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
 	m := stateShell(t, st, false, recs...)
-	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	// What the session sends for a saved cursor: R there, the three
+	// messages after it counted (client.TestN96_SavedReadStartsCount).
+	saved := store.LogID(recs[2].id)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: saved, Count: 3}})
 	s := plainScreen(m)
 	if !strings.Contains(s, "new messages") {
 		t.Fatalf("no divider at the saved cursor:\n%s", s)
@@ -112,8 +116,8 @@ func TestN96_SavedReadPlacesDividerOnly(t *testing.T) {
 		strings.Index(s, "new messages") < strings.Index(s, "message c") {
 		t.Errorf("the divider is not between c and d:\n%s", strings.Join(lines, "\n"))
 	}
-	if got := readOf(m, "g"); got.unread != 0 {
-		t.Errorf("counts changed: %+v", got)
+	if got := readOf(m, "g"); got.unread != 3 {
+		t.Errorf("no mark from the client's count: %+v", got)
 	}
 	if len(st.sets) != 0 {
 		t.Errorf("saved before it was read: %v", st.sets)

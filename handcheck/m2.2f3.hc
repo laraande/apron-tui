@@ -22,12 +22,12 @@ check "opens in the room you quit in"
   start
   see   "welcome to #ops"
 
-check "rule above what was posted while closed, no unread mark"
+check "rule above what was posted while closed, and the unread mark"
   quit                          # quit in #ops
   post  bob design "posted while you were away"
   start
   see   "welcome to #ops"
-  row   "#design" lacks "●"
+  row   "#design" has "●"      # counted from the saved cursor (fix-closed-app-unread)
   key   ctrl+k
   type  "design"
   key   enter

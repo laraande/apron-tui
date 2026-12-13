@@ -83,13 +83,8 @@ func (a *uiAccounts) connect(addr string, insecure bool) ui.Server {
 	if err != nil {
 		return ui.Server{Address: addr, Problem: err.Error()}
 	}
-	srv := uiServer(a.env, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr))
-	if srv.Session != nil {
-		// docs/DESIGN.md §6.2 (slice M2.2f3): the last run's room and
-		// read cursors.
-		srv.State, srv.Note = a.open(sd, addr)
-	}
-	return srv
+	return uiServer(a.env, auth.NewStore(sd), addr, insecure, a.readLog(sd, addr),
+		func() (ui.State, string) { return a.open(sd, addr) })
 }
 
 // signIn is a sign-in to addr from the UI (ui.Accounts.SignIn). A SIGINT
