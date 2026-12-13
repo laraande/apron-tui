@@ -329,13 +329,13 @@ the entry itself. An entry is removed in the PR that fixes it.
   step outlasts a short deadline and the scratch worktree is still
   removed. A hand PR (`.claude/`).
 
-### The run audit misreads three heredoc forms in a substitution
+### The run audit misreads some heredoc forms in a substitution
 
 - **Kind:** bug
 - **What goes wrong:** `.claude/chain/audit_run.py`'s
-  `_strip_heredocs` reads a heredoc body as data, but three forms end
-  earlier in the shell than in the audit, and the commands after the
-  real end are read as body, so a `git push` there goes unseen:
+  `_strip_heredocs` reads a heredoc body as data, but in these forms
+  the commands after the real end are read as body, so a `git push`
+  there goes unseen:
   - in bash 3.2, a `)` in the body of a heredoc inside `$(` closes the
     `$(` (`x=$(cat <<EOF`, then `1) item`, then `git push`), where the
     audit waits for the end word;
@@ -344,10 +344,18 @@ the entry itself. An entry is removed in the PR that fixes it.
   - a `$(` inside double quotes, the usual commit-message form
     (`git commit -m "$(cat <<'EOF' ...)"`), is read as quoted text, so
     a `"` in the message puts the audit's quote state out of step with
-    zsh's, and a later push is read as text.
+    zsh's, and a later push is read as text;
+  - a command after the end line, still inside the `$(`
+    (`x=$(cat <<EOF`, `body`, `EOF`, `git push`, `)`): the first pass
+    drops the body and the end line but keeps the opener, so when
+    `lift_substitutions` hands `cat <<EOF` and the push to a nested
+    check, its second pass reads the push as body;
+  - a heredoc in code given to `eval '...'` over several lines: the
+    newlines become `;` before the code is read, so its heredoc never
+    ends where the shell ends it.
 - **Where seen:** the code review of `fix/audit-heredoc-substitution`
-  (2026-12-13, findings 4 to 6), on code already in `main`; each checked
-  with bash 3.2 or zsh, not seen in a run.
+  (2026-12-13, findings 4 to 6) and its re-check, on code already in
+  `main`; each checked with bash 3.2 or zsh, not seen in a run.
 - **Severity:** low: the audit is a tripwire after the run, not the
   boundary (docs/CHAIN.md, "Safety"), and each form needs a body
   written to hide a command.
@@ -355,8 +363,10 @@ the entry itself. An entry is removed in the PR that fixes it.
   parentheses as bash 3.2 does and end the substitution where they
   close it; in a backquote frame, end it at the body's first unescaped
   backquote; track a `$(` inside double quotes as a frame with its own
-  quote state. Each reading checked against bash 3.2 and zsh, both
-  readings kept where they differ.
+  quote state; hand a lifted substitution on with its heredocs already
+  stripped (or keep the end line); keep an eval'd heredoc's newlines.
+  Each reading checked against bash 3.2 and zsh, both readings kept
+  where they differ.
 
 ## Before the first release
 

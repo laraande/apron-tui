@@ -385,8 +385,8 @@ def _strip_heredocs(cmd, body=None, zsh=False):
     readings. Not read as the shells read them (docs/BACKLOG.md): a ) in
     a $( body that closes the $( in bash 3.2 (a "1) item" line), a
     backquote in the body of a heredoc in backquotes, and a $( inside
-    double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text. body: a list to get the numbers of the body lines (the
-    secrets check's)."""
+    double quotes ("$(cat <<'EOF' ...)"), tracked as quoted text. body:
+    a list to get the numbers of the body lines (the secrets check's)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
     # Open substitutions, a linked stack: ((closer, depth, id), below) or None.
     # It and the heredocs a line opens (new, newest first) are shared by
