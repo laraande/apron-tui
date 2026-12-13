@@ -138,12 +138,21 @@ func TestRealKinds(t *testing.T) {
 		"x.md":                     DocsArea,
 		"cmd/apron-tui/a_test.go":  ProductTest,
 		"internal/x/testdata/a.in": ProductTest,
+		"go.mod":                   ProductCode,
+		"go.sum":                   ProductCode,
+		"protocol":                 ProductCode,
+		".golangci.yml":            ToolingArea,
+		".gitattributes":           ToolingArea,
+		".gitignore":               ToolingArea,
+		".gitmodules":              ToolingArea,
 	} {
 		if got := k.Area(path); got != want {
 			t.Errorf("Area(%q) = %d, want %d", path, got, want)
 		}
 	}
-	if !k.productTitle("feat(notify): bell") || !k.productTitle("M0.1 proto") || k.productTitle("fix(hooks): x") {
+	if !k.productTitle("feat(notify): bell") || !k.productTitle("M0.1 proto") || k.productTitle("fix(hooks): x") ||
+		!k.productTitle("refactor(out): x") || !k.productTitle("test(hostile): x") ||
+		!k.productTitle("refactor(fakeserver): x") || !k.productTitle("fix(conform): x") {
 		t.Error("title rules")
 	}
 }

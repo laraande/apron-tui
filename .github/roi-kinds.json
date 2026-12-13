@@ -1,5 +1,5 @@
 {
-  "product": ["internal/", "cmd/"],
+  "product": ["internal/", "cmd/", "go.mod", "go.sum", "protocol"],
   "product_exclude": ["internal/archtest/"],
   "tooling": [
     ".claude/",
@@ -8,6 +8,10 @@
     "handcheck/",
     "lint/",
     "Makefile",
+    ".golangci.yml",
+    ".gitattributes",
+    ".gitignore",
+    ".gitmodules",
     "internal/archtest/",
     "docs/chain/",
     "docs/CHAIN*.md",
@@ -24,7 +28,7 @@
   "product_scopes": [
     "ui", "client", "store", "proto", "auth", "login", "tail", "render",
     "sanitize", "keys", "check", "config", "persist", "debuglog", "notify",
-    "apron-tui"
+    "out", "fakeserver", "hostile", "conform", "apron-tui"
   ],
   "product_title_prefixes": ["M0", "M1"]
 }
