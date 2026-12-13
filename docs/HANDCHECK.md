@@ -299,11 +299,17 @@ Pages is public, like the repository. Before a report leaves the machine:
   dot (as a prompt shows it), in any case, wherever it stands as a whole
   name (an escape just before it, such as a colour or `%2F`, doesn't
   join it to a word). Publishing, and posting the comment, is refused if
-  the local user name or the host name, as a whole name, is still in
-  the report. A stock name (`Mac.localdomain`'s `mac`, `raspberrypi`,
-  `localhost`) or one under 3 characters is no private name and is left
-  as it is; so is a longer word that holds the name: "macOS" stays
-  "macOS".
+  the local user name or the host name, as a whole name, is still in the
+  report, read without zero-width characters and also with wrapped rows
+  joined; the `HOST` placeholder itself doesn't count (a machine named
+  `host` would find itself in it), but a name split next to it does (`MY`,
+  then `HOST` on the next row, for a machine named `myhost`). A host name
+  that is a plain word (letters only, such as `server` or `dev`) can be in
+  a report as an ordinary word, which the check can't tell from the name:
+  the refusal then says so, and renaming the machine gets past it. A stock
+  name (`Mac.localdomain`'s `mac`, `raspberrypi`, `localhost`) or one
+  under 3 characters is no private name and is left as it is; so is a
+  longer word that holds the name: "macOS" stays "macOS".
 - **Addresses**: a hand check is set up to talk only to aprond on
   loopback, and on the Pi the run has no other network; the check is a
   backstop. A report may hold `127.0.0.1`, `::1`, `localhost`, the

@@ -95,27 +95,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `--replace`. Tests with a stored tokenless guest and a guest with a
   token, with and without `--replace`. Fix lane.
 
-### The hand check can't publish on a machine named with a common word
-
-- **Kind:** bug
-- **What goes wrong:** `tools/handcheck` redacts this machine's name to
-  `HOST` and refuses a report that still holds it (`scrub.go`,
-  `hostNames`). With a name that is an ordinary word, every report is
-  refused: a machine named `host` (or `host.lan`) finds itself in its
-  own `HOST` placeholder once the text is lower-cased, and one named
-  `server` or `build` in the report's ordinary words. A 3-letter name
-  (`dev`, `box`, `lab`) is the likeliest: a PR comment is also refused
-  when the scenario's own labels hold it (`type /dev/null`), since
-  labels are not redacted. Stock names (`mac`, `raspberrypi`,
-  `localhost`) are already left out.
-- **Where seen:** the code review of the host-name fix (the whole-name
-  and stock-name PR, 2026-12-10); not seen on a real machine.
-- **Severity:** low: only a machine with such a name, and only its
-  hand-check publishing; renaming the machine gets past it.
-- **Fix:** leave the `HOST` placeholder out of the refusal check, and
-  say in the "not publishable" line that the name is a common word (or
-  skip a short list of them). A hand PR (`tools/`).
-
 ### Ctrl+K to a room visited earlier reads its new messages at once
 
 - **Kind:** bug
@@ -379,6 +358,27 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** a hand PR to `handcheck/m2.2h3.hc`: `see` a part of the
   footer that cannot wrap at the runner's width (`m in the sidebar
   mutes a room.`).
+
+### The hand check can publish a host's domain wrapped after its short name
+
+- **Kind:** bug
+- **What goes wrong:** `tools/handcheck` replaces the host's full name
+  and then its short name with `HOST` (`scrub.go`, `text`). When the
+  full name is wrapped across a screen row (`build-box.corp-` then
+  `secret.net`), only the short name is replaced, and the published text
+  reads `HOST.corp-` then `secret.net`. The refusal check looks for the
+  host's names, not its domain after the placeholder, and the check for
+  other hosts reads only URLs, email addresses and IPv4 addresses, so
+  the domain is published. The PR comment's check has no check for
+  other hosts at all.
+- **Where seen:** the code and security reviews of the common-word host
+  name fix (#240), 2026-12-12; not seen in a real report.
+- **Severity:** low: only a host with a private domain in its name, and
+  only when the full name wraps in a screen; the domain shows, the
+  short name doesn't.
+- **Fix:** redact the full name on the joined text too, or refuse a
+  report whose joined text holds the domain part of the full name after
+  the placeholder. A hand PR (`tools/`).
 
 ## Before the first release
 

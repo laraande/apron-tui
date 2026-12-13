@@ -328,3 +328,40 @@ func TestCheckPublicHostName(t *testing.T) {
 		t.Errorf("checkPublic, stock host: %v", err)
 	}
 }
+
+// The comment's check, for a machine named with a common word: the HOST
+// placeholder is no leak, and a refusal for a plain word says so.
+func TestCheckPublicHostNamedWithACommonWord(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	userName = func() string { return "someuser" }
+	hostName = func() (string, error) { return "host.lan", nil }
+	if err := checkPublic(scrubText("me@host.lan ~ %, me@Host ~ %")); err != nil {
+		t.Errorf("checkPublic of the placeholder: %v", err)
+	}
+	if err := checkPublic("prompt host ~ %"); err == nil || !strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(host): %v", err)
+	}
+	hostName = func() (string, error) { return "dev", nil }
+	if err := checkPublic("type /dev/null"); err == nil || !strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(dev): %v", err)
+	}
+	hostName = func() (string, error) { return "build-box", nil }
+	if err := checkPublic("prompt build-box"); err == nil || strings.Contains(err.Error(), "plain word") {
+		t.Errorf("checkPublic(build-box): %v", err)
+	}
+}
+
+// The comment's user-name check reads the text as the published copy's
+// does: a name split at a row end or by a zero-width character is found.
+func TestCheckPublicUserNameJoinedRows(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	userName = func() string { return "someuser" }
+	hostName = func() (string, error) { return "build-box", nil }
+	for _, in := range []string{"cd /home/some\nuser/x", "label some\u200buser"} {
+		if err := checkPublic(in); err == nil || !strings.Contains(err.Error(), "user") {
+			t.Errorf("checkPublic(%q): %v", in, err)
+		}
+	}
+}

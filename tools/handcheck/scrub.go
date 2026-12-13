@@ -202,6 +202,54 @@ func hostIndex(s, h string, i int) int {
 	return -1
 }
 
+// hostLeak is the first of hosts (this machine's names, lower case) that
+// t still holds as a whole name, in the ways forms reads it; "" if none.
+// The HOST placeholder the redaction writes (in capitals, as a whole name)
+// is left out first: a machine named host would find itself in it. It is
+// left out of each form after zero-width characters go and rows are
+// joined, so a name split next to it (MY, then HOST on the next row) is
+// still found, and a placeholder split at a row end is still skipped.
+func hostLeak(t string, hosts []string) string {
+	t = zeroWidth.Replace(t)
+	for _, f := range []string{t, rowBreak.ReplaceAllString(t, "")} {
+		f = strings.ToLower(skipPlaceholder(f))
+		for _, h := range hosts {
+			if hostIndex(f, h, 0) >= 0 {
+				return h
+			}
+		}
+	}
+	return ""
+}
+
+// skipPlaceholder is t with each HOST placeholder (in capitals, as a whole
+// name) replaced by a space.
+func skipPlaceholder(t string) string {
+	var b strings.Builder
+	for k := 0; ; {
+		i := hostIndex(t, "HOST", k)
+		if i < 0 {
+			b.WriteString(t[k:])
+			return b.String()
+		}
+		b.WriteString(t[k:i] + " ")
+		k = i + len("HOST")
+	}
+}
+
+// plainWordHint is what a refusal for host name h adds when h is a plain
+// word (letters only, such as server, build or dev): the run may hold it
+// as an ordinary word, which the redaction can't tell from the name. It
+// doesn't name h.
+func plainWordHint(h string) string {
+	for _, c := range h {
+		if c < 'a' || c > 'z' {
+			return ""
+		}
+	}
+	return " (the name is a plain word, which the run may also hold as an ordinary word; renaming the machine gets past it)"
+}
+
 // escapeEnd is an escape that ends just before a name, in any case: a
 // terminal's control sequence (ESC[32m, ESC[38;2;255;0;0m, ESC[5 q), a
 // two-byte escape (ESC 7, ESC(B), %-encoding (%2F), a C or JSON escape
@@ -445,15 +493,12 @@ func (s *scrubber) leaks(where, t string) []string {
 		t = replaceFold(t, u, "")
 	}
 	var out []string
+	if h := hostLeak(t, s.hosts); h != "" {
+		out = append(out, "this machine's name is still in "+where+plainWordHint(h))
+	}
 	for _, f := range forms(t) {
 		if s.user != "" && hasWord(f, s.user) {
 			out = append(out, "your user name is still in "+where)
-		}
-		for _, h := range s.hosts {
-			if hostIndex(f, h, 0) >= 0 {
-				out = append(out, "this machine's name is still in "+where)
-				break
-			}
 		}
 		if s.home != "" && strings.Contains(f, strings.ToLower(s.home)) {
 			out = append(out, "your home directory is still in "+where)
