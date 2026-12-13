@@ -385,14 +385,15 @@ async function preflight() {
     kv = read(r)
   }
   const made = kv.OUT || ''
+  // Each stop on a missing line says when the relay cut the output twice.
+  const twice = again && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END)) ? ' (the runner relayed only part of its output, twice)' : ''
   if (!kv.whole) {
     throw new Stop('Preflight', 'preflight printed no ' + (FIX ? 'OUT, BASE, TOOLS, BRANCH, PINNED or RED' : 'OUT, BASE, TOOLS, BRANCH or PINNED') +
-      ' line' + (again && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END)) ? ' (the runner relayed only part of its output, twice)' : '') +
-      '; the runner said: ' + tail(said(r), 1500))
+      ' line' + twice + '; the runner said: ' + tail(said(r), 1500))
   }
   OUT = made
   if (!SHA.test(kv.MAIN || '') || !['ok', 'conflict'].includes(kv.ONTO)) {
-    throw new Stop('Preflight', 'preflight printed no MAIN or ONTO line; the runner said: ' + tail(said(r), 1500))
+    throw new Stop('Preflight', 'preflight printed no MAIN or ONTO line' + twice + '; the runner said: ' + tail(said(r), 1500))
   }
   if (kv.ONTO === 'conflict') {
     throw new Stop('Preflight', 'the branch does not fold onto origin/main (' + short(kv.MAIN) + ') without a conflict (fixups out of ' +
@@ -404,9 +405,9 @@ async function preflight() {
   TOOLS = kv.TOOLS
   BRANCH = kv.BRANCH
   if (!/^[A-Za-z0-9._\/-]+$/.test(BRANCH)) throw new Stop('Preflight', 'branch name: ' + BRANCH)
-  if (!PATH.test(kv.SERVER || '')) throw new Stop('Preflight', 'preflight printed no SERVER line with an absolute path; the runner said: ' + tail(said(r), 1500))
+  if (!PATH.test(kv.SERVER || '')) throw new Stop('Preflight', 'preflight printed no SERVER line with an absolute path' + twice + '; the runner said: ' + tail(said(r), 1500))
   SERVER = kv.SERVER
-  if (!/^[0-9]+$/.test(kv.FIXUPS || '')) throw new Stop('Preflight', 'preflight printed no FIXUPS line; the runner said: ' + tail(said(r), 1500))
+  if (!/^[0-9]+$/.test(kv.FIXUPS || '')) throw new Stop('Preflight', 'preflight printed no FIXUPS line' + twice + '; the runner said: ' + tail(said(r), 1500))
   state.fixupsAtStart = Number(kv.FIXUPS)
   report.tools = TOOLS
   report.out = OUT

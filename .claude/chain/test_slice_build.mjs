@@ -158,6 +158,9 @@ const cases = [
   ['preflight relayed without its tail: run once more', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('MAIN=')))], 'preflight again': [pre] }), { status: 'green', runners: 8 }],
   ['preflight relayed in part twice: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^OUT=.*\n/m, '').replace('PREFLIGHT=begin\n', ''))], 'preflight again': [ok(preText.replace('PREFLIGHT=end\n', '').replace(/^BASE=.*\n/m, ''))] }),
     { status: 'stopped', stage: 'Preflight', reason: /relayed only part of its output, twice/, runners: 2 }],
+  // The tail dropped twice: the stop names the relay, not the command.
+  ['preflight relayed without its tail twice: stop', { from: 'gates' }, S({ preflight: [ok(preText.slice(0, preText.indexOf('MAIN=')))], 'preflight again': [ok(preText.slice(0, preText.indexOf('MAIN=')))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /no MAIN or ONTO line \(the runner relayed only part of its output, twice\)/, runners: 2 }],
   // Both ends relayed but a line missing: the command did not print it, no second run.
   ['preflight whole but a line missing: stop, no second run', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^BASE=.*\n/m, ''))] }),
     { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE/, runners: 1 }],
