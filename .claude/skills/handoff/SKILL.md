@@ -26,8 +26,9 @@ doesn't apply then: the branch, its worktree and any draft PR stay.
    - push the session's new commits (`git push`), so its draft PR shows
      the work so far; open the draft (`gh pr create --draft --fill`) if
      there is none yet and the branch has a commit. A chain-built fix
-     or slice branch is never pushed here: it stays unpushed until
-     pr-ready.
+     or slice branch is never pushed here: a fix stays unpushed until
+     pr-ready, and a slice's built commits too (its claim is the brief
+     commit, pushed without `-u`: CONTRIBUTING.md).
    - If the work is dropped, close the draft PR with a comment saying
      why (`gh pr close <n> --comment "<why>"`), and leave deleting the
      remote branch to a person (the push hook refuses it).

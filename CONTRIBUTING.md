@@ -83,8 +83,9 @@ pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
 and `main` is merged in only on a conflict (below, "Pull requests and
-CI"). `.claude/chain/rebase.py` refuses a pushed branch, and the build
-chain's preflight refuses a branch with an upstream. A fix-lane bug
+CI"), except for a slice's claim (below). `.claude/chain/rebase.py`
+refuses a pushed branch, and the build chain's preflight refuses a
+branch with an upstream. A fix-lane bug
 stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
 its worktree and its brief. A slice built by the chain is claimed by
 pushing its brief commit (and the PLAN row edit before it, if any)
