@@ -122,6 +122,11 @@ class PrGateApiTest(unittest.TestCase):
             "cat <<EOF 'x\ny'\nbody\nEOF\ngh pr ready # '",
             "(true)# x <<EOF\ngh pr ready\nEOF",
             "x=$(cat <<EOF)\ngh pr ready\nEOF",
+            "x=`cat <<EOF`\ngh pr ready\nEOF",
+            "cat <<A $(cat <<B)\nB\nA\ngh pr ready\nB",
+            "echo \\$'x\\' ' <<EOF #'\ngh pr ready\nEOF",
+            "echo $$'\\' ' <<EOF #'\ngh pr ready\nEOF",
+            "x=(a)#'\ncat <<EOF\n'\ngh pr ready\nEOF",
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(cmd)

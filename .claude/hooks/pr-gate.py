@@ -69,12 +69,15 @@ READY_MUTATION = "markpullrequestreadyforreview"
 GH_FIELD = ("-f", "-F", "--field", "--raw-field")
 
 
-def closes_opener(stack, at_opener):
-    """Raises ValueError when the $( or ` just closed (stack, after its pop)
-    held a heredoc's opener on this line (at_opener): bash then reads the
-    body inside it, before the line goes on (`x=$(cat <<EOF)`)."""
-    if at_opener is not None and len(stack) < len(at_opener):
+def closes_group(frame, stack, inside):
+    """After the pop of frame (stack: what is left), drops from inside (the
+    stack depths of this line's heredoc openers) those the frame held, and
+    raises ValueError when the frame is a $( or ` that held one: bash then
+    reads the body inside it, before the line goes on (`x=$(cat <<EOF)`)."""
+    held = [d for d in inside if d > len(stack)]
+    if held and frame in ("$(", "`"):
         raise ValueError("a heredoc opened inside a $( or ` that closes on the same line")
+    inside[:] = [d for d in inside if d <= len(stack)]
 
 
 def strip_heredocs(cmd):
@@ -87,7 +90,8 @@ def strip_heredocs(cmd):
     the same line, and ends at the first line equal to its word (after
     leading tabs, for <<-). Quotes are '...', "..." and $'...' (where a
     backslash escapes the next character). A comment (a # that starts a
-    word outside quotes, after a blank, an operator or a subshell's `)`,
+    word outside quotes, after a blank, an operator or a subshell's `)`
+    (not that of x=(...), <(...) or $((...))),
     to the line's end) opens no heredoc and no quote. A `)` closes the
     innermost $( or (, so one in a case pattern or ${...} inside $(...)
     is misread (docs/BACKLOG.md).
@@ -101,15 +105,16 @@ def strip_heredocs(cmd):
     at an opening line that a quote, `$(` or a backquote carries on to
     the next line, where bash starts the body later; and at a heredoc
     opened inside a $( or backquote that closes on its own line
-    (closes_opener). So a << in
+    (closes_group). So a << in
     arithmetic or a parameter expansion (`$((1<<2))`, `${s#<<x}`) is
     refused alike, unless a line equal to its word follows."""
     # stack: the open quotes and groups, innermost last: ' (quote), $'
-    # (ANSI-C quote), " (double quote), $( (command substitution), ( and
-    # ` (backquote). Inside "..." a $( or ` starts a new command context.
+    # (ANSI-C quote), " (double quote), $( (command substitution), (s (a
+    # subshell: a ( that starts a command), ( (any other: x=(...), <(...),
+    # $((...))) and ` (backquote). Inside "..." a $( or ` starts a new command context.
     lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
-        line, kept, ends, i, at_opener = lines[n], [], [], 0, None
+        line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []
         dollar = closed = -1  # where a $ starts an expansion; a ( group ends
         while i < len(line):
             ch, top = line[i], stack[-1] if stack else ""
@@ -130,8 +135,7 @@ def strip_heredocs(cmd):
                 continue
             elif ch == "`":
                 if top == "`":
-                    stack.pop()
-                    closes_opener(stack, at_opener)
+                    closes_group(stack.pop(), stack, inside)
                 else:
                     stack.append("`")
             elif top == '"':
@@ -142,13 +146,12 @@ def strip_heredocs(cmd):
             elif ch == '"':
                 stack.append('"')
             elif ch == "(":
-                stack.append("(")
+                starts = (i == 0 or line[i - 1] in " \t;&|(") and line[i - 2:i] != "$("
+                stack.append("(s" if starts else "(")
             elif ch == ")":
-                if top in ("$(", "("):
-                    stack.pop()
-                    if top == "$(":
-                        closes_opener(stack, at_opener)
-                    closed = i if top == "(" else -1
+                if top in ("$(", "(", "(s"):
+                    closes_group(stack.pop(), stack, inside)
+                    closed = i if top == "(s" else -1
             elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|(<>" or closed == i - 1):
                 kept.append(line[i:])  # a comment: its quotes and << are text
                 break
@@ -168,6 +171,7 @@ def strip_heredocs(cmd):
                 ends.append((word, m.group(1) == "-"))
                 if at_opener is None:
                     at_opener = list(stack)
+                inside.append(len(stack))
                 kept.append("<< " + word)
                 i = m.end()
                 continue

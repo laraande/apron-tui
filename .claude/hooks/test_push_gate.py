@@ -369,12 +369,17 @@ class PushGateTest(unittest.TestCase):
             # bash reads the body inside the $( or `, before the next line
             "x=$(cat <<EOF)\ngit push origin HEAD:main\nEOF",
             "x=`cat <<EOF`\ngit push origin HEAD:main\nEOF",
+            "cat <<A $(cat <<B)\nB\nA\ngit push origin HEAD:main\nB",
+            # no comment after the ) of <(...) or x=(...): the ' opens a quote
+            "diff <(true) <(true)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
+            "x=(a)#'\ncat <<EOF\n'\ngit push origin HEAD:main\nEOF",
         ):
             self.assertRefused(self.bash(cmd), cmd)
         for cmd in (
             "git commit -m \"$(cat <<'EOF'\nfix: don't git push --force origin main\nEOF\n)\"",
             "git commit -F - <<\\EOF\ngit push --force origin main\nEOF",
             "(cat <<EOF)\ngit push --force origin main\nEOF",
+            "cat <(true)# x <<EOF\ngit push --force origin main\nEOF",
             'cat <<A"B"\nx\nAB',
             "echo $((1<<2))",
         ):
