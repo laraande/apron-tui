@@ -144,24 +144,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** fix lane: a command draft with a line break is refused with
   a warning, the draft kept, for every local command.
 
-### `make check` can pass on a cached archtest result
-
-- **Kind:** bug
-- **What goes wrong:** `internal/archtest` lists the files it scans
-  with `git ls-files`, run as a subprocess, and Go's test cache doesn't
-  track what a subprocess reads. When a branch changes only non-Go
-  files (a `.py`, `.md`, a script), `make check` and `mark-ready.sh`
-  can reuse an earlier pass: a raw bidi character in a new Python file
-  passed `make check` locally and failed `go test -count=1`.
-- **Where seen:** pr-ready of the result-check PR (2026-12-11): the
-  checks agent's uncached `go test -cover` caught it; CI, which starts
-  with no cache, would have too.
-- **Severity:** low: CI catches it, but after the PR opens, and the
-  `mark-ready.sh` record claims a pass that wasn't run.
-- **Fix:** run the archtest package with `-count=1` in `make check`
-  (and the docs fast path), or have the test read a file the cache
-  tracks. A hand PR (Makefile, `.claude/hooks/`).
-
 ### The push gate trusts the local `origin/main`
 
 - **Kind:** bug

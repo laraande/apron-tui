@@ -67,8 +67,9 @@ changed file a `*.md` that `.github/scripts/docs-coupled.txt` does not
 list, or lists with the command of the tests that read it, such as
 docs/PLAN.md; the files it marks `full`, such as CLAUDE.md, `.claude/`,
 CONTRIBUTING.md and README.md, are not docs-only), the checks are
-`go test ./internal/archtest`, the commands on the lines after `true`
-(what CI's `docs` job runs) and `python3 -I -B
+`go test -count=1 ./internal/archtest` (uncached: a cached pass can
+miss a new file), the commands on the lines after `true` (what CI's
+`docs` job runs) and `python3 -I -B
 .claude/hooks/md_line_length.py origin/main` (not in CI), as
 `mark-ready.sh` runs them; skip `make check` and the coverage (`make
 conform` finds no sign-in change and runs nothing). A docs PR that
