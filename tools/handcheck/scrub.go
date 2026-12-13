@@ -209,22 +209,37 @@ func hostIndex(s, h string, i int) int {
 // left out of each form after zero-width characters go and rows are
 // joined, so a name split next to it (MY, then HOST on the next row) is
 // still found, and a placeholder split at a row end is still skipped.
+//
+// A full name wrapped at a row's end is not whole on either row, so the
+// redaction replaces only its short name, and the domain stays after the
+// placeholder (HOST.corp- then secret.net). So each form is also read
+// with every placeholder put back as the short name, and the full name
+// found there is a leak: the domain is refused, not published.
 func hostLeak(t string, hosts []string) string {
 	t = zeroWidth.Replace(t)
+	var full, short string
+	if len(hosts) > 1 {
+		if s, _, ok := strings.Cut(hosts[0], "."); ok && s == hosts[1] {
+			full, short = hosts[0], s
+		}
+	}
 	for _, f := range []string{t, rowBreak.ReplaceAllString(t, "")} {
-		f = strings.ToLower(skipPlaceholder(f))
+		low := strings.ToLower(placeholderTo(f, " "))
 		for _, h := range hosts {
-			if hostIndex(f, h, 0) >= 0 {
+			if hostIndex(low, h, 0) >= 0 {
 				return h
 			}
+		}
+		if full != "" && hostIndex(strings.ToLower(placeholderTo(f, short)), full, 0) >= 0 {
+			return full
 		}
 	}
 	return ""
 }
 
-// skipPlaceholder is t with each HOST placeholder (in capitals, as a whole
-// name) replaced by a space.
-func skipPlaceholder(t string) string {
+// placeholderTo is t with each HOST placeholder (in capitals, as a whole
+// name) replaced by to.
+func placeholderTo(t, to string) string {
 	var b strings.Builder
 	for k := 0; ; {
 		i := hostIndex(t, "HOST", k)
@@ -232,7 +247,7 @@ func skipPlaceholder(t string) string {
 			b.WriteString(t[k:])
 			return b.String()
 		}
-		b.WriteString(t[k:i] + " ")
+		b.WriteString(t[k:i] + to)
 		k = i + len("HOST")
 	}
 }

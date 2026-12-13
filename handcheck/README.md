@@ -62,7 +62,8 @@ Before it says `publishable:` and where the copy would go, it:
   stock one such as `Mac.localdomain`'s `mac`) with `HOST`, in the
   screens, the frames, the log and `run.json`;
 - refuses a copy that still holds your user name, this machine's name
-  (not counting its `HOST` placeholder; a name that is a plain word,
+  (not counting its `HOST` placeholder, but counting the domain after
+  it, left when a full name wrapped at a row's end; a name that is a plain word,
   such as `dev`, can be refused for the word itself: the reason says
   so, and renaming the machine gets past it), the home directory or a
   secret; a host from

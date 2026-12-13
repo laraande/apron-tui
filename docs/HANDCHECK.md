@@ -310,7 +310,10 @@ Pages is public, like the repository. Before a report leaves the machine:
   report, read without zero-width characters and also with wrapped rows
   joined; the `HOST` placeholder itself doesn't count (a machine named
   `host` would find itself in it), but a name split next to it does (`MY`,
-  then `HOST` on the next row, for a machine named `myhost`). A host name
+  then `HOST` on the next row, for a machine named `myhost`), and so does
+  the domain after it when the full name wrapped at a row's end and only
+  its short name was replaced (`HOST.corp-`, then `secret.net` on the
+  next row, for `build-box.corp-secret.net`). A host name
   that is a plain word (letters only, such as `server` or `dev`) can be in
   a report as an ordinary word, which the check can't tell from the name:
   the refusal then says so, and renaming the machine gets past it. A stock

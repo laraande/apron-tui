@@ -259,27 +259,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   from it, with no limit. A test for each form, checked against bash
   (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
 
-### The hand check can publish a host's domain wrapped after its short name
-
-- **Kind:** bug
-- **What goes wrong:** `tools/handcheck` replaces the host's full name
-  and then its short name with `HOST` (`scrub.go`, `text`). When the
-  full name is wrapped across a screen row (`build-box.corp-` then
-  `secret.net`), only the short name is replaced, and the published text
-  reads `HOST.corp-` then `secret.net`. The refusal check looks for the
-  host's names, not its domain after the placeholder, and the check for
-  other hosts reads only URLs, email addresses and IPv4 addresses, so
-  the domain is published. The PR comment's check has no check for
-  other hosts at all.
-- **Where seen:** the code and security reviews of the common-word host
-  name fix (#240), 2026-12-12; not seen in a real report.
-- **Severity:** low: only a host with a private domain in its name, and
-  only when the full name wraps in a screen; the domain shows, the
-  short name doesn't.
-- **Fix:** redact the full name on the joined text too, or refuse a
-  report whose joined text holds the domain part of the full name after
-  the placeholder. A hand PR (`tools/`).
-
 ### Each room's first count at start rebuilds every saved cursor
 
 - **Kind:** bug

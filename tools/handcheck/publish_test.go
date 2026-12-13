@@ -435,6 +435,33 @@ func TestScrubberHostNameInFullAndShort(t *testing.T) {
 	}
 }
 
+// A full name wrapped at a row's end is not found whole on either row, so
+// only its short name becomes HOST and the domain stays on the screen:
+// the joined rows read HOST and then the domain, which is refused.
+func TestScrubberHostDomainWrapped(t *testing.T) {
+	s := &scrubber{hosts: []string{"build-box.corp-secret.net", "build-box"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	s.redraw(`<div style="white-space: pre;">[build-box.corp-  `+"\n"+`secret.net] ~ %</div>`, "a screen of x.hc")
+	if len(s.screens) != 1 || !strings.Contains(s.screens[0].text, "HOST.corp-") {
+		t.Fatalf("screens: %q", s.screens)
+	}
+	if l := s.leaks(s.screens[0].where, s.screens[0].text); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+		t.Errorf("leaks of the wrapped name: %q", l)
+	}
+	// Cut anywhere in the domain, in any case, or after the dot.
+	for _, in := range []string{"HOST.corp-secret.\nnet", "HOST.Corp-\nSecret.NET ~", "HOST.\ncorp-secret.net"} {
+		if l := s.leaks("log.txt", in); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+			t.Errorf("leaks(%q): %q", in, l)
+		}
+	}
+	// The placeholder with part of the domain, another domain, or the
+	// domain without the placeholder before it is no leak of the name.
+	for _, in := range []string{"[HOST.corp-\nother] ~ %", "HOST.corp-secret.network", "HOST.lan", "see corp-secret.net", "XHOST.corp-secret.net"} {
+		if l := s.leaks("log.txt", in); len(l) != 0 {
+			t.Errorf("leaks(%q): %q", in, l)
+		}
+	}
+}
+
 func TestHostNames(t *testing.T) {
 	orig := hostName
 	t.Cleanup(func() { hostName = orig })
@@ -723,9 +750,10 @@ func TestScrubberHostNamedWithACommonWord(t *testing.T) {
 			t.Errorf("leaks(%q): %q", in, l)
 		}
 	}
-	// The full name in capitals reads as the placeholder and a domain:
-	// the check for hosts not in the scenario refuses it instead.
-	if l := s.leaks("log.txt", "me@HOST.lan\n"); len(l) != 1 || !strings.Contains(l[0], "names a host") {
+	// The full name in capitals reads as the placeholder and the domain,
+	// which is the full name with its short name put back: refused as the
+	// machine's name, and by the check for hosts not in the scenario.
+	if l := s.leaks("log.txt", "me@HOST.lan\n"); len(l) != 2 || !strings.Contains(l[0], "machine's name") || !strings.Contains(l[1], "names a host") {
 		t.Errorf("leaks(HOST.lan): %q", l)
 	}
 	s.hosts = []string{"myhost"}
