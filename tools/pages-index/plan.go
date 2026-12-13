@@ -173,7 +173,7 @@ func ParsePlan(src string) (*Plan, error) {
 
 // statusMax is the most runes a slice's Status cell may hold: its state,
 // its brief's path and the criteria it closes by id, with the detail in
-// the brief (PLAN.md's format notes).
+// the brief (docs/PLAN.md, "Slice status").
 const statusMax = 200
 
 // slice reads the slice row cells, line n of the file, whose first cell
