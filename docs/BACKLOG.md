@@ -337,24 +337,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
 
-### The hand check refuses an allowed URL wrapped inside its host
-
-- **Kind:** bug
-- **What goes wrong:** the address check in `tools/handcheck`
-  (`hostRules.problems`, `hosts.go`) reads hosts in the text as it is
-  and with wrapped rows joined. A screen that shows an allowed URL cut
-  at a row's end inside its host (`https://chat.exa` then `mple.com/x`)
-  yields the cut host `chat.exa` from the text as it is, which no rule
-  allows, so the published copy and, since #256, the pull request
-  comment are refused although the joined host is allowed.
-- **Where seen:** the code review of #256, 2026-12-13; not seen in a
-  real run.
-- **Severity:** low: a false refusal (nothing private leaks), only for
-  a screen that wraps a URL inside its host.
-- **Fix:** skip a host that runs to the end of a row when the joined
-  text names a longer host it starts, with a test for an allowed and a
-  refused host cut that way. A hand PR (`tools/`).
-
 ### The gates join backslash line breaks in heredocs as bash doesn't
 
 - **Kind:** bug

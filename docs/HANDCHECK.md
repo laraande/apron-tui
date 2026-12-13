@@ -335,6 +335,9 @@ Pages is public, like the repository. Before a report leaves the machine:
   live), compared after normalizing (case, zero-width characters,
   wrapped rows, other spellings of an IP address, a port or a colon
   after one); a list file that exists but can't be read refuses both.
+  A host cut at a row's end (`https://chat.exa`, then `mple.com`) is
+  read by its joined host only, unless the joined host goes on from
+  the cut with a dot: then the cut part is read too, on the safe side.
 - **The server log**: kept in full locally; published as `log.txt` (up to
   1 MiB) with sign-in codes and tokens replaced by `…`.
 - **Screens** show whatever the pull request's client draws, so the
