@@ -1776,6 +1776,52 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   golangci-lint-decisions) and any others it finds, with the user
   deciding each one.
 
+### Fewer repeated checks and reviews in pr-ready
+
+- **Kind:** chore
+- **What:** two steps of the `pr-ready` skill spend tokens on work done
+  twice.
+
+  - After the review fixes, step 4 reruns the checks agent (step 2.1),
+    and then `mark-ready.sh` runs most of the same checks again:
+    `make check` and, on a Mac, `GOOS=linux go vet ./...` (on a
+    docs-only branch, the docs fast path instead). Only `make conform`
+    and `go test -cover ./...` are not repeated by `mark-ready.sh`.
+    Step 4's own sentence on `mark-ready.sh` leaves out its Linux vet.
+  - Step 2.2 has the code review agent invoke the `code-review` skill,
+    which fills its diff from the agent's working directory unless the
+    brief points it at the worktree. On #231 it read the main checkout,
+    found an empty diff, and the agent then reviewed the worktree
+    itself: one review paid for twice. On #233 the same step, with
+    `git -C <worktree>` in the brief, read the right diff, so the cause
+    may be the brief, not the skill.
+- **Proposal:**
+
+  - Step 4: drop the checks agent rerun; after the fold, run
+    `make conform` (it runs its tests only when sign-in paths change)
+    and `go test -cover ./...` beside `mark-ready.sh`, which covers
+    `make check` and the Linux vet, so the coverage in the PR is
+    measured after the fixes. Name the vet in step 4's sentence on
+    `mark-ready.sh`.
+  - Step 2.2: find what #231's brief lacked and make step 2 require it
+    (the worktree as the skill's review target, its shortstat checked
+    first); have the agent review the worktree itself, with the skill's
+    criteria in the brief, only if the skill still reads the wrong
+    checkout. The slice-build workflow's code review calls the same
+    skill (`.claude/workflows/slice-build.js`, docs/CHAIN.md "The
+    workflow's agents", pinned by `.claude/chain/test_slice_build.mjs`)
+    and already passes the worktree; change it too only if step 2.2's
+    call changes.
+- **Why later:** found reviewing the token use of the #231 session
+  (2026-12-12): about 0.5M tokens of 13.8M. Not urgent; the larger
+  cost there was running `pr-ready` without clearing the build
+  session first, which the `handoff` skill already says to do.
+- **Done when:** `pr-ready` step 4 no longer reruns the checks agent
+  and names what still runs beside `mark-ready.sh`; step 2.2's brief
+  names the worktree as the skill's target and checks the skill's
+  shortstat, and a code review run from a session in the main checkout
+  reads the worktree's diff; one PR has gone through the changed steps.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
