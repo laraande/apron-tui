@@ -423,6 +423,63 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
+### The PR gate ends a line at a `#` that shlex unquoted
+
+- **Kind:** bug
+- **What goes wrong:** `commands()` in `.claude/hooks/pr-gate.py` stops
+  reading a line at any shlex token that starts with `#` after shlex
+  took its quotes and escapes out, so `\#x` and `""#x` end the line
+  there. Bash and zsh read each as the word `#x` and run the rest:
+  `echo \#x; gh pr ready 1` and `echo ""#x; gh pr ready 1` pass the
+  gate. The push gate is not affected (its `clean()` keeps them).
+- **Where seen:** the security review of `fix/gates-glued-hash`
+  (2026-12-13), with the hook and bash and zsh; on code already in
+  `main`. Not seen in a run.
+- **Severity:** medium: a PR readied or opened before its checks, but
+  only after a quoted or escaped `#`, which agents rarely write.
+- **Fix:** a hand PR (`.claude/hooks/`): find the comment's start on
+  the raw line (`glued_hash` already finds it: return its position)
+  and cut the line there before shlex, with no `startswith("#")`
+  break, with a test for each form above.
+
+### The gates misread `$'...'` quoting
+
+- **Kind:** bug
+- **What goes wrong:** in `$'...'` a backslash escapes the next
+  character, so `$'\''` is one quoted `'`. pr-gate's `glued_hash` and
+  shlex, and push-gate's `clean()` (also the approve gate's), close the
+  quote at `\'` and open a new one at the next `'`, which hides the
+  rest of the line: `echo $'\''; gh pr ready #'` passes the PR gate,
+  `echo $'\''; git push origin HEAD:main #'` the push gate.
+  `strip_heredocs` already tracks `$'`.
+- **Where seen:** the code review of `fix/gates-glued-hash`
+  (2026-12-13), with bash 3.2 and zsh; on code already in `main`. Not
+  seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through, but only after a `$'` string holding `\'`.
+- **Fix:** a hand PR (`.claude/hooks/`): read `$'...'` (a backslash
+  escapes the next character) in `glued_hash`, before shlex in
+  `commands()`, and in `clean()`; or refuse as unparsed a line with
+  `$'` that mentions gh, git, push or merge. A test per gate.
+
+### The run audit drops the words after a `#` glued to a `)`
+
+- **Kind:** bug
+- **What goes wrong:** `_strip_heredocs` in `.claude/chain/audit_run.py`
+  takes a `#` right after a `)` as a comment's start, so `segments()`
+  never sees the words after it: in `x=(a)#b; git push origin
+  HEAD:main` or `echo $(true)#b; rm -rf docs`, bash runs the second
+  command and the audit misses it. The gates refuse such lines since
+  `fix/gates-glued-hash`.
+- **Where seen:** the code review of `fix/gates-glued-hash`
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: the audit is a tripwire after the run, and the
+  push gate refuses these lines during it.
+- **Fix:** a hand PR (`.claude/chain/audit_run.py`): flag a line where
+  a `#` glued to a `)` has anything after its own word (as
+  `pr_gate.words_after_glued_hash` reads it), with `test_runlog.py`
+  cases for the `x=(a)#b`, `<(true)#b` and `$(true)#b` forms.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
