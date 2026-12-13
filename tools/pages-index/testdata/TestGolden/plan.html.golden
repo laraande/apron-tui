@@ -140,6 +140,10 @@ table+.key,.quiet+.key{margin-top:8px}
  <header><span class="id">M2.1</span><span class="tag done">done</span></header>
  <p class="scope">Reconnect | recovery</p>
  <ul class="prs"><li><a href="https://github.com/laraande/apron-tui/pull/31" title="backoff">#31</a> M2.1a</li><li><a href="https://github.com/laraande/apron-tui/pull/34" title="limits &#34;quoted&#34;">#34</a> M2.1d2</li><li class="off"><a href="https://github.com/laraande/apron-tui/pull/35" title="a fix">#35</a> fix</li></ul>
+ <ul class="slices">
+  <li><span class="id">a</span><span class="name">backoff</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/31">#31</a> <a class="mock" href="mockups/m2.1a-backoff.html">mockup</a></li>
+  <li><span class="id">d</span><span class="name">limits</span><span class="tag done">done</span> <a href="https://github.com/laraande/apron-tui/pull/33">#33</a> <a href="https://github.com/laraande/apron-tui/pull/34">#34</a><details class="detail"><summary>details</summary><p>d1 and d2</p></details></li>
+ </ul>
 </section>
 <section class="inc">
  <header><span class="id">M2.2</span><span class="tag now">now</span> <a class="mock" href="mockups/m2.2-overview.html">mockup</a></header>

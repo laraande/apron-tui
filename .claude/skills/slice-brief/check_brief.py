@@ -118,8 +118,9 @@ def plan_criteria(plan_text, row_id):
 
     In order of preference:
     1. a slice table row that starts with **<row-id>** (`| **M2.2d4** ... |`),
-       or **<letter>** under a heading that names the increment for a
-       slice without a sub-slice digit (`| **e** ... |` under `## Now: M2.3`);
+       or **<letter><sub>** under a heading that names the increment
+       (`| **e** ... |` under `## Now: M2.3`, `| **d4** ... |` under
+       `### M2.2: ...` in Done);
     2. a Done table row with the row id as its second cell
        (`| #60 | M2.2d2 | ... |`), criteria in its last cell;
     3. for a sub-slice, its parent's row: **<increment><letter>**, or
@@ -153,7 +154,7 @@ def plan_criteria(plan_text, row_id):
         if col is not None and col < len(row):
             if exact is None and first.startswith("**%s**" % row_id):
                 exact = row[col]
-            elif exact is None and not sub and under_inc and first.startswith("**%s**" % letter):
+            elif exact is None and under_inc and first.startswith("**%s%s**" % (letter, sub)):
                 exact = row[col]
             elif parent is None and sub and (first.startswith("**%s%s**" % (inc, letter)) or (under_inc and first.startswith("**%s**" % letter))):
                 parent = row[col]
