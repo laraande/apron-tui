@@ -110,8 +110,11 @@ type Config struct {
 // EndError is why a connection ended, and why Run returned when the
 // context did not end it.
 type EndError struct {
-	State      State // SignedOut or Closed
-	Reason     string
+	State  State // SignedOut or Closed
+	Reason string
+	// Brief is the short form of Reason (StateChanged.Brief); "" when
+	// Reason is its own.
+	Brief      string
 	RetryAfter time.Duration
 	// Err is the local error behind it, such as auth.ErrNewerFile.
 	Err error
@@ -122,6 +125,14 @@ type EndError struct {
 }
 
 func (e *EndError) Error() string { return e.State.String() + ": " + e.Reason }
+
+// brief is the short form of the reason (StateChanged.Brief).
+func (e *EndError) brief() string {
+	if e.Brief != "" {
+		return e.Brief
+	}
+	return e.Reason
+}
 
 // Session is the client of one server.
 type Session struct {
@@ -354,6 +365,7 @@ type loop struct {
 	deadArmed   time.Time     // when dead was last set
 	retry       time.Duration // latest retry_after of an id-less error
 	retryAt     time.Time     // when it came
+	retryWhy    string        // its message, raw server text
 	// retryNow: an id-less error asked to retry at once (retry_after 0,
 	// §1.1), as before a planned restart (N60).
 	retryNow bool
@@ -455,7 +467,7 @@ func (s *Session) Run(ctx context.Context) error {
 			// soon as it has the event (found by the M2.3d2 code
 			// review). Nothing below touches the outbox or st.
 			s.ended.Store(true)
-			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, RetryAfter: ee.RetryAfter, Err: ee.Err})
+			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, Brief: ee.brief(), RetryAfter: ee.RetryAfter, Err: ee.Err})
 			return ee
 		}
 		var live time.Duration
@@ -470,7 +482,7 @@ func (s *Session) Run(ctx context.Context) error {
 		case <-s.now:
 		default:
 		}
-		s.emit(ctx, StateChanged{State: Backoff, Reason: ee.Reason, RetryAfter: ee.RetryAfter, Err: ee.Err, Delay: d})
+		s.emit(ctx, StateChanged{State: Backoff, Reason: ee.Reason, Brief: ee.brief(), RetryAfter: ee.RetryAfter, Err: ee.Err, Delay: d})
 		if !s.wait(ctx, d) {
 			return ctx.Err()
 		}
@@ -769,9 +781,16 @@ func (l *loop) handle(m any) error {
 			return l.ctx.Err()
 		}
 		// §1.1: an id-less retry_after followed by a close ("Server at
-		// capacity") tells the caller how long to wait.
+		// capacity") tells the caller how long to wait. B4 of slice
+		// M2.4d: within that wait its message, words for people, is the
+		// short reason; Reason keeps the close's.
 		l.cause, l.endAt = m.err, m.at
-		return l.end(Closed, l.lostReason(m.err), l.retryLeft())
+		reason, brief := l.lostReason(m.err)
+		left := l.retryLeft()
+		if left > 0 && l.retryWhy != "" {
+			brief = l.retryWhy
+		}
+		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: brief, RetryAfter: left})
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
@@ -1290,7 +1309,7 @@ func (l *loop) connError(e *proto.Error) error {
 		// restart); it is not clamped up to 1 s.
 		// N61: the latest one wins.
 		l.retryNow = ok && d == 0
-		l.retry, l.retryAt = 0, time.Now()
+		l.retry, l.retryAt, l.retryWhy = 0, time.Now(), e.Message
 		if !l.retryNow {
 			l.retry = ClampRetryAfter(d)
 		}

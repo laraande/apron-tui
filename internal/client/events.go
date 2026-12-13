@@ -40,6 +40,14 @@ type Event interface{ event() }
 type StateChanged struct {
 	State  State
 	Reason string // ours, or a server error message (sanitize it)
+	// Brief is the short reason of a Backoff, SignedOut or Closed, for the
+	// status bar (slice M2.4d): for a lost connection what Reason holds in
+	// its parentheses (`1012 service restart`, `reset`, `timed out`), or,
+	// when it ends within the wait of an id-less retry_after, that
+	// error's message (`Server at capacity`, §1.1); for every other end
+	// Reason itself. It may hold server text, a close reason or a
+	// message (sanitize it).
+	Brief string
 	// RetryAfter is the server's requested delay, clamped (§1.1,
 	// docs/DESIGN.md §9.8); 0 when none.
 	RetryAfter time.Duration
