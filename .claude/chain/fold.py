@@ -22,7 +22,9 @@ no test move, no tree check (main may have moved), no go test (each commit
 "not run"). A conflict is verdict conflict; anything else is ok.
 
 --deadline (default 540) stops it in time, before its runner's own
-timeout would kill it before the cleanup: verdict timeout.
+timeout would kill it before the cleanup: verdict timeout. It covers the
+submodule update before each commit's go test too (a stalled clone is
+killed): that commit is a timeout.
 
 Prints one JSON object: verdict (ok, conflict, fail, timeout), commits
 (each short SHA of the folded commit, its original's, and pass, fail,
@@ -111,7 +113,12 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
             out["commits"].append({"sha": c[:12], "was": was[:12], "go_test": "not run"})
         for i, c in enumerate(commits):
             git(scratch, "checkout", "-q", "--detach", c)
-            fix_lane.submodules(scratch)
+            try:
+                fix_lane.submodules(scratch, timeout=max(0.1, end - time.monotonic()))
+            except fix_lane.TimedOut:
+                out["verdict"] = out["commits"][i]["go_test"] = "timeout"
+                detail["timeout"] = {"sha": c, "was": before[i], "deadline": deadline}
+                break
             # Its own process group: at the deadline the test binaries go
             # too, not only go.
             p = subprocess.Popen(["go", "test", "./..."], cwd=scratch, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

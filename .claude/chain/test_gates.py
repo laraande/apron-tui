@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_k]
@@ -21,6 +22,7 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gates  # noqa: E402
+import test_fix_lane  # noqa: E402
 
 MAKEFILE = "SIGNIN_PATHS := cmd internal/auth go.mod\n\ncheck:\n\ttrue\n"
 CONF = "server-repo    ../../apron-server-go\nserver-commit  abc\n"
@@ -453,6 +455,29 @@ class GatesTest(unittest.TestCase):
         self.assertEqual((code, got), (2, None))
         self.assertIn("Failed to clone 'protocol'", stderr.getvalue())
         self.assertEqual(self.calls, [])
+        self.assertFalse(os.path.exists(scratch))
+        self.assertEqual(len(subprocess.run(["git", "-C", self.wt, "worktree", "list"], capture_output=True, text=True).stdout.splitlines()), 1)
+
+    def test_on_base_stops_at_its_deadline_in_the_submodule_step_and_cleans_up(self):
+        # Code review of chore/chain-e1-retro: no local copy holds the
+        # commit and the clone from the configured URL hangs. The step is
+        # killed, with its process group, at the deadline: exit 4, every
+        # check a timeout not run, the scratch worktree removed (the
+        # runner's own timeout would have left it).
+        shutil.rmtree(self.submodule())
+        shutil.rmtree(os.path.join(self.wt, ".git", "modules", "protocol"))
+        path, pidfile = test_fix_lane.hanging_git(os.path.join(self.root, "hang"))
+        scratch = os.path.join(self.out, "scratch", "s")
+        start = time.monotonic()
+        with mock.patch.dict(os.environ, {"PATH": path}), contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = gates.main(["gates.py", "--worktree", self.wt, "--base", self.base, "--out", self.out + "/s",
+                               "--on-base", "make check,cover", "--scratch", scratch, "--deadline", "2"])
+        self.assertLess(time.monotonic() - start, 20)
+        got = json.loads(stdout.getvalue())
+        self.assertEqual((code, got["verdict"], got["failed"], got["timed_out"]), (4, "timeout", [], ["make check", "cover"]))
+        self.assertEqual({c["result"] for c in got["checks"]}, {"not run: the submodule step passed the deadline"})
+        self.assertEqual(self.calls, [])
+        self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertFalse(os.path.exists(scratch))
         self.assertEqual(len(subprocess.run(["git", "-C", self.wt, "worktree", "list"], capture_output=True, text=True).stdout.splitlines()), 1)
 
