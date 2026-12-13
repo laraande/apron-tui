@@ -2,5 +2,5 @@
 
 - T-number: T24
 - Prevented by: a script rule: mark the side effect when it happens (a marker line), and report from the marker, not the exit code
-- Status: open
+- Status: R120
 - Seen before the move: #175

@@ -1861,6 +1861,32 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   shortstat, and a code review run from a session in the main checkout
   reads the worktree's diff; one PR has gone through the changed steps.
 
+### Three nit patterns accepted in the 2026-12-13 sweep
+
+- **Kind:** chore
+- **What:** three nit patterns reached three sightings or more and the
+  user accepted them, 2026-12-13 (docs/review/patterns/, ledger rows
+  R118–R120): one reason given to a group of items it fits only some
+  of (reason-given-group-items-fits, 4 sightings); a rule that relaxes
+  a safeguard without saying what still catches the case
+  (relaxed-safeguard-names-no-catch, 3); a step that fails after its
+  side effect reporting the state as it was before
+  (step-fails-after-side-effect, 3).
+- **Proposal:** R118, a review-writing line: each item in a "declined"
+  or "not worth doing" list gets its own reason, checked against that
+  item. R119, a review line: a relaxed rule names what now catches the
+  case it let through. R120, a scripting rule in
+  `docs/review/STANDARDS.md` ("Scripts and hooks") and tools-session:
+  mark a side effect when it happens (a marker line) and report from
+  the marker, not the exit code.
+- **Why later:** a tooling PR (the review prompts in pr-ready and
+  slice-build, STANDARDS.md, tools-session), outside a slice's PR;
+  ranked with the other queued tooling items.
+- **Done when:** the three lines are in place, ledger rows R118–R120
+  say `applied #<PR>`, and the three patterns' Status lines still name
+  their rows. A PR that applies only some of them marks those rows and
+  trims this entry to the rest.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
