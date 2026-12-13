@@ -9,3 +9,4 @@
 - 7 fixed [doc-comment-updated-behavior-change]: closes_group's error message and the reader's docstring left out <(
 - 8 fixed [case-fix-newly-reaches-test]: no test for >(, for a `<` alone after `x=(a)#`, or for a plain comment after <(...)
 - 9 dropped [audit-check-misreads-shell-builtin]: `(cd x && make test)# it's fine` with no blank before the # is refused as unparsed
+- 10 dropped [reworded-sentence-left-ungrammatical]: the test comment "with nothing the two readings differ on after it, a comment" is hard to parse
