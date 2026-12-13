@@ -38,6 +38,9 @@ func TestProblemsHostCutAtRowEnd(t *testing.T) {
 		// named elsewhere in the text doesn't make this one a cut.
 		{"https://secret.corp\nuser@x.example.com and https://secret.corporate.example.com", "secret.corp"},
 		{"https://chat.exa\nmple.com and https://chat.exa", "chat.exa"},
+		// A letter whose lower case is shorter (the Kelvin sign) on the
+		// next row doesn't move where the joined host starts.
+		{"dial https://chat.exa\nmple.co\u212A/x: refused", "chat.example.cok"},
 	} {
 		got := h.problems("the comment", c.text)
 		if c.want == "" {

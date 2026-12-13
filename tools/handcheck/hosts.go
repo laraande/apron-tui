@@ -130,8 +130,8 @@ func hostsIn(t string) []string {
 type hostAt struct {
 	host    string // lower case
 	spelled string // as the text spells it, lower case, trailing dots kept
-	start   int    // the first byte of spelled
-	end     int    // the byte after spelled
+	start   int    // where spelled starts in the text
+	end     int    // where spelled ends in the text
 }
 
 // hostsAt are the hosts a text names, as hostsIn, in the order of their
@@ -140,9 +140,13 @@ type hostAt struct {
 func hostsAt(t string) []hostAt {
 	var out []hostAt
 	add := func(m []int, trim string) {
-		sp := strings.TrimLeft(strings.ToLower(t[m[0]:m[1]]), trim)
+		// start counts in t, not in the lower case, which may be longer
+		// or shorter (the Kelvin sign); trim is ASCII.
+		raw := t[m[0]:m[1]]
+		start := m[1] - len(strings.TrimLeft(raw, trim))
+		sp := strings.TrimLeft(strings.ToLower(raw), trim)
 		if h := strings.TrimRight(sp, trim); h != "" {
-			out = append(out, hostAt{h, sp, m[1] - len(sp), m[1]})
+			out = append(out, hostAt{h, sp, start, m[1]})
 		}
 	}
 	for _, m := range urlHostRE.FindAllStringSubmatchIndex(t, -1) {
