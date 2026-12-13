@@ -489,3 +489,76 @@ func TestN93_ErrorNotInNoticeSlot(t *testing.T) {
 		t.Errorf("slot %+v, bar %q", m.servers[0].latest, bar)
 	}
 }
+
+// N133 (b), the user, 2026-12-13: a notice that comes while its server's
+// panel is open is seen there, at the log's end, and does not take the
+// status bar's slot after Esc.
+func TestN133_NoticeWhilePanelOpenSeen(t *testing.T) {
+	m, _ := noteShell(100)
+	keys(m, "f3")
+	feed(m, restart)
+	if got := logTexts(m, 0); !strings.Contains(got[len(got)-1], "~server: restart at noon") {
+		t.Errorf("not logged:\n%s", strings.Join(got, "\n"))
+	}
+	keys(m, "esc")
+	if bar := statusBar(m); strings.Contains(bar, "restart at noon") || strings.Contains(bar, "F3 log") {
+		t.Errorf("after the panel: %q", bar)
+	}
+	// With the panel closed, the next one takes the slot again.
+	feed(m, restart)
+	if bar := statusBar(m); !strings.Contains(bar, "~server: restart at noon") {
+		t.Errorf("panel closed: %q", bar)
+	}
+}
+
+// N134 (b), the user, 2026-12-13: a connection counts as the first once
+// the server answered on it (its server frame or a welcome), so a first
+// dial that fails doesn't use up the welcome's place in the status bar.
+func TestN134_FirstAnsweredConnectionShowsWelcome(t *testing.T) {
+	m, _ := noteShell(160)
+	m.servers[0].conns, m.servers[0].answered = 0, 0 // a server not yet answered
+	feed(m, st(client.Connecting), backoff(time.Second, "connection refused"),
+		st(client.Connecting), st(client.AwaitServer), noticeMsg("", "~private", "welcome, guest"))
+	if bar := statusBar(m); !strings.Contains(bar, "~private: welcome, guest") {
+		t.Errorf("not in the bar: %q", bar)
+	}
+	if got := logTexts(m, 0); !strings.Contains(got[len(got)-1], "~private: welcome, guest") {
+		t.Errorf("not logged:\n%s", strings.Join(got, "\n"))
+	}
+	// The next connection the server answers is not the first.
+	keys(m, "f3", "esc")
+	feed(m, backoff(time.Second, "connection lost (reset)"), st(client.Connecting), st(client.AwaitServer),
+		noticeMsg("", "~private", "welcome back"))
+	if bar := statusBar(m); strings.Contains(bar, "welcome") {
+		t.Errorf("a later connection's welcome in the bar: %q", bar)
+	}
+}
+
+// N134: a server frame answers as a welcome does: a connection that got
+// one and then dropped was the first, so the next one's welcome is
+// logged only.
+func TestN134_ServerFrameAnswers(t *testing.T) {
+	m, _ := noteShell(160)
+	m.servers[0].conns, m.servers[0].answered = 0, 0 // a server not yet answered
+	feed(m, st(client.Connecting), serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Apron: 11}}},
+		backoff(time.Second, "connection lost (reset)"), st(client.Connecting), st(client.AwaitServer),
+		noticeMsg("", "~private", "welcome, guest"))
+	if bar := statusBar(m); strings.Contains(bar, "welcome") {
+		t.Errorf("the second connection's welcome in the bar: %q", bar)
+	}
+	if got := logTexts(m, 0); !strings.Contains(got[len(got)-1], "~private: welcome, guest") {
+		t.Errorf("not logged:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// N135 (interim (a), B2 as written): a notice without a sender shows its
+// text alone, with no prefix of ours, in the log and the status bar.
+func TestN135_SenderlessNoticeHasNoPrefix(t *testing.T) {
+	m, _ := noteShell(160, noticeMsg("", "", "signed out: token revoked"))
+	if got := logTexts(m, 0); got[len(got)-1] != "09:50:00  signed out: token revoked" {
+		t.Errorf("log: %q", got[len(got)-1])
+	}
+	if bar := statusBar(m); !strings.Contains(bar, "Example Chat · signed out: token revoked") {
+		t.Errorf("bar: %q", bar)
+	}
+}
