@@ -19,7 +19,9 @@ And only while the chain runs (APRON_CHAIN=1, set by its launcher):
   - git push of a branch under another name, or of one whose name is
     not m<N>/<slug> or fix/<slug>;
   - git push of any branch that fails the result check
-    (.claude/chain/result_check.py, run against origin/main): among its
+    (.claude/chain/result_check.py, run against origin/main, which must
+    be GitHub's main as git ls-remote reads it: a local ref that is
+    missing or differs, or a main that can't be read, is refused): among its
     checks, a diff that touches a protected path (docs/CHAIN.md, Safety:
     CLAUDE.md anywhere, CLAUDE.local.md, .claude/, .mcp.json, Makefile,
     GNUmakefile, tools/, handcheck/handcheck.conf, .github/, go.mod,
@@ -305,11 +307,47 @@ def result_check():
     return _result_check
 
 
+def github_main(d):
+    """GitHub's main, checked against the local origin/main: its commit
+    when the two agree. Code in the worktree can move the local ref (git
+    update-ref) onto a commit of its own, which the result check would
+    then take as main's and never check, so the gate reads main from
+    GitHub (git ls-remote) and refuses when the local ref is missing,
+    differs, or GitHub's main can't be read."""
+    try:
+        local = pr_gate.git(d, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")
+    except Exception:
+        block("there is no local origin/main in %s, which the result check measures the branch "
+              "from (docs/CHAIN.md, Safety); run git fetch origin and push again." % d)
+    try:
+        out = pr_gate.git(d, "ls-remote", "origin", "refs/heads/main")
+    except Exception as e:
+        block("could not read GitHub's main (git ls-remote origin refs/heads/main: %s); while the "
+              "chain runs, the result check measures the branch from it, and a push it can't "
+              "check is refused." % e)
+    # ls-remote's pattern matches the end of a name (refs/x/refs/heads/main
+    # too): take the line for refs/heads/main itself.
+    remote = ""
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and parts[1] == "refs/heads/main":
+            remote = parts[0]
+    if not remote:
+        block("GitHub has no main (git ls-remote origin refs/heads/main printed nothing); while "
+              "the chain runs, the result check measures the branch from it.")
+    if remote != local:
+        block("the local origin/main (%s) is not GitHub's main (%s); the result check measures "
+              "the branch from main (docs/CHAIN.md, Safety); run git fetch origin and push again."
+              % (local[:12], remote[:12]))
+    return local
+
+
 def gate_result(d, src, dst):
     """While the chain runs: the branch goes out under its own name, and
-    passes the result check (docs/CHAIN.md, Safety). Against origin/main:
+    passes the result check (docs/CHAIN.md, Safety). Against GitHub's
+    main, read by github_main (the local origin/main must agree with it):
     base is where the branch left it, and a merge may bring in only
-    origin/main's commits."""
+    main's commits."""
     if unread(src) or unread(dst):
         block("cannot read the branch %s pushes (a variable or $(...) is not expanded here), "
               "and while the chain runs it must pass the result check (docs/CHAIN.md, Safety); "
@@ -319,13 +357,14 @@ def gate_result(d, src, dst):
         block("while the chain runs, a branch is pushed under its own name (here %s to %s); "
               "cd into the branch's worktree and push it as HEAD (git push -u origin HEAD)."
               % (src or "a detached HEAD", dst))
+    main = github_main(d)
     try:
         rc = result_check()
         try:
-            base = pr_gate.git(d, "merge-base", "origin/main", src)
+            base = pr_gate.git(d, "merge-base", main, src)
         except Exception:
-            base = "origin/main"  # no common history: R1 says so
-        problems = rc.check(d, src, base, mainline="origin/main", branch=dst)
+            base = main  # no common history: R1 says so
+        problems = rc.check(d, src, base, mainline=main, branch=dst)
     except Exception as e:
         block("the result check could not run on %s in %s (%s); while the chain runs, a push "
               "it can't check is refused." % (src, d, e))

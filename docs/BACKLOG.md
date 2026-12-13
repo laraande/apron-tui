@@ -162,25 +162,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   (and the docs fast path), or have the test read a file the cache
   tracks. A hand PR (Makefile, `.claude/hooks/`).
 
-### The push gate trusts the local `origin/main`
-
-- **Kind:** bug
-- **What goes wrong:** while the chain runs, the push gate measures a
-  branch from `merge-base(origin/main, branch)` and accepts merges of
-  `origin/main`'s commits, reading the local `refs/remotes/origin/main`.
-  Code running in the worktree can move that ref (`git update-ref`),
-  so a commit with forbidden content set as "main" is never checked.
-- **Where seen:** the code review of the result-check PR (2026-12-11,
-  deferred C5); not seen in a run.
-- **Severity:** low today: code that can run git in the worktree can
-  equally rewrite its config or hooks, which CHAIN.md already says
-  hooks can't stop; it matters once the porter of the sealed box (step
-  2) runs the check.
-- **Fix:** the porter computes base and mainline from its own fetch of
-  GitHub's `main`; or the gate compares the local ref with `git
-  ls-remote origin refs/heads/main` and refuses when they differ. A hand
-  PR (`.claude/`), with step 2.
-
 ### "Already listed" names the server by its title only
 
 - **Kind:** bug

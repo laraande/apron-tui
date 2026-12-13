@@ -773,8 +773,10 @@ gates opening a PR, this one what reaches GitHub):
   `--force-if-includes`, `+refspec`), a push under another name or of
   a branch not named `m<N>/<slug>` or `fix/<slug>`, a push of any
   branch that fails the result check against `origin/main` (Safety),
-  or that the check can't run on, and a push that would send refs it
-  doesn't name (`--tags`, `--follow-tags`, `push.followTags`,
+  or that the check can't run on (among them, a local `origin/main` that
+  is missing or isn't GitHub's `main`, read with `git ls-remote`, which
+  code in the worktree could otherwise move), and a push that would
+  send refs it doesn't name (`--tags`, `--follow-tags`, `push.followTags`,
   `remote.*.push`, `push.default=matching`, `git -c` of those, or a
   `GIT_*` variable set on the push command).
 - **When it can't judge a call** (input it can't read, an internal

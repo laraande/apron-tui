@@ -110,6 +110,13 @@ class PushGateTest(unittest.TestCase):
         sh(r, "git", "push", "-q", "origin", "main")
         sh(r, "git", "switch", "-q", "m2/merged")
         sh(r, "git", "merge", "-q", "--no-edit", "main")
+        # m2/onbad adds plain code on top of m2/bad's protected change:
+        # measured from m2/bad, it passes.
+        sh(r, "git", "switch", "-q", "-c", "m2/onbad", "m2/bad")
+        with open(os.path.join(r, "onbad.go"), "w") as f:
+            f.write("package m\n")
+        sh(r, "git", "add", ".")
+        sh(r, "git", "commit", "-q", "-m", "m2/onbad")
         sh(r, "git", "switch", "-q", "-c", "chore/x", "main")
 
     @classmethod
@@ -374,6 +381,66 @@ class PushGateTest(unittest.TestCase):
 
     def test_merged_main_in_chain(self):
         self.assertAllowed(self.bash("git push origin m2/merged", chain=True), "m2/merged (merged main)")
+
+    def with_local_main(self, rev):
+        """Run the body with the local origin/main at rev (None: deleted),
+        then put it back."""
+        r = self.repo
+        saved = subprocess.run(["git", "rev-parse", "refs/remotes/origin/main"], cwd=r,
+                               check=True, capture_output=True, text=True).stdout.strip()
+        if rev is None:
+            sh(r, "git", "update-ref", "-d", "refs/remotes/origin/main")
+        else:
+            sh(r, "git", "update-ref", "refs/remotes/origin/main", rev)
+        self.addCleanup(sh, r, "git", "update-ref", "refs/remotes/origin/main", saved)
+
+    def test_local_main_moved_in_chain(self):
+        # Code in the worktree sets the local origin/main to a commit with
+        # a protected change (m2/bad): measured from there, m2/onbad adds
+        # only code. The gate asks GitHub's main and refuses.
+        self.with_local_main("m2/bad")
+        r = self.bash("git push -u origin m2/onbad", chain=True)
+        self.assertRefused(r, "m2/onbad with origin/main moved onto m2/bad")
+        self.assertIn("GitHub's main", r.stderr)
+        self.assertIn("git fetch origin", r.stderr)
+        # outside the chain, the result check doesn't run
+        self.assertAllowed(self.bash("git push -u origin m2/onbad"), "m2/onbad outside the chain")
+
+    def test_local_main_stale_in_chain(self):
+        # A fetch older than GitHub's main differs too: refused, with the
+        # way past.
+        self.with_local_main("main~1")
+        r = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(r, "m2/ok with a stale origin/main")
+        self.assertIn("git fetch origin", r.stderr)
+
+    def test_local_main_missing_in_chain(self):
+        self.with_local_main(None)
+        r = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(r, "m2/ok without a local origin/main")
+        self.assertIn("origin/main", r.stderr)
+
+    def test_github_main_lookalike_ref_in_chain(self):
+        # ls-remote's pattern matches the end of a name: a ref on GitHub
+        # named refs/a/refs/heads/main (listed first) is not main.
+        r = self.repo
+        sh(r, "git", "push", "-q", "origin", "m2/bad:refs/a/refs/heads/main")
+        self.addCleanup(sh, r, "git", "push", "-q", "origin", ":refs/a/refs/heads/main")
+        self.assertAllowed(self.bash("git push origin m2/ok", chain=True), "m2/ok beside a look-alike ref")
+        self.with_local_main("m2/bad")
+        self.assertRefused(self.bash("git push origin m2/onbad", chain=True), "m2/onbad, origin/main at the look-alike")
+
+    def test_github_main_unreadable_in_chain(self):
+        # GitHub's main can't be read: the push is refused, not let
+        # through on the local ref alone.
+        r = self.repo
+        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=r,
+                             check=True, capture_output=True, text=True).stdout.strip()
+        sh(r, "git", "remote", "set-url", "origin", os.path.join(self.tmp.name, "nowhere.git"))
+        self.addCleanup(sh, r, "git", "remote", "set-url", "origin", url)
+        res = self.bash("git push origin m2/ok", chain=True)
+        self.assertRefused(res, "m2/ok with GitHub's main unreadable")
+        self.assertIn("GitHub's main", res.stderr)
 
     def test_unchecked_branch_refused_in_chain(self):
         # the check can't run (no such branch): refused, not let through
