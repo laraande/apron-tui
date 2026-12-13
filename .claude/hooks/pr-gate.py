@@ -310,9 +310,18 @@ def words_after_glued_hash(tail):
 
 
 def glued_hash(line):
-    """Raises ValueError when a # right after a ) on line, outside quotes
-    and not after an escaped \\), has anything but blanks after its own
-    word (words_after_glued_hash). Stops at the line's comment."""
+    """Returns where line's comment starts: the first # outside quotes,
+    not escaped, at the start of a word (after a blank, an operator or
+    the line's start, but not after an escaped blank or operator, as in
+    a\\ #x); len(line) when it has none. Every ) counts as an operator,
+    also the one closing $(...) or x=(a), where bash reads a # right
+    after it as part of the word: cutting there is harmless, since a #
+    glued to a ) with words after it raises first. Raises ValueError
+    when a # right after a ), at or before the comment's start, outside
+    quotes and not after an escaped \\), has anything but blanks after
+    its own word (words_after_glued_hash). Backquotes, $'...' and the
+    quotes inside "$(...)" and "${...}" are not read (gh_calls also
+    walks commands()' whole reading; docs/BACKLOG.md)."""
     quote, escaped, i = None, -1, 0
     while i < len(line):
         c = line[i]
@@ -333,33 +342,54 @@ def glued_hash(line):
             if glued and words_after_glued_hash(line[i:]):
                 raise ValueError("words after a # glued to a ), which bash may run")
             if i == 0 or line[i - 1] in " \t;&|()<>" and escaped != i - 1:
-                return  # a comment
+                return i  # a comment
         i += 1
+    return len(line)
 
 
-def commands(cmd):
-    """Splits cmd into simple commands (lists of words). A word starting
-    with # starts a comment, to the end of its line, as in sh. Raises
-    ValueError for a line with words after a # glued to a ) (glued_hash),
-    or one shlex can't split."""
+def shell_words(line):
+    """shlex's tokens of line, operators apart, with no comments: raises
+    ValueError on a quote left open."""
+    lex = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return lex
+
+
+def line_commands(line, stop_at_hash):
+    """line's simple commands (lists of words), split by shlex; with
+    stop_at_hash, a token starting with # ends the line."""
+    out, cur = [], []
+    for tok in shell_words(line):
+        if stop_at_hash and tok.startswith("#"):
+            break
+        if tok in SEPARATORS or set(tok) <= set(";&|()"):
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def commands(cmd, cut=True):
+    """Splits cmd into simple commands (lists of words). A # at the start
+    of a word, outside quotes and not escaped, starts a comment, to the
+    end of its line, as in sh: the line is cut there (glued_hash) before
+    shlex, which takes the quotes and escapes out of \\#x and ""#x and
+    can't tell those words from a comment. With cut false, each line is
+    read whole instead, ending at a token starting with #, as before the
+    cut: glued_hash misreads some quoting ($'...', backquotes, the quotes
+    inside "$(...)" and "${...}") and takes a # after < or > in (( ))
+    for a comment, where the whole reading reads on (gh_calls walks
+    both). Raises ValueError for a line with words after a # glued to a
+    ) (glued_hash), or one shlex can't split."""
     out = []
     for line in cmd.split("\n"):
-        glued_hash(line)
-        lex = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
-        lex.whitespace_split = True
-        lex.commenters = ""
-        cur = []
-        for tok in lex:
-            if tok.startswith("#"):
-                break
-            if tok in SEPARATORS or set(tok) <= set(";&|()"):
-                if cur:
-                    out.append(cur)
-                cur = []
-            else:
-                cur.append(tok)
-        if cur:
-            out.append(cur)
+        end = glued_hash(line)
+        out += line_commands(line[:end], False) if cut else line_commands(line, True)
     return out
 
 
@@ -494,6 +524,27 @@ def gate_gh(d, args, mutation_in_command=False):
             block("marking a PR ready through gh api is not allowed; use gh pr ready from the branch's worktree.")
 
 
+def gh_calls(cmd, start):
+    """Yields (directory, args) for each gh command in cmd, walking its
+    cd commands from start, in each of commands()' two readings: each
+    reading on its own, so a cd runs once in each. Raises ValueError,
+    before yielding anything, when either reading can't split cmd."""
+    readings = [commands(cmd, True), commands(cmd, False)]
+    seen = set()
+    for cmds in readings:
+        d = start
+        for words in cmds:
+            words = strip_env(words)
+            if not words:
+                continue
+            if words[0] == "cd":
+                target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
+                d = os.path.normpath(os.path.join(d, target))
+            elif os.path.basename(words[0]) == "gh" and (d, tuple(words)) not in seen:
+                seen.add((d, tuple(words)))
+                yield d, words[1:]
+
+
 def main():
     raw = sys.stdin.read()
     try:
@@ -520,18 +571,11 @@ def main():
     if not MENTION.search(cmd):
         return
     try:
-        cmds = commands(cmd)
+        calls = list(gh_calls(cmd, d))
     except ValueError:
         block("could not parse the command; refusing a command that may open or ready a PR.")
-    for words in cmds:
-        words = strip_env(words)
-        if not words:
-            continue
-        if words[0] == "cd":
-            target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
-            d = os.path.normpath(os.path.join(d, target))
-        elif os.path.basename(words[0]) == "gh":
-            gate_gh(d, words[1:], mutation_in_command)
+    for d, words in calls:
+        gate_gh(d, words, mutation_in_command)
 
 
 if __name__ == "__main__":

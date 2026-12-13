@@ -307,25 +307,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
-### The PR gate ends a line at a `#` that shlex unquoted
-
-- **Kind:** bug
-- **What goes wrong:** `commands()` in `.claude/hooks/pr-gate.py` stops
-  reading a line at any shlex token that starts with `#` after shlex
-  took its quotes and escapes out, so `\#x` and `""#x` end the line
-  there. Bash and zsh read each as the word `#x` and run the rest:
-  `echo \#x; gh pr ready 1` and `echo ""#x; gh pr ready 1` pass the
-  gate. The push gate is not affected (its `clean()` keeps them).
-- **Where seen:** the security review of `fix/gates-glued-hash`
-  (2026-12-13), with the hook and bash and zsh; on code already in
-  `main`. Not seen in a run.
-- **Severity:** medium: a PR readied or opened before its checks, but
-  only after a quoted or escaped `#`, which agents rarely write.
-- **Fix:** a hand PR (`.claude/hooks/`): find the comment's start on
-  the raw line (`glued_hash` already finds it: return its position)
-  and cut the line there before shlex, with no `startswith("#")`
-  break, with a test for each form above.
-
 ### The gates misread `$'...'` quoting
 
 - **Kind:** bug
@@ -450,6 +431,47 @@ the entry itself. An entry is removed in the PR that fixes it.
   them, and let an email domain match run to the row's end, with a
   test each; the dot case only if a way to tell a cut
   from a whole host appears.
+
+### The PR gate's comment rule misses some shell forms
+
+- **Kind:** bug
+- **What goes wrong:** pr-gate's `glued_hash` (`.claude/hooks/pr-gate.py`)
+  finds where a line's comment starts, and `commands()` drops the rest
+  of the line, but these forms end or skip the comment where it does
+  not: a comment inside backquotes ends at the closing backquote
+  (``echo `true #x`; gh pr ready 1``); quotes inside `"$(...)"` and
+  `"${...}"` start a new context (`echo "$(echo " #")"; gh pr ready
+  1`, `echo "${x#"} #"}"; gh pr ready 1`); and in arithmetic, a `#`
+  is no comment: `(( 1 > #x ))` in bash and zsh, `$((#x))` and
+  `(( ##a ))` in zsh. In each, bash or zsh runs the `gh` the gate
+  never sees. The second reading the gate walks (each line split whole
+  by shlex, as before the cut) misses them too.
+- **Where seen:** the code and security reviews of
+  `fix/pr-gate-shlex-hash` (2026-12-13), checked with bash and zsh; on
+  code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through; the `"$(...)"` form is the usual commit-message shape.
+- **Fix:** a hand PR (`.claude/hooks/`): in `glued_hash`, track a
+  backquote and a `$(` or `${` inside double quotes as frames, as
+  `strip_heredocs` tracks openers, and read `((` and `$((` as
+  arithmetic; or refuse as unparsed a line with a `#` inside
+  backquotes, `"$(`, `"${`, `((` or `$((` that mentions gh. A test per
+  form.
+
+### The PR gate refuses a line-start comment that holds a quote
+
+- **Kind:** bug
+- **What goes wrong:** `strip_heredocs` (`.claude/hooks/pr-gate.py`)
+  starts each line with `closed = -1`, so a `#` in the first column
+  counts as one right after a `)`, and a comment there that holds a
+  quote is refused as "a # after a )": `# it's checked` followed by a
+  `gh pr ready 1` line is refused even after the ready check passed.
+- **Where seen:** the re-check of `fix/pr-gate-shlex-hash`'s review fixes
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: it fails closed, and the command can be run without
+  the comment.
+- **Fix:** a hand PR (`.claude/hooks/`): start each line with `closed`
+  at a value no `i - 1` can take (such as `-2`), with a test.
 
 ### approve-gate misses a split word in a script piped into a shell
 
@@ -1320,26 +1342,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   for each setting, a value out of bounds, and a missing table (the
   defaults); a test that an eviction reaches the UI log.
 
-### Slice links on the plan page for finished increments
-
-- **Kind:** chore
-- **What:** the Pages plan page links each mockup (`m<increment><slice>-*.html`)
-  from its slice row, but only for the slice table under `## Now:`. Once an
-  increment is done its slice table moves to Done, and its mockups show
-  only as plain "mockup" links on the increment, with no slice name; on
-  `/mockups/` they are listed without the slice. First seen when M2.2
-  moved to Done (2026-12-08), whose 14 mockups lost their slice links.
-  `TestRealPlan` also counts slice-style rows anywhere in the file, so the
-  history table's cells had to be renamed `**M2.2a** render` to pass.
-- **Proposal:** `tools/pages-index` reads slice tables under a Done
-  subsection too (`### M2.2: ...`), with the cells as they were
-  (`**a** render`), and links each mockup to its slice there.
-- **Why later:** cosmetic; the mockups stay reachable from the
-  increment and from `/mockups/`.
-- **Done when:** a finished increment's slices and their mockups show on
-  the plan page as they did while it was current, with a test on a
-  fixture PLAN.md, and the M2.2 history table goes back to `**a**` cells.
-
 ### Trim the per-call context floor (the user decides)
 
 - **Kind:** chore
@@ -2052,6 +2054,29 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
+
+### Short slice details on the plan page
+
+- **Kind:** chore
+- **What:** the plan page's "details" under a slice shows the slice's
+  whole Status cell from `docs/PLAN.md`, and the cells of the current
+  increment (M2.4 d and e) have grown into a paragraph each: the brief,
+  every criterion with its wording, the status bar's text. The user
+  found them unreadable (2026-12-13). The same detail is in each slice's
+  brief, laid out for reading.
+- **Proposal:** two parts, in this order. 1. PLAN.md's format notes say
+  a slice's Status cell is its state, the brief's path and the criteria
+  it closes by id (`in review; brief docs/briefs/M2.4d.md; closes
+  [UX-23], item 29, item 30`), with the detail in the brief; the current
+  long cells are cut to that, and the `TestRealPlan` warning flags a
+  cell past a length limit. 2. `tools/pages-index` links a brief's path
+  in a detail to the file on GitHub, and shows the detail split on "; "
+  as a short list.
+- **Why later:** found after the reviews of the plan-page slice links
+  PR; it is its own change, to the plan's format and the page.
+- **Done when:** each slice's details on the plan page is a few short
+  lines with a link to its brief, and a test fails on a cell that grows
+  past the limit.
 
 ## When the phone can reach the Pi
 
