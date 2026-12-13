@@ -693,7 +693,9 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
 - The state slot counts down to the next connection: `in 12s`,
   `in 1m 05s`, past ten minutes `at 14:52` (a long `retry_after`), a
   tick a second while the current server waits. With no wait, or once
-  it is over, it reads `reconnecting` alone, without `Ctrl+T now`.
+  it is over, it reads `reconnecting` alone, without `Ctrl+T now`,
+  until the dial starts a moment later: then `connecting`, with no
+  reason.
 - The reason slot holds the session's short reason (`Brief`): for a lost
   connection what the full reason holds in its parentheses, a close's
   `1012 service restart` or `1012 service restart: "deploy"` (the
@@ -705,10 +707,14 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
 - `Ctrl+T now` stands after the reason, behind the same faint separator.
   At narrow widths the key hint on the right goes first, then
   `Ctrl+T now`, then the reason is cut (to 12 cells at least, else left
-  out); the countdown is never dropped before the title.
+  out); the countdown is never dropped before the title. A reason
+  narrower than 12 cells is drawn when it fits whole, whichever reason
+  stands in the slot.
 - A signed out or disconnected server shows its reason, every sign-out
   reason included (an id-less `denied` among them); one with none reads
-  `the server signed you out`. The sidebar heading keeps
+  `the server signed you out`. A server signed out from the start (no
+  stored account) has been told no reason: `signed out · <title>`
+  alone. The sidebar heading keeps
   `signed out · Enter to sign in`.
 - The reason slot takes N79's problem first, then the state's reason
   (waiting, signed out, disconnected), then a server error that waits
@@ -2953,7 +2959,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/thread <title>` | `room_set {parent_room_id: current room, title}` (§4.2.4) | `rooms` | as above |
 | `/mute [secs]`, `/unmute` | `status {room_id, mute}` (§4.5.3) | `status` | as above |
 | `/members`, `/keys`, `/quit`, `/mouse`, `/set return cr\|lf` | Local | - | - |
-| `/reconnect` | Local: what `Ctrl+T` does, every server's session connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
+| `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
