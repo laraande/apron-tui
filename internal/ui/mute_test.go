@@ -304,7 +304,7 @@ func TestMuteResults(t *testing.T) {
 			"Example Chat: notifications paused until 10:50."},
 		{"resumed", []tea.Msg{serverMsg{0, client.MuteResult{Echoed: true}}}, "Example Chat: notifications resumed."},
 		{"retry", []tea.Msg{serverMsg{0, client.MuteResult{Err: &proto.Error{Code: proto.CodeRetryAfter, Message: "Too Many Requests"}, RetryAfter: 5 * time.Second}}},
-			"! Example Chat: Too Many Requests; try again in 5 s. Nothing changed."},
+			"! Example Chat: Too Many Requests; try again in 5s. Nothing changed."},
 		{"denied", []tea.Msg{serverMsg{0, client.MuteResult{RoomID: "general", Err: &proto.Error{Code: proto.CodeDenied, Message: "At most 2 rooms can be muted; unmute one first."}}}},
 			"! Example Chat: At most 2 rooms can be muted; unmute one first. Nothing changed."},
 		{"nomessage", []tea.Msg{serverMsg{0, client.MuteResult{Err: &proto.Error{Code: proto.CodeInvalidParams}}}},

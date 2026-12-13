@@ -3487,12 +3487,14 @@ it (D§7.1).
   3B): `Example Chat: #random muted until 15:30.` in the status bar; a
   `{}` without it changes nothing on screen and goes to the debug log
   (N110). An error says nothing changed, in the server's words through
-  `sanitize`, with the wait of a `retry_after`: `! Example Chat: Too
-  Many Requests; try again in 5 s. Nothing changed.`; nothing is retried
-  on its own. A server that is not live, or lists no `status`, is sent
-  nothing (no queue: these writes stay outside the outbox, D§5.4), and
-  a connection that ends before the answer says `the connection ended
-  before it answered. Its mutes come back when it reconnects.`
+  `sanitize` and cut at 200 characters, as a failed post's, with the
+  wait of a `retry_after` as the outbox says it (`in 5s`, `in 2m 00s`,
+  `at 14:52`): `! Example Chat: Too Many Requests; try again in 5s.
+  Nothing changed.`; nothing is retried on its own. A server that is
+  not live, or lists no `status`, is sent nothing (no queue: these
+  writes stay outside the outbox, D§5.4), and a connection that ends
+  before the answer says `the connection ended before it answered. Its
+  mutes come back when it reconnects.`
   (§4.5.4). A request with no answer in 30 s ends with `! Example Chat: no answer in 30 s.`, so the key can
   ask again; a `status` that comes later still changes the screen. One
   request at a time per room and per server's pause: while one waits, the Preferences row says

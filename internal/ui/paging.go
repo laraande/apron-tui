@@ -7,7 +7,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
-	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -66,17 +65,11 @@ func (m *Shell) loadText(l *localRow, span string) string {
 		}
 		return "loading " + what + g.ell
 	}
-	// B3: the reason, and the server's message, are server text (§3.5.2,
-	// §5.4): sanitized, each cut as a failed post's message is (a page's
-	// validation error may quote a hostile page at any length).
-	cut := func(s string) string {
-		if r := []rune(s); len(r) > 200 {
-			return string(r[:199]) + g.ell
-		}
-		return s
-	}
-	why := cut(sanitize.Line(ld.Reason).String())
-	if msg := cut(sanitize.Line(ld.Message).String()); msg != "" {
+	// B3: the reason, and the server's message, are server text
+	// (serverText): a page's validation error may quote a hostile page at
+	// any length.
+	why := m.serverText(ld.Reason)
+	if msg := m.serverText(ld.Message); msg != "" {
 		why += ": " + msg
 	}
 	end := "Enter to retry"
@@ -84,16 +77,6 @@ func (m *Shell) loadText(l *localRow, span string) string {
 		end = "try again " + m.untilWords(ld.RetryAt, now)
 	}
 	return "could not load " + what + ": " + why + g.sep + end
-}
-
-// untilWords is `in 12s`, `in 1m 05s`, or past ten minutes `at 15:04`
-// (waitWords).
-func (m *Shell) untilWords(at, now time.Time) string {
-	w := m.waitWords(at, now)
-	if len(w) > 3 && w[:3] == "at " {
-		return w
-	}
-	return "in " + w
 }
 
 // loadStamp is what the current countdown shows, so that the pane is laid

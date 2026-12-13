@@ -279,23 +279,9 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	return o
 }
 
-// waitWords is how long a retry_after wait has left: `45s` under a minute,
-// then `1m 20s`, and past ten minutes the clock time, `at 14:52`.
-func (m *Shell) waitWords(at, now time.Time) string {
-	sec := int((at.Sub(now) + time.Second - 1) / time.Second)
-	switch {
-	case sec < 60:
-		return fmt.Sprintf("%ds", sec)
-	case sec <= 600:
-		return fmt.Sprintf("%dm %02ds", sec/60, sec%60)
-	}
-	return "at " + at.In(m.zone()).Format("15:04")
-}
-
 // failWords say why a post failed, for its row (the mockup's smaller
-// choices). The server's message goes through sanitize.Line and is cut at
-// 200 characters; a code this client does not know is given as a number
-// (item 30).
+// choices). The server's message is server text (serverText); a code
+// this client does not know is given as a number (item 30).
 func (m *Shell) failWords(e client.OutboxEntry) string {
 	f := e.Failure
 	if f == nil {
@@ -328,10 +314,7 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 	if f.Err == nil {
 		return "failed"
 	}
-	msg := sanitize.Line(f.Err.Message).String()
-	if r := []rune(msg); len(r) > 200 {
-		msg = string(r[:199]) + m.glyphs().ell
-	}
+	msg := m.serverText(f.Err.Message)
 	if n := f.Err.Name(); n != "" {
 		return "failed: " + msg + " (" + n + ")"
 	}

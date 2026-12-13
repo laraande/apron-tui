@@ -312,7 +312,7 @@ func TestStatusResults(t *testing.T) {
 		{"other", []tea.Msg{serverMsg{0, client.StatusResult{Asked: "invisible", Got: "", Echoed: true}}},
 			"! Example Chat: your status is None; it did not keep Invisible."},
 		{"retry", []tea.Msg{serverMsg{0, client.StatusResult{Asked: "dnd", Err: &proto.Error{Code: proto.CodeRetryAfter, Message: "Too Many Requests"}, RetryAfter: 5 * time.Second}}},
-			"! Example Chat: Too Many Requests; try again in 5 s. Nothing changed."},
+			"! Example Chat: Too Many Requests; try again in 5s. Nothing changed."},
 		{"hostile", []tea.Msg{serverMsg{0, client.StatusResult{Asked: "dnd", Err: &proto.Error{Code: proto.CodeDenied, Message: "no\x1b]52;c;eA==\x07\u202e"}}}},
 			"! Example Chat: no. Nothing changed."},
 		{"hostilevalue", []tea.Msg{serverMsg{0, client.StatusResult{Asked: "dnd", Got: "x\x1b[2J\u202ey", Echoed: true}}},
