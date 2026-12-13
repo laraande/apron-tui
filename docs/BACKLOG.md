@@ -367,6 +367,45 @@ the entry itself. An entry is removed in the PR that fixes it.
   prefix of `--exec`, and flag `web--browse`, `instaweb`, `mergetool`
   and a plain `difftool`, with a test each. Tooling hand PR.
 
+### A gap row at the memory limit offers a load that does nothing
+
+- **Kind:** bug
+- **What goes wrong:** when a room is at its memory limit (the store
+  allows no older pages, `CanLoadOlder` false), a gap row reached from
+  below still reads `Enter to load`. Enter asks for nothing:
+  `loadAt` in `internal/client/paging.go` returns false for an older
+  load, and nothing on screen says why. The older row at the top
+  already reads `memory limit reached` in this state; the gap row
+  doesn't.
+- **Where seen:** the code and spec reviews of M2.4c (memory limits
+  and history loss, m2/history-loss, #225), 2026-12-12. It predates
+  the PR; the PR's middle trim makes a gap at the byte budget easier
+  to reach.
+- **Severity:** low: a load that silently does nothing; no message is
+  lost, and moving onto the gap row from above it (from the older
+  messages) loads it.
+- **Fix:** fix lane: the gap row reads `memory limit reached` (or the
+  ask loads newer instead) while the store refuses older pages, with a
+  test of the row and of Enter on it.
+
+### After history goes, an untracked room's counts read exact
+
+- **Kind:** bug
+- **What goes wrong:** when a server stops offering `history` and the
+  client reconnects, an untracked room that was Covered keeps exact
+  counts, though messages sent while it was disconnected are missing.
+  `lower` in `internal/client/unread.go` checks only the tip in
+  Covered mode and never `Incomplete`, so the counts don't show as a
+  lower bound (`5+`). M2.4c makes the gap visible as a row; the counts
+  still read exact.
+- **Where seen:** the code review of M2.4c (memory limits and history
+  loss, m2/history-loss, #225), 2026-12-12. It predates the PR.
+- **Severity:** low: unread counts too low after a rare server change;
+  the gap row shows that messages are missing.
+- **Fix:** fix lane: `lower` also reports a lower bound for a Covered
+  room whose messages after `r` are incomplete, with a test of a
+  reconnect without history.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
