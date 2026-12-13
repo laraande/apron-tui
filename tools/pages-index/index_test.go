@@ -69,12 +69,12 @@ func TestRealPlan(t *testing.T) {
 	}
 	var now int
 	for _, inc := range p.Increments {
-		if len(inc.Slices) > 0 {
+		if len(inc.Slices) > 0 && statusClass(inc.Status) != "done" {
 			now++
 		}
 	}
 	if now > 1 {
-		t.Errorf("%d increments have slices, want at most 1 (the one under \"## Now:\")", now)
+		t.Errorf("%d increments not done have slices, want at most 1 (the one under \"## Now:\")", now)
 	}
 }
 
@@ -110,6 +110,41 @@ func TestParsePlan(t *testing.T) {
 	}
 	if len(p.Other) != 2 {
 		t.Errorf("other: %+v", p.Other)
+	}
+	// A done increment's slice table, kept under its Done subsection.
+	done := p.Increments[1].Slices
+	if len(done) != 2 || done[0].Letter != "a" || done[0].Name != "backoff" || done[0].Status != "done" ||
+		done[1].Detail != "d1 and d2" || fmt.Sprint(done[1].PRs) != "[33 34]" {
+		t.Errorf("M2.1 slices: %+v", done)
+	}
+}
+
+// A finished increment's mockups link to its slices, as they did while
+// the increment was under "## Now:".
+func TestDoneSliceMockups(t *testing.T) {
+	src, err := os.ReadFile("testdata/plan.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := ParsePlan(string(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loose := attachMockups(p, []string{"m2.1a-backoff.html", "m2.1d2-limits.html", "m2.1-overview.html"})
+	sl := p.Increments[1].Slices
+	if len(sl) != 2 {
+		t.Fatalf("M2.1 slices: %+v", sl)
+	}
+	if len(loose) != 0 || strings.Join(sl[0].Mockups, ",") != "m2.1a-backoff.html" ||
+		strings.Join(sl[1].Mockups, ",") != "m2.1d2-limits.html" || strings.Join(p.Increments[1].Mockups, ",") != "m2.1-overview.html" {
+		t.Errorf("loose %q, slices %+v, increment %q", loose, sl, p.Increments[1].Mockups)
+	}
+	var got []string
+	for _, m := range mockupList(p, loose) {
+		got = append(got, m.ID+" "+m.Name)
+	}
+	if want := "M2.1 ,M2.1a backoff,M2.1d limits"; strings.Join(got, ",") != want {
+		t.Errorf("mockup list %q, want %q", got, want)
 	}
 }
 
@@ -156,22 +191,73 @@ func TestParsePlanStatusWarning(t *testing.T) {
 	}
 }
 
+// A sub-slice row (**d4**, added after d's parts d1–d3) is a slice of its
+// own, and its mockup links to it, not to d; a mockup of one of d's
+// parts, which have no row, links to d.
+func TestSubSliceMockups(t *testing.T) {
+	src := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M2.2** | UI | run it | done |\n\n" +
+		"## Done\n\n### M2.2: the UI\n\n| Slice | Scope | §12 criteria | Status | PR |\n|---|---|---|---|---|\n" +
+		"| **d** pane | pane | P1 | done; d1 to d3 | #61, #60 |\n| **d4** sidebar cursor | cursor | none | done | #67 |\n"
+	p, err := ParsePlan(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sl := p.Increments[0].Slices
+	if len(sl) != 2 || sl[1].Letter != "d4" || sl[1].Name != "sidebar cursor" || fmt.Sprint(sl[1].PRs) != "[67]" {
+		t.Fatalf("M2.2 slices: %+v", sl)
+	}
+	loose := attachMockups(p, []string{"m2.2d-pane.html", "m2.2d2-part.html", "m2.2d4-sidebar-cursor.html"})
+	if len(loose) != 0 || strings.Join(sl[0].Mockups, ",") != "m2.2d-pane.html,m2.2d2-part.html" ||
+		strings.Join(sl[1].Mockups, ",") != "m2.2d4-sidebar-cursor.html" {
+		t.Errorf("loose %q, d %q, d4 %q", loose, sl[0].Mockups, sl[1].Mockups)
+	}
+	var got []string
+	for _, m := range mockupList(p, loose) {
+		got = append(got, m.File+" "+m.ID)
+	}
+	if want := "m2.2d-pane.html M2.2d,m2.2d2-part.html M2.2d,m2.2d4-sidebar-cursor.html M2.2d4"; strings.Join(got, ",") != want {
+		t.Errorf("mockup list %q, want %q", got, want)
+	}
+}
+
 func TestParsePlanErrors(t *testing.T) {
 	head := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M1.1** | a | b | done |\n"
 	for name, src := range map[string]string{
-		"no increments":  "# nothing\n",
-		"short row":      "## Increments\n| **M1.1** | a | done |\n",
-		"twice":          head + "| **M1.1** | a | b | done |\n",
-		"unknown owner":  head + "## Done\n| #3 | M9.1 | x | y |\n",
-		"short done row": head + "## Done\n| #3 | M1.1 | x |\n",
-		"short other":    head + "## Done\n### Other work\n| #3 | x | y |\n",
-		"fix first":      head + "## Done\n### M1\n| #3 | (fix) | x | y |\n",
-		"now unknown":    head + "## Now: M7.2, later\n",
-		"short slice":    head + "## Now: M1.1\n| **a** x | y | z | done |\n",
+		"no increments":            "# nothing\n",
+		"short row":                "## Increments\n| **M1.1** | a | done |\n",
+		"twice":                    head + "| **M1.1** | a | b | done |\n",
+		"unknown owner":            head + "## Done\n| #3 | M9.1 | x | y |\n",
+		"short done row":           head + "## Done\n| #3 | M1.1 | x |\n",
+		"short other":              head + "## Done\n### Other work\n| #3 | x | y |\n",
+		"fix first":                head + "## Done\n### M1\n| #3 | (fix) | x | y |\n",
+		"now unknown":              head + "## Now: M7.2, later\n",
+		"short slice":              head + "## Now: M1.1\n| **a** x | y | z | done |\n",
+		"done slice, no increment": head + "## Done\n### M1: sign-in\n| **a** x | y | z | done | #3 |\n",
+		"done slice, other work":   head + "## Done\n### Other work\n| **a** x | y | z | done | #3 |\n",
+		"short done slice":         head + "## Done\n### M1.1: a\n| **a** x | y | z | done |\n",
+		"done slice, no heading":   head + "## Done\n| **a** x | y | z | done | #3 |\n",
+		"done slice, not done":     strings.Replace(head, "done", "now", 1) + "## Done\n### M1.1: a\n| **a** x | y | z | done | #3 |\n",
 	} {
 		if _, err := ParsePlan(src); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+	// The message names what is missing, not an empty heading.
+	if _, err := ParsePlan(head + "## Done\n| **a** x | y | z | done | #3 |\n"); err == nil || strings.Contains(err.Error(), `""`) {
+		t.Errorf("slice row directly under Done: %v", err)
+	}
+	// A done slice table under an M3.x-style heading is read, as under ## Now:.
+	x := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M3.x** | a | b | Done |\n" +
+		"## Done\n### M3.x: commands\n| **a** x | y | z | done | #3 |\n"
+	if p, err := ParsePlan(x); err != nil || len(p.Increments[0].Slices) != 1 {
+		t.Errorf("M3.x done slice table: %v", err)
+	}
+	if p, err := ParsePlan(strings.Replace(x, "## Done\n### M3.x: commands", "## Now: M3.x, commands", 1)); err != nil || len(p.Increments[0].Slices) != 1 {
+		t.Errorf("M3.x now slice table: %v", err)
+	}
+	// An off-plan Done row names an M3.x increment the same way.
+	if p, err := ParsePlan(x + "| #4 | (M3.x follow-up) | x | none |\n"); err != nil || len(p.Increments[0].PRs) != 1 {
+		t.Errorf("M3.x follow-up row: %v", err)
 	}
 }
 

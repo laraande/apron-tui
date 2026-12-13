@@ -275,6 +275,7 @@ func TestPublishRefusesWhatTheRedactionLeft(t *testing.T) {
 		{"second address", "from 127.0.0.1 192.0.2.44", "names a host that is not loopback"},
 		{"address ending a sentence", "connected to 192.0.2.44.", "names a host that is not loopback"},
 		{"wrapped URL", "see wss://   \nevil.example.io/ws", "evil.example.io"},
+		{"other host cut at a row's end", "see https://evil.exa   \nmple.io/x", "evil.example.io"},
 		{"backslash user info", `go https://evil.example.io\@good.example.com`, "evil.example.io"},
 		{"private address mapped", "at [::ffff:10.1.2.3]", "a host from"},
 		{"other host", "see https://evil.example.io/x", "names a host that is not loopback"},
@@ -291,6 +292,20 @@ func TestPublishRefusesWhatTheRedactionLeft(t *testing.T) {
 				t.Errorf("reasons %q lack %q", p.reasons, tc.want)
 			}
 		})
+	}
+}
+
+// An allowed host cut inside it at a row's end is read by its joined
+// host, on the publish path too.
+func TestPublishAllowedHostCutAtRowEnd(t *testing.T) {
+	f := newPubFixture(t)
+	f.rep.Checks[1].Steps[0].raw = "see https://chat.exa   \nmple.com/x"
+	p, err := buildPublish(f.o, []*report{f.rep}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.reasons) > 0 {
+		t.Errorf("reasons %q, want none", p.reasons)
 	}
 }
 

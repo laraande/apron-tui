@@ -84,11 +84,6 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 			// The reason is in the status bar; a row for it in the pane
 			// comes with the pane's state rows (M2.2e).
 			add(line{glyph("not connected", stFaint)}, false)
-		case s.lastErr != "" && &m.servers[i] != m.barServer():
-			// N93: a server error with no room to show it in yet; the
-			// status bar's server's (the current one, or the server
-			// panel's while it is open) is in the status bar.
-			add(line{sp(sanitize.Fit(sanitize.Line(s.lastErr), w-1), stFaint)}, false)
 		case s.askInsecure:
 			// N79: the status bar asks.
 			add(line{glyph("not connected", stFaint)}, false)
@@ -109,6 +104,15 @@ func (m *Shell) sideRows(w int) (rows []line, room []bool, focus int) {
 				}
 			}
 			add(line{glyph(t, stFaint)}, false)
+		case s.lastErr != "" && &m.servers[i] != m.barServer():
+			// N93: the server's latest error, until its next connection
+			// (slice M2.4e2, B5), after N79's problem and the signed-out
+			// row. The sidebar has no row for a wait's or a close's reason,
+			// so the error shows there though the status bar puts that
+			// reason first (the user, 2026-12-13, on the re-check); the status bar's
+			// server's (the current one, or the server panel's while it is
+			// open) is in the status bar.
+			add(line{sp(sanitize.Fit(sanitize.Line(s.lastErr), w-1), stFaint)}, false)
 		}
 		for ; k < len(m.order) && m.order[k].ref.srv == i; k++ {
 			if !head && m.order[k].ref == want {

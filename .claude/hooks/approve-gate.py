@@ -121,15 +121,15 @@ def approves(words, raw, depth):
 
 def command_approves(cmd, depth=0):
     raw = cmd
-    # sh joins a backslash-newline with no space; heredoc bodies dropped
-    # as push-gate does, the raw text kept for a shell reading one.
-    cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+    # Backslash line breaks joined as sh joins them and heredoc bodies
+    # dropped, as push-gate does; the raw text kept for a shell reading one.
     inner = []
     try:
         cmd = pr_gate.strip_heredocs(cmd)
         cmds = push_gate.split(push_gate.clean(cmd, inner))
     except ValueError:
-        if mentions(raw) or mentions(cmd):  # cmd: its line breaks joined
+        joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", raw)
+        if mentions(raw) or mentions(joined):  # joined: every line break
             block("could not parse the command")
         return False
     if any(command_approves(t, depth + 1) for t in inner if depth < 4):

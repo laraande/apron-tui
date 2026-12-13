@@ -9,7 +9,7 @@ import (
 
 // Plan is what the index shows from docs/PLAN.md: the increments with
 // their status, the PRs that landed each one, the slices of the increment
-// in progress, and the other PRs.
+// in progress and of each done one, and the other PRs.
 type Plan struct {
 	Increments []*Increment
 	Other      []PR
@@ -27,7 +27,10 @@ type Increment struct {
 	Mockups           []string
 }
 
-// Slice is a row of the table under "## Now: <increment>". Its Status
+// Slice is a row of the table under "## Now: <increment>", or of a done
+// increment's table kept under its Done subsection ("### M2.2: ..."). Its
+// Letter is the slice's letter, or a letter and digits for a sub-slice
+// with a row of its own (d4, added after d's parts d1 to d3). Its Status
 // cell starts with a short state, then "; " and any detail: the page shows
 // the state where a status fits and the detail only on the plan page.
 type Slice struct {
@@ -51,9 +54,10 @@ var (
 	incCell   = regexp.MustCompile(`^\*\*(M[0-9]+(?:\.[0-9x]+)?)\*\*$`)
 	prCell    = regexp.MustCompile(`^#([0-9]+)$`)
 	prRef     = regexp.MustCompile(`#([0-9]+)`)
-	sliceCell = regexp.MustCompile(`^\*\*([a-z])\*\* (.+)$`)
-	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.[0-9]+)?)\b`)
-	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.[0-9]+)?[a-z]?[0-9]*\b`)
+	sliceCell = regexp.MustCompile(`^\*\*([a-z][0-9]*)\*\* (.+)$`)
+	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.(?:[0-9]+|x))?)\b`)
+	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.(?:[0-9]+|x))?)(?::|$)`)
+	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.(?:[0-9]+|x))?[a-z]?[0-9]*\b`)
 )
 
 // ParsePlan reads PLAN.md. It is strict about the rows it recognizes, so
@@ -64,6 +68,7 @@ func ParsePlan(src string) (*Plan, error) {
 	byID := map[string]*Increment{}
 	var section, sub string
 	var now, last *Increment // last: the increment of the Done row above
+	var done *Increment      // the increment a Done subsection's heading names
 	for n, line := range strings.Split(src, "\n") {
 		n++
 		switch {
@@ -76,7 +81,10 @@ func ParsePlan(src string) (*Plan, error) {
 			}
 			continue
 		case strings.HasPrefix(line, "### "):
-			sub, last = line, nil
+			sub, last, done = line, nil, nil
+			if m := doneHead.FindStringSubmatch(line); m != nil {
+				done = byID[m[1]]
+			}
 			continue
 		case !strings.HasPrefix(line, "|"):
 			continue
@@ -100,6 +108,22 @@ func ParsePlan(src string) (*Plan, error) {
 			}
 			byID[inc.ID] = inc
 			p.Increments = append(p.Increments, inc)
+		case section == "## Done" && sliceCell.MatchString(cells[0]):
+			// A done increment's slice table, kept as history.
+			switch {
+			case sub == "":
+				return nil, fmt.Errorf("line %d: a slice row directly under \"## Done\", with no \"### <increment>: ...\" heading", n)
+			case done == nil:
+				return nil, fmt.Errorf("line %d: a slice row under %q, which names no increment of the table", n, sub)
+			case statusClass(done.Status) != "done":
+				// Its table is under "## Now:" until it is done: not both.
+				return nil, fmt.Errorf("line %d: a slice row under %q, but %s is %q, not done", n, sub, done.ID, done.Status)
+			}
+			s, err := p.slice(n, cells)
+			if err != nil {
+				return nil, err
+			}
+			done.Slices = append(done.Slices, s)
 		case section == "## Done":
 			m := prCell.FindStringSubmatch(cells[0])
 			if m == nil {
@@ -130,24 +154,10 @@ func ParsePlan(src string) (*Plan, error) {
 			}
 			last = inc
 			inc.PRs = append(inc.PRs, PR{Num: num, Inc: strings.Trim(cells[1], "()"), What: cells[2], Unplanned: unplanned})
-		case now != nil && strings.HasPrefix(section, "## Now:"):
-			m := sliceCell.FindStringSubmatch(cells[0])
-			if m == nil {
-				continue
-			}
-			if len(cells) != 5 {
-				return nil, fmt.Errorf("line %d: a slice row has %d cells, want 5", n, len(cells))
-			}
-			state, detail, ok := sliceStatus(cells[3])
-			if !ok {
-				p.Warnings = append(p.Warnings, fmt.Sprintf("line %d: slice %s's status %q: start it with one of %s, then \"; \" and any detail",
-					n, m[1], clip(cells[3], 40), strings.Join(sliceStates, ", ")))
-				state, detail = clip(state, 20), status(cells[3])
-			}
-			s := &Slice{Letter: m[1], Name: m[2], Scope: cells[1], Status: state, Detail: detail}
-			for _, r := range prRef.FindAllStringSubmatch(cells[4], -1) {
-				num, _ := strconv.Atoi(r[1])
-				s.PRs = append(s.PRs, num)
+		case now != nil && strings.HasPrefix(section, "## Now:") && sliceCell.MatchString(cells[0]):
+			s, err := p.slice(n, cells)
+			if err != nil {
+				return nil, err
 			}
 			now.Slices = append(now.Slices, s)
 		}
@@ -156,6 +166,28 @@ func ParsePlan(src string) (*Plan, error) {
 		return nil, fmt.Errorf("no increments: is there a table under \"## Increments\"?")
 	}
 	return p, nil
+}
+
+// slice reads the slice row cells, line n of the file, whose first cell
+// matches sliceCell. A Status cell that starts with no state adds a
+// warning to p.
+func (p *Plan) slice(n int, cells []string) (*Slice, error) {
+	m := sliceCell.FindStringSubmatch(cells[0])
+	if len(cells) != 5 {
+		return nil, fmt.Errorf("line %d: a slice row has %d cells, want 5", n, len(cells))
+	}
+	state, detail, ok := sliceStatus(cells[3])
+	if !ok {
+		p.Warnings = append(p.Warnings, fmt.Sprintf("line %d: slice %s's status %q: start it with one of %s, then \"; \" and any detail",
+			n, m[1], clip(cells[3], 40), strings.Join(sliceStates, ", ")))
+		state, detail = clip(state, 20), status(cells[3])
+	}
+	s := &Slice{Letter: m[1], Name: m[2], Scope: cells[1], Status: state, Detail: detail}
+	for _, r := range prRef.FindAllStringSubmatch(cells[4], -1) {
+		num, _ := strconv.Atoi(r[1])
+		s.PRs = append(s.PRs, num)
+	}
+	return s, nil
 }
 
 // owner is the increment a Done row's id belongs to: the longest increment

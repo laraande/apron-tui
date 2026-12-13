@@ -19,11 +19,13 @@ import (
 
 // mockupName is docs/mockups/<id><slice>-<words>.html: m2.2a-render.html
 // for slice a of M2.2, m3.x-commands.html for M3.x, m2.1d2-limits.html for
-// slice d of M2.1 (the digits after a slice letter name its part).
-var mockupName = regexp.MustCompile(`^m([0-9]+(?:\.(?:[0-9]+|x))?)([a-z]?)[0-9]*-[A-Za-z0-9._-]*\.html$`)
+// slice d of M2.1 (the digits after a slice letter name its part), or for
+// its sub-slice d2 when the increment has a row for it.
+var mockupName = regexp.MustCompile(`^m([0-9]+(?:\.(?:[0-9]+|x))?)(([a-z]?)[0-9]*)-[A-Za-z0-9._-]*\.html$`)
 
 // place finds the increment that mockup page name belongs to, and its
-// slice if the name has a letter the increment has; nil for neither.
+// slice: the one whose letter and digits match the name's (a sub-slice
+// row, d4), else the one with the name's letter; nil for neither.
 func place(p *Plan, name string) (*Increment, *Slice) {
 	m := mockupName.FindStringSubmatch(name)
 	if m == nil {
@@ -35,12 +37,15 @@ func place(p *Plan, name string) (*Increment, *Slice) {
 			inc = i
 		}
 	}
-	if inc == nil || m[2] == "" {
+	if inc == nil || m[3] == "" {
 		return inc, nil
 	}
 	var slice *Slice
 	for _, s := range inc.Slices {
 		if s.Letter == m[2] {
+			return inc, s
+		}
+		if s.Letter == m[3] {
 			slice = s
 		}
 	}
