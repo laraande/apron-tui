@@ -1966,7 +1966,8 @@ tells them apart.
   title, its host (and a port that is not the default) always shows too,
   since a title can be copied: under it in both sidebars (cut with …) and
   after it in the header without a sidebar. The whole address is in the
-  switcher (M2.2c) and on the sign-in screen (M2.3), which meets the
+  switcher (M2.2c), on the sign-in screen (M2.3) and in the server
+  panel's `Address` row (M2.4e1, without its query), which meets the
   SHOULD where the user picks or signs in. A host too long for its room
   is cut from the left (`…attacker.net`), however long (not first cut at
   Ident's 64 cells): its end is the part a copycat cannot share. In the
@@ -1976,8 +1977,14 @@ tells them apart.
   As in the web client, two addresses that differ only by scheme, query
   or a trailing `/` show the same name; servers.toml rarely lists such a
   pair, and the switcher shows the whole address.
+  The server log names an untitled server by its whole address without
+  the query, in the `server:` line and the other-version warning, while
+  the panel's first row and the status bar use the name above (M2.4e1,
+  decided with the user on the slice's brief).
 - Tests: `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`,
-  `TestN78_StatusBarKeepsTheHostsEnd`.
+  `TestN78_StatusBarKeepsTheHostsEnd`; the server panel's forms:
+  `TestServerPanelHidesQuery`, `TestServerPanelUntitled`,
+  `TestServerLogUntitled`.
 
 ### N79. A listed server the UI cannot connect (design §5.2, §7.1, §7.7)
 
