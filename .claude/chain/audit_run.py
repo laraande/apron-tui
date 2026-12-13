@@ -213,6 +213,11 @@ PLAIN = re.compile(r"[^ \t\n|&;()<>\\'\"$`]*")
 WORD_START = re.compile(r"[A-Za-z_'\"\\]")
 BLANKS = re.compile(r"[ \t]*")
 SNAPS_KEPT = 64  # scan snapshots kept: a join steps back at most 8 of them
+# A body character after which the audit no longer ends a heredoc at
+# its word and a substitution's closer (_strip_heredocs): in $( it can
+# move bash 3.2's close (quotes, parentheses); a backquote or backslash
+# is added for safety, the old exact-word end being the fallback.
+BODY_UNSURE = "'\"`()\\"
 CUT = object()  # _dq_end, _heredoc: a backslash-newline cuts at the line's end
 
 
@@ -371,10 +376,14 @@ def _strip_heredocs(cmd, body=None):
     after leading tabs for <<-), which ends every heredoc still open in
     the substitution, the rest of the line from the closer read as
     commands; one whose substitution closes on its opener's line has no
-    body (echo $(cat <<EOF)). body: a list to get the numbers of the body
+    body (echo $(cat <<EOF)). But once a body line in that substitution
+    holds a BODY_UNSURE character, its heredocs end only at their exact
+    word: bash 3.2 finds a $('s closer by scanning its text, bodies too,
+    so a quote or a parenthesis there moves the real close. body: a list to get the numbers of the body
     lines (the secrets check's)."""
     lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], (), False, False, 0, False
     subs, fid, rest = (), 0, None  # open substitutions: (closer, depth, id)
+    unsure = set()  # substitutions whose heredoc bodies hold a BODY_UNSURE char
     while n < len(lines):
         line = lines[n] if rest is None else rest
         if ends and not sq and not dq and rest is None:
@@ -382,7 +391,7 @@ def _strip_heredocs(cmd, body=None):
             text = line.lstrip("\t") if dash else line
             if not joined and text == word:
                 ends = ends[1:]
-            elif not joined and frame and text.startswith(word + frame[0]):
+            elif not joined and frame and frame not in unsure and text.startswith(word + frame[0]):
                 # Bash ends a heredoc in $( or ` at a line that starts
                 # with its word and the closer; the closer ends every
                 # heredoc still open in that substitution, and the rest of
@@ -393,6 +402,8 @@ def _strip_heredocs(cmd, body=None):
             else:
                 if body is not None:
                     body.append(n)
+                if frame and any(c in line for c in BODY_UNSURE):
+                    unsure.add(frame)
                 joined = not quoted and _odd_backslashes(line)
             n += 1
             continue

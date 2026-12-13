@@ -1693,6 +1693,14 @@ class AuditTest(Base):
                   "x=$(cat <<EOF\nbody\nEOF\n)\n" + push]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [push], c)
+        # Bash 3.2 finds a $('s closing ) by scanning its text, the heredoc
+        # body too: a quote or a parenthesis there moves the real close past
+        # EOF), so the audit ends such a body only at an exact end line, and
+        # the push after the real close is still seen (each run by bash 3.2).
+        for c in ["x=$(cat <<EOF\nit's\nEOF)\n: <<ZZZ\nEOF\n# '\n)\n%s\nZZZ" % push,
+                  "x=$(cat <<EOF\n(\nEOF)\n: <<ZZZ\nEOF\n)\n%s\nZZZ" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
         # Outside a substitution, EOF) is body: the push is too.
         for c in ["cat <<EOF\nEOF)\n%s\nEOF" % push, "(cat <<EOF\nEOF)\n%s\nEOF\n)" % push]:
             with self.subTest(c):
