@@ -22,6 +22,9 @@ import (
 // it. Slice M2.4e2 (brief docs/briefs/M2.4e2.md) adds the server's
 // notices without a room and its errors without a request (notices.go):
 // a welcome replaces the welcomes of the server's earlier connections.
+// Slice M2.4e3 (brief docs/briefs/M2.4e3.md) adds a line when the
+// server's capabilities change (B6) and one for a guest's new identity
+// (B7).
 
 // logMax is how many entries a server's log keeps: the next drops the
 // oldest (B5).
@@ -80,9 +83,12 @@ func (m *Shell) logLine(i int, text string, st style) {
 // logEvent adds what server i's log says of session event ev (B6), one
 // entry per event; each Backoff adds two (its reason and the next try),
 // a server frame of another version its warning and a sign-in as
-// another user its identity change; a server error without a request
-// (client.Notice) its `server error:` line (slice M2.4e2, B5; the
-// notices without a room are notices.go's). It runs
+// another user its identity change, or a tokenless guest's its new
+// identity (slice M2.4e3, B7); a server frame while the connection is
+// live, or going live, a changed capability set (slice M2.4e3, B6); a
+// server error without a request (client.Notice) its `server error:`
+// line (slice M2.4e2, B5; the notices without a room are notices.go's).
+// It runs
 // before the shell applies ev, so that s.conn still says what the
 // connection was before it.
 func (m *Shell) logEvent(i int, ev client.Event) {
@@ -100,10 +106,20 @@ func (m *Shell) logEvent(i int, ev client.Event) {
 			// The notice states.go shows, logged as a warning.
 			m.logLine(i, "warning: "+versionNote(*s, ev), stPlain)
 		}
+		if s.conn.liveConn {
+			// B6: a frame before the connection is live is compared when
+			// it goes live (logState).
+			m.logCaps(i, ev.Server.Capabilities)
+		}
 	case client.SignedIn:
 		m.logLine(i, "signed in as @"+sanitize.Name("", ev.You.UserID).String(), stPlain)
-		if ev.Previous != "" && ev.Previous != ev.You.UserID && !ev.NewIdentity {
+		switch {
+		case ev.Previous == "" || ev.Previous == ev.You.UserID:
+		case !ev.NewIdentity:
 			m.logIdentity(i, ev.You.UserID, ev.Previous)
+		case !ev.TokenIssued:
+			// B7: a guest without a token is new on each connection.
+			m.logLine(i, "new guest identity: @"+sanitize.Name("", ev.You.UserID).String()+" (was @"+sanitize.Name("", ev.Previous).String()+")", stPlain)
 		}
 	case client.IdentityChanged:
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
@@ -133,9 +149,49 @@ func (m *Shell) logIdentity(i int, now, old string) {
 	m.logLine(i, "identity changed: now @"+sanitize.Name("", now).String()+" (was @"+sanitize.Name("", old).String()+")", stPlain)
 }
 
+// logCaps compares caps, a server frame's capabilities, with the set
+// server i's log compared last in this run (slice M2.4e3, B6), and logs
+// `capabilities: added a, b; removed c` (or only one part) in the warning
+// color when they differ, each list as capsShown gives it. The sets are
+// compared as the frames give them, so names that capsShown draws alike
+// (cut at sanitize.MaxIdentWidth, or differing only in an invisible
+// character) still count as a change (the M2.4e3 code review, C5). The
+// run's first set, and a set that is the same, log nothing.
+func (m *Shell) logCaps(i int, caps []string) {
+	s := &m.servers[i]
+	now := slices.Compact(slices.Sorted(slices.Values(caps)))
+	prev, seen := s.capsLogged, s.capsLoggedSeen
+	s.capsLogged, s.capsLoggedSeen = now, true
+	if !seen {
+		return
+	}
+	var parts []string
+	if added := capsMinus(now, prev); len(added) > 0 {
+		parts = append(parts, "added "+strings.Join(capsShown(added), ", "))
+	}
+	if removed := capsMinus(prev, now); len(removed) > 0 {
+		parts = append(parts, "removed "+strings.Join(capsShown(removed), ", "))
+	}
+	if len(parts) > 0 {
+		m.logLine(i, "capabilities: "+strings.Join(parts, "; "), stWarn)
+	}
+}
+
+// capsMinus is the names of a not in b, both sorted, in a's order.
+func capsMinus(a, b []string) []string {
+	var out []string
+	for _, c := range a {
+		if _, ok := slices.BinarySearch(b, c); !ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // logState logs a new connection state (B6, B7): `connecting`; `live`,
 // or after a live connection that ended `live · reconnected after 5s`,
-// counted from the Backoff that ended it (B12); a Backoff's reason in
+// counted from the Backoff that ended it (B12), after a changed
+// capability set, if any (slice M2.4e3, B6); a Backoff's reason in
 // the client's own words (StateChanged.Reason), then when the next try
 // comes; `signed out:` and `disconnected:` with their reasons.
 // AwaitServer, SigningIn and a re-list's Listing log nothing.
@@ -146,6 +202,10 @@ func (m *Shell) logState(i int, ev client.StateChanged) {
 	case client.Connecting:
 		m.logLine(i, "connecting", stPlain)
 	case client.Live:
+		if !s.conn.liveConn && s.hasStatusKnown {
+			// B6: going live compares the latest server frame's set.
+			m.logCaps(i, s.caps)
+		}
 		switch {
 		case s.conn.liveConn:
 			// Live again after a re-list: the connection went on.

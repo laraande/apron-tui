@@ -96,6 +96,7 @@ func TestServerLogLines(t *testing.T) {
 		"09:50:07  signed in as @carol",
 		"09:50:07  identity changed: now @carol (was @bob)",
 		"09:50:07  signed in as @guest-2",
+		"09:50:07  new guest identity: @guest-2 (was @guest-1)",
 		"09:50:07  warning: the token was not saved",
 		"09:50:07  server: wss://chat.example/ws, apron 12",
 		"09:50:07  warning: wss://chat.example/ws speaks Apron v12; some features may not work",
@@ -294,6 +295,32 @@ func TestServerLogHostile(t *testing.T) {
 		if !fixed && !strings.Contains(e.text.String(), "END") {
 			t.Errorf("marker lost: %q", e.text.String())
 		}
+	}
+	// C13 (slice M2.4e3, B6, B7): a capability name and a guest's
+	// user_id in the new lines.
+	m, _ = logShell()
+	p := hostile.All + "END"
+	feed(m, st(client.Live), serverMsg{0, client.ServerChanged{Server: proto.Server{Capabilities: []string{"rooms"}}}},
+		serverMsg{0, client.ServerChanged{Server: proto.Server{Capabilities: []string{p}}}},
+		serverMsg{0, client.SignedIn{You: proto.User{UserID: p + "2"}, Previous: p, NewIdentity: true}})
+	var lines int
+	for _, e := range m.servers[0].log.entries {
+		text := e.text.String()
+		if !strings.HasPrefix(text, "capabilities: ") && !strings.HasPrefix(text, "new guest identity: ") {
+			continue
+		}
+		lines++
+		hostile.Check(t, "log entry", text, nil)
+		want := 1 // the capability added
+		if strings.HasPrefix(text, "new guest identity: ") {
+			want = 2 // the new user_id and the old one
+		}
+		if strings.Count(text, "END") != want {
+			t.Errorf("marker lost: %q", text)
+		}
+	}
+	if lines != 2 {
+		t.Errorf("%d new lines, want 2:\n%s", lines, strings.Join(logTexts(m, 0), "\n"))
 	}
 }
 

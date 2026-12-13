@@ -196,6 +196,11 @@ type server struct {
 	descR descCache
 	acct  account
 	files string
+	// capsLogged is the capability set the log last compared (serverlog.go,
+	// slice M2.4e3, B6), raw, sorted and once each; capsLoggedSeen once the
+	// run compared one on this server.
+	capsLogged     []string
+	capsLoggedSeen bool
 
 	// watching is the room its session watches (pane.go); "" for none.
 	// keep, hi and up are where its pane was last said to be scrolled

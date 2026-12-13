@@ -3499,8 +3499,22 @@ mockup; this is what it must cover.
   Apron version's notice, which still show in a room; and `<room>: history
   unavailable: <reason>` for a failed recovery, whose failure row stays.
   Past ten minutes `reconnected after` goes on in minutes (`25m 10s`),
-  and from an hour on in hours (`1h 05m`). A capability change and a new
-  guest identity come in the slice's last part (M2.4e3).
+  and from an hour on in hours (`1h 05m`). Slice M2.4e3 (brief
+  `docs/briefs/M2.4e3.md`) adds two lines. `capabilities: added <a>, <b>;
+  removed <c>` (or only `added` or only `removed`), each list sorted and
+  through `sanitize.Ident`, in the warning color, when a compared set
+  (the names as the frame gives them, so two that are drawn alike still
+  differ) differs from the last set compared on the server in this run,
+  on the same connection or after a reconnect: the set is compared when
+  the connection goes live (the latest server frame's, before the `live`
+  line) and on each server frame while it is live (after its `server:`
+  line and its `warning:`, if any). A frame before the connection is live
+  is not compared, since aprond without guests sends a reduced frame
+  before sign-in and the whole one after it (spec 3.1); the run's first
+  compared set and a set that is the same log nothing. `new guest
+  identity: @<new> (was @<old>)`, plain, right after `signed in as` when a
+  guest whose sign-in got no token signs in with another `user_id` than
+  the connection's before; `identity changed:` is not logged for it.
 - **Notices and errors as built** (slice M2.4e2, brief
   `docs/briefs/M2.4e2.md`): a notice without a room of the sidebar
   (D§4.6) is an entry `<sender>: <text>` in the notice color; a server

@@ -341,7 +341,9 @@ replies, reactions and commands come in the next versions. What it has:
   why a connection ended, in the same words as `--debug`'s `debug.log`
   (`the server closed the connection (1012 service restart …)` for a
   restart, `connection lost (reset)` for a drop) and when the next try
-  comes; a sign-out or disconnect and why; a change of account; warnings;
+  comes; a sign-out or disconnect and why; a change of account, and a
+  guest's new identity on a new connection; the capabilities the server
+  added or removed; warnings;
   a room whose history could not be recovered; the server's notices
   without a room; and its errors, `server error: <message>`. The log keeps a
   server's last 500 lines while apron-tui runs, in memory only. It opens
