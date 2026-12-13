@@ -329,6 +329,30 @@ the entry itself. An entry is removed in the PR that fixes it.
   room whose messages after `r` are incomplete, with a test of a
   reconnect without history.
 
+### The run audit misreads where some heredocs end
+
+- **Kind:** bug
+- **What goes wrong:** `.claude/chain/audit_run.py`'s
+  `_strip_heredocs` reads two heredoc forms differently from bash, and
+  either can hide the command after the heredoc. A word quoted in part
+  (`<<E"OF"`, `<<"E"OF`, `<<E\OF`) is taken as `E`, unquoted, where
+  bash's end word is `EOF`, quoted. And a body line is compared with
+  the end word after `strip()`, so ` EOF` (a leading blank) ends the
+  heredoc, where bash ends it only at an exact `EOF` (or after leading
+  tabs, for `<<-`). In both, the lines after the audit's end are read
+  as commands: a `'` in the rest of the body opens a quote that
+  swallows a `git push` after the real end.
+- **Where seen:** the re-check of the line-join fix
+  (fix/audit-backslash-newline), 2026-12-12, on code already in `main`.
+- **Severity:** low. The audit is a tripwire, not the boundary
+  (docs/CHAIN.md, "Safety"), and the miss needs an agent to write such
+  a heredoc on purpose.
+- **Fix:** the end word is the whole word after `<<`, its quotes
+  removed, quoted if any part of it is; a body line ends the heredoc
+  only when it equals the word, after leading tabs are removed for
+  `<<-`. A test for each form, checked against bash
+  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
