@@ -282,12 +282,11 @@ class PrGateApiTest(unittest.TestCase):
                 self.assertRefused(cmd)
 
     def test_reads_misread_quoting_as_main_did(self):
-        # glued_hash misreads $'\'', backquotes and the quotes inside
-        # "$(...)" and "${...}", and takes a # after > or < in (( )) for
-        # a comment, so it may cut where the shell reads on; each line
-        # is also read whole, as before the cut: the first four cases
-        # leave a quote open there and are refused as unparsed, the rest
-        # are refused for the gh the whole reading sees
+        # glued_hash misreads $'\'', so it may cut where the shell reads
+        # on; each line is also read whole, as before the cut, and the
+        # first two cases leave a quote open there and are refused as
+        # unparsed. The rest, which glued_hash misread before it read
+        # backquotes, "$(...)", "${...}" and arithmetic, stay refused
         api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
         for cmd in (
             "echo $'\\' #'; " + api,
@@ -304,6 +303,33 @@ class PrGateApiTest(unittest.TestCase):
                 self.assertRefused(cmd)
         # a comment with balanced quotes is still cut
         self.assertAllowed("echo hi # 'quoted' #" + api)
+
+    def test_reads_comments_in_backquotes_substitutions_and_arithmetic(self):
+        # each checked with bash 3.2 and zsh: the gh after the # runs, and
+        # neither reading of the line saw it before glued_hash read these
+        for cmd in (
+            # a comment in backquotes ends at the closing backquote
+            "echo `true #x`; gh pr ready 1",
+            # and its quotes are text
+            "echo `true # it's`; gh pr ready 1",
+            # "$(...)", "${...}" and "`...`" start new quoting
+            'echo "$(echo " #")"; gh pr ready 1',
+            'echo "${x#"} #"}"; gh pr ready 1',
+            'echo "`echo " #"`"; gh pr ready 1',
+            'echo "$(echo "$(echo " #")")"; gh pr ready 1',
+            # in arithmetic a # is no comment
+            "x=1; (( 1 > #x )); gh pr ready 1",
+            "echo $((#x)); gh pr ready 1",
+            "a=1; (( ##a )); gh pr ready 1",
+            "echo $(( (1)#2 )); gh pr ready 1",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_refuses_a_quote_in_a_quoted_parameter_expansion(self):
+        # in "${x#'...'}" bash reads the ' as a quote and zsh as text, so
+        # the two close the expansion in different places
+        self.assertRefused("echo \"${x#'} #'}\"; gh pr ready 1")
 
     def test_reads_a_command_whose_comment_holds_an_apostrophe(self):
         # cut before shlex, the comment's ' is never read as a quote
@@ -338,6 +364,53 @@ def load(name, file):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class GluedHashTest(unittest.TestCase):
+    """glued_hash finds where a line's comment starts, as bash and zsh do."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pr = load("pr_gate", "pr-gate.py")
+
+    def test_no_comment_in_nested_forms(self):
+        for line in (
+            "echo `true #x`; gh",
+            "echo `true # it's`; gh",
+            "echo `echo \\` #\\``; gh",
+            'echo "$(echo " #")"; gh',
+            'echo "${x#"} #"}"; gh',
+            'echo "`echo " #"`"; gh',
+            'echo "$(echo "$(echo " #")")"; gh',
+            "x=1; (( 1 > #x )); gh",
+            "echo $((#x)); gh",
+            "a=1; (( ##a )); gh",
+            "echo $(( (1)#2 )); gh",
+            "echo ${x#y} ${#x}; gh",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.pr.glued_hash(line), len(line))
+
+    def test_comment_after_nested_forms(self):
+        # where the forms close, a # that starts a word is a comment again;
+        # in $(...) a comment runs to the line's end, as in bash and zsh
+        for line, want in (
+            ("echo `true #x` #c", 15),
+            ('echo "$(echo " #")" #c', 20),
+            ("(( 1 > 2 )) #c", 12),
+            ("echo $((1)) #c", 12),
+            ("echo $(true #c); gh", 12),
+            ('echo "$(true #c )"; gh', 13),
+            ("( true #c ); gh", 7),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.pr.glued_hash(line), want)
+
+    def test_refuses_a_quote_in_quoted_braces(self):
+        for line in ("echo \"${x#'} #'}\"; gh", "echo \"$(echo \"${x#'a'}\")\""):
+            with self.subTest(line=line):
+                with self.assertRaises(ValueError):
+                    self.pr.glued_hash(line)
 
 
 class AnsiCQuotesTest(unittest.TestCase):

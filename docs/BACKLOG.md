@@ -429,32 +429,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   test each; the dot case only if a way to tell a cut
   from a whole host appears.
 
-### The PR gate's comment rule misses some shell forms
-
-- **Kind:** bug
-- **What goes wrong:** pr-gate's `glued_hash` (`.claude/hooks/pr-gate.py`)
-  finds where a line's comment starts, and `commands()` drops the rest
-  of the line, but these forms end or skip the comment where it does
-  not: a comment inside backquotes ends at the closing backquote
-  (``echo `true #x`; gh pr ready 1``); quotes inside `"$(...)"` and
-  `"${...}"` start a new context (`echo "$(echo " #")"; gh pr ready
-  1`, `echo "${x#"} #"}"; gh pr ready 1`); and in arithmetic, a `#`
-  is no comment: `(( 1 > #x ))` in bash and zsh, `$((#x))` and
-  `(( ##a ))` in zsh. In each, bash or zsh runs the `gh` the gate
-  never sees. The second reading the gate walks (each line split whole
-  by shlex, as before the cut) misses them too.
-- **Where seen:** the code and security reviews of
-  `fix/pr-gate-shlex-hash` (2026-12-13), checked with bash and zsh; on
-  code already in `main`. Not seen in a run.
-- **Severity:** medium: a gate that should refuse lets the command
-  through; the `"$(...)"` form is the usual commit-message shape.
-- **Fix:** a hand PR (`.claude/hooks/`): in `glued_hash`, track a
-  backquote and a `$(` or `${` inside double quotes as frames, as
-  `strip_heredocs` tracks openers, and read `((` and `$((` as
-  arithmetic; or refuse as unparsed a line with a `#` inside
-  backquotes, `"$(`, `"${`, `((` or `$((` that mentions gh. A test per
-  form.
-
 ### The PR gate refuses a line-start comment that holds a quote
 
 - **Kind:** bug
