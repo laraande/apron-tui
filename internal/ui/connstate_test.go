@@ -48,6 +48,11 @@ func TestConnStateGolden(t *testing.T) {
 		{"signedout", []tea.Msg{state(client.SignedOut, "Account suspended")}},
 		{"signedoutempty", []tea.Msg{state(client.SignedOut, "")}},
 		{"closed", []tea.Msg{state(client.Closed, "no Apron server answered within 10 s")}},
+		// B1, B2: the countdown, the reason and Ctrl+T now; the clock
+		// time past ten minutes; the wait over.
+		{"backoff", []tea.Msg{backoff(12*time.Second, "1012 service restart")}},
+		{"backoffat", []tea.Msg{backoff(62*time.Minute, "1013 try again later")}},
+		{"backoffover", []tea.Msg{backoff(0, "connection refused")}},
 	} {
 		for _, w := range []int{100, 59} {
 			t.Run(tc.name+strconv.Itoa(w), func(t *testing.T) {
@@ -113,5 +118,123 @@ func TestStateReasonOnlyWhenDown(t *testing.T) {
 		if strings.Contains(bar, "connection refused") || strings.Contains(bar, " · x") {
 			t.Errorf("%v: status bar %q gives a reason", st, bar)
 		}
+	}
+}
+
+// backoff is server 0's Backoff of delay d with the short reason brief.
+func backoff(d time.Duration, brief string) serverMsg {
+	return serverMsg{0, client.StateChanged{State: client.Backoff, Reason: "long: " + brief, Brief: brief, Delay: d}}
+}
+
+// B2: the countdown follows untilWords; with Delay 0, or once the wait is
+// over, `reconnecting` alone, without `Ctrl+T now`.
+func TestCountdownWords(t *testing.T) {
+	for _, tt := range []struct {
+		d, later time.Duration
+		want     string
+	}{
+		{12 * time.Second, 0, "reconnecting in 12s · Example Chat · connection refused · Ctrl+T now"},
+		{12 * time.Second, 1500 * time.Millisecond, "reconnecting in 11s · "},
+		{65 * time.Second, 0, "reconnecting in 1m 05s · "},
+		{10 * time.Minute, 0, "reconnecting in 10m 00s · "},
+		{62 * time.Minute, 0, "reconnecting at 10:52 · "},
+		{12 * time.Second, 12 * time.Second, "reconnecting · Example Chat · connection refused"},
+		{0, 0, "reconnecting · Example Chat · connection refused"},
+	} {
+		now := paneNow
+		m := connShell(100)
+		m.now = func() time.Time { return now }
+		feed(m, backoff(tt.d, "connection refused"))
+		now = now.Add(tt.later)
+		bar := statusBar(m)
+		if !strings.Contains(bar, tt.want) {
+			t.Errorf("%v, %v later: %q, want %q", tt.d, tt.later, bar, tt.want)
+		}
+		if waits := tt.d > tt.later; strings.Contains(bar, "Ctrl+T now") != waits {
+			t.Errorf("%v, %v later: %q: Ctrl+T now shown %v, want %v", tt.d, tt.later, bar, !waits, waits)
+		}
+	}
+}
+
+// B3: at narrow widths the key hint goes, then `Ctrl+T now`, then the
+// reason is cut down to minReason and then left out; the countdown and
+// the title stay.
+func TestCountdownDropOrder(t *testing.T) {
+	m := connShell(100, backoff(12*time.Second, "connection refused"))
+	for w := 110; w >= 30; w-- {
+		bar := ansi.Strip(m.status(w).styled(false, true))
+		if ansi.StringWidth(bar) != w {
+			t.Fatalf("%d: %d cells", w, ansi.StringWidth(bar))
+		}
+		hint := strings.Contains(bar, "Esc select")
+		now := strings.Contains(bar, "Ctrl+T now")
+		whole := strings.Contains(bar, "connection refused")
+		cut := !whole && strings.Contains(bar, "connection")
+		switch {
+		case !strings.Contains(bar, "reconnecting in 12s"):
+			t.Errorf("%d: countdown gone: %q", w, bar)
+		case w >= 50 && !strings.Contains(bar, "Example Chat"):
+			t.Errorf("%d: title gone: %q", w, bar)
+		case hint && (!now || !whole):
+			t.Errorf("%d: the hint outlived Ctrl+T now or the reason: %q", w, bar)
+		case now && !whole:
+			t.Errorf("%d: Ctrl+T now outlived the whole reason: %q", w, bar)
+		}
+		if cut {
+			if r := bar[strings.Index(bar, "connection"):]; ansi.StringWidth(strings.TrimRight(r, " ")) < minReason {
+				t.Errorf("%d: reason cut below minReason: %q", w, bar)
+			}
+		}
+	}
+	for _, tt := range []struct {
+		w          int
+		now, whole bool
+	}{{100, true, true}, {80, true, true}, {72, false, true}, {59, false, false}} {
+		bar := ansi.Strip(m.status(tt.w).styled(false, true))
+		if strings.Contains(bar, "Ctrl+T now") != tt.now || strings.Contains(bar, "connection refused") != tt.whole {
+			t.Errorf("%d: %q", tt.w, bar)
+		}
+	}
+}
+
+// B3: the countdown ticks once a second while the current server waits,
+// also under help, and stops when the wait is over or the server is no
+// longer in Backoff.
+func TestCountdownTick(t *testing.T) {
+	now := paneNow
+	m := connShell(100)
+	m.now = func() time.Time { return now }
+	m.ticking = true
+	if feed(m, serverMsg{0, client.StateChanged{State: client.Live}}); m.connTicking {
+		t.Fatal("ticking while live")
+	}
+	feed(m, backoff(3*time.Second, "reset"))
+	if !m.connTicking {
+		t.Fatal("no tick in Backoff")
+	}
+	keys(m, "esc", "?")
+	if m.top() != modeHelp {
+		t.Fatalf("help not open: %s", badges(m))
+	}
+	for i, want := range []string{"in 2s", "in 1s"} {
+		now = now.Add(time.Second)
+		feed(m, connTickMsg{})
+		if !m.connTicking {
+			t.Fatalf("tick %d under help: not asked again", i)
+		}
+		if bar := statusBar(m); !strings.Contains(bar, want) {
+			t.Errorf("tick %d: %q, want %q", i, bar, want)
+		}
+	}
+	now = now.Add(time.Second)
+	feed(m, connTickMsg{})
+	if m.connTicking {
+		t.Error("ticking after the wait")
+	}
+	feed(m, backoff(3*time.Second, "reset"))
+	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
+	feed(m, connTickMsg{})
+	if m.connTicking {
+		t.Error("ticking after Backoff ended")
 	}
 }

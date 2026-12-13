@@ -274,6 +274,8 @@ type Shell struct {
 	// loadTicking: a loadTickMsg is on its way (paging.go).
 	loadPage    func(i int, a loadAsk)
 	loadTicking bool
+	// connTicking: a connTickMsg is on its way (connstate.go).
+	connTicking bool
 
 	// grapheme: the terminal reported Unicode mode 2027, so Bubble Tea's
 	// renderer turned it on and measures by grapheme cluster, as the
@@ -493,6 +495,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// A server's wait counts down on a gap or older row in view.
 		cmd = tea.Batch(cmd, t)
 	}
+	if t := m.connTick(); t != nil {
+		// The current server's wait counts down in the status bar.
+		cmd = tea.Batch(cmd, t)
+	}
 	if t := m.syncStatus(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -562,6 +568,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:
 		m.loadTicking = false // Update asks for the next
+	case connTickMsg:
+		m.connTicking = false // Update asks for the next
 	case noticeTick:
 		if m.notice != nil && m.notice.at.Equal(msg.at) {
 			m.notice = nil
@@ -657,7 +665,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.SignedIn:
 		s.scopesKnown = false
 	case client.StateChanged:
-		s.connEvent(ev)
+		s.connEvent(ev, m.clock())
 		s.state = ev.State
 		s.signedOut = ev.State == client.SignedOut
 		if ev.State == client.Live {

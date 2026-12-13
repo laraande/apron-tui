@@ -62,6 +62,7 @@ type statusParts struct {
 	cut    bool            // items[0] is a notice or the held hint, cut to the room left
 	held   bool            // the held hint is in items[0] (N120, B9)
 	reason sanitize.Safe   // why the server is not connected (N79, B8)
+	tail   sanitize.Safe   // after the reason: `Ctrl+T now` (B1)
 	paused line            // the outbox's count, dnd and the pause
 }
 
@@ -84,7 +85,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 	if s := m.current(); s != nil {
 		// At most Ident's 64 cells; an untitled server's host keeps its
 		// end there too (N78).
-		left.items = append(left.items, sanitize.Line(stateText(*s)), s.nameIn(sanitize.MaxIdentWidth))
+		left.items = append(left.items, sanitize.Line(m.stateWords(*s)), s.nameIn(sanitize.MaxIdentWidth))
 		if s.guest {
 			// D§5.1: next to the title while the account is a guest
 			// without a token.
@@ -95,11 +96,15 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		// until it is placed in a room.
 		why := cmp.Or(s.problem, m.stateReason(*s), s.lastErr)
 		left.reason = sanitize.Line(why)
+		if m.waiting(*s) {
+			// B1: after the reason, while there is a wait to cut short.
+			left.tail = sanitize.Line("Ctrl+T now")
+		}
 	}
 	if n := m.notice; n != nil {
 		// In place of the state and the server's name (the M2.2h3
 		// mockup); the reason waits.
-		left.items, left.reason, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, n.st, true
+		left.items, left.reason, left.tail, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
 		// notice's place, while heldHint says so; a notice takes it.
@@ -109,7 +114,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		if w < 60 {
 			text = heldShortHint(g).String()
 		}
-		left.items, left.reason, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, stWarn
+		left.items, left.reason, left.tail, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, sanitize.Safe{}, stWarn
 		left.cut, left.held = true, true
 	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
@@ -246,7 +251,9 @@ func (m *Shell) roomsHints(g glyphs) []string {
 // the hint is a warning or the mode is selection, the held hint takes its
 // short form and the hints are tried again; then the items are dropped from the right until
 // they fit. The pause follows them where it fits, and the reason comes
-// last, cut to the room left.
+// last, cut to the room left; the tail after it (`Ctrl+T now`, slice
+// M2.4d) is dropped before the reason is cut. The hint is drawn only
+// where the reason and the tail fit whole beside it.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
 	g := m.glyphs()
 	items := left.items
@@ -284,7 +291,7 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 	fitHint := func() {
 		for _, h := range hints {
 			hint = h
-			if need(n, true)+reasonWidth(left.reason, sepW) <= w {
+			if need(n, true)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW) <= w {
 				withHint = true
 				break
 			}
@@ -318,9 +325,19 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		l = append(append(l, sep), left.paused...)
 	}
 	// The reason comes last, cut to the room left: it can be long (a path),
-	// and must not push the state and the name out.
-	if room := w - l.width() - sepW; left.reason.Width() > 0 && n == len(items) && room >= minReason {
-		l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
+	// and must not push the state and the name out. `Ctrl+T now` after
+	// it goes first, before the reason is cut (B3).
+	if n == len(items) {
+		tail := left.tail
+		if l.width()+reasonWidth(left.reason, sepW)+reasonWidth(tail, sepW) > w {
+			tail = sanitize.Safe{}
+		}
+		if room := w - l.width() - sepW; left.reason.Width() > 0 && room >= minReason {
+			l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
+		}
+		if tail.Width() > 0 {
+			l = append(l, glyph(g.sep, stFaint), sp(tail, stFaint))
+		}
 	}
 	if withHint {
 		gap := w - l.width() - sanitize.Line(hint).Width()

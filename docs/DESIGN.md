@@ -684,9 +684,38 @@ SignedOut  <── auth `denied`, or an id-less `denied` error (no automatic ret
 The status bar always shows the state and, when there is one, the reason
 (except while a question asks, D§8.2, or a result shows for 10 s, D§8.1):
 `connecting`, `signing in`, `syncing`, `live`,
-`reconnecting in 12s (connection refused) · Ctrl+T now`, `signed out · Enter to
-sign in`, plus the server's `title`. The last error also goes to the per-server
-notice log. Three additions to the state:
+`reconnecting in 12s · <title> · connection refused · Ctrl+T now`,
+`signed out · <title> · <reason>`, `disconnected · <title> · <reason>`.
+The last error also goes to the per-server notice log. The words of a
+connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
+
+- The state slot counts down to the next connection: `in 12s`,
+  `in 1m 05s`, past ten minutes `at 14:52` (a long `retry_after`), a
+  tick a second while the current server waits. With no wait, or once
+  it is over, it reads `reconnecting` alone, without `Ctrl+T now`.
+- The reason slot holds the session's short reason (`Brief`): for a lost
+  connection what the full reason holds in its parentheses, a close's
+  `1012 service restart` or `1012 service restart: "deploy"` (the
+  server's close reason, quoted), or `reset`, `timed out`, `closed
+  without a close frame`; within the wait of an id-less `retry_after`,
+  its message (`Server at capacity`); for any other end the reason
+  itself, such as `connection refused`. The full reason goes to the logs.
+  Server text, so drawn through `sanitize` and cut at 200 characters.
+- `Ctrl+T now` stands after the reason, behind the same faint separator.
+  At narrow widths the key hint on the right goes first, then
+  `Ctrl+T now`, then the reason is cut (to 12 cells at least, else left
+  out); the countdown is never dropped before the title.
+- A signed out or disconnected server shows its reason, every sign-out
+  reason included (an id-less `denied` among them); one with none reads
+  `the server signed you out`. The sidebar heading keeps
+  `signed out · Enter to sign in`.
+- The reason slot takes N79's problem first, then the state's reason
+  (waiting, signed out, disconnected), then a server error that waits
+  for a room (N93). Connecting, signing in, syncing and live give no
+  reason of their own. Only the current server is shown: the sidebar
+  has no countdown.
+
+Three additions to the state:
 
 - `live · no reply for 8s` as soon as any written request has waited more than
   5 s. A half-open connection is not detected until the ping timeout, and

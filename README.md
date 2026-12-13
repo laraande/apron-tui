@@ -251,7 +251,9 @@ replies, reactions and commands come in the next versions. What it has:
 - **The status bar** (the last row): the mode badge, the connection state
   of the server (`live`, `reconnecting`, `signed out`, ...), its name, and
   a key hint. What does not fit on a narrow screen is dropped from the
-  right.
+  right. While the connection is down it says when the next try is and
+  why, `reconnecting in 12s · Example Chat · connection refused · Ctrl+T
+  now`; a signed out or disconnected server says why too.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP` and
