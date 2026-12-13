@@ -318,10 +318,13 @@ async function preflight() {
   // The arguments the user approved for this run (docs/CHAIN.md, "Starting
   // the workflow"): approve.py check compares them with the run's, names
   // each difference, takes the approval (one run each) and prints the
-  // sha256 of the approved ones, which must be this run's own. The rerun
-  // after a partial relay finds the approval its first run took (--again).
+  // sha256 of the approved ones, which must be this run's own. It runs
+  // last, so a stop on anything else keeps the approval for the rerun, and
+  // from origin/main whatever toolsRev says, so the arguments can't pick
+  // the copy that checks them. The rerun after a partial relay may take
+  // the approval of the out directory its first run printed (--again).
   const args = canonical(A)
-  const cmd = again => CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
+  const cmd = first => CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
@@ -336,8 +339,6 @@ async function preflight() {
     'O=$(mktemp -d ' + sq(A.out + '-') + '"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX") && echo "OUT=$O" && ' +
     'mkdir "$O/tools" && ' +
     'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
-    'python3 -I -B "$O/tools/.claude/chain/approve.py" check --worktree ' + sq(W) + ' --args ' + sq(args) + ' --out "$O"' +
-    (again ? ' --again yes' : '') + ' && ' +
     // The aprond checkout, and a rex terminal when the run needs a hand
     // check (R103: the brief's hc evidence, or a rerun's .hc).
     'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env --brief ' + sq(A.brief) + ' --base "$B" && ' +
@@ -371,7 +372,10 @@ async function preflight() {
     ' && M=$(git rev-parse --verify "origin/main^{commit}") && echo "MAIN=$M" && ' +
     '{ python3 -I -B "$O/tools/.claude/chain/fold.py" rehearse --worktree ' + sq(W) + ' --base "$M" --scratch "$O/scratch/fold-main" ' +
     '--report "$O/fold-main.json" --conflicts-only yes >/dev/null; e=$?; case $e in 0) echo "ONTO=ok";; 1) echo "ONTO=conflict";; ' +
-    '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; } && echo "' + PRE_END + '"'
+    '*) echo "fold.py rehearse onto origin/main did not run (exit $e)" >&2; exit 3;; esac; } && ' +
+    'git show "$M:.claude/chain/approve.py" > "$O/approve.py" && ' +
+    'python3 -I -B "$O/approve.py" check --worktree ' + sq(W) + ' --args ' + sq(args) + ' --out "$O"' +
+    (first ? ' --again ' + sq(first) : '') + ' && echo "' + PRE_END + '"'
   const read = r => {
     const kv = {}
     for (const line of said(r).split('\n')) {
@@ -388,7 +392,7 @@ async function preflight() {
     kv.ends = said(r).split('\n').map(l => l.trim()).filter(l => l === PRE_BEGIN || l === PRE_END)
     return kv
   }
-  let r = await run('preflight', cmd(false))
+  let r = await run('preflight', cmd(''))
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   let kv = read(r)
   let again = false
@@ -396,7 +400,10 @@ async function preflight() {
     log('preflight: the runner relayed only part of its output; running it once more')
     again = true
     // Its own label: a second runner, not a resume of the first (runlog.py).
-    r = await run('preflight again', cmd(true))
+    // The out directory the first run printed, if its relay kept it:
+    // the approval that run took.
+    const first = kv.OUT && kv.OUT.startsWith(A.out) && /^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(kv.OUT.slice(A.out.length)) ? kv.OUT : ''
+    r = await run('preflight again', cmd(first))
     if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
     kv = read(r)
   }

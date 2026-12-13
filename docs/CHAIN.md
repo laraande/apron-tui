@@ -163,10 +163,7 @@ run's own `out` directory
 path; the script has no clock), fetches `origin/main`
 (a ref any worktree can move with `git update-ref`), notes the commit of
 the chain's scripts there (never the branch's, which the builder writes),
-takes the user's approval of the arguments (`approve.py check`: the run's
-arguments must be the approved ones; Starting the workflow, below; the
-rerun after a partial relay, `--again yes`, finds the approval the first
-run took, once), checks the aprond checkout and, when the run may need
+checks the aprond checkout and, when the run may need
 a hand check, a rex terminal (`gates.py --check-env`, above), and pins the brief
 (Safety). Every later runner takes the scripts afresh
 from that commit into a new directory and runs them from there, so a
@@ -175,7 +172,13 @@ preflight counts the `fixup!`, `amend!` and `squash!` commits an
 earlier run left after `base`, and rehearses the fold onto
 `origin/main`, those fixups included: a conflict stops the run there,
 before any agent (M2.4a2: an earlier run's fixups conflicted, found only
-at the fold; Rebasing a branch, below). The diagram leaves the
+at the fold; Rebasing a branch, below). Its very last check takes the
+user's approval of the arguments (`approve.py check`, read from
+`origin/main` whatever `toolsRev` says: the run's arguments must be the
+approved ones; Starting the workflow, below), so a stop on anything
+earlier keeps the approval for the rerun. The rerun after a partial
+relay passes `--again` with the out directory the first run printed,
+and may take the approval that run took, once. The diagram leaves the
 preflight out.
 
 ```mermaid
@@ -479,7 +482,7 @@ the same, and main moved 13 commits that day.
 | Run audit | `.claude/chain/audit_run.py`, the `chain-retro` skill | Flags in a run's tool calls; the retro the planner writes after every run, with proposed changes (below) |
 | Proposals sweep | `.claude/chain/proposals.py`, the `chain-sweep` skill, the ledger `docs/chain/proposals.md` | Every 5 runs: the retros' proposals tallied in a ledger, the open ones ranked by count (below) |
 | Nit patterns | `.claude/chain/nits.py` (`make nits`), `pr-ready` step 3, `docs/review/` | Every review nit tagged with a pattern in its branch's nits file; a pattern at 3 PRs is due for the user's decision (below) |
-| Approval | `.claude/chain/approve.py` (`make approve`), `.claude/hooks/approve-gate.py` | The arguments of one run: the planner writes them as pending, the user approves them with `! make approve` (the hook refuses it from Claude's tools), the preflight checks and takes the approval (Starting the workflow, below) |
+| Approval | `.claude/chain/approve.py` (`make approve`), `.claude/hooks/approve-gate.py` | The arguments of one run: the planner writes them as pending, the user approves them with `! make approve` in the main checkout (the hook refuses the usual forms of it from Claude's tools), the preflight checks and takes the approval (Starting the workflow, below) |
 | Push gate | `.claude/hooks/push-gate.py` | Refuses merges, pushes to `main` and remote branch deletion in every session; more while the chain runs |
 | Result check | `.claude/chain/result_check.py` | What a chain branch may hold, read from git's data alone: ancestry, protected paths, submodules, links and modes, files that act on checkout or in a build, path names, size, branch name, and with `--brief-commit` the brief pin. The push gate runs it on every push while `APRON_CHAIN=1` (set only by the stage 3 launcher, not built); the planner runs it before publishing (Safety) |
 | Chain hook (stage 3, not built yet) | `.claude/hooks/chain-stop.py` *(planned)* (SessionStart and PreToolUse) | While the chain runs: STOP and `stop` label checks, write refusals |
@@ -907,7 +910,10 @@ The brief is pinned in every stage (security review of the validator, L3):
   commit. So
   neither the builder nor a fixer can change the checklist it is
   checked by: changing a brief means a new commit and a new run.
-  In stage 3 nobody approves the arguments (see Open points).
+  In stage 3 nobody approves the arguments (see Open points), so the
+  preflight's approval check needs a path of its own then (an approval
+  given when the slice is queued, or the check replaced), decided with
+  the stage 3 launcher.
 
 Every item here is in place before stage 3; stages 1 and 2 run with you
 there. From the BACKLOG item's Safety list and this design's security
@@ -1168,19 +1174,25 @@ From lightest to heaviest:
   python3 -I -B .claude/chain/approve.py pending --worktree <worktree> --args <file>
   ```
 
-  It shows them and asks the user to type `! make approve` (`make approve
-  WT=<worktree>` when more than one worktree has pending arguments). That
-  command prints the arguments and makes them the approved ones, in the
-  worktree's git directory. Typed with `!`, it is the user's own command,
-  which runs no PreToolUse hook; `.claude/hooks/approve-gate.py` refuses
-  it, and any write to the approved file, from Claude's own tools. The
-  planner starts the run once the user has approved. The preflight takes
-  the approval (`approve.py check`): arguments that differ from the
-  approved ones stop the run before any agent, naming each difference,
-  and a match moves the approval into the run's `out`, so the next run
-  needs a new one. The script prints the sha256 of the approved
-  arguments, which the workflow compares with its own: a runner that
-  changed the command can't pass either.
+  It shows them with the sha256 `pending` prints, and asks the user to
+  type `! make approve` in the main checkout (`make approve
+  WT=<worktree>` when more than one worktree has pending arguments); it
+  refuses to run in a linked worktree, whose Makefile and `approve.py`
+  are a branch's, which a builder may have changed. That command prints
+  the arguments and the same sha256, and makes them the approved ones,
+  in the worktree's git directory. Typed with `!`, it is the user's own
+  command, which runs no PreToolUse hook. `.claude/hooks/approve-gate.py`
+  refuses the usual forms of it from Claude's own tools (its docstring
+  lists them, and what it doesn't see), and Write and Edit on the
+  approved file: it stops a planner that skips the user's go, not one
+  set on getting past it. The planner starts the run once the user has
+  approved. The preflight takes the approval (`approve.py check`):
+  arguments that differ from the approved ones stop the run before any
+  agent, naming each difference, and a match moves the approval into
+  the run's `out`, so the next run needs a new one. The script prints
+  the sha256 of the approved arguments, which the workflow compares
+  with its own, so a runner that changed the arguments in the command
+  stops there.
 
   Right before starting it, after the go, the planner checks govulncheck
   is clean, in the slice's worktree:

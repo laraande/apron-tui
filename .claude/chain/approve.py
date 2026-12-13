@@ -8,23 +8,26 @@ preflight checks, written by the user and not by the planner:
   pending --worktree W --args FILE
       The planner, before asking for the go: writes the arguments object
       (JSON in FILE) as the worktree's pending arguments, and removes an
-      approval given earlier, which a new object replaces. Prints them.
+      approval given earlier, which a new object replaces. Prints them
+      and their short sha256, which `approve` prints too.
   approve [--worktree W]
       The user, as `! make approve` (a command typed with `!` runs no
       PreToolUse hook; .claude/hooks/approve-gate.py refuses it from
       Claude's own tools): prints the pending arguments and makes them the
       approved ones. Without --worktree, the one worktree of this
-      repository that has pending arguments.
-  check --worktree W --args JSON --out O [--again yes]
-      The preflight: the run's arguments must be the approved ones. On a
-      match it moves the approval into O (approved-args.json), so it serves
-      one run, and prints APPROVED=<sha256>, which the workflow compares
-      with the sha256 of its own arguments (a runner that retyped the
-      command can't pass). A difference is exit 3, naming each argument
-      that differs. --again yes (the workflow's "preflight again", after a
-      relay that lost part of the first preflight's output, which exited 0
-      and so took the approval): with no approval left, the newest
-      approval an earlier out directory under the same prefix took, once.
+      repository that has pending arguments. Typed in the main checkout:
+      it refuses to run in a linked worktree, whose Makefile and scripts
+      are a branch's (a builder may have changed them).
+  check --worktree W --args JSON --out O [--again DIR]
+      The preflight, last of its checks: the run's arguments must be the
+      approved ones. On a match it moves the approval into O
+      (approved-args.json), so it serves one run, and prints
+      APPROVED=<sha256>, which the workflow compares with the sha256 of
+      its own arguments. A difference is exit 3, naming each argument that
+      differs. --again DIR (the workflow's "preflight again", after a
+      relay that lost part of the first preflight's output; DIR is the out
+      directory that first preflight printed): with no approval left, the
+      one DIR took, if it holds these arguments, once.
 
 The files live in the worktree's own git directory (`git rev-parse
 --absolute-git-dir`): outside the tree, so the worktree stays clean, and
@@ -36,15 +39,16 @@ Exit codes: 0 done, 2 usage or an unreadable file, 3 refused.
 """
 
 import argparse
-import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
 PENDING = "chain-args-pending.json"
 APPROVED = "chain-args-approved.json"
+CLAIMED = "chain-args-claimed.json"  # an approval check is taking
 TAKEN = "approved-args.json"  # in the run's out directory
 AGAIN = "approved-args.again"  # marks a taken approval the rerun used
 
@@ -59,6 +63,25 @@ def git_dir(worktree):
     if r.returncode != 0:
         raise OSError("not a git worktree: %s (%s)" % (worktree, r.stderr.strip()))
     return r.stdout.strip()
+
+
+def linked(cwd):
+    """Whether cwd is in a linked worktree (its git dir is not the common one)."""
+    r = subprocess.run(["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-dir"],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        raise OSError("not in a git checkout: %s (%s)" % (cwd, r.stderr.strip()))
+    own, common = (os.path.realpath(x) for x in r.stdout.split("\n")[:2])
+    return own != common
+
+
+def read_plain(path):
+    """A file's JSON, refusing a link: approve and check read a file only
+    this script wrote, never one a link points at that Claude can edit."""
+    st = os.lstat(path)
+    if os.path.islink(path) or st.st_nlink > 1:
+        raise Refused("%s is a link; approve.py writes it itself" % path)
+    return read_json(path)
 
 
 def worktrees(cwd):
@@ -126,11 +149,13 @@ def pending(worktree, args_file):
     write(os.path.join(d, PENDING), text)
     if os.path.exists(os.path.join(d, APPROVED)):
         os.remove(os.path.join(d, APPROVED))
-    print("pending slice-build arguments for %s:\n%s" % (worktree, show(json.loads(text))))
+    print("pending slice-build arguments for %s:\n%s\nsha256 %s" % (worktree, show(json.loads(text)), sha256(text)[:12]))
     print("to approve them for one run, the user types: ! make approve")
 
 
 def approve(worktree, cwd):
+    if linked(cwd):
+        raise Refused("run make approve in the main checkout, not in a linked worktree (its Makefile and approve.py are a branch's)")
     if worktree:
         found = [worktree]
     else:
@@ -150,10 +175,32 @@ def approve(worktree, cwd):
     p = os.path.join(d, PENDING)
     if not os.path.exists(p):
         raise Refused("%s has no pending slice-build arguments" % found[0])
-    args = read_json(p)
-    text = canonical(args)
-    os.replace(p, os.path.join(d, APPROVED))
+    text = canonical(read_plain(p))
+    write(os.path.join(d, APPROVED), text)
+    os.remove(p)
     print("approved for one slice-build run, in %s:\n%s\nsha256 %s" % (found[0], show(json.loads(text)), sha256(text)[:12]))
+
+
+RUN_DIR = re.compile(r"-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}")  # slice-build.js's shape of an out directory
+
+
+def take(d, out, given, text):
+    """Moves the approval in git dir d into out when it holds the given
+    arguments: claimed by a rename inside d first (one check takes it),
+    then written to out (which may be on another file system) and removed."""
+    a, c = os.path.join(d, APPROVED), os.path.join(d, CLAIMED)
+    os.replace(a, c)
+    try:
+        approved = read_plain(c)
+        if canonical(approved) != text:
+            diff = differences(approved, given) or ["a value differs in type (true and 1, 1.0 and 1)"]
+            raise Refused("the run's arguments are not the approved ones (the planner shows the new ones, writes them " +
+                          "with approve.py pending, and the user approves them with ! make approve):\n  " + "\n  ".join(diff))
+        write(os.path.join(out, TAKEN), text)
+    except BaseException:
+        os.replace(c, a)
+        raise
+    os.remove(c)
 
 
 def check(worktree, args_json, out, again):
@@ -161,30 +208,23 @@ def check(worktree, args_json, out, again):
     text = canonical(given)
     if not os.path.isdir(out):
         raise OSError("no out directory: " + out)
-    a = os.path.join(git_dir(worktree), APPROVED)
-    if os.path.exists(a):
-        approved = read_json(a)
-        diff = differences(approved, given)
-        if diff:
-            raise Refused("the run's arguments are not the approved ones (the planner shows the new ones, writes them " +
-                          "with approve.py pending, and the user approves them with ! make approve):\n  " + "\n  ".join(diff))
-        os.replace(a, os.path.join(out, TAKEN))
-        print("APPROVED=" + sha256(canonical(approved)))
+    d = git_dir(worktree)
+    if os.path.lexists(os.path.join(d, APPROVED)):
+        take(d, out, given, text)
+        print("APPROVED=" + sha256(text))
         return
     if again:
         prefix = given.get("out")
-        if not isinstance(prefix, str) or not prefix:
-            raise Refused("no approved arguments for %s, and no out prefix to look under" % worktree)
-        here = os.path.realpath(out)
-        taken = sorted(p for p in glob.glob(glob.escape(prefix) + "-*/" + TAKEN)
-                       if os.path.realpath(os.path.dirname(p)) != here)
-        if taken:
-            last = taken[-1]  # the names sort by their UTC time
-            mark = os.path.join(os.path.dirname(last), AGAIN)
-            if not os.path.exists(mark) and canonical(read_json(last)) == text:
-                write(mark, out)
-                print("APPROVED=" + sha256(text))
-                return
+        first = os.path.realpath(again)
+        ok = (isinstance(prefix, str) and prefix and os.path.isdir(again) and first != os.path.realpath(out) and
+              os.path.dirname(first) == os.path.realpath(os.path.dirname(prefix)) and
+              os.path.basename(first).startswith(os.path.basename(prefix)) and
+              RUN_DIR.fullmatch(os.path.basename(first)[len(os.path.basename(prefix)):]))
+        last, mark = os.path.join(first, TAKEN), os.path.join(first, AGAIN)
+        if ok and os.path.exists(last) and not os.path.lexists(mark) and canonical(read_plain(last)) == text:
+            write(mark, out)
+            print("APPROVED=" + sha256(text))
+            return
     raise Refused("no approved arguments for %s: the planner writes them (approve.py pending) and the user " % worktree +
                   "approves them with ! make approve; an approval serves one run")
 
@@ -201,7 +241,7 @@ def main(argv=None):
     s.add_argument("--worktree", required=True)
     s.add_argument("--args", required=True, help="the arguments object, as JSON")
     s.add_argument("--out", required=True)
-    s.add_argument("--again", choices=["yes", "no"], default="no")
+    s.add_argument("--again", default="", help="the out directory the first preflight printed")
     a = p.parse_args(argv)
     try:
         if a.cmd == "pending":
@@ -209,7 +249,7 @@ def main(argv=None):
         elif a.cmd == "approve":
             approve(a.worktree, os.getcwd())
         else:
-            check(a.worktree, a.args, a.out, a.again == "yes")
+            check(a.worktree, a.args, a.out, a.again)
     except Refused as e:
         print("approve: " + str(e), file=sys.stderr)
         return 3

@@ -26,7 +26,7 @@ help:
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
-	@echo "make approve              you, typed as ! make approve: approve the slice-build arguments the planner wrote, for one run"
+	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
@@ -89,8 +89,10 @@ worktree:
 
 # The user approves the slice-build arguments the planner wrote, for one
 # run (.claude/chain/approve.py; docs/CHAIN.md, "Starting the workflow").
-# Typed as `! make approve`, so it runs as the user's command:
-# .claude/hooks/approve-gate.py refuses it from Claude's own tools. WT
+# Typed as `! make approve` in the main checkout (approve.py refuses a
+# linked worktree, whose copies are a branch's), so it runs as the
+# user's command: .claude/hooks/approve-gate.py refuses the usual forms
+# of it from Claude's own tools. WT
 # reaches the script through the environment, never pasted into the recipe.
 approve: export AP_WT = $(if $(filter command line,$(origin WT)),$(WT))
 approve:

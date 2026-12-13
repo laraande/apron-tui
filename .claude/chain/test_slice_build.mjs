@@ -460,15 +460,17 @@ for (const [name, a, script, want] of cases) {
       // R103: the rex check reads the brief and the branch against base.
       if (!c.includes("gates.py\" --worktree '/w/wt' --check-env --brief '/w/wt/docs/briefs/M2.3e.md' --base \"$B\" && ")) probs.push('preflight: check-env without the brief and base')
       if (c.indexOf('B=$(git rev-parse') > c.indexOf('--check-env')) probs.push('preflight: check-env before base is resolved')
-      // The approval: the run's own arguments, from the fresh tools copy, before anything else is checked.
-      const ap = 'tar -x -C "$O/tools" && python3 -I -B "$O/tools/.claude/chain/approve.py" check --worktree \'/w/wt\' --args \'' +
-        canon(Object.assign({}, base, { from: 'gates' })) + '\' --out "$O" && python3 -I -B "$O/tools/.claude/chain/gates.py"'
-      if (!c.includes(ap)) probs.push('preflight: no approval check of the run\'s arguments right after the tools copy')
+      // The approval: the run's own arguments, last (a stop on anything
+      // else keeps it), with approve.py from origin/main, not toolsRev.
+      const ap = 'esac; } && git show "$M:.claude/chain/approve.py" > "$O/approve.py" && python3 -I -B "$O/approve.py" check --worktree \'/w/wt\' --args \'' +
+        canon(Object.assign({}, base, { from: 'gates' })) + '\' --out "$O" && echo "PREFLIGHT=end"'
+      if (!c.endsWith(ap)) probs.push('preflight: no approval check of the run\'s arguments at the end, from origin/main')
       if (/--again/.test(c)) probs.push('preflight: the first run passes --again')
       continue
     }
     if (label === 'preflight again') {
-      if (!/approve\.py" check --worktree '\/w\/wt' --args '[^']*' --out "\$O" --again yes && /.test(c)) probs.push('preflight again: no --again yes')
+      // the out directory the first run printed, and only it
+      if (!c.includes("--out \"$O\" --again '" + OUT + "' && echo")) probs.push('preflight again: no --again with the first run\'s out')
       continue
     }
     const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
