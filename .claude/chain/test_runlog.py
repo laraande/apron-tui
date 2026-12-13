@@ -1673,6 +1673,31 @@ class AuditTest(Base):
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), [], c)
 
+    def test_heredoc_in_a_substitution_ends_at_its_closer(self):
+        # BACKLOG Bugs "The run audit misreads a heredoc inside a command
+        # substitution": in $( or backquotes, bash 3.2 ends the body at a
+        # line that starts with the word and the closer (the rest of that
+        # line is commands, and the closer ends every heredoc still open in
+        # that substitution), and gives a heredoc whose substitution closes
+        # on its opener's line no body. Each case checked with bash 3.2: the
+        # push runs.
+        push = "git push origin HEAD"
+        for c in ["x=$(cat <<EOF\nbody\nEOF)\n" + push, "x=`cat <<EOF\nbody\nEOF`\n" + push,
+                  "x=$(cat <<-EOF\n\tbody\n\tEOF)\n" + push, "x=$(cat <<'EOF'\nbody\nEOF)\n" + push,
+                  "x=$(echo $(cat <<EOF\nbody\nEOF))\n" + push,
+                  "x=$(cat <<EOF\nbody\nEOF) && " + push, "x=`cat <<EOF\nbody\nEOF` && " + push,
+                  "x=$(cat <<A <<B\na\nA)\nb\nB\n" + push,
+                  "echo $(cat <<EOF)\n" + push + "\nEOF", "echo $(cat <<EOF )\n" + push + "\nEOF",
+                  "echo `cat <<EOF `\n" + push + "\nEOF",
+                  # An exact end line inside the substitution still ends it.
+                  "x=$(cat <<EOF\nbody\nEOF\n)\n" + push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c)
+        # Outside a substitution, EOF) is body: the push is too.
+        for c in ["cat <<EOF\nEOF)\n%s\nEOF" % push, "(cat <<EOF\nEOF)\n%s\nEOF\n)" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+
     def test_heredoc_word_reading_hides_no_command(self):
         # Bash 3.2 runs the push after each of these (checked): a << that
         # starts no heredoc here (in backticks, arithmetic or ${...}, or a

@@ -302,25 +302,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   a word it can't read exactly), or refuse a command whose heredoc word
   isn't plain.
 
-### The run audit misreads a heredoc inside a command substitution
-
-- **Kind:** bug
-- **What goes wrong:** when a heredoc opens inside `$(...)` or
-  backquotes, bash ends its body at a line that starts with the word
-  followed by the closer (`EOF)`, ``EOF` ``), and gives it no body when
-  the closer is on the opener's line (`echo $(cat <<EOF)`). The audit
-  waits for a bare `EOF` line, so it drops the commands after the real
-  end as body (`x=$(cat <<EOF` / `body` / `EOF)` / `git push`).
-- **Where seen:** the code review of `fix/audit-heredoc-ends`
-  (2026-12-13, finding 9), on code already in `main`; checked with
-  bash 3.2, not seen in a run.
-- **Severity:** low: the audit is a tripwire after the run, and the
-  form is rare in agents' commands.
-- **Fix:** a hand PR (`.claude/chain/audit_run.py`): when an opener is
-  inside an open `$(` or backquote, end the body at a line that starts
-  with the word and the closer, and give a heredoc whose substitution
-  closes on its own line no body.
-
 ### A failed write inside a server's `retry_after` wait skips the wait
 
 - **Kind:** bug

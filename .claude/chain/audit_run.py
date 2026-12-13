@@ -364,25 +364,42 @@ def _strip_heredocs(cmd, body=None):
     their close, nested parentheses and quotes counted; or to the line's
     end, but a $[ that doesn't close on its line), or in a parameter
     expansion closed on its line (${s#<<X}); a comment at a #
-    that starts a word outside quotes, to the end of its line. body: a list
-    to get the numbers of the body lines (the secrets check's)."""
-    lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
+    that starts a word outside quotes, to the end of its line. A heredoc
+    opened in a $( or backquote (outside quotes; nested ones and the
+    parentheses in $( counted) also ends at a line that starts with its
+    word and that substitution's closer, as in bash 3.2 (EOF) or EOF`,
+    after leading tabs for <<-), which ends every heredoc still open in
+    the substitution, the rest of the line from the closer read as
+    commands; one whose substitution closes on its opener's line has no
+    body (echo $(cat <<EOF)). body: a list to get the numbers of the body
+    lines (the secrets check's)."""
+    lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], (), False, False, 0, False
+    subs, fid, rest = (), 0, None  # open substitutions: (closer, depth, id)
     while n < len(lines):
-        line = lines[n]
-        if ends and not sq and not dq:
-            word, quoted, dash = ends[0]
-            if not joined and (line.lstrip("\t") if dash else line) == word:
-                ends.pop(0)
+        line = lines[n] if rest is None else rest
+        if ends and not sq and not dq and rest is None:
+            word, quoted, dash, frame = ends[0]
+            text = line.lstrip("\t") if dash else line
+            if not joined and text == word:
+                ends = ends[1:]
+            elif not joined and frame and text.startswith(word + frame[0]):
+                # Bash ends a heredoc in $( or ` at a line that starts
+                # with its word and the closer; the closer ends every
+                # heredoc still open in that substitution, and the rest of
+                # the line, from the closer, is commands.
+                ends = tuple(e for e in ends if e[3] != frame)
+                rest = text[len(word):]
+                continue
             else:
                 if body is not None:
                     body.append(n)
                 joined = not quoted and _odd_backslashes(line)
             n += 1
             continue
-        joined, kept, i, snaps, hst = False, [], 0, [], None
+        joined, kept, i, snaps, hst, rest = False, [], 0, [], None, None
         while i < len(line):
             ch = line[i]
-            snaps.append((i, len(kept), len(ends), sq, dq))
+            snaps.append((i, len(kept), ends, sq, dq, subs))
             if len(snaps) > 2 * SNAPS_KEPT:
                 del snaps[:-SNAPS_KEPT]
             cont = ch == "\\" and not sq and i == len(line) - 1
@@ -397,8 +414,8 @@ def _strip_heredocs(cmd, body=None):
                 n += 1
                 back = min(_cut_start(line, len(line) - 1), (snaps[-8] if len(snaps) >= 8 else snaps[0])[0])
                 at = bisect.bisect_right(snaps, back, key=lambda x: x[0]) - 1
-                i, k, e, sq, dq = snaps[max(at, 0)]
-                del kept[k:], ends[e:], snaps[max(at, 0):]
+                i, k, ends, sq, dq, subs = snaps[max(at, 0)]
+                del kept[k:], snaps[max(at, 0):]
                 line = line[:-1] + (lines[n] if n < len(lines) else "")
                 continue
             if ch == "\\" and not sq:
@@ -431,6 +448,21 @@ def _strip_heredocs(cmd, body=None):
                     kept.append("<<<")
                     i += 3
                     continue
+                if line.startswith("$(", i) or (ch == "`" and not (subs and subs[-1][0] == "`")):
+                    fid += 1
+                    subs += ((")" if ch == "$" else "`", 0, fid),)
+                    kept.append(line[i:i + 1 + (ch == "$")])
+                    i += 1 + (ch == "$")
+                    continue
+                if subs and subs[-1][0] == ")" and ch in "()" and (ch == "(" or subs[-1][1]):
+                    closer, depth, f = subs[-1]
+                    subs = subs[:-1] + ((closer, depth + (1 if ch == "(" else -1), f),)
+                elif subs and ch == subs[-1][0]:
+                    # A substitution closed on the line its heredocs
+                    # opened on gives them no body.
+                    closer, _, f = subs[-1]
+                    subs = subs[:-1]
+                    ends = tuple(e for e in ends if e[3] != (closer, f))
                 st, hst = hst, None
                 h = _heredoc(line, i, st) if ch == "<" else None
                 if h and h[0] is CUT:
@@ -445,7 +477,8 @@ def _strip_heredocs(cmd, body=None):
                     h = None
                 if h:
                     word, quoted, dash, end = h
-                    ends.append((word, quoted, dash))
+                    frame = (subs[-1][0], subs[-1][2]) if subs else None
+                    ends += ((word, quoted, dash, frame),)
                     kept.append(line[i:end])
                     i = end
                     continue
