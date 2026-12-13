@@ -654,12 +654,17 @@ def long_opt(a, name, shortest):
     return len(k) >= shortest and name.startswith(k)
 
 
-# rebase's short options that take a value: -x, -s and -X take the rest of
-# the word or the next one; -C's value is the rest of the word (its next
-# word is read as an argument, as before); -S and -r take only the rest.
-REBASE_NEXT_VALUED = "xsX"
+# rebase's short options that take a value: -x, -s, -X and -C take the rest
+# of the word or the next one; -S and -r take only the rest (their value is
+# optional: skipping the next word would hide a branch).
+REBASE_NEXT_VALUED = "xsXC"
 REBASE_ATTACHED = "xsXCSr"
-REBASE_LONG_VALUED = ("--onto", "--strategy", "--strategy-option")
+# rebase's long options whose value is required, so may be the next word,
+# with the shortest prefix git 2.56 takes for each (--strateg is ambiguous,
+# --strategy-option's needs --strategy-); --exec is read on its own. Never
+# an option whose value is optional (--gpg-sign, --rebase-merges).
+REBASE_LONG_VALUED = (("--onto", 3), ("--strategy", 10), ("--strategy-option", 11), ("--whitespace", 3),
+                      ("--empty", 4), ("--trailer", 3))
 
 
 def rebase_args(sargs):
@@ -667,7 +672,9 @@ def rebase_args(sargs):
     not options or their values. -x may be attached (-xcmd), end a cluster
     (-ix cmd) or follow it (-mxcmd); --exec takes a unique prefix (--ex: git
     2.56's --e is ambiguous with --edit-todo and --empty), with or without
-    =cmd. -Sx and -rx give -S and -r their own value."""
+    =cmd. -Sx and -rx give -S and -r their own value. The value of a long
+    option in REBASE_LONG_VALUED (by its prefix) or of -C, -s or -X is not an
+    argument, attached or the next word."""
     execs, out, i = [], [], 0
     while i < len(sargs):
         w = sargs[i]
@@ -680,7 +687,7 @@ def rebase_args(sargs):
                 elif nxt is not None:
                     execs.append(nxt)
                     i += 1
-            elif k in REBASE_LONG_VALUED and not eq:
+            elif not eq and any(long_opt(k, name, n) for name, n in REBASE_LONG_VALUED):
                 i += 1
         elif w.startswith("-") and len(w) > 1:
             for j, ch in enumerate(w[1:], 2):
