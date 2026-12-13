@@ -118,4 +118,22 @@ table+.key,.quiet+.key{margin-top:8px} /* the plan's .key sits under a heading; 
 .rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
 .rec dt{color:var(--mut);font-size:14px;padding-top:1px}
 .rec dd{margin:0}
+.scroll{overflow-x:auto}
+.roi table th small{font-weight:400}
+.miss{font-style:normal;color:light-dark(#9a3412,#fdba74);background:light-dark(#f8e6dc,#2a1f19);border-radius:4px;padding:0 4px}
+td.miss{padding:5px 8px}
+.roi h3{font-size:16px;margin:18px 0 4px}
+.roi .key{margin:8px 0 18px}
+.roi-chart{display:block;width:100%;max-width:760px;height:auto;font:11px system-ui,sans-serif;fill:var(--mut)}
+.roi-chart line{stroke:var(--line)}
+.roi-chart .hit{fill:transparent}
+.roi-chart g:hover .hit{fill:var(--line);fill-opacity:.4}
+.roi-product{fill:var(--acc);background:var(--acc)}
+.roi-tooling{fill:var(--mut);background:var(--mut)}
+.roi-docs{fill:light-dark(#c3c6cb,#53575e);background:light-dark(#c3c6cb,#53575e)}
+.roi-green{fill:light-dark(#5f9a6e,#5c9c6c);background:light-dark(#5f9a6e,#5c9c6c)}
+.roi-decision{fill:light-dark(#9da1a9,#6b6f77);background:light-dark(#9da1a9,#6b6f77)}
+.roi-chain{fill:light-dark(#b8665f,#c27a72);background:light-dark(#b8665f,#c27a72)}
+.how{padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
 </style>{{end}}

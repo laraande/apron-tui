@@ -12,6 +12,10 @@ name: Pages
 #                 https://<owner>.github.io/<repo>/mockups/  (the list, with
 #                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
+#                 https://<owner>.github.io/<repo>/health.html  (the repo's health, from the
+#                                     nightly numbers in data/health/, and health/<review>.html)
+#                 https://<owner>.github.io/<repo>/roi.html  (tooling ROI, from data/roi/,
+#                                     which `make roi` pushes from the maintainer's machine)
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan and mockups)
 # A pull request gets a comment with its links (the journal, the plan, all
 # mockups, and the mockups it adds, changes or removes), updated on each push; its

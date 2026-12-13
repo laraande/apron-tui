@@ -37,6 +37,10 @@
 #                        measure replaces an earlier one
 #   PAGES_HEALTH_MAIN    set when main's tool draws the health page: it
 #                        gets main's docs/health
+# The site's data/ keeps what the pages are drawn from between runs:
+# data/health/ (above), data/ci-jobs.json (above) and data/roi/, the
+# tooling ROI numbers that .github/scripts/roi-push.sh pushes from the
+# maintainer's machine (`make roi`); main's tool draws roi.html from them.
 #   PAGES_CHANGES        a preview publish: the pull request's changes to
 #                        docs/mockups (GitHub's pull request files:
 #                        filename, status, previous_filename), kept as

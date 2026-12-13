@@ -1,0 +1,30 @@
+{
+  "product": ["internal/", "cmd/"],
+  "product_exclude": ["internal/archtest/"],
+  "tooling": [
+    ".claude/",
+    ".github/",
+    "tools/",
+    "handcheck/",
+    "lint/",
+    "Makefile",
+    "internal/archtest/",
+    "docs/chain/",
+    "docs/CHAIN*.md",
+    "docs/review/",
+    "docs/reviews/",
+    "docs/health/",
+    "docs/journal/",
+    "docs/HANDCHECK.md",
+    "MAINTAINING.md",
+    "CONTRIBUTING.md",
+    "CLAUDE.md"
+  ],
+  "product_types": ["feat", "fix", "refactor", "test"],
+  "product_scopes": [
+    "ui", "client", "store", "proto", "auth", "login", "tail", "render",
+    "sanitize", "keys", "check", "config", "persist", "debuglog", "notify",
+    "apron-tui"
+  ],
+  "product_title_prefixes": ["M0", "M1"]
+}

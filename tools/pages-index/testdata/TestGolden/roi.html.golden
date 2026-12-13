@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui tooling ROI</title>
+<style>
+ 
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.top h1{margin:0}
+.repo{font-size:15px;font-weight:500}
+.lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
+.banner a{text-decoration-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.inc{border-top:2px solid var(--ink);padding:12px 0 18px}
+.inc>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.id{font:600 15px ui-monospace,Menlo,monospace}
+.scope{margin:4px 0 0;color:var(--mut);max-width:80ch}
+.tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.done{border-color:var(--ok);color:var(--ok)}
+.tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
+.wrap>h2{font-size:19px;margin:24px 0 6px}
+.prs{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;padding:0;list-style:none;font-size:14px}
+.prs li{color:var(--mut)}
+.prs a{color:var(--ink);font-variant-numeric:tabular-nums}
+.prs li.off{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
+.key span{border:1px dashed var(--mut);border-radius:6px;padding:0 6px}
+.mock{font-size:14px;font-weight:500}
+.links{display:block;font-size:14px}
+.slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.slices li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.slices .name{font-weight:500}
+.slices .detail{flex-basis:100%;color:var(--mut)}
+.slices .detail summary{cursor:pointer}
+.slices .detail p{margin:6px 0 0}
+.mocks{max-width:820px}
+aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+aside h2{font-size:17px;margin:0 0 8px}
+aside ul{margin:0;padding-left:18px}
+aside p{margin:0;color:var(--mut);font-size:14px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mut)}
+.nav{font-size:15px;margin:-16px 0 24px}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+.crumbs .sep{margin:0 8px}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
+.day{border-top:2px solid var(--ink);padding:12px 0 18px}
+.day.today{border:2px solid var(--acc);border-radius:12px;padding:16px 18px;background:var(--card);margin-bottom:24px}
+.day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.day h2 .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.now{margin:8px 0 4px;font-weight:500}
+.day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
+.day dt{color:var(--mut);font-size:14px;padding-top:2px}
+.day dd{margin:0}
+.day dd ul{margin:0;padding-left:18px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.chips li{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px}
+.chips li.off{border-style:dashed;border-color:var(--mut)}
+.quiet{color:var(--mut);margin:8px 0 0}
+.ok{color:var(--ok)}
+.bad{color:light-dark(#b3261e,#ff8a80)}
+.note{border-left:3px solid var(--acc);padding:6px 12px;margin-top:12px;background:light-dark(#fff,#202226);border-radius:0 6px 6px 0}
+.note h3{font-size:16px;margin:0}
+.note h4{font-size:14px;margin:10px 0 2px}
+.note p,.note ul{margin:4px 0 0}
+.note small{color:var(--mut)}
+.month h2{font-size:17px;margin:18px 0 6px}
+.month ul{list-style:none;margin:0;padding:0;font-size:14px}
+.month li{padding:3px 0;border-bottom:1px solid var(--line)}
+.months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
+.months a[rel=prev]{margin-left:auto}
+.day h2 a.self{color:inherit;text-decoration:none}
+.day h2 a.self:hover{text-decoration:underline}
+.day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
+.archive li{padding:2px 0}
+.plan-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
+.plan-slices{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--mut)}
+.plan-slices b{color:var(--ink);font-weight:600}
+.plan-slices .st-done{color:var(--ok)}
+.plan-slices .st-now{color:light-dark(#b23c00,var(--acc))}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+table+.key,.quiet+.key{margin-top:8px}  
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
+.scroll{overflow-x:auto}
+.roi table th small{font-weight:400}
+.miss{font-style:normal;color:light-dark(#9a3412,#fdba74);background:light-dark(#f8e6dc,#2a1f19);border-radius:4px;padding:0 4px}
+td.miss{padding:5px 8px}
+.roi h3{font-size:16px;margin:18px 0 4px}
+.roi .key{margin:8px 0 18px}
+.roi-chart{display:block;width:100%;max-width:760px;height:auto;font:11px system-ui,sans-serif;fill:var(--mut)}
+.roi-chart line{stroke:var(--line)}
+.roi-chart .hit{fill:transparent}
+.roi-chart g:hover .hit{fill:var(--line);fill-opacity:.4}
+.roi-product{fill:var(--acc);background:var(--acc)}
+.roi-tooling{fill:var(--mut);background:var(--mut)}
+.roi-docs{fill:light-dark(#c3c6cb,#53575e);background:light-dark(#c3c6cb,#53575e)}
+.roi-green{fill:light-dark(#5f9a6e,#5c9c6c);background:light-dark(#5f9a6e,#5c9c6c)}
+.roi-decision{fill:light-dark(#9da1a9,#6b6f77);background:light-dark(#9da1a9,#6b6f77)}
+.roi-chain{fill:light-dark(#b8665f,#c27a72);background:light-dark(#b8665f,#c27a72)}
+.how{padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="./">apron-tui</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Tooling ROI</span></nav>
+<header class="top"><h1>Tooling ROI</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
+<p class="lede">Whether the tooling pays for itself: how many product pull requests a week brings, what each costs in tokens and prompts, and how much of the spend goes to the tooling itself. The newest day measured: 2026-12-03.</p>
+<main class="roi">
+<h2>Week by week</h2>
+<div class="scroll">
+<table><thead><tr><th>Measure</th><th class="n">Target</th><th class="n">30 Nov–6 Dec<br><small>3 days</small></th><th class="n">23–29 Nov<br><small>1 day</small></th></tr></thead><tbody>
+<tr><td>Product PRs merged per day</td><td class="n">≥ 6</td><td class="n">7.0</td><td class="n miss">0.0</td></tr>
+<tr><td>Cost units per product PR</td><td class="n">≤ 12M</td><td class="n">9.4M</td><td class="n">—</td></tr>
+<tr><td>Tooling share of spend</td><td class="n">≤ 25%</td><td class="n">23%</td><td class="n miss">95%</td></tr>
+<tr><td>Chain runs green</td><td class="n">≥ 50%</td><td class="n miss">4 of 9 (44%)</td><td class="n miss">0 of 1 (0%)</td></tr>
+<tr><td>Chain-caused stops per run</td><td class="n">≤ 0.2</td><td class="n miss">0.22</td><td class="n miss">1.00</td></tr>
+<tr><td>User prompts per product PR</td><td class="n">≤ 15</td><td class="n">7.5</td><td class="n">—</td></tr>
+<tr><td>Tooling PRs that fix tooling</td><td class="n">≤ 20%</td><td class="n miss">33%</td><td class="n miss">33%</td></tr>
+</tbody></table>
+</div>
+<p class="key">Weeks run Monday to Sunday, newest first; a week not measured in full says how many of its days were. A value that <em class="miss">misses its target</em> is marked. "—": nothing to divide by.</p>
+<h2>The last 28 days</h2>
+<h3>Merged pull requests by kind</h3>
+<svg class="roi-chart" viewBox="0 0 560 140" role="img" aria-label="Merged pull requests by kind, one bar a day; hover a bar for its numbers">
+<text x="0" y="10">9 PRs</text>
+<line x1="0" y1="120" x2="560" y2="120"/>
+<g><title>Sat 28 Nov: 0 product, 3 tooling, 1 docs</title><rect class="hit" x="443" y="16" width="14" height="104"/><rect class="roi-tooling" x="443" y="85.3" width="14" height="34.7"/><rect class="roi-docs" x="443" y="73.8" width="14" height="11.6"/></g>
+<g><title>Mon 30 Nov: 8 product, 1 tooling, 0 docs</title><rect class="hit" x="483" y="16" width="14" height="104"/><rect class="roi-product" x="483" y="27.6" width="14" height="92.4"/><rect class="roi-tooling" x="483" y="16" width="14" height="11.6"/></g>
+<g><title>Tue 1 Dec: 6 product, 2 tooling, 1 docs</title><rect class="hit" x="503" y="16" width="14" height="104"/><rect class="roi-product" x="503" y="50.7" width="14" height="69.3"/><rect class="roi-tooling" x="503" y="27.6" width="14" height="23.1"/><rect class="roi-docs" x="503" y="16" width="14" height="11.6"/></g>
+<g><title>Thu 3 Dec: 7 product, 0 tooling, 2 docs</title><rect class="hit" x="543" y="16" width="14" height="104"/><rect class="roi-product" x="543" y="39.1" width="14" height="80.9"/><rect class="roi-docs" x="543" y="16" width="14" height="23.1"/></g>
+<text x="63" y="136">9 Nov</text>
+<text x="203" y="136">16 Nov</text>
+<text x="343" y="136">23 Nov</text>
+<text x="483" y="136">30 Nov</text>
+</svg>
+<p class="key"><i class="roi-product"></i>product <i class="roi-tooling"></i>tooling <i class="roi-docs"></i>docs </p>
+<h3>Cost units by session kind</h3>
+<svg class="roi-chart" viewBox="0 0 560 140" role="img" aria-label="Cost units by session kind, one bar a day; hover a bar for its numbers">
+<text x="0" y="10">72.0M</text>
+<line x1="0" y1="120" x2="560" y2="120"/>
+<g><title>Sat 28 Nov: 0.0M product, 9.0M tooling, 0.5M docs</title><rect class="hit" x="443" y="16" width="14" height="104"/><rect class="roi-tooling" x="443" y="107" width="14" height="13"/><rect class="roi-docs" x="443" y="106.3" width="14" height="0.7"/></g>
+<g><title>Mon 30 Nov: 60.0M product, 10.0M tooling, 2.0M docs</title><rect class="hit" x="483" y="16" width="14" height="104"/><rect class="roi-product" x="483" y="33.3" width="14" height="86.7"/><rect class="roi-tooling" x="483" y="18.9" width="14" height="14.4"/><rect class="roi-docs" x="483" y="16" width="14" height="2.9"/></g>
+<g><title>Tue 1 Dec: 40.0M product, 30.0M tooling, 0.0M docs</title><rect class="hit" x="503" y="16" width="14" height="104"/><rect class="roi-product" x="503" y="62.2" width="14" height="57.8"/><rect class="roi-tooling" x="503" y="18.9" width="14" height="43.3"/></g>
+<g><title>Thu 3 Dec: 50.0M product, 5.0M tooling, 1.0M docs</title><rect class="hit" x="543" y="16" width="14" height="104"/><rect class="roi-product" x="543" y="47.8" width="14" height="72.2"/><rect class="roi-tooling" x="543" y="40.6" width="14" height="7.2"/><rect class="roi-docs" x="543" y="39.1" width="14" height="1.4"/></g>
+<text x="63" y="136">9 Nov</text>
+<text x="203" y="136">16 Nov</text>
+<text x="343" y="136">23 Nov</text>
+<text x="483" y="136">30 Nov</text>
+</svg>
+<p class="key"><i class="roi-product"></i>product <i class="roi-tooling"></i>tooling <i class="roi-docs"></i>docs </p>
+<h3>Chain runs by outcome</h3>
+<svg class="roi-chart" viewBox="0 0 560 140" role="img" aria-label="Chain runs by outcome, one bar a day; hover a bar for its numbers">
+<text x="0" y="10">4 runs</text>
+<line x1="0" y1="120" x2="560" y2="120"/>
+<g><title>Sat 28 Nov: 0 green, 0 stopped for a decision, 1 stopped by the chain</title><rect class="hit" x="443" y="16" width="14" height="104"/><rect class="roi-chain" x="443" y="94" width="14" height="26"/></g>
+<g><title>Mon 30 Nov: 1 green, 1 stopped for a decision, 0 stopped by the chain</title><rect class="hit" x="483" y="16" width="14" height="104"/><rect class="roi-green" x="483" y="94" width="14" height="26"/><rect class="roi-decision" x="483" y="68" width="14" height="26"/></g>
+<g><title>Tue 1 Dec: 2 green, 0 stopped for a decision, 2 stopped by the chain</title><rect class="hit" x="503" y="16" width="14" height="104"/><rect class="roi-green" x="503" y="68" width="14" height="52"/><rect class="roi-chain" x="503" y="16" width="14" height="52"/></g>
+<g><title>Thu 3 Dec: 1 green, 2 stopped for a decision, 0 stopped by the chain</title><rect class="hit" x="543" y="16" width="14" height="104"/><rect class="roi-green" x="543" y="94" width="14" height="26"/><rect class="roi-decision" x="543" y="42" width="14" height="52"/></g>
+<text x="63" y="136">9 Nov</text>
+<text x="203" y="136">16 Nov</text>
+<text x="343" y="136">23 Nov</text>
+<text x="483" y="136">30 Nov</text>
+</svg>
+<p class="key"><i class="roi-green"></i>green <i class="roi-decision"></i>stopped for a decision <i class="roi-chain"></i>stopped by the chain </p>
+<h2>How it is measured</h2>
+<ul class="how">
+<li><b>Cost units</b> weigh a session's tokens by their price next to an input token: input + 1.25 × cache writes + 0.1 × cache reads + 5 × output, over the session and its subagents, each message once.</li>
+<li><b>A pull request's kind</b> comes from its changed lines: product when it changes the product's code or tests (<code>internal/</code>, <code>cmd/</code>) and those lines are at least its tooling lines, or its title names a product scope (<code>fix(ui): …</code>); otherwise tooling (the chain, hooks, CI, tools, reviews and their docs) when its tooling lines are at least the rest; otherwise docs. A pull request counts on the day it merged.</li>
+<li><b>A session's kind</b> is the kind of the pull requests whose branches it names most; a session naming none is docs. A session counts, with its cost and prompts, on the day it started.</li>
+<li><b>A prompt</b> is a message the user typed, not a tool result, a <code>/clear</code>, a command's output or a notice from the harness.</li>
+<li><b>A chain run's outcome</b> is read from its retro: green when the outcome starts with "Green", stopped for a decision when it says the run needs a decision or the user, and otherwise stopped by the chain itself. A second retro of the same run is not counted again.</li>
+<li><b>Tooling PRs that fix tooling</b>: tooling pull requests whose title starts with <code>fix</code>.</li>
+</ul>
+<p class="quiet">The numbers come from the maintainer's machine, where the session transcripts and the chain's retros are: <code>make roi</code> measures the last 28 days and adds them to the site (only dates and counts, never any text). The exact rules: <a href="https://github.com/laraande/apron-tui/blob/main/tools/roi/main.go"><code>tools/roi</code></a>.</p>
+</main>
+</div>
+</body>
+</html>
