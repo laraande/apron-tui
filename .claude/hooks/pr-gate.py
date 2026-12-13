@@ -81,8 +81,9 @@ def closes_group(frame, stack, inside):
     inside[:] = [d for d in inside if d <= len(stack)]
 
 
-# A line ending in a backslash (strip_heredocs joins each such line to the
-# next, reading the joined line again, so their number is bounded).
+# A backslash at a line's end, escaped or not, so the count is an upper
+# bound (strip_heredocs joins each line ending in a lone one to the next,
+# reading the joined line again, so their number is bounded).
 BREAK = re.compile(r"\\\n")
 MAX_JOINS = 1000
 
@@ -508,9 +509,12 @@ def main():
     try:
         cmd = normalize(cmd)
     except ValueError as e:
-        # every line break joined with nothing between, as push-gate does,
-        # so a word split by one (`gh pr rea\` then `dy`) is seen
-        if MENTION.search(re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)):
+        # the raw text, and every line break joined with nothing between, as
+        # push-gate does: the join shows a word split by one (`gh pr rea\`
+        # then `dy`), the raw text a line after a comment's `\`, which joins
+        # nothing (`# x\` then `gh pr ready` would read `xgh`)
+        joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+        if MENTION.search(cmd) or MENTION.search(joined):
             block("could not parse the command (%s); refusing a command that may open or ready a PR." % e)
         return
     if not MENTION.search(cmd):

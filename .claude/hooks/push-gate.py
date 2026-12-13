@@ -719,9 +719,11 @@ def gate_bash(cmd, d, depth=0):
         cmd = pr_gate.strip_heredocs(cmd)
     except ValueError as e:
         # wider than the rule below: a hidden body may hold any git or gh
-        # call; every line break joined, so a word split by one is seen
-        cmd = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
-        if MENTION.search(cmd) or re.search(r"\b(push|merge)\b", cmd, re.IGNORECASE):
+        # call; the raw text and every line break joined, so a word split by
+        # one is seen, and so is a line after a comment's `\`, which joins
+        # nothing (`# x\` then `gh api ...` would read `xgh`)
+        joined = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", cmd)
+        if any(MENTION.search(t) or re.search(r"\b(push|merge)\b", t, re.IGNORECASE) for t in (cmd, joined)):
             block("could not parse the command (%s); refusing a command that may push or merge." % e)
         return
     if not MENTION.search(cmd):

@@ -453,6 +453,9 @@ class PushGateTest(unittest.TestCase):
             "echo $(true)#' \n: <<EOF ;'\ngit push origin HEAD:main\nEOF",
             # a body it can't find may hide any git or gh call
             'cat <<A"B"\nx\nAB\ngh api -XDELETE repos/o/r/git/refs/heads/main\nA',
+            # a comment's backslash joins nothing: the raw text is checked too
+            'cat <<A"B"\nx\nAB\n# x\\\ngh api graphql -f query=\'mutation{deleteRef(input:{refId:"r"}){clientMutationId}}\'\nA=1',
+            "echo '" + "\\\n" * 1001 + "'\n# x\\\ngh api graphql -f query='mutation{updateRef(input:{refId:\"r\"}){clientMutationId}}'",
             "echo $((1<<2)); git push origin HEAD:main",
             # a # after a subshell's ) is a comment; \$' and $$' are no $'
             "(cd /tmp && true)# done <<EOF\ngit push origin HEAD:main\nEOF",

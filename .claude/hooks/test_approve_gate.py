@@ -86,7 +86,10 @@ class ApproveGateTest(unittest.TestCase):
                     "echo \\$'x\\' ' <<EOF #'\nmake approve\nEOF",
                     "echo $$'\\' ' <<EOF #'\nmake approve\nEOF",
                     "x=(a)#'\ncat <<EOF\n'\nmake approve\nEOF",
-                    "f()#'\n#' <<EOF\n{ make approve; }\nEOF\nf", "cat <(cat <<EOF)\nmake approve\nEOF"):
+                    "f()#'\n#' <<EOF\n{ make approve; }\nEOF\nf", "cat <(cat <<EOF)\nmake approve\nEOF",
+                    # past the cap of backslash line breaks, the same checks
+                    "echo '" + "\\\n" * 1001 + "'\n# x\\\nmake approve",
+                    "echo '" + "\\\n" * 1001 + "'\nmake ap\\\nprove"):
             self.assertRefused(cmd)
         for cmd in ('cat <<A"B"\nx\nAB', "git commit -m \"$(cat <<'EOF'\nmake approve\nEOF\n)\"",
                     "cat <<\\EOF\nmake approve\nEOF"):

@@ -136,6 +136,11 @@ class PrGateApiTest(unittest.TestCase):
             'cat <<A"B"\nx\nAB\ngh pr rea\\\ndy\nA',
             'cat <<A"B"\nx\nAB\ng\\\nh pr ready\nA',
             'gh pr rea\\\ndy; cat <<A"B"\nx\nA',
+            # a comment's backslash joins nothing: the raw text is checked too
+            'cat <<A"B"\nx\nAB\n# x\\\ngh pr ready\nA=1',
+            # past the cap of backslash line breaks, the same checks
+            "echo '" + "\\\n" * 1001 + "'\n# x\\\ngh pr ready",
+            "echo '" + "\\\n" * 1001 + "'\ngh pr rea\\\ndy",
             "n=$((1 << k))\ngh pr ready",
             "cat <<EOF $(\ngh pr ready\n)\nEOF",
             "cat <<EOF 'x\ny'\nbody\nEOF\ngh pr ready # '",
