@@ -3418,7 +3418,8 @@ mockup; this is what it must cover.
   after one without a title), `Protocol` (`apron 11 (apron-go/11)`, or
   `not yet`), `State` (`live since 14:21:43`, or the state then `· last
   live 14:21:43`, when the live connection ended, once it was live in this
-  run; a time of another day has the day before it, `Mon 7 Dec
+  run; a room-list refresh on a live connection shows its state alone; a
+  time of another day has the day before it, `Mon 7 Dec
   14:21:43`). An entry is its local time `15:04:05`, dim, two spaces and
   its text wrapped under the text's first column; the message pane's day
   separator goes before an entry of another day than the one before it,

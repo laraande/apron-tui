@@ -38,8 +38,9 @@ type panelPos struct {
 // panelRef is what a row of the panel's page shows: a row of the top
 // (seq -1), or row off of log entry seq: its text rows from off 0, and its
 // day separator, when it has one, at off -1, so that a text row's off is
-// the same whether the separator is drawn or not (B10: the oldest entry
-// loses its separator when the ring drops the one before it).
+// the same whether the separator is drawn or not (B10: when the ring
+// drops the entry before it, the oldest entry keeps a separator only if
+// it is not today's).
 type panelRef struct{ seq, off int }
 
 // openServer opens the panel (B1): in the sidebar cursor on the server of
