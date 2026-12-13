@@ -126,9 +126,13 @@ yourself and move it to In Progress.
 Add an entry to `docs/BACKLOG.md`, in a small docs PR of its own or
 inside the PR where you found it. Put it under the section whose
 heading it fits (the BACKLOG intro says how), **at the end of that
-section**, so two PRs adding entries touch different lines and rarely
-conflict. Every entry starts with a **Kind** line, then the fields
-its kind needs; the BACKLOG intro lists both, and archtest checks them.
+section**. Two PRs that append to one section still conflict on GitHub,
+which runs no merge drivers; a local rebase or merge of `main` merges
+the file by entry (`.claude/chain/backlog_merge.py`: `make worktree`
+sets it up, `make merge-drivers` in any other checkout), so merging
+`main` in resolves it (below). Every entry starts with a **Kind**
+line, then the fields its kind needs; the BACKLOG intro lists both, and
+archtest checks them.
 
 A PR that changes only `docs/BACKLOG.md` takes CI's fast path
 (archtest alone, under a minute).
@@ -219,7 +223,11 @@ work that didn't need to run counts as passed.
 require a branch to be up to date before merging, and each update reruns
 CI. Before a PR opens, rebase its branch on `main` (CLAUDE.md, "Git
 workflow"); after it opens, merge `main` in, and only when GitHub shows
-a conflict.
+a conflict. After a merge that touched `docs/BACKLOG.md`,
+`python3 -I -B .claude/chain/backlog_merge.py check` confirms that the
+branch's changes to it against `main` are its own entries, no more; it
+names each one that isn't (an entry `main` removed brought back, a
+title left without its body, one of the branch's entries lost).
 
 Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
 `pr-ready` skill runs the checks and reviews for agent sessions.

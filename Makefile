@@ -10,7 +10,7 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
 SIGNIN_PATHS := cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/out internal/debuglog internal/notify protocol go.mod go.sum
 
-.PHONY: help check lint hooktest nits conform handcheck worktree approve pi
+.PHONY: help check lint hooktest nits conform handcheck worktree merge-drivers approve pi
 
 help:
 	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
@@ -25,6 +25,7 @@ help:
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
+	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
@@ -84,12 +85,18 @@ handcheck:
 # never pasted into the recipe. The fetch prunes, so a branch GitHub
 # deleted on merge can be made again. A failed fetch only warns: the worktree
 # then starts from the origin/main this checkout already has.
+# merge-drivers first, so every worktree merges docs/BACKLOG.md by entry.
 worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
-worktree:
+worktree: merge-drivers
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
+
+# The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
+# git config, so every worktree has it (.claude/chain/backlog_merge.py).
+merge-drivers:
+	python3 -I -B .claude/chain/backlog_merge.py install
 
 # The user approves the slice-build arguments the planner wrote, for one
 # run (.claude/chain/approve.py; docs/CHAIN.md, "Starting the workflow").
