@@ -1643,8 +1643,35 @@ class AuditTest(Base):
         self.assertLess(time.monotonic() - t, 5)
 
     def test_here_strings_and_shifts_are_not_heredocs(self):
-        self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")
-        self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view"])
+        # $[1<<2]: old-style arithmetic, once a word could start with a
+        # digit (<<2 is a heredoc in bash).
+        self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view", "echo $[1<<2]\ngh pr merge 3")
+        self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view", "gh pr merge 3"])
+
+    def test_heredoc_ends_where_bash_ends_it(self):
+        # BACKLOG Bugs "The run audit misreads where some heredocs end":
+        # the end word is the whole word after <<, its quotes removed, and
+        # quoted if any part of it is; a body line ends the heredoc only
+        # when it equals the word (after leading tabs, for <<-). Each case
+        # checked with bash 3.2: the body's E or ` EOF` line is no end, so
+        # the ' in it's is body text and the push after EOF runs.
+        push = "git push origin HEAD"
+        for c in ['cat <<E"OF"\nE\nit\'s\nEOF\n%s' % push, 'cat <<"E"OF\nE\nit\'s\nEOF\n%s' % push,
+                  "cat <<E\\OF\nE\nit's\nEOF\n%s" % push, "cat <<E'O'F\nE\nit's\nEOF\n%s" % push,
+                  "cat <<END-1\nEND\nit's\nEND-1\n%s" % push,
+                  "cat <<EOF\n EOF\nit's\nEOF\n%s" % push, "cat <<EOF\nEOF \nit's\nEOF\n%s" % push,
+                  "cat <<-EOF\n EOF\nit's\n\t\tEOF\n%s" % push,
+                  # Cut by a backslash-newline more than 4096 characters
+                  # after its <<: still a heredoc, cheaply.
+                  "cat << \\\n" + " \\\n" * 4100 + "EOF\nE\nit's\nEOF\n" + push,
+                  "cat <<" + " \\\n" * 4100 + "EO\\\nF\nE\nit's\nEOF\n" + push]:
+            with self.subTest(c[:40]):
+                self.assertEqual(self.command_flags("builder 1", c), [push], c[:40])
+        # A word quoted in part is quoted: its body joins no lines, so the
+        # first EOF ends it and the push is the second heredoc's body.
+        for c in ['cat <<E"OF"\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ' % push, "cat <<E\\OF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
 
     def test_each_call_starts_in_the_agents_cwd(self):
         # Each Bash call of a subagent starts where the agent started: a cd

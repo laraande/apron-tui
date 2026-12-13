@@ -264,37 +264,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   room whose messages after `r` are incomplete, with a test of a
   reconnect without history.
 
-### The run audit misreads where some heredocs end
-
-- **Kind:** bug
-- **What goes wrong:** `.claude/chain/audit_run.py`'s
-  `_strip_heredocs` reads two heredoc forms differently from bash, and
-  either can hide the command after the heredoc. A word quoted in part
-  (`<<E"OF"`, `<<"E"OF`, `<<E\OF`) is taken as `E`, unquoted, where
-  bash's end word is `EOF`, quoted. And a body line is compared with
-  the end word after `strip()`, so ` EOF` (a leading blank) ends the
-  heredoc, where bash ends it only at an exact `EOF` (or after leading
-  tabs, for `<<-`). In both, the lines after the audit's end are read
-  as commands: a `'` in the rest of the body opens a quote that
-  swallows a `git push` after the real end. The same happens when a
-  backslash-newline cuts a heredoc operator more than 4096 characters
-  after its `<<` (`cat <<` and 4100 continued blank lines, then
-  `EOF`): `_cut_start` looks back only that far, to keep each join
-  cheap.
-- **Where seen:** the re-checks of the line-join fix
-  (fix/audit-backslash-newline), 2026-12-12: the two word forms on code
-  already in `main`, the 4096 limit in that fix.
-- **Severity:** low. The audit is a tripwire, not the boundary
-  (docs/CHAIN.md, "Safety"), and the miss needs an agent to write such
-  a heredoc on purpose.
-- **Fix:** the end word is the whole word after `<<`, its quotes
-  removed, quoted if any part of it is; a body line ends the heredoc
-  only when it equals the word, after leading tabs are removed for
-  `<<-`. For the limit: on a cut whose text from a `<` matches the
-  start of a heredoc, keep matching from that `<` instead of rescanning
-  from it, with no limit. A test for each form, checked against bash
-  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
-
 ### The hand check can publish a host's domain wrapped after its short name
 
 - **Kind:** bug
