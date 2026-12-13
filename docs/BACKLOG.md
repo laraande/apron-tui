@@ -2072,29 +2072,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
 
-### Short slice details on the plan page
-
-- **Kind:** chore
-- **What:** the plan page's "details" under a slice shows the slice's
-  whole Status cell from `docs/PLAN.md`, and the cells of the current
-  increment (M2.4 d and e) have grown into a paragraph each: the brief,
-  every criterion with its wording, the status bar's text. The user
-  found them unreadable (2026-12-13). The same detail is in each slice's
-  brief, laid out for reading.
-- **Proposal:** two parts, in this order. 1. PLAN.md's format notes say
-  a slice's Status cell is its state, the brief's path and the criteria
-  it closes by id (`in review; brief docs/briefs/M2.4d.md; closes
-  [UX-23], item 29, item 30`), with the detail in the brief; the current
-  long cells are cut to that, and the `TestRealPlan` warning flags a
-  cell past a length limit. 2. `tools/pages-index` links a brief's path
-  in a detail to the file on GitHub, and shows the detail split on "; "
-  as a short list.
-- **Why later:** found after the reviews of the plan-page slice links
-  PR; it is its own change, to the plan's format and the page.
-- **Done when:** each slice's details on the plan page is a few short
-  lines with a link to its brief, and a test fails on a cell that grows
-  past the limit.
-
 ### Script worktree cleanup after merge
 
 - **Kind:** chore
