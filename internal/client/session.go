@@ -722,7 +722,9 @@ func (l *loop) run() error {
 				l.deadArmed = time.Now()
 				break
 			}
-			return l.end(Closed, "the server stopped answering", l.retryLeft())
+			const why = "the server stopped answering"
+			left := l.retryLeft()
+			return l.endWith(&EndError{State: Closed, Reason: why, Brief: l.retryBrief(left, why), RetryAfter: left})
 		case <-l.pingTick():
 			// §1: exactly {"method":"ping"}. A failed write shows up as a
 			// lost connection.
@@ -781,16 +783,11 @@ func (l *loop) handle(m any) error {
 			return l.ctx.Err()
 		}
 		// §1.1: an id-less retry_after followed by a close ("Server at
-		// capacity") tells the caller how long to wait. B4 of slice
-		// M2.4d: within that wait its message, words for people, is the
-		// short reason; Reason keeps the close's.
+		// capacity") tells the caller how long to wait.
 		l.cause, l.endAt = m.err, m.at
 		reason, brief := l.lostReason(m.err)
 		left := l.retryLeft()
-		if left > 0 && l.retryWhy != "" {
-			brief = l.retryWhy
-		}
-		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: brief, RetryAfter: left})
+		return l.endWith(&EndError{State: Closed, Reason: reason, Brief: l.retryBrief(left, brief), RetryAfter: left})
 	case timeoutMsg:
 		return l.timeout(m.id)
 	case historyTimeoutMsg:
@@ -1284,6 +1281,17 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.goLive()
 	l.trackListed(inJoined)
 	return nil
+}
+
+// retryBrief is the short reason of an end that leaves left of an
+// id-less retry_after's wait: B4 of slice M2.4d, within that wait its
+// message (§1.1: words for people), else brief. Reason keeps the end's
+// own words. N61: the status bar shows it beside `Ctrl+T now`.
+func (l *loop) retryBrief(left time.Duration, brief string) string {
+	if left > 0 && l.retryWhy != "" {
+		return l.retryWhy
+	}
+	return brief
 }
 
 // retryLeft is what is left of the latest id-less retry_after. N61: it

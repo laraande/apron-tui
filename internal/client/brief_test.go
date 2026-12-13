@@ -125,3 +125,23 @@ func TestStateBriefSignedOut(t *testing.T) {
 		})
 	}
 }
+
+// A server that stops answering within the wait of an id-less
+// retry_after ends the connection with that wait: the Brief is the
+// retry_after's message there too (B4 of slice M2.4d), as for a close.
+func TestStateBriefDeadWithinRetryAfter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		signIn(t, c, `{"apron":11,"auth":["guest"],"ping":5}`, "")
+		h.waitState(Live)
+		c.Send(`{"error":{"code":-32002,"message":"Server at capacity","data":{"retry_after":60}}}`)
+		bo := h.nextBackoff()
+		if bo.Reason != "the server stopped answering" || bo.Brief != "Server at capacity" || bo.Delay <= 0 {
+			t.Errorf("Reason %q, Brief %q, Delay %v", bo.Reason, bo.Brief, bo.Delay)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
