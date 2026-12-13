@@ -443,6 +443,26 @@ the entry itself. An entry is removed in the PR that fixes it.
   a backquote whose body has a line that starts with its word and the
   closer.
 
+### approve-gate misses a split word in a script piped into a shell
+
+- **Kind:** bug
+- **What goes wrong:** for a shell that reads its script from a pipe
+  or a heredoc (`sh <<'EOF'`, `echo ... | sh`), approve-gate
+  (`.claude/hooks/approve-gate.py`, `approves()`) looks for approve in
+  the raw command, with no line breaks joined. So `sh <<'EOF'`,
+  `make appr\`, `ove`, `EOF` passes, and bash and zsh both run
+  `make approve`; so do `echo make ap\`, `prove | sh` and
+  `echo ap\`, `prove | xargs make` (its xargs check also reads the raw
+  text). Its docstring promises refusal for a backslash line break and
+  for a shell reading a pipe or heredoc, but not for both.
+- **Where seen:** the code and security reviews of PR #266
+  (2026-12-13), by running the hook; the same on main.
+- **Severity:** low: the gate guards against a skipped step, not an
+  attacker, and the form is unlikely by accident.
+- **Fix:** a hand PR (`.claude/hooks/`): there, check
+  `mentions(raw) or mentions(<raw with every line break joined>)`, as
+  `command_approves` does after a parse failure.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
