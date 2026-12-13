@@ -21,13 +21,14 @@ import (
 
 // panelShell is two servers at w × h on a clock the test moves: Example
 // Chat, at an address with a query, with a log of an hour (a start, a
-// restart, a reset and a warning), and Home Lab, signed out, with a room
-// and no server frame.
+// restart, a reset and a warning), a description and capabilities (slice
+// M2.4e3), and Home Lab, signed out, with a room and no server frame.
+// Each has its state directory.
 func panelShell(o Options, w, h int) (*Shell, *time.Time) {
 	now := paneNow.Add(-30 * time.Minute) // 09:20
 	m := NewShell([]Server{
-		{Address: "wss://chat.example/ws?token=s3cr3t", Session: &client.Session{}},
-		{Address: "wss://home.example:8443/ws"},
+		{Address: "wss://chat.example/ws?token=s3cr3t", Session: &client.Session{}, Files: panelFiles},
+		{Address: "wss://home.example:8443/ws", Files: "~/.local/state/apron-tui/servers/5e6f7a8b1a2b3c4d"},
 	}, o)
 	m.now, m.loc = func() time.Time { return now }, time.UTC
 	feed(m, tea.WindowSizeMsg{Width: w, Height: h})
@@ -38,8 +39,8 @@ func panelShell(o Options, w, h int) (*Shell, *time.Time) {
 	rooms := serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general", Tracked: true}, {ID: "o", Title: "ops", Tracked: true}}}}
 	start := func(t time.Time) {
 		at(t, st(client.Connecting))
-		at(t.Add(time.Second), serverMsg{0, client.ServerChanged{Server: proto.Server{Title: "Example Chat", Apron: 11, Agent: "apron-go/11"}}},
-			serverMsg{0, client.SignedIn{You: proto.User{UserID: "alice"}, Previous: "alice"}}, st(client.Listing), rooms)
+		at(t.Add(time.Second), serverMsg{0, client.ServerChanged{Server: panelFrame}},
+			serverMsg{0, client.SignedIn{You: proto.User{UserID: "alice"}, Previous: "alice", Scheme: "token"}}, st(client.Listing), rooms)
 		at(t.Add(2*time.Second), st(client.Live))
 	}
 	start(now)
@@ -51,6 +52,14 @@ func panelShell(o Options, w, h int) (*Shell, *time.Time) {
 	at(paneNow, serverMsg{1, client.RoomsListed{Joined: []client.Room{{ID: "lab", Title: "lab", Tracked: true}}}})
 	return m, &now
 }
+
+// panelFrame is Example Chat's server frame in panelShell; panelFiles its
+// state directory as shown.
+var panelFrame = proto.Server{Title: "Example Chat", Apron: 11, Agent: "apron-go/11",
+	Description:  "A *friendly* place for **examples**; <b>tags</b> show as text.",
+	Capabilities: []string{"typing", "reactions", "edit", "upload", "edit"}}
+
+const panelFiles = "~/.local/state/apron-tui/servers/1a2b3c4d5e6f7a8b"
 
 // panelText is the panel's box as drawn, without styles.
 func panelText(m *Shell) string { return ansi.Strip(screen(m)) }
@@ -257,6 +266,21 @@ func TestServerPanelGolden(t *testing.T) {
 		{"middle", Options{}, 72, 24, []string{"g", "space"}},
 		{"homelab", Options{}, 72, 24, []string{"tab"}},
 		{"phonetop", Options{}, 44, 26, []string{"g"}},
+		// C14 (slice M2.4e3): the whole top, live with a description, at
+		// 100 and 50 columns and under 50 inside, and before the first
+		// server frame; in ASCII and with NO_COLOR. fiftyinside is a box
+		// exactly 50 columns inside (60 columns: box 54, inner 50), the
+		// label field at its narrowest; fiftytop is a 50-column terminal,
+		// 48 inside, so the labels go above the values.
+		{"widetop", Options{}, 100, 40, []string{"g"}},
+		{"widetopascii", Options{ASCII: true}, 100, 40, []string{"g"}},
+		{"widetopnocolor", Options{NoColor: true}, 100, 40, []string{"g"}},
+		{"fiftytop", Options{}, 50, 30, []string{"g"}},
+		{"fiftyinside", Options{}, 60, 30, []string{"g"}},
+		{"phonetopascii", Options{ASCII: true}, 44, 26, []string{"g"}},
+		{"phonetopnocolor", Options{NoColor: true}, 44, 26, []string{"g"}},
+		{"homelabphone", Options{}, 44, 26, []string{"tab", "g"}},
+		{"homelabascii", Options{ASCII: true, NoColor: true}, 100, 40, []string{"tab", "g"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := panelShell(tc.o, tc.w, tc.h)
@@ -322,18 +346,30 @@ func TestServerPanelFrame(t *testing.T) {
 
 // C7, B4: the top's four rows: the address without its query, the title
 // or `not yet`, the protocol or `not yet`, the state with `live since`
-// or `last live`; labels above values under 50 columns inside.
+// or `last live`; labels above values under 50 columns inside. C1, B1
+// (slice M2.4e3): the eight rows in their order, in the label field.
 func TestServerPanelTop(t *testing.T) {
 	m, now := panelShell(Options{}, 100, 30)
 	keys(m, "f3", "g")
 	s := panelText(m)
+	at := -1
 	for _, want := range []string{
 		"Address       wss://chat.example/ws", "Title         Example Chat",
+		"Description   A friendly place for examples; <b>tags</b> show as text.",
 		"Protocol      apron 11 (apron-go/11)", "State         live since 09:45:04",
+		"Account       token · @alice", "Capabilities  edit, reactions, typing, upload",
+		"Files         " + panelFiles,
 	} {
-		if !strings.Contains(s, want) {
+		i := strings.Index(s, want)
+		if i < 0 {
 			t.Errorf("no %q:\n%s", want, s)
+		} else if i < at {
+			t.Errorf("%q out of order:\n%s", want, s)
 		}
+		at = max(at, i)
+	}
+	if i, j := strings.Index(s, "Files"), strings.Index(s, "Log"); i < 0 || j < i {
+		t.Errorf("the Log row is not after the top:\n%s", s)
 	}
 	feed(m, st(client.Listing)) // a re-list keeps the live connection
 	if s := panelText(m); strings.Contains(s, "last live") {
@@ -371,6 +407,19 @@ func TestServerPanelTop(t *testing.T) {
 	i := slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, "Address") })
 	if i < 0 || !strings.Contains(rows[i+1], "  wss://home.example:8443/ws") || strings.Contains(rows[i], "wss") {
 		t.Errorf("narrow: the value under its label:\n%s", strings.Join(rows, "\n"))
+	}
+	for label, value := range map[string]string{"Account": "  signed out", "Capabilities": "  not yet", "Files": "  ~/.local/state"} {
+		i := slices.IndexFunc(rows, func(r string) bool { return strings.HasPrefix(strings.Trim(r, "│ "), label) })
+		if i < 0 || !strings.Contains(rows[i+1], value) || strings.TrimSpace(strings.Trim(rows[i], "│")) != label {
+			t.Errorf("narrow: %s's value is not under it:\n%s", label, strings.Join(rows, "\n"))
+		}
+	}
+	feed(m, serverMsg{0, client.ServerChanged{Server: panelFrame}})
+	keys(m, "tab", "g")
+	rows = strings.Split(panelText(m), "\n")
+	i = slices.IndexFunc(rows, func(r string) bool { return strings.TrimSpace(strings.Trim(r, "│")) == "Description" })
+	if i < 0 || !strings.HasPrefix(strings.TrimLeft(rows[i+1], "│"), "   A friendly place") {
+		t.Errorf("narrow: the description is not under its label:\n%s", strings.Join(rows, "\n"))
 	}
 }
 
@@ -430,7 +479,12 @@ func TestServerPanelHostile(t *testing.T) {
 		for _, ev := range hostileEvents(p + "END") {
 			feed(m, ev)
 		}
-		feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Title: p + "END", Apron: 11, Agent: p + "END"}}})
+		// C9 (slice M2.4e3): the description and a capability too.
+		feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Title: p + "END", Apron: 11, Agent: p + "END",
+			Description: "*" + p + "END*", Capabilities: []string{p + "END"}}}})
+		// The events end signed out, which clears the Account row: the
+		// account's user_id comes from a sign-in after them.
+		feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: p + "END"}, Scheme: "token"}})
 		keys(m, "f3", "g")
 		return m
 	}
@@ -440,11 +494,21 @@ func TestServerPanelHostile(t *testing.T) {
 		s := screen(m)
 		hostile.Check(t, "server panel "+strconv.Itoa(w), s, hostile.Styles(plain))
 		text := ansi.Strip(s)
-		for _, want := range []string{"Title", "Protocol", "server: ", "signed in as @", "identity changed: now @", "warning: ", "history unavailable: ", "signed out: ", "disconnected: "} {
+		for _, want := range []string{"Title", "Protocol", "Account", "Capabilities", "server: ", "signed in as @", "identity changed: now @", "warning: ", "history unavailable: ", "signed out: ", "disconnected: "} {
 			row := screenRow(m, want)
 			if row == "" || !strings.Contains(row, "END") && !strings.Contains(nextRow(text, row), "END") {
 				t.Errorf("%d: %q: the marker is not drawn: %q", w, want, row)
 			}
+		}
+		// The description wraps over more rows: the marker is on one of
+		// them, before the Protocol row.
+		i, j := strings.Index(text, "Description"), strings.Index(text, "Protocol")
+		if i < 0 || j <= i {
+			t.Errorf("%d: no Description row before the Protocol row (%d, %d):\n%s", w, i, j, text)
+			continue
+		}
+		if desc := text[i:j]; !strings.Contains(strings.ReplaceAll(desc, "│", ""), "END") {
+			t.Errorf("%d: the description's marker is not drawn:\n%s", w, desc)
 		}
 		if strings.Contains(text, "token=") {
 			t.Errorf("%d: the query on screen", w)

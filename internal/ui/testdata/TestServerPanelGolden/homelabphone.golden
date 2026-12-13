@@ -1,0 +1,27 @@
+ [1mhome.example:8443/ws[m[2m · [msigned out[2m · [m[2m2/2[m    
+                                            
+ [2mAddress[m                                    
+   wss://home.example:8443/ws               
+ [2mTitle[m                                      
+   [2mnot yet[m                                  
+ [2mProtocol[m                                   
+   [2mnot yet[m                                  
+ [2mState[m                                      
+   signed out                               
+ [2mAccount[m                                    
+   [2msigned out[m                               
+ [2mCapabilities[m                               
+   [2mnot yet[m                                  
+ [2mFiles[m                                      
+   ~/.local/state/apron-tui/servers/5e6f7a8 
+   b1a2b3c4d                                
+                                            
+ [1mLog[m                                        
+ [2m09:50:00  [mrooms listed: 1 joined           
+                                            
+                                            
+                                            
+                                            
+ [2mg top · G end · Tab next · Esc close[m       
+[1;47;30m SERVER [m signed out[2m · [mhome.example:8443/ws  
+-- no cursor

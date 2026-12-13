@@ -4,24 +4,24 @@
    wss://chat.example/ws                    
  [2mTitle[m                                      
    Example Chat                             
+ [2mDescription[m                                
+   A [3mfriendly[m place for [1mexamples[m; <b>tags</ 
+   b> show as text.                         
  [2mProtocol[m                                   
    apron 11 (apron-go/11)                   
  [2mState[m                                      
    live since 09:45:04                      
+ [2mAccount[m                                    
+   token · @alice                           
+ [2mCapabilities[m                               
+   edit, reactions, typing, upload          
+ [2mFiles[m                                      
+   ~/.local/state/apron-tui/servers/1a2b3c4 
+   d5e6f7a8b                                
                                             
  [1mLog[m                                        
  [2m09:20:00  [mconnecting                       
  [2m09:20:01  [mserver: Example Chat, apron 11   
- [2m09:20:01  [msigned in as @alice              
- [2m09:20:01  [mrooms listed: 2 joined           
- [2m09:20:02  [mlive                             
- [2m09:30:00  [m[33mthe server closed the connection[m 
-           [33m(1012 service restart: "deploy")[m 
- [2m09:30:00  [m[2mnext try in 1s (09:30:01)[m        
- [2m09:30:01  [mconnecting                       
- [2m09:30:02  [mserver: Example Chat, apron 11   
- [2m09:30:02  [msigned in as @alice              
- [2m09:30:02  [mrooms listed: 2 joined           
  [2mg top · G end · Tab next · Esc close[m       
 [1;47;30m SERVER [m live[2m · [mExample Chat       [2mEsc close[m
 -- no cursor

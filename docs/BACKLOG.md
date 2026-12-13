@@ -510,6 +510,23 @@ the entry itself. An entry is removed in the PR that fixes it.
   the whole list (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`)
   and the tool reads it in place of gh's.
 
+### The server panel's work per draw grows with a hostile server's data
+
+- **Kind:** bug
+- **What goes wrong:** the server panel (slice M2.4e3) builds and fits
+  every row of its page on each draw, the description's rendered lines
+  and the capabilities included, and B2 put no cap on the description.
+  A hostile server's 1 MiB `description`, or about 100k capability
+  names, makes each key with the panel open rebuild about 500k rows.
+- **Where seen:** the M2.4e3 spec review (P1, 2026-12-13), by reading
+  `panelRows`; deferred from the slice as a refactor.
+- **Severity:** low: only a hostile server, and only while its panel is
+  open; likely over a second per key on the Pi.
+- **Fix:** the fix lane (`internal/ui`): bound the work per draw, by
+  caching the fitted description rows and the capabilities' text by
+  frame and width, or by building only the visible rows, with a test
+  that asserts the work bound (rows built per draw), not time.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

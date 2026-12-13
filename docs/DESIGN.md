@@ -3391,8 +3391,9 @@ mockup; this is what it must cover.
   Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6), `title`, its `description` (spec 3.1; CommonMark through `internal/render`), protocol version, state and when it last went live,
   the account (scheme and `user_id`, never the token), the capabilities,
-  where its files are, and its section of `config.toml` (its header names
-  the address without the query too). Under it, the
+  where its files are, and, from M5 (with `pipe`'s `write_origins`, its
+  first key), its section of `config.toml` (its header names the address
+  without the query too). Under it, the
   **server log**, newest last.
 - **The server log** extends the per-server notice log (D§4.6, ring of
   500): every line has the local time to the second, and the log holds
@@ -3424,7 +3425,7 @@ mockup; this is what it must cover.
   row, one page that scrolls: the top, a blank row, a bold `Log` row, and
   the log, newest last; the last row is its keys, dim, `Tab next` with
   one server too (where `Tab` does nothing), dropping keys from its
-  start where they do not fit, so that `Esc close` stays. The top has
+  start where they do not fit, so that `Esc close` stays. e1's top has
   four rows, each a dim label in a 14-column field and its value, labels
   above their values
   (indented 2) when the box is under 50 columns inside: `Address` (without
@@ -3434,7 +3435,34 @@ mockup; this is what it must cover.
   live 14:21:43`, when the live connection ended, once it was live in this
   run; a room-list refresh on a live connection shows its state alone; a
   time of another day has the day before it, `Mon 7 Dec
-  14:21:43`). An entry is its local time `15:04:05`, dim, two spaces and
+  14:21:43`). Slice M2.4e3 (brief `docs/briefs/M2.4e3.md`) adds four
+  rows, in the same field, for eight in this order: `Address`, `Title`,
+  `Description`, `Protocol`, `State`, `Account`, `Capabilities`, `Files`.
+  `Description` is the latest server frame's `description`, rendered as
+  CommonMark by `render.Markdown` (the message pane's rules without the
+  gutter: sanitized, no raw HTML, a tag shown as its text) at the value
+  column's width, and rendered again only when the text or the width
+  changes; the row is left out before the first server frame and when
+  the latest frame's has none, is empty or renders to no text, so a new
+  frame without it removes the row. `Account` is the scheme of the
+  latest sign-in in this run and its `user_id`, `token · @alice` or
+  `guest · @guest_7`, with `· new each connection` for a guest without a
+  token (a passkey sign-in stores a token, so it shows as `token`); an
+  identity change changes the `user_id` only; `signed out`, dim, while
+  the server is signed out, `not yet`, dim, in any other state before the
+  run's first sign-in; after one, connecting, reconnecting and
+  disconnected keep it. A sign-out forgets it, so the next sign-in's
+  connection reads `not yet` until it signs in (the user, 2026-12-13,
+  on the M2.4e3 code review). Never a
+  name, never a token. `Capabilities` is the latest server frame's, each
+  through `sanitize.Ident` (`?` for one with nothing visible), once,
+  sorted, joined by `, ` and wrapped at its spaces (`not yet` before the
+  first frame, `none` when the frame lists none, both dim). `Files` is
+  the server's state directory with `~` for the home directory, in
+  every state, left out only when the state directory is not known.
+  `Title`, `Description`, `Protocol` and `Capabilities` stay the latest
+  frame's while the server is not live. An entry is its local time
+  `15:04:05`, dim, two spaces and
   its text wrapped under the text's first column; the message pane's day
   separator goes before an entry of another day than the one before it,
   and before the first entry when it is not today's (the user,

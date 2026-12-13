@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -8,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -278,7 +280,11 @@ func (m *Shell) panelKeys(w int) line {
 // row, a bold `Log` row, then each log entry as its local time, dim, and
 // its text wrapped under the text's first column, with the message
 // pane's day separator before an entry of another local day than the one
-// before it. refs says what each row shows.
+// before it. refs says what each row shows. The top's rows are Address,
+// Title, Description, Protocol, State, Account, Capabilities and Files
+// (slice M2.4e3, brief docs/briefs/M2.4e3.md, B1): Description only when
+// the latest server frame's renders to text, Files only when the state
+// directory is known.
 func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 	s := &m.servers[m.panelSrv]
 	var rows []line
@@ -304,6 +310,10 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 		}
 	}
 	notYet := sanitize.Line("not yet")
+	valueW := w - panelLabel
+	if w < panelNarrow {
+		valueW = w - 2
+	}
 	field("Address", s.shownAddr(), stPlain)
 	switch title := sanitize.Ident(s.title); {
 	case !s.hasStatusKnown:
@@ -314,6 +324,22 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 		field("Title", sanitize.Line("none"), stFaint)
 	default:
 		field("Title", title, stPlain)
+	}
+	// B2: the description as CommonMark, beside its label or under it.
+	for k, l := range m.descLines(s, valueW) {
+		switch {
+		case w < panelNarrow && k == 0:
+			add(line{glyph("Description", stFaint)}, top)
+			fallthrough
+		case w < panelNarrow:
+			add(line{glyph("  ", stPlain)}.cat(l), top)
+		default:
+			lead := ""
+			if k == 0 {
+				lead = "Description"
+			}
+			add(line{glyph(lead+strings.Repeat(" ", panelLabel-len(lead)), stFaint)}.cat(l), top)
+		}
 	}
 	if s.hasStatusKnown {
 		proto := "apron " + strconv.Itoa(s.apron)
@@ -333,6 +359,25 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 		state += m.glyphs().sep + "last live " + m.panelStamp(s.liveEnd)
 	}
 	field("State", sanitize.Line(state), stPlain)
+	switch a := s.acct; {
+	case s.signedOut:
+		field("Account", sanitize.Line("signed out"), stFaint)
+	case !a.known:
+		field("Account", notYet, stFaint)
+	default:
+		field("Account", m.accountText(a), stPlain)
+	}
+	switch caps := capsShown(s.caps); {
+	case !s.hasStatusKnown:
+		field("Capabilities", notYet, stFaint)
+	case len(s.caps) == 0:
+		field("Capabilities", sanitize.Line("none"), stFaint)
+	default:
+		field("Capabilities", sanitize.Line(strings.Join(caps, ", ")), stPlain)
+	}
+	if s.files != "" {
+		field("Files", sanitize.Line(s.files), stPlain) // B5
+	}
 	add(line{}, top)
 	add(line{glyph("Log", stBold)}, top)
 	now := m.clock()
@@ -354,6 +399,74 @@ func (m *Shell) panelRows(w int) ([]line, []panelRef) {
 		}
 	}
 	return rows, refs
+}
+
+// account is a server's latest sign-in in this run (B4): the stored
+// account's scheme, the user_id (raw), and whether it is a guest without
+// a token, new on each connection; known once there was one, and until
+// the server signs out (the shell then clears it).
+type account struct {
+	scheme, id       string
+	tokenless, known bool
+}
+
+// accountText is the Account row's value (B4): `token · @alice`, or
+// `guest · @guest_1`, with ` · new each connection` for a guest without
+// a token; a user_id with nothing visible shows as `?`. Never a name or
+// a token.
+func (m *Shell) accountText(a account) sanitize.Safe {
+	sep := m.glyphs().sep
+	text := "@" + sanitize.Name("", a.id).String()
+	if scheme := sanitize.Ident(a.scheme).String(); scheme != "" {
+		text = scheme + sep + text
+	}
+	if a.tokenless {
+		text += sep + "new each connection"
+	}
+	return sanitize.Line(text)
+}
+
+// capsShown is a server frame's capabilities as the panel and its log
+// show them (B3, B6): each through sanitize.Ident, once, sorted; one
+// with nothing visible shows as `?`, as sanitize.Name shows an invisible
+// user_id, so that a frame listing only such names does not read as
+// listing none (the M2.4e3 code review, C1).
+func capsShown(caps []string) []string {
+	var out []string
+	for _, c := range caps {
+		out = append(out, sanitize.Name("", c).String())
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// descCache is a server's description as last drawn (B2): its lines for
+// the text and the width they were rendered at; renders counts the
+// renders, for the tests.
+type descCache struct {
+	text    string
+	w       int
+	lines   []line
+	renders int
+}
+
+// descLines is s's description rendered as CommonMark at width w through
+// render.Markdown (B2), from the cache while the text and the width are
+// the same; none when it renders to no text, or the latest server frame
+// has none.
+func (m *Shell) descLines(s *server, w int) []line {
+	if s.desc == "" {
+		return nil
+	}
+	c := &s.descR
+	if c.renders == 0 || c.text != s.desc || c.w != w {
+		c.text, c.w, c.lines = s.desc, w, nil
+		for _, l := range render.Markdown(s.desc, m.renderOpts(w)) {
+			c.lines = append(c.lines, fromRender(l, m.opts.NoColor))
+		}
+		c.renders++
+	}
+	return c.lines
 }
 
 // wrapSafe wraps t at its spaces to lines of at most w cells (w below 1
