@@ -355,6 +355,27 @@ the entry itself. An entry is removed in the PR that fixes it.
   report whose joined text holds the domain part of the full name after
   the placeholder. A hand PR (`tools/`).
 
+### Each room's first count at start rebuilds every saved cursor
+
+- **Kind:** bug
+- **What goes wrong:** when a tracked room settles at its first
+  recovery, the session calls `Config.SavedReads`, which
+  (`cmd/apron-tui/ui.go`, through `uiState.Reads` in `state.go`) takes
+  the state's lock and builds a new map of every saved room for the
+  user, parsing and checking each cursor, only for the one room that
+  settles. At start every tracked room settles, so the work is rooms x
+  rooms on the session goroutine (400 rooms: 160,000 parses). The
+  raise to your own newest message (`NewestFrom`) then walks the room's
+  messages outside the unread work count.
+- **Where seen:** the code review of the closed-app unread fix
+  (fix/closed-app-unread), 2026-12-12; not measured on the Pi.
+- **Severity:** low: a slower start with many rooms, most of all on the
+  Pi; counts are right.
+- **Fix:** fix lane, after a Pi measurement at start with many rooms:
+  take the map once per first recovery of an account and keep it until
+  the account changes, or give the hook the room id; count the
+  `NewestFrom` walk in the unread work bound.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
