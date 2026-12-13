@@ -143,8 +143,8 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/220">#220</a></p><ul><li><b>Security review:</b> no findings.</li><li><b>Code review</b>, important:</li><li><b>Re-check of the fixes:</b> the new rerun trigger could never be true, because a brief change goes right after the brief, before the earlier run&#39;s commits.</li><li><b>Outsider read of this description:</b> Why and What rewritten without internal terms.</li><li><b>Short review of the re-check fixes and the ledger commit:</b> all three fixes confirmed, the ledger commit changes exactly the 13 rows.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/221">#221</a></p><ul><li><b>Code review</b>, two real gaps, both fixed with a failing test first:</li><li><b>Code review</b>, guide wording the branch left out of step, all fixed:</li><li><b>Code review</b>, nits: the backlog field check matched names by prefix (now whole); a backticked path before a quoted name is now read; unquoted new section names quoted; the wrap prompt line names the rule&#39;s inputs; a &#34;the rule above&#34; poin…</li><li><b>Security review</b>: no findings; nothing private in the diff or the description.</li><li><b>Re-check of the fixes</b>: no bugs.</li><li><b>After the reviews</b>: the ledger status commit (ten rows <code>open</code> → <code>applied #221</code>); <code>proposals.py check</code> passes and <code>make check</code> passed again.</li><li><b>The outsider read</b> of this description asked for plainer words; rewritten.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>62 runs: 51 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49005510736">main</a>), 7 cancelled, 3 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>62 runs: 59 passed, 3 running · median 2 min</dd>
+  <dt>CI</dt><dd>62 runs: 51 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49005510736">main</a>), 8 cancelled, 2 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>62 runs: 60 passed, 2 running · median 2 min</dd>
   <dt>Conformance</dt><dd>5 runs: 5 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 18 min, longest 6 h 39 min (<a href="https://github.com/laraande/apron-tui/pull/218">#218</a>)</dd>
  </dl>
@@ -317,7 +317,7 @@ table+.key,.quiet+.key{margin-top:8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/98">#98</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 1 bug, 2 nits, all fixed.</li><li><b>Security review</b>: no findings.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/99">#99</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high): 4 important, 3 nits, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no High or Medium; 3 Low, all fixed:</li><li><b>Re-check of the fixes</b>: everything above addressed.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>66 runs: 61 passed, 5 cancelled · median 2 min</dd>
+  <dt>CI</dt><dd>67 runs: 62 passed, 5 cancelled · median 2 min</dd>
   <dt>CodeQL</dt><dd>65 runs: 65 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 0 min (<a href="https://github.com/laraande/apron-tui/pull/80">#80</a>)</dd>
  </dl>
