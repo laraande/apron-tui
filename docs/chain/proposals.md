@@ -118,6 +118,9 @@
 | R115 | rebase.py: when a changed file uses `merge=union` (docs/BACKLOG.md), warn that the branch's removals may be undone and show that file's before/after diff | `.claude/chain/rebase.py` | wf_8e9339cf-014 | 1 | open |
 | R116 | fix-brief template: a records line naming the design doc section that describes the old behavior | `.claude/skills/fix-brief/SKILL.md` | wf_8e9339cf-014 | 1 | open |
 | R117 | Code review prompt: for a UI fix, look for event-order cases (state that arrives before or after the data the rule reads) | `.claude/workflows/slice-build.js` code review | wf_8e9339cf-014 | 1 | open |
+| R118 | A review-writing line: each item in a "not worth doing" or "declined" list gets its own reason, checked against that item | the review prompts, pr-ready step 3 | patterns/reason-given-group-items-fits | 4 | open |
+| R119 | A review line: a rule that relaxes a safeguard names what now catches the case it let through | code-review prompt in pr-ready step 2, slice-build reviews | patterns/relaxed-safeguard-names-no-catch | 3 | open |
+| R120 | A script rule: mark a side effect when it happens (a marker line) and report from the marker, not the exit code | `docs/review/STANDARDS.md` "Scripts and hooks", tools-session | patterns/step-fails-after-side-effect | 3 | open |
 
 ## Swept
 
