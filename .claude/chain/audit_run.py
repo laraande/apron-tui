@@ -206,38 +206,57 @@ def resolve(cwd, p, env=None):
 HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
+def _odd_backslashes(s):
+    """Whether s ends in a lone backslash: an odd run of them."""
+    return (len(s) - len(s.rstrip("\\"))) % 2 == 1
+
+
 def _strip_heredocs(cmd, body=None):
     """Drop heredoc bodies and comments: they are data, not commands; and
     join each line that ends in a backslash outside single quotes (in double
     quotes too) to the next, as the shell does, before either rule: a
     heredoc's body starts after the joined line, and a # that a join puts
-    inside a word starts no comment. In a comment or a body a backslash
-    continues nothing; a lone one at the end of input is dropped. Quotes
-    carry from line to line; a heredoc starts at << outside quotes, not at a
+    inside a word starts no comment. In a comment, or the body of a heredoc
+    whose word is quoted (<<'EOF', <<"EOF", <<\\EOF), a backslash continues
+    nothing; in an unquoted one's body it joins too, so the line after it is
+    no end. A lone backslash at the end of input is dropped. Quotes carry
+    from line to line; a heredoc starts at << outside quotes, not at a
     here-string (<<<) or a shift in arithmetic ($((1<<X))); a comment at a #
     that starts a word outside quotes, to the end of its line. body: a list
     to get the numbers of the body lines (the secrets check's)."""
-    out, ends, sq, dq, carry, lines = [], [], False, False, "", cmd.split("\n")
-    for n, line in enumerate(lines):
-        if ends and not sq and not dq and not carry:
-            if line.strip() == ends[0]:
+    lines, out, ends, sq, dq, n, joined = cmd.split("\n"), [], [], False, False, 0, False
+    while n < len(lines):
+        line = lines[n]
+        if ends and not sq and not dq:
+            word, quoted = ends[0]
+            if not joined and line.strip() == word:
                 ends.pop(0)
-            elif body is not None:
-                body.append(n)
+            else:
+                if body is not None:
+                    body.append(n)
+                joined = not quoted and _odd_backslashes(line)
+            n += 1
             continue
-        line, carry = carry + line, ""
-        saved, kept, i = (list(ends), sq, dq), [], 0
+        joined, kept, i, snaps = False, [], 0, []
         while i < len(line):
             ch = line[i]
+            snaps.append((i, len(kept), len(ends), sq, dq))
+            if len(snaps) > 16:
+                del snaps[:-8]
+            cont = ch == "\\" and not sq and i == len(line) - 1
+            if not cont and not sq and not dq and (line.startswith("((", i) or line.startswith("$((", i)) \
+                    and "))" not in line[i:] and _odd_backslashes(line):
+                cont = True  # arithmetic that goes on after the join
+            if cont:
+                # Join the next line and scan on from a few steps back, so a
+                # << or $(( the join cuts is still seen: one scan in all, not
+                # a rescan of the joined line from its start.
+                n += 1
+                i, k, e, sq, dq = snaps[-8] if len(snaps) >= 8 else snaps[0]
+                del kept[k:], ends[e:], snaps[:]
+                line = line[:-1] + (lines[n] if n < len(lines) else "")
+                continue
             if ch == "\\" and not sq:
-                if i == len(line) - 1:
-                    # A continuation: scan the joined line again from its
-                    # start, with the state it started in; at the end of
-                    # input, once more without the backslash.
-                    (ends, sq, dq), carry, kept = saved, line[:-1], None
-                    if n == len(lines) - 1:
-                        lines.append("")
-                    break
                 kept.append(line[i:i + 2])
                 i += 2
                 continue
@@ -260,14 +279,14 @@ def _strip_heredocs(cmd, body=None):
                     continue
                 m = HEREDOC.match(line, i)
                 if m:
-                    ends.append(m.group(2))
+                    ends.append((m.group(2), bool(m.group(1)) or "\\" in m.group(0)))
                     kept.append(m.group(0))
                     i = m.end()
                     continue
             kept.append(ch)
             i += 1
-        if kept is not None:
-            out.append("".join(kept))
+        out.append("".join(kept))
+        n += 1
     return "\n".join(out)
 
 

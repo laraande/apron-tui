@@ -1549,9 +1549,28 @@ class AuditTest(Base):
                         ("echo a\\\n#b; %s" % push, [push]),
                         ("echo $(echo hi \\\n  do %s)" % push, []),
                         ("echo $(git \\\n  push origin HEAD)", [push]),
-                        ("%s \\" % push, [push])]:
+                        ("%s \\" % push, [push]),
+                        # Unquoted heredoc bodies join too: foo\ + EOF is
+                        # the body line fooEOF, so the first heredoc ends at
+                        # the second EOF, and the push runs. A quoted one's
+                        # body doesn't join.
+                        ("cat <<EOF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, [push]),
+                        ("cat <<'EOF'\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, []),
+                        ("cat <<\\EOF\nfoo\\\nEOF\ncat <<Z\nEOF\n%s\nZ" % push, []),
+                        # Arithmetic that goes on over a continuation: its <<
+                        # is a shift, not a heredoc.
+                        ("echo $((1 \\\n<< X))\n%s" % push, [push]),
+                        # A heredoc or arithmetic cut by the join itself.
+                        ("cat <\\\n<EOF\nbody %s\nEOF" % push, []),
+                        ("echo $(\\\n(1 << X))\n%s" % push, [push])]:
             with self.subTest(c):
                 self.assertEqual(self.command_flags("builder 1", c), want, c)
+        # Many continuation lines cost a scan each, not a rescan of all the
+        # lines before them: 20000 take under a second (minutes rescanned).
+        import time
+        t = time.monotonic()
+        self.assertEqual(self.command_flags("builder 1", "echo a \\\n" * 20000 + "b\n" + push), [push])
+        self.assertLess(time.monotonic() - t, 5)
 
     def test_here_strings_and_shifts_are_not_heredocs(self):
         self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")
