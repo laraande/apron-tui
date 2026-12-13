@@ -300,6 +300,44 @@ the entry itself. An entry is removed in the PR that fixes it.
   the close and the dead-connection ends do, with a test per path. The
   fix lane (`internal/client`).
 
+### The hand check's PR comment has no check for other hosts
+
+- **Kind:** bug
+- **What goes wrong:** before it posts a run's result as a comment on
+  the pull request, `tools/handcheck` checks the text for the user name
+  and this machine's names only (`checkPublic`, `comment.go`). Unlike
+  the check before publishing (`leaks`, `scrub.go`), it never looks for
+  hosts outside the scenario (`hostsIn`), nor for the hosts and
+  addresses of the private-hosts file, so a failing step's text that
+  shows `https://intranet.corp-secret.net` is posted as it is.
+- **Where seen:** the code and security reviews of the common-word host
+  name fix (#240), 2026-12-12; split out of the wrapped-domain entry
+  when #253 fixed the rest; not seen in a real comment.
+- **Severity:** low: only when a comment is posted (`COMMENT=yes`, or
+  `y` at the default `ask`), and only a run whose error or screen names
+  another private host.
+- **Fix:** have `checkPublic` run the other-host, private-hosts and
+  private-address checks `leaks` runs (one helper both call), with a
+  test for each. A hand PR (`tools/`).
+
+### The hand check can publish part of a host's domain after `HOST`
+
+- **Kind:** bug
+- **What goes wrong:** `tools/handcheck` refuses a report where `HOST`
+  is followed by the machine's whole domain (a full name wrapped at a
+  row's end, #253), but not by part of it: a name cut short with `…`
+  or at the pane's edge (`HOST.corp-sec…`), a name whose two halves
+  have something between them once the rows are joined (a pane border,
+  a sidebar column, the next row's indent), or one whose halves are on
+  two screens. The part of the domain is published.
+- **Where seen:** the code and security reviews of #253, 2026-12-13;
+  not seen in a real report.
+- **Severity:** low: only a host with a private domain in its name,
+  and only when its full name is shown cut or split that way.
+- **Fix:** refuse `HOST.` followed by the domain's first label or a
+  leading part of it, or redact the domain on its own after the
+  placeholder, with a test for each shape above. A hand PR (`tools/`).
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
