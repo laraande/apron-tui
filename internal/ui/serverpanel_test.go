@@ -603,3 +603,26 @@ func TestServerPanelUntitled(t *testing.T) {
 		}
 	}
 }
+
+// N93 with the panel open on another server: the status bar shows the
+// panel's server, so the sidebar marks the other servers' errors,
+// the current one's among them, and not the panel's.
+func TestServerPanelSidebarErrors(t *testing.T) {
+	m, _ := panelShell(Options{}, 100, 30)
+	m.servers[0].lastErr, m.servers[1].lastErr = "server error: rate limited", "server error: denied"
+	keys(m, "f3", "tab")
+	if m.panelSrv != 1 {
+		t.Fatalf("Tab: server %d", m.panelSrv)
+	}
+	rows, _, _ := m.sideRows(30)
+	var s strings.Builder
+	for _, r := range rows {
+		for _, g := range r {
+			s.WriteString(g.text.String())
+		}
+		s.WriteString("\n")
+	}
+	if !strings.Contains(s.String(), "rate limited") || strings.Contains(s.String(), "denied") {
+		t.Errorf("the sidebar's server errors with the panel on Home Lab:\n%s", s.String())
+	}
+}
