@@ -95,27 +95,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `--replace`. Tests with a stored tokenless guest and a guest with a
   token, with and without `--replace`. Fix lane.
 
-### audit_run: `git rebase --whitespace fix` is flagged in a scratch worktree
-
-- **Kind:** bug
-- **What goes wrong:** in a scratch worktree, `git rebase --whitespace
-  fix HEAD~1` is flagged as a rebase of the branch `fix`: the audit
-  reads the option's value as the upstream. `--whitespace=fix` passes.
-  The same for `--empty drop`, `--trailer "X: y"` and an abbreviated
-  `--ont x` (git takes each from the next word).
-- **Where seen:** the reviews of the M2.3f retro PR (#146), 2026-12-10;
-  checked against `scratch_git_problem` on `main`. `--empty`,
-  `--trailer` and `--ont`: the code review of #231, 2026-12-12, against
-  git 2.56.1.
-- **Severity:** low: a false flag, which the planner clears by reading
-  the run.
-- **Fix:** also skip the value of rebase's options whose value is
-  required and may be the next word (`--whitespace`, `-C`, `--empty`,
-  `--trailer`, and `REBASE_LONG_VALUED`'s by a unique prefix); `--onto`,
-  `-s`, `-X` and `--exec` are skipped already. Never an option whose
-  value is optional (`-S`, `--rebase-merges`): skipping the next word
-  would hide a branch and miss a flag. Tooling hand PR.
-
 ### audit_run: a backslash-newline splits a command in two
 
 - **Kind:** bug
