@@ -180,6 +180,91 @@ class PrGateApiTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(cmd)
 
+    def test_reads_a_quoted_or_escaped_hash_as_part_of_a_word(self):
+        # shlex takes the quotes and escapes out, leaving a word that
+        # starts with #; bash and zsh read each as the word #x and run
+        # the rest of the line
+        api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
+        for cmd in (
+            "echo \\#x; " + api,
+            'echo ""#x; ' + api,
+            "echo ''#x; " + api,
+            'echo "#x"; ' + api,
+            "echo \\#x # a comment\n" + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # an escaped blank or a carriage return is no word start: bash
+        # reads the words a #x and x\r#x
+        for cmd in ("echo a\\ #x; " + api, "echo x\r#x; " + api):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # a # at the start of a word, outside quotes, still starts a
+        # comment, after such a word too
+        for cmd in (
+            "echo x #" + api,
+            "echo \\#x #" + api,
+            'echo ""#x; #' + api,
+            "true;#" + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+        # a # right after a redirection: the cut reading takes it for a
+        # comment, the whole reading sees the gh, and both count; bash
+        # and zsh stop at a syntax error there, so refusing costs nothing
+        for cmd in ("echo >#x; " + api, "cat <#x; " + api):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+
+    def test_reads_misread_quoting_as_main_did(self):
+        # glued_hash misreads $'\'', backquotes and the quotes inside
+        # "$(...)" and "${...}", and takes a # after > or < in (( )) for
+        # a comment, so it may cut where the shell reads on; each line
+        # is also read whole, as before the cut: the first four cases
+        # leave a quote open there and are refused as unparsed, the rest
+        # are refused for the gh the whole reading sees
+        api = "gh api -X PATCH repos/o/r/pulls/1 -f ready_for_review=true"
+        for cmd in (
+            "echo $'\\' #'; " + api,
+            "echo $'it\\'s #1'; " + api,
+            "echo \"$(echo \" #'\")\"; " + api,
+            "echo \"${x#\"} #'\"}\"; " + api,
+            "echo \"$(echo \" >#\")\"; " + api,
+            "echo \"$(echo \" <#\")\"; " + api,
+            "echo `true >#`; " + api,
+            "(( 1 >#x )); " + api,
+            "(( 1 <#x )); " + api,
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertRefused(cmd)
+        # a comment with balanced quotes is still cut
+        self.assertAllowed("echo hi # 'quoted' #" + api)
+
+    def test_reads_a_command_whose_comment_holds_an_apostrophe(self):
+        # cut before shlex, the comment's ' is never read as a quote
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd, want in (
+            ("gh pr ready 1 # it's done", [["gh", "pr", "ready", "1"]]),
+            ("echo x # it's\ngh pr ready 1", [["echo", "x"], ["gh", "pr", "ready", "1"]]),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(pr.commands(cmd), want)
+
+    def test_walks_each_reading_from_the_start(self):
+        # the cut and whole readings differ on line 1 (\\#x, or "#1" in
+        # quotes); each is walked on its own, so a cd runs once in each
+        # and the gh on line 2 is checked where each reading leaves it
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd, want in (
+            ("cd ..; echo \\#x\ngh pr ready 1", {"/r/n"}),
+            ('cd sub && grep "#1" f # find it\ngh pr ready 1', {"/r/n/sub/sub"}),
+            # only the cut reading reaches the cd: the gh is checked in
+            # both directories
+            ("echo \\#x; cd ..\ngh pr ready 1", {"/r/n", "/r/n/sub"}),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual({d for d, _ in pr.gh_calls(cmd, "/r/n/sub")}, want)
+
 
 def load(name, file):
     import importlib.util

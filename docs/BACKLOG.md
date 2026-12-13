@@ -331,25 +331,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
   a line where a `)` closes a `$(` that holds `case` or `${`.
 
-### The PR gate ends a line at a `#` that shlex unquoted
-
-- **Kind:** bug
-- **What goes wrong:** `commands()` in `.claude/hooks/pr-gate.py` stops
-  reading a line at any shlex token that starts with `#` after shlex
-  took its quotes and escapes out, so `\#x` and `""#x` end the line
-  there. Bash and zsh read each as the word `#x` and run the rest:
-  `echo \#x; gh pr ready 1` and `echo ""#x; gh pr ready 1` pass the
-  gate. The push gate is not affected (its `clean()` keeps them).
-- **Where seen:** the security review of `fix/gates-glued-hash`
-  (2026-12-13), with the hook and bash and zsh; on code already in
-  `main`. Not seen in a run.
-- **Severity:** medium: a PR readied or opened before its checks, but
-  only after a quoted or escaped `#`, which agents rarely write.
-- **Fix:** a hand PR (`.claude/hooks/`): find the comment's start on
-  the raw line (`glued_hash` already finds it: return its position)
-  and cut the line there before shlex, with no `startswith("#")`
-  break, with a test for each form above.
-
 ### The gates misread `$'...'` quoting
 
 - **Kind:** bug
@@ -474,6 +455,47 @@ the entry itself. An entry is removed in the PR that fixes it.
   them, and let an email domain match run to the row's end, with a
   test each; the dot case only if a way to tell a cut
   from a whole host appears.
+
+### The PR gate's comment rule misses some shell forms
+
+- **Kind:** bug
+- **What goes wrong:** pr-gate's `glued_hash` (`.claude/hooks/pr-gate.py`)
+  finds where a line's comment starts, and `commands()` drops the rest
+  of the line, but these forms end or skip the comment where it does
+  not: a comment inside backquotes ends at the closing backquote
+  (``echo `true #x`; gh pr ready 1``); quotes inside `"$(...)"` and
+  `"${...}"` start a new context (`echo "$(echo " #")"; gh pr ready
+  1`, `echo "${x#"} #"}"; gh pr ready 1`); and in arithmetic, a `#`
+  is no comment: `(( 1 > #x ))` in bash and zsh, `$((#x))` and
+  `(( ##a ))` in zsh. In each, bash or zsh runs the `gh` the gate
+  never sees. The second reading the gate walks (each line split whole
+  by shlex, as before the cut) misses them too.
+- **Where seen:** the code and security reviews of
+  `fix/pr-gate-shlex-hash` (2026-12-13), checked with bash and zsh; on
+  code already in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse lets the command
+  through; the `"$(...)"` form is the usual commit-message shape.
+- **Fix:** a hand PR (`.claude/hooks/`): in `glued_hash`, track a
+  backquote and a `$(` or `${` inside double quotes as frames, as
+  `strip_heredocs` tracks openers, and read `((` and `$((` as
+  arithmetic; or refuse as unparsed a line with a `#` inside
+  backquotes, `"$(`, `"${`, `((` or `$((` that mentions gh. A test per
+  form.
+
+### The PR gate refuses a line-start comment that holds a quote
+
+- **Kind:** bug
+- **What goes wrong:** `strip_heredocs` (`.claude/hooks/pr-gate.py`)
+  starts each line with `closed = -1`, so a `#` in the first column
+  counts as one right after a `)`, and a comment there that holds a
+  quote is refused as "a # after a )": `# it's checked` followed by a
+  `gh pr ready 1` line is refused even after the ready check passed.
+- **Where seen:** the re-check of `fix/pr-gate-shlex-hash`'s review fixes
+  (2026-12-13); on code already in `main`. Not seen in a run.
+- **Severity:** low: it fails closed, and the command can be run without
+  the comment.
+- **Fix:** a hand PR (`.claude/hooks/`): start each line with `closed`
+  at a value no `i - 1` can take (such as `-2`), with a test.
 
 ## Before the first release
 
