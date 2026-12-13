@@ -305,29 +305,72 @@ the entry itself. An entry is removed in the PR that fixes it.
   text names a longer host it starts, with a test for an allowed and a
   refused host cut that way. A hand PR (`tools/`).
 
-### `gates.py --on-base` can run past its deadline in the submodule step
+### The gates join backslash line breaks in heredocs as bash doesn't
 
 - **Kind:** bug
-- **What goes wrong:** the base re-run of a red gate stops itself at its
-  `--deadline` (540 seconds, under its runner's 10 minutes) so it always
-  removes its scratch worktree. The submodule step before the checks
-  (`fix_lane.submodules`, `.claude/chain/gates.py` `on_base`) has no
-  timeout: when no local copy holds the commit and the clone from the
-  configured URL hangs, the runner kills gates.py at 10 minutes, the
-  scratch worktree and its registration stay, and the workflow sees a
-  runner timeout instead of exit 4.
-- **Where seen:** the code review of `chore/chain-e1-retro`
-  (2026-12-13), on code already in `main` (the plain `submodule update`
-  it replaced had the same gap); not seen in a run.
-- **Severity:** low: only when no local copy has the commit and the
-  network clone stalls; the scratch worktree stays registered in the
-  repository, with its directory, until `git worktree remove` or
-  `prune` (a later run makes its own, under a new out directory).
-- **Fix:** pass the time left to the submodule step (a timeout argument
-  to `fix_lane.submodules`, its git run in its own process group and
-  killed past it), counted against `--deadline`, with a test where the
-  step outlasts a short deadline and the scratch worktree is still
-  removed. A hand PR (`.claude/`).
+- **What goes wrong:** the push, PR and approve gates join every
+  backslash-newline before they drop heredoc bodies
+  (`pr_gate.normalize`, `push-gate.py`'s and `approve-gate.py`'s own
+  join), also in the body of a heredoc whose word is quoted, where bash
+  joins nothing. A body line ending in `\` then swallows the end line
+  (`cat <<'EOF'` / `x\` / `EOF` / `git push --force origin main` /
+  `EOF`): the gate drops the push as body, and bash runs it. And
+  pr-gate joins with a space where bash joins with nothing, so in an
+  unquoted heredoc an end line split as `E\` / `OF` is the end in
+  bash, but pr-gate reads `E OF` and drops a `gh pr create` after it.
+- **Where seen:** while fixing `fix/gates-heredoc-ends` (2026-12-13),
+  on code already in `main`; checked with push-gate.sh and bash 3.2,
+  not seen in a run. The pr-gate case: the code review of that branch.
+- **Severity:** medium: a gate that should refuse a push lets it
+  through, though only after a quoted heredoc with a body line that
+  ends in a backslash, or (pr-gate) an end line split by one.
+- **Fix:** a hand PR (`.claude/hooks/`): join backslash line breaks
+  while reading heredocs, as the audit's `_strip_heredocs` does: not in
+  a quoted heredoc's body, and in an unquoted one's with nothing
+  between, so that the joined line is the end when it equals the word.
+
+### The gates misread a `)` that closes no group inside `$(...)`
+
+- **Kind:** bug
+- **What goes wrong:** the heredoc reader the push, PR and approve
+  gates share (`pr_gate.strip_heredocs`, `.claude/hooks/pr-gate.py`)
+  takes each `)` as the end of the innermost `$(` or `(`, so a case
+  pattern's `)` or one in `${x%)}` inside `$(...)` closes the `$(`
+  early. In `echo "$(case a in a) echo " <<EOF ";; esac)"`, then
+  `git push origin HEAD:main`, then `EOF`, the gate sees a heredoc
+  and drops the push; zsh (and bash 5) run it.
+- **Where seen:** the re-check of `fix/gates-heredoc-ends`
+  (2026-12-13), with push-gate.sh and zsh; the old pattern dropped it
+  too. Not seen in a run.
+- **Severity:** low: a gate that should refuse a push lets it through,
+  but only for a case statement inside `$(...)` with a quoted `<<` in
+  it, which agents don't write.
+- **Fix:** a hand PR (`.claude/hooks/`): track `case` … `esac` and
+  `${...}` in the reader's stack, or refuse (as unparsed) a heredoc on
+  a line where a `)` closes a `$(` that holds `case` or `${`.
+
+### The gates take a `#` glued to a `)` as a comment
+
+- **Kind:** bug
+- **What goes wrong:** the push and PR gates split a command into
+  words with `shlex` (`commands()` in `.claude/hooks/pr-gate.py`, also
+  used by `push-gate.py`), which ends the line at any word that starts
+  with `#`. After a `)`, bash reads `x=(a)#b` and `<(true)#b` as one
+  word, so in `x=(a)#b; git push origin HEAD:main` or `diff <(true)
+  <(true)#b; git push origin HEAD:main` the gate skips the push and
+  bash runs it (zsh too, for the `<(...)` form). The heredoc reader
+  (`strip_heredocs`) refuses such a `#` when a quote or `<` follows;
+  the word splitter has no such rule.
+- **Where seen:** the last short review of `fix/gates-heredoc-ends`
+  (2026-12-13), with push-gate.sh, bash 3.2 and zsh; on code already
+  in `main`. Not seen in a run.
+- **Severity:** medium: a gate that should refuse a push lets it
+  through, but only after a `#` written right against a `)`, which
+  agents rarely write.
+- **Fix:** a hand PR (`.claude/hooks/`): in `commands()`, refuse (as
+  unparsed) a line where a `#` follows a `)` with no blank and more
+  words follow it, or split such a word as bash does, with a test for
+  each form above in both gates.
 
 ### The run audit misreads some heredoc forms in a substitution
 
@@ -887,35 +930,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** chosen 2026-12-03 for M2.2a: the simple cap first.
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
-
-### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s` and `S`
-
-- **Kind:** chore
-- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
-  §8.2) is in the binding table since M2.2b, but the terminals were
-  recorded before the script asked for it. The script has the step
-  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
-  table test assumes `i` arrives (`assumedKeys` in
-  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
-  and `k`, which every recording delivers. `h` and `l` (the sidebar
-  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
-  and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
-  6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
-  "Type these 2 keys: 7p"; `s` (your status on a server's heading,
-  M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
-  panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
-  `F2` and `F3` have their steps `f2` and `f3` too.
-- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
-  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
-  the step required and remove `i` from `assumedKeys`. While at it, check
-  every binding of the table against the new recordings.
-  Ghostty's recording waits for "Ghostty compatibility" (After M5);
-  the others can be recorded before it.
-- **Why later:** the user chose to be optimistic about `i` in M2.2b
-  (2026-12-03) rather than block the slice on new recordings.
-- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
-  the steps, they are required, `assumedKeys` is empty, and
-  docs/TERMINALS.md is regenerated.
 
 ### Width of Thai and Indic clusters, and the other terminals
 
@@ -1949,6 +1963,35 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (2026-12-12).
 - **Done when:** a scenario cuts the connection, sees `reconnecting in`,
   mends it and sees `reconnected`.
+
+### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s` and `S`
+
+- **Kind:** chore
+- **What:** `i` (back to the input from selection mode, docs/DESIGN.md
+  §8.2) is in the binding table since M2.2b, but the terminals were
+  recorded before the script asked for it. The script has the step
+  (`text3`, "Type these 2 keys: 4i") as not required, and the binding
+  table test assumes `i` arrives (`assumedKeys` in
+  `internal/ui/bindings_test.go`): it is a plain ASCII letter, like `j`
+  and `k`, which every recording delivers. `h` and `l` (the sidebar
+  cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
+  and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
+  6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
+  "Type these 2 keys: 7p"; `s` (your status on a server's heading,
+  M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
+  panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
+  `F2` and `F3` have their steps `f2` and `f3` too.
+- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
+  `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
+  the step required and remove `i` from `assumedKeys`. While at it, check
+  every binding of the table against the new recordings.
+  Ghostty's recording waits for "Ghostty compatibility" (After M5);
+  the others can be recorded before it.
+- **Why later:** the user chose to be optimistic about `i` in M2.2b
+  (2026-12-03) rather than block the slice on new recordings.
+- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
+  the steps, they are required, `assumedKeys` is empty, and
+  docs/TERMINALS.md is regenerated.
 
 ## When the phone can reach the Pi
 

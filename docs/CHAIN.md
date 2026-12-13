@@ -150,14 +150,14 @@ worktree's own and the repository's that holds the commit
 (`fix_lane.submodules`, which `worktree.py` uses with the repository's
 copy alone: the configured URL may be GitHub over SSH, which fails when
 the agent refuses; the URL only when no copy holds the commit), and
-`GIT_*` cleared, and removes it after, within a 9-minute deadline of its own
-(under the runner's 10, so it always cleans up; past it, a stop that
-says so). When the base run can't run (an error or its deadline, not
-red), the stop names the head's failing checks first, their results and
-where their output is (`gates.json` and the `gates-*.log` files),
-then that base could not be checked and why (M2.4e1: the reason named
-only a failed submodule clone, and the head's own staticcheck failure
-was in `gates.json` alone).
+`GIT_*` cleared, and removes it after, within a 9-minute deadline of its own,
+the submodule clone included (under the runner's 10, so it always
+cleans up; past it, a stop that says so). When the base run can't run
+(an error or its deadline, not red), the stop names the head's failing
+checks first, their results and where their output is (`gates.json` and
+the `gates-*.log` files), then that base could not be checked and why
+(M2.4e1: the reason named only a failed submodule clone, and the head's
+own staticcheck failure was in `gates.json` alone).
 Red there too, the run stops ("base <sha> fails <check>: fix on main
 first", or, when `origin/main` passes it already, the planner rebases:
 "Starting the workflow"), with no fixer round; green there, the fixer gets the red gates
@@ -330,11 +330,11 @@ re-checked).
   (M2.4a1: three fixups all aimed at commit 1). **The fold is rehearsed
   first**: `fold.py rehearse` folds a copy in `<out>/scratch/fold` (for
   a fix, with `fix_lane.py move` too), checks its tree is HEAD's, and
-  runs `go test ./...` on every folded commit, within a 9-minute
-  deadline of its own (under the runner's 10, so it always cleans up). A
-  commit red once folded, a conflict, or the deadline stops the run
-  before the real fold, with the branch as it was; the details are in
-  `<out>/fold-rehearsal.json`.
+  runs `go test ./...` on every folded commit, its submodule update
+  included, within a 9-minute deadline of its own (under the runner's
+  10, so it always cleans up). A commit red once folded, a conflict, or
+  the deadline stops the run before the real fold, with the branch as it
+  was; the details are in `<out>/fold-rehearsal.json`.
 
 ### Fixes
 

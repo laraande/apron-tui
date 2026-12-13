@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 # git here runs on the tests' own scratch repositories (see test_check_validation).
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
@@ -24,6 +26,35 @@ FAILING = "package pkg\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif
 
 def sh(cwd, *args, **kw):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+def hanging_git(d):
+    """A git on PATH whose `submodule` subcommand hangs, as a stalled clone
+    from the configured URL does, with a child that holds its output
+    open (killed only with its process group); every other command is
+    the real git. Returns (the PATH to set, the file the child's pid goes to)."""
+    real = shutil.which("git")
+    bindir, pidfile = os.path.join(d, "bin"), os.path.join(d, "sleep.pid")
+    os.makedirs(bindir)
+    with open(os.path.join(bindir, "git"), "w") as f:
+        f.write('#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = submodule ]; then\n'
+                '    sleep 30 &\n    echo $! > "%s"\n    wait\n    exit 1\n  fi\ndone\nexec "%s" "$@"\n' % (pidfile, real))
+    os.chmod(os.path.join(bindir, "git"), 0o755)
+    return bindir + os.pathsep + os.environ.get("PATH", ""), pidfile
+
+
+def gone(pidfile, wait=5.0):
+    """Whether the process whose pid pidfile holds has ended (within wait seconds)."""
+    with open(pidfile) as f:
+        pid = int(f.read())
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 class Repo(unittest.TestCase):
@@ -381,6 +412,84 @@ class SubmodulesTest(unittest.TestCase):
             fix_lane.submodules(scratch)
             self.assertEqual(run(os.path.join(scratch, "protocol"), "git", "rev-parse", "HEAD").strip(), new)
             self.assertEqual(run(top, "git", "config", "--list", "--local"), before)  # short review: no write to it
+
+    def test_a_stalled_clone_is_killed_at_the_timeout(self):
+        # gates.py --on-base and fold.py rehearse count the submodule step
+        # against their deadlines: with no local copy of the submodule, the
+        # clone from the configured URL that hangs is killed, with its
+        # process group, once the time given has passed.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top = os.path.join(d, "sub"), os.path.join(d, "top")
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            scratch = os.path.join(d, "scratch")
+            run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+            shutil.rmtree(os.path.join(top, ".git", "modules", "protocol"))  # no local copy
+            path, pidfile = hanging_git(d)
+            start = time.monotonic()
+            with mock.patch.dict(os.environ, {"PATH": path}):
+                with self.assertRaises(fix_lane.TimedOut):
+                    fix_lane.submodules(scratch, timeout=1)
+            self.assertLess(time.monotonic() - start, 10)
+            self.assertTrue(gone(pidfile))
+            self.assertTrue(issubclass(fix_lane.TimedOut, fix_lane.Refused))
+
+    def test_a_timeout_already_past_runs_no_git(self):
+        # fold.py passes a floor and gates.py the time left, which may be
+        # spent already: nothing starts, TimedOut says so.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            path, pidfile = hanging_git(d)
+            with mock.patch.dict(os.environ, {"PATH": path}):
+                with self.assertRaisesRegex(fix_lane.TimedOut, "not run"):
+                    fix_lane.update(d, ["submodule", "update"], time.monotonic() - 1)
+            self.assertFalse(os.path.exists(pidfile))
+
+    def interrupted(self, end):
+        """update() whose wait is interrupted once the fake git's child runs;
+        returns (seconds it took, the child's pidfile)."""
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        path, pidfile = hanging_git(d)
+
+        def interrupt(self, timeout=None):
+            limit = time.monotonic() + 10
+            while not os.path.exists(pidfile):
+                if time.monotonic() > limit:
+                    raise AssertionError("the fake git never started its child")
+                time.sleep(0.02)
+            raise KeyboardInterrupt
+        real = subprocess.Popen.communicate
+        calls = []
+
+        def communicate(p, timeout=None):
+            calls.append(timeout)
+            return interrupt(p, timeout) if len(calls) == 1 else real(p, timeout=timeout)
+        start = time.monotonic()
+        with mock.patch.dict(os.environ, {"PATH": path}), mock.patch.object(subprocess.Popen, "communicate", communicate):
+            with self.assertRaises(KeyboardInterrupt):
+                fix_lane.update(d, ["submodule", "update"], end)
+        return time.monotonic() - start, pidfile
+
+    def test_an_interrupt_kills_the_clone_too(self):
+        # In its own process group, a Ctrl-C to the caller's group would not
+        # reach the clone: update() kills the group before letting it go.
+        _, pidfile = self.interrupted(time.monotonic() + 30)
+        self.assertTrue(gone(pidfile))
+
+    def test_an_interrupt_without_a_deadline_goes_through_at_once(self):
+        # Without a timeout (worktree.py) the clone shares the caller's
+        # group, as before: the interrupt is not held up waiting for the
+        # clone's children, which still hold its output open.
+        took, _ = self.interrupted(None)
+        self.assertLess(took, 10)
 
 
 if __name__ == "__main__":
