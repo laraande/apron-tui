@@ -476,7 +476,8 @@ Per room, `R` is my read cursor, a `message_id`:
   state and the server's name; a status message (an error, `marked
   read`, a warning) and `away` or `idle` take its place while they show,
   and so does the server's state while it is not live (interim, BACKLOG
-  "The held hint while not connected").
+  "The held hint while not connected") or reads `reconnected` (D§5.1,
+  slice M2.4d).
   It names `/read`, not `m`, since `m` needs the row selected. `/read`, or
   `m` in selection mode on a selected gap, failure, or older row (in any
   state: loadable, loading, failed, waiting, not available; a load keeps
@@ -717,15 +718,24 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
 
 Three additions to the state:
 
-- `live · no reply for 8s` as soon as any written request has waited more than
-  5 s. A half-open connection is not detected until the ping timeout, and
+- `no reply` in the warning color as soon as any written request has
+  waited more than 5 s: the outbox's count after the title (slice
+  M2.3b2), not a state text, so it shows beside `reconnected` too. A
+  half-open connection is not detected until the ping timeout, and
   `live` alone over a dead link would mislead (V-UX-12).
 - `guest (new identity)` next to the title while the account is a guest
   account without a token (decision D1; D§5.7).
-- `reconnected 14:02 (1012 service restart)` for a minute after a
-  connection that was live goes live again, so a restart is noticed at the
-  time; the reason, when the server gave one, is drawn through `sanitize`.
-  The server log (D§8.13) keeps it.
+- `reconnected 14:02 (1012 service restart)` in live's place for a
+  minute after a connection that was live goes live again in the same
+  session, so a restart is noticed at the time. The time is when it went
+  live again; the reason is the short reason of the drop that ended the
+  live connection, not of the failed attempts after it, drawn through
+  `sanitize` and cut to the room the title leaves; with none,
+  `reconnected 14:02` alone. A drop during the minute ends it; a new
+  sign-in after `signed out` is a new session and shows `live`. A
+  recovery capped by the page cap adds nothing here: each room's gap row
+  says it. The held hint (N120, D§4.5) waits for the minute to end. The
+  server log (D§8.13) keeps it.
 
 ### 5.2 Connect and sign in
 

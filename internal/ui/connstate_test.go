@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // connShell is twoServers' shell at w columns on paneNow's clock, live,
@@ -54,6 +56,9 @@ func TestConnStateGolden(t *testing.T) {
 		{"backoff", []tea.Msg{backoff(12*time.Second, "1012 service restart")}},
 		{"backoffat", []tea.Msg{backoff(62*time.Minute, "1013 try again later")}},
 		{"backoffover", []tea.Msg{backoff(0, "connection refused")}},
+		// B5: reconnected, with the drop's reason and without one.
+		{"reconnected", []tea.Msg{backoff(time.Second, "1012 service restart"), liveMsg}},
+		{"reconnectednoreason", []tea.Msg{backoff(time.Second, ""), liveMsg}},
 	} {
 		for _, w := range []int{100, 59} {
 			t.Run(tc.name+strconv.Itoa(w), func(t *testing.T) {
@@ -119,6 +124,26 @@ func TestStateReasonOnlyWhenDown(t *testing.T) {
 		if strings.Contains(bar, "connection refused") || strings.Contains(bar, " · x") {
 			t.Errorf("%v: status bar %q gives a reason", st, bar)
 		}
+	}
+}
+
+// N120 (B12 of slice M2.4d): the held hint waits for the `reconnected`
+// minute to end.
+func TestN120_HeldHintWaitsForReconnected(t *testing.T) {
+	r := store.LogID(gapRecs()[1].id)
+	m := heldShell(80, 40, gapView(true, nil), r, 2)
+	now := paneNow
+	m.now = func() time.Time { return now }
+	if !m.heldHint(modeInput) {
+		t.Fatal("no held hint while live")
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Brief: "reset", Delay: time.Second}}, liveMsg)
+	if m.heldHint(modeInput) {
+		t.Error("held hint during the reconnected minute")
+	}
+	now = now.Add(reconnectedFor)
+	if !m.heldHint(modeInput) {
+		t.Error("no held hint after the minute")
 	}
 }
 
@@ -206,11 +231,11 @@ func TestCountdownTick(t *testing.T) {
 	m := connShell(100)
 	m.now = func() time.Time { return now }
 	m.ticking = true
-	if feed(m, serverMsg{0, client.StateChanged{State: client.Live}}); m.connTicking {
+	if feed(m, serverMsg{0, client.StateChanged{State: client.Live}}); !m.connDue.IsZero() {
 		t.Fatal("ticking while live")
 	}
 	feed(m, backoff(3*time.Second, "reset"))
-	if !m.connTicking {
+	if m.connDue.IsZero() {
 		t.Fatal("no tick in Backoff")
 	}
 	keys(m, "esc", "?")
@@ -219,8 +244,8 @@ func TestCountdownTick(t *testing.T) {
 	}
 	for i, want := range []string{"in 2s", "in 1s"} {
 		now = now.Add(time.Second)
-		feed(m, connTickMsg{})
-		if !m.connTicking {
+		feed(m, connTickMsg{m.connDue})
+		if m.connDue.IsZero() {
 			t.Fatalf("tick %d under help: not asked again", i)
 		}
 		if bar := statusBar(m); !strings.Contains(bar, want) {
@@ -228,15 +253,85 @@ func TestCountdownTick(t *testing.T) {
 		}
 	}
 	now = now.Add(time.Second)
-	feed(m, connTickMsg{})
-	if m.connTicking {
+	feed(m, connTickMsg{m.connDue})
+	if !m.connDue.IsZero() {
 		t.Error("ticking after the wait")
 	}
 	feed(m, backoff(3*time.Second, "reset"))
 	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
-	feed(m, connTickMsg{})
-	if m.connTicking {
+	feed(m, connTickMsg{m.connDue})
+	if !m.connDue.IsZero() {
 		t.Error("ticking after Backoff ended")
+	}
+}
+
+// B3: the countdown's tick is due when the time left reaches a whole
+// second, so that a late one skips no number.
+func TestCountdownTickWholeSeconds(t *testing.T) {
+	m := connShell(100)
+	m.ticking = true
+	feed(m, backoff(2500*time.Millisecond, "reset"))
+	if want := paneNow.Add(500 * time.Millisecond); m.connDue != want {
+		t.Errorf("tick due %v, want %v", m.connDue, want)
+	}
+}
+
+// connTickWithin reports whether what cmd yields holds a connTickMsg
+// within d, and returns it: every command of its batches runs, as Bubble
+// Tea runs them, and a tick of a later second is not waited for.
+func connTickWithin(cmd tea.Cmd, d time.Duration) (tea.Msg, bool) {
+	got := make(chan tea.Msg, 64)
+	var run func(c tea.Cmd)
+	run = func(c tea.Cmd) {
+		go func() {
+			switch msg := c().(type) {
+			case tea.BatchMsg:
+				for _, c := range msg {
+					if c != nil {
+						run(c)
+					}
+				}
+			case connTickMsg:
+				got <- msg
+			}
+		}()
+	}
+	if cmd == nil {
+		return nil, false
+	}
+	run(cmd)
+	select {
+	case msg := <-got:
+		return msg, true
+	case <-time.After(d):
+		return nil, false
+	}
+}
+
+// B3, B5: a drop within the `reconnected` minute starts the one-second
+// countdown at once (the tick comes in a second; 10 s is slack for a busy
+// machine, far short of the minute's 50 s left); the tick of the minute's end, on its way, does not
+// hold it up, and when it comes it asks for nothing new.
+func TestCountdownAfterReconnected(t *testing.T) {
+	now := paneNow
+	m := connShell(100)
+	m.now = func() time.Time { return now }
+	m.ticking = true
+	feed(m, backoff(0, "reset"))
+	feed(m, liveMsg) // the minute's tick is on its way
+	now = now.Add(10 * time.Second)
+	msg, ok := connTickWithin(feed(m, backoff(30*time.Second, "1012 service restart")), 10*time.Second)
+	if !ok {
+		t.Fatalf("no one-second tick after a drop in the minute: %q", statusBar(m))
+	}
+	now = now.Add(time.Second)
+	feed(m, msg)
+	if bar := statusBar(m); !strings.Contains(bar, "reconnecting in 29s") {
+		t.Errorf("after a second: %q", bar)
+	}
+	due := m.connDue
+	if feed(m, connTickMsg{paneNow.Add(reconnectedFor)}); m.connDue != due {
+		t.Errorf("the minute's stale tick moved the next one: %v, want %v", m.connDue, due)
 	}
 }
 
@@ -328,5 +423,251 @@ func TestReconnectOnWelcomeIsAddress(t *testing.T) {
 	}
 	if !strings.Contains(screen(m), "/reconnect") {
 		t.Errorf("the field lost the address:\n%s", screen(m))
+	}
+}
+
+// liveMsg is server 0's Live.
+var liveMsg = serverMsg{0, client.StateChanged{State: client.Live}}
+
+// B5: `reconnected 09:50 (<reason>)` for 60 s after a session that had
+// reached Live goes Live again, with the reason of the drop that ended
+// the live connection, not of the failed attempts after it; then `live`.
+func TestReconnected(t *testing.T) {
+	now := paneNow
+	m := connShell(100)
+	m.now = func() time.Time { return now }
+	feed(m, backoff(time.Second, `1012 service restart: "deploy"`))
+	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
+	feed(m, backoff(2*time.Second, "connection refused"))
+	now = now.Add(3 * time.Minute)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, liveMsg)
+	want := `reconnected 09:53 (1012 service restart: "deploy") · Example Chat`
+	if bar := statusBar(m); !strings.Contains(bar, want) {
+		t.Errorf("%q, want %q", bar, want)
+	}
+	// A re-list on the liveMsg connection keeps the minute.
+	now = now.Add(30 * time.Second)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, liveMsg)
+	if bar := statusBar(m); !strings.Contains(bar, want) {
+		t.Errorf("after a re-list: %q, want %q", bar, want)
+	}
+	now = now.Add(30*time.Second - time.Nanosecond)
+	if bar := statusBar(m); !strings.Contains(bar, "reconnected") {
+		t.Errorf("before the minute ended: %q", bar)
+	}
+	now = now.Add(time.Nanosecond)
+	if bar := statusBar(m); !strings.Contains(bar, "live · Example Chat") || strings.Contains(bar, "reconnected") {
+		t.Errorf("after the minute: %q", bar)
+	}
+}
+
+// B5: without a Brief, `reconnected 09:50` alone; the first Live of a
+// session is `live`.
+func TestReconnectedNoReason(t *testing.T) {
+	servers, _ := twoServers()
+	m := NewShell(servers, Options{})
+	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
+	feed(m, tea.WindowSizeMsg{Width: 100, Height: 10}, liveMsg)
+	if bar := statusBar(m); !strings.Contains(bar, "live · ") {
+		t.Fatalf("first Live: %q", bar)
+	}
+	feed(m, backoff(time.Second, ""), liveMsg)
+	if bar := statusBar(m); !strings.Contains(bar, "reconnected 09:50 · ") || strings.Contains(bar, "(") {
+		t.Errorf("no reason: %q", bar)
+	}
+}
+
+// B5: a drop during the minute shows the countdown; the next Live starts
+// a new minute with its own time and reason. A new sign-in after
+// SignedOut is a new session: `live`.
+func TestReconnectedEnds(t *testing.T) {
+	now := paneNow
+	m := connShell(100, backoff(time.Second, "reset"), liveMsg)
+	m.now = func() time.Time { return now }
+	now = now.Add(20 * time.Second)
+	feed(m, backoff(5*time.Second, "timed out"))
+	if bar := statusBar(m); !strings.Contains(bar, "reconnecting in 5s · Example Chat · timed out") {
+		t.Errorf("a drop in the minute: %q", bar)
+	}
+	now = now.Add(5 * time.Minute)
+	feed(m, liveMsg)
+	if bar := statusBar(m); !strings.Contains(bar, "reconnected 09:55 (timed out)") {
+		t.Errorf("a new minute: %q", bar)
+	}
+
+	m = connShell(100, state(client.SignedOut, "denied"))
+	m.connect(0, Server{Address: "wss://chat.example/", Session: &client.Session{}})
+	m.notice = nil // the zero session cannot take the outbox over
+	feed(m, liveMsg)
+	if bar := statusBar(m); !strings.Contains(bar, "live · Example Chat") || strings.Contains(bar, "reconnected") {
+		t.Errorf("a new session after SignedOut: %q", bar)
+	}
+}
+
+// B6: after a recovery capped by the page cap (gap rows left), the
+// status bar reads as after an uncapped one.
+func TestReconnectedCapped(t *testing.T) {
+	whole := stateView(true, func(st *store.Store) {
+		st.SetTracked("g", true)
+		st.Cover("g", store.LogID(at(0, 7, 0)), store.LogID(at(0, 9, 45)))
+	}, gapRecs()...)
+	m := statesShell(Options{}, 100, 30, whole)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Brief: "1012 service restart", Delay: time.Second}}, liveMsg)
+	before := statusBar(m)
+	if !strings.Contains(before, "reconnected 09:50 (1012 service restart)") {
+		t.Fatalf("status bar %q", before)
+	}
+	feed(m, serverMsg{0, gapView(true, nil)}, serverMsg{0, client.RoomRecovered{RoomID: "g"}})
+	if !hasKind(m, store.RowGap) {
+		t.Fatal("no gap row")
+	}
+	if after := statusBar(m); after != before {
+		t.Errorf("capped: %q, uncapped: %q", after, before)
+	}
+}
+
+// B9: the count's `no reply` shows beside `reconnected`, not in its place.
+func TestReconnectedNoReply(t *testing.T) {
+	m, _ := outShell(Options{}, 100, 30)
+	m.now = func() time.Time { return paneNow }
+	slow := post(1, "slow", client.Sending)
+	slow.NoReply = true
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Brief: "reset", Delay: time.Second}}, liveMsg, outboxOf(slow))
+	if bar := linePlain(m.status(100)); !strings.Contains(bar, "reconnected 09:50 (reset) · Example Chat · 1 unsent · no reply") {
+		t.Errorf("bar %q", bar)
+	}
+}
+
+// B5: a tick ends the minute, also under help.
+func TestReconnectedTick(t *testing.T) {
+	now := paneNow
+	m := connShell(100)
+	m.now = func() time.Time { return now }
+	m.ticking = true
+	feed(m, backoff(time.Second, "reset"))
+	feed(m, liveMsg)
+	feed(m, connTickMsg{m.connDue}) // the Backoff's second, on its way
+	if m.connDue != now.Add(reconnectedFor) {
+		t.Fatalf("tick due %v, want the minute's end", m.connDue)
+	}
+	keys(m, "esc", "?")
+	now = now.Add(reconnectedFor)
+	feed(m, connTickMsg{m.connDue})
+	if !m.connDue.IsZero() {
+		t.Error("ticking after the minute")
+	}
+	if bar := statusBar(m); strings.Contains(bar, "reconnected") {
+		t.Errorf("under help after the minute: %q", bar)
+	}
+}
+
+// S-M11: hostile server text in a StateChanged's Brief, shown in
+// Backoff, `reconnected`, signed out and disconnected, leaves no control,
+// escape or bidi override on screen. The Briefs are made up in the
+// shapes the client gives them: a close reason after its code (raw here,
+// worse than lostReason's quoting), and raw text as an id-less
+// retry_after's or denied's message is; the client's side is
+// TestStateBrief and TestStateBriefSignedOut.
+func TestConnStateSanitizes(t *testing.T) {
+	evil := "x\x1b]0;pwned\x07\u202ey\x1b[2J\u2066z\u009b31m"
+	for _, ev := range [][]tea.Msg{
+		{backoff(12*time.Second, `4000: "`+evil+`"`)},
+		{backoff(12*time.Second, evil)},
+		{backoff(time.Second, evil), liveMsg},
+		{state(client.SignedOut, evil)},
+		{state(client.Closed, evil)},
+	} {
+		for _, w := range []int{100, 59} {
+			m := connShell(w, ev...)
+			for _, sg := range m.status(w) {
+				for _, r := range sg.text.String() {
+					if r < 0x20 || r >= 0x7f && r <= 0x9f || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 {
+						t.Errorf("%d: %U in the status bar %q", w, r, statusBar(m))
+					}
+				}
+			}
+			if !strings.Contains(statusBar(m), "x") {
+				t.Errorf("%d: reason gone: %q", w, statusBar(m))
+			}
+		}
+	}
+}
+
+// B5: a long reason after `reconnected` is cut to the room the title
+// leaves, or left out; it never pushes the title out.
+func TestReconnectedLongReason(t *testing.T) {
+	long := strings.Repeat("restart ", 25)
+	for w := 41; w <= 120; w++ {
+		m := connShell(w, backoff(time.Second, long), liveMsg)
+		bar := ansi.Strip(m.status(w).styled(false, true))
+		if ansi.StringWidth(bar) != w || !strings.Contains(bar, "reconnected 09:50") || !strings.Contains(bar, "Example Chat") {
+			t.Errorf("%d: %q", w, bar)
+		}
+		if i := strings.Index(bar, "("); i >= 0 {
+			j := strings.Index(bar, ")")
+			if ansi.StringWidth(bar[i+1:j]) < minReason {
+				t.Errorf("%d: reason under minReason: %q", w, bar)
+			}
+		}
+	}
+}
+
+// B5, B1: a reason narrower than minReason is drawn whenever it fits
+// whole beside the title, after `reconnected` and in the reason slot.
+func TestShortReasonFits(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+		ev         []tea.Msg
+	}{
+		{"reconnected", " (reset)", []tea.Msg{backoff(time.Second, "reset"), liveMsg}},
+		{"backoff", " · reset", []tea.Msg{backoff(0, "reset")}},
+	} {
+		for w := 30; w <= 100; w++ {
+			bar := ansi.Strip(connShell(w, tc.ev...).status(w).styled(false, true))
+			free := len(bar) - len(strings.TrimRight(bar, " "))
+			if strings.Contains(bar, "Example Chat") && !strings.Contains(bar, tc.want) && free >= len(tc.want) {
+				t.Errorf("%s %d: %d cells free, reason left out: %q", tc.name, w, free, bar)
+			}
+		}
+	}
+}
+
+// fitStatus with the reasons of slice M2.4d, over random reasons (wide
+// runes, words longer than the width) and widths down to 1: the status
+// bar is exactly w cells, and where the badge, the state and the title
+// fit, they are all drawn.
+func TestStatusFitProperty(t *testing.T) {
+	r := rand.New(rand.NewPCG(4, 2))
+	words := []string{"connection", "refused", "日本語の理由", "x", strings.Repeat("y", 150), "🙂🙂", "1012", "é"}
+	for range 3000 {
+		var b strings.Builder
+		for range r.IntN(8) {
+			b.WriteString(words[r.IntN(len(words))])
+			if r.IntN(3) > 0 {
+				b.WriteString(" ")
+			}
+		}
+		why := b.String()
+		var ev []tea.Msg
+		switch r.IntN(4) {
+		case 0:
+			ev = []tea.Msg{backoff(time.Duration(r.IntN(3000))*time.Second, why)}
+		case 1:
+			ev = []tea.Msg{backoff(time.Second, why), liveMsg}
+		case 2:
+			ev = []tea.Msg{state(client.SignedOut, why)}
+		default:
+			ev = []tea.Msg{state(client.Closed, why)}
+		}
+		w := 1 + r.IntN(140)
+		m := connShell(100, ev...)
+		bar := ansi.Strip(m.status(w).styled(false, true))
+		if got := ansi.StringWidth(bar); got != w {
+			t.Fatalf("%d columns, %q: %d cells: %q", w, why, got, bar)
+		}
+		st, _ := m.stateWords(m.servers[0])
+		if w >= 8+1+ansi.StringWidth(st)+3+len("Example Chat") && (!strings.Contains(bar, st) || !strings.Contains(bar, "Example Chat")) {
+			t.Fatalf("%d columns, %q: state or title gone: %q", w, why, bar)
+		}
 	}
 }

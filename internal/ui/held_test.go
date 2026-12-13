@@ -343,18 +343,29 @@ func TestN121_OlderRowAboveOnlyMessageHeld(t *testing.T) {
 // C2 of the M2.4b code review: while the server is not live, the status
 // bar keeps its state, name and reason; the held hint comes back once it
 // is (the interim answer: docs/BACKLOG.md, "The held hint while not
-// connected").
+// connected"). B12 of slice M2.4d: a server that was live shows
+// `reconnected` for its minute first, and the hint after it.
 func TestHeldHintGivesWayToState(t *testing.T) {
 	r := store.LogID(gapRecs()[1].id)
 	m := heldShell(80, 40, gapView(true, nil), r, 2)
-	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Reason: "connection lost", Delay: 5 * time.Second}})
+	now := paneNow
+	m.now = func() time.Time { return now }
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff, Reason: "connection lost", Brief: "connection lost", Delay: 5 * time.Second}})
 	s := plainScreen(m)
 	if strings.Contains(s, "unread messages above") || !strings.Contains(s, "reconnecting") {
 		t.Errorf("the hint hid the state:\n%s", s)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
-	if s := plainScreen(m); !strings.Contains(s, "unread messages above") {
-		t.Errorf("no hint once live:\n%s", s)
+	if s := plainScreen(m); strings.Contains(s, "unread messages above") || !strings.Contains(s, "reconnected") {
+		t.Errorf("the hint did not wait for the reconnected minute:\n%s", s)
+	}
+	now = now.Add(reconnectedFor - time.Second)
+	if s := plainScreen(m); strings.Contains(s, "unread messages above") {
+		t.Errorf("the hint before the minute ended:\n%s", s)
+	}
+	now = now.Add(time.Second)
+	if s := plainScreen(m); !strings.Contains(s, "unread messages above") || strings.Contains(s, "reconnected") {
+		t.Errorf("no hint after the reconnected minute:\n%s", s)
 	}
 }
 

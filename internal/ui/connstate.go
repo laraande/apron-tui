@@ -13,7 +13,9 @@ import (
 // §5.1; slice M2.4d, brief docs/briefs/M2.4d.md): while it waits to
 // connect again, the time left, the short reason and `Ctrl+T now`; for a
 // server signed out or disconnected, the state's own reason in the reason
-// slot. /reconnect does what Ctrl+T does, from the input (B10).
+// slot; and for a minute after a connection that was live comes back,
+// `reconnected 14:02 (<reason>)`. /reconnect does what Ctrl+T does, from
+// the input (B10).
 
 // signedOutWhy is the reason of a SignedOut that gave none, such as an
 // id-less denied without a message (B7).
@@ -31,16 +33,51 @@ type connWords struct {
 	// retryAt is when a Backoff connects again: when its event came, plus
 	// its Delay; zero for a Delay of 0 (B2).
 	retryAt time.Time
+	// wasLive: this session reached Live; liveConn: the connection did
+	// (a re-list keeps it). dropWhy is the Brief of the Backoff that
+	// ended the last live connection, not of the failed attempts after
+	// it (B5).
+	wasLive, liveConn bool
+	dropWhy           string
+	// againAt is when the session went Live again, and againWhy the
+	// dropWhy then: `reconnected` for reconnectedFor from againAt (B5);
+	// zero when it did not, or a drop ended the minute.
+	againAt  time.Time
+	againWhy string
 }
 
-// connTickMsg: a second of the current server's wait passed (B3).
-type connTickMsg struct{}
+// reconnectedFor is how long `reconnected` stands in the state slot
+// after a connection that was live comes back (B5).
+const reconnectedFor = time.Minute
+
+// connTickMsg: a second of the current server's wait passed (B3), or its
+// `reconnected` minute ended (B5); at is when it was due, Shell.connDue
+// then. A tick that a nearer one replaced is stale, and ignored.
+type connTickMsg struct{ at time.Time }
 
 // connEvent notes what the status bar says of server s's new state ev,
 // which came at now.
+// A new session (Adopt, after SignedOut) starts from connWords{}, so its
+// first Live is `live`.
 func (s *server) connEvent(ev client.StateChanged, now time.Time) {
 	c := &s.conn
 	c.why, c.hasWhy, c.retryAt = "", false, time.Time{}
+	switch ev.State {
+	case client.Live:
+		if !c.liveConn {
+			if c.wasLive {
+				c.againAt, c.againWhy = now, c.dropWhy
+			}
+			c.liveConn, c.wasLive = true, true
+		}
+		return
+	case client.Listing:
+		return // a re-list keeps the connection and its minute
+	}
+	if c.liveConn && ev.State == client.Backoff {
+		c.dropWhy = ev.Brief
+	}
+	c.liveConn, c.againAt = false, time.Time{} // a drop ends the minute
 	switch ev.State {
 	case client.Backoff:
 		c.why, c.hasWhy = ev.Brief, ev.Brief != ""
@@ -73,29 +110,66 @@ func (m *Shell) waiting(s server) bool {
 	return stateText(s) == client.Backoff.String() && s.conn.retryAt.After(m.clock())
 }
 
+// reconnected reports whether server s is live within reconnectedFor of
+// going Live again (B5).
+func (m *Shell) reconnected(s server) bool {
+	a := s.conn.againAt
+	return stateText(s) == client.Live.String() && !a.IsZero() && m.clock().Before(a.Add(reconnectedFor))
+}
+
 // stateWords is server s's state as the status bar's state slot says it:
 // stateText, and while it waits to connect again the time left,
-// `reconnecting in 12s`, `in 1m 05s`, `at 14:52` (B2, untilWords). With
-// no wait, or once it is over, `reconnecting` alone.
-func (m *Shell) stateWords(s server) string {
-	st := stateText(s)
-	if m.waiting(s) {
-		return st + " " + m.untilWords(s.conn.retryAt, m.clock())
+// `reconnecting in 12s`, `in 1m 05s`, `at 14:52` (B2, untilWords); with
+// no wait, or once it is over, `reconnecting` alone. For the minute
+// after it went Live again, `reconnected 14:02` in live's place (B5);
+// why is the reason of the drop that ended the live connection, through
+// serverText, for the parentheses after it ("" for none).
+func (m *Shell) stateWords(s server) (st, why string) {
+	st = stateText(s)
+	switch {
+	case m.waiting(s):
+		return st + " " + m.untilWords(s.conn.retryAt, m.clock()), ""
+	case m.reconnected(s):
+		return "reconnected " + s.conn.againAt.In(m.zone()).Format("15:04"), m.serverText(s.conn.againWhy)
 	}
-	return st
+	return st, ""
 }
 
 // connTick asks for the next second of the current server's wait, while
-// it waits with time left (B3): also under help, a popup or a question,
-// so that the time is right when they close. It ends when the server
-// stops waiting, or another becomes current.
+// it waits with time left (B3), due when the time left reaches a whole
+// second, or for the end of its `reconnected`
+// minute (B5): also under help, a popup or a question, so that the
+// status bar is right when they close. It ends when the server stops
+// waiting, or another becomes current. A tick on its way that is due
+// later than the one needed now (the minute's, when the connection drops
+// within it or the current server changes to one that waits) is
+// replaced: Update ignores it when it comes.
 func (m *Shell) connTick() tea.Cmd {
 	s := m.current()
-	if m.connTicking || !m.ticking || s == nil || !m.waiting(*s) {
+	if !m.ticking || s == nil {
 		return nil
 	}
-	m.connTicking = true
-	return tea.Tick(time.Second, func(time.Time) tea.Msg { return connTickMsg{} })
+	now := m.clock()
+	var d time.Duration
+	switch {
+	case m.waiting(*s):
+		// At the next whole second before retryAt, where waitWords,
+		// which rounds up, reads one less: a late tick then skips no
+		// number.
+		if d = s.conn.retryAt.Sub(now) % time.Second; d == 0 {
+			d = time.Second
+		}
+	case m.reconnected(*s):
+		d = s.conn.againAt.Add(reconnectedFor).Sub(now)
+	default:
+		return nil
+	}
+	at := now.Add(d)
+	if !m.connDue.IsZero() && !m.connDue.After(at) {
+		return nil // the tick on its way comes soon enough
+	}
+	m.connDue = at
+	return tea.Tick(d, func(time.Time) tea.Msg { return connTickMsg{at} })
 }
 
 // reconnectNow has every server's session connect at once, when it waits

@@ -254,7 +254,11 @@ replies, reactions and commands come in the next versions. What it has:
   a key hint. What does not fit on a narrow screen is dropped from the
   right. While the connection is down it says when the next try is and
   why, `reconnecting in 12s · Example Chat · connection refused · Ctrl+T
-  now`; a signed out or disconnected server says why too.
+  now`; with no wait left (a planned restart, or once the wait is over)
+  it reads `reconnecting` and why, without a time or `Ctrl+T now`. A
+  signed out or disconnected server says why too. For a minute
+  after a connection that was live comes back, it says
+  `reconnected 14:02 (1012 service restart)`, with why it dropped.
 - **Modes:** `INSERT` (typing in the input), `SELECT` (selection mode,
   for moving through messages once they are there), `ROOMS` (the sidebar
   cursor), `SWITCH` (the room switcher), and the overlays `HELP` and

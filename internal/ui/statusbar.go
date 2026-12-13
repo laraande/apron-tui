@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -63,7 +64,10 @@ type statusParts struct {
 	held   bool            // the held hint is in items[0] (N120, B9)
 	reason sanitize.Safe   // why the server is not connected (N79, B8)
 	tail   sanitize.Safe   // after the reason: `Ctrl+T now` (B1)
-	paused line            // the outbox's count, dnd and the pause
+	// stateWhy is drawn in parentheses after the state: the reason of
+	// `reconnected 14:02` (B5).
+	stateWhy sanitize.Safe
+	paused   line // the outbox's count, dnd and the pause
 }
 
 // heldShortHint is the held hint's short form (N120, B9).
@@ -85,15 +89,17 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 	if s := m.current(); s != nil {
 		// At most Ident's 64 cells; an untitled server's host keeps its
 		// end there too (N78).
-		left.items = append(left.items, sanitize.Line(m.stateWords(*s)), s.nameIn(sanitize.MaxIdentWidth))
+		st, again := m.stateWords(*s)
+		left.items = append(left.items, sanitize.Line(st), s.nameIn(sanitize.MaxIdentWidth))
+		left.stateWhy = sanitize.Line(again)
 		if s.guest {
 			// D§5.1: next to the title while the account is a guest
 			// without a token.
 			left.items = append(left.items, sanitize.Line("guest (new identity)"))
 		}
-		// B8 (slice M2.4d): N79's reason first, then the state's (a
-		// signed out or disconnected server's, B7), then N93's error
-		// until it is placed in a room.
+		// N79, N93: N79's problem first, then the state's reason (a
+		// waiting, signed out or disconnected server's, B1, B7 of slice
+		// M2.4d), then N93's error until it is placed in a room (B8).
 		why := cmp.Or(s.problem, m.stateReason(*s), s.lastErr)
 		left.reason = sanitize.Line(why)
 		if m.waiting(*s) {
@@ -104,7 +110,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 	if n := m.notice; n != nil {
 		// In place of the state and the server's name (the M2.2h3
 		// mockup); the reason waits.
-		left.items, left.reason, left.tail, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
+		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
 		// notice's place, while heldHint says so; a notice takes it.
@@ -114,7 +120,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		if w < 60 {
 			text = heldShortHint(g).String()
 		}
-		left.items, left.reason, left.tail, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, sanitize.Safe{}, stWarn
+		left.items, left.reason, left.tail, left.stateWhy, left.itemSt = []sanitize.Safe{sanitize.Line(text)}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, stWarn
 		left.cut, left.held = true, true
 	}
 	// The pause (the M2.2h3 mockup's decision 7A): after the state and the
@@ -252,8 +258,10 @@ func (m *Shell) roomsHints(g glyphs) []string {
 // short form and the hints are tried again; then the items are dropped from the right until
 // they fit. The pause follows them where it fits, and the reason comes
 // last, cut to the room left; the tail after it (`Ctrl+T now`, slice
-// M2.4d) is dropped before the reason is cut. The hint is drawn only
-// where the reason and the tail fit whole beside it.
+// M2.4d) is dropped before the reason is cut. The reason of
+// `reconnected` (slice M2.4d) goes in parentheses after the state, cut
+// to the room the items and the pause leave, or left out. The hint is
+// drawn only where these reasons and the tail fit whole beside it.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
 	g := m.glyphs()
 	items := left.items
@@ -291,7 +299,7 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 	fitHint := func() {
 		for _, h := range hints {
 			hint = h
-			if need(n, true)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW) <= w {
+			if need(n, true)+parenWidth(left.stateWhy)+reasonWidth(left.reason, sepW)+reasonWidth(left.tail, sepW) <= w {
 				withHint = true
 				break
 			}
@@ -307,6 +315,15 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 	}
 	for n > 0 && need(n, false) > w {
 		n--
+	}
+	if why := left.stateWhy; why.Width() > 0 && n == len(items) {
+		// B5: the reason after `reconnected 14:02`, cut to the room the
+		// items and the pause leave, or left out: never the title. One
+		// narrower than minReason is drawn when it fits whole.
+		if room := w - need(n, false) - len(" ()"); room >= min(minReason, why.Width()) {
+			items = slices.Clone(items)
+			items[0] = sanitize.Line(items[0].String() + " (" + sanitize.Fit(why, min(room, why.Width())).String() + ")")
+		}
 	}
 	l := line{badge}
 	for i, it := range items[:n] {
@@ -332,7 +349,7 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		if l.width()+reasonWidth(left.reason, sepW)+reasonWidth(tail, sepW) > w {
 			tail = sanitize.Safe{}
 		}
-		if room := w - l.width() - sepW; left.reason.Width() > 0 && room >= minReason {
+		if room := w - l.width() - sepW; left.reason.Width() > 0 && room >= min(minReason, left.reason.Width()) {
 			l = append(l, glyph(g.sep, stFaint), sp(sanitize.Fit(left.reason, min(room, left.reason.Width())), stPlain))
 		}
 		if tail.Width() > 0 {
@@ -352,11 +369,13 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 // hints of its own), a current server, and the terminal attended: away and idle take its place. So does the server's
 // state while it is not live: the hint would hide the state, the name and
 // the reason for as long as the room stays held (the interim answer,
-// docs/BACKLOG.md "The held hint while not connected").
+// docs/BACKLOG.md "The held hint while not connected"); and
+// `reconnected` for its minute (B12 of slice M2.4d).
 func (m *Shell) heldHint(top mode) bool {
 	s := m.current()
+	// N120: and not during the `reconnected` minute (B12 of slice M2.4d).
 	return (top == modeInput || top == modeSelection) && m.menu == nil &&
-		m.away() == "" && s != nil && stateText(*s) == client.Live.String() &&
+		m.away() == "" && s != nil && stateText(*s) == client.Live.String() && !m.reconnected(*s) &&
 		m.heldInView()
 }
 
@@ -417,9 +436,18 @@ func (m *Shell) askStatus(w int, badge seg) line {
 	return line{glyph(" ", stPlain), glyph(short, stAsk)}.fit(w)
 }
 
-// minReason is the fewest cells worth showing of a reason in the status
-// bar.
+// minReason is the fewest cells worth showing of a reason cut to fit the
+// status bar; a narrower reason is drawn when it fits whole.
 const minReason = 12
+
+// parenWidth is the width a reason in parentheses adds after the state,
+// ` (` and `)` included.
+func parenWidth(r sanitize.Safe) int {
+	if r.Width() == 0 {
+		return 0
+	}
+	return 3 + r.Width()
+}
 
 // reasonWidth is the width the reason adds to the status bar, separator
 // included.
