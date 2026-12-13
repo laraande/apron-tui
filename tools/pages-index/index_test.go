@@ -69,7 +69,7 @@ func TestRealPlan(t *testing.T) {
 	}
 	var now int
 	for _, inc := range p.Increments {
-		if len(inc.Slices) > 0 && inc.Status != "done" {
+		if len(inc.Slices) > 0 && statusClass(inc.Status) != "done" {
 			now++
 		}
 	}
@@ -235,10 +235,25 @@ func TestParsePlanErrors(t *testing.T) {
 		"done slice, no increment": head + "## Done\n### M1: sign-in\n| **a** x | y | z | done | #3 |\n",
 		"done slice, other work":   head + "## Done\n### Other work\n| **a** x | y | z | done | #3 |\n",
 		"short done slice":         head + "## Done\n### M1.1: a\n| **a** x | y | z | done |\n",
+		"done slice, no heading":   head + "## Done\n| **a** x | y | z | done | #3 |\n",
+		"done slice, not done":     strings.Replace(head, "done", "now", 1) + "## Done\n### M1.1: a\n| **a** x | y | z | done | #3 |\n",
 	} {
 		if _, err := ParsePlan(src); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+	// The message names what is missing, not an empty heading.
+	if _, err := ParsePlan(head + "## Done\n| **a** x | y | z | done | #3 |\n"); err == nil || strings.Contains(err.Error(), `""`) {
+		t.Errorf("slice row directly under Done: %v", err)
+	}
+	// A done slice table under an M3.x-style heading is read, as under ## Now:.
+	x := "## Increments\n\n| Inc | Scope | Try | Status |\n|---|---|---|---|\n| **M3.x** | a | b | Done |\n" +
+		"## Done\n### M3.x: commands\n| **a** x | y | z | done | #3 |\n"
+	if p, err := ParsePlan(x); err != nil || len(p.Increments[0].Slices) != 1 {
+		t.Errorf("M3.x done slice table: %v", err)
+	}
+	if p, err := ParsePlan(strings.Replace(x, "## Done\n### M3.x: commands", "## Now: M3.x, commands", 1)); err != nil || len(p.Increments[0].Slices) != 1 {
+		t.Errorf("M3.x now slice table: %v", err)
 	}
 }
 

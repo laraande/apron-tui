@@ -55,8 +55,8 @@ var (
 	prCell    = regexp.MustCompile(`^#([0-9]+)$`)
 	prRef     = regexp.MustCompile(`#([0-9]+)`)
 	sliceCell = regexp.MustCompile(`^\*\*([a-z][0-9]*)\*\* (.+)$`)
-	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.[0-9]+)?)\b`)
-	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.[0-9]+)?)(?::|$)`)
+	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.(?:[0-9]+|x))?)\b`)
+	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.(?:[0-9]+|x))?)(?::|$)`)
 	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.[0-9]+)?[a-z]?[0-9]*\b`)
 )
 
@@ -110,8 +110,14 @@ func ParsePlan(src string) (*Plan, error) {
 			p.Increments = append(p.Increments, inc)
 		case section == "## Done" && sliceCell.MatchString(cells[0]):
 			// A done increment's slice table, kept as history.
-			if done == nil {
+			switch {
+			case sub == "":
+				return nil, fmt.Errorf("line %d: a slice row directly under \"## Done\", with no \"### <increment>: ...\" heading", n)
+			case done == nil:
 				return nil, fmt.Errorf("line %d: a slice row under %q, which names no increment of the table", n, sub)
+			case statusClass(done.Status) != "done":
+				// Its table is under "## Now:" until it is done: not both.
+				return nil, fmt.Errorf("line %d: a slice row under %q, but %s is %q, not done", n, sub, done.ID, done.Status)
 			}
 			s, err := p.slice(n, cells)
 			if err != nil {
