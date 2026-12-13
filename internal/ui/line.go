@@ -96,6 +96,8 @@ const (
 	stFailed // a failed post's words, mark and count: bold, red
 	// The server log (slice M2.4e1).
 	stGood // `live · reconnected after 5s`: green
+	// The server's notices without a room (slice M2.4e2).
+	stNoticeText // a notice in the log and the status bar: the notice color
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -257,6 +259,11 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(ansi.Green)
+	case stNoticeText:
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(paneColors[stNotice-stAuthor0])
 	case stApplied:
 		a = a.Bold()
 		if noColor {

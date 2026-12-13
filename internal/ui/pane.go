@@ -234,60 +234,22 @@ func (m *Shell) paneEvent(i int, ev client.Event) {
 		}
 		if ev.State == client.SignedOut {
 			// Its rooms are gone from the sidebar; so are their panes.
-			// (On a change of account, held notices are the new
-			// connection's: they stay.)
 			m.dropPanes(i)
-			delete(m.held, i)
 		}
-	}
-	// A room may have come with any event, a message's too (found by the
-	// re-check: rooms learned without a listing).
-	if len(m.held[i]) > 0 && !m.preAuth[i] {
-		m.placeHeld(i)
 	}
 }
 
-// addNotice keeps a notice of server i in its room: the one it names, or
-// for one that names none, the current room when it is on that server,
-// else the server's first room (N17: shown where it came).
+// addNotice keeps a notice of server i in the room of the sidebar it
+// names (N17: shown where it came). One without such a room is the
+// server log's (notices.go; N89, slice M2.4e2 B1): it is put in no room,
+// and no pane is made for it (found by the M2.2d2 code review: a pane per
+// unknown room_id, never freed).
 func (m *Shell) addNotice(i int, msg proto.Message) {
-	room := msg.RoomID
-	if room == "" || !proto.ValidOpaqueID(room) || m.roomOf(roomRef{i, room}) == nil {
-		// Not a room of the sidebar: no pane is made for it (found by the
-		// M2.2d2 code review: a pane per unknown room_id, never freed).
-		room = ""
-		if m.cur.srv == i && m.roomOf(m.cur) != nil {
-			room = m.cur.id
-		}
-		for _, r := range m.order {
-			if room == "" && r.ref.srv == i {
-				room = r.ref.id
-			}
-		}
-	}
-	if room == "" || (msg.RoomID == "" && m.preAuth[i]) {
-		// No room to show it in yet: held until one is listed (N89; found
-		// by the M2.2d2 spec review: the first welcome was dropped). A
-		// room-less notice before sign-in, such as each connection's
-		// welcome (B.1), is held until it: a change of account would drop
-		// it with the previous account's (found by the re-check).
-		if m.held == nil {
-			m.held = map[int][]proto.Message{}
-		}
-		h := slices.DeleteFunc(m.held[i], func(n proto.Message) bool { return sameNotice(n, msg) })
-		m.held[i] = append(h, msg)
-		if len(m.held[i]) > maxHeld {
-			m.held[i] = m.held[i][1:]
-		}
+	ref := roomRef{i, msg.RoomID}
+	if !m.inSidebar(i, msg.RoomID) {
 		return
 	}
-	p := m.paneOf(roomRef{i, room})
-	if msg.RoomID == "" {
-		// A room-less notice, such as the welcome sent on every connection
-		// (B.1), replaces its earlier copy rather than piling up, until
-		// the server's notice log (N17, M2.4).
-		p.notices = slices.DeleteFunc(p.notices, func(n notice) bool { return n.m.RoomID == "" && sameNotice(n.m, msg) })
-	}
+	p := m.paneOf(ref)
 	// The arrival time sorts it among messages it came before, when the
 	// view is not held or not current (log_ids are times, §2.1).
 	after := store.LogID(m.clock().UnixMilli())
@@ -309,34 +271,8 @@ func (m *Shell) addNotice(i int, msg proto.Message) {
 	p.dirty = true
 }
 
-// maxHeld bounds the room-less notices a server holds while it has no room.
-const maxHeld = 16
-
-// placeHeld shows server i's held notices once it has a room.
-func (m *Shell) placeHeld(i int) {
-	h := m.held[i]
-	delete(m.held, i)
-	for _, msg := range h {
-		m.addNotice(i, msg)
-	}
-}
-
-// sameNotice: a and b have the same sender and text.
-func sameNotice(a, b proto.Message) bool {
-	var fa, fb string
-	if a.From != nil {
-		fa = a.From.UserID
-	}
-	if b.From != nil {
-		fb = b.From.UserID
-	}
-	ta, _ := bodyText(a.Body)
-	tb, _ := bodyText(b.Body)
-	return fa == fb && ta == tb
-}
-
-// dropPanes drops server i's panes and held notices: after a change to
-// another account they may be the previous one's (N84; found by the
+// dropPanes drops server i's panes: after a change to another account
+// they may be the previous one's (N84; found by the
 // M2.2d2 code and spec reviews).
 func (m *Shell) dropPanes(i int) {
 	for ref, p := range m.panes {

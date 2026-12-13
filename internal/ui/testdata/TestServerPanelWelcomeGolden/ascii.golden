@@ -1,0 +1,31 @@
+[1mchat.example/ws[m         [2m|[m                                                                           
+[7m1 [m[7m#general[m[7m             [m [2m|[m                                                                           
+                        [2m|[m                                                                           
+            +--------------------------------------------------------------------------+            
+            | [1mchat.example/ws[m[2m - [mreconnected 09:51                                      |            
+            |                                                                          |            
+            | [2mAddress       [mwss://chat.example/ws                                      |            
+            | [2mTitle         [m[2mnot yet[m                                                    |            
+            | [2mProtocol      [m[2mnot yet[m                                                    |            
+            | [2mState         [mlive since 09:51:01                                        |            
+            |                                                                          |            
+            | [1mLog[m                                                                      |            
+            | [2m09:50:00  [mconnecting                                                     |            
+            | [2m09:50:00  [msigned in as @ada                                              |            
+            | [2m09:50:00  [mrooms listed: 1 joined                                         |            
+            | [2m09:50:00  [mlive                                                           |            
+            | [2m09:51:00  [m[33mconnection lost (reset)[m                                        |            
+            | [2m09:51:00  [m[2mnext try in 1s (09:51:01)[m                                      |            
+            | [2m09:51:01  [mconnecting                                                     |            
+            | [2m09:51:01  [m[36m~private: welcome back[m                                         |            
+            | [2m09:51:01  [msigned in as @ada                                              |            
+            | [2m09:51:01  [mrooms listed: 1 joined                                         |            
+            | [2m09:51:01  [m[32mlive - reconnected after 1s[m                                    |            
+            | [2mj/k scroll - g top - G end - Tab next - Esc close[m                        |            
+            +--------------------------------------------------------------------------+            
+                        [2m|[m                                                                           
+                        [2m|[m                                                                           
+[2m------------------------+---------------------------------------------------------------------------[m
+[2m> [m                                                                                                  
+[1;47;30m SERVER [m reconnected 09:51 (brief)[2m - [mchat.example/ws                     [2mTab next server - Esc close[m
+-- no cursor

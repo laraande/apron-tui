@@ -412,13 +412,12 @@ func TestDaySeparatorLabels(t *testing.T) {
 	}
 }
 
-// A notice without a room goes to the current room of its server; a
-// notice's header names its sender ID, never its free-text name; an
-// author named like a notice shows their ID.
+// A notice's header names its sender ID, never its free-text name; an
+// author named like a notice shows their ID; a room keeps maxNotices.
 func TestPaneNotices(t *testing.T) {
 	m := paneShell(Options{}, 100, 40, sampleRecs()...)
 	feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
-		From: &proto.User{UserID: "~server", Name: proto.Some("Totally Bob")}, Body: &proto.Body{Text: proto.Some("restart at noon")}}}})
+		RoomID: "g", From: &proto.User{UserID: "~server", Name: proto.Some("Totally Bob")}, Body: &proto.Body{Text: proto.Some("restart at noon")}}}})
 	s := plainScreen(m)
 	if !strings.Contains(s, "~server  09:50") || strings.Contains(s, "Totally Bob") || !strings.Contains(s, "restart at noon") {
 		t.Errorf("notice:\n%s", s)
@@ -591,31 +590,10 @@ func TestN90_ReactionKeyKeepsJoiners(t *testing.T) {
 	}
 }
 
-// N89: a room-less notice that comes before any room is listed (the
-// welcome before sign-in, B.1) is held, then shown once there is a room;
-// the welcome of every connection replaces its earlier copy.
-func TestN89_NoticesHeldUntilRoom(t *testing.T) {
-	m := NewShell(oneServerWithSession(), Options{})
-	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
-	welcome := serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
-		From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some("welcome, guest")}}}}
-	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30}, welcome, welcome)
-	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "a", Title: "general"}}}})
-	if p := m.panes[roomRef{0, "a"}]; p == nil || len(p.notices) != 1 {
-		t.Fatalf("held: panes %+v", m.panes)
-	}
-	feed(m, welcome) // the next connection's
-	if p := m.panes[roomRef{0, "a"}]; len(p.notices) != 1 {
-		t.Fatalf("%d welcomes", len(p.notices))
-	}
-	if s := plainScreen(m); strings.Count(s, "welcome, guest") != 1 {
-		t.Errorf("the welcome:\n%s", s)
-	}
-}
-
 // N17: a notice for a room that is not in view sorts by when it came, not
-// above the messages it came after; one for a room not in the sidebar
-// makes no pane (found by the M2.2d2 code and spec reviews).
+// above the messages it came after, and is not logged; one for a room not
+// in the sidebar makes no pane and is in no room (found by the M2.2d2
+// code and spec reviews; N89, slice M2.4e2 B1).
 func TestN17_NoticePlacement(t *testing.T) {
 	m := paneShell(Options{}, 100, 30, sampleRecs()...)
 	feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
@@ -624,6 +602,18 @@ func TestN17_NoticePlacement(t *testing.T) {
 		RoomID: "zz", From: &proto.User{UserID: "~room"}, Body: &proto.Body{Text: proto.Some("elsewhere")}}}})
 	if _, ok := m.panes[roomRef{0, "zz"}]; ok {
 		t.Error("a pane for a room not in the sidebar")
+	}
+	for ref, p := range m.panes {
+		for _, n := range p.notices {
+			if n.m.RoomID == "zz" {
+				t.Errorf("the notice for a room not in the sidebar is in %v", ref)
+			}
+		}
+	}
+	for _, e := range m.servers[0].log.entries {
+		if strings.Contains(e.text.String(), "topic changed") {
+			t.Error("a notice in a room of the sidebar is logged")
+		}
 	}
 	st := store.New(store.Config{History: true}) // direct mode without the top row of a server without history (M2.2e)
 	st.ApplyMessage([]byte(rec{id: at(0, 9, 40), from: "bob", name: "Bob", text: "older", room: "o"}.json()))
@@ -694,40 +684,6 @@ func TestPaneBoundedLayoutFills(t *testing.T) {
 			if g, w := got[i].styled(true, true), want.styled(true, true); g != w {
 				t.Errorf("n=%d row %d: %q, want %q", n, i, g, w)
 			}
-		}
-	}
-}
-
-// N89: held notices are placed when a room comes from a message, on a
-// server without rooms (found by the re-check of the M2.2d2 fixes).
-func TestN89_HeldPlacedOnLearnedRoom(t *testing.T) {
-	m := NewShell(oneServerWithSession(), Options{})
-	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
-	feed(m, tea.WindowSizeMsg{Width: 100, Height: 30},
-		serverMsg{0, client.ServerChanged{Server: proto.Server{}}},
-		serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
-			From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some("welcome, guest")}}}},
-		serverMsg{0, client.MessageApplied{Change: client.ChangeNew, Message: proto.Message{
-			RoomID: "a", From: &proto.User{UserID: "bob"}, Body: &proto.Body{Text: proto.Some("hi")}}}})
-	if p := m.panes[roomRef{0, "a"}]; p == nil || len(p.notices) != 1 || len(m.held[0]) != 0 {
-		t.Errorf("panes %+v, held %d", m.panes, len(m.held[0]))
-	}
-}
-
-// N89: the welcome of a connection that signs in as another identity (a
-// guest without a token, design D1) stays: it is held until the sign-in,
-// and placed after the previous account's notices go (found by the
-// re-check of the M2.2d2 fixes).
-func TestN89_WelcomeSurvivesNewIdentity(t *testing.T) {
-	m := paneShell(Options{}, 100, 30, sampleRecs()...)
-	welcome := serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
-		From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some("welcome, guest")}}}}
-	for k := range 3 {
-		feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}}, welcome,
-			serverMsg{0, client.SignedIn{You: proto.User{UserID: fmt.Sprint("guest_", k)}, Previous: fmt.Sprint("guest_", k-1)}},
-			serverMsg{0, client.StateChanged{State: client.Live}})
-		if s := plainScreen(m); strings.Count(s, "welcome, guest") != 1 {
-			t.Fatalf("the welcome:\n%s", s)
 		}
 	}
 }

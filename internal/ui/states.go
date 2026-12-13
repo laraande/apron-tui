@@ -149,21 +149,15 @@ func (m *Shell) stateEvent(i int, ev client.Event) {
 			}
 		}
 		if ev.State == client.Connecting {
-			// N93: an error kept for want of a room belongs to the
-			// connection it came on (the M2.2e code review).
+			// N93: the error belongs to the connection it came on (the
+			// M2.2e code review).
 			s.lastErr = ""
 		}
 	case client.Notice:
-		// N93, D§4.6: an error that replies to no request (§1.1). The
-		// prefix is ours, so the server's text never reads as one of the
-		// client's notices (D§9.2). The latest one waits for a room.
-		s.lastErr = "server error: " + sanitize.Line(ev.Text).String()
-	}
-	if s.lastErr != "" {
-		if ref, ok := m.serverRoom(i); ok {
-			m.addOwn(ref, s.lastErr, false, false)
-			s.lastErr = ""
-		}
+		// N93: D§4.6, an error that replies to no request (§1.1), logged
+		// (serverlog.go). The latest is the server's reason (statusbar.go,
+		// sidebar.go); it is never put in a room (slice M2.4e2, B5).
+		s.lastErr = serverErrText(ev.Text)
 	}
 }
 
@@ -180,28 +174,16 @@ func versionNote(s server, ev client.ServerChanged) string {
 	return name + " speaks Apron v" + strconv.Itoa(ev.Server.Apron) + "; some features may not work"
 }
 
-// serverRoom is where a notice of server i without a room goes: the
-// current room when it is on that server, else the server's first room
-// (N89, N93); ok is false when the server has none.
-func (m *Shell) serverRoom(i int) (roomRef, bool) {
-	if m.cur.srv == i && m.roomOf(m.cur) != nil {
-		return m.cur, true
-	}
-	for _, r := range m.order {
-		if r.ref.srv == i {
-			return r.ref, true
-		}
-	}
-	return roomRef{}, false
-}
+// maxPending bounds the notices about servers that wait for a room.
+const maxPending = 16
 
 // pend queues a notice about a server, once per text, and at most
-// maxHeld of them (the M2.2e code review: a warning on every connection
+// maxPending of them (the M2.2e code review: a warning on every connection
 // while another server's room is in view).
 func (m *Shell) pend(n pendNote) {
 	m.pending = slices.DeleteFunc(m.pending, func(o pendNote) bool { return o == n })
 	m.pending = append(m.pending, n)
-	if len(m.pending) > maxHeld {
+	if len(m.pending) > maxPending {
 		m.pending = m.pending[1:]
 	}
 }

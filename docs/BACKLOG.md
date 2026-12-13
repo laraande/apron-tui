@@ -287,24 +287,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   leading part of it, or redact the domain on its own after the
   placeholder, with a test for each shape above. A hand PR (`tools/`).
 
-### The hand check refuses an allowed URL wrapped inside its host
-
-- **Kind:** bug
-- **What goes wrong:** the address check in `tools/handcheck`
-  (`hostRules.problems`, `hosts.go`) reads hosts in the text as it is
-  and with wrapped rows joined. A screen that shows an allowed URL cut
-  at a row's end inside its host (`https://chat.exa` then `mple.com/x`)
-  yields the cut host `chat.exa` from the text as it is, which no rule
-  allows, so the published copy and, since #256, the pull request
-  comment are refused although the joined host is allowed.
-- **Where seen:** the code review of #256, 2026-12-13; not seen in a
-  real run.
-- **Severity:** low: a false refusal (nothing private leaks), only for
-  a screen that wraps a URL inside its host.
-- **Fix:** skip a host that runs to the end of a row when the joined
-  text names a longer host it starts, with a test for an allowed and a
-  refused host cut that way. A hand PR (`tools/`).
-
 ### The gates misread a `)` that closes no group inside `$(...)`
 
 - **Kind:** bug
@@ -442,6 +424,32 @@ the entry itself. An entry is removed in the PR that fixes it.
   gate guards; or refuse (as unparsed) a heredoc opened inside `$(` or
   a backquote whose body has a line that starts with its word and the
   closer.
+
+### The hand check refuses an allowed URL cut next to a dot at a row's end
+
+- **Kind:** bug
+- **What goes wrong:** the address check in `tools/handcheck`
+  (`hostRules.problems`, `cutAtRowEnd` in `hosts.go`) reads an allowed
+  host cut at a row's end by its joined host, but not when the cut is
+  next to a dot (`https://chat.` then `example.com/x`, or
+  `https://chat` then `.example.com/x`), nor when the row ends with
+  `\r\n` or a tab before the line break (`rowBreak` in `scrub.go`
+  joins only spaces then `\n`), nor for an email address cut after a
+  hyphen (`a@chat.scenario-h`, then `ost.net`: `emailRE` stops at
+  `chat.scenario`, short of the row's end). There the cut part (`chat`,
+  `chat.exa`, `chat.scenario`) is read on its own and refused, so the
+  published copy and the pull request comment are refused although the
+  joined host is allowed.
+  The dot case is kept on purpose: a whole host ending a row next to a
+  dot (`secret.net.`, then `example.com`) looks the same.
+- **Where seen:** the reviews of #263, 2026-12-13; not seen in a real
+  run.
+- **Severity:** low: a false refusal (nothing private leaks).
+- **Fix:** a hand PR (`tools/`): widen `rowBreak` and the row-end test
+  together to `[ \t]*\r?\n` if screens or comment text can carry
+  them, and let an email domain match run to the row's end, with a
+  test each; the dot case only if a way to tell a cut
+  from a whole host appears.
 
 ### approve-gate misses a split word in a script piped into a shell
 
