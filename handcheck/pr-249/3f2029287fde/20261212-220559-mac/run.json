@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 249,
+  "head": "3f2029287fde50af0339faf85f8deead615aaf96",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "eca3e8233265a48574bf61c0c8f05f1be79a574b",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-12T22:05:59-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h3.hc",
+      "sha256": "0af0c2fcebb90c6b06f472fbda44b925aa416d51b8ee9fa675738579063ca8c2",
+      "checks": [
+        {
+          "label": "m on the sidebar cursor opens the room's menu",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the menu and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "4 mutes #ops until you unmute, once the server sends it back",
+          "result": "pass"
+        },
+        {
+          "label": "m on a muted room offers Unmute first; 1 unmutes it",
+          "result": "pass"
+        },
+        {
+          "label": "a timed mute: For 1 hour, and Preferences lists it with its end",
+          "result": "pass"
+        },
+        {
+          "label": "p pauses: the pause menu names the server, 4 pauses until you resume",
+          "result": "pass"
+        },
+        {
+          "label": "paused in the status bar once the notice goes",
+          "result": "pass"
+        },
+        {
+          "label": "Resume all, first in the menu while paused, resumes",
+          "result": "pass"
+        },
+        {
+          "label": "help lists p under Preferences and m under the sidebar",
+          "result": "pass"
+        }
+      ],
+      "passed": 9,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=249",
+  "published_by": "laraande"
+}
