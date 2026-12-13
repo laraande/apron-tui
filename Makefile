@@ -37,6 +37,9 @@ check:
 	git diff --exit-code go.mod go.sum
 	go vet ./...
 	go test -race ./...
+	# archtest lists the files it scans with git ls-files, which the test
+	# cache does not track: a cached pass can miss a new non-Go file.
+	go test -count=1 ./internal/archtest
 	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...
 	$(MAKE) --no-print-directory hooktest

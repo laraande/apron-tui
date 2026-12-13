@@ -461,7 +461,11 @@ class ClassifyStepTest(unittest.TestCase):
 
 
 class MarkReadyTest(unittest.TestCase):
-    """mark-ready.sh runs archtest alone on a docs-only branch, make check otherwise."""
+    """mark-ready.sh runs archtest alone on a docs-only branch, make check otherwise.
+
+    archtest runs with -count=1: it lists the files it scans with git
+    ls-files, which the test cache does not track.
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -505,7 +509,7 @@ class MarkReadyTest(unittest.TestCase):
         self.repo.change(files=["docs/BACKLOG.md"])
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(calls, ["go GOOS= test ./internal/archtest"])
+        self.assertEqual(calls, ["go GOOS= test -count=1 ./internal/archtest"])
         self.assertEqual(marked, self.repo.rev("HEAD"))
         self.assertIn("docs-only", r.stdout)
 
@@ -519,7 +523,7 @@ class MarkReadyTest(unittest.TestCase):
         self.repo.change(files=["docs/PLAN.md", "docs/chain/nits.md"])
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(calls, ["go GOOS= test ./internal/archtest", "go GOOS= test ./tools/x", "make GOOS= hooktest"])
+        self.assertEqual(calls, ["go GOOS= test -count=1 ./internal/archtest", "go GOOS= test ./tools/x", "make GOOS= hooktest"])
         self.assertEqual(marked, self.repo.rev("HEAD"))
         self.assertIn("go test ./tools/x", r.stdout)
 
@@ -528,15 +532,15 @@ class MarkReadyTest(unittest.TestCase):
         self.repo.change(files=["docs/PLAN.md"])
         r, calls, marked = self.mark(FAIL_GO="1")
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(calls, ["go GOOS= test ./internal/archtest"])
+        self.assertEqual(calls, ["go GOOS= test -count=1 ./internal/archtest"])
         self.assertIsNone(marked)
         os.remove(self.log)
         # archtest passes, the list's own go test fails
         with open(os.path.join(self.bin, "go"), "w") as f:
-            f.write('#!/bin/sh\necho "go $*" >> "%s"\n[ "$2" = ./internal/archtest ]\n' % self.log)
+            f.write('#!/bin/sh\necho "go $*" >> "%s"\n[ "$3" = ./internal/archtest ]\n' % self.log)
         r, calls, marked = self.mark()
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(calls, ["go test ./internal/archtest", "make GOOS= hooktest", "go test ./tools/x"])
+        self.assertEqual(calls, ["go test -count=1 ./internal/archtest", "make GOOS= hooktest", "go test ./tools/x"])
         self.assertIsNone(marked)
 
     def test_other_branch_runs_make_check(self):
@@ -544,7 +548,7 @@ class MarkReadyTest(unittest.TestCase):
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
-        self.assertNotIn("go GOOS= test ./internal/archtest", calls)
+        self.assertNotIn("go GOOS= test -count=1 ./internal/archtest", calls)
         if os.uname().sysname == "Darwin":
             self.assertEqual(calls[1:], ["go GOOS=linux vet ./..."])
         self.assertEqual(marked, self.repo.rev("HEAD"))
@@ -586,6 +590,25 @@ class MarkReadyTest(unittest.TestCase):
         r, _, marked = self.mark(FAIL_GO="1")
         self.assertNotEqual(r.returncode, 0)
         self.assertIsNone(marked)
+
+
+class MakeCheckTest(unittest.TestCase):
+    """make check runs archtest uncached, as a cached pass can miss a new file."""
+
+    def recipe(self, target):
+        lines, inside = [], False
+        for line in read(os.path.join(REPO, "Makefile")).splitlines():
+            if inside:
+                if not line.startswith("\t"):
+                    break
+                lines.append(line[1:])
+            elif line == target + ":":
+                inside = True
+        self.assertTrue(lines, "no %s target in the Makefile" % target)
+        return lines
+
+    def test_check_runs_archtest_uncached(self):
+        self.assertIn("go test -count=1 ./internal/archtest", self.recipe("check"))
 
 
 if __name__ == "__main__":
