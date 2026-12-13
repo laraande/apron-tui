@@ -18,3 +18,5 @@
 - 16 fixed [exception-not-named-with-rule]: DESIGN's Preferences rule did not list F3 among the keys that do nothing
 - 17 fixed [user-doc-keeps-claim-change]: N78 said the whole address shows only in the switcher and the sign-in screen
 - 18 fixed [help-text-cut-at-phone-width]: the help's `Server panel and log` cut at phone width
+- 19 fixed [user-doc-keeps-claim-change]: the panelRef comment still said the oldest entry always loses its separator (re-check 1)
+- 20 fixed [user-doc-keeps-claim-change]: DESIGN did not say the State row during a room-list refresh has no time (re-check 2)
