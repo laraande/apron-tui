@@ -73,7 +73,9 @@ and stdout as above, with base for head; exit 0 base passes them all, 1
 base fails one, 2 a usage error, 4 the --deadline (default 540 seconds,
 under its runner's 10 minutes) came first: the running check's process
 group is killed, it and the rest are `timeout` (timed_out), and the
-scratch worktree is still removed.
+scratch worktree is still removed. The submodule clone counts against
+the deadline too: past it, the clone is killed, every check is a
+`timeout`, not run, and the report says submodule: timeout.
 """
 
 import importlib.util
@@ -356,7 +358,8 @@ def on_base(worktree, base, out, scratch, names, deadline=540.0):
     """Run the named checks again in a scratch worktree at base; return the report object.
     deadline (seconds) stops it before its runner's own timeout would kill
     it before the cleanup: a check still running is killed, and it and the
-    checks not yet run are a timeout."""
+    checks not yet run are a timeout. The submodule step counts against it
+    too: past it, its clone is killed and every check is a timeout, not run."""
     end = time.monotonic() + deadline
     if not REV.match(base):
         raise UsageError("not a revision: %r" % base)
@@ -378,13 +381,21 @@ def on_base(worktree, base, out, scratch, names, deadline=540.0):
             # The gate worktree's own copy too: a submodule bumped on its
             # branch or main may have the commit there and not in the main
             # checkout's copy.
-            fix_lane.submodules(scratch, also=[git(worktree, "rev-parse", "--absolute-git-dir").strip()])
+            fix_lane.submodules(scratch, also=[git(worktree, "rev-parse", "--absolute-git-dir").strip()],
+                                timeout=end - time.monotonic())
+            ready = True
+        except fix_lane.TimedOut:
+            ready = False
+            report["submodule"] = "timeout"
         except fix_lane.Refused as e:
             raise UsageError(str(e))
         env = {"PYTHONPYCACHEPREFIX": os.path.join(out, "pycache"), "GOWORK": "off", "GOFLAGS": "-mod=readonly"}
         argv = {"make check": MAKE + ["check"], "linux vet": ["go", "vet", "./..."], "conform": CONFORM_TEST,
                 "cover": ["go", "test", "-cover", "./..."]}
         for name in names:
+            if not ready:
+                report["checks"].append(check(name, "timeout", "not run: the submodule step passed the deadline"))
+                continue
             left = end - time.monotonic()
             if left <= 0:
                 report["checks"].append(check(name, "timeout", "not run: past the deadline"))
@@ -418,7 +429,7 @@ def short(report):
     for c in report["checks"]:
         result = c["result"] if c["name"] != "unchanged" else "see the report"
         checks.append({"name": c["name"], "status": c["status"], "result": result[:300], "changed": len(c["changed"])})
-    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "env", "timed_out", "report") if k in report}
+    s = {k: report[k] for k in ("head", "base", "protected", "verdict", "failed", "env", "timed_out", "submodule", "report") if k in report}
     s["checks"] = checks
     return s
 

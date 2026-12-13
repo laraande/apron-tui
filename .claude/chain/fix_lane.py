@@ -37,8 +37,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import time
 
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
@@ -53,12 +55,16 @@ class Refused(Exception):
     pass
 
 
+class TimedOut(Refused):
+    """submodules passed its timeout."""
+
+
 def env():
     """The environment without GIT_* (memory: rebase --exec sets GIT_DIR)."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def submodules(checkout, also=()):
+def submodules(checkout, also=(), timeout=None):
     """git submodule update --init in a scratch checkout, from the
     repository's own copy of each submodule (<common git dir>/modules/<name>)
     where it has one: the shared config may point the submodule at GitHub
@@ -70,7 +76,15 @@ def submodules(checkout, also=()):
     to the configured URL.
     The clone keeps the local copy as origin: fine for a scratch checkout;
     worktree.py, which also calls it for branch worktrees, points origin
-    back at the .gitmodules URL afterwards."""
+    back at the .gitmodules URL afterwards.
+    timeout (seconds, the caller's time left: gates.py --on-base, fold.py
+    rehearse): the two `submodule update` runs, the ones that clone, share
+    it; each runs in its own process group, killed with it once the time
+    is up, and TimedOut is raised (an interrupt, which no longer reaches
+    that group, kills it too and is raised as it is). The other git commands only read local copies. Without it
+    the updates run in this process group, as before (worktree.py: an
+    SSH passphrase prompt needs the terminal)."""
+    end = None if timeout is None else time.monotonic() + timeout
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
     urls, local_ones = [], []
     # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces
@@ -90,8 +104,7 @@ def submodules(checkout, also=()):
         local = (has or copies)[0]
         urls += ["-c", "submodule.%s.url=%s" % (name, local)]
         local_ones.append((name, path))
-    if urls and subprocess.run(["git", "-C", checkout, "-c", "protocol.file.allow=always", *urls, "submodule", "update", "-q", "--init"],
-                               capture_output=True, env=env()).returncode == 0:
+    if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
         return
     # The failed try left clones whose origin is the local copy: point
     # each at the configured URL, in the clone only (git submodule sync
@@ -104,7 +117,45 @@ def submodules(checkout, also=()):
             git(checkout, "config", "-f", ".gitmodules", "--get", "submodule.%s.url" % name, check=False).strip()
         if url:
             git(clone, "remote", "set-url", "origin", url)
-    git(checkout, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+    code, out = update(checkout, ["submodule", "update", "-q", "--init"], end)
+    if code != 0:
+        raise Refused("git submodule: %s" % out.strip())
+
+
+def update(checkout, args, end):
+    """Run git -c protocol.file.allow=always <args> in checkout; return (exit
+    status, stderr or else stdout). end (time.monotonic(), or None): the
+    command runs in its own process group, killed past end (TimedOut is
+    raised) or on any other exception, an interrupt, which is raised
+    again. Without end it shares the caller's group, which a Ctrl-C
+    reaches whole; on an exception git alone is killed and waited for
+    (not its output, which its children may hold open), as subprocess.run
+    does."""
+    argv = ["git", "-C", checkout, "-c", "protocol.file.allow=always"] + list(args)
+    left = None if end is None else end - time.monotonic()
+    if left is not None and left <= 0:
+        raise TimedOut("git submodule: past the deadline, not run")
+    # errors="replace": git's messages may not be UTF-8; a problem line, never a traceback.
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", env=env(),
+                         start_new_session=end is not None)
+    try:
+        out, err = p.communicate(timeout=left)
+    except BaseException as e:
+        if end is None:
+            p.kill()
+            p.wait()
+            raise
+        # A timeout, or an interrupt (Ctrl-C), which reaches only the
+        # caller's group: the clone would outlive the scratch checkout.
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass  # it ended between the timeout and the kill
+        p.communicate()
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise TimedOut("git submodule: past the deadline, killed")
+        raise
+    return p.returncode, err or out
 
 
 def git(wt, *args, extra_env=None, check=True):

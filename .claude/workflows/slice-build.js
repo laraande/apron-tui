@@ -701,7 +701,10 @@ async function onBase(label, g0) {
   const g = parseJson(r)
   if (r.exit_code === 4 && g && g.verdict === 'timeout') {
     report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
-    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
+    // gates.py says when its submodule clone, not a check, ran out of time.
+    const why = g.submodule === 'timeout' ? 'its submodule clone passed the 9-minute deadline, so ' + (g.timed_out || []).join(', ') + ' did not run'
+      : (g.timed_out || []).join(', ') + ' past its 9-minute deadline'
+    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: ' + why + '; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
   }
   if (r.exit_code === 2 || !g || !Array.isArray(g.failed) || (r.exit_code === 0) !== (g.failed.length === 0) || (r.exit_code !== 0 && r.exit_code !== 1)) {
     throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: gates.py --on-base did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
@@ -1295,7 +1298,8 @@ async function rehearse() {
   const bad = (g.commits || []).find(c => c.go_test === 'fail')
   log('fold rehearsal: ' + g.verdict + ', ' + (g.commits || []).length + ' commits' + (bad ? ', ' + bad.was + ' fails go test once folded' : ''))
   if (g.verdict === 'conflict') throw new Stop('Fold', 'the fold would conflict (fixups out of order or aimed at the wrong commit); ' + rep)
-  if (g.verdict === 'timeout') throw new Stop('Fold', 'the rehearsal\'s go test runs passed its 9-minute deadline; the branch is as it was; ' + rep)
+  const sub = (g.commits || []).find(c => c.submodule === 'timeout')
+  if (g.verdict === 'timeout') throw new Stop('Fold', (sub ? 'the rehearsal\'s submodule update before commit ' + sub.was + '\'s go test' : 'the rehearsal\'s go test runs') + ' passed its 9-minute deadline; the branch is as it was; ' + rep)
   if (g.verdict !== 'ok' || r.exit_code !== 0) {
     throw new Stop('Fold', 'once folded, commit ' + (bad ? bad.was : '?') + ' fails go test: a fixup aimed at the wrong commit? The ' +
       'branch is as it was; the failure is in ' + rep)

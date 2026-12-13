@@ -267,6 +267,9 @@ const cases = [
   ['on base, past its deadline: stop, saying so', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
     'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
     { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: cover past its 9-minute deadline; whether base fails it is not known/ }],
+  ['on base, the submodule step past its deadline: the stop names the step, not the checks', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])],
+    'gates pre on base': [{ exit_code: 4, stderr: '', stdout: JSON.stringify({ verdict: 'timeout', failed: [], timed_out: ['cover'], submodule: 'timeout', base: B, head: B, checks: [{ name: 'cover', status: 'timeout' }], report: OUT + '/gates-pre-base/gates.json' }) }] }),
+    { status: 'stopped', stage: 'Gates', reason: /Base bbbbbbb could not be checked: its submodule clone passed the 9-minute deadline, so cover did not run; whether base fails it is not known/ }],
   ['on base, gates.py did not run: stop', { from: 'gates' }, S({ 'gates pre': [gates(['cover'])], 'gates pre on base': [{ exit_code: 2, stdout: '', stderr: 'gates: x exists' }] }),
     { status: 'stopped', stage: 'Gates', reason: /^gates pre: the head ccccccc fails cover \(FAIL\); .*Base bbbbbbb could not be checked: gates.py --on-base did not run \(exit 2\): gates: x exists$/ }],
   // M2.4e1 retro, proposal 4 (wf_769eb6e3-5f9): the head failed make check
@@ -425,6 +428,9 @@ const cases = [
     { status: 'stopped', stage: 'Fold', reason: /once folded, commit f0 fails go test.*fold-rehearsal.json/ }],
   ['rehearsal: a conflict', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('conflict')] }), { status: 'stopped', stage: 'Fold', reason: /would conflict/ }],
   ['rehearsal: past its deadline', { from: 'gates' }, S({ 'fold rehearsal': [rehearsed('timeout', ['pass', 'timeout'])] }), { status: 'stopped', stage: 'Fold', reason: /9-minute deadline/ }],
+  ['rehearsal: its submodule update past the deadline: the stop names the step, not go test', { from: 'gates' },
+    S({ 'fold rehearsal': [(() => { const r = rehearsed('timeout', ['pass', 'not run']); const o = JSON.parse(r.stdout); o.commits[1].submodule = 'timeout'; return Object.assign(r, { stdout: JSON.stringify(o) }) })()] }),
+    { status: 'stopped', stage: 'Fold', reason: /^the rehearsal's submodule update before commit f1's go test passed its 9-minute deadline; the branch is as it was/ }],
   // A rerun on a branch that has fixups already: the preflight's rehearsal
   // onto origin/main covers them, a conflict stops it before the build
   // (M2.4a2), and no runner of its own rehearses them.

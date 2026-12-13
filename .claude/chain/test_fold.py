@@ -7,7 +7,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 # git here runs on the tests' own scratch repositories (see test_check_validation).
 for _k in [k for k in os.environ if k.startswith("GIT_")]:
@@ -16,6 +18,7 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fold  # noqa: E402
+import test_fix_lane  # noqa: E402
 
 
 def sh(cwd, *args, **kw):
@@ -161,6 +164,27 @@ class FoldTest(unittest.TestCase):
         head = self.rev("HEAD")
         code, got, _ = self.rehearse("--deadline", "2")
         self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"]), (1, "timeout", "timeout"))
+        self.assertUntouched(head)
+
+    def test_a_deadline_stops_the_submodule_step_and_still_cleans_up(self):
+        # Found while fixing gates.py --on-base's submodule step: the
+        # update before each commit's go test ran outside the deadline, so
+        # a submodule update that hangs left the worktree and branch to the
+        # runner's kill.
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat: b")
+        head = self.rev("HEAD")
+        path, pidfile = test_fix_lane.hanging_git(self.out + "/hang")
+        start = time.monotonic()
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            code, got, _ = self.rehearse("--deadline", "2")
+        self.assertLess(time.monotonic() - start, 20)
+        # go test never started: the commit says which step ran out of time.
+        self.assertEqual((code, got["verdict"], got["commits"][0]["go_test"], got["commits"][0].get("submodule")),
+                         (1, "timeout", "not run", "timeout"))
+        with open(self.out + "/fold-rehearsal.json") as f:
+            self.assertEqual(json.load(f)["timeout"]["step"], "submodule")
+        self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertUntouched(head)
 
     def main_moves(self, text):
