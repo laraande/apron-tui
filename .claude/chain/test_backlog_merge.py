@@ -226,6 +226,16 @@ class MergeTest(unittest.TestCase):
         got = backlog_merge.merge(doc([A, fenced]), doc([A, fenced, entry("O")]), doc([entry("A", "t"), fenced]), ours_last=True)
         self.assertEqual(got, doc([entry("A", "t"), fenced, entry("O")]))
 
+    def test_blank_line_kept_before_every_heading(self):
+        # The shape of #244's merge of main: an earlier union merge had
+        # left A with no blank line before B on base and on the branch;
+        # main put it back and removed B. Blocks compare without their
+        # trailing blank lines, so main's fix is no change, and removing
+        # B must not leave A against C.
+        tight = A.rstrip("\n") + "\n"
+        got = backlog_merge.merge(doc([tight, B, C]), doc([tight, B, C, entry("O")]), doc([A, C]), ours_last=True)
+        self.assertEqual(got, doc([A, C, entry("O")]))
+
     def test_conflicts(self):
         for name, ours, theirs in [
             ("both edit", doc([entry("A", "o"), B]), doc([entry("A", "t"), B])),

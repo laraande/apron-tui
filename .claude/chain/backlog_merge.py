@@ -118,7 +118,6 @@ def merge(base, ours, theirs, ours_last):
         return None
 
     res = [[k, raw] for k, raw in o]
-    touched = set()
 
     def index(k):
         return next((i for i, (rk, _) in enumerate(res) if rk == k), -1)
@@ -164,13 +163,11 @@ def merge(base, ours, theirs, ours_last):
             del res[index(k)]
         elif ov is not None:
             res[index(k)][1] = traw
-            touched.add(k)
         else:
             at = section_end(k[1]) if k[0] == "ent" else after_prev_section(k)
             if at < 0:
                 return None
             res.insert(at, [k, traw])
-            touched.add(k)
 
     # Every entry is still under its own section's heading.
     sec = None
@@ -180,10 +177,13 @@ def merge(base, ours, theirs, ours_last):
         elif k[0] == "ent" and k[1] != sec:
             return None
 
-    # A blank line between blocks wherever a block was put or replaced.
+    # A blank line before every heading, as the file has it: blocks
+    # compare without their trailing blank lines, so a side's fix of a
+    # missing one is no change, and a removal can bring two blocks
+    # together.
     for i in range(len(res) - 1):
-        k, raw = res[i]
-        if (k in touched or res[i + 1][0] in touched) and raw and not raw.endswith("\n\n"):
+        raw = res[i][1]
+        if raw and not raw.endswith("\n\n"):
             res[i][1] = raw.rstrip("\n") + "\n\n"
     text = "".join(raw for _, raw in res)
     if ours.endswith("\n") and not ours.endswith("\n\n"):
