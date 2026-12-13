@@ -431,11 +431,17 @@ func hasWord(s, w string) bool {
 
 // checkPublic refuses a comment whose text from the run still names the
 // user (as a word, in any case) or this machine (as a whole name, in any
-// case, but not in the HOST placeholder: hostLeak, as leaks does for the
-// published copy).
+// case, but not in the HOST placeholder: hostLeak). As leaks does for the
+// published copy, it reads the text as forms does: without zero-width
+// characters, and also with rows joined, which joins each item of the
+// comment to the next too.
 func checkPublic(runText string) error {
-	if u := userName(); len(u) >= 3 && hasWord(strings.ToLower(runText), strings.ToLower(u)) {
-		return fmt.Errorf("the comment still names the user %q; not posted (comment.md, on this machine, shows where)", u)
+	if u := userName(); len(u) >= 3 {
+		for _, f := range forms(runText) {
+			if hasWord(f, strings.ToLower(u)) {
+				return fmt.Errorf("the comment still names the user %q; not posted (comment.md, on this machine, shows where)", u)
+			}
+		}
 	}
 	if h := hostLeak(runText, hostNames()); h != "" {
 		return fmt.Errorf("the comment still names this machine (%q)%s; not posted (comment.md, on this machine, shows where)", h, plainWordHint(h))

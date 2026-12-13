@@ -351,3 +351,17 @@ func TestCheckPublicHostNamedWithACommonWord(t *testing.T) {
 		t.Errorf("checkPublic(build-box): %v", err)
 	}
 }
+
+// The comment's user-name check reads the text as the published copy's
+// does: a name split at a row end or by a zero-width character is found.
+func TestCheckPublicUserNameJoinedRows(t *testing.T) {
+	orig, origUser := hostName, userName
+	t.Cleanup(func() { hostName, userName = orig, origUser })
+	userName = func() string { return "someuser" }
+	hostName = func() (string, error) { return "build-box", nil }
+	for _, in := range []string{"cd /home/some\nuser/x", "label some\u200buser"} {
+		if err := checkPublic(in); err == nil || !strings.Contains(err.Error(), "user") {
+			t.Errorf("checkPublic(%q): %v", in, err)
+		}
+	}
+}
