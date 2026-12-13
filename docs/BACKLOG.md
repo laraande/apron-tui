@@ -320,6 +320,7 @@ the entry itself. An entry is removed in the PR that fixes it.
   inside an open `$(` or backquote, end the body at a line that starts
   with the word and the closer, and give a heredoc whose substitution
   closes on its own line no body.
+
 ### A failed write inside a server's `retry_after` wait skips the wait
 
 - **Kind:** bug
@@ -375,6 +376,30 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** skip a host that runs to the end of a row when the joined
   text names a longer host it starts, with a test for an allowed and a
   refused host cut that way. A hand PR (`tools/`).
+
+### `gates.py --on-base` can run past its deadline in the submodule step
+
+- **Kind:** bug
+- **What goes wrong:** the base re-run of a red gate stops itself at its
+  `--deadline` (540 seconds, under its runner's 10 minutes) so it always
+  removes its scratch worktree. The submodule step before the checks
+  (`fix_lane.submodules`, `.claude/chain/gates.py` `on_base`) has no
+  timeout: when no local copy holds the commit and the clone from the
+  configured URL hangs, the runner kills gates.py at 10 minutes, the
+  scratch worktree and its registration stay, and the workflow sees a
+  runner timeout instead of exit 4.
+- **Where seen:** the code review of `chore/chain-e1-retro`
+  (2026-12-13), on code already in `main` (the plain `submodule update`
+  it replaced had the same gap); not seen in a run.
+- **Severity:** low: only when no local copy has the commit and the
+  network clone stalls; the scratch worktree stays registered in the
+  repository, with its directory, until `git worktree remove` or
+  `prune` (a later run makes its own, under a new out directory).
+- **Fix:** pass the time left to the submodule step (a timeout argument
+  to `fix_lane.submodules`, its git run in its own process group and
+  killed past it), counted against `--deadline`, with a test where the
+  step outlasts a short deadline and the scratch worktree is still
+  removed. A hand PR (`.claude/`).
 
 ## Before the first release
 

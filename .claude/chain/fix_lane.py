@@ -58,13 +58,16 @@ def env():
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def submodules(checkout):
+def submodules(checkout, also=()):
     """git submodule update --init in a scratch checkout, from the
     repository's own copy of each submodule (<common git dir>/modules/<name>)
     where it has one: the shared config may point the submodule at GitHub
     over SSH, which fails when the agent refuses (memory, 2026-12-10).
-    A local copy without the commit needed (a submodule bumped in another
-    worktree, whose copy is its own) falls back to the configured URL.
+    also: more git dirs whose modules/<name> may hold a copy (a linked
+    worktree's own, where a submodule bumped there has its commit); the
+    first copy that holds the commit the checkout needs is used, else the
+    first that exists. A local copy without the commit needed falls back
+    to the configured URL.
     The clone keeps the local copy as origin: fine for a scratch checkout;
     worktree.py, which also calls it for branch worktrees, points origin
     back at the .gitmodules URL afterwards."""
@@ -76,10 +79,17 @@ def submodules(checkout):
         if not key:
             continue
         name = key[len("submodule."):-len(".path")]
-        local = os.path.join(common, "modules", name)
-        if os.path.isdir(local):
-            urls += ["-c", "submodule.%s.url=%s" % (name, local)]
-            local_ones.append((name, path))
+        copies = [d for d in [os.path.join(g, "modules", name) for g in list(also) + [common]] if os.path.isdir(d)]
+        if not copies:
+            continue
+        # The commit the checkout pins: ls-tree prints "<mode> commit <sha>\t<path>".
+        pin = git(checkout, "ls-tree", "HEAD", "--", path, check=False).split()
+        sha = pin[2] if len(pin) > 2 and pin[1] == "commit" else ""
+        has = [d for d in copies if sha and subprocess.run(["git", "-C", d, "cat-file", "-e", sha + "^{commit}"],
+                                                           capture_output=True, env=env()).returncode == 0]
+        local = (has or copies)[0]
+        urls += ["-c", "submodule.%s.url=%s" % (name, local)]
+        local_ones.append((name, path))
     if urls and subprocess.run(["git", "-C", checkout, "-c", "protocol.file.allow=always", *urls, "submodule", "update", "-q", "--init"],
                                capture_output=True, env=env()).returncode == 0:
         return

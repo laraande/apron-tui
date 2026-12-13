@@ -321,6 +321,36 @@ class SubmodulesTest(unittest.TestCase):
             fix_lane.submodules(scratch)
             self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f")))
 
+    def test_the_local_copy_that_holds_the_commit_is_taken(self):
+        # gates.py --on-base passes the gate worktree's own git dir (also):
+        # a stale copy there must not win over the repository's copy that
+        # holds the commit the checkout pins (re-check of chore/chain-e1-retro).
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top, stale = os.path.join(d, "sub"), os.path.join(d, "top"), os.path.join(d, "stale")
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            for name in ("f", "f2"):
+                with open(os.path.join(sub, name), "w") as f:
+                    f.write("x\n")
+                run(sub, "git", "add", name)
+                run(sub, "git", *c, "commit", "-q", "-m", name)
+                if name == "f":
+                    run(d, "git", "clone", "-q", "--bare", sub, os.path.join(stale, "modules", "protocol"))
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+            gone = "https://invalid.invalid/apron"
+            run(top, "git", "config", "-f", ".gitmodules", "submodule.protocol.url", gone)
+            run(top, "git", "config", "submodule.protocol.url", gone)
+            run(top, "git", *c, "commit", "-q", "-am", "1")
+            shutil.rmtree(sub)
+            scratch = os.path.join(d, "scratch")
+            run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+            fix_lane.submodules(scratch, also=[stale])
+            self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f2")))
+
     def test_a_commit_the_local_copy_lacks_comes_from_the_configured_url(self):
         # Short review: a submodule bumped in another worktree is in that
         # worktree's own copy only; the update falls back to the URL.

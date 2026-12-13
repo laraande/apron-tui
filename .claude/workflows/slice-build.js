@@ -468,14 +468,22 @@ const BUILD_SCHEMA = {
       description: 'claims your change made false in a path you may not change, each with its file: asked at the end, not a stop',
       items: { type: 'object', properties: { file: { type: 'string' }, claim: { type: 'string' } }, required: ['file', 'claim'] },
     },
+    nontest_lines: { type: 'integer', description: 'the non-test lines the branch adds against base: the sum of the first column the count command in the prompt prints' },
+    size_stop: { type: 'integer', description: 'the size stop the brief gives in non-test lines (its Scope or Stop and ask, in whatever words), or 0 if it gives none' },
     expected_to_fail: {
       type: 'array',
       description: 'by-hand checklist items you expect to fail as worded, each with why: asked at the end of the run, not a stop',
       items: { type: 'object', properties: { item: { type: 'string' }, why: { type: 'string' } }, required: ['item', 'why'] },
     },
   },
-  required: ['status', 'commits', 'summary', 'items'],
+  required: ['status', 'commits', 'summary', 'items', 'nontest_lines', 'size_stop'],
 }
+
+// The builder's size count (M2.4e1 retro, proposal 5, the reporting half;
+// R33, R46): what the branch adds against base, without tests, testdata,
+// docs and .md. Reported, never a stop: the run's result marks a count past
+// the brief's size stop.
+const NONTEST = () => '`git diff --no-renames --numstat ' + BASE + '...HEAD -- . \':!*_test.go\' \':!*/testdata/*\' \':!docs/*\' \':!*.md\'`'
 
 const short = sha => String(sha || '').slice(0, 7)
 
@@ -508,6 +516,12 @@ const CLAIMS = 'Check each list and each general claim against the real set it c
 const WRAP = 'A function you add or change that wraps or breaks text to a width gets a property test over random text ' +
   'and widths: no line wider than the width, except what its doc comment allows, with words longer than the width, ' +
   'the smallest width it takes and wide runes among the inputs (docs/review/STANDARDS.md, "Go"). '
+
+// The checks a fixer runs on its fixups before it returns (M2.4e1 retro,
+// proposal 1): make check runs both at Final, after the fold.
+const LINT_FIXUPS = () => 'Before you return, run `make lint` and `python3 -I -B .claude/hooks/md_line_length.py ' + BASE + '` in the ' +
+  'worktree, and fix in a fixup what your fixups broke. Your editing tool may decode a `\\u200b` you type into the raw ' +
+  'character: staticcheck refuses a raw zero-width or other invisible character in a Go string (ST1018); check the bytes. '
 
 // R87 (patterns/doc-comment-updated-behavior-change).
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
@@ -576,7 +590,11 @@ async function build() {
         : 'Earlier runs wrote part of it; what is left: ' + remaining) +
       ' Anything the brief\'s "Stop and ask" covers, or a product or UX choice it doesn\'t settle: stop, ' +
       'commit nothing more, and return `needs_decision` with the question. Return the SHAs you committed, a ' +
-      'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i, true),
+      'summary, and for each checklist item you met the commits that carry its evidence. Return, every time, ' +
+      '`nontest_lines`, the sum of the first column ' + NONTEST() + ' prints after your last commit, and `size_stop`, the size ' +
+      'stop the brief gives in non-test lines, in whatever words its Scope or Stop and ask puts it ("Size stop: past about 450 ' +
+      'non-test lines", "Stop at about 500 non-test lines", "past about 450 non-test lines ...: stop"), 0 if it gives none; ' +
+      'past it, say so in your summary.' + TRACE('builder ' + i, true),
       { model: MODELS[KIND].builder, schema: BUILD_SCHEMA })
     const items = Array.isArray(r.items) ? r.items : []
     // By-hand items the builder expects to fail: questions at the end.
@@ -598,6 +616,12 @@ async function build() {
     }
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
     log('builder ' + i + ': ' + r.status + ', ' + (r.commits || []).length + ' commits: ' + (r.summary || '(no summary)'))
+    // The size, from the last run: its count is the whole branch's.
+    const lines = Number.isInteger(r.nontest_lines) ? r.nontest_lines : null
+    const stop = Number.isInteger(r.size_stop) && r.size_stop > 0 ? r.size_stop : null
+    report.size = { nontest_lines: lines, size_stop: stop, over: lines !== null && stop !== null && lines > stop }
+    log('builder ' + i + ' size: ' + (lines === null ? 'no count given' : lines + ' non-test lines') +
+      (stop === null ? ', no size stop in the brief' : ', size stop ' + stop) + (report.size.over ? ': OVER the brief\'s size stop' : ''))
     log('builder ' + i + ' items: ' + (items.map(x => x.id + ' ' + (x.commits || []).map(short).join('+')).join(', ') || 'none'))
     if (r.status === 'needs_decision') throw new Stop('Build', 'needs a decision: ' + (r.decision || '(no question given)'))
     if (r.status === 'done') return
@@ -652,7 +676,20 @@ const ON_BASE = ['make check', 'linux vet', 'conform', 'cover']
 // --on-base): red there too, it is not the branch's to fix, and no fixer
 // round goes to it (M2.4a2 and fix-save-keeps-passkey: a govulncheck
 // finding on main sent the fixer after what it could not fix).
-async function onBase(label, failed) {
+// When the base run can't run (an error or its deadline, not red), the stop
+// names the head's own failure first (M2.4e1 retro, proposal 4: the base
+// run's failed submodule clone was the whole reason, and the head's
+// staticcheck failure only in gates.json). gates.py's stdout carries no
+// output of the branch's commands, so the stop names where it is.
+const headFails = (label, g) => {
+  const dir = String(g.r.report || '').replace(/\/[^/]*$/, '') || OUT + '/' + label.replace(/ /g, '-')
+  return label + ': the head ' + short(g.r.head) + ' fails ' + g.failed.map(n => n + ' (' + ((g.r.checks || []).find(c => c.name === n) || {}).result + ')').join(', ') +
+    // Not a log per check: unchanged, and a check that ran no command, write none.
+    '; its output: ' + (g.r.report || dir + '/gates.json') + ' ("failure") and the gates-*.log files next to it. '
+}
+
+async function onBase(label, g0) {
+  const failed = g0.failed
   const names = failed.filter(n => ON_BASE.includes(n))
   if (!names.length) return
   const t = tools()
@@ -664,10 +701,10 @@ async function onBase(label, failed) {
   const g = parseJson(r)
   if (r.exit_code === 4 && g && g.verdict === 'timeout') {
     report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
-    throw new Stop(state.stage, label + ' on base: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
+    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: ' + (g.timed_out || []).join(', ') + ' past its 9-minute deadline; whether base fails it is not known (' + (g.report || 'gates.json') + ')')
   }
   if (r.exit_code === 2 || !g || !Array.isArray(g.failed) || (r.exit_code === 0) !== (g.failed.length === 0) || (r.exit_code !== 0 && r.exit_code !== 1)) {
-    throw new Stop(state.stage, label + ' on base: gates.py did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
+    throw new Stop(state.stage, headFails(label, g0) + 'Base ' + short(BASE) + ' could not be checked: gates.py --on-base did not run (exit ' + r.exit_code + '): ' + tail(said(r), 1500))
   }
   report.gates.push({ when: 'base', label: label + ' on base', verdict: g.verdict, checks: g.checks, head: g.head, report: g.report })
   log(label + ' on base ' + short(BASE) + ': ' + (g.checks || []).map(c => c.name + ' ' + c.status).join(', '))
@@ -801,6 +838,10 @@ async function fix(label, kind, findings) {
       'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the question. ') +
     DOC_COMMENTS + CLAIMS +
     'Run `go test ./...` before each commit. ' +
+    // M2.4e1 retro, proposal 1: three fixups held raw zero-width characters
+    // (staticcheck ST1018) and one an .md line over 80, and nothing between
+    // Fix and Final runs the linter: the run stopped after the fold.
+    LINT_FIXUPS() +
     (FIX ? 'The brief\'s commit (' + PIN + ') was agreed by the user: never make a fixup of it, even for the reproducing ' +
       'test it holds; a change to that test is a fixup of the fix commit (the first after it), where the fold moves the test. ' : '') +
     'Return one result per finding id, each with its kind.' + TRACE(label, true) + '\n\n' +
@@ -1334,7 +1375,7 @@ try {
   phase('Gates')
   let g = await gates('pre', 'gates pre')
   if (g.failed.length) {
-    await onBase('gates pre', g.failed)
+    await onBase('gates pre', g)
     log('gates red: ' + g.failed.join(', ') + '; one fix round')
     state.stage = 'Fix'
     await fix('fixer gates', 'gates', (g.r.checks || []).filter(c => g.failed.includes(c.name)).map((c, i) => ({
@@ -1396,7 +1437,7 @@ try {
   if (v2.verdict !== 'pass') throw new Stop('Final', 'validator after the fold: ' + v2.verdict)
   const g2 = await gates('post', 'gates post')
   if (g2.failed.length) {
-    await onBase('gates post', g2.failed)
+    await onBase('gates post', g2)
     throw new Stop('Final', 'gates red after the fold: ' + g2.failed.join(', '))
   }
 
