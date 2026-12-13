@@ -54,6 +54,9 @@ When it cannot judge a call (input it cannot read or parse, an internal
 error, or push-gate.sh finding no python3 or this file failing), it
 refuses the call only if it is a Bash command that mentions push or
 merge as a word, or an MCP tool that may merge, push or delete a branch;
+a Bash command it can't split (a quote left open, a quote after $$, a
+$' after a $( in "..." or in backquotes) is refused if it names git or
+gh;
 a heredoc whose body it can't find exactly, or a << it takes for one
 (`$((1<<4))`, pr_gate.strip_heredocs), also refuses one that names git
 or gh. Every other call passes, so a
@@ -219,10 +222,14 @@ def clean(cmd, inner):
             i = m.end()
             while i < n and cmd[i] in " \t":
                 i += 1
-            # the target: one word, quotes included
+            # the target: one word, quotes included; outside '...' a \
+            # escapes the next character
             q = None
             while i < n:
                 ch = cmd[i]
+                if ch == "\\" and q != "'":
+                    i += 2
+                    continue
                 if q:
                     if ch == q:
                         q = None
@@ -253,6 +260,18 @@ def split(cmd):
             cur.append(tok)
     if cur:
         out.append(cur)
+    return out
+
+
+def readings(cmd, inner):
+    """cmd's simple commands, split(clean(cmd)), as one reading; when cmd
+    holds a $', a second one of cmd with its $'...' quotes read
+    (pr_gate.ansi_c_quotes), which clean() reads only as '...', so that
+    $'\\'' would hide the rest of the line. A gate checks every reading.
+    Raises ValueError when either can't be read."""
+    out = [split(clean(cmd, inner))]
+    if "$'" in cmd:
+        out.append(split(clean(pr_gate.ansi_c_quotes(cmd), inner)))
     return out
 
 
@@ -730,42 +749,45 @@ def gate_bash(cmd, d, depth=0):
         return
     inner = []
     try:
-        cmds = split(clean(cmd, inner))
+        cmd_readings = readings(cmd, inner)
     except ValueError:
         # any git or gh command (MENTION matched above): the gate also
         # guards gh api ref writes and deletes, which name neither push
         # nor merge
         block("could not parse the command; refusing a git or gh command that may push, merge or change a ref.")
-    for text in inner if depth < 4 else []:
+    for text in dict.fromkeys(inner) if depth < 4 else []:
         gate_bash(text, d, depth + 1)
-    for words in cmds:
-        whole, words = words, command_words(words)
-        if not words:
-            continue
-        # GIT_* set on the command itself (GIT_CONFIG_COUNT=1 ... git push,
-        # env GIT_DIR=...): git sees it, the gate's own reads don't
-        git_env = [w.split("=", 1)[0] for w in whole[:len(whole) - len(words)] if re.match(r"GIT_\w*=", w)]
-        name = os.path.basename(words[0])
-        if name == "cd":
-            target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
-            target = os.path.normpath(os.path.join(d, target))
-            if os.path.isdir(target):  # else (an unexpanded $VAR) keep d
-                d = target
-        elif name == "git":
-            gate_git(d, words[1:], git_env)
-        elif name == "gh":
-            gate_gh(words[1:])
-        elif depth < 4 and name == "eval":
-            gate_bash(" ".join(words[1:]), d, depth + 1)
-        elif depth < 4 and name in SHELLS:
-            # sh -c 'script': the script is the word after the option
-            # bundle that holds c.
-            for i, a in enumerate(words[1:], 1):
-                if not a.startswith("-"):
-                    break
-                if not a.startswith("--") and "c" in a and i + 1 < len(words):
-                    gate_bash(words[i + 1], d, depth + 1)
-                    break
+    start = d
+    for cmds in cmd_readings:
+        d = start  # each reading walks its cd commands from the start
+        for words in cmds:
+            whole, words = words, command_words(words)
+            if not words:
+                continue
+            # GIT_* set on the command itself (GIT_CONFIG_COUNT=1 ... git push,
+            # env GIT_DIR=...): git sees it, the gate's own reads don't
+            git_env = [w.split("=", 1)[0] for w in whole[:len(whole) - len(words)] if re.match(r"GIT_\w*=", w)]
+            name = os.path.basename(words[0])
+            if name == "cd":
+                target = os.path.expanduser(words[1]) if len(words) > 1 else os.path.expanduser("~")
+                target = os.path.normpath(os.path.join(d, target))
+                if os.path.isdir(target):  # else (an unexpanded $VAR) keep d
+                    d = target
+            elif name == "git":
+                gate_git(d, words[1:], git_env)
+            elif name == "gh":
+                gate_gh(words[1:])
+            elif depth < 4 and name == "eval":
+                gate_bash(" ".join(words[1:]), d, depth + 1)
+            elif depth < 4 and name in SHELLS:
+                # sh -c 'script': the script is the word after the option
+                # bundle that holds c.
+                for i, a in enumerate(words[1:], 1):
+                    if not a.startswith("-"):
+                        break
+                    if not a.startswith("--") and "c" in a and i + 1 < len(words):
+                        gate_bash(words[i + 1], d, depth + 1)
+                        break
 
 
 def risky(data):
