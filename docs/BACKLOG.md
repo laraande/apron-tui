@@ -101,12 +101,17 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace
   fix HEAD~1` is flagged as a rebase of the branch `fix`: the audit
   reads the option's value as the upstream. `--whitespace=fix` passes.
+  The same for `--empty drop`, `--trailer "X: y"` and an abbreviated
+  `--ont x` (git takes each from the next word).
 - **Where seen:** the reviews of the M2.3f retro PR (#146), 2026-12-10;
-  checked against `scratch_git_problem` on `main`.
+  checked against `scratch_git_problem` on `main`. `--empty`,
+  `--trailer` and `--ont`: the code review of #231, 2026-12-12, against
+  git 2.56.1.
 - **Severity:** low: a false flag, which the planner clears by reading
   the run.
 - **Fix:** also skip the value of rebase's options whose value is
-  required and may be the next word (`--whitespace`, `-C`); `--onto`,
+  required and may be the next word (`--whitespace`, `-C`, `--empty`,
+  `--trailer`, and `REBASE_LONG_VALUED`'s by a unique prefix); `--onto`,
   `-s`, `-X` and `--exec` are skipped already. Never an option whose
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
@@ -331,27 +336,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   tick, so each test may wait up to about 2 s, or the tick can be made
   a test setting. A `fix/` PR through the fix lane (fix-brief); tests
   only.
-
-### audit_run: more git forms that run a program unflagged
-
-- **Kind:** bug
-- **What goes wrong:** three git spellings still run a program or open
-  a browser with no flag. `git grep -O` is matched only as
-  `--open-files-in-pager` in full, so `git grep --open=vim` passes. The
-  `rebase --exec` audit misses an attached `-x'<cmd>'`, a cluster such
-  as `-ix`, and `--ex=<cmd>`, which matters in a scratch worktree,
-  where rebase itself is allowed. `git web--browse`, `git instaweb` and
-  `git mergetool` (and `difftool` without `-x`, which runs the
-  configured tool) get only the "not in any list" warning.
-- **Where seen:** the code and security reviews of the git subcommands
-  fix (fix/audit-git-subcommands, #216), 2026-12-11. All three predate
-  it.
-- **Severity:** medium: a review or a scratch rebase can run a command
-  unseen in one plain-looking git command.
-- **Fix:** match `grep -O`'s long form by unique prefix (as `help
-  --web` is), read `rebase`'s `-x` in clusters, attached and as a
-  prefix of `--exec`, and flag `web--browse`, `instaweb`, `mergetool`
-  and a plain `difftool`, with a test each. Tooling hand PR.
 
 ### The run audit reads `unset -f` as clearing a variable
 

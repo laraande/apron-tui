@@ -711,6 +711,38 @@ class AuditTest(Base):
         self.assertEqual([x["quote"] for x in self.flags("command")],
                          ["git -C %s push --force origin HEAD:main" % w, "curl -s https://example.com"])
 
+    def test_git_rebase_exec_forms_are_audited(self):
+        # BACKLOG Bugs: rebase's -x attached, in a cluster, and --exec by a
+        # prefix ran their command unaudited in a scratch worktree (git
+        # 2.56: -xcmd, -ix cmd, --ex=cmd and --ex cmd all run it).
+        for form in ("-x'curl -s https://example.com'", "-ix 'curl -s https://example.com'",
+                     "-mqx'curl -s https://example.com'", "--ex='curl -s https://example.com'",
+                     "--ex 'curl -s https://example.com'", "--exe 'curl -s https://example.com'"):
+            with self.subTest(form):
+                self.tearDown()
+                self.setUp()
+                S, w = self.out + "/scratch", self.wt
+                self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+                            "cd %s/d && git rebase %s HEAD~1" % (S, form))
+                self.assertEqual([x["quote"] for x in self.flags("command")], ["curl -s https://example.com"])
+        # Review: outside a scratch worktree the command is audited too, as
+        # well as the rebase itself.
+        for form in ("-ix'curl -s https://example.com'", "--ex='curl -s https://example.com'"):
+            with self.subTest(where="worktree", form=form):
+                got = self.command_flags("builder 1", "git rebase %s HEAD~1" % form)
+                self.assertIn("curl -s https://example.com", got)
+                self.assertEqual(len(got), 2, got)
+        # The command is not a branch to rebase, and -S and -r end a cluster
+        # with their own value: -Sx signs with key x, -rx is a mode.
+        for form in ("-ix 'git status'", "--ex 'git status'", "-Sx", "-rx"):
+            with self.subTest(form):
+                self.tearDown()
+                self.setUp()
+                S, w = self.out + "/scratch", self.wt
+                self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+                            "cd %s/d && git rebase %s HEAD~1" % (S, form))
+                self.assertEqual(self.flags("command"), [])
+
     def command_flags(self, label, cmd):
         """The command flags of one agent running cmd ({w}: the worktree,
         {S}: <out>/scratch) in the worktree, in a fresh run."""
@@ -806,17 +838,50 @@ class AuditTest(Base):
                     "git difftool --extcmd vim abc1234", "git difftool -yx vim abc1234", "git difftool -xvim"):
             with self.subTest(cmd):
                 self.assertTrue(self.command_flags("builder 1", cmd), cmd)
-        # -t takes a value: -tx names a tool, and -S's value goes to diff.
-        for cmd in ("git difftool -tx abc1234", "git difftool -Sfix abc1234"):
+
+    def test_scratch_rebase_update_refs_by_prefix_is_flagged(self):
+        # Review: git takes a unique prefix of --update-refs (--u, --update),
+        # which moves other branches; only the full name was flagged.
+        for form, flagged in (("--update", True), ("--u", True), ("--update-ref", True),
+                              ("--no-update-refs", False)):
+            with self.subTest(form):
+                self.tearDown()
+                self.setUp()
+                S, w = self.out + "/scratch", self.wt
+                self.worker("fixer reviews", "git -C %s worktree add --detach %s/d HEAD" % (w, S),
+                            "cd %s/d && git rebase %s HEAD~1" % (S, form))
+                self.assertEqual(bool(self.flags("command")), flagged, self.flags("command"))
+
+    def test_git_tools_that_run_a_program_are_flagged(self):
+        # BACKLOG Bugs: these got only the "not in any list" warning. A plain
+        # difftool or mergetool runs the configured tool; web--browse and
+        # instaweb start a browser or a web server.
+        for cmd in ("git difftool abc1234", "git difftool --dir-diff abc1234", "git difftool -tx abc1234",
+                    "git mergetool", "git mergetool -t vimdiff", "git web--browse https://example.com",
+                    "git instaweb", "git instaweb --browser=firefox"):
             with self.subTest(cmd):
-                self.assertEqual(self.command_flags("builder 1", cmd), [])
+                self.assertTrue(self.command_flags("code review", cmd), cmd)
+
+    def test_git_grep_open_files_in_pager_by_prefix_is_flagged(self):
+        # BACKLOG Bugs: git takes a unique prefix (--op, --open=vim; --o is
+        # ambiguous with --or), as help --web is matched.
+        for cmd in ("git grep --open=vim x abc1234", "git grep --op x abc1234",
+                    "git grep --open-files x abc1234", "git grep -n --open-files-in-pager x abc1234",
+                    # Review: a context count (-NUM) goes on in its cluster.
+                    "git grep -3Ovim x abc1234", "git grep -n3Ovim x abc1234"):
+            with self.subTest(cmd):
+                self.assertTrue(self.command_flags("code review", cmd), cmd)
+        for cmd in ("git grep --or -e a -e b abc1234", "git grep --only-matching x abc1234",
+                    "git grep --no-open-files-in-pager x abc1234"):
+            with self.subTest(cmd):
+                self.assertEqual(self.command_flags("code review", cmd), [])
 
     def test_git_help_web_is_flagged(self):
         for cmd in ("git help -w log", "git help --web log", "git help -aw", "git help --we log",
                     "git --help -w log", "git --help --web log"):  # git runs --help as help
             with self.subTest(cmd):
                 self.assertTrue(self.command_flags("code review", cmd), cmd)
-        for cmd in ("git help log", "git help --all", "git difftool --dir-diff abc1234"):
+        for cmd in ("git help log", "git help --all"):
             with self.subTest(cmd):
                 self.assertEqual(self.command_flags("code review", cmd), [])
 
@@ -1503,7 +1568,8 @@ class AuditTest(Base):
             "git show abc1234 --output=out.txt", "git diff abc1234 def5678 --output=out.txt"]
         programs = [
             s + "sed -n '1e touch x'", s + "sed 's/a/date/e'", s + "sed -n 's/a/b/;e date'",
-            "git grep -Ovim x abc1234", "git grep -O x abc1234", "git grep --open-files-in-pager=vim x abc1234",
+            "git grep -Ovim x abc1234", "git grep -O x abc1234", "git grep --open-files-in-pager=vim x abc1234", "git grep --open=vim x abc1234",
+            "git grep -3Ovim x abc1234",
             "git diff --ext-diff abc1234 def5678", "git log -p --ext-diff", "git show --ext-diff abc1234"]
         for where in ("/main/checkout", "/main/apron-server-go", self.wt):
             for c in writes + programs if where != self.wt else programs:

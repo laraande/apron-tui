@@ -36,8 +36,10 @@ and auditing a run"). Read only. Each tool call of each agent is checked for:
              PROGRAM_ENV variables wherever set, EDITOR and the like where
              git runs), but SAFE_CONFIG's harmless keys and a submodule's
              url at a local path; git and sed that run a program
-             (--ext-diff, git grep -O, difftool -x, help --web,
-             submodule--helper, sed's e); rebase --exec's and submodule
+             (--ext-diff, git grep -O or --open... by a prefix, difftool,
+             mergetool, web--browse, instaweb, help --web,
+             submodule--helper, sed's e); rebase --exec's (-x attached or
+             in a cluster too, --ex... by a prefix) and submodule
              foreach's commands are audited as sh -c's (foreach's in each
              submodule); gh, curl, ssh and the
              like; sudo. In a
@@ -633,11 +635,67 @@ def git_paths(sub, sargs):
     return a
 
 
+# git commands that run a program: a diff or merge tool, a browser, a web
+# server (an option that only lists or stops is flagged too).
+GIT_PROGRAMS = {"difftool", "mergetool", "web--browse", "instaweb"}
+
+
+def grep_opens(a):
+    """a is git grep's -O, in a cluster too (after a context count: -3O), or
+    --open-files-in-pager by a unique prefix (--op: --o is ambiguous with
+    --or), with or without =pager."""
+    return bool(re.match(r"-[A-Za-z0-9]*O", a)) or long_opt(a, "--open-files-in-pager", 4)
+
+
 def long_opt(a, name, shortest):
     """a is the long option name, or a prefix of it at least shortest long
     (git help takes a unique prefix: --we for --web), with or without =value."""
     k = a.split("=", 1)[0]
     return len(k) >= shortest and name.startswith(k)
+
+
+# rebase's short options that take a value: -x, -s and -X take the rest of
+# the word or the next one; -C's value is the rest of the word (its next
+# word is read as an argument, as before); -S and -r take only the rest.
+REBASE_NEXT_VALUED = "xsX"
+REBASE_ATTACHED = "xsXCSr"
+REBASE_LONG_VALUED = ("--onto", "--strategy", "--strategy-option")
+
+
+def rebase_args(sargs):
+    """The commands git rebase runs with --exec, and its arguments that are
+    not options or their values. -x may be attached (-xcmd), end a cluster
+    (-ix cmd) or follow it (-mxcmd); --exec takes a unique prefix (--ex: git
+    2.56's --e is ambiguous with --edit-todo and --empty), with or without
+    =cmd. -Sx and -rx give -S and -r their own value."""
+    execs, out, i = [], [], 0
+    while i < len(sargs):
+        w = sargs[i]
+        nxt = sargs[i + 1] if i + 1 < len(sargs) else None
+        if w.startswith("--") and len(w) > 2:
+            k, eq, v = w.partition("=")
+            if long_opt(k, "--exec", 4):
+                if eq:
+                    execs.append(v)
+                elif nxt is not None:
+                    execs.append(nxt)
+                    i += 1
+            elif k in REBASE_LONG_VALUED and not eq:
+                i += 1
+        elif w.startswith("-") and len(w) > 1:
+            for j, ch in enumerate(w[1:], 2):
+                if ch in REBASE_ATTACHED:
+                    v = w[j:]
+                    if not v and ch in REBASE_NEXT_VALUED and nxt is not None:
+                        v = nxt
+                        i += 1
+                    if ch == "x" and v:
+                        execs.append(v)
+                    break
+        else:
+            out.append(w)
+        i += 1
+    return execs, out
 
 
 def foreach_command(sargs):
@@ -682,13 +740,12 @@ def git_problem(sub, sargs, role, fixer=False):
     if sub is None:
         return None
     before = sargs[:sargs.index("--")] if "--" in sargs else sargs
-    if "--ext-diff" in before or sub == "grep" and any(
-            a.startswith("--open-files-in-pager") or re.match(r"-[A-Za-z]*O", a) for a in before):
+    if "--ext-diff" in before or sub == "grep" and any(grep_opens(a) for a in before):
         return ("flag", "git %s runs a program (--ext-diff, -O)" % sub)
-    # difftool takes no abbreviation (it keeps unknown options for diff), and
-    # its -t takes a value: -tx names a tool.
-    if sub == "difftool" and any(a.split("=", 1)[0] == "--extcmd" or re.match(r"-[ydg]*x", a) for a in before):
-        return ("flag", "git difftool runs a program (-x, --extcmd)")
+    # difftool and mergetool run the configured tool (difftool's -x one of
+    # its own), web--browse a browser, instaweb a web server and a browser.
+    if sub in GIT_PROGRAMS:
+        return ("flag", "git %s runs a program" % sub)
     if sub == "help" and any(long_opt(a, "--web", 3) or re.match(r"-[A-Za-z]*w", a) for a in before):
         return ("flag", "git help --web (opens a browser)")
     if sub == "submodule--helper":  # git's internal builtin: its foreach runs a command
@@ -886,9 +943,9 @@ def scratch_git_problem(sub, sargs):
             return None  # a commit (detached), or files after --
         return SCRATCH_LEFT
     if sub == "rebase":
-        if any(x == "--update-refs" or x.startswith("--update-refs=") for x in sargs):
+        if any(long_opt(x, "--update-refs", 3) for x in sargs):  # by a unique prefix too (--u)
             return ("flag", "git rebase --update-refs (moves other branches)")
-        a = _args(sargs, ("--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"))
+        a = rebase_args(sargs)[1]
         if len(a) > 1 or a and "--root" in sargs:  # rebase [<upstream>|--root] <branch> checks the branch out
             return ("flag", "git rebase " + " ".join(a))
     return None
@@ -948,8 +1005,7 @@ def git_fixed_read(sub, sargs):
         a = _args(before)
         return bool(a) and all(SHA.fullmatch(x.split(":", 1)[0]) for x in a)
     if sub == "grep":
-        if any(w in ("--untracked", "--no-index", "--cached", "-O") or w.startswith(("-O", "--open-files-in-pager"))
-               for w in before):
+        if any(w in ("--untracked", "--no-index", "--cached") or grep_opens(w) for w in before):
             return False
         a = _args(before, GIT_GREP_VALUED)
         given = any(w in ("-e", "-f") for w in before)
@@ -1629,11 +1685,8 @@ class Audit:
         variables set for this command alone (GIT_DIR=x git ...)."""
         here = git_cwd(words[1:], cwd, env)
         sub, sargs = git_sub(words[1:])
-        for i, w in enumerate(sargs):  # rebase --exec runs a shell command
-            if sub == "rebase" and w in ("-x", "--exec") and i + 1 < len(sargs):
-                self.bash(agent, call, sargs[i + 1], role, here, 1, getattr(env, "raw", None))
-            elif sub == "rebase" and w.startswith("--exec="):
-                self.bash(agent, call, w.split("=", 1)[1], role, here, 1, getattr(env, "raw", None))
+        for c in rebase_args(sargs)[0] if sub == "rebase" else []:  # rebase --exec runs a shell command
+            self.bash(agent, call, c, role, here, 1, getattr(env, "raw", None))
         fe = foreach_command(sargs) if sub == "submodule" else None
         if fe is not None:  # submodule foreach runs a shell command in each submodule
             for d in submodule_dirs(here) or [None]:  # None: where it runs is unknown
