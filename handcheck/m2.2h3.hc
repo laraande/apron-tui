@@ -49,7 +49,8 @@ check "a timed mute: For 1 hour, and Preferences lists it with its end"
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   see   "on the server"
   see   "muted rooms    #ops until"
-  see   "p pauses every server; m in the sidebar mutes a room."
+  # The footer wraps at the runner's width; see only its end, which fits.
+  see   "m in the sidebar mutes a room."
 
 check "p pauses: the pause menu names the server, 4 pauses until you resume"
   key   p
