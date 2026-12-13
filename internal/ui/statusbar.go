@@ -24,8 +24,12 @@ func (m *Shell) status(w int) line {
 	if m.asking() {
 		return m.askStatus(w, badge)
 	}
+	// The left first, as before the split: its held hint and the hints
+	// each ask away(), and on the edge of idle the first to ask decides
+	// which of them shows (found by the code review).
+	left := m.statusLeft(w, top)
 	hints, hintSt := m.statusHints(top)
-	return m.fitStatus(w, top, badge, m.statusLeft(w, top), hints, hintSt)
+	return m.fitStatus(w, top, badge, left, hints, hintSt)
 }
 
 // badgeStyle is the colors of mode top's badge.
@@ -46,9 +50,9 @@ func badgeStyle(top mode) style {
 	return badgeInput
 }
 
-// statusLeft is what stands on the left of the status bar, after the
+// statusParts is what stands on the left of the status bar, after the
 // badge.
-type statusLeft struct {
+type statusParts struct {
 	items  []sanitize.Safe // by priority: dropped from the right
 	itemSt style           // the items' style: a notice's own, the held hint's (B9)
 	cut    bool            // items[0] is a notice or the held hint, cut to the room left
@@ -64,10 +68,11 @@ func heldShortHint(g glyphs) sanitize.Safe {
 
 // statusLeft works out what stands on the left of the status bar: the
 // connection state, the server's name, the guest mark and the reason; a
-// notice or the held hint in their place; and the pause.
-func (m *Shell) statusLeft(w int, top mode) statusLeft {
+// notice or the held hint in their place; and the outbox's count, dnd
+// and the pause. On the welcome screen, only "no servers".
+func (m *Shell) statusLeft(w int, top mode) statusParts {
 	g := m.glyphs()
-	left := statusLeft{itemSt: stPlain}
+	left := statusParts{itemSt: stPlain}
 	if m.welcome {
 		left.items = []sanitize.Safe{sanitize.Line("no servers")}
 		return left
@@ -93,7 +98,7 @@ func (m *Shell) statusLeft(w int, top mode) statusLeft {
 		left.items, left.reason, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, n.st, true
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
-		// notice's place; a notice and away or idle take it.
+		// notice's place, while heldHint says so; a notice takes it.
 		// Its short form under 60 columns, or where the long one
 		// does not fit (fitStatus, once the pause's width is known).
 		text := "unread messages above are not loaded" + g.sep + "/read marks this room read"
@@ -120,7 +125,7 @@ func (m *Shell) statusLeft(w int, top mode) statusLeft {
 // statusHints is the key hint on the right of the status bar, in its
 // forms longest first (the first that fits is drawn), and its style: the
 // hints of the mode on top, or in their place the menu's, the away hint
-// or a warning.
+// or a warning. On the welcome screen, only "Ctrl+C quits".
 func (m *Shell) statusHints(top mode) ([]string, style) {
 	g := m.glyphs()
 	if m.welcome {
@@ -229,10 +234,13 @@ func (m *Shell) roomsHints(g glyphs) []string {
 }
 
 // fitStatus fits the badge, the left's parts and a hint into width w:
-// a notice or the held hint is cut to the room the pause leaves, the
-// longest hint that fits is drawn, then the items are dropped from the
-// right until they fit; the reason comes last, cut to the room left.
-func (m *Shell) fitStatus(w int, top mode, badge seg, left statusLeft, hints []string, hintSt style) line {
+// a notice or the held hint is cut to the room the pause leaves; the
+// longest hint that fits is drawn, and where none fits beside a warning
+// or the selected row's keys, the held hint takes its short form and the
+// hints are tried again; then the items are dropped from the right until
+// they fit. The pause follows them where it fits, and the reason comes
+// last, cut to the room left.
+func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
 	g := m.glyphs()
 	items := left.items
 	sepW := sanitize.Line(g.sep).Width()
