@@ -414,10 +414,10 @@ class SubmodulesTest(unittest.TestCase):
             self.assertEqual(run(top, "git", "config", "--list", "--local"), before)  # short review: no write to it
 
     def test_a_stalled_clone_is_killed_at_the_timeout(self):
-        # gates.py --on-base counts the submodule step against its deadline:
-        # a clone from the configured URL that hangs is killed, with its
-        # process group, once the time given has passed (BACKLOG, "gates.py
-        # --on-base can run past its deadline in the submodule step").
+        # gates.py --on-base and fold.py rehearse count the submodule step
+        # against their deadlines: with no local copy of the submodule, the
+        # clone from the configured URL that hangs is killed, with its
+        # process group, once the time given has passed.
         with tempfile.TemporaryDirectory() as d:
             d = os.path.realpath(d)
             run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
@@ -431,6 +431,7 @@ class SubmodulesTest(unittest.TestCase):
             run(top, "git", *c, "commit", "-q", "-m", "1")
             scratch = os.path.join(d, "scratch")
             run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
+            shutil.rmtree(os.path.join(top, ".git", "modules", "protocol"))  # no local copy
             path, pidfile = hanging_git(d)
             start = time.monotonic()
             with mock.patch.dict(os.environ, {"PATH": path}):
@@ -439,6 +440,39 @@ class SubmodulesTest(unittest.TestCase):
             self.assertLess(time.monotonic() - start, 10)
             self.assertTrue(gone(pidfile))
             self.assertTrue(issubclass(fix_lane.TimedOut, fix_lane.Refused))
+
+    def test_a_timeout_already_past_runs_no_git(self):
+        # fold.py passes a floor and gates.py the time left, which may be
+        # spent already: nothing starts, TimedOut says so.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            path, pidfile = hanging_git(d)
+            with mock.patch.dict(os.environ, {"PATH": path}):
+                with self.assertRaisesRegex(fix_lane.TimedOut, "not run"):
+                    fix_lane.update(d, ["submodule", "update"], time.monotonic() - 1)
+            self.assertFalse(os.path.exists(pidfile))
+
+    def test_an_interrupt_kills_the_clone_too(self):
+        # In its own process group, a Ctrl-C to the caller's group would not
+        # reach the clone: update() kills it before letting the interrupt go.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            path, pidfile = hanging_git(d)
+
+            def interrupt(self, timeout=None):
+                while not os.path.exists(pidfile):
+                    time.sleep(0.02)
+                raise KeyboardInterrupt
+            real = subprocess.Popen.communicate
+            calls = []
+
+            def communicate(p, timeout=None):
+                calls.append(timeout)
+                return interrupt(p, timeout) if len(calls) == 1 else real(p, timeout=timeout)
+            with mock.patch.dict(os.environ, {"PATH": path}), mock.patch.object(subprocess.Popen, "communicate", communicate):
+                with self.assertRaises(KeyboardInterrupt):
+                    fix_lane.update(d, ["submodule", "update"], time.monotonic() + 30)
+            self.assertTrue(gone(pidfile))
 
 
 if __name__ == "__main__":

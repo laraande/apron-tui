@@ -77,10 +77,11 @@ def submodules(checkout, also=(), timeout=None):
     The clone keeps the local copy as origin: fine for a scratch checkout;
     worktree.py, which also calls it for branch worktrees, points origin
     back at the .gitmodules URL afterwards.
-    timeout (seconds, gates.py --on-base's time left): the two `submodule
-    update` runs, the ones that clone, share it; each runs in its own
-    process group, killed with it once the time is up, and TimedOut is
-    raised. The other git commands only read local copies. Without it
+    timeout (seconds, the caller's time left: gates.py --on-base, fold.py
+    rehearse): the two `submodule update` runs, the ones that clone, share
+    it; each runs in its own process group, killed with it once the time
+    is up (or on an interrupt, which no longer reaches that group), and
+    TimedOut is raised. The other git commands only read local copies. Without it
     the updates run in this process group, as before (worktree.py: an
     SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
@@ -129,17 +130,25 @@ def update(checkout, args, end):
     left = None if end is None else end - time.monotonic()
     if left is not None and left <= 0:
         raise TimedOut("git submodule: past the deadline, not run")
-    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env(),
+    # errors="replace": git's messages may not be UTF-8; a problem line, never a traceback.
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", env=env(),
                          start_new_session=end is not None)
     try:
         out, err = p.communicate(timeout=left)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass  # it ended between the timeout and the kill
+    except BaseException as e:
+        # A timeout, or an interrupt (Ctrl-C), which reaches only the
+        # caller's group: the clone would outlive the scratch checkout.
+        if end is not None:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass  # it ended between the timeout and the kill
+        else:
+            p.kill()
         p.communicate()
-        raise TimedOut("git submodule: past the deadline, killed")
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise TimedOut("git submodule: past the deadline, killed")
+        raise
     return p.returncode, err or out
 
 
