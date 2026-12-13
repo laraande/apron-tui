@@ -4,7 +4,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -17,14 +19,16 @@ type actor struct {
 	secret func(string) // told each token it is given, to keep it off published pages (nil: none)
 	prefix string       // request ids: unique per run, since a server may dedupe ids per user
 	n      int
-	msgs   chan []byte // from read, which runs all the time so pings are answered
-	err    error       // why msgs closed; read once msgs is closed
+	msgs   chan []byte                       // from read, which runs all the time so pings are answered
+	err    error                             // why msgs closed; read once msgs is closed
+	pause  func(d time.Duration, why string) // waits out a server's retry_after (nil: time.Sleep, silently)
 }
 
 // apronError is an error reply (spec 1.1).
 type apronError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data,omitempty"`
 }
 
 func (e *apronError) Error() string { return fmt.Sprintf("error %d: %s", e.Code, e.Message) }
@@ -147,9 +151,32 @@ func (a *actor) guest(display string) error {
 // email signs in by email: it asks for a code, waits for code(addr) to
 // return it (the test server writes it to its log), and approves. It
 // returns the session token.
+//
+// A server limits how often it emails one address (aprond: once in
+// 30 s), so a second sign-in with one address is refused with
+// rate-limited (-32002, spec 1.1). email then waits the error's
+// data.retry_after (30 s when it gives none) and asks again, at most
+// emailTries times in all; a wait longer than maxEmailWait (aprond's
+// hourly limit) fails at once. Either way the error is the server's,
+// with why the runner stopped.
 func (a *actor) email(addr string, code func(addr string) (string, error)) (string, error) {
-	if _, err := a.call("auth", map[string]any{"scheme": "email", "email": addr}); err != nil {
-		return "", err
+	for try := 1; ; try++ {
+		_, err := a.call("auth", map[string]any{"scheme": "email", "email": addr})
+		if err == nil {
+			break
+		}
+		var ae *apronError
+		if !errors.As(err, &ae) || ae.Code != codeRateLimited {
+			return "", err
+		}
+		if try == emailTries {
+			return "", fmt.Errorf("%w (gave up after %d tries)", err, try)
+		}
+		d := ae.retryAfter(defaultEmailWait)
+		if d > maxEmailWait {
+			return "", fmt.Errorf("%w (not waiting %s: over %s)", err, d, maxEmailWait)
+		}
+		a.wait(d, ae.Message)
 	}
 	c, err := code(addr)
 	if err != nil {
@@ -164,6 +191,40 @@ func (a *actor) email(addr string, code func(addr string) (string, error)) (stri
 		err = fmt.Errorf("%s: email sign-in returned no token", a.name)
 	}
 	return tok, err
+}
+
+const (
+	codeRateLimited  = -32002 // spec 1.1: data.retry_after is a delay in seconds
+	emailTries       = 3
+	defaultEmailWait = 30 * time.Second // aprond's resend interval
+	maxEmailWait     = time.Minute
+)
+
+// retryAfter is data.retry_after as a duration, rounded up to whole
+// seconds (spec 1.1 allows a fraction), or def when the error carries
+// no positive number of seconds there. A huge one stays huge (clamped),
+// so a caller's limit still refuses it.
+func (e *apronError) retryAfter(def time.Duration) time.Duration {
+	var d struct {
+		RetryAfter json.Number `json:"retry_after"`
+	}
+	if json.Unmarshal(e.Data, &d) != nil {
+		return def
+	}
+	f, err := d.RetryAfter.Float64()
+	if (err != nil && !math.IsInf(f, 1)) || !(f > 0) { // too big to parse is +Inf, clamped below
+		return def
+	}
+	return time.Duration(min(math.Ceil(f), 1<<31)) * time.Second // clamped: no overflow
+}
+
+// wait pauses a sign-in for d, saying why through a.pause when set.
+func (a *actor) wait(d time.Duration, why string) {
+	if a.pause != nil {
+		a.pause(d, why)
+		return
+	}
+	time.Sleep(d)
 }
 
 // makeRoom creates a room with a title and returns its id.

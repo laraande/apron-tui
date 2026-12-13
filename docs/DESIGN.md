@@ -521,7 +521,9 @@ Per room, `R` is my read cursor, a `message_id`:
   0: all it holds counts as unread. M2.2f3 saves `R` (state.json's
   `read`, D§6.2) to place the divider after a restart, not to count: a
   room opens with the divider after the saved `R` when that is below the
-  `R` it starts at, and once its newest message is drawn in view, the
+  `R` it starts at, or after your newest message past it that the pane
+  holds (N128: you posted it from another client, so you read up to it;
+  the count does not change), and once its newest message is drawn in view, the
   saved `R` moves there, though `R` itself does not move.
 - **A room made current without a key** (the first row at start, the last
   run's room, or the first row after the current room went) is not in view
@@ -654,7 +656,7 @@ segment (N37).
 
 | Count limit | Limit | Past it |
 |---|---|---|
-| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N128, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N129) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
+| Messages homed in one room | 5 000 | `Trim` from the old end to 4 000, when the pane is at the bottom or the room is not in view. A user who scrolled far back keeps what they loaded, up to 50 000 or the byte budget; then loading older stops, and the older row reads `memory limit reached` (slice M2.4c). Past either, also from messages that kept coming while scrolled back: on a server with `history`, in a covered room (tracked, last recovery not failed), the store keeps what is read, from `keep` up to the last message two pane heights below the view, and the room's newest 4 000, and drops the middle as an ordinary gap row that loads again when scrolled down to (D§6.4 `LoadGap`); the pane stays where it is, `C` does not move, and loading older stays allowed (at the byte budget, its step 3 may already have stopped it). A message of the view part shown only by an edit in the cut (its `message_id` in no segment) hides until the gap loads again (N129, a known limit). While a recovery or a page load of the room runs it waits. A cut that would leave more than four segments first trims those older than `keep` (N92, slice M2.4c, `docs/briefs/M2.4c.md`). Otherwise (direct or failed mode, a server without `history`, a pane that gives no `hi` or one below `keep`, still more than four segments, or nothing between the two parts, N130) the room is trimmed as at the bottom, and the pane moves to the oldest message kept (N92, interim). |
 | Rooms of one server (records, or any state) | 5 000 | Rooms that are not joined (and not tracked or in view) go first, least recently used, with their messages and floor (N37). Joined rooms past the limit are listed in the switcher but not tracked, with the notice `this server lists more rooms than apron-tui keeps`. |
 | Reaction sets on one message | 1 000 | Further users' sets are counted but not kept. |
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. |
@@ -3921,7 +3923,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   direct room counts (`edit` when its snapshot is a later one than its
   creation, `moved` when it was moved in), each count again at another
   user_id (`recounted`, one line a room), each ring (its triggers by
-  name), each divider placed,
+  name), each divider placed (with the message of yours it went after, `own`),
   and each cursor saved to `state.json`. Ids, counts and reasons only: no
   message text or tokens, and no user names beyond what a room's title
   holds. A log that cannot be opened is skipped, as a debug log is; a

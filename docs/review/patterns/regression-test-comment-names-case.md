@@ -2,5 +2,5 @@
 
 - T-number: T64
 - Prevented by: a test rule: a regression test reproduces the shape of the case its comment cites
-- Status: open
+- Status: adopted 2026-12-12: STANDARDS.md (Tests)
 - Seen before the move: #186

@@ -2,5 +2,5 @@
 
 - T-number: T56
 - Prevented by: a review-writing line: re-read the verdict against each section before the commit
-- Status: open
+- Status: adopted 2026-12-12: STANDARDS.md (Docs)
 - Seen before the move: #182

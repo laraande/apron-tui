@@ -66,7 +66,7 @@ func TestReadLogDividerAndSaves(t *testing.T) {
 		want map[string]any
 	}{
 		{"saved", map[string]any{"room": "g", "r": float64(saved)}},
-		{"divider", map[string]any{"room": "g", "why": "opened", "div": float64(saved), "r": float64(newest), "saved": float64(saved)}},
+		{"divider", map[string]any{"room": "g", "why": "opened", "div": float64(saved), "r": float64(newest), "saved": float64(saved), "own": float64(0)}},
 		{"state-save", map[string]any{"room": "g", "r": float64(newest)}},
 	} {
 		if !has(w.msg, w.want) {
@@ -75,5 +75,41 @@ func TestReadLogDividerAndSaves(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "SECRET") || strings.Contains(buf.String(), "bob") {
 		t.Errorf("message text or a user in the log:\n%s", buf.String())
+	}
+}
+
+// N128: the divider line says which message of yours it moved to, by id.
+func TestReadLogDividerOwn(t *testing.T) {
+	from := []string{"bob", "bob", "bob", "bob", "ada", "bob"}
+	recs := make([]rec, len(from))
+	for i := range recs {
+		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: from[i], text: "m"}
+	}
+	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	var buf bytes.Buffer
+	servers, ev := twoServers()
+	servers[0].State = st
+	servers[0].ReadLog = slog.New(slog.NewJSONHandler(&buf, nil))
+	m := shellWith(Options{}, 100, 24, servers, ev...)
+	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
+	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "ada"}}})
+	feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "g", Title: "general"}, {ID: "o", Title: "ops"}}}})
+	feed(m, serverMsg{0, viewOf(recs...)})
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	var found bool
+	for _, s := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		var l map[string]any
+		if err := json.Unmarshal([]byte(s), &l); err != nil {
+			t.Fatalf("line %q: %v", s, err)
+		}
+		if l["msg"] == "divider" {
+			found = true
+			if l["own"] != float64(recs[4].id) || l["div"] != float64(recs[4].id) {
+				t.Errorf("divider line %v, want own and div %d", l, recs[4].id)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no divider line:\n%s", buf.String())
 	}
 }

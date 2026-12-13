@@ -437,7 +437,7 @@ const (
 // row that loads again (DESIGN §6.4 LoadGap): the segment it falls in
 // splits, segments wholly inside go. A message of the view part stays with
 // its sets though its snapshot or a set lies in the cut: the cut claims
-// nothing, so I1 holds. N128: one shown only by its winning log_id, in the
+// nothing, so I1 holds. N129: one shown only by its winning log_id, in the
 // cut (its message_id in no segment left), hides until the gap loads
 // again, a known limit. The cut stops below C, so the tip keeps its Hi;
 // it does not set limited.
@@ -445,7 +445,7 @@ const (
 // More than MaxSegments segments after the cut: those wholly older than
 // keep are trimmed first (Trim to keep, B8). It reports middleNo, and
 // trims nothing, where the interim rule runs: another room or mode, no hi,
-// nothing between the parts (N129: also once reading down through the gap
+// nothing between the parts (N130: also once reading down through the gap
 // piled up messages below keep), or still too many segments; middleWait while
 // a recovery or page load of the room runs (B9).
 func (s *Store) trimMiddle(roomID string, n int) middle {

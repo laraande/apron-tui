@@ -146,7 +146,9 @@ a. **Failing tests first**, one per case the **Fix** line names, and
 b. **The fix**, as the **Fix** line says. Update the doc comment of
    each function whose behavior changes, in the same commit. A script
    follows docs/review/STANDARDS.md, "Scripts and hooks" (remote state
-   asked for fresh, git output parsed from `-z`). Check each
+   asked for fresh, git output parsed from `-z`, a parsed shell
+   builtin's look-alike forms tested, subprocess failures reported as
+   problem lines). Check each
    list and each general claim you write against the real set it
    covers: a list in a rule or doc against what the repo uses (grep for
    each), or worded as examples ("e.g."); a kind added to one rule

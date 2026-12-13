@@ -305,3 +305,214 @@ func TestStateRestoreWithoutRoomList(t *testing.T) {
 		t.Errorf("current %v, want the last run's room", m.cur)
 	}
 }
+
+// N128 (fix-own-message-divider): after a restart the divider goes at
+// the last run's saved cursor, but no earlier than your newest message
+// after it: a message you posted from another client means you read the
+// room up to it. Found in reads.log (2026-12-10): #General opened with
+// the divider at a cursor from two days before, above three of your own
+// messages.
+func TestN128_OwnMessageMovesDivider(t *testing.T) {
+	from := []string{"bob", "bob", "bob", "bob", "ada", "bob"}
+	recs := make([]rec, len(from))
+	for i := range recs {
+		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: from[i], text: "message " + string(rune('a'+i))}
+	}
+	newest := store.LogID(recs[5].id)
+	// Saved at c; d is bob's, e yours (posted elsewhere), f bob's.
+	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	m := stateShell(t, st, false, recs...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	s := plainScreen(m)
+	d, e, f := strings.Index(s, "message d"), strings.Index(s, "message e"), strings.Index(s, "message f")
+	div := strings.Index(s, "new messages")
+	if div < 0 || div < e || div > f || d < 0 {
+		t.Fatalf("want the divider between your message e and f:\n%s", s)
+	}
+	if got := readOf(m, "g"); got.unread != 0 {
+		t.Errorf("counts changed: %+v", got)
+	}
+	if len(st.sets) != 0 {
+		t.Errorf("saved before it was read: %v", st.sets)
+	}
+
+	// Your message at or below the saved cursor leaves it where it was:
+	// saved at c, yours is b.
+	from = []string{"bob", "ada", "bob", "bob", "bob", "bob"}
+	for i := range recs {
+		recs[i].from = from[i]
+	}
+	st = &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	m = stateShell(t, st, false, recs...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+	s = plainScreen(m)
+	if div, c, d := strings.Index(s, "new messages"), strings.Index(s, "message c"), strings.Index(s, "message d"); div < c || div > d {
+		t.Errorf("want the divider between c and d, at the saved cursor:\n%s", s)
+	}
+}
+
+// N128: back in view with unread messages (readCurrent) the divider goes
+// after your newest message too, as at the open.
+func TestN128_OwnMessageMovesDividerBackInView(t *testing.T) {
+	from := []string{"bob", "bob", "bob", "bob", "ada", "bob"}
+	recs := make([]rec, len(from))
+	for i := range recs {
+		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: from[i], text: "message " + string(rune('a'+i))}
+	}
+	newest := store.LogID(recs[5].id)
+	st := &fakeState{
+		active: map[string]string{"ada": "g"},
+		reads:  map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}},
+	}
+	m := stateShell(t, st, false, recs...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Count: 1}})
+	keys(m, "a") // the room comes into view with unread messages
+	s := plainScreen(m)
+	e, f := strings.Index(s, "message e"), strings.Index(s, "message f")
+	if div := strings.Index(s, "new messages"); div < e || div > f {
+		t.Fatalf("want the divider between your message e and f:\n%s", s)
+	}
+}
+
+// N128: the pane may hold something before the view that brings your
+// message: a notice (the welcome, a server error), or part of the room
+// (the first view is built before the recovery's history is all in), when
+// R becomes known. The divider is placed again once the view holds it.
+func TestN128_OwnMessageAfterViewComes(t *testing.T) {
+	from := []string{"bob", "bob", "bob", "bob", "ada", "bob"}
+	recs := make([]rec, len(from))
+	for i := range recs {
+		recs[i] = rec{id: at(0, 8, 0) + int64(i)*60_000, from: from[i], text: "message " + string(rune('a'+i))}
+	}
+	newest := store.LogID(recs[5].id)
+	for name, first := range map[string]func(*Shell){
+		"notice": func(m *Shell) {
+			feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{RoomID: "g", Body: &proto.Body{Text: proto.Some("welcome")}}}})
+		},
+		"partial view": func(m *Shell) { feed(m, serverMsg{0, viewOf(recs[:4]...)}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+			m := stateShell(t, st, false)
+			first(m)
+			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+			feed(m, serverMsg{0, viewOf(recs...)})
+			s := plainScreen(m)
+			e, f := strings.Index(s, "message e"), strings.Index(s, "message f")
+			if div := strings.Index(s, "new messages"); div < e || div > f || e < 0 {
+				t.Fatalf("want the divider between your message e and f:\n%s", s)
+			}
+		})
+	}
+}
+
+// n128Recs is a room of messages a, b, ... from the users in from, a
+// minute apart from base.
+func n128Recs(base int64, from ...string) []rec {
+	recs := make([]rec, len(from))
+	for i := range recs {
+		recs[i] = rec{id: base + int64(i)*60_000, from: from[i], text: "message " + string(rune('a'+i))}
+	}
+	return recs
+}
+
+// dividerBetween reports whether the screen draws the divider after
+// message x and before message y.
+func dividerBetween(s, x, y string) bool {
+	div, a, b := strings.Index(s, "new messages"), strings.Index(s, "message "+x), strings.Index(s, "message "+y)
+	return div >= 0 && a >= 0 && b >= 0 && div > a && div < b
+}
+
+// N128, the cases the fix leaves as they were (C2 of the brief): with
+// your message in the pane but no saved cursor, or one at R, the divider
+// stays at R.
+func TestN128_OwnMessageNoCursorOrAtR(t *testing.T) {
+	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
+	newest := store.LogID(recs[5].id)
+	for name, reads := range map[string]map[string]map[string]store.LogID{
+		"no cursor": nil,
+		"at R":      {"ada": {"g": newest}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := stateShell(t, &fakeState{reads: reads}, false, recs...)
+			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest}})
+			if s := plainScreen(m); strings.Contains(s, "new messages") {
+				t.Errorf("a divider, want it at R, below every message:\n%s", s)
+			}
+		})
+	}
+}
+
+// N128: it is your newest message after the saved cursor that counts
+// (C3): with d and f yours, the divider goes after f, not d.
+func TestN128_NewestOwnMessageCounts(t *testing.T) {
+	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "ada", "bob", "ada", "bob")
+	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	m := stateShell(t, st, false, recs...)
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[6].id)}})
+	if s := plainScreen(m); !dividerBetween(s, "f", "g") {
+		t.Errorf("want the divider between your message f and g:\n%s", s)
+	}
+}
+
+// N128: only your messages in (saved, R] that are messages count (C4,
+// P3): one above R, that came live, and a notice from you, leave the
+// divider at the saved cursor.
+func TestN128_OwnMessageBounds(t *testing.T) {
+	t.Run("above R", func(t *testing.T) {
+		recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
+		st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+		m := stateShell(t, st, false, recs...)
+		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[3].id)}}) // R is d; yours, e, came after
+		if s := plainScreen(m); !dividerBetween(s, "c", "d") {
+			t.Errorf("want the divider at the saved cursor, between c and d:\n%s", s)
+		}
+	})
+	t.Run("notice", func(t *testing.T) {
+		// After the pane's clock, so that the notice sorts by the view.
+		recs := n128Recs(at(0, 10, 0), "bob", "bob", "bob", "bob", "bob", "bob")
+		st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+		m := stateShell(t, st, false, recs[:4]...)
+		feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{RoomID: "g",
+			From: &proto.User{UserID: "ada"}, Body: &proto.Body{Text: proto.Some("a notice")}}}})
+		feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+		feed(m, serverMsg{0, viewOf(recs...)})
+		if s := plainScreen(m); !dividerBetween(s, "c", "d") {
+			t.Errorf("want the divider at the saved cursor, between c and d:\n%s", s)
+		}
+	})
+}
+
+// N128: when the view that brings your message moves the divider, the
+// selection and the placement open made for the old divider move with it:
+// in selection mode the first unread message (f) is selected, the
+// divider above it (B2).
+func TestN128_OwnMessageAfterViewMovesSelection(t *testing.T) {
+	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
+	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	m := stateShell(t, st, false, recs[:4]...)
+	keys(m, "esc")
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	feed(m, serverMsg{0, viewOf(recs...)})
+	if s := plainScreen(m); !dividerBetween(s, "e", "f") {
+		t.Fatalf("want the divider between your message e and f:\n%s", s)
+	}
+	items := m.items()
+	if !m.selecting() || items[index(items, m.pv.sel)].key.id != store.LogID(recs[5].id) {
+		t.Errorf("selecting %v, selected %v; want the first unread message, f", m.selecting(), m.pv.sel)
+	}
+}
+
+// N128: you are who the pane draws as you (the view's You), before the
+// server's user_id (C6): with the server's id not yours, your message in
+// the view still moves the divider.
+func TestN128_YouFromTheView(t *testing.T) {
+	recs := n128Recs(at(0, 8, 0), "bob", "bob", "bob", "bob", "ada", "bob")
+	st := &fakeState{reads: map[string]map[string]store.LogID{"ada": {"g": store.LogID(recs[2].id)}}}
+	m := stateShell(t, st, false, recs...)
+	m.servers[0].youID = "someone-else"
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[5].id)}})
+	if s := plainScreen(m); !dividerBetween(s, "e", "f") {
+		t.Errorf("want the divider between your message e and f:\n%s", s)
+	}
+}

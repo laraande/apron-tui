@@ -224,8 +224,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | (at the links slice) | open; found in the plan PR's spec review, 2026-12-11 |
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | (at the room management slice) | open; clarification needed; found in the plan PR's spec review, 2026-12-11 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
-| N128 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN128_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
-| N129 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN129_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
+| N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
+| N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
+| N130 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN130_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -2327,7 +2328,7 @@ spec review).
   segments older than `keep` first. The interim rule stays for direct and
   failed rooms, a server without `history`, a pane that gives no `hi`
   (or one below `keep`), a cut that would still leave more than four
-  segments, and two parts with nothing between them (N129).
+  segments, and two parts with nothing between them (N130).
 - Tests: `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`,
   `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`,
   `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`,
@@ -2537,7 +2538,9 @@ hide what arrives while the program starts.
   `TestN96_WatermarkForgottenOnRestart`,
   `TestN96_WatermarkAfterAccountChange`,
   `TestN96_WatermarkDroppedWithEvictedRoom`,
-  `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests.
+  `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests. The divider
+  after a restart also moves past your own messages after the saved
+  cursor (N128).
 
 ### N97. When the room in view counts as read (design §4.5)
 
@@ -3420,7 +3423,45 @@ there before it first saw it.
   `TestN127_RoomsAppearingEndsNoRoomsFallback`,
   `TestN127_RoomsDisappearingStartsNoRoomsFallback`.
 
-### N128. A message of the view part shown only by an edit in a middle trim's cut (D§4.4, D§4.6; N92)
+### N128. The divider and your own messages after the saved cursor (design §4.5)
+
+N96 puts the divider, after a restart, at the cursor the last run saved
+(when it is below R). A message you posted after that cursor from another
+client (apron-web, `apron-tui pipe`) is one you read the room up to, yet
+the divider stayed above it.
+
+- Question (ours): where does the divider go then?
+- Interim: no earlier than your newest message in the room with an id in
+  (saved cursor, R], among the messages the pane holds (unsent posts do
+  not count); with none, at the saved cursor as in N96. When the saved
+  cursor is not below R, at R. The count, R and the saved cursor do not
+  change (the saved cursor still moves only when the newest message is
+  drawn), and your messages after the divider still do not show it alone.
+  The `divider` line of `reads.log` has `own`: that message's id, 0 for
+  none. Not done: live counting (a message from someone else before one
+  of yours that came live still counts as unread, and R does not move
+  with yours); that waits for read-cursor sync (§4.6 activity).
+  A deleted message (its tombstone keeps `from`) and one of yours moved
+  into the room (it keeps its message_id and `from`, N36) count as yours,
+  as the unread count goes by `from`. Open places the divider again when
+  a view brings your message after it placed it (a notice or part of the
+  room came first). You are who the pane draws as you, as for divAt.
+- Evidence: reads.log of 2026-12-10, room #General on a friend's
+  apron-go/11 server: the saved cursor was another user's message of
+  Dec 8, R was your message of Dec 10, and the line was `divider
+  why:opened div:<saved> r:<R> saved:<saved> unread:0`. The divider showed
+  above seven messages, three of them yours.
+- Code: `internal/ui/state.go` (`divFor`), `internal/ui/unread.go`
+  (`noteDivider`).
+- Tests: `TestN128_OwnMessageMovesDivider`,
+  `TestN128_OwnMessageMovesDividerBackInView`,
+  `TestN128_OwnMessageAfterViewComes`,
+  `TestN128_OwnMessageAfterViewMovesSelection`,
+  `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`,
+  `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`,
+  `TestReadLogDividerOwn`.
+
+### N129. A message of the view part shown only by an edit in a middle trim's cut (D§4.4, D§4.6; N92)
 
 The store shows a message when its `message_id` or its winning `log_id`
 lies in a segment (D§4.4). A middle trim (N92's target, slice M2.4c B7)
@@ -3439,9 +3480,9 @@ cut claims nothing). Found by the M2.4c spec review.
 - Interim (a), the simplest: the code stays as it is. It is met only at
   the top of what is loaded, by an old message edited much later.
 - Code: `internal/store/limits.go` (`trimMiddle`).
-- Tests: `TestN128_ViewPartShownByLogHidesUntilGapLoads`.
+- Tests: `TestN129_ViewPartShownByLogHidesUntilGapLoads`.
 
-### N129. Reading down through a middle trim's gap until the count limit (D§4.6; N92)
+### N130. Reading down through a middle trim's gap until the count limit (D§4.6; N92)
 
 A middle trim (N92's target, slice M2.4c B6–B8) cuts only messages with
 `message_id` above the view's `hi`. Scrolling up, what piles up lies above
@@ -3458,7 +3499,8 @@ M2.4c spec review.
 - Interim (a), the simplest: the code stays as it is. It needs 50 000
   messages read downward in one room without reaching the bottom.
 - Code: `internal/store/limits.go` (`trimMiddle`).
-- Tests: `TestN129_ReadingDownThroughGapFallsBackToInterim`.
+- Tests: `TestN130_ReadingDownThroughGapFallsBackToInterim`.
+
 
 ## Closed
 

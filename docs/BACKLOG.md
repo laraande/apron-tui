@@ -101,12 +101,17 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **What goes wrong:** in a scratch worktree, `git rebase --whitespace
   fix HEAD~1` is flagged as a rebase of the branch `fix`: the audit
   reads the option's value as the upstream. `--whitespace=fix` passes.
+  The same for `--empty drop`, `--trailer "X: y"` and an abbreviated
+  `--ont x` (git takes each from the next word).
 - **Where seen:** the reviews of the M2.3f retro PR (#146), 2026-12-10;
-  checked against `scratch_git_problem` on `main`.
+  checked against `scratch_git_problem` on `main`. `--empty`,
+  `--trailer` and `--ont`: the code review of #231, 2026-12-12, against
+  git 2.56.1.
 - **Severity:** low: a false flag, which the planner clears by reading
   the run.
 - **Fix:** also skip the value of rebase's options whose value is
-  required and may be the next word (`--whitespace`, `-C`); `--onto`,
+  required and may be the next word (`--whitespace`, `-C`, `--empty`,
+  `--trailer`, and `REBASE_LONG_VALUED`'s by a unique prefix); `--onto`,
   `-s`, `-X` and `--exec` are skipped already. Never an option whose
   value is optional (`-S`, `--rebase-merges`): skipping the next word
   would hide a branch and miss a flag. Tooling hand PR.
@@ -130,45 +135,6 @@ the entry itself. An entry is removed in the PR that fixes it.
 - **Fix:** join backslash-newline before splitting at newlines in
   `segments()`, outside quotes and heredoc bodies, with a test of
   each case. Tooling hand PR.
-
-### audit_run: `cd` through a wrapper is taken as a real `cd`
-
-- **Kind:** bug
-- **What goes wrong:** `unwrap()` strips `env`, `timeout`, `nice` and
-  the other external wrappers, and `_simple` then follows the `cd`
-  under them, though a `cd` run as a program changes no shell's
-  directory. `env A=1 cd <scratch worktree>; git rebase main` audits
-  the rebase as in scratch, unflagged, while it runs in the worktree.
-- **Where seen:** the code review of the env assignment fix
-  (fix/audit-env-assignment), 2026-12-10. It predates that fix (that
-  fix adds the spelling `env "$X" cd dir`).
-- **Severity:** medium: it lets a branch move pass as scratch.
-- **Fix:** in `_simple`, keep the cwd for `cd`/`pushd` when `given`
-  started with an external wrapper (anything but `command` or
-  `builtin`), with a test. Tooling hand PR.
-
-### The divider sits above your own newer messages
-
-- **Kind:** bug
-- **What goes wrong:** after a restart, a room's "new messages" divider
-  goes where the last run read to (the saved cursor, `divFor` in
-  internal/ui/state.go), even when you posted messages after it from
-  another client (apron-web, `apron-tui pipe`). A message you wrote
-  means you read the room up to it, so what came before it shows as new.
-- **Where seen:** the first day-to-day `reads.log` (2026-12-10), a
-  friend's apron-go/11 server, #General: the saved cursor was two days
-  old, and the divider showed above seven messages, three of them yours
-  (`divider "why":"opened"` with `div` = `saved`, below `r`). NOTES N96
-  (the saved cursor places the divider only).
-- **Severity:** low: a misplaced divider; counts and messages are right.
-- **Fix:** fix lane: the divider goes no earlier than your newest message
-  between the saved cursor and `R`, and the log's `divider` line says
-  which message moved it (new NOTES N124; N119 is taken since #172).
-  The brief and the red test (named for N119 there, to be renumbered
-  N124 before the run: `TestN124_OwnMessageMovesDivider`) are committed, unpushed, on
-  `fix/own-message-divider`. Not in it: a message from someone else
-  before one of yours that came live still counts as unread (the
-  client's count; read-cursor sync is M3.x).
 
 ### The hand check can't publish on a machine named with a common word
 
@@ -346,26 +312,24 @@ the entry itself. An entry is removed in the PR that fixes it.
   a test setting. A `fix/` PR through the fix lane (fix-brief); tests
   only.
 
-### audit_run: more git forms that run a program unflagged
+### The run audit reads `unset -f` as clearing a variable
 
 - **Kind:** bug
-- **What goes wrong:** three git spellings still run a program or open
-  a browser with no flag. `git grep -O` is matched only as
-  `--open-files-in-pager` in full, so `git grep --open=vim` passes. The
-  `rebase --exec` audit misses an attached `-x'<cmd>'`, a cluster such
-  as `-ix`, and `--ex=<cmd>`, which matters in a scratch worktree,
-  where rebase itself is allowed. `git web--browse`, `git instaweb` and
-  `git mergetool` (and `difftool` without `-x`, which runs the
-  configured tool) get only the "not in any list" warning.
-- **Where seen:** the code and security reviews of the git subcommands
-  fix (fix/audit-git-subcommands, #216), 2026-12-11. All three predate
-  it.
-- **Severity:** medium: a review or a scratch rebase can run a command
-  unseen in one plain-looking git command.
-- **Fix:** match `grep -O`'s long form by unique prefix (as `help
-  --web` is), read `rebase`'s `-x` in clusters, attached and as a
-  prefix of `--exec`, and flag `web--browse`, `instaweb`, `mergetool`
-  and a plain `difftool`, with a test each. Tooling hand PR.
+- **What goes wrong:** `.claude/chain/audit_run.py`, at its `unset`
+  branch, drops every word after `unset` from the environment it
+  tracks, options included. So `unset -f GIT_DIR`, which removes only a
+  shell function, counts as clearing `GIT_DIR`, and git run after it in
+  a scratch worktree is taken as plain scratch git, unflagged.
+- **Where seen:** the code review of the PR that adopted the
+  shell-builtin test rule (docs/review/STANDARDS.md, "Scripts and
+  hooks"), 2026-12-12, on code already in `main`.
+- **Severity:** low. The audit is a tripwire, not the boundary
+  (docs/CHAIN.md, "Safety"), and the miss needs an agent to export a
+  `GIT_*` variable and then hide it on purpose.
+- **Fix:** `-f` clears nothing; `-v`, `-n` or no option clears the
+  named variable (bash; zsh's `-m` takes a pattern, so it names no
+  variable for sure); a test for each form
+  (docs/review/STANDARDS.md, "Scripts and hooks"). Hand PR.
 
 ### A gap row at the memory limit offers a load that does nothing
 
@@ -1813,6 +1777,43 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   decided; if it calls for chain-update skills, they exist and have
   been used in one chain change, and if not, its findings say why; and
   docs/BACKLOG.md or the skill says when the pass runs again.
+
+### Archive finished memories regularly
+
+- **Kind:** chore
+- **What:** Claude's memory index for this project (`MEMORY.md`, in a
+  memory folder outside the repo) loads into every session. It has
+  grown to about 10k characters, partly because entries stay in it
+  after their work is done (merged PRs, closed follow-ups, finished
+  increments). A finished memory can move to the folder's `archive/`,
+  which the index points to with one line, so it stops loading. The
+  `handoff` skill's step 2 writes each memory and its index line, but
+  nothing says when to archive one, so they pile up.
+- **Proposal:** two parts.
+
+  - In the repo: a line in `handoff` step 2. When the line of work's PR
+    has merged, it offers to move that memory to `archive/` and drop its
+    index line, after carrying any rule still in force to where it
+    belongs (CLAUDE.md, a skill, or a memory that stays).
+  - Outside the repo, once: a personal `/memory-tidy` skill in
+    `~/.claude/skills/` (memories hold private details) for what the
+    handoff line misses. It lists candidates with a reason each and
+    moves only the ones the user accepts. A scheduled run, if one is
+    ever added, only lists candidates and never moves a file.
+
+  This is the memory part of "Trim the per-call context floor (the user
+  decides)", which counts `MEMORY.md` in the context every call starts
+  with.
+- **Why later:** found by `/doctor` on 2026-12-12. The index is about
+  2.5k tokens (estimated) of that floor, a small share next to the tools and
+  skills; small upkeep, not urgent.
+- **Done when:** `handoff` step 2 has the archive line and has used it
+  on one merged line of work; and the first `/memory-tidy` run has gone
+  through the candidates `/doctor` flagged (m23-plan,
+  d2-review-decisions, chain-followups, sweep-pr-2026-12-11,
+  switch-keeps-mode, raw-controls-source-test, ledger-in-repo,
+  golangci-lint-decisions) and any others it finds, with the user
+  deciding each one.
 
 ## When the phone can reach the Pi
 

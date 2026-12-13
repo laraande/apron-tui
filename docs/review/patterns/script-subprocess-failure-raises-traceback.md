@@ -2,5 +2,5 @@
 
 - T-number: T61
 - Prevented by: a script rule: every subprocess call in a checker reports a failure the same way, as a problem line
-- Status: open
+- Status: adopted 2026-12-12: STANDARDS.md (Scripts and hooks)
 - Seen before the move: #186

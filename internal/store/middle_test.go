@@ -273,12 +273,12 @@ func TestN92_FailedRoomKeepsInterim(t *testing.T) {
 	}
 }
 
-// N128 (the M2.4c spec review, P2): a message of the view part shown only
+// N129 (the M2.4c spec review, P2): a message of the view part shown only
 // by its winning log_id (its message_id in no segment, an edit in the
 // cut) is kept by the middle trim but hides from the view until the gap
 // loads again: the cut removes the only segment that showed it. Interim
 // (a): accepted, as a known limit.
-func TestN128_ViewPartShownByLogHidesUntilGapLoads(t *testing.T) {
+func TestN129_ViewPartShownByLogHidesUntilGapLoads(t *testing.T) {
 	s := New(Config{History: true, Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 8, RoomMessagesMax: 20}})
 	s.SetTracked("v", true)
 	s.Cover("v", 100, 140)
@@ -303,12 +303,12 @@ func TestN128_ViewPartShownByLogHidesUntilGapLoads(t *testing.T) {
 	}
 }
 
-// N129 (the M2.4c spec review, P3): reading down through a middle trim's
+// N130 (the M2.4c spec review, P3): reading down through a middle trim's
 // gap piles up messages below keep, which the count path never trims
 // (only those above hi are cut): at RoomMessagesMax the two parts meet,
 // nothing lies between them, and the interim rule drops the view. Interim
 // (a): accepted, as B8 words it.
-func TestN129_ReadingDownThroughGapFallsBackToInterim(t *testing.T) {
+func TestN130_ReadingDownThroughGapFallsBackToInterim(t *testing.T) {
 	s := New(Config{History: true, Limits: Limits{RoomMessages: 10, RoomMessagesKeep: 4, RoomMessagesMax: 20}})
 	s.SetTracked("v", true)
 	s.Cover("v", 1, 21)

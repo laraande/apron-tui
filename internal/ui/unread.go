@@ -186,10 +186,11 @@ func (m *Shell) readCurrent() {
 		return
 	}
 	if !was && m.pv.opened && r.read.unread > 0 {
-		// Where the last run read to stays marked (found by the code and
-		// spec reviews: the first key in the restored room moved it).
-		div := m.divFor(m.cur, r)
-		m.noteDivider("back-in-view", r, div)
+		// Where the last run read to, or your newest message past it, stays
+		// marked (N128; found by the code and spec reviews: the first key
+		// in the restored room moved it).
+		div, own := m.divFor(r)
+		m.noteDivider("back-in-view", r, div, own)
 		p.setDiv(div)
 	}
 	// N97: read only once the newest message is drawn, and up to it.
@@ -302,11 +303,12 @@ func (m *Shell) heldInView() bool {
 }
 
 // noteDivider logs where the current room's divider goes, and from what:
-// this run's R and the last run's saved cursor (divFor).
-func (m *Shell) noteDivider(why string, r *room, div store.LogID) {
+// this run's R, the last run's saved cursor, and the message of yours the
+// divider moved to, 0 for none (divFor; N128).
+func (m *Shell) noteDivider(why string, r *room, div, own store.LogID) {
 	s := &m.servers[m.cur.srv]
 	s.note("divider", "room", m.cur.id, "why", why, "div", div, "r", r.read.r,
-		"saved", s.savedRead[m.cur.id], "unread", r.read.unread, "edited", r.read.edited)
+		"saved", s.savedRead[m.cur.id], "unread", r.read.unread, "edited", r.read.edited, "own", own)
 }
 
 // read tells the current room's session that it is read up to id, and
@@ -398,7 +400,10 @@ func (p *paneData) divAt(you string) int {
 // with unread messages the pane scrolled so that the divider is in its
 // upper third, the input keeping the keys (docs/DESIGN.md §4.5); or a
 // message read before that an edit made mention you, when the pane holds
-// it (N99). It waits until R is known and the room has rows.
+// it (N99). It waits until R is known and the room has rows; when those
+// are not its messages yet (a notice, part of the room) and none of yours
+// was found, settle places the divider again as a view brings them
+// (replaceDiv; N128).
 //
 // Opened in selection mode (a switch keeps the mode, slice M2.4h), the
 // row selected follows B2: the first unread message, the divider above it
@@ -414,12 +419,16 @@ func (m *Shell) open(w, n int) {
 		return
 	}
 	m.pv.opened = true
-	// After a restart, the divider goes where the last run read to, though
-	// what the room held at start counts as read (state.go; N96).
-	div := m.divFor(m.cur, r)
-	m.noteDivider("opened", r, div)
+	// After a restart, the divider goes where the last run read to, or
+	// after your newest message past it, though what the room held at
+	// start counts as read (state.go; N96, N128).
+	div, own := m.divFor(r)
+	m.noteDivider("opened", r, div, own)
 	p.setDiv(div)
 	items := m.items()
+	// The pane may hold a notice, or part of the room, before the view
+	// that brings your message (N128): place it again then.
+	m.pv.replace = own == 0 && !holdsR(items, r)
 	k := p.divK
 	e := messageAt(items, r.read.edited)
 	if e >= 0 {
@@ -445,6 +454,51 @@ func (m *Shell) open(w, n int) {
 		// The first unread message (or N99's mention) is selected, the
 		// divider above it in view (found by the hand check: the newest
 		// was, and it was read).
+		m.pv.sel, m.pv.hasSel = items[k].key, true
+		m.pv.seen = m.seenAll(items)
+	}
+	m.placeAt(w, n, k)
+}
+
+// holdsR reports whether the pane holds a message at or above R: the
+// room's messages up to what was read are there (N128).
+func holdsR(items []item, r *room) bool {
+	k := newestMessage(items)
+	return k >= 0 && items[k].key.id >= r.read.r
+}
+
+// replaceDiv places the divider again for a room open placed before its
+// view brought your message (paneView.replace; N128): once one is held
+// it goes after it, and it stops looking when the pane holds R. The
+// selection and the placement open made for the old divider move to the
+// new one, unless the user moved the selection (B7), or an edited
+// mention (N99) is first.
+func (m *Shell) replaceDiv() {
+	r, p := m.roomOf(m.cur), m.panes[m.cur]
+	if r == nil || p == nil || !r.read.known {
+		return
+	}
+	if div, own := m.divFor(r); own != 0 {
+		m.noteDivider("opened-late", r, div, own)
+		p.setDiv(div)
+		m.pv.replace = false
+		m.placeAgain(r, p)
+	} else if holdsR(m.items(), r) {
+		m.pv.replace = false
+	}
+}
+
+// placeAgain places the new divider of replaceDiv as open places one:
+// the first unread message selected, in selection mode, and the divider
+// above it in view.
+func (m *Shell) placeAgain(r *room, p *paneData) {
+	w, n := m.paneSize()
+	items := m.items() // rebuilt for the new divider
+	k := p.divK
+	if w <= 0 || n <= 0 || k < 0 || m.pv.moved || messageAt(items, r.read.edited) >= 0 {
+		return
+	}
+	if m.selecting() {
 		m.pv.sel, m.pv.hasSel = items[k].key, true
 		m.pv.seen = m.seenAll(items)
 	}
