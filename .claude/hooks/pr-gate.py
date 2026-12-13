@@ -81,6 +81,12 @@ def closes_group(frame, stack, inside):
     inside[:] = [d for d in inside if d <= len(stack)]
 
 
+# A line ending in a backslash (strip_heredocs joins each such line to the
+# next, reading the joined line again, so their number is bounded).
+BREAK = re.compile(r"\\\n")
+MAX_JOINS = 1000
+
+
 def odd_backslashes(s):
     """Whether s ends in a lone backslash: an odd run of them."""
     return (len(s) - len(s.rstrip("\\"))) % 2 == 1
@@ -100,6 +106,8 @@ def strip_heredocs(cmd):
     `x\\` is no end. For <<-, bash drops the joined line's leading tabs and
     zsh the first line's before the join; where the two readings end the
     body differently (`\\` then a tab and `EOF`), this raises ValueError.
+    So does a command with more than MAX_JOINS backslash line breaks,
+    since each join reads its line again.
 
     A heredoc starts at << outside quotes, not at <<<; its body starts on
     the next line, after the bodies of the heredocs opened before it on
@@ -128,6 +136,9 @@ def strip_heredocs(cmd):
     # stack: the open quotes and groups, innermost last: ' (quote), $'
     # (ANSI-C quote), " (double quote), $( (command substitution), <( (a
     # process substitution, also >(), ( (any other group) and ` (backquote). Inside "..." a $( or ` starts a new command context.
+    if len(BREAK.findall(cmd)) > MAX_JOINS:
+        # each join reads its line again from the start: bound the work
+        raise ValueError("more than %d backslash line breaks" % MAX_JOINS)
     lines, out, n, stack = cmd.split("\n"), [], 0, []
     while n < len(lines):
         line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []

@@ -21,6 +21,15 @@ for _k in [k for k in os.environ if k.startswith("GIT_")]:
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "push-gate.sh")
 
 
+def load_pr_gate():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("pr_gate", os.path.join(os.path.dirname(HOOK), "pr-gate.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def sh(d, *args):
     subprocess.run(args, cwd=d, check=True, capture_output=True, text=True)
 
@@ -417,6 +426,17 @@ class PushGateTest(unittest.TestCase):
         ):
             with self.subTest(cmd=cmd):
                 self.assertAllowed(self.bash(cmd), cmd)
+
+    def test_bounds_the_work_of_many_backslash_line_breaks(self):
+        # Each join reads its line again, so past MAX_JOINS the command is
+        # read as unparsed (one linear join) instead of N*N work.
+        pr_gate = load_pr_gate()
+        many = "echo a \\\n" * (pr_gate.MAX_JOINS + 1)
+        with self.assertRaises(ValueError):
+            pr_gate.strip_heredocs(many + "true")
+        self.assertEqual(pr_gate.strip_heredocs("echo a \\\n" * 3 + "true"), "echo a echo a echo a true")
+        self.assertRefused(self.bash(many + "git push origin HEAD:main"), "many joins, then a push")
+        self.assertAllowed(self.bash(many + "true"), "many joins")
 
     def test_refuses_a_heredoc_it_cannot_end(self):
         # No end line (a << in arithmetic, `EOF)` that bash ends in $()),
