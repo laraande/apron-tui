@@ -11,7 +11,8 @@ import (
 // priority the connection state and the server, and the key hint on the
 // right. What does not fit is dropped from the right; the hint goes first
 // (§8.1). The outbox's count is with the pause (slice M2.3a); the typing
-// line comes later (M3). It works in three steps: what stands on the left
+// line comes later (M3). While a question is open, askStatus draws it
+// instead; otherwise it works in three steps: what stands on the left
 // (statusLeft), the hints of the mode on top (statusHints), and fitting
 // them into the width (fitStatus).
 func (m *Shell) status(w int) line {
@@ -24,9 +25,11 @@ func (m *Shell) status(w int) line {
 	if m.asking() {
 		return m.askStatus(w, badge)
 	}
-	// The left first, as before the split: its held hint and the hints
-	// each ask away(), and on the edge of idle the first to ask decides
-	// which of them shows (found by the code review).
+	// The left first: its held hint asks away() before the hints do, as
+	// before the split. On the edge of idle the first to ask decides which
+	// of them shows (found by the code review). The selection hints' look
+	// at the pane's rows now comes after the held hint's; that changes no
+	// hint.
 	left := m.statusLeft(w, top)
 	hints, hintSt := m.statusHints(top)
 	return m.fitStatus(w, top, badge, left, hints, hintSt)
@@ -185,11 +188,13 @@ func (m *Shell) modeHints(top mode) []string {
 
 // selectionHints is the selection mode's key hint, longest first.
 func (m *Shell) selectionHints(g glyphs, rooms bool) []string {
+	// selRetry before selOut, in the old order: both sync the pane's rows.
+	retry := m.selRetry()
 	if o := m.selOut(); o != nil {
 		// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
 		return []string{o.keys, o.short}
 	}
-	if m.selRetry() {
+	if retry {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
 		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
@@ -234,10 +239,11 @@ func (m *Shell) roomsHints(g glyphs) []string {
 }
 
 // fitStatus fits the badge, the left's parts and a hint into width w:
-// a notice or the held hint is cut to the room the pause leaves; the
-// longest hint that fits is drawn, and where none fits beside a warning
-// or the selected row's keys, the held hint takes its short form and the
-// hints are tried again; then the items are dropped from the right until
+// the held hint takes its short form where the long one is wider than the
+// room the pause leaves, and a notice or the held hint is cut to that
+// room; the longest hint that fits is drawn, and where none fits while
+// the hint is a warning or the mode is selection, the held hint takes its
+// short form and the hints are tried again; then the items are dropped from the right until
 // they fit. The pause follows them where it fits, and the reason comes
 // last, cut to the room left.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) line {
@@ -324,8 +330,8 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 
 // heldHint reports whether the status bar says why the room in view is
 // not read (N120, B9): it is held back with its newest message drawn, in
-// the input or selection mode (an overlay has hints of its own), and the
-// terminal attended: away and idle take its place. So does the server's
+// the input or selection mode with no menu open (an overlay or a menu has
+// hints of its own), a current server, and the terminal attended: away and idle take its place. So does the server's
 // state while it is not live: the hint would hide the state, the name and
 // the reason for as long as the room stays held (the interim answer,
 // docs/BACKLOG.md "The held hint while not connected").
