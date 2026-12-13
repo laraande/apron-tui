@@ -1,11 +1,12 @@
 # Hand-check reports: publishing and independent runs
 
-Status: PRs 1 and 2 below are built (#77, #79, #81, #83); PR 3 on is
-still a proposal, so the checks this page gives as "PR 3, not yet built"
-are not in the runner. Builds on the hand-check runner (`tools/handcheck`,
-`make handcheck PR=<n>`, from #74), which writes a report page in the
-local cache, and on #75, which offers to post the results on the
-pull request as a comment (text only). Scenarios, checks, steps and the
+Status: PRs 1 and 2 below are built (#77, #79, #81, #83), and PR 3's
+`include` check (#243); the rest of PR 3 on is still a proposal, so the
+checks this page gives as "PR 3, not yet built" are not in the runner.
+Builds on the hand-check runner (`tools/handcheck`, `make handcheck
+PR=<n>`, from #74), which writes a report page in the local cache, and
+on #75, which offers to post the results on the pull request as a
+comment (text only). Scenarios, checks, steps and the
 runner's flags are described in handcheck/README.md.
 
 ## The goal
@@ -257,11 +258,17 @@ runs (the login commands too). So:
   A local run uses the runner of the checkout it starts from, and
   `make handcheck PR=<n> RUNNER=pr` runs the pull request's own runner
   on purpose; neither can be published.
-- **`include` stays inside the scenarios folder** (PR 3, not yet built):
-  the path must pass
-  `filepath.IsLocal`, and is opened through an `os.Root` on the scenarios
-  folder, so a symlink can't lead out. A parse error never quotes another
-  file's contents.
+- **`include` stays inside the scenarios folder** (`handcheck/`,
+  subfolders included): the path, joined to the including file's folder,
+  must pass `filepath.IsLocal` (an absolute path is refused), and it and
+  the scenario itself are opened through an `os.Root` on the scenarios
+  folder, so a symlink can't lead out. A symlink that stays inside must
+  be relative, and a pull request's run of its own scenarios unpacks them
+  without symlinks, so there its includes must name real files. A
+  path that would leave is refused before it is read, so a parse error
+  never quotes a file outside the scenarios folder. A scenario named on
+  the command line from outside the folder is the user's own: its folder
+  is the root.
 - **`server` steps can't change where aprond listens** (PR 3, not yet
   built): `--addr` in a scenario is refused.
 - **The pull request's `server-commit` must be on the server
@@ -495,7 +502,7 @@ failing `handcheck (pi)` is a reason to look, not a lock.
 3. **Run metadata**: the full `run.json` (versions from `go version -m`,
    terminal settings fixed in `client-env`); `AT=<sha>` and `BASE=<sha>`;
    `-report DIR` (write the report where another machine can read it);
-   `include` opened through `os.Root`, `--addr` refused in `server`
+   `--addr` refused in `server`
    steps, the pull request's `server-commit` required on the server's
    `main`, a clean environment for the client; the retry of a failed run.
 4. **The GitHub Apps and the check run**, after open question 1 is decided
