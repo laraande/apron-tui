@@ -300,7 +300,12 @@ Pages is public, like the repository. Before a report leaves the machine:
   name (an escape just before it, such as a colour or `%2F`, doesn't
   join it to a word). Publishing, and posting the comment, is refused if
   the local user name or the host name, as a whole name, is still in
-  the report. A stock name (`Mac.localdomain`'s `mac`, `raspberrypi`,
+  the report; the `HOST` placeholder itself doesn't count (a machine
+  named `host` would find itself in it). A host name that is a plain
+  word (letters only, such as `server` or `dev`) can be in a report as
+  an ordinary word, which the check can't tell from the name: the
+  refusal then says so, and renaming the machine gets past it. A stock
+  name (`Mac.localdomain`'s `mac`, `raspberrypi`,
   `localhost`) or one under 3 characters is no private name and is left
   as it is; so is a longer word that holds the name: "macOS" stays
   "macOS".

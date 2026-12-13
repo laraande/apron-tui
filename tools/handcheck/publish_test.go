@@ -704,3 +704,48 @@ func TestReplaceHostFoldUnevenFold(t *testing.T) {
 		}
 	}
 }
+
+// A machine named with a common word: the HOST placeholder is no leak of
+// a machine named host, and a refusal for a name that is a plain word
+// says so.
+func TestScrubberHostNamedWithACommonWord(t *testing.T) {
+	s := &scrubber{hosts: []string{"host.lan", "host"}, hitSecrets: map[string]bool{}, hitPaths: map[string]bool{}}
+	out := s.text("me@host.lan ~ % me@Host ~ % (HOST)")
+	if out != "me@HOST ~ % me@HOST ~ % (HOST)" {
+		t.Errorf("text: %q", out)
+	}
+	if l := s.leaks("log.txt", out); len(l) != 0 {
+		t.Errorf("leaks of the placeholder: %q", l)
+	}
+	// The name itself is still a leak.
+	for _, in := range []string{"prompt host\n", "prompt Host\n"} {
+		if l := s.leaks("log.txt", in); len(l) != 1 || !strings.Contains(l[0], "machine's name") {
+			t.Errorf("leaks(%q): %q", in, l)
+		}
+	}
+	// The full name in capitals reads as the placeholder and a domain:
+	// the check for hosts not in the scenario refuses it instead.
+	if l := s.leaks("log.txt", "me@HOST.lan\n"); len(l) != 1 || !strings.Contains(l[0], "names a host") {
+		t.Errorf("leaks(HOST.lan): %q", l)
+	}
+	s.hosts = []string{"myhost"}
+	if l := s.leaks("log.txt", "label myHOST\n"); len(l) != 1 {
+		t.Errorf("leaks(myHOST): %q", l)
+	}
+	// A plain word gets the hint; a name with a digit or a - doesn't.
+	for _, c := range []struct {
+		host, text string
+		hint       bool
+	}{
+		{"server", "the server said\n", true},
+		{"dev", "type /dev/null\n", true},
+		{"build-box", "prompt build-box\n", false},
+		{"pi5", "prompt pi5\n", false},
+	} {
+		s.hosts = []string{c.host}
+		l := s.leaks("log.txt", c.text)
+		if len(l) != 1 || strings.Contains(l[0], "plain word") != c.hint || strings.Contains(l[0], c.host) {
+			t.Errorf("leaks(%q) for %q: %q", c.text, c.host, l)
+		}
+	}
+}
