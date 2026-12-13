@@ -137,7 +137,8 @@ func (m *Shell) stateWords(s server) (st, why string) {
 	return st, ""
 }
 
-// connTick asks for the next second of the current server's wait, while
+// connTick asks for the next second of the wait of the server the status
+// bar shows (the current one, or the server panel's, slice M2.4e1), while
 // it waits with time left (B3), due when the time left reaches a whole
 // second, or for the end of its `reconnected`
 // minute (B5): also under help, a popup or a question, so that the
@@ -147,7 +148,7 @@ func (m *Shell) stateWords(s server) (st, why string) {
 // within it or the current server changes to one that waits) is
 // replaced: Update ignores it when it comes.
 func (m *Shell) connTick() tea.Cmd {
-	s := m.current()
+	s := m.barServer()
 	if !m.ticking || s == nil {
 		return nil
 	}

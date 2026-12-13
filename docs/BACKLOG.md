@@ -841,7 +841,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a 256 KiB message of hostile shapes renders in linear time
   (a work-bound test) and long messages keep their formatting.
 
-### Record the terminals again for `i`, `h`, `l`, `,`, `p` and `s`
+### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s` and `S`
 
 - **Kind:** chore
 - **What:** `i` (back to the input from selection mode, docs/DESIGN.md
@@ -854,9 +854,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   cursor, M2.2d4) are the same: step `text4`, "Type these 3 keys: 5hl";
   and `,` (the Preferences, M2.2h1): step `text5`, "Type these 2 keys:
   6,"; `p` (the pause in the Preferences, M2.2h3): step `text6`,
-  "Type these 2 keys: 7p"; and `s` (your status on a server's heading,
-  M2.2h5): step `text7`, "Type these 2 keys: 8s". The new extra `F2` has
-  its step `f2` too.
+  "Type these 2 keys: 7p"; `s` (your status on a server's heading,
+  M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
+  panel, M2.4e1): step `text8`, "Type these 2 keys: 9S". The new extras
+  `F2` and `F3` have their steps `f2` and `f3` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, and LXTerminal on the Pi with it, then make
   the step required and remove `i` from `assumedKeys`. While at it, check
@@ -1942,8 +1943,9 @@ legacy-safe set (docs/DESIGN.md §8.3).
   so a key it decodes differently still fails a build. Slices up to
   M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
 - **Proposal:** record Ghostty again with `apron-tui keys --record` (with
-  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`
-  and `s`" above, so that item's Ghostty recording is this one), then hand-check the whole UI in it
+  the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`,
+  `s` and `S`" above, so that item's Ghostty recording is this one),
+  then hand-check the whole UI in it
   (paging and scrolling, selection, Alt+Up and Alt+Down as
   `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
   what differs as Bugs; then add it back to the per-slice hand checks in

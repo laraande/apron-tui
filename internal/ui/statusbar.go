@@ -49,7 +49,9 @@ func badgeStyle(top mode) style {
 		return badgeSwitch
 	case modeRooms:
 		return badgeRooms
-	case modePrefs:
+	case modePrefs, modeServer:
+		// The panel's badge is on white as the Preferences' (slice
+		// M2.4e1, B3).
 		return badgePrefs
 	}
 	return badgeInput
@@ -76,7 +78,9 @@ func heldShortHint(g glyphs) sanitize.Safe {
 }
 
 // statusLeft works out what stands on the left of the status bar: the
-// connection state, the server's name, the guest mark and the reason; a
+// connection state, the server's name, the guest mark and the reason of
+// the current server, or of the server panel's while it is open (slice
+// M2.4e1, B3); a
 // notice or the held hint in their place; and the outbox's count, dnd
 // and the pause. On the welcome screen, only "no servers".
 func (m *Shell) statusLeft(w int, top mode) statusParts {
@@ -86,7 +90,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		left.items = []sanitize.Safe{sanitize.Line("no servers")}
 		return left
 	}
-	if s := m.current(); s != nil {
+	if s := m.barServer(); s != nil {
 		// At most Ident's 64 cells; an untitled server's host keeps its
 		// end there too (N78).
 		st, again := m.stateWords(*s)
@@ -191,6 +195,10 @@ func (m *Shell) modeHints(top mode) []string {
 		return []string{"Esc close"}
 	case modePrefs:
 		return []string{"p pause" + g.sep + "Esc close", "Esc close"}
+	case modeServer:
+		// B3's text, with one server too (the code and spec reviews' C3,
+		// P2).
+		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
 	}
 	if rooms {
 		return []string{"Esc select" + g.sep + "Ctrl+K rooms"}

@@ -40,10 +40,10 @@ type helpGroup struct {
 // helpGroups lists the working rows of the binding table, grouped by where
 // their keys work (the mockup's decision 2): anywhere, while typing, in
 // selection mode, in the sidebar cursor (M2.2d4), in the Preferences
-// (M2.2h2), then commands once they
+// (M2.2h2), in the server panel (M2.4e1), then commands once they
 // exist. In the table's order.
 func helpGroups() []helpGroup {
-	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: "Anywhere"}, {title: "While typing"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -67,12 +67,13 @@ func helpGroups() []helpGroup {
 		add(2, by[inSelection], name)
 		add(3, by[inRooms], name)
 		add(4, by[inPrefs], name)
+		add(5, by[inServer], name)
 		if commandsWork || r.cmdWorks {
 			var cs []binding
 			for _, c := range r.commands {
 				cs = append(cs, always(c, anywhere))
 			}
-			add(5, cs, name)
+			add(6, cs, name)
 		}
 	}
 	// An entry of extras only goes last in its group: the keys that always
@@ -474,7 +475,7 @@ func (m *Shell) openHelp() {
 // Ctrl+T work as anywhere; ? and F1 do nothing (agreed on the mockup).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actPrefs, actNextRoom, actPrevRoom, actRoomByNumber:
+	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:
 		// Rooms do not change behind the help, and no overlay opens over
 		// it.
 	case actSwitcher:

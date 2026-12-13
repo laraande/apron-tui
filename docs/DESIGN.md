@@ -2419,6 +2419,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
+| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | View | `VIEW` | `v`, `o` | `Esc`, `q` | Plain text, no mouse capture (D§8.6) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
@@ -2480,6 +2481,7 @@ A test walks the binding table and fails if an action has only extras.
 | Pause notifications | `p` in the Preferences (D§8.14) | - |
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
+| Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4) | - |
@@ -3369,9 +3371,10 @@ a status bar that shows only the current state cannot say afterwards that
 the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
-- **One overlay per server**, opened by a key (the mockup picks it; a `/log`
-  or `/server` command can open it too from M3, added then to the local
-  commands of D§8.7). Its top shows the server: address (without its
+- **One overlay per server**, opened by a key (`F3` anywhere, `S` in
+  selection mode and the sidebar cursor; a `/log` or `/server` command can
+  open it too from M3, added then to the local commands of D§8.7).
+  Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6), `title`, its `description` (spec 3.1; CommonMark through `internal/render`), protocol version, state and when it last went live,
   the account (scheme and `user_id`, never the token), the capabilities,
   where its files are, and its section of `config.toml` (its header names
@@ -3391,6 +3394,43 @@ mockup; this is what it must cover.
   `sanitize`. No token or code is ever in it, and no room's messages: the
   only message text is the server's own notices, as they show in a room.
   It is kept in memory only; `--debug` is still the record on disk.
+- **The panel as built** (slice M2.4e1, brief docs/briefs/M2.4e1.md, on
+  the M2.4e mockup `docs/mockups/m2.4e-server-panel.html`): the mode
+  `SERVER`, its badge on white as `PREFS`, in the Preferences' box (D§8.14,
+  full width under 60 columns). `F3` opens it anywhere but over another
+  overlay or popup (the help, the Preferences, the switcher, the input
+  history), a y/N question or a menu, `S` in selection mode and the
+  sidebar cursor. It
+  shows the server of the sidebar cursor's row (a heading or a room),
+  else the current room's, else the first server; with no server it opens
+  nothing. A fixed first row names the server (its title, or its address
+  without the query), its state as the status bar names it, `server 2 of
+  3` with more than one server (`2/3` when the box is under 50 columns
+  inside), and `↑ more`, `↓ more` or `↑↓ more` at the right. Under a blank
+  row, one page that scrolls: the top, a blank row, a bold `Log` row, and
+  the log, newest last; the last row is its keys, dim, `Tab next` with
+  one server too (where `Tab` does nothing), dropping keys from its
+  start where they do not fit, so that `Esc close` stays. The top has
+  four rows, each a dim label in a 14-column field and its value, labels
+  above their values
+  (indented 2) when the box is under 50 columns inside: `Address` (without
+  its query), `Title` (`not yet` before the first server frame, `none`
+  after one without a title), `Protocol` (`apron 11 (apron-go/11)`, or
+  `not yet`), `State` (`live since 14:21:43`, or the state then `· last
+  live 14:21:43` once it was live in this run). An entry is its local time
+  `15:04:05`, dim, two spaces and its text wrapped under the text's first
+  column; the message pane's day separator goes before an entry of
+  another day than the one before it. It opens at the log's end and
+  follows new entries there; scrolled up, the same lines stay, also when
+  the ring drops entries from its start. `j`/`k`, `Up`/`Down`,
+  `Shift+Up`/`Shift+Down` scroll a line, `Space`/`PgDn` and `b`/`PgUp` a
+  page, `g` to the top, `G` to the end, never the pane under it; `Tab` and
+  `Shift+Tab` move to the next or previous server, wrapping, each at its
+  log's end; `Esc` or `q` close it; `F1`, `F2`, `F3`, `,` and `S` do
+  nothing, and `Ctrl+K` swaps it for the switcher. The status bar shows
+  the panel's server (its state, name and reason) and `Tab next server ·
+  Esc close` on the right, with one server too. The room under it is not
+  read, as under the Preferences (D§8.14).
 - **The log as built** (slice M2.4e1, brief docs/briefs/M2.4e1.md): one
   ring of 500 entries per server, in memory, kept across the server's
   sessions while apron-tui runs. One entry per event, each with the local

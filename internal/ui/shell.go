@@ -125,12 +125,13 @@ const (
 	modePrefs                 // PREFS: the Preferences overlay (prefs.go)
 	modeConfirm               // a question, y/N, over the mode below it (paste.go)
 	modeHistory               // HISTORY: the input history's popup (history_popup.go)
+	modeServer                // SERVER: the server panel (serverpanel.go, slice M2.4e1)
 )
 
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// statusbar.go).
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY"}[m]
+	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -333,6 +334,10 @@ type Shell struct {
 	prefsNotices []prefsNotice
 	prefsApplied []string
 	prefsReloads int // counts the reloads asked for (reload.go)
+	// The server panel (serverpanel.go, slice M2.4e1): the server it
+	// shows, and where it is scrolled.
+	panelSrv int
+	panelPos panelPos
 	// prefsCreated: e made the starter config.toml for the editor that
 	// runs now, for the notice on its return; prefsMade: one was made
 	// since the last reload, so e edits it (slice M2.2h6).
@@ -741,6 +746,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.historyKey(msg, k)
 	case modePrefs:
 		return m.prefsKey(msg, k)
+	case modeServer:
+		return m.serverKey(msg, k)
 	}
 	if m.top() == modeSelection {
 		switch {
@@ -836,6 +843,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.editPrefs(), true
 	case actPrefsReload:
 		return m.reloadPrefs(false), true
+	case actServerPanel:
+		m.openServer()
+	case actServerStep:
+		// Tab and Shift+Tab in the panel (serverKey); nothing elsewhere.
 	case actPause:
 		return m.openPause(), true
 	case actMute:
@@ -946,7 +957,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 //  1. close the topmost overlay, popup, or confirm: the help, whose
 //     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
 //     (agreed on the M2.2c mockup); the input history's popup, the draft
-//     as it was (M2.3e); confirm, as its no (slice M2.3c);
+//     as it was (M2.3e); the server panel (M2.4e1); confirm, as its no
+//     (slice M2.3c);
 //     the view in M2.4;
 //  2. otherwise cancel a reply or edit and restore the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
@@ -962,7 +974,7 @@ func (m *Shell) escape() {
 		} else {
 			m.pop()
 		}
-	case modeSwitch, modePrefs, modeHistory:
+	case modeSwitch, modePrefs, modeHistory, modeServer:
 		m.pop()
 	case modeConfirm:
 		m.answer(false)
