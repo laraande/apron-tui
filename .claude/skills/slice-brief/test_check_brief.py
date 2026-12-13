@@ -327,6 +327,14 @@ class PlanRows(unittest.TestCase):
         # The parent marks its parts, but not d3: no row.
         self.assertIsNone(check_brief.plan_criteria(PLAN, "M2.9d3"))
 
+    def test_sub_slice_row_under_its_increment(self):
+        # A finished increment's table under its Done heading writes a
+        # sub-slice with a row of its own as **d4**, not **M2.7d4**.
+        plan = ("### M2.7: the UI\n\n| Slice | Scope | §12 criteria | Status | PR |\n|---|---|---|---|---|\n"
+                "| **d** pane | p | [UX-1] pane | done | #1 |\n| **d4** cursor | c | [UX-9] cursor | done | #9 |\n\n"
+                "| PR | Inc | What landed | §12 criteria closed |\n|---|---|---|---|\n| #9 | M2.7d4 | cursor | other |\n")
+        self.assertEqual(check_brief.plan_criteria(plan, "M2.7d4"), "[UX-9] cursor")
+
     def test_none_of_its_own(self):
         self.assertEqual(check_brief.required_ids(check_brief.plan_criteria(PLAN, "M2.9f")), [])
         self.assertEqual(check_brief.required_ids("none (a new feature)"), [])

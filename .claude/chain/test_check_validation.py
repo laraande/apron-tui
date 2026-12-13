@@ -824,7 +824,7 @@ class PrepareTest(unittest.TestCase):
             plan = f.read()
         # M2.3d2's rows, under Done since M2.3 was done: its parent's slice
         # row and its own PR row. Without both, PLAN has no row for it.
-        rows = {"| **M2.3d** sign-in |": "| **M2.3x** sign-in |", "| #129 | M2.3d2 |": "| #129 | M2.3x2 |"}
+        rows = {"| **d** sign-in |": "| **x** sign-in |", "| #129 | M2.3d2 |": "| #129 | M2.3x2 |"}
         for row, other in rows.items():
             self.assertIn(row, plan, "the test needs this row of M2.3d2 in docs/PLAN.md")
             plan = plan.replace(row, other)

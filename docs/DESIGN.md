@@ -603,24 +603,37 @@ Per room, `R` is my read cursor, a `message_id`:
 | Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
 | Drafts, input history | yes | no | |
 
-Notices without a room:
+Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 
-- A notice without `room_id` (A.1) goes to a per-server notice log and to the
-  status bar, so that it shows even before any room exists.
+- A notice without `room_id` (A.1), with a `room_id` that is not a valid
+  id, or with one that is not a room of the sidebar goes to the server's
+  log (D§8.13) and to the status bar, so that it shows even before any
+  room exists. It is never put in a room, and no pane is made for it
+  (N89). Its entry is `<sender>: <text>`: the sender ID through
+  `sanitize.Ident`, the text through `sanitize.Line` (markdown shows its
+  source), or without text the embeds' labels in brackets.
 - An error from the server that replies to no request (no `id`, §1.1) is
-  shown the same way, as `server error: <message>`, the message through
-  `sanitize.Line`. The prefix is ours, so that server text under the
-  `apron-tui` mark never reads as one of the client's own notices (D§9.2).
-  It is shown also when the server then closes the connection (§1.1): the
-  close's reason is the close code and the close frame's own text, never
-  the error's message. Until the notice log (M2.4) it is a local notice
-  placed by N93. An id-less `denied` ends the session (D§5.5); its
-  message is the status bar's reason.
+  logged as `server error: <message>`, the message through
+  `sanitize.Line`. The prefix is ours, so that server text never reads as
+  one of the client's own notices (D§9.2). It is logged when it comes, so
+  it sits above the lines of a close that follows it (§1.1): the close's
+  reason is the close code and the close frame's own text, never the
+  error's message. The latest is also the server's reason, after N79's
+  problem and the state's reason, in the status bar or on its sidebar
+  row, until the next connection starts. The sidebar has no row for a
+  wait's or a close's reason, so there the error shows while the server
+  waits or is disconnected (the user, 2026-12-13). It is never put in a
+  room or the status bar's notice slot (N93). An id-less `denied` ends
+  the session (D§5.5); its message is the status bar's reason.
 - The notice that a server sends before `auth` on each connection (B.1)
-  **replaces** the one from the previous connection instead of piling up.
+  **replaces** the ones from the server's earlier connections in the log,
+  instead of piling up, and goes to the status bar only on the server's
+  first connection in the run, the first it answered on (N134).
 - A logged `~server` notice whose room is not in the sidebar (A.1: it reaches
-  every user "whether or not they joined it") is applied to the store, and is
-  also shown in the notice log and as a local notice in the room in view (N22).
+  every user "whether or not they joined it") is applied to the store. Its
+  first install is logged and goes to the status bar; an edit, move or
+  delete of it logs nothing, and it is not shown in the room in view
+  (N22).
 
 **No message cache on disk** (decision 2). A durable cache would have to
 follow redaction (§4.4) and retention (§4.3.3) for records that the server
@@ -729,8 +742,9 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
   alone. The sidebar heading keeps
   `signed out · Enter to sign in`.
 - The reason slot takes N79's problem first, then the state's reason
-  (waiting, signed out, disconnected), then a server error that waits
-  for a room (N93). Connecting, signing in, syncing and live give no
+  (waiting, signed out, disconnected), then the server's latest error
+  without a request, until the next connection starts (N93; slice
+  M2.4e2). Connecting, signing in, syncing and live give no
   reason of their own. Only the current server is shown: the sidebar
   has no countdown.
 
@@ -2875,7 +2889,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Event | Text | Key |
 |---|---|---|
 | Command error, permission error (`forbidden` on edit, delete, join, post) | `"/edit" refused: <message>`, the server's `message` sanitized after a prefix of ours that names the command (D§9.2). A failed command's text returns to the input. | - |
-| Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else where a room-less notice goes (D§4.6). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
+| Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else in the server log, as an error that replies to no request is (D§4.6, N93). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
 | Request timed out | `"/kick" timed out — R retry` | `R` |
 | History failure | `history unavailable: <message> — R retry`, as well as the failure row (D§4.4): the row marks where messages may be missing, the notice gives the server's reason and stays near the input. `R` works on either (M2.2e mockup). | `R` |
 | Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
@@ -3457,9 +3471,43 @@ mockup; this is what it must cover.
   Apron version's notice, which still show in a room; and `<room>: history
   unavailable: <reason>` for a failed recovery, whose failure row stays.
   Past ten minutes `reconnected after` goes on in minutes (`25m 10s`),
-  and from an hour on in hours (`1h 05m`). The server's notices without
-  a room, its errors without a request, a capability change and a new
-  guest identity come in the slice's later parts (M2.4e2, M2.4e3).
+  and from an hour on in hours (`1h 05m`). A capability change and a new
+  guest identity come in the slice's last part (M2.4e3).
+- **Notices and errors as built** (slice M2.4e2, brief
+  `docs/briefs/M2.4e2.md`): a notice without a room of the sidebar
+  (D§4.6) is an entry `<sender>: <text>` in the notice color; a server
+  error without a request is `server error: <message>` in the warning
+  color, logged when it comes. A welcome (a notice without a room before
+  the connection signed in) removes the welcomes of the server's earlier
+  connections, whatever their text; the welcomes of one connection all
+  stay. Scrolled up, the panel keeps its lines where they were when an
+  entry is removed; only the removed line goes.
+- **The status bar's notice** (slice M2.4e2): each server keeps its
+  latest notice without a room (a welcome only on the server's first
+  connection in the run, the first it answered on with its server frame
+  or a welcome, N134; an unlisted `~server` message's first install)
+  for one minute from arrival; a newer one replaces it and starts a new
+  minute. Opening the panel on that server (`F3`, `S`, `Tab` or
+  `Shift+Tab` onto it) clears it, and one that comes while that panel
+  is open is seen there and not kept (N133); keys and a change of state
+  do not clear it. The
+  bar shows the current server's only, so switching to another server
+  within its minute shows its notice for the time left. It is drawn in
+  the notice color after the server's name and guest mark, or while the
+  server is not live after the reason and `Ctrl+T now`, on one line. It
+  is cut first and dropped first where the width runs out, before the
+  reason, the tail and the pause; the key hint goes before it. A
+  status-bar result (10 s) or the held hint takes its place while they
+  show, and it comes back after them within its minute. It shows in
+  `INSERT`, `SELECT` and `ROOMS` only: under the help, the Preferences,
+  the panel, the switcher, the input history, a menu or a question the
+  bar is as before. Its hint replaces the mode's, longest form first:
+  `F3 log · Esc select` or `F3 log` in `INSERT`; `S log · i type` or
+  `S log` in `SELECT`; in `ROOMS` on a room of the notice's server `S log ·
+  Enter go` or `S log`, on its heading `S log · i back` or `S log`, and on
+  another server's row the usual hint. The away hint, `Return made a new
+  line?`, the outbox's `↑ retry or discard`, a menu's `Esc back` and the
+  selection mode's `R retry` and outbox-row keys win over it.
 - After a reconnect the status bar says so for a minute (D§5.1), so a
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
@@ -4575,11 +4623,12 @@ Recovery is built and proven headless first, then the shell on top.
 - Every error the server sends reaches the user (D§4.6, D§8.5): a
   `client` fakeserver test sends errors without `id` (one followed by a
   close) and gets a `Notice` for each but `denied`; a `ui` test with the
-  fake client shows a `Notice` as `server error: <message>`, sanitized,
-  where N93 places it, with a message that imitates a client notice
-  (`now signed in as @x`); an error reply with a code the client does
-  not know, to a `message` post, fails its row with the server's message
-  (D§5.4); an id-less `denied` is the signed-out reason in the status bar.
+  fake client logs a `Notice` as `server error: <message>`, sanitized,
+  and shows it as the server's reason (N93), with a message that
+  imitates a client notice (`now signed in as @x`); an error reply
+  with a code the client does not know, to a `message` post, fails its
+  row with the server's message (D§5.4); an id-less `denied` is the
+  signed-out reason in the status bar.
 - **By hand in rex:** a 60-column split; kill the network for two minutes and
   for a day; sign in from inside the UI and cancel it; type on the phone
   keyboard; swipe to scroll and tap to select on the phone; put the phone app

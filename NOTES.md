@@ -118,7 +118,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | — | open, interim |
-| N22 | `~server` notice for an unjoined room | observe | M2 | — | open, interim |
+| N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
 | N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow` | open, interim |
@@ -185,11 +185,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N86 | Which users count for `Name (@user_id)` | upstream | M2 | `TestN86_PeopleToldApartAcrossRooms`, `TestN86_YourNewName`, `TestN86_PaneAuthorsToldApart` | open, interim |
 | N87 | Another user's new `user_id` or removed account, and member lists | upstream | M2 | `TestN85_NamesFollowUsers` (rename) | open, interim |
 | N88 | Is a `~` `user_id` a system identity a client may trust for styling? | upstream | M2 | `TestN88_SystemIdentityHeaderByID` | open, interim |
-| N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`, `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement` | open, interim |
+| N89 | A transient notice for a room not listed, or with no room before any is listed | ours | M2 | `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`, `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement` | open, interim |
 | N90 | What may be removed from a reaction key before display | ours | M2 | `TestN90_ReactionKeyKeepsJoiners` | open, interim |
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
-| N93 | Where a server error without a request is shown before the notice log | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError` | open, interim |
+| N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, and N127's tests | open, interim; as the web client; revisit after feedback |
@@ -229,6 +229,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N130 | Reading down through a middle trim's gap until the count limit | ours | M2 | `TestN130_ReadingDownThroughGapFallsBackToInterim` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
 | N131 | A saved cursor below a room's first page: no fill at start | ours | M2 | `TestN131_SavedCursorBelowFirstPageIsNotFilledAtStart` | open, interim; found in the fix-closed-app-unread reviews, 2026-12-13; (a) a known limit |
 | N132 | The saved cursors of a user_id the UI has not copied yet | ours | M2 | `TestN132_NewUserIDHasNoSavedCursorsYet` | open, interim; found in the fix-closed-app-unread reviews, 2026-12-13; (a) a known limit |
+| N133 | A notice that comes while its server's panel is open | ours | M2 | `TestN133_NoticeWhilePanelOpenSeen` | open, interim; found in the M2.4e2 reviews, 2026-12-13; (b) decided by the user, 2026-12-13 |
+| N134 | A first dial that fails, and the welcome in the status bar | ours | M2 | `TestN134_FirstAnsweredConnectionShowsWelcome`, `TestN134_ServerFrameAnswers` | open, interim; found in the M2.4e2 reviews, 2026-12-13; (b) decided by the user, 2026-12-13 |
+| N135 | A room-less notice without a sender reads as the client's own text | ours | M2 | `TestN135_SenderlessNoticeHasNoPrefix` | open, interim; found in the M2.4e2 spec review, 2026-12-13; (a) decided by the user, 2026-12-13 |
 | N9, N14, N16 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -601,8 +604,8 @@ A notice without `message_id` has no `log_id` and no time.
   only. A room's newest message may not be held (a room not in view, or
   before its first page), so the time keeps a notice from sorting above
   history loaded later. A clock that is off from the server's moves it
-  by that much. Found by the M2.2d2 code and spec reviews. Where a
-  room-less notice goes until the notice log: N89.
+  by that much. Found by the M2.2d2 code and spec reviews. A room-less
+  notice goes to the server log (M2.4e2): N89.
 - Selection mode (M2.2d3): since a notice sits by the client's clock, a
   message that comes after it can sort above it when that clock is ahead
   of the server's. The `↓ N newer messages` row counts the items below the
@@ -703,9 +706,18 @@ A.1 says `room_id` "is where the message is shown", and that a server-wide
 notice "reaches every user whether or not they joined" the room it refers to.
 A client that shows only joined rooms has no pane for it.
 
-- Interim: apply the record to the store under its `room_id`, and also show
-  it in the per-server notice log and as a local notice in the room in view.
-  Design §4.6.
+- Interim (M2.4e2, brief `docs/briefs/M2.4e2.md`, B4; design §4.6): the
+  record is applied to the store under its `room_id`. Its first install
+  (`ChangeNew`) is logged as `~server: <text>` and goes to the status bar
+  for a minute, as a notice without a room does (N89); an edit, move or
+  delete of it logs nothing. It is not shown in the room in view: the
+  server log replaces that local notice. A `~server` message in a room of
+  the sidebar is unchanged. On a server without `rooms` its room is
+  learned from the message (design §8.4), so it is a room of the sidebar.
+  Code: `internal/ui/notices.go` (`noticeEvent`).
+- Until M2.4e2: the record was applied to the store, and was to show also
+  in the per-server notice log and as a local notice in the room in view.
+- Test: `TestN22_UnlistedServerNoticeLogged`.
 
 ### N23. Is `write_url` always on the server's origin? (§4.8.3, §4.8.5, §5.5)
 
@@ -2251,23 +2263,32 @@ with `~` to a user. A logged message can come from a system identity too.
 A.1: a client shows a notice "even when it has no room to show it in
 yet"; B.1's welcome comes on every connection, before `auth`.
 
-- Interim, until the server's notice log (M2.4, design §8.13):
-  - A notice whose `room_id` is not a room of the sidebar goes where a
-    room-less one goes; no pane is made for it.
-  - A room-less notice goes to the current room on its server, else the
-    server's first room. With no room yet it is held (up to 16 per
-    server) and placed once there is one, listed or learned from a
-    message.
-  - A room-less notice before sign-in (each connection's welcome) is
-    held until the sign-in, so that a change of account (a guest without
-    a token is a new one each connection, design D1) keeps it.
-  - A room-less notice with the same sender and text as one held replaces
-    it, so the welcome of every connection shows once.
-  - After a change to another account the server's notices go (N84).
-- Found by the M2.2d2 code and spec reviews and the re-check of their
-  fixes.
-- Tests: `TestN89_NoticesHeldUntilRoom`, `TestN89_HeldPlacedOnLearnedRoom`,
-  `TestN89_WelcomeSurvivesNewIdentity`, `TestN17_NoticePlacement`.
+- Interim (M2.4e2, brief `docs/briefs/M2.4e2.md`; design §4.6, §8.13):
+  - A notice without `room_id`, with one that is not a valid id, or with
+    one that is not a room of the sidebar is room-less: one entry of the
+    server's log, `<sender>: <text>` (the sender ID through
+    `sanitize.Ident`, the text through `sanitize.Line`, or the embeds'
+    labels in brackets), in the notice color. It is never put in a room,
+    no pane is made for it, and nothing is held: with no room yet it is
+    logged at once. A notice that names a room of the sidebar shows in
+    its room and is not logged.
+  - It shows in the status bar for a minute, the current server's
+    latest only; opening the server's panel clears it.
+  - A room-less notice before the connection signed in is a welcome: it
+    removes the welcomes of the server's earlier connections from the
+    log, whatever their text, and goes to the status bar only on the
+    server's first connection in the run, so a guest's new identity on
+    each reconnect (design D1) and a new session after a sign-out are
+    logged only.
+  - Until M2.4e2 (from the M2.2d2 code and spec reviews and the re-check
+    of their fixes): it went to the current room on its server, else the
+    server's first room, held (up to 16) until there was one, and
+    replaced a held or placed one of the same sender and text.
+- Code: `internal/ui/notices.go` (`roomlessNotice`), the log's
+  `dropWelcomes` in `internal/ui/serverlog.go`, the status bar in
+  `internal/ui/statusbar.go`.
+- Tests: `TestN89_RoomlessNoticeLogged`, `TestN89_WelcomeReplacedInLog`,
+  `TestN89_WelcomeBarFirstConnection`, `TestN17_NoticePlacement`.
 
 ### N90. What may be removed from a reaction key before display (§4.7, §3.5.2)
 
@@ -2354,7 +2375,7 @@ spec review).
   `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`,
   `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim`.
 
-### N93. Where a server error without a request is shown before the notice log (§1.1; N43, N89)
+### N93. Where a server error without a request is shown (§1.1; N43, N89)
 
 §1.1: an error that replies to no request has no `id`, and the server
 may close the connection after it. The client reports each one but
@@ -2362,34 +2383,40 @@ may close the connection after it. The client reports each one but
 (found from outside feedback, 2026-12-04). A server that is full sends
 `retry_after` this way, maybe before the `server` frame (N43), and then
 closes: the close's reason is the close code and the close frame's own
-text, so the error's message shows only if the notice does. N89's rules
-for the server's notices do not fit: a notice held until sign-in may
-never show on a server that is full, and an error has no sender.
+text, so the error's message shows only if the UI shows it. N89's rules
+for the server's notices do not fit: an error has no sender.
 
-- Interim, until the server's notice log (M2.4, design §8.13):
-  - The error is a local notice, `server error: <message>`, the message
-    through `sanitize.Line` (design §4.6, §9.2).
-  - It goes to the current room on its server, else the server's first
-    room, as N89 places a room-less notice. It is not held for sign-in.
-  - With no room on its server, the latest one is kept (earlier ones
-    are dropped) and is placed in a room once there is one. Until then
-    it is the server's reason where N79 shows one: in the status bar
-    when it is the current server, else on the server's sidebar row
-    (M2.2e). N79's reason, why the server is not connected, takes
-    precedence. A kept error goes when the next connection starts: it
-    belongs to the connection it came on (the M2.2e code review).
+- Interim (M2.4e2, brief `docs/briefs/M2.4e2.md`; design §4.6):
+  - Each error is an entry of the server's log, `server error:
+    <message>`, the message through `sanitize.Line`, in the warning
+    color (design §9.2: the prefix is ours). It is logged when it comes,
+    so it sits above the lines of a close that follows it.
+  - The latest is the server's reason where N79 shows one: in the status
+    bar for the current server, else on its sidebar row. N79's problem
+    comes first, then the state's reason (M2.4d). It goes when the next
+    connection starts: it belongs to the connection it came on (the
+    M2.2e code review).
+  - It is never put in a room, and never takes the status bar's notice
+    slot (N89).
   - An id-less `denied` is not a notice: it ends the session, and its
-    message is the signed-out reason (design §5.5; shown with UX-23 in
-    M2.4).
-- Code: `internal/ui/states.go` (`stateEvent`, `serverRoom`), the
-  status bar in `internal/ui/statusbar.go` and the sidebar in
-  `internal/ui/sidebar.go`.
+    message is the signed-out reason (design §5.5), logged as
+    `signed out:`.
+  - Until M2.4e2 (M2.2e): a local notice in the current room on its
+    server, else the server's first room, kept as the reason while the
+    server had no room.
+- Code: `internal/ui/serverlog.go` (`logEvent`), `internal/ui/states.go`
+  (`stateEvent`), the status bar in `internal/ui/statusbar.go` and the
+  sidebar in `internal/ui/sidebar.go`.
 - Tests: `TestN93_ServerErrorsReported` (client: each error but `denied`
   is a `Notice`, also before the server frame and when a close follows),
-  `TestN93_ServerErrorShown` (UI: placement, the prefix, sanitized, the
-  reason without a room, N79 first), `TestN93_KeptErrorGoesWithItsConnection`;
+  `TestN93_ServerErrorLogged` (UI: the entry, its color, above a close's
+  lines), `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`
+  (the reason, sanitized, in no room, N79 first),
+  `TestN93_KeptErrorGoesWithItsConnection`;
   `TestN93_StateReasonBeforeServerError` (M2.4d: the reason of a
   waiting, signed out or disconnected server before the error);
+  `TestN93_SignedOutBeforeServerError` (M2.4e2: on the sidebar row too,
+  a sign-out after an error of the same connection);
   `FuzzShellView`.
 
 ### N94. A removed account's user_id given to a new account (§3.3.1, §3.3.3; N74)
@@ -3594,6 +3621,66 @@ code review, 2026-12-13.
 - Code: `internal/client/unread.go` (`savedStart`), `internal/ui/state.go`
   (`loadState`).
 - Tests: `TestN132_NewUserIDHasNoSavedCursorsYet`.
+
+### N133. A notice that comes while its server's panel is open (D§8.13; N89)
+
+B6 of slice M2.4e2 clears a server's notice in the status bar when its
+panel opens (`F3`, `S`, `Tab` / `Shift+Tab`). A notice that comes while
+the panel is already open on that server is drawn at the log's end, where
+the panel follows it, and after `Esc` it shows in the status bar with
+`F3 log` for the rest of its minute. Found in the M2.4e2 code and spec
+reviews, 2026-12-13.
+
+- Question (ours): (a) keep it: only opening the panel clears the
+  notice, as B6 says; (b) a notice that comes while its server's panel is
+  open counts as seen and does not take the slot.
+- Interim (b), decided by the user, 2026-12-13: a notice that comes
+  while its server's panel is open (under whatever is over it) is seen
+  there and does not take the status bar's slot; with the panel closed,
+  the next one does. Also when the panel is scrolled up, away from the
+  log's end where the notice is drawn (found in the re-check): kept, as
+  the user worded it.
+- Code: `internal/ui/notices.go` (`logNotice`, `panelShows`).
+- Tests: `TestN133_NoticeWhilePanelOpenSeen`.
+
+### N134. A first dial that fails, and the welcome in the status bar (B.1; N89)
+
+B3 of slice M2.4e2 shows a welcome in the status bar only on the
+server's first connection in the run: its first `Connecting` since start.
+When that dial fails (apron-tui started before the network or the server
+is up), the welcome of the next connection is the first one the user can
+get, and it is logged only. Found in the M2.4e2 code and spec reviews,
+2026-12-13.
+
+- Question (ours): (a) keep it: the first `Connecting` is the first
+  connection, as B3 says; (b) count a connection only once its server
+  frame or a welcome came, so the first welcome of the run reaches the
+  bar.
+- Interim (b), decided by the user, 2026-12-13: the first connection is
+  the first one the server answered on, with its server frame or a
+  welcome; a dial that failed before that doesn't count.
+- Code: `internal/ui/notices.go` (`noticeEvent`, `roomlessNotice`,
+  `heardOn`).
+- Tests: `TestN134_FirstAnsweredConnectionShowsWelcome`,
+  `TestN134_ServerFrameAnswers`.
+
+### N135. A room-less notice without a sender reads as the client's own text (§3.5; D§9.2; N89)
+
+§3.5 makes `from` required, but B2 of slice M2.4e2 shows a notice without
+a `from` (or whose `from.user_id` sanitizes to nothing) as its text alone,
+in the log and the status bar. Design §9.2 keeps a prefix of ours on
+server text so that it cannot read as one of the client's lines, as
+`server error:` does for N93. A non-conforming server can then log
+`signed out: token revoked`, which differs from the client's own line
+only by its color, and under `NO_COLOR` by nothing. Found in the M2.4e2
+spec review, 2026-12-13.
+
+- Question (ours): (a) keep it: only a non-conforming server reaches it,
+  and it can only imitate lines about itself; (b) a prefix of ours for a
+  notice without a sender, such as `notice: `.
+- Interim (a), B2 as written, decided by the user, 2026-12-13.
+- Code: `internal/ui/notices.go` (`logNoticeText`).
+- Tests: `TestN135_SenderlessNoticeHasNoPrefix`.
 
 
 ## Closed

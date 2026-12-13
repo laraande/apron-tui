@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +19,9 @@ import (
 // built from sanitized parts (B8): identities through sanitize.Ident,
 // reasons and warnings through serverText, the address without its query.
 // No token or code is ever in one. The server panel (serverpanel.go) draws
-// it.
+// it. Slice M2.4e2 (brief docs/briefs/M2.4e2.md) adds the server's
+// notices without a room and its errors without a request (notices.go):
+// a welcome replaces the welcomes of the server's earlier connections.
 
 // logMax is how many entries a server's log keeps: the next drops the
 // oldest (B5).
@@ -28,19 +31,31 @@ const logMax = 500
 type logEntry struct {
 	at   time.Time
 	text sanitize.Safe
-	st   style // stPlain; stWarn for a connection's end; stFaint for the next try; stGood for a reconnect
+	st   style // stPlain; stWarn for a connection's end or a server error; stFaint for the next try; stGood for a reconnect; stNoticeText for a notice
+	// seq numbers the entries of the log in the order they came: the
+	// panel keeps its place by it (B10), also when a welcome's entry is
+	// removed from the middle (slice M2.4e2, B3).
+	seq int
+	// welcome is the connection (server.conns) whose welcome this entry
+	// is; 0 for an entry that is not a welcome (B3).
+	welcome int
 }
 
 // serverLog is a server's ring of entries, oldest first. dropped counts
-// the entries the ring dropped from its start, so that entries[i] is the
-// dropped+i'th entry ever logged: the panel keeps its place by it (B10).
+// the entries the ring dropped from its start, for the tests only: the
+// panel keeps its place by an entry's seq, since a welcome's removal
+// (B3) takes entries from the middle too. next is the seq of the next
+// entry added.
 type serverLog struct {
 	entries []logEntry
 	dropped int
+	next    int
 }
 
-// add appends e, dropping the oldest entry past logMax.
+// add appends e with the next seq, dropping the oldest entry past logMax.
 func (l *serverLog) add(e logEntry) {
+	e.seq = l.next
+	l.next++
 	l.entries = append(l.entries, e)
 	if n := len(l.entries) - logMax; n > 0 {
 		// append reallocates once the slice reaches its capacity, so the
@@ -48,6 +63,13 @@ func (l *serverLog) add(e logEntry) {
 		l.entries = l.entries[n:]
 		l.dropped += n
 	}
+}
+
+// dropWelcomes removes the welcomes of connections before conn (slice
+// M2.4e2, B3). The other entries keep their seq, so the panel's lines
+// stay where they were.
+func (l *serverLog) dropWelcomes(conn int) {
+	l.entries = slices.DeleteFunc(l.entries, func(e logEntry) bool { return e.welcome != 0 && e.welcome < conn })
 }
 
 // logLine adds text to server i's log at the time now, in style st.
@@ -58,7 +80,9 @@ func (m *Shell) logLine(i int, text string, st style) {
 // logEvent adds what server i's log says of session event ev (B6), one
 // entry per event; each Backoff adds two (its reason and the next try),
 // a server frame of another version its warning and a sign-in as
-// another user its identity change. It runs
+// another user its identity change; a server error without a request
+// (client.Notice) its `server error:` line (slice M2.4e2, B5; the
+// notices without a room are notices.go's). It runs
 // before the shell applies ev, so that s.conn still says what the
 // connection was before it.
 func (m *Shell) logEvent(i int, ev client.Event) {
@@ -92,6 +116,10 @@ func (m *Shell) logEvent(i int, ev client.Event) {
 		}
 	case client.Warning:
 		m.logLine(i, "warning: "+m.serverText(ev.Text), stPlain)
+	case client.Notice:
+		// N93: (slice M2.4e2, B5) logged when it comes, so it sits above
+		// the Backoff lines of a close that follows it.
+		m.logLine(i, serverErrText(ev.Text), stWarn)
 	case client.RoomRecovery:
 		if ev.Phase == client.PhaseFailed {
 			m.logLine(i, m.roomName(i, ev.RoomID).String()+": history unavailable: "+m.serverText(ev.Reason), stPlain)

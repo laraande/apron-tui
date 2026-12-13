@@ -430,6 +430,7 @@ func TestCommentRefusesAnotherHost(t *testing.T) {
 		{"dial 192.168.7.20:8080: refused", false},
 		{"dial https://chat.scenario-host.net/ws: refused", true},
 		{"dial http://127.0.0.1:8443 or https://chat.example.com", true},
+		{"dial https://chat.exa\nmple.com/x: refused", true}, // an allowed host cut at a row end
 	} {
 		posted, err := offerCommentPosts(t, commentFailing(c.err))
 		if posted != c.post {
