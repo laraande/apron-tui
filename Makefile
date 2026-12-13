@@ -114,8 +114,9 @@ approve:
 	@python3 -I -B .claude/chain/approve.py approve $${AP_WT:+--worktree "$$AP_WT"}
 
 # The site's tooling ROI page (roi.html): tools/roi measures the last 28
-# days from what only the maintainer's machine has (Claude Code's session
-# transcripts, the chain's retros) and the pull requests, and
+# days (today and the 27 before) from what only the maintainer's machine
+# has (Claude Code's session transcripts, the chain's retros) and the pull
+# requests, and
 # .github/scripts/roi-push.sh puts the days on gh-pages under data/roi
 # (dates and numbers only). Then the Pages workflow runs on main to redraw
 # the page; if it cannot start, the page redraws on its next run. gh runs
@@ -126,7 +127,7 @@ ROI_ZONE := America/Los_Angeles
 roi:
 	@env -u GH_TOKEN gh auth status >/dev/null 2>&1 || { echo "make roi: gh is not signed in (env -u GH_TOKEN gh auth status); run gh auth login" >&2; exit 1; }
 	@tmp=$$(mktemp -d) && \
-	since=$$(TZ=$(ROI_ZONE) date -v-28d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '28 days ago' +%F) && \
+	since=$$(TZ=$(ROI_ZONE) date -v-27d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '27 days ago' +%F) && \
 	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
 	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
 		-prs "$$tmp/prs.json" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
