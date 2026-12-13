@@ -613,7 +613,8 @@ for (const [name, a, script, want] of cases) {
   const prompts = {}
   const rec = (label, result) => g => { prompts[label] = g.prompt; return result }
   const script = S({ 'gates pre': [gates(['make check'])], 'fixer gates': [rec('fixer gates', { results: [fixed('G1')] })], 'gates pre again': [gates()], 'prepare v1': [prep], ...AT2,
-    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev())] })
+    'code review': [revText([F('important')], true, H2)], 'fixer reviews': [rec('fixer reviews', { results: [fixed('C1')] })], 're-check': [rec('re-check', rev([F('nit')]))],
+    'fixer re-check': [rec('fixer re-check', { results: [fixed('R1')] })] })
   const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
@@ -627,6 +628,12 @@ for (const [name, a, script, want] of cases) {
   }
   if (fg.includes('not by the reviewer\'s label') || !fg.includes('`needs_decision`, with the question')) probs.push('fixer gates: triage rules where a gate must be fixed')
   if (fg.includes('docs/review/patterns/')) probs.push('fixer gates: nit patterns where no review ran')
+  // M2.4e1 retro, proposal 1: every fixer (re-check's included) runs the
+  // linter and the .md line check on its fixups before it returns.
+  for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg], ['fixer re-check', prompts['fixer re-check'] || '']]) {
+    if (!p.includes('Before you return, run `make lint` and `python3 -I -B .claude/hooks/md_line_length.py ' + B + '` in the worktree, and fix in a fixup what your fixups broke')) probs.push(l + ': no lint before it returns')
+    if (!p.includes('(ST1018)')) probs.push(l + ': not told about raw invisible characters')
+  }
   for (const [l, p] of [['fixer reviews', fr], ['fixer gates', fg]]) {
     if (!p.includes('`git log -L<start>,<end>:<file> ' + B + '..HEAD`') || !p.includes('never just the first commit')) probs.push(l + ': no rule for the commit a fixup aims at')
     if (!p.includes("'" + l + "' commit 'C3' 'a1b2c3d feat(ui): pane state rows' >> '" + OUT + "/trace.log'")) probs.push(l + ': no trace example')

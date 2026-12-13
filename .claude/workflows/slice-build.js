@@ -509,6 +509,12 @@ const WRAP = 'A function you add or change that wraps or breaks text to a width 
   'and widths: no line wider than the width, except what its doc comment allows, with words longer than the width, ' +
   'the smallest width it takes and wide runes among the inputs (docs/review/STANDARDS.md, "Go"). '
 
+// The checks a fixer runs on its fixups before it returns (M2.4e1 retro,
+// proposal 1): make check runs both at Final, after the fold.
+const LINT_FIXUPS = () => 'Before you return, run `make lint` and `python3 -I -B .claude/hooks/md_line_length.py ' + BASE + '` in the ' +
+  'worktree, and fix in a fixup what your fixups broke. Your editing tool may decode a `\\u200b` you type into the raw ' +
+  'character: staticcheck refuses a raw zero-width or other invisible character in a Go string (ST1018); check the bytes. '
+
 // R87 (patterns/doc-comment-updated-behavior-change).
 const DOC_COMMENTS = 'Update the doc comment of each function whose behavior you change, in the same commit. '
 
@@ -814,6 +820,10 @@ async function fix(label, kind, findings) {
       'doesn\'t settle, or a change to a protected path or the brief, don\'t fix it: `needs_decision`, with the question. ') +
     DOC_COMMENTS + CLAIMS +
     'Run `go test ./...` before each commit. ' +
+    // M2.4e1 retro, proposal 1: three fixups held raw zero-width characters
+    // (staticcheck ST1018) and one an .md line over 80, and nothing between
+    // Fix and Final runs the linter: the run stopped after the fold.
+    LINT_FIXUPS() +
     (FIX ? 'The brief\'s commit (' + PIN + ') was agreed by the user: never make a fixup of it, even for the reproducing ' +
       'test it holds; a change to that test is a fixup of the fix commit (the first after it), where the fold moves the test. ' : '') +
     'Return one result per finding id, each with its kind.' + TRACE(label, true) + '\n\n' +
