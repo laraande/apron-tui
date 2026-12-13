@@ -382,7 +382,9 @@ the same, and main moved 13 commits that day.
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
-  Git workflow; CONTRIBUTING.md). `rebase.py` refuses a pushed branch.
+  Git workflow; CONTRIBUTING.md, which has the `backlog_merge.py check`
+  to run after a merge that touched `docs/BACKLOG.md`). `rebase.py`
+  refuses a pushed branch.
 - **The planner rebases with `rebase.py`**, never by hand:
 
   ```sh
@@ -416,21 +418,34 @@ the same, and main moved 13 commits that day.
   branch set back. The next `rebase.py` replays the resolution and
   reports the file as changed (`rerere`, `changed`), for the planner to
   check and accept.
-- **`docs/BACKLOG.md` merges with git's union driver** (`.gitattributes`,
-  R84): every docs PR appends at the end of a section, and two such
-  appends conflicted in two of M2.4b's five rebases in one day. With
-  `merge=union` git keeps both sides' lines instead, in a local rebase
-  and in a local merge of main alike (GitHub's PR page reportedly still
-  shows such a conflict; unverified). Two appends come out whole, but
-  the blank line between them is lost (`test_backlog_union.py` pins the
-  shape). What it does not catch, without a conflict: two edits of the
-  same lines are kept both (`TestBacklogKinds` fails only on a doubled
-  Kind line, `TestBacklogFields` only on a missing field), and an entry
-  main removed comes back when the branch edited it. `rebase.py`'s
-  changed-lines check shows such a change at a rebase; a merge of main
-  has no such check, so after one the planner reads the branch's own
-  `docs/BACKLOG.md` changes against main (`git diff HEAD^2 HEAD --
-  docs/BACKLOG.md`): only its own entries should show.
+- **`docs/BACKLOG.md` merges by entry** (`.gitattributes`,
+  `.claude/chain/backlog_merge.py`; `make worktree` sets the driver up,
+  `make merge-drivers` in any other checkout): every docs PR appends at
+  the end of a section, and two such appends conflicted in two of
+  M2.4b's five rebases in one day. The driver applies each side's
+  added, removed and changed entries, a new one at the end of its
+  section and the branch's after main's, in a local rebase and a local
+  merge of main alike. Two different changes to one entry, an entry one
+  side changed and the other removed, a title twice in one section, an
+  entry whose section the other side removed, and entries reordered
+  (unless both sides did it the same way) fall back to `git
+  merge-file`, which merges changes on separate lines without a
+  conflict and stops with markers where they overlap; a clone without
+  the driver set up stops on any conflict. GitHub runs no merge
+  drivers: its PR page shows two appends as a conflict (seen twice on
+  #244), resolved by a local merge of main. The union driver it
+  replaces (R84) kept both sides' lines, and went wrong without a
+  conflict: a rebase brought back an entry main had removed (#232), and
+  a merge of main left a removed entry's heading with no body (#244);
+  `test_backlog_merge.py` pins both shapes. The driver git runs is the
+  main checkout's copy (`make merge-drivers` writes its absolute path),
+  so a rebase in a worktree never runs a branch's changed copy; a merge
+  in the main checkout itself runs the copy checked out there, and when
+  that checkout has no copy, git's line merge runs instead.
+  `rebase.py`'s changed-lines check still shows any changed entry at a
+  rebase; after a merge of main, `backlog_merge.py check` reads the
+  merge commit and names each entry where it differs from main other
+  than by the branch's own changes, and each of those changes it lost.
 - **The review mark carries over** a rebase when `git range-diff` shows
   every patch the same after the rebase as after the fold, and the
   commits up to the mark replay cleanly onto the new first commit. The

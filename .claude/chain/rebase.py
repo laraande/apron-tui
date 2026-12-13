@@ -225,7 +225,8 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False):
     if branch in ("", "main"):
         raise fix_lane.Refused("not on a slice or fix branch: %r" % branch)
     pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
-              "(git merge origin/main)")
+              "(git merge origin/main; after one that touched docs/BACKLOG.md, "
+              "python3 -I -B .claude/chain/backlog_merge.py check)")
     # An upstream of main (a worktree added from origin/main without
     # --no-track) is not the branch pushed; any other upstream is.
     u = run_git(wt, "rev-parse", "-q", "--verify", "--symbolic-full-name", "@{u}")

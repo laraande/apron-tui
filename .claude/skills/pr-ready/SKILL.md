@@ -215,7 +215,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
   plain. It refuses a branch already pushed (a draft PR's, or a tooling
   or docs branch pushed as its claim): fold only its unpushed commits
   (`git rebase --autosquash @{u}`), and merge main in only if it
-  conflicts (CONTRIBUTING.md); `git log --format=%s origin/main..HEAD`
+  conflicts (CONTRIBUTING.md; after a merge that touched
+  `docs/BACKLOG.md`, `python3 -I -B .claude/chain/backlog_merge.py
+  check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. Then rerun the checks
   agent from step 2.1 on the result. For a UI change whose fixes changed code, run
   the hand check (step 1) again too, before the PR opens.
@@ -386,4 +388,9 @@ gap, records, test, nit) and impact, not by the reviewer's label
 
   `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
   `CONFLICTING`: merge `main` in (CONTRIBUTING.md, "Pull requests and
-  CI"), push, and watch CI again. Never merge: the user does.
+  CI"). When the merge touched `docs/BACKLOG.md`, run
+  `python3 -I -B .claude/chain/backlog_merge.py check`; on a problem
+  line, fix the file as it says and amend the merge before pushing (a
+  line saying both sides changed an entry asks for a read: the entry
+  is right when it holds both changes).
+  Then push, and watch CI again. Never merge: the user does.

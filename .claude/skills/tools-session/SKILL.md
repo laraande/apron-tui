@@ -114,7 +114,9 @@ items are fixed or hidden. Then go to step 2.
 
   Once pushed, the branch follows the after-opening rules: later
   changes are new commits, and `main` is merged in only on a conflict
-  (`rebase.py` refuses it). The draft PR opens after the first commit
+  (`rebase.py` refuses it; after a merge that touched
+  `docs/BACKLOG.md`, `backlog_merge.py check`: CONTRIBUTING.md, "Pull
+  requests and CI"). The draft PR opens after the first commit
   (step 4e).
 - Rename the rex session: `rex session rename <slug>`.
 
