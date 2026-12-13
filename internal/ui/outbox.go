@@ -247,11 +247,11 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.keys = keys(r, "x discard", "e edit")
 		if waiting && !other {
 			// N113: R waits out the third retry_after's delay.
-			o.keys = keys("x discard", "e edit", "R in "+m.waitWords(e.RetryAt, now))
+			o.keys = keys("x discard", "e edit", "R "+m.untilWords(e.RetryAt, now))
 		}
 	case waiting:
 		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
-		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again in "+m.waitWords(e.RetryAt, now), stWarn, true
+		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn, true
 		o.keys = keys("x discard", "e edit")
 	case e.Held:
 		// V-UX-7: R acts on the head of the queue.
