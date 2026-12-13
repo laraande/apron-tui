@@ -1959,6 +1959,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `applied #<PR>` with its cause written down (a fix, or a cause outside
   the prompt), or is declined.
 
+### A hand-check step that cuts the connection
+
+- **Kind:** chore
+- **What:** the hand-check runner (handcheck/README.md, "The scenario
+  language") starts aprond and apron-tui but cannot drop the connection
+  between them, so no scenario reaches a reconnect state: the countdown,
+  `Ctrl+T now`, `reconnected` for a minute (slice M2.4d), or a capped
+  recovery's gap rows (M2.4a1's C18, M2.4b's C23). Each is checked by
+  hand behind an `ncat` proxy.
+- **Proposal:** the runner puts a TCP proxy of its own between
+  apron-tui and aprond, with two steps: `cut` (close every connection
+  and refuse new ones) and `mend` (accept again). Maybe also `restart`
+  (aprond stopped with a 1012 close and started again on the same
+  store, which `--store memory` cannot keep).
+- **Why later:** a tooling PR; slice M2.4d checks by hand meanwhile
+  (2026-12-12).
+- **Done when:** a scenario cuts the connection, sees `reconnecting in`,
+  mends it and sees `reconnected`.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
