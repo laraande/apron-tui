@@ -93,19 +93,17 @@ func FuzzServerText(f *testing.F) {
 func fuzzServerText(t *testing.T, m *Shell, s string) {
 	t.Helper()
 	ell := m.glyphs().ell
-	{
-		got := m.serverText(s)
-		if n := utf8.RuneCountInString(got); n > serverTextMax {
-			t.Fatalf("serverText(%q) is %d characters", s, n)
+	got := m.serverText(s)
+	if n := utf8.RuneCountInString(got); n > serverTextMax {
+		t.Fatalf("serverText(%q) is %d characters", s, n)
+	}
+	for _, r := range got {
+		if unicode.IsControl(r) || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
+			t.Fatalf("serverText(%q) = %q holds %U", s, got, r)
 		}
-		for _, r := range got {
-			if unicode.IsControl(r) || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
-				t.Fatalf("serverText(%q) = %q holds %U", s, got, r)
-			}
-		}
-		clean := sanitize.Line(s).String()
-		if got != clean && !(strings.HasSuffix(got, ell) && strings.HasPrefix(clean, strings.TrimSuffix(got, ell))) {
-			t.Fatalf("serverText(%q) = %q, not %q or its start", s, got, clean)
-		}
+	}
+	clean := sanitize.Line(s).String()
+	if got != clean && !(strings.HasSuffix(got, ell) && strings.HasPrefix(clean, strings.TrimSuffix(got, ell))) {
+		t.Fatalf("serverText(%q) = %q, not %q or its start", s, got, clean)
 	}
 }
