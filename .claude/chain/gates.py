@@ -3,7 +3,7 @@
 
 Usage:
   gates.py --worktree DIR --base REV --out DIR
-  gates.py --worktree DIR --check-env --brief FILE --base REV
+  gates.py --worktree DIR --check-env [--brief FILE --base REV]
   gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]
 
 Runs, in the worktree at HEAD, the checks of the pr-ready skill (steps 1
@@ -48,11 +48,15 @@ Standard library only.
 
 --check-env checks only what the gates need outside the worktree, for
 the workflow's preflight: the aprond checkout, and a rex terminal when
-the run needs a hand check, that is when the brief (--brief) has an
+the run may need a hand check, that is when the brief (--brief) has an
 item with `hc` evidence (a first run: the branch has no .hc yet) or
-base...HEAD adds or changes a handcheck/*.hc (a rerun). Exit 0 printing
-SERVER=<the checkout's absolute path>, 1 with why, 2 a usage error (a
-brief it can't read).
+base...HEAD adds or changes a handcheck/*.hc (a rerun). The first is
+on the safe side: an item whose scenario base already has, unchanged,
+asks for rex though the gate would skip it. Without --brief and --base
+(both or neither) it checks the aprond checkout only, for a workflow
+script older than this tool. Exit 0 printing SERVER=<the checkout's
+absolute path>, 1 with why, 2 a usage error (e.g. a brief it can't
+read, a bad base).
 
 --on-base runs the named checks again on base, after they failed on the
 branch: in a scratch worktree at --scratch (under the run's out),
@@ -90,7 +94,7 @@ FAILURE_TAIL = 40  # lines of a failing command's output kept in the report
 HC_NAME = re.compile(r"^handcheck/[A-Za-z0-9._-]+\.hc$")
 MAKE = ["make", "-f", "Makefile"]
 USAGE = "usage: gates.py --worktree DIR --base REV --out DIR"
-USAGE_ENV = "usage: gates.py --worktree DIR --check-env --brief FILE --base REV"
+USAGE_ENV = "usage: gates.py --worktree DIR --check-env [--brief FILE --base REV]"
 USAGE_BASE = "usage: gates.py --worktree DIR --base REV --out DIR --on-base CHECK[,CHECK] --scratch DIR [--deadline SECONDS]"
 CONFORM_TEST = ["go", "test", "-count=1", "-v", "-tags", "conformance", "-run", "TestConformance",
                 "./cmd/apron-conform-adapter"]
@@ -206,13 +210,16 @@ def hc_items(brief):
             if len(it["cells"]) > col and "hc" in check_brief.evidence_kinds(it["cells"][col])]
 
 
-def check_env(worktree, brief, base):
-    """--check-env: (exit status, the problem or SERVER= line)."""
-    if not REV.match(base):
+def check_env(worktree, brief=None, base=None):
+    """--check-env: (exit status, the problem or SERVER= line). Without a
+    brief and base, the aprond checkout only."""
+    if base is not None and not REV.match(base):
         raise UsageError("not a revision: %r" % base)
     repo = server_repo(worktree)
     if not os.path.isdir(repo):
         return 1, "no aprond checkout at %s (server-repo in handcheck/handcheck.conf); clone apron-server-go there" % repo
+    if brief is None:
+        return 0, "SERVER=%s" % repo
     items = hc_items(brief)
     hc = scenarios(worktree, base)
     if (items or hc) and not rex_terminal():
@@ -417,9 +424,9 @@ def main(argv):
             else:
                 raise UsageError(USAGE + "\n" + USAGE_ENV + "\n" + USAGE_BASE)
         if env_only:
-            if set(opts) != {"worktree", "brief", "base"}:
+            if set(opts) not in ({"worktree"}, {"worktree", "brief", "base"}):
                 raise UsageError(USAGE_ENV)
-            code, line = check_env(os.path.realpath(opts["worktree"]), opts["brief"], opts["base"])
+            code, line = check_env(os.path.realpath(opts["worktree"]), opts.get("brief"), opts.get("base"))
             print(line, file=sys.stderr if code else sys.stdout)
             return code
         if "brief" in opts:

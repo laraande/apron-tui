@@ -452,9 +452,19 @@ class GatesTest(unittest.TestCase):
         self.assertIn("--worktree DIR --base REV --out DIR", err.getvalue())
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(gates.main(["gates.py", "--check-env"]), 2)
-            # --brief and --base are not optional: the rex check needs both.
-            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 2)
-        self.assertIn("--worktree DIR --check-env --brief FILE --base REV", err.getvalue())
+            # --brief and --base go together: the rex check needs both.
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env", "--brief", "x.md"]), 2)
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env", "--base", "HEAD"]), 2)
+        self.assertIn("--worktree DIR --check-env [--brief FILE --base REV]", err.getvalue())
+
+    def test_check_env_without_a_brief_checks_the_aprond_checkout_only(self):
+        # A workflow script older than its tools (a planner whose main is
+        # behind origin/main) still calls --check-env without them.
+        self.server()
+        os.environ["REX_BLOCK"] = ""  # tearDown restores it
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--check-env"]), 0)
+        self.assertIn("SERVER=", out.getvalue())
 
 
 if __name__ == "__main__":
