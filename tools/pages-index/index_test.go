@@ -255,6 +255,10 @@ func TestParsePlanErrors(t *testing.T) {
 	if p, err := ParsePlan(strings.Replace(x, "## Done\n### M3.x: commands", "## Now: M3.x, commands", 1)); err != nil || len(p.Increments[0].Slices) != 1 {
 		t.Errorf("M3.x now slice table: %v", err)
 	}
+	// An off-plan Done row names an M3.x increment the same way.
+	if p, err := ParsePlan(x + "| #4 | (M3.x follow-up) | x | none |\n"); err != nil || len(p.Increments[0].PRs) != 1 {
+		t.Errorf("M3.x follow-up row: %v", err)
+	}
 }
 
 func TestSplitRow(t *testing.T) {

@@ -57,7 +57,7 @@ var (
 	sliceCell = regexp.MustCompile(`^\*\*([a-z][0-9]*)\*\* (.+)$`)
 	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.(?:[0-9]+|x))?)\b`)
 	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.(?:[0-9]+|x))?)(?::|$)`)
-	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.[0-9]+)?[a-z]?[0-9]*\b`)
+	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.(?:[0-9]+|x))?[a-z]?[0-9]*\b`)
 )
 
 // ParsePlan reads PLAN.md. It is strict about the rows it recognizes, so
