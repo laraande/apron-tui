@@ -95,26 +95,6 @@ the entry itself. An entry is removed in the PR that fixes it.
   `--replace`. Tests with a stored tokenless guest and a guest with a
   token, with and without `--replace`. Fix lane.
 
-### audit_run: a backslash-newline splits a command in two
-
-- **Kind:** bug
-- **What goes wrong:** `segments()` turns every newline into a
-  command separator before it joins a backslash-newline, so each
-  continuation line is read as a command of its own. A line that
-  starts with an argument such as `do`, `then` or `-` is now read as
-  a keyword and a command (`echo hi \` then `  do git push` is
-  flagged as a push, a false flag), and `env GIT_DIR=x \` loses its
-  assignment for the `git` on the next line (a check missed).
-- **Where seen:** the code review of the shell keyword audit fix
-  (fix/audit-keywords), 2026-12-10. It predates that fix, which makes
-  the false flag reachable.
-- **Severity:** low: the false flag is cleared by reading the run;
-  the missed assignment needs a variable git reads, split from it
-  over a line.
-- **Fix:** join backslash-newline before splitting at newlines in
-  `segments()`, outside quotes and heredoc bodies, with a test of
-  each case. Tooling hand PR.
-
 ### The hand check can't publish on a machine named with a common word
 
 - **Kind:** bug

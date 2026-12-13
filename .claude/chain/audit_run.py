@@ -316,12 +316,36 @@ def lift_substitutions(cmd):
     return "".join(out), bodies
 
 
+def _join_lines(cmd):
+    """cmd with each backslash-newline outside single quotes taken out, as
+    the shell joins a line to the next (in double quotes too); an escaped
+    backslash (\\\\) before a newline is no continuation. Run after
+    _strip_heredocs, so heredoc bodies and comments, where a backslash
+    continues nothing, are already out."""
+    out, i, sq, dq = [], 0, False, False
+    while i < len(cmd):
+        ch = cmd[i]
+        if ch == "\\" and not sq:
+            if not cmd.startswith("\n", i + 1):
+                out.append(cmd[i:i + 2])
+            i += 2
+            continue
+        if ch == "'" and not dq:
+            sq = not sq
+        elif ch == '"' and not sq:
+            dq = not dq
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def segments(cmd, stripped=False):
     """Simple commands as word lists (operators dropped), with their redirects
     as (operator, target), and "(" and ")" where a subshell starts and ends;
     or None if the command doesn't tokenize. stripped: the heredoc bodies
-    and comments are already out."""
-    cmd = (cmd if stripped else _strip_heredocs(cmd)).replace("\n", " ; ")
+    and comments are already out. A backslash-newline joins two lines into
+    one command (_join_lines); every other newline ends one."""
+    cmd = _join_lines(cmd if stripped else _strip_heredocs(cmd)).replace("\n", " ; ")
     try:
         lx = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
         lx.whitespace_split = True

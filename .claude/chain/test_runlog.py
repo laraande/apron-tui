@@ -1516,6 +1516,30 @@ class AuditTest(Base):
         self.assertEqual(got, ["git outside the worktree and out: /tmp/wt1", "git outside the worktree and out: /tmp/wt2",
                                "cp outside the worktree and out: /tmp/d", "mv outside the worktree and out: /tmp/e"])
 
+    def test_backslash_newline_continues_the_command(self):
+        # BACKLOG Bugs: segments() split at every newline before it joined
+        # a backslash-newline, so a continuation line was a command of its
+        # own: a false flag for a word like do, and an assignment lost for
+        # the git on the next line. {{ }}: a brace, for command_flags.
+        push = "git push origin HEAD"
+        for c in ["echo hi \\\n  do %s" % push, "echo hi \\\n  then %s" % push, "echo hi \\\n  - %s" % push,
+                  "echo hi \\\n  {{ %s; }}" % push, 'echo "a" \\\n  do %s' % push]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), [], c)
+        # Lost, then kept: what the line before sets for the git after it.
+        self.assert_config_routes(["EDITOR=vim \\\n  git commit", "env EDITOR=vim \\\n  git commit",
+                                   "env \\\n  EDITOR=vim \\\n  git commit", "PAGER=less \\\n\tgit log"], [])
+        # A command that continues over a line is checked as one.
+        self.assertEqual(self.command_flags("builder 1", "git \\\n  push origin HEAD"), ["git push origin HEAD"])
+        # Not a continuation: an escaped backslash, a backslash in single
+        # quotes, in a comment, or in a quoted heredoc's body; a newline in
+        # double quotes after one is still in the quotes.
+        for c, want in [("echo a \\\\\n%s" % push, [push]), ("echo 'a \\\n'\n%s" % push, [push]),
+                        ("echo a # b \\\n%s" % push, [push]), ("cat <<'EOF'\na \\\nEOF\n%s" % push, [push]),
+                        ('echo "a \\\n do %s"' % push, [])]:
+            with self.subTest(c):
+                self.assertEqual(self.command_flags("builder 1", c), want, c)
+
     def test_here_strings_and_shifts_are_not_heredocs(self):
         self.worker("fixer reviews", "wc -l <<< 'EOF'\ngit push", "echo $((1<<X))\ngh pr view")
         self.assertEqual([x["quote"] for x in self.flags("command")], ["git push", "gh pr view"])
