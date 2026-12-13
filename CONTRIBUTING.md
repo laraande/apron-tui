@@ -227,7 +227,10 @@ a conflict. After a merge that touched `docs/BACKLOG.md`,
 `python3 -I -B .claude/chain/backlog_merge.py check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it
 names each one that isn't (an entry `main` removed brought back, a
-title left without its body, one of the branch's entries lost).
+title left without its body, one of the branch's entries lost). An
+entry both the branch and `main` changed is named for a read: git may
+have merged the two changes line by line, and the entry is right when
+it holds both.
 
 Before opening a PR, run `make check` (most of CI's checks, locally; README, Development). The
 `pr-ready` skill runs the checks and reviews for agent sessions.

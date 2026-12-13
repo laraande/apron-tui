@@ -390,5 +390,7 @@ gap, records, test, nit) and impact, not by the reviewer's label
   `CONFLICTING`: merge `main` in (CONTRIBUTING.md, "Pull requests and
   CI"). When the merge touched `docs/BACKLOG.md`, run
   `python3 -I -B .claude/chain/backlog_merge.py check`; on a problem
-  line, fix the file as it says and amend the merge before pushing.
+  line, fix the file as it says and amend the merge before pushing (a
+  line saying both sides changed an entry asks for a read: the entry
+  is right when it holds both changes).
   Then push, and watch CI again. Never merge: the user does.

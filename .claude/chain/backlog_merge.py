@@ -3,7 +3,7 @@
 
 Usage:
   backlog_merge.py install                  set up the git merge driver
-  backlog_merge.py driver %O %A %B %L       the driver itself (git runs it)
+  backlog_merge.py driver %O %A %B %L %S %X %Y   the driver (git runs it)
   backlog_merge.py check [<merge commit>]   default HEAD
 
 The file is cut into blocks: the text before the first `## ` heading,
@@ -17,19 +17,25 @@ lines.
 shared one: every worktree uses it). The driver it names is the main
 checkout's copy of this script, by absolute path: git runs a driver in
 the working tree being merged, and a relative path would run a
-branch's own copy at its rebase. `.gitattributes` names the driver
-for docs/BACKLOG.md; in a clone that has not run `install`, git merges
-the file as any other and stops on a conflict.
+branch's own copy at its rebase. When that copy is missing (the main
+checkout on an older commit), the command runs `git merge-file`
+instead, which stops with conflict markers where the changes overlap.
+`.gitattributes` names the driver for docs/BACKLOG.md; in a clone that
+has not run `install`, git merges the file as any other and stops on a
+conflict.
 
 `driver` is the three-way merge git runs at a rebase, merge, cherry-pick
 or pull. Each side's added, removed and changed blocks are applied; a
 new entry goes at the end of its section, the branch's own after main's
-(at a rebase git's "ours" is main; otherwise, the branch). These fall
-back to git's own merge of the file, conflict markers and all: two
-different changes to one block, a block one side changed and the other
-removed, a title twice in one section, an entry whose section the other
-side removed, and the blocks reordered differently on the two sides.
-Exit 0 merged, 1 conflict.
+(at a rebase or a cherry-pick of a range, git's "ours" is main's side;
+otherwise, at a merge or a single cherry-pick, ours is taken as the
+branch). These fall back to `git merge-file` on the whole file, with
+git's conflict labels: two different changes to one block, a block one
+side changed and the other removed, a title twice in one section, an
+entry whose section the other side removed, and the blocks reordered
+(unless both sides reordered them the same way). merge-file merges
+changes on separate lines with no conflict, and stops with markers
+where they overlap. Exit 0 merged, 1 conflict.
 
 `check` reads a merge commit M (main merged into a branch). The
 branch's changes are the blocks that differ between the merge base of
@@ -38,7 +44,9 @@ second parent (main) must be one of them, with the branch's text, and
 each of them must be in M as the branch has it. Each block that is not
 is a problem line on stdout (exit 1). This catches what a merge driver
 or a hand resolution can get wrong: an entry main removed brought back,
-a heading left without its body, one of the branch's entries lost.
+a heading left without its body, one of the branch's entries lost. A
+block both sides changed has no one right text: its line asks for a
+read, and the merge is right when the entry holds both changes.
 Exit 0 clean, 2 on a usage error or a git command that fails.
 
 Standard library only.
@@ -50,8 +58,12 @@ import subprocess
 import sys
 
 PATH = "docs/BACKLOG.md"
-DRIVER = "python3 -I -B %s driver %%O %%A %%B %%L"
+# Run by git through the shell; %S %X %Y come quoted. Without the script
+# (the main checkout on an older commit), git's own line merge.
+DRIVER = ('f=%s; if [ -f "$f" ]; then python3 -I -B "$f" driver %%O %%A %%B %%L %%S %%X %%Y; '
+          'else git merge-file --marker-size %%L -L %%X -L %%S -L %%Y -- %%A %%O %%B; fi')
 USAGE = ("usage: backlog_merge.py install | backlog_merge.py driver <base> <ours> <theirs> <marker-size>"
+         " [<base label> <ours label> <theirs label>]"
          " | backlog_merge.py check [<merge commit>]")
 
 
@@ -202,13 +214,15 @@ def git(*args):
     return r.stdout
 
 
-def rebasing():
-    """True while a rebase is in progress here: git's "ours" is then the
-    branch being rebased onto, not the branch."""
-    return any(os.path.isdir(git("rev-parse", "--git-path", d).strip()) for d in ("rebase-merge", "rebase-apply"))
+def replaying():
+    """True while a rebase or a cherry-pick of a range (the sequencer;
+    rebase.py's replay of the review mark) is in progress here: git's
+    "ours" is then the side being replayed onto, not the branch."""
+    return any(os.path.isdir(git("rev-parse", "--git-path", d).strip())
+               for d in ("rebase-merge", "rebase-apply", "sequencer"))
 
 
-def driver(base, ours, theirs, marker):
+def driver(base, ours, theirs, marker, labels=("base", "ours", "theirs")):
     """The merge driver: writes the merge to ours and returns 0, or falls
     back to git merge-file (markers in ours) and returns 1 on its conflict."""
     try:
@@ -216,15 +230,16 @@ def driver(base, ours, theirs, marker):
         for p in (base, ours, theirs):
             with open(p, encoding="utf-8", newline="") as f:
                 texts.append(f.read())
-        got = merge(*texts, ours_last=not rebasing())
+        got = merge(*texts, ours_last=not replaying())
     except (UnicodeDecodeError, UsageError):
         got = None
     if got is not None:
         with open(ours, "w", encoding="utf-8", newline="") as f:
             f.write(got)
         return 0
+    b, o, t = labels
     r = subprocess.run(["git", "merge-file", "--marker-size", marker,
-                        "-L", "ours", "-L", "base", "-L", "theirs", "--", ours, base, theirs])
+                        "-L", o, "-L", b, "-L", t, "--", ours, base, theirs])
     return 0 if r.returncode == 0 else 1
 
 
@@ -250,7 +265,10 @@ def check(rev):
     for k in dict.fromkeys(keys):
         m, got = norm(main_side.get(k)), norm(merged.get(k))
         if k in own:
-            if got != own[k]:
+            if got != own[k] and m not in (own[k], norm(before.get(k))):
+                problems.append('"%s": the branch and main both changed it; read the merged entry, '
+                                'which is right when it holds both changes' % name(k))
+            elif got != own[k]:
                 problems.append('"%s": the branch changed it, and the merge has not kept that change' % name(k))
         elif got != m:
             if got is None:
@@ -279,8 +297,8 @@ def main(argv):
             git("config", "merge.backlog.name", "docs/BACKLOG.md by entry (.claude/chain/backlog_merge.py)")
             git("config", "merge.backlog.driver", driver_command())
             return 0
-        if argv[:1] == ["driver"] and len(argv) == 5:
-            return driver(*argv[1:])
+        if argv[:1] == ["driver"] and len(argv) in (5, 8):
+            return driver(*argv[1:5], labels=tuple(argv[5:]) or ("base", "ours", "theirs"))
         if argv[:1] == ["check"] and len(argv) <= 2:
             problems = check(argv[1] if len(argv) == 2 else "HEAD")
             for p in problems:

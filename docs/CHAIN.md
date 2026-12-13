@@ -382,7 +382,9 @@ the same, and main moved 13 commits that day.
   never an agent (the agents' prompts say never to rebase or amend).
   Before the PR opens, rebase; once the branch is pushed (a draft PR's
   claim, or the PR), merge main in only when it conflicts (CLAUDE.md,
-  Git workflow; CONTRIBUTING.md). `rebase.py` refuses a pushed branch.
+  Git workflow; CONTRIBUTING.md, which has the `backlog_merge.py check`
+  to run after a merge that touched `docs/BACKLOG.md`). `rebase.py`
+  refuses a pushed branch.
 - **The planner rebases with `rebase.py`**, never by hand:
 
   ```sh
@@ -423,9 +425,13 @@ the same, and main moved 13 commits that day.
   M2.4b's five rebases in one day. The driver applies each side's
   added, removed and changed entries, a new one at the end of its
   section and the branch's after main's, in a local rebase and a local
-  merge of main alike. Two changes to one entry, or an entry one side
-  changed and the other removed, fall back to git's conflict markers;
-  so does a clone without the driver set up. GitHub runs no merge
+  merge of main alike. Two different changes to one entry, an entry one
+  side changed and the other removed, a title twice in one section, an
+  entry whose section the other side removed, and entries reordered
+  (unless both sides did it the same way) fall back to `git
+  merge-file`, which merges changes on separate lines without a
+  conflict and stops with markers where they overlap; a clone without
+  the driver set up stops on any conflict. GitHub runs no merge
   drivers: its PR page shows two appends as a conflict (seen twice on
   #244), resolved by a local merge of main. The union driver it
   replaces (R84) kept both sides' lines, and went wrong without a
@@ -434,7 +440,8 @@ the same, and main moved 13 commits that day.
   `test_backlog_merge.py` pins both shapes. The driver git runs is the
   main checkout's copy (`make merge-drivers` writes its absolute path),
   so a rebase in a worktree never runs a branch's changed copy; a merge
-  in the main checkout itself runs the copy checked out there.
+  in the main checkout itself runs the copy checked out there, and when
+  that checkout has no copy, git's line merge runs instead.
   `rebase.py`'s changed-lines check still shows any changed entry at a
   rebase; after a merge of main, `backlog_merge.py check` reads the
   merge commit and names each entry where it differs from main other

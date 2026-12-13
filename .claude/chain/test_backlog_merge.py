@@ -118,7 +118,9 @@ class RepoSetupTest(unittest.TestCase):
         with open(os.path.join(REPO, "Makefile"), encoding="utf-8") as f:
             text = f.read()
         self.assertIn("\nmerge-drivers:\n\tpython3 -I -B .claude/chain/backlog_merge.py install\n", text)
-        self.assertRegex(text, r"\nworktree: merge-drivers\n")
+        # After the usage check, so a bad call writes no config.
+        self.assertIn("\nworktree:\n\t$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))\n"
+                      "\tpython3 -I -B .claude/chain/backlog_merge.py install\n", text)
 
     def test_install_sets_driver_config(self):
         with tempfile.TemporaryDirectory() as d:
@@ -127,13 +129,49 @@ class RepoSetupTest(unittest.TestCase):
             # shell git runs it with.
             script = os.path.join(os.path.realpath(d), ".claude", "chain", "backlog_merge.py")
             self.assertEqual(git(d, "config", "merge.backlog.driver").strip(),
-                             "python3 -I -B %s driver %%O %%A %%B %%L" % shlex.quote(script))
+                             'f=%s; if [ -f "$f" ]; then python3 -I -B "$f" driver %%O %%A %%B %%L %%S %%X %%Y; '
+                             'else git merge-file --marker-size %%L -L %%X -L %%S -L %%Y -- %%A %%O %%B; fi'
+                             % shlex.quote(script))
             # A second install changes nothing and does not fail.
             r = run(d, sys.executable, "-I", "-B", ".claude/chain/backlog_merge.py", "install")
             self.assertEqual(r.returncode, 0, r.stderr)
 
 
 class DriverTest(unittest.TestCase):
+    def test_main_checkout_without_the_script_conflicts_with_markers(self):
+        # The driver set up while the main checkout has no copy of the
+        # script (before it reached main, or on an old branch): git's own
+        # line merge, which stops with markers, never a conflict that
+        # silently keeps one side.
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(d, BASE)
+            r.commit("br", doc([A, B, entry("Branch")]))
+            r.commit("main", doc([A, B, entry("Main")]))
+            git(d, "rm", "-q", ".claude/chain/backlog_merge.py")
+            git(d, "commit", "-q", "-m", "no script")
+            wt = os.path.join(d, "wt")
+            git(d, "worktree", "add", "-q", wt, "br")
+            res = run(wt, "git", "rebase", "main")
+            self.assertNotEqual(res.returncode, 0, res.stdout)
+            with open(os.path.join(wt, "docs", "BACKLOG.md"), encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("<<<<<<<", text)
+            self.assertIn("### Main", text)
+            self.assertIn("### Branch", text)
+
+    def test_range_cherry_pick_orders_as_a_rebase(self):
+        # rebase.py replays the review mark with a range cherry-pick onto
+        # the rebased base: git's "ours" is main's side there, as at a
+        # rebase, so the branch's entry must come last there too.
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(d, BASE)
+            r.commit("br", doc([A, B, entry("Branch")]))
+            r.commit("main", doc([A, B, entry("Main")]))
+            git(d, "switch", "-q", "--detach", "main")
+            res = run(d, "git", "cherry-pick", "main..br")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual(r.read(), doc([A, B, entry("Main"), entry("Branch")]))
+
     def test_rebase_in_a_worktree_runs_the_main_checkouts_driver(self):
         # A branch that changes its own copy of the driver: a rebase of it
         # in a linked worktree (a path with a space) must not run that
@@ -203,7 +241,9 @@ class DriverTest(unittest.TestCase):
         r.commit("main", doc([A, entry("B", "main")]))
         res = getattr(r, how)()
         self.assertNotEqual(res.returncode, 0, res.stdout)
-        self.assertIn("<<<<<<<", r.read())
+        # git's own labels, not "ours" and "theirs" (at a rebase, ours is main).
+        self.assertIn("<<<<<<< HEAD\n", r.read())
+        self.assertNotIn(">>>>>>> theirs\n", r.read())
 
     @both_ways
     def test_no_driver_set_up_conflicts(self, d, how):
@@ -322,6 +362,24 @@ class CheckTest(unittest.TestCase):
             res = self.check(d)
             self.assertEqual(res.returncode, 1)
             self.assertIn('"Z"', res.stdout)
+
+    def test_both_sides_edit_one_entry_asks_for_a_read(self):
+        # Edits on separate lines of one entry: git merges them with no
+        # conflict, both kept. That is no lost change: check says to
+        # read the entry, not that the branch's change is gone.
+        long_a = "### A\n\n- **Kind:** chore\n- one\n- two\n- three\n- **Done when:** a\n\n"
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(d, doc([long_a, B]))
+            r.commit("br", doc([long_a.replace("chore", "bug"), B]))
+            r.commit("main", doc([long_a.replace("Done when:** a", "Done when:** a, edited"), B]))
+            res = r.merge()
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("bug", r.read())
+            self.assertIn("a, edited", r.read())
+            res = self.check(d)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn('"A": the branch and main both changed it', res.stdout)
+            self.assertNotIn("has not kept", res.stdout)
 
     def test_not_a_merge_is_a_usage_error(self):
         with tempfile.TemporaryDirectory() as d:

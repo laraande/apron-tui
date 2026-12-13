@@ -25,8 +25,8 @@ help:
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
-	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "    DIR=<dir>             another directory for it"
+	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "make approve              you, typed as ! make approve in the main checkout: approve the slice-build arguments the planner wrote, for one run"
 	@echo "    WT=<worktree>         when more than one worktree has pending arguments"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
@@ -85,11 +85,13 @@ handcheck:
 # never pasted into the recipe. The fetch prunes, so a branch GitHub
 # deleted on merge can be made again. A failed fetch only warns: the worktree
 # then starts from the origin/main this checkout already has.
-# merge-drivers first, so every worktree merges docs/BACKLOG.md by entry.
+# It sets up the merge driver first (merge-drivers, below), so every
+# worktree merges docs/BACKLOG.md by entry.
 worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
-worktree: merge-drivers
+worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
+	python3 -I -B .claude/chain/backlog_merge.py install
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/chain/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
 
