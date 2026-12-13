@@ -468,14 +468,22 @@ const BUILD_SCHEMA = {
       description: 'claims your change made false in a path you may not change, each with its file: asked at the end, not a stop',
       items: { type: 'object', properties: { file: { type: 'string' }, claim: { type: 'string' } }, required: ['file', 'claim'] },
     },
+    nontest_lines: { type: 'integer', description: 'the non-test lines the branch adds against base: the sum of the first column the count command in the prompt prints' },
+    size_stop: { type: 'integer', description: 'the size stop the brief gives in non-test lines (its Scope or Stop and ask, in whatever words), or 0 if it gives none' },
     expected_to_fail: {
       type: 'array',
       description: 'by-hand checklist items you expect to fail as worded, each with why: asked at the end of the run, not a stop',
       items: { type: 'object', properties: { item: { type: 'string' }, why: { type: 'string' } }, required: ['item', 'why'] },
     },
   },
-  required: ['status', 'commits', 'summary', 'items'],
+  required: ['status', 'commits', 'summary', 'items', 'nontest_lines', 'size_stop'],
 }
+
+// The builder's size count (M2.4e1 retro, proposal 5, the reporting half;
+// R33, R46): what the branch adds against base, without tests, testdata,
+// docs and .md. Reported, never a stop: the run's result marks a count past
+// the brief's size stop.
+const NONTEST = () => '`git diff --no-renames --numstat ' + BASE + '...HEAD -- . \':!*_test.go\' \':!*/testdata/*\' \':!docs/*\' \':!*.md\'`'
 
 const short = sha => String(sha || '').slice(0, 7)
 
@@ -582,7 +590,11 @@ async function build() {
         : 'Earlier runs wrote part of it; what is left: ' + remaining) +
       ' Anything the brief\'s "Stop and ask" covers, or a product or UX choice it doesn\'t settle: stop, ' +
       'commit nothing more, and return `needs_decision` with the question. Return the SHAs you committed, a ' +
-      'summary, and for each checklist item you met the commits that carry its evidence.' + TRACE('builder ' + i, true),
+      'summary, and for each checklist item you met the commits that carry its evidence. Return, every time, ' +
+      '`nontest_lines`, the sum of the first column ' + NONTEST() + ' prints after your last commit, and `size_stop`, the size ' +
+      'stop the brief gives in non-test lines, in whatever words its Scope or Stop and ask puts it ("Size stop: past about 450 ' +
+      'non-test lines", "Stop at about 500 non-test lines", "past about 450 non-test lines ...: stop"), 0 if it gives none; ' +
+      'past it, say so in your summary.' + TRACE('builder ' + i, true),
       { model: MODELS[KIND].builder, schema: BUILD_SCHEMA })
     const items = Array.isArray(r.items) ? r.items : []
     // By-hand items the builder expects to fail: questions at the end.
@@ -604,6 +616,12 @@ async function build() {
     }
     report.builder = (report.builder || []).concat([{ run: i, status: r.status, commits: r.commits, summary: r.summary, items }])
     log('builder ' + i + ': ' + r.status + ', ' + (r.commits || []).length + ' commits: ' + (r.summary || '(no summary)'))
+    // The size, from the last run: its count is the whole branch's.
+    const lines = Number.isInteger(r.nontest_lines) ? r.nontest_lines : null
+    const stop = Number.isInteger(r.size_stop) && r.size_stop > 0 ? r.size_stop : null
+    report.size = { nontest_lines: lines, size_stop: stop, over: lines !== null && stop !== null && lines > stop }
+    log('builder ' + i + ' size: ' + (lines === null ? 'no count given' : lines + ' non-test lines') +
+      (stop === null ? ', no size stop in the brief' : ', size stop ' + stop) + (report.size.over ? ': OVER the brief\'s size stop' : ''))
     log('builder ' + i + ' items: ' + (items.map(x => x.id + ' ' + (x.commits || []).map(short).join('+')).join(', ') || 'none'))
     if (r.status === 'needs_decision') throw new Stop('Build', 'needs a decision: ' + (r.decision || '(no question given)'))
     if (r.status === 'done') return

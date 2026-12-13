@@ -275,6 +275,18 @@ const cases = [
   ['after the fold, base could not run: the head\'s failure first', { from: 'gates' }, S({ 'gates post': [gates([], H2, { 'make check': Object.assign(check('make check', 'fail'), { result: 'exit 2' }) })],
     'gates post on base': [{ exit_code: 2, stdout: '', stderr: "gates: git submodule: fatal: clone of 'git@github.com:shazow/apron.git' failed" }] }),
     { status: 'stopped', stage: 'Final', reason: /^gates post: the head ddddddd fails make check \(exit 2\); its output: \/s\/out\/gates\/gates\.json \("failure"\) and the gates-\*\.log files next to it\. Base bbbbbbb could not be checked: gates\.py --on-base did not run \(exit 2\): gates: git submodule: fatal: clone/ }],
+  // M2.4e1 retro, proposal 5 (R33, R46): the builder's non-test line count,
+  // from its last run, in the result; past the brief's size stop it is
+  // marked, and the run goes on.
+  ['builder past the brief\'s size stop: marked, the run goes on', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], nontest_lines: 380, size_stop: 500 }],
+    'builder 2': [{ status: 'done', commits: ['b'], nontest_lines: 642, size_stop: 500 }] }),
+    { status: 'green', size: z => z.nontest_lines === 642 && z.size_stop === 500 && z.over === true }],
+  ['builder under the size stop: not marked', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'], nontest_lines: 420, size_stop: 500 }] }),
+    { status: 'green', size: z => z.nontest_lines === 420 && z.over === false }],
+  ['brief without a size stop: the count, not marked', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'], nontest_lines: 900, size_stop: 0 }] }),
+    { status: 'green', size: z => z.nontest_lines === 900 && z.size_stop === null && z.over === false }],
+  ['builder gives no count: not marked, not a stop', {}, S({ 'builder 1': [{ status: 'done', commits: ['a'] }] }),
+    { status: 'green', size: z => z.nontest_lines === null && z.over === false }],
   ['every fix round still fits under the cap', {}, S({ ...AT2, 'builder 1': [{ status: 'more', commits: [] }], 'builder 2': [{ status: 'more', commits: [] }], 'builder 3': [{ status: 'done', commits: [] }],
     'gates pre': [gates(['conform'])], 'fixer gates': [{ results: [fixed('G1')] }], 'gates pre again': [gates()],
     'prepare v1': [prep], 'validator v1': [val('missing', miss)], 'fixer evidence': [{ results: [fixed('C2')] }], 'prepare v1b': [prep], 'validator v1b': [val('pass')], 'check v1b': [chk],
@@ -703,6 +715,11 @@ for (const [name, a, script, want] of cases) {
   // DESIGN cites the slice and its brief, never a range of decision ids.
   if (!bp.includes('When you write docs/DESIGN.md, name the slice and its brief (' + A_BRIEF + '), never a range of the brief\'s decision ids (never "B1–B11")')) probs.push('builder: DESIGN cites')
   if (!bp.includes('`expected_to_fail`')) probs.push('builder: no expected_to_fail')
+  // M2.4e1 retro, proposal 5: the count, every time, by one command.
+  if (!bp.includes('`nontest_lines`, the sum of the first column `git diff --no-renames --numstat ' + B + "...HEAD -- . ':!*_test.go' ':!*/testdata/*' ':!docs/*' ':!*.md'` prints")) probs.push('builder: no non-test line count')
+  // Briefs word the stop in several ways (M2.4e1: "Stop at about 500 non-test lines"): the prompt names them.
+  for (const w of ['`size_stop`, the size stop the brief gives in non-test lines, in whatever words', '"Stop at about 500 non-test lines"', '"Size stop: past about 450 non-test lines"'])
+    if (!bp.includes(w)) probs.push('builder: size stop not read as briefs word it: ' + w)
   // STANDARDS.md, Docs (user-doc-keeps-claim-change): the builder updates the guides a change makes
   // false, and the fixer fixes a stale guide claim, never drops it as a nit.
   if (!bp.includes('grep the guides for the old behavior')) probs.push('builder: not told to update stale guides')
