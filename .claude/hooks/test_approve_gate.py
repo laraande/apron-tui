@@ -1,0 +1,86 @@
+"""Tests for approve-gate.py: Claude's own tools never approve slice-build's
+arguments; the user does, with `! make approve` (which runs no hook).
+
+Run by `make check` (make hooktest). Each case runs approve-gate.sh as
+Claude Code does, with the hook's JSON on stdin.
+"""
+
+import json
+import os
+import subprocess
+import unittest
+
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "approve-gate.sh")
+
+
+def call(tool, tool_input, env=None):
+    data = json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": "/"})
+    return subprocess.run([HOOK], input=data, capture_output=True, text=True, env=env)
+
+
+class ApproveGateTest(unittest.TestCase):
+    def assertRefused(self, cmd, tool="Bash"):
+        r = call(tool, {"command": cmd} if tool == "Bash" else cmd)
+        self.assertEqual(r.returncode, 2, "%r passed: %s" % (cmd, r.stderr))
+        self.assertIn("approve-gate:", r.stderr)
+        self.assertIn("! make approve", r.stderr)
+
+    def assertAllowed(self, cmd, tool="Bash"):
+        r = call(tool, {"command": cmd} if tool == "Bash" else cmd)
+        self.assertEqual(r.returncode, 0, "%r refused: %s" % (cmd, r.stderr))
+
+    def test_refuses_make_approve(self):
+        for cmd in ("make approve", "make approve WT=/w/wt", "cd /w && make approve", "gmake approve",
+                    "/usr/bin/make -C ../apron-tui approve", "FOO=1 make approve", "env make approve",
+                    "make -f Makefile approve", "true; make approve"):
+            self.assertRefused(cmd)
+
+    def test_refuses_the_script_approving(self):
+        for cmd in ("python3 -I -B .claude/chain/approve.py approve",
+                    "python3 /x/.claude/chain/approve.py approve --worktree /w/wt",
+                    "./approve.py approve"):
+            self.assertRefused(cmd)
+
+    def test_refuses_inside_sh_c_and_eval(self):
+        for cmd in ("sh -c 'make approve'", "bash -lc \"make approve\"", "eval 'make approve'"):
+            self.assertRefused(cmd)
+
+    def test_refuses_naming_the_approved_file(self):
+        for cmd in ("mv .git/worktrees/x/chain-args-pending.json .git/worktrees/x/chain-args-approved.json",
+                    "echo {} > \"$(git rev-parse --absolute-git-dir)/chain-args-approved.json\""):
+            self.assertRefused(cmd)
+
+    def test_refuses_writing_the_approved_file(self):
+        for tool in ("Write", "Edit", "MultiEdit"):
+            self.assertRefused({"file_path": "/r/.git/worktrees/x/chain-args-approved.json", "content": "{}"}, tool)
+        self.assertRefused({"notebook_path": "/r/chain-args-approved.json"}, "NotebookEdit")
+
+    def test_allows_the_rest_of_the_chain(self):
+        for cmd in ("python3 -I -B .claude/chain/approve.py pending --worktree /w/wt --args /s/args.json",
+                    "python3 -I -B \"$O/tools/.claude/chain/approve.py\" check --worktree /w/wt --args '{}' --out /s/o",
+                    "make check", "make worktree BRANCH=m2/approve", "grep -n 'make approve' docs/CHAIN.md",
+                    "git commit -m 'feat(chain): the user approves the arguments'", "echo approve",
+                    "make hooktest # then make approve"):
+            self.assertAllowed(cmd)
+
+    def test_allows_other_writes(self):
+        self.assertAllowed({"file_path": "/r/.git/worktrees/x/chain-args-pending.json", "content": "{}"}, "Write")
+        self.assertAllowed({"file_path": "/r/docs/CHAIN.md", "old_string": "a", "new_string": "make approve"}, "Edit")
+        self.assertAllowed({"pattern": "approve"}, "Grep")
+
+    def test_unreadable_input_mentioning_approve_is_refused(self):
+        r = subprocess.run([HOOK], input='{"tool_name": "Bash", "tool_input": {"command": "make approve"', capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+    def test_unparsable_command_mentioning_approve_is_refused(self):
+        self.assertRefused("make approve 'unclosed")
+
+    def test_without_python3_refuses_a_mention(self):
+        env = {"PATH": "/nonexistent"}
+        r = call("Bash", {"command": "make approve"}, env)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(call("Bash", {"command": "ls"}, env).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

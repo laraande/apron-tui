@@ -1,7 +1,7 @@
 export const meta = {
   name: 'slice-build',
   description: 'Build an agreed apron-tui slice or fix from its brief, then gates, validator, reviews, fixes, re-check and fold (docs/CHAIN.md). Never pushes.',
-  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
+  whenToUse: 'Started by the planner session (stage 2: by the user, who approves the arguments: the planner writes them with .claude/chain/approve.py pending, the user types ! make approve, and the preflight refuses any others) once a slice or fix brief is agreed and committed as the branch\'s first commit, after a PLAN row edit if any (after a brief change, briefCommit is that change\'s commit; a fix brief\'s commit also holds its red reproducing test). Pass args as an object, never a string: {row, worktree, brief (absolute), briefCommit, base, out (an absolute path prefix: the run adds -<time>-<random>), kind (\'fix\' for docs/briefs/fix-<slug>.md; default \'slice\')} (docs/CHAIN.md, "Starting the workflow").',
   phases: [
     { title: 'Preflight', detail: 'brief pinned, worktree clean, tools from origin/main, a rex terminal if a hand check is due; a fix: its test red at the brief commit; the fold rehearsed onto origin/main (conflicts only)' },
     { title: 'Build', detail: 'builder (Opus; Sonnet for a fix), up to 3 runs' },
@@ -304,10 +304,24 @@ const TRACE = (label, scratch) =>
 const PRE_BEGIN = 'PREFLIGHT=begin'
 const PRE_END = 'PREFLIGHT=end'
 
+// The arguments in the one form approve.py compares them in (its
+// canonical()): the keys sorted, no spaces, `script` (trials only) left out.
+function canonical(a) {
+  const o = {}
+  for (const k of Object.keys(a).sort()) if (k !== 'script') o[k] = a[k]
+  return JSON.stringify(o)
+}
+
 async function preflight() {
   state.stage = 'Preflight'
   phase('Preflight')
-  const cmd = CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
+  // The arguments the user approved for this run (docs/CHAIN.md, "Starting
+  // the workflow"): approve.py check compares them with the run's, names
+  // each difference, takes the approval (one run each) and prints the
+  // sha256 of the approved ones, which must be this run's own. The rerun
+  // after a partial relay finds the approval its first run took (--again).
+  const args = canonical(A)
+  const cmd = again => CD + CLEAN_GIT + 'echo "' + PRE_BEGIN + '"; ' +
     'test -z "$(git status --porcelain)" || { echo "the worktree has uncommitted changes" >&2; exit 3; }; ' +
     'b=$(git branch --show-current); case "$b" in ""|main) echo "not on a slice branch: $b" >&2; exit 3;; esac; ' +
     'git rev-parse -q --verify "@{u}" >/dev/null && { echo "the branch has an upstream ($(git rev-parse --abbrev-ref "@{u}")): stage 2 runs before the first push; ' +
@@ -322,6 +336,8 @@ async function preflight() {
     'O=$(mktemp -d ' + sq(A.out + '-') + '"$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX") && echo "OUT=$O" && ' +
     'mkdir "$O/tools" && ' +
     'git archive "$T" .claude/chain .claude/skills/slice-brief .claude/hooks | tar -x -C "$O/tools" && ' +
+    'python3 -I -B "$O/tools/.claude/chain/approve.py" check --worktree ' + sq(W) + ' --args ' + sq(args) + ' --out "$O"' +
+    (again ? ' --again yes' : '') + ' && ' +
     // The aprond checkout, and a rex terminal when the run needs a hand
     // check (R103: the brief's hc evidence, or a rerun's .hc).
     'python3 -I -B "$O/tools/.claude/chain/gates.py" --worktree ' + sq(W) + ' --check-env --brief ' + sq(A.brief) + ' --base "$B" && ' +
@@ -364,7 +380,7 @@ async function preflight() {
     }
     const made = kv.OUT || ''
     const suffix = made.slice(A.out.length)
-    kv.whole = SHA.test(kv.BASE || '') && SHA.test(kv.TOOLS || '') && !!kv.BRANCH && kv.PINNED === 'ok' && (!FIX || kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved')) &&
+    kv.whole = SHA.test(kv.BASE || '') && SHA.test(kv.TOOLS || '') && !!kv.BRANCH && kv.PINNED === 'ok' && /^[0-9a-f]{64}$/.test(kv.APPROVED || '') && (!FIX || kv.RED === 'ok' || (FROM === 'gates' && kv.RED === 'moved')) &&
       made.startsWith(A.out) && /^-[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{6}$/.test(suffix)
     // Every line the preflight must print, the tail's too: a relay that
     // drops MAIN, ONTO and the end line is a partial relay as well.
@@ -372,7 +388,7 @@ async function preflight() {
     kv.ends = said(r).split('\n').map(l => l.trim()).filter(l => l === PRE_BEGIN || l === PRE_END)
     return kv
   }
-  let r = await run('preflight', cmd)
+  let r = await run('preflight', cmd(false))
   if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
   let kv = read(r)
   let again = false
@@ -380,7 +396,7 @@ async function preflight() {
     log('preflight: the runner relayed only part of its output; running it once more')
     again = true
     // Its own label: a second runner, not a resume of the first (runlog.py).
-    r = await run('preflight again', cmd)
+    r = await run('preflight again', cmd(true))
     if (r.exit_code !== 0) throw new Stop('Preflight', tail(said(r), 1500))
     kv = read(r)
   }
@@ -388,8 +404,12 @@ async function preflight() {
   // Each stop on a missing line says when the relay cut the output twice.
   const twice = again && !(kv.ends.includes(PRE_BEGIN) && kv.ends.includes(PRE_END)) ? ' (the runner relayed only part of its output, twice)' : ''
   if (!kv.whole) {
-    throw new Stop('Preflight', 'preflight printed no ' + (FIX ? 'OUT, BASE, TOOLS, BRANCH, PINNED or RED' : 'OUT, BASE, TOOLS, BRANCH or PINNED') +
+    throw new Stop('Preflight', 'preflight printed no ' + (FIX ? 'OUT, APPROVED, BASE, TOOLS, BRANCH, PINNED or RED' : 'OUT, APPROVED, BASE, TOOLS, BRANCH or PINNED') +
       ' line' + twice + '; the runner said: ' + tail(said(r), 1500))
+  }
+  if (kv.APPROVED !== sha256(args)) {
+    throw new Stop('Preflight', 'the approved arguments (sha256 ' + kv.APPROVED.slice(0, 12) + ') are not this run\'s (sha256 ' +
+      sha256(args).slice(0, 12) + '): the planner shows the arguments, writes them with approve.py pending, and the user approves them with ! make approve')
   }
   OUT = made
   if (!SHA.test(kv.MAIN || '') || !['ok', 'conflict'].includes(kv.ONTO)) {

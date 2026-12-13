@@ -304,5 +304,6 @@ Rules for the parts:
   ```
 
   The new `briefCommit` is `$pin`, not the branch's first. Show the new
-  arguments with that SHA and wait for the user's explicit go before the
-  next run.
+  arguments with that SHA, write them as pending (`approve.py pending`,
+  docs/CHAIN.md "Starting the workflow"), and wait for the user's
+  `! make approve` before the next run.

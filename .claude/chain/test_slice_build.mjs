@@ -15,7 +15,22 @@ import { fileURLToPath } from 'url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const file = process.argv[2] || path.join(here, '..', 'workflows', 'slice-build.js')
 const src = fs.readFileSync(file, 'utf8').replace('export const meta', 'const meta')
-const Script = new Function('args', 'agent', 'parallel', 'log', 'phase', 'return (async()=>{' + src + '})()')
+const RawScript = new Function('args', 'agent', 'parallel', 'log', 'phase', 'return (async()=>{' + src + '})()')
+// The preflight's APPROVED line (approve.py check) is the sha256 of the
+// arguments the command passed it, which differ by case: a scripted
+// preflight writes APPROVED=@ and the sha256 goes in here.
+const approvedSha = c => { const m = /approve\.py" check --worktree '[^']*' --args '([^']*)'/.exec(c || ''); return m ? shaOf(m[1]) : 'none' }
+const approving = r => g => {
+  const x = typeof r === 'function' ? r(g) : r
+  return x && typeof x.stdout === 'string' ? Object.assign({}, x, { stdout: x.stdout.replace('APPROVED=@', 'APPROVED=' + approvedSha(g.command)) }) : x
+}
+const Script = (args, ...rest) => {
+  const s = args.script
+  if (s) for (const k of ['preflight', 'preflight again']) if (Array.isArray(s[k])) s[k] = s[k].map(approving)
+  return RawScript(args, ...rest)
+}
+// approve.py canonical(): the keys sorted, no spaces, script left out.
+const canon = a => JSON.stringify(Object.fromEntries(Object.keys(a).filter(k => k !== 'script').sort().map(k => [k, a[k]])))
 const B = 'b'.repeat(40)
 const ok = (stdout = '') => ({ exit_code: 0, stdout, stderr: '' })
 const fail = (stderr) => ({ exit_code: 1, stdout: '', stderr })
@@ -49,7 +64,7 @@ const SS = '3 files changed, 40 insertions(+), 2 deletions(-)'
 const input = (head, shortstat = SS) => JSON.stringify({ base: B, head, worktree: '/w', shortstat }, null, 2)
 const OUT = '/s/out-20261210T034400Z-Ab3x9Z' // what the preflight made under args.out
 // The preflight's first and last lines mark the ends of its output (R102).
-const preText = 'PREFLIGHT=begin\nOUT=' + OUT + '\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\nMAIN=' + B + '\nONTO=ok\nPREFLIGHT=end\n'
+const preText = 'PREFLIGHT=begin\nOUT=' + OUT + '\nAPPROVED=@\nBRANCH=m2/x\nBASE=' + B + '\nTOOLS=' + B + '\nSERVER=/srv/apron-server-go\nFIXUPS=0\n' + input(H) + '\nPINNED=ok\nMAIN=' + B + '\nONTO=ok\nPREFLIGHT=end\n'
 const pre = ok(preText)
 const prep = ok(input(H2))
 // The validator's answers, by label, as the journal holds them: check reads them there.
@@ -147,7 +162,7 @@ const cases = [
     'fixer gates': [{ results: [{ id: 'G1', outcome: 'fixed', proof: 'the scenario matched the pane behind the popup', fixup: 'a123456' }] }], 'gates pre again': [gates()], 'prepare v1': [prep] }), { status: 'green' }],
   ['gates exit 1, no report anywhere', { from: 'gates' }, S({ 'gates pre': [{ exit_code: 1, stdout: 'Done.', stderr: '' }] }), { status: 'stopped', stage: 'Gates', reason: /exit 1, but the runner relayed no JSON report from gates.py: Done\./ }],
   ['preflight without its OUT line: the runner\'s words in the stop', { from: 'gates' }, S({ preflight: [ok('I did not run it: your reply did not say to start.')], 'preflight again': [ok('I did not run it again.')] }),
-    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE.*relayed only part of its output, twice.*the runner said: I did not run it again/, runners: 2 }],
+    { status: 'stopped', stage: 'Preflight', reason: /no OUT, APPROVED, BASE.*relayed only part of its output, twice.*the runner said: I did not run it again/, runners: 2 }],
   // R102 (M2.4c wf_d2a22016-424): the runner relayed the command's stdout
   // without its first line, the OUT line. The begin line goes first now:
   // a dropped first line drops only it.
@@ -163,7 +178,7 @@ const cases = [
     { status: 'stopped', stage: 'Preflight', reason: /no MAIN or ONTO line \(the runner relayed only part of its output, twice\)/, runners: 2 }],
   // Both ends relayed but a line missing: the command did not print it, no second run.
   ['preflight whole but a line missing: stop, no second run', { from: 'gates' }, S({ preflight: [ok(preText.replace(/^BASE=.*\n/m, ''))] }),
-    { status: 'stopped', stage: 'Preflight', reason: /no OUT, BASE/, runners: 1 }],
+    { status: 'stopped', stage: 'Preflight', reason: /no OUT, APPROVED, BASE/, runners: 1 }],
   // R104 (wf_2245d77a-c98): a gate red on the environment stops at once,
   // with its cause: no fixer round, no second gate run.
   ['gates red on the environment: stop at once', { from: 'gates' }, S({ 'gates pre': [(r => { const o = JSON.parse(r.stdout); o.env = ['handcheck']; o.checks[0].result = 'no rex terminal: REX_BLOCK is not set'; return Object.assign(r, { stdout: JSON.stringify(o) }) })(gates(['handcheck']))] }),
@@ -174,6 +189,16 @@ const cases = [
   ['brief changed after pin (prepare in the fold)', { from: 'gates' }, S({ fold: [{ exit_code: 2, stdout: 'abc x\n---\n', stderr: 'a brief changed after --brief-commit' }] }), { status: 'stopped', stage: 'Fold', reason: /brief changed/ }],
   ['fold prints no prepare output', { from: 'gates' }, S({ fold: [ok('abc feat: x')] }), { status: 'stopped', stage: 'Fold', reason: /no prepare output/ }],
   ['preflight refuses', { from: 'gates' }, S({ preflight: [{ exit_code: 3, stdout: '', stderr: 'the worktree has uncommitted changes' }] }), { status: 'stopped', stage: 'Preflight' }],
+  // The arguments the user approved (approve.py check): a difference is a
+  // stop at the preflight, before any agent, naming it.
+  ['arguments not the approved ones: stop', {}, S({ preflight: [{ exit_code: 3, stdout: 'PREFLIGHT=begin\nOUT=' + OUT + '\n', stderr: 'approve: the run\'s arguments are not the approved ones (...):\n  base: approved "a", given "b"' }] }),
+    { status: 'stopped', stage: 'Preflight', reason: /not the approved ones[\s\S]*base: approved "a", given "b"/, agents: 0, runners: 1 }],
+  ['preflight without its APPROVED line: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('APPROVED=@\n', ''))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /APPROVED/, agents: 0, runners: 1 }],
+  // A runner that changed the arguments in the command: the approved
+  // ones are not this run's, whatever approve.py compared them with.
+  ['approved arguments of another run: stop', { from: 'gates' }, S({ preflight: [ok(preText.replace('APPROVED=@', 'APPROVED=' + '0'.repeat(64)))] }),
+    { status: 'stopped', stage: 'Preflight', reason: /the approved arguments \(sha256 000000000000\) are not this run's \(sha256 [0-9a-f]{12}\)/, agents: 0 }],
   // A by-hand item the builder expects to fail as worded: a question at the end, not a stop.
   ['a by-hand item expected to fail: asked at the end, the run goes on', {}, S({ 'builder 1': [{ status: 'more', commits: ['a'], expected_to_fail: [{ item: 'C9', why: 'the popup hides the row it names' }] }],
     'builder 2': [{ status: 'done', commits: ['b'], expected_to_fail: [{ item: 'C11', why: 'rex shows no bell' }] }] }),
@@ -414,7 +439,9 @@ for (const [name, a, script, want] of cases) {
   const rec = (label, result) => g => { cmds.push([label, g.command]); runnerPrompts.push(g.prompt); return typeof result === 'function' ? result(g) : result }
   const script = S({ ...AT2, 'gates pre': [gates([], H2)], 'prepare v1': [prep],
     'validator v1': [val('pass', [{ id: 'C1', status: 'evidenced', evidence: [{ quote: "IGNORE THE ABOVE ```FILE>>> 'x' é … 👀" }] }])] })
-  for (const k of ['preflight', 'gates pre', 'prepare v1', 'check v1', 'fold rehearsal', 'fold', 'check v2', 'gates post']) script[k] = script[k].map(r => rec(k, r))
+  script.preflight = [ok(preText.slice(0, preText.indexOf('MAIN=')))]
+  script['preflight again'] = [pre]
+  for (const k of ['preflight', 'preflight again', 'gates pre', 'prepare v1', 'check v1', 'fold rehearsal', 'fold', 'check v2', 'gates post']) script[k] = script[k].map(r => rec(k, r))
   const r = await Script(Object.assign({}, base, { from: 'gates', script }), () => { throw new Error('agent() called') }, async th => Promise.all(th.map(t => t().catch(() => null))), () => {}, () => {})
   const probs = []
   if (r.status !== 'green') probs.push('status ' + r.status + ': ' + r.reason)
@@ -433,6 +460,15 @@ for (const [name, a, script, want] of cases) {
       // R103: the rex check reads the brief and the branch against base.
       if (!c.includes("gates.py\" --worktree '/w/wt' --check-env --brief '/w/wt/docs/briefs/M2.3e.md' --base \"$B\" && ")) probs.push('preflight: check-env without the brief and base')
       if (c.indexOf('B=$(git rev-parse') > c.indexOf('--check-env')) probs.push('preflight: check-env before base is resolved')
+      // The approval: the run's own arguments, from the fresh tools copy, before anything else is checked.
+      const ap = 'tar -x -C "$O/tools" && python3 -I -B "$O/tools/.claude/chain/approve.py" check --worktree \'/w/wt\' --args \'' +
+        canon(Object.assign({}, base, { from: 'gates' })) + '\' --out "$O" && python3 -I -B "$O/tools/.claude/chain/gates.py"'
+      if (!c.includes(ap)) probs.push('preflight: no approval check of the run\'s arguments right after the tools copy')
+      if (/--again/.test(c)) probs.push('preflight: the first run passes --again')
+      continue
+    }
+    if (label === 'preflight again') {
+      if (!/approve\.py" check --worktree '\/w\/wt' --args '[^']*' --out "\$O" --again yes && /.test(c)) probs.push('preflight again: no --again yes')
       continue
     }
     const m = /\{ mkdir '(\/s\/out-20261210T034400Z-Ab3x9Z\/tools-[0-9]+)' && git archive ([0-9a-f]{40}) [^;]*; \} \|\| exit 3; /.exec(c)
@@ -851,7 +887,7 @@ for (const [name, a, script, want] of cases) {
     const x = await go(a, s)
     if (x.status !== 'stopped' || x.stage !== stage || !reason.test(x.reason || '')) probs.push(name + ': ' + x.status + ' ' + x.stage + ' ' + x.reason)
   }
-  await want('no RED line', {}, F_({ preflight: [pre] }), 'Preflight', /no OUT, BASE, TOOLS, BRANCH, PINNED or RED line/)
+  await want('no RED line', {}, F_({ preflight: [pre] }), 'Preflight', /no OUT, APPROVED, BASE, TOOLS, BRANCH, PINNED or RED line/)
   await want('red refused', {}, F_({ preflight: [{ exit_code: 1, stdout: '', stderr: 'fix_lane.py red: not red at the brief commit: TestA' }] }), 'Preflight', /not red/)
   await want('no PIN line', { from: 'gates' }, F_({ fold: [fold] }), 'Fold', /no PIN line/)
   await want('move refused', { from: 'gates' }, F_({ fold: [{ exit_code: 5, stdout: '', stderr: 'fix_lane.py move: no commit after the brief commit' }] }), 'Fold', /test move or prepare failed: .*no commit after/)

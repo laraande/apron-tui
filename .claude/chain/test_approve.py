@@ -1,0 +1,215 @@
+"""Tests for approve.py. Run by `make check` (make hooktest)."""
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+# git here runs on the tests' own scratch repositories (see test_check_validation).
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import approve  # noqa: E402
+
+
+def sh(cwd, *args):
+    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+class Repo(unittest.TestCase):
+    """A repository with a linked worktree wt (branch m2/x) and an out prefix."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = os.path.realpath(self.tmp.name)
+        self.main = os.path.join(t, "main")
+        os.makedirs(self.main)
+        sh(self.main, "git", "init", "-q", "-b", "main")
+        for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+            sh(self.main, "git", "config", k, v)
+        sh(self.main, "git", "commit", "-q", "--allow-empty", "-m", "base")
+        self.wt = os.path.join(t, "wt")
+        sh(self.main, "git", "worktree", "add", "-q", "-b", "m2/x", self.wt)
+        self.prefix = os.path.join(t, "out")
+        self.args = {"row": "M2.3e", "worktree": self.wt, "brief": self.wt + "/docs/briefs/M2.3e.md",
+                     "briefCommit": "abcdef1", "base": "b" * 40, "out": self.prefix}
+        self.n = 0
+
+    def run_(self, *argv, cwd=None):
+        out, err = io.StringIO(), io.StringIO()
+        old = os.getcwd()
+        os.chdir(cwd or self.main)
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = approve.main(list(argv))
+        finally:
+            os.chdir(old)
+        return code, out.getvalue(), err.getvalue()
+
+    def pending(self, args=None, wt=None):
+        f = os.path.join(self.tmp.name, "args.json")
+        with open(f, "w") as fh:
+            json.dump(args or self.args, fh)
+        return self.run_("pending", "--worktree", wt or self.wt, "--args", f)
+
+    def out(self, n=None):
+        self.n += 1
+        d = "%s-20261212T00000%dZ-abcdef" % (self.prefix, n if n is not None else self.n)
+        os.makedirs(d)
+        return d
+
+    def check(self, args=None, out=None, again=False):
+        return self.run_("check", "--worktree", self.wt, "--args", json.dumps(args or self.args),
+                         "--out", out or self.out(), *(["--again", "yes"] if again else []))
+
+    def gitdir(self, wt=None):
+        return approve.git_dir(wt or self.wt)
+
+
+class ApproveTest(Repo):
+    def test_pending_then_approve_then_check_passes_once(self):
+        self.assertEqual(self.pending()[0], 0)
+        code, out, _ = self.run_("approve")
+        self.assertEqual(code, 0)
+        self.assertIn("briefCommit", out)
+        o = self.out()
+        code, out, err = self.check(out=o)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.strip(), "APPROVED=" + approve.sha256(approve.canonical(self.args)))
+        self.assertTrue(os.path.exists(os.path.join(o, approve.TAKEN)))
+        # One approval, one run.
+        code, _, err = self.check()
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
+
+    def test_check_names_each_difference(self):
+        self.pending()
+        self.run_("approve")
+        changed = dict(self.args, base="c" * 40, briefCommit="1234567")
+        code, out, err = self.check(changed)
+        self.assertEqual(code, 3)
+        self.assertEqual(out, "")
+        self.assertIn("base: approved \"" + "b" * 40 + "\", given \"" + "c" * 40 + "\"", err)
+        self.assertIn("briefCommit: approved \"abcdef1\", given \"1234567\"", err)
+        self.assertNotIn("row:", err)
+        # Refused, the approval stays: the same arguments still pass.
+        self.assertEqual(self.check()[0], 0)
+
+    def test_check_names_an_added_or_missing_argument(self):
+        self.pending()
+        self.run_("approve")
+        code, _, err = self.check(dict(self.args, kind="fix"))
+        self.assertEqual(code, 3)
+        self.assertIn("kind: approved \"(none)\", given \"fix\"", err)
+
+    def test_script_is_not_compared(self):
+        self.pending()
+        self.run_("approve")
+        self.assertEqual(self.check(dict(self.args, script={"preflight": []}))[0], 0)
+
+    def test_pending_alone_is_not_an_approval(self):
+        self.pending()
+        code, _, err = self.check()
+        self.assertEqual(code, 3)
+        self.assertIn("make approve", err)
+
+    def test_new_pending_withdraws_the_earlier_approval(self):
+        self.pending()
+        self.run_("approve")
+        self.pending(dict(self.args, base="c" * 40))
+        code, _, err = self.check()
+        self.assertEqual(code, 3)
+        self.assertIn("no approved arguments", err)
+
+    def test_pending_refuses_another_worktree(self):
+        code, _, err = self.pending(dict(self.args, worktree="/elsewhere"))
+        self.assertEqual(code, 3)
+        self.assertIn("/elsewhere", err)
+        self.assertFalse(os.path.exists(os.path.join(self.gitdir(), approve.PENDING)))
+
+    def test_pending_refuses_a_nested_value(self):
+        code, _, err = self.pending(dict(self.args, base={"x": 1}))
+        self.assertEqual(code, 2)
+        self.assertIn("base", err)
+
+    def test_approve_without_pending(self):
+        code, _, err = self.run_("approve")
+        self.assertEqual(code, 3)
+        self.assertIn("no worktree has pending", err)
+
+    def test_approve_finds_the_worktree_from_any_checkout(self):
+        self.pending()
+        self.assertEqual(self.run_("approve", cwd=self.wt)[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(self.gitdir(), approve.APPROVED)))
+
+    def test_approve_with_two_pending_asks_which(self):
+        self.pending()
+        wt2 = self.wt + "2"
+        sh(self.main, "git", "worktree", "add", "-q", "-b", "m2/y", wt2)
+        self.pending(dict(self.args, worktree=wt2), wt=wt2)
+        code, _, err = self.run_("approve")
+        self.assertEqual(code, 3)
+        self.assertIn("WT=", err)
+        self.assertIn(wt2, err)
+        self.assertEqual(self.run_("approve", "--worktree", wt2)[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(self.gitdir(wt2), approve.APPROVED)))
+        self.assertFalse(os.path.exists(os.path.join(self.gitdir(), approve.APPROVED)))
+
+    def test_files_stay_out_of_the_worktree(self):
+        self.pending()
+        self.run_("approve")
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+
+
+class AgainTest(Repo):
+    """preflight again: the first preflight took the approval, its relay lost lines."""
+
+    def test_again_takes_the_first_preflights_approval_once(self):
+        self.pending()
+        self.run_("approve")
+        self.assertEqual(self.check(out=self.out(1))[0], 0)
+        code, out, err = self.check(out=self.out(2), again=True)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.startswith("APPROVED="))
+        self.assertEqual(self.check(out=self.out(3), again=True)[0], 3)
+
+    def test_again_refuses_other_arguments(self):
+        self.pending()
+        self.run_("approve")
+        self.check(out=self.out(1))
+        code, _, _ = self.check(dict(self.args, base="c" * 40), out=self.out(2), again=True)
+        self.assertEqual(code, 3)
+
+    def test_again_takes_the_newest_only(self):
+        # An older run's taken approval of the same arguments is not reused
+        # when the newest was used already.
+        self.pending()
+        self.run_("approve")
+        self.check(out=self.out(1))
+        self.pending()
+        self.run_("approve")
+        self.check(out=self.out(2))
+        self.assertEqual(self.check(out=self.out(3), again=True)[0], 0)
+        self.assertEqual(self.check(out=self.out(4), again=True)[0], 3)
+
+    def test_without_again_a_taken_approval_is_not_reused(self):
+        self.pending()
+        self.run_("approve")
+        self.check(out=self.out(1))
+        self.assertEqual(self.check(out=self.out(2))[0], 3)
+
+
+class CanonicalTest(unittest.TestCase):
+    def test_sorted_compact_unicode(self):
+        self.assertEqual(approve.canonical({"b": "é", "a": True, "script": {"x": 1}}), '{"a":true,"b":"é"}')
+
+
+if __name__ == "__main__":
+    unittest.main()
