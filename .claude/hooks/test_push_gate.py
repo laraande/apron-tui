@@ -386,8 +386,8 @@ class PushGateTest(unittest.TestCase):
     def test_joins_backslash_line_breaks_as_bash_does(self):
         # In a quoted heredoc's body a backslash joins nothing; in an
         # unquoted one's it joins with nothing between, and the joined
-        # line ends the body when it equals the word (<<-: the first
-        # line's tabs dropped). A comment's backslash joins nothing.
+        # line ends the body when it equals the word. A comment's
+        # backslash joins nothing.
         for cmd in (
             "cat <<'EOF'\nx\\\nEOF\ngit push origin HEAD:main\nEOF",
             'cat <<"EOF"\nx\\\nEOF\ngit push origin HEAD:main\nEOF',
@@ -400,6 +400,12 @@ class PushGateTest(unittest.TestCase):
             # a join read before the line: it completes an opener or a $(
             "cat <<EO\\\nF\nbody\nEOF\ngit push origin HEAD:main",
             "x=$\\\n(git push origin HEAD:main)",
+            # <<-: bash joins and then drops the tabs, zsh drops the first
+            # line's tabs and then joins; where they end it differently
+            # the command is refused as unparsed
+            "cat <<-EOF\n\\\n\tEOF\ngit push origin HEAD:main\nEOF",
+            "cat <<-EOF\n\t\\\n\tEOF\ngit push origin HEAD:main\nEOF",
+            "bash -c 'cat <<-EOF\n\\\n\tEOF\ngit push --force origin main\nEOF'",
         ):
             with self.subTest(cmd=cmd):
                 self.assertRefused(self.bash(cmd), cmd)

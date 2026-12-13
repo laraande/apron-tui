@@ -712,7 +712,7 @@ def gate_mcp(tool, inp):
 
 def gate_bash(cmd, d, depth=0):
     # pr_gate.strip_heredocs joins backslash line breaks as sh does (not
-    # in a quoted heredoc's body or a comment) and drops heredoc bodies,
+    # in '...', a comment or a quoted heredoc's body) and drops heredoc bodies,
     # keeping the rest of each opening line (`cat <<EOF | gh pr merge 5`),
     # and refuses as unparsed a heredoc word it can't read
     try:

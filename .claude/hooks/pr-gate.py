@@ -96,8 +96,10 @@ def strip_heredocs(cmd):
     '...' quote (in $'...' it is, as zsh does) or a comment, nor in the
     body of a heredoc whose word is quoted (<<'EOF', <<"EOF", <<\\EOF).
     In an unquoted heredoc's body the joined line is the one compared with
-    the word (<<-: the first line's tabs dropped), so `E\\` then `OF` ends
-    a <<EOF body, and the line after `x\\` is no end.
+    the word, so `E\\` then `OF` ends a <<EOF body, and the line after
+    `x\\` is no end. For <<-, bash drops the joined line's leading tabs and
+    zsh the first line's before the join; where the two readings end the
+    body differently (`\\` then a tab and `EOF`), this raises ValueError.
 
     A heredoc starts at << outside quotes, not at <<<; its body starts on
     the next line, after the bodies of the heredocs opened before it on
@@ -224,11 +226,20 @@ def strip_heredocs(cmd):
             while True:
                 if n == len(lines):
                     raise ValueError("a heredoc with no end line")
-                body = lines[n].lstrip("\t") if dash else lines[n]
+                raw = lines[n]
                 n += 1
-                while not quoted and odd_backslashes(body) and n < len(lines):
-                    body = body[:-1] + lines[n]
+                while not quoted and odd_backslashes(raw) and n < len(lines):
+                    raw = raw[:-1] + "\n" + lines[n]
                     n += 1
+                body = raw.replace("\n", "")
+                if dash:
+                    # bash joins and then drops the tabs; zsh drops the
+                    # first line's tabs and then joins
+                    first, _, rest = raw.partition("\n")
+                    zsh = first.lstrip("\t") + rest.replace("\n", "")
+                    body = body.lstrip("\t")
+                    if (body == word) != (zsh == word):
+                        raise ValueError("a <<- body line that bash and zsh end differently")
                 if body == word:
                     break
     return "\n".join(out)
