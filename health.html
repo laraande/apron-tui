@@ -120,13 +120,31 @@ table+.key,.quiet+.key{margin-top:8px}
 .rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
 .rec dt{color:var(--mut);font-size:14px;padding-top:1px}
 .rec dd{margin:0}
+.scroll{overflow-x:auto}
+.roi table th small{font-weight:400}
+.miss{font-style:normal;color:light-dark(#9a3412,#fdba74);background:light-dark(#f8e6dc,#2a1f19);border-radius:4px;padding:0 4px}
+td.miss{padding:5px 8px}
+.roi h3{font-size:16px;margin:18px 0 4px}
+.roi .key{margin:8px 0 18px}
+.roi-chart{display:block;width:100%;max-width:760px;height:auto;font:11px system-ui,sans-serif;fill:var(--mut)}
+.roi-chart line{stroke:var(--line)}
+.roi-chart .hit{fill:transparent}
+.roi-chart g:hover .hit{fill:var(--line);fill-opacity:.4}
+.roi-product{fill:var(--acc);background:var(--acc)}
+.roi-tooling{fill:var(--mut);background:var(--mut)}
+.roi-docs{fill:light-dark(#c3c6cb,#53575e);background:light-dark(#c3c6cb,#53575e)}
+.roi-green{fill:light-dark(#5f9a6e,#5c9c6c);background:light-dark(#5f9a6e,#5c9c6c)}
+.roi-decision{fill:light-dark(#9da1a9,#6b6f77);background:light-dark(#9da1a9,#6b6f77)}
+.roi-chain{fill:light-dark(#b8665f,#c27a72);background:light-dark(#b8665f,#c27a72)}
+.how{padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="./">apron-tui</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Health</span></nav>
 <header class="top"><h1>Repo health</h1><a class="repo" href="https://github.com/laraande/apron-tui">laraande/apron-tui on GitHub</a></header>
-<p class="lede">How big the code is, where it repeats itself and where it is hard to follow, measured on main every night (the trends: the last 30 measured days): here <a href="https://github.com/laraande/apron-tui/commit/adc84af39beb905504361691c9cb64c5896ef82e"><code>adc84af</code></a> on 2026-12-13. A review turns the numbers into recommendations to decide on.</p>
+<p class="lede">How big the code is, where it repeats itself and where it is hard to follow, measured on main every night (the trends: the last 30 measured days): here <a href="https://github.com/laraande/apron-tui/commit/6f225fd312dfc9bc61e0aecc17cc300b1ed57792"><code>6f225fd</code></a> on 2026-12-13. A review turns the numbers into recommendations to decide on.</p>
 <div class="cols">
 <main>
 <div class="tiles">
@@ -146,11 +164,11 @@ table+.key,.quiet+.key{margin-top:8px}
 <tr><td>Unit tests</td><td class="n">47,639</td><td class="n">&#43;21,860</td></tr>
 <tr><td>Test infrastructure</td><td class="n">2,153</td><td class="n">&#43;1,540</td></tr>
 <tr><td>Integration and conformance tests</td><td class="n">427</td><td class="n">&#43;240</td></tr>
-<tr><td>Test data, goldens, fuzz seeds</td><td class="n">9,320</td><td class="n">&#43;4,731</td></tr>
-<tr><td>Tooling Go</td><td class="n">14,254</td><td class="n">&#43;10,503</td></tr>
-<tr><td>Website (mockups, page templates)</td><td class="n">16,268</td><td class="n">&#43;10,471</td></tr>
-<tr><td>CI (workflows, scripts)</td><td class="n">1,266</td><td class="n">&#43;595</td></tr>
-<tr><td>Docs (markdown)</td><td class="n">25,779</td><td class="n">&#43;15,283</td></tr>
+<tr><td>Test data, goldens, fuzz seeds</td><td class="n">9,978</td><td class="n">&#43;5,389</td></tr>
+<tr><td>Tooling Go</td><td class="n">16,140</td><td class="n">&#43;12,389</td></tr>
+<tr><td>Website (mockups, page templates)</td><td class="n">16,347</td><td class="n">&#43;10,550</td></tr>
+<tr><td>CI (workflows, scripts)</td><td class="n">1,438</td><td class="n">&#43;767</td></tr>
+<tr><td>Docs (markdown)</td><td class="n">25,908</td><td class="n">&#43;15,412</td></tr>
 </tbody></table>
 <p class="key">Go lines are code lines, not blank and not <code>//</code> comments; other files are raw lines. The spec submodule is left out. The exact rules: <a href="https://github.com/laraande/apron-tui/blob/main/docs/health/README.md"><code>docs/health/README.md</code></a>.</p>
 <h2>Production and tests by package</h2>
