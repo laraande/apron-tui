@@ -481,3 +481,21 @@ func TestCommentRefusesAnAddressInAStep(t *testing.T) {
 		t.Errorf("posted %v, %v", posted, err)
 	}
 }
+
+// A label is shown twice, once inside HTML (htmlCode) with < > & ' and "
+// escaped: an allowed URL in it is still read as the host it names, not
+// as a host running into the escape (chat.example.com&gt).
+func TestCommentReadsAnEscapedLabel(t *testing.T) {
+	for _, label := range []string{"shows <https://chat.example.com>", "shows 'https://chat.example.com'"} {
+		reps := commentFailing("not so within 6s")
+		reps[0].Checks[2].Label = label
+		if posted, err := offerCommentPosts(t, reps); !posted {
+			t.Errorf("%q: not posted: %v", label, err)
+		}
+	}
+	reps := commentFailing("not so within 6s")
+	reps[0].Checks[2].Label = "shows <https://intranet.corp-secret.net>"
+	if posted, err := offerCommentPosts(t, reps); posted || !strings.Contains(fmt.Sprint(err), "corp-secret.net") {
+		t.Errorf("another host in a label: posted %v, %v", posted, err)
+	}
+}

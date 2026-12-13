@@ -148,6 +148,9 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 	// errors, the runner line) as it is posted, for checkPublic: the
 	// comment's own words ("Runner", "passed") never count as the user's
 	// name, and the quoting adds only characters that aren't letters.
+	// Text shown inside HTML (htmlCode) is recorded before it is escaped,
+	// so that the address check never reads a host running into an
+	// escape (chat.example.com&gt).
 	var rt strings.Builder
 	rec := func(s string) string { rt.WriteString(s); rt.WriteByte('\n'); return s }
 	if len(reps) == 0 && len(broken) == 0 {
@@ -197,7 +200,7 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 				unlisted++
 			}
 			var d strings.Builder
-			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), rec(htmlCode(c.Label)))
+			fmt.Fprintf(&d, "<details><summary>%s %s</summary>\n\n", mark(c.Status), htmlCode(rec(c.Label)))
 			for _, st := range c.Steps {
 				// A marker first: a line that starts with a code span of three
 				// backticks could open a code block.
@@ -222,7 +225,7 @@ func commentBody(n string, reps []*report, broken []scenarioErr, runner string) 
 		} else {
 			unlisted++
 		}
-		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", rec(htmlCode(name)), rec(fence(scrubText(e.err)))))
+		blocks = append(blocks, fmt.Sprintf("<details><summary>✗ %s could not run</summary>\n\n%s\n\n</details>\n", htmlCode(rec(name)), rec(fence(scrubText(e.err)))))
 		blockNames = append(blockNames, rec(span(name)))
 	}
 	if unlisted > 0 {
