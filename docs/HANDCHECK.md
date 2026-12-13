@@ -262,9 +262,11 @@ runs (the login commands too). So:
   subfolders included): the path, joined to the including file's folder,
   must pass `filepath.IsLocal` (an absolute path is refused), and it and
   the scenario itself are opened through an `os.Root` on the scenarios
-  folder, so a symlink can't lead out (one that stays inside must be
-  relative). A path that would leave is refused before it is read, so a
-  parse error never quotes another file's contents. A scenario named on
+  folder, so a symlink can't lead out. A symlink that stays inside must
+  be relative, and a pull request's run of its own scenarios unpacks them
+  without symlinks, so there its includes must name real files. A
+  path that would leave is refused before it is read, so a parse error
+  never quotes a file outside the scenarios folder. A scenario named on
   the command line from outside the folder is the user's own: its folder
   is the root.
 - **`server` steps can't change where aprond listens** (PR 3, not yet
