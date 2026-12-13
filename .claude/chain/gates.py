@@ -60,7 +60,10 @@ read, a bad base).
 
 --on-base runs the named checks again on base, after they failed on the
 branch: in a scratch worktree at --scratch (under the run's out),
-detached at base, its submodule fetched, GIT_* cleared, removed
+detached at base, its submodule cloned from a local copy (the gate
+worktree's own or the repository's, fix_lane.submodules: the network
+only when neither exists or holds the commit),
+GIT_* cleared, removed
 afterwards. A check red there too is not the branch's to fix: the
 workflow stops ("fix on main first"; or, when origin/main passes
 already, the planner rebases) instead of starting a fixer. Only
@@ -109,6 +112,7 @@ def _load(name, path):
 
 push_gate = _load("push_gate", os.path.join(CLAUDE, "hooks", "push-gate.py"))
 check_brief = _load("check_brief", os.path.join(CLAUDE, "skills", "slice-brief", "check_brief.py"))
+fix_lane = _load("fix_lane", os.path.join(HERE, "fix_lane.py"))
 
 
 class UsageError(Exception):
@@ -367,7 +371,16 @@ def on_base(worktree, base, out, scratch, names, deadline=540.0):
     git(worktree, "worktree", "add", "-q", "--detach", scratch, base_sha)
     report = {"head": base_sha, "base": base_sha, "protected": [], "checks": [], "coverage": []}
     try:
-        git(scratch, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+        # From the repository's own copy of each submodule, not the
+        # configured URL (GitHub over SSH, which fails when the agent
+        # refuses: M2.4e1 retro, proposal 3), as worktree.py does.
+        try:
+            # The gate worktree's own copy too: a submodule bumped on its
+            # branch or main may have the commit there and not in the main
+            # checkout's copy.
+            fix_lane.submodules(scratch, also=[git(worktree, "rev-parse", "--absolute-git-dir").strip()])
+        except fix_lane.Refused as e:
+            raise UsageError(str(e))
         env = {"PYTHONPYCACHEPREFIX": os.path.join(out, "pycache"), "GOWORK": "off", "GOFLAGS": "-mod=readonly"}
         argv = {"make check": MAKE + ["check"], "linux vet": ["go", "vet", "./..."], "conform": CONFORM_TEST,
                 "cover": ["go", "test", "-cover", "./..."]}

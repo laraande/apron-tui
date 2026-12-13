@@ -145,9 +145,14 @@ sent the fixer after something no branch can fix). `gates.py --on-base`
 runs only the checks that failed, of `make check`, `linux vet`,
 `conform` (its test, whatever changed) and `cover`, in a scratch
 worktree under `<out>/scratch/gates-<pre|post>-base`, detached at
-`base`, its submodule fetched and `GIT_*` cleared, and removes it after,
-within a 9-minute deadline of its own (under the runner's 10, so it
-always cleans up; past it, a stop that says so).
+`base`, its submodule cloned from a local copy, the first of the gate
+worktree's own and the repository's that holds the commit
+(`fix_lane.submodules`, which `worktree.py` uses with the repository's
+copy alone: the configured URL may be GitHub over SSH, which fails when
+the agent refuses; the URL only when no copy holds the commit), and
+`GIT_*` cleared, and removes it after, within a 9-minute deadline of its own
+(under the runner's 10, so it always cleans up; past it, a stop that
+says so).
 Red there too, the run stops ("base <sha> fails <check>: fix on main
 first", or, when `origin/main` passes it already, the planner rebases:
 "Starting the workflow"), with no fixer round; green there, the fixer gets the red gates

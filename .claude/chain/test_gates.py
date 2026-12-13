@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -372,6 +373,88 @@ class GatesTest(unittest.TestCase):
             for bad in ("0", "3601", "x"):
                 self.assertEqual(gates.main(["gates.py", "--worktree", self.wt, "--base", self.base, "--out", self.out + "/c",
                                              "--on-base", "cover", "--scratch", self.out + "/scratch/c", "--deadline", bad]), 2)
+
+    SUB_COMMIT = ("git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "-q")
+
+    def submodule(self):
+        """A protocol submodule whose configured URL can't be reached; returns
+        its source repository, which the caller removes."""
+        sub = os.path.join(self.root, "sub")
+        os.makedirs(sub)
+        sh(sub, "git", "init", "-q", "-b", "main")
+        with open(os.path.join(sub, "f"), "w") as f:
+            f.write("x\n")
+        sh(sub, "git", "add", "f")
+        sh(sub, *self.SUB_COMMIT, "-m", "0")
+        sh(self.wt, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+        gone = "https://invalid.invalid/apron"
+        sh(self.wt, "git", "config", "-f", ".gitmodules", "submodule.protocol.url", gone)
+        sh(self.wt, "git", "config", "submodule.protocol.url", gone)
+        self.commit("submodule")
+        self.base = self.rev("HEAD")
+        return sub
+
+    def seeing(self, rel):
+        """Records, for each command the gates run, whether rel is in its checkout."""
+        seen, real = [], self.fake_run
+
+        def fake(argv, cwd, env=None, timeout=None):
+            if argv[0] != "git":
+                seen.append(os.path.exists(os.path.join(cwd, rel)))
+            return real(argv, cwd, env, timeout)
+        gates.run = fake
+        return seen
+
+    def test_on_base_takes_the_submodule_from_the_local_copy(self):
+        # M2.4e1 retro, proposal 3 (wf_769eb6e3-5f9): the base run's plain
+        # `submodule update` cloned from the configured URL (GitHub over SSH,
+        # agent refused) and the run stopped on it. The scratch worktree
+        # takes the repository's own copy (<common>/modules/<name>), as
+        # fix_lane.submodules does.
+        shutil.rmtree(self.submodule())
+        seen = self.seeing("protocol/f")
+        code, got = self.on_base("make check")
+        self.assertEqual(code, 0)
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(seen, [True])
+
+    def test_on_base_takes_a_submodule_bumped_in_the_gate_worktree_from_its_own_copy(self):
+        # Code review: a submodule bumped in a linked worktree has the new
+        # commit in that worktree's copy (<git dir>/modules/<name>), not in
+        # the main checkout's: the base run tries the gate worktree's own.
+        sub = self.submodule()
+        w2 = os.path.join(self.root, "w2")
+        sh(self.wt, "git", "worktree", "add", "-q", "-b", "b2", w2)
+        sh(w2, "git", "-c", "protocol.file.allow=always", "-c", "submodule.protocol.url=" + sub, "submodule", "update", "-q", "--init")
+        with open(os.path.join(sub, "f2"), "w") as f:
+            f.write("y\n")
+        sh(sub, "git", "add", "f2")
+        sh(sub, *self.SUB_COMMIT, "-m", "1")
+        sh(os.path.join(w2, "protocol"), "git", "-c", "protocol.file.allow=always", "pull", "-q", "--no-rebase", sub, "main")
+        sh(w2, "git", "add", "protocol")
+        sh(w2, *self.SUB_COMMIT, "-m", "bump")
+        shutil.rmtree(sub)
+        seen = self.seeing("protocol/f2")
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            code = gates.main(["gates.py", "--worktree", w2, "--base", "HEAD", "--out", self.out + "/w2",
+                               "--on-base", "make check", "--scratch", self.out + "/scratch/w2"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(stdout.getvalue())["verdict"], "pass")
+        self.assertEqual(seen, [True])
+
+    def test_on_base_without_any_copy_of_the_submodule_is_a_usage_error_and_cleans_up(self):
+        # No local copy and a URL that fails: exit 2 with git's reason, no
+        # check run, the scratch worktree removed.
+        shutil.rmtree(self.submodule())
+        shutil.rmtree(os.path.join(self.wt, ".git", "modules", "protocol"))
+        scratch = os.path.join(self.out, "scratch", "gates-pre-base")
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            code, got = self.on_base("make check")
+        self.assertEqual((code, got), (2, None))
+        self.assertIn("Failed to clone 'protocol'", stderr.getvalue())
+        self.assertEqual(self.calls, [])
+        self.assertFalse(os.path.exists(scratch))
+        self.assertEqual(len(subprocess.run(["git", "-C", self.wt, "worktree", "list"], capture_output=True, text=True).stdout.splitlines()), 1)
 
     def test_on_base_takes_only_checks_it_can_run_again(self):
         # A scenario is the branch's: base has none to run.
